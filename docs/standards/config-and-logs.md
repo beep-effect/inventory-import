@@ -31,9 +31,9 @@ status: draft
   Check: a server test reads the app's logs through `TestConsole` (the shared harness, `TestFetch`, hands the app the
   test's `Console`) and holds that a refused request's log names who acted and what failed, and holds no secret
   ([server logs reach TestConsole](../../explorations/effect-test-services/decisions/2026-11-29-server-logs-reach-testconsole.md)):
-  `apps/inventory/test/server/Security.test.ts`, for a write another site asked for. It is refused before identity
-  is read, so who acted is the site the browser named. Not held: a refusal after identity (a viewer's write) is
-  reported at Info as the error's tag, without the actor's ids.
+  `apps/inventory/test/server/RefusalLines.test.ts`, for a viewer's write (the actor's id, the refused method, path
+  and error, and none of the request's cookie, token or body), and `apps/inventory/test/server/Security.test.ts`, for a
+  write another site asked for, which is refused before identity is read, so who acted is the site the browser named.
 
 ## Failures
 

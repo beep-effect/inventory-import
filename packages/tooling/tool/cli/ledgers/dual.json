@@ -12,7 +12,6 @@
   "apps/inventory/test/server/Telemetry.test.ts": 2,
   "apps/inventory/test/server/WaitedRows.slow.test.ts": 1,
   "apps/inventory/test/server/WriteLimits.slow.test.ts": 1,
-  "apps/inventory/test/server/support/app.ts": 1,
   "apps/inventory/test/web/modelTrace.test.ts": 1,
   "packages/access/domain/src/Session/StagePassword.rules.ts": 1,
   "packages/access/domain/test/People.test.ts": 3,

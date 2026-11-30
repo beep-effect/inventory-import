@@ -17,6 +17,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -25,7 +26,9 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as DevTools from "effect/devtools/DevTools"
+import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
+import type * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -50,6 +53,7 @@ import { accessServices } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import {
   AssistantLogMemory,
   CatalogMemoryRef,
@@ -65,19 +69,10 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
+import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import { Handlers } from "../../../src/server/App.handlers.ts"
 import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
-
-/** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */
-type StoreNeeds = ImportStore | D1 | SqlClient.SqlClient
-import { dual } from "effect/Function"
-import type * as HttpApiClient from "effect/http-api/HttpApiClient"
-import type * as HttpApiTest from "effect/http-api/HttpApiTest"
-
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
-
-import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
@@ -321,40 +316,69 @@ export const as =
       () => effect
     )
 
-/** The handlers on a fresh test database, with the real services, the given model and any stand-in around the store. */
-const handlersOn = <E, R>(
-  ai: Layer.Layer<OpenRouter, E, R>,
-  /**
-   * A stand-in around the real import store, or a store of its own on the test database (a test that puts another
-   * request between two steps): none by default.
-   */
-  around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
-) => {
-  // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
-  const services = servicesWith({
-    ai,
-    production: false,
-    models: ModelsInMemory,
-    sessions: HeaderSessions.pipe(Layer.provide(directoryFollowing(() => MutableRef.get(acting))))
-  })
-  return Handlers.pipe(
-    Layer.provideMerge(HeaderIdentity),
-    Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
-    // The header identity looks up whoever `as` named last, in the real `member` table.
-    Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
-    Layer.provideMerge(
-      O.match(around, {
-        onNone: () => services,
-        onSome: (around) => around.pipe(Layer.provideMerge(services))
-      })
-    ),
-    Layer.provide(SignedOutAuth),
-    Layer.provideMerge(TestDatabase),
-    Layer.provideMerge(HttpServer.layerServices),
-    Layer.provide(settingsLayer(testSettings))
-  )
-}
+/** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */
+type StoreNeeds = ImportStore | D1 | SqlClient.SqlClient
+
+type TestHandlers<E, R> = Layer.Layer<
+  Layer.Success<
+    | typeof Handlers
+    | typeof HeaderIdentity
+    | typeof SameOriginLive
+    | ReturnType<typeof HttpApiMiddleware.layerProblemDetails>
+    | ReturnType<typeof servicesWith>
+    | typeof TestDatabase
+    | typeof HttpServer.layerServices
+  >,
+  E | Config.ConfigError,
+  Exclude<
+    Exclude<Exclude<R, Layer.Success<typeof SignedOutAuth>>, Layer.Success<typeof TestDatabase>>,
+    Layer.Success<typeof HttpServer.layerServices>
+  >
+>
+
+/** The handlers on a fresh test database, with the real services and the given model.
+ * The stand-in can wrap the import store or build a separate one on the test database.
+ */
+const handlersOn: {
+  (
+    around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
+  ): <E, R>(ai: Layer.Layer<OpenRouter, E, R>) => TestHandlers<E, R>
+  <E, R>(
+    ai: Layer.Layer<OpenRouter, E, R>,
+    around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
+  ): TestHandlers<E, R>
+} = dual(
+  2,
+  <E, R>(
+    ai: Layer.Layer<OpenRouter, E, R>,
+    around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
+  ): TestHandlers<E, R> => {
+    // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
+    const services = servicesWith({
+      ai,
+      production: false,
+      models: ModelsInMemory,
+      sessions: HeaderSessions.pipe(Layer.provide(directoryFollowing(() => MutableRef.get(acting))))
+    })
+    return Handlers.pipe(
+      Layer.provideMerge(HeaderIdentity),
+      Layer.provideMerge(SameOriginLive),
+      Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+      // The header identity looks up whoever `as` named last, in the real `member` table.
+      Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
+      Layer.provideMerge(
+        O.match(around, {
+          onNone: () => services,
+          onSome: (around) => around.pipe(Layer.provideMerge(services))
+        })
+      ),
+      Layer.provide(SignedOutAuth),
+      Layer.provideMerge(TestDatabase),
+      Layer.provideMerge(HttpServer.layerServices),
+      Layer.provide(settingsLayer(testSettings))
+    )
+  }
+)
 
 /**
  * The handlers on a fresh test database with the real services and the given model (none, unless the test scripts

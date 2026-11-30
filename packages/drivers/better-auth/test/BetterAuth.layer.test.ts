@@ -39,7 +39,10 @@ import {
 import { Credentials } from "@beep/better-auth/ClientSchema"
 import { throwInTest } from "@beep/test-throw"
 
+import { $BetterAuthId } from "../src/internal/identity.ts"
 import { authServerOptions, origin } from "./support/browser.ts"
+
+const $I = $BetterAuthId.create("BetterAuthLayerTest")
 
 const spans: Array<Tracer.NativeSpan> = []
 const recording = (target: Array<Tracer.NativeSpan>) =>
@@ -59,7 +62,7 @@ class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique sym
   S.Struct({
     level: S.Literal("WARN").pipe(S.annotateKey({ description: "The level the structured logger names" })),
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" }))
-  }).annotate({ description: "A warning the structured logger wrote" })
+  }).pipe($I.annoteSchema("LoggedWarning", { description: "A warning the structured logger wrote" }))
 ) {}
 
 /** The structured logger in place of the default one, writing to the test's console (`TestConsole`). */

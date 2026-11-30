@@ -22,11 +22,51 @@ branch from `main`.
 | 2 | The client on TestClock | Source first: TC-25 with TC-28 (their two times are compared), TC-26. Then TC-4, TC-5, TC-6, TC-7, TC-9, TC-31. In `Model.atoms.test.ts`, `until` (`:157-160`, a poll every 10 ms for up to 5 s on a `Schedule`) and `withJumps` (`:166-170`, vi's fake timers with `shouldAdvanceTime`) move too: the law sees neither, so its count for the file can reach 0 while they still wait in real time. | todo |
 | 3 | The catalog's screens on TestClock | TC-10 first. Source: TC-27, TC-29, TC-30. Then TC-11, TC-12, TC-13, and the new test TC-16. | todo |
 | 4 | The app and the rest; the retries out | TC-1, TC-2, TC-3, TC-14, TC-15; the new tests TC-17 to TC-21; `packages/foundation/ui-system/ui/src/Dates.ts:35`, its one read of `DateTime.nowUnsafe` now (D-14 named two, at `:32` and `:47`; now class C), with `packages/foundation/ui-system/ui/test/Dates.test.ts:20`, whose vi fake `Date` stands in for that read of ours, no library's, and moves to `TestClock` with it; a comment naming the library in `packages/foundation/ui-system/ui/test/TableSearch.test.ts:10` and `packages/foundation/ui-system/ui/test/TableAddress.test.ts:49`, `:136` (below); `OutcomeRows.property.test.ts:421` in processor time. **Benjamin's:** the list of exceptions, each with its reason (below). Then the ledger empty; `realTime` and `vitest.retries.ts` deleted. | todo |
-| 5 | Printed output at the seams | `consoleMark` and `printedSince` to `test/support/`. TO-3, TO-4, TO-5, TO-6, TO-11, TO-12, TO-13. TO-1, TO-2. TO-15. TO-7 to TO-10. TO-14. | todo |
+| 5 | Printed output at the seams | `consoleMark` and `printedSince` to `test/support/`. TO-3, TO-4, TO-5, TO-6, TO-11, TO-12, TO-13. TO-1, TO-2. TO-15. TO-7 to TO-10. TO-14. | doing |
 | 6 | The codecs | TS-30, TS-31, then TS-32 to TS-35 (TS-33 by cases, not the round trip; TS-34 is one case, the half-millionth tie). TS-37 to TS-40. The round trips TS-2, TS-8, TS-9, TS-10, TS-12, TS-13, TS-20 (fixed delimiter), TS-28. TS-1: each refused text a failure named per input. Our own words: TS-7, TS-23. | todo |
 
 Pull request 2 needs 1 merged (the ledger). 3 needs 2 (TC-28 moves with TC-25). 4 needs 2 and 3 (the ledger empties
 there). 5 and 6 need only 1, for the standards, and may run beside the others.
+
+## Pull request 5, row by row
+
+Built on branch `test-services/5-output`; each row checked against the code as it is on `main` after `7d13f0d4`.
+`test/server/support/app.ts` is `main`'s as of `f9cc7787` (the `dual` form of `handlersOn`), with this pull request's
+additions on it; the branch still needs `main` merged, and that merge takes this branch's side of that file.
+
+- The helpers: `consoleLines`, `consoleMark`, `linesSince` and `printedSince` in
+  `packages/tooling/tool/cli/test/support/console.ts`, used by `SchemaIdiomsCommand.test.ts`,
+  `EffectIdiomsCommand.test.ts` and the seams below. Done.
+- TO-3 `emit`: `test/Report.test.ts`, the two streams in order, `CheckFailed`, the count. Done.
+- TO-4 `check affects`: already held on `main` (`CheckAffects.test.ts`, "check affects through the root command":
+  `run=true` and `run=false` as the last line, the changed file named). Skipped, no second test.
+- TO-5 `laws scripts-hook`: `scriptsHookMain` over a `Stdio` stand-in, in `test/Scripts.test.ts`. Done.
+- TO-6 `check run`: `main` already read the fresh failure and the missing record from `errorLines`; the second test
+  now holds the exact lines (the heading, then the `NoRun` sentence, nothing on standard output). Done.
+- TO-11 `infra`: `test/Infra.test.ts`, setup and export stopping before the first tool. Done.
+- TO-12 the root command: `test/Root.test.ts`, `--help` names the 19 mounted names; `laws --nope` names the flag on
+  standard error. Done.
+- TO-13 `bin.main.ts`: `main` now ends through `sayEnding` (`src/Ending.rules.ts`), which `Ending.test.ts` already
+  read through `TestConsole` for a defect; a test of a `RepoError`'s one sentence on standard error was added there.
+  The entry's own wiring (`Effect.tapCause(sayEnding)` with `runMain({ disableErrorReporting: true })`) runs on
+  import, so it is held by starting the binary: `bun src/bin.main.ts check run` prints exactly its one sentence on
+  standard error, nothing on standard output, and exits 1. Shown to fail by dropping each half once (no sentence;
+  the sentence twice). No extraction was needed, and `src/Cli.task.ts` with its test is deleted. Done.
+- TO-1, TO-2: the two hand-made sinks are gone; both tests read `Logger.consoleStructured`'s objects from
+  `TestConsole`, so the level and the annotations stay data and nothing asserted was given up. Done.
+- TO-15: `TestFetch` hands the app the console of the test that builds it (`test/server/support/app.ts`). Done.
+- TO-7 to TO-10: `AddressLimit.test.ts` (a count that fails), `Security.test.ts` (`logRefused`, and a refused write
+  over HTTP that holds no secret), `ModelGateway.test.ts` (`usageMember` over an unreachable binding),
+  `Observability.test.ts` (one cause with two reasons written on one line, which fails without `logReporter`'s own
+  set; `LOG_LEVEL=Warn`; the development default; a dying request whose cause is written once), and
+  `RefusalLines.test.ts`, which now reads the app's lines through `TestFetch` and holds that a viewer's refused write
+  names the actor and that none of the lines the request wrote holds its cookie, token or body. The log was broken
+  once each way, and the tests failed: `actor.id` dropped from the test identity's annotations (`RefusalLines`, both
+  cases); the cookie added to them (`RefusalLines`); the cookie logged on a line of its own (`RefusalLines`, which
+  read only the refusal's line before); the cookie added to the cross-site refusal (`Security.test.ts`). The server
+  tests act through the test identity (`HeaderIdentity`), so a break of the real `SessionIdentity`'s annotations is
+  not caught by them. Done.
+- TO-14: `SayError.test.ts` spies on `console.log` only and asserts one call for one failure said three times. Done.
 
 ## The law's exceptions (pull request 4, Benjamin's)
 

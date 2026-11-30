@@ -17,8 +17,9 @@ import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 
+import { rootCommand } from "@beep/repo-cli/Root"
+
 import { Repo } from "../src/Repo.service.ts"
-import { rootCommand } from "../src/Root.command.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
@@ -30,7 +31,7 @@ import { consoleMark, linesSince } from "./support/console.ts"
 const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, SessionSourcesLive, CheckedOutLive).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
-  Layer.provide(Digest.layerWebCrypto)
+  Layer.provideMerge(Digest.layerWebCrypto)
 )
 
 /** The groups and commands `beep` mounts, by the name a person types, in order. */
@@ -44,6 +45,7 @@ const mounted = [
   "hook",
   "infra",
   "laws",
+  "lint",
   "mutants",
   "patches",
   "pr",
@@ -58,7 +60,9 @@ const mounted = [
 const beep = Command.runWith(rootCommand, { version: "0.0.0" })
 
 /** What `beep <args>` printed on standard output, and on standard error, whether it passed or failed. */
-const printedBy = Effect.fn("printedBy")(function* (args: ReadonlyArray<string>) {
+const printedBy = Effect.fn("printedBy")(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<{ readonly out: string; readonly err: string }, never, Effect.Services<ReturnType<typeof beep>>> {
   const mark = yield* consoleMark
   yield* beep(args).pipe(Effect.ignore)
   const [logs, errors] = yield* linesSince(mark)

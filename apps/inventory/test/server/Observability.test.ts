@@ -18,7 +18,6 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
@@ -110,14 +109,21 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
   )
 })
 
-layer(production, { buildPerTest: true })("one cause reported twice", (it) => {
-  it.effect("is written once: the HTTP layer can report one cause twice", () =>
+layer(production, { buildPerTest: true })("one cause with two reasons", (it) => {
+  // Effect calls a reporter once for each reason of a cause; `logReporter` keeps the cause to one line, every reason in
+  // it. (A cause reported twice is Effect's own to skip: `ErrorReporter.make` ignores a cause it has seen.)
+  it.effect("is written once, on one line that holds both reasons", () =>
     Effect.gen(function* () {
-      const cause = Cause.die(new Error("The row just written could not be read back"))
-      yield* ErrorReporter.report(cause)
-      yield* ErrorReporter.report(cause)
+      yield* ErrorReporter.report(
+        Cause.combine(
+          Cause.die(new Error("The row just written could not be read back")),
+          Cause.die(new Error("The draft was closed twice"))
+        )
+      )
       const lines = yield* written
       expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain("The row just written could not be read back")
+      expect(lines[0]).toContain("The draft was closed twice")
     })
   )
 })
@@ -156,7 +162,9 @@ layer(Observability.layer({ production: false }).pipe(Layer.provide(settingsLaye
 )
 
 // Through the Worker's own fetch, with the app's logs read in the test's console (`TestFetch`): a request that dies
-// (here the coarse limit's counter, ahead of the handler) is answered 500 and reported once, at Error, with its cause.
+// (here the coarse limit's counter, ahead of the handler) is answered 500, and its cause is written once, at Error.
+// "Once" is what the console shows, whichever part keeps it so: the cause has one reason, so Effect's reporter, which
+// skips a cause it has seen, holds it as much as `logReporter` does (the case of two reasons is above).
 const dana = Member.make({
   id: MemberId.make("mem_dana"),
   name: "Dana Whitfield",
@@ -185,7 +193,7 @@ const DyingApp = TestFetch.layer(
 )
 
 layer(DyingApp)("a request that dies", (it) => {
-  it.effect("is answered 500 and reported once, at Error, with its cause", () =>
+  it.effect("is answered 500, and its cause is written once, at Error", () =>
     Effect.gen(function* () {
       const mark = yield* logMark
       const answer = yield* send({
