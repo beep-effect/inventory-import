@@ -10,6 +10,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Headers from "effect/http/Headers"
@@ -27,13 +28,17 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-const membership = (member: Member, removed: boolean): MemoryMembership =>
+const membership: {
+  (removed: boolean): (member: Member) => MemoryMembership
+  (member: Member, removed: boolean): MemoryMembership
+} = dual(2, (member: Member, removed: boolean): MemoryMembership =>
   MemoryMembership.make({
     member,
     userId: removed ? O.none() : O.some(UserId.make(`usr_${member.id}`)),
     joinedAt: O.none(),
     removed
   })
+)
 
 const dana = Member.make({
   id: MemberId.make("mem_dana"),

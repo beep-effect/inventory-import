@@ -26,6 +26,7 @@ for their port to commands (goals/commands-only) rather than being rewritten her
 ## Lane progress
 
 - Catalog domain is done. The ledger records zero places, the package type-check passed, and 293 focused tests passed.
+- Access domain and host are done. The ledger records zero places, both package type-checks passed, and 23 focused tests passed.
 
 ## Current blocker
 
