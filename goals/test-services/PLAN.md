@@ -20,7 +20,7 @@ research [02](../../explorations/effect-test-services/research/02-testclock-inve
 | 1 | The law and the words | The law (`Laws/Waits.check.ts`, on the pattern of `Scripts.check.ts`), its ledger `ledgers/waits.json` generated from the tree, and its exceptions list, empty. The standards: `engineering.md`, `schema-first.md` SF-7, `config-and-logs.md`, `building.md` "Tests", `laws.md`. The sentence in `goals/commands-only/SPEC.md`. TC-22 and TC-23, which need no source change. The ledger it starts with: 33 test and fixture files with 153 places, and 6 source files with 10 reads of `DateTime.nowUnsafe`. | done |
 | 2 | The client on TestClock | Source first: TC-25 with TC-28 (their two times are compared), TC-26. Then TC-4, TC-5, TC-6, TC-7, TC-9, TC-31. In `Model.atoms.test.ts`, `until` (`:157-160`, a poll every 10 ms for up to 5 s on a `Schedule`) and `withJumps` (`:166-170`, vi's fake timers with `shouldAdvanceTime`) move too: the law sees neither, so its count for the file can reach 0 while they still wait in real time. | done |
 | 3 | The catalog's screens on TestClock | TC-10 first. Source: TC-27, TC-29, TC-30. Then TC-11, TC-12, TC-13, and the new test TC-16. | done [rows](history/2026-11-29-catalog-screens-on-testclock.md) |
-| 4 | The app and the rest, and the retries out | TC-1, TC-2, TC-3, TC-8, TC-14, TC-15 and the new tests TC-17 to TC-21. D-14 moves the year in `Dates.ts` onto the caller's clock and `Dates.test.ts` onto `TestClock`. `PrSession.test.ts` waits for the stand-in to announce it has started, then advances `TestClock` once. `OutcomeRows.property.test.ts` measures processor time. The waits ledger empties, the exception list stays empty, and fast tests run once. | done [rows](history/2026-11-30-the-app-and-the-rest.md) |
+| 4 | The app and the rest, and the retries out | TC-1, TC-2, TC-3, TC-8, TC-14, TC-15 and the new tests TC-17 to TC-21. D-14 moves the year in `Dates.ts` onto the caller's clock; `Dates.test.ts` passes it fixed times, with no fake `Date`. `PrSession.test.ts` waits for the stand-in to announce it has started, then advances `TestClock` once. `OutcomeRows.property.test.ts` measures processor time. The waits ledger empties, the exception list stays empty, and fast tests run once. | done [rows](history/2026-11-30-the-app-and-the-rest.md) |
 | 5 | Printed output at the seams | `consoleMark` and `printedSince` to `test/support/`. TO-3, TO-4, TO-5, TO-6, TO-11, TO-12, TO-13. TO-1, TO-2. TO-15. TO-7 to TO-10. TO-14. | done |
 | 6 | The codecs | TS-30, TS-31, then TS-32 to TS-35 (TS-33 by cases, not the round trip; TS-34 is one case, the half-millionth tie). TS-37 to TS-40. The round trips TS-2, TS-8, TS-9, TS-10, TS-12, TS-13, TS-20 (fixed delimiter), TS-28. TS-1: each refused text a failure named per input. Our own words: TS-7, TS-23. Row by row [below](#pull-request-6-row-by-row). | done |
 
@@ -126,7 +126,8 @@ sending it what it refused before and comparing the words (`SchemaIssue.defaultF
 ## The law's exceptions
 
 Benjamin [chose no exception](../../explorations/effect-test-services/decisions/2026-11-30-the-law-ends-with-no-exception.md).
-`PrSession.test.ts` waits for the stand-in's file event before moving `TestClock` once. The exceptions list stays
+`PrSession.test.ts` waits for the stand-in's file event, then moves `TestClock` to one millisecond before the
+budget, where detection still waits, and over it. The exceptions list stays
 empty.
 
 ### Waits and clocks the law does not read
@@ -142,6 +143,16 @@ empty.
   writes to the address.
 - `packages/catalog/web/test/ItemsTableAddress.test.ts` fakes the same vendored timer through the Items table.
 - `apps/model/test/SignIn.test.ts` fakes the `Date` that Better Auth reads to decide when to renew a session.
+
+### Left: two tests that fake `Date` for a clock read of ours
+
+Found by the last step's reviewer; the law does not read them, and they are not library clocks, so they do not
+hold to `docs/standards/engineering.md`'s rule yet. Neither is moved here.
+
+- `apps/inventory/test/web/uploadProgress.test.ts` fakes `Date` for the time the Upload step saves its progress at
+  (`packages/review/src/SavedProgress.hook.ts`, read on the app's runtime, which this test builds whole).
+- `packages/catalog/web/test/StoredNotices.test.ts` fakes `Date` for `apiNow` in `Notices.atoms.ts`; it came from
+  main after pull request 3 was written.
 
 ## What the law does not see
 

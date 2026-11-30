@@ -10,6 +10,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
@@ -69,6 +70,9 @@ const detecting: {
     table: SourceTable
   ): Effect.Effect<Detection, never, SessionSources | SessionFixture> => detectingCase({ env, table })
 )
+
+/** One millisecond before a lookup is given up: detection is still waiting then. */
+const JUST_UNDER_THE_BUDGET = Duration.subtract(LOOKUP_BUDGET, Duration.millis(1))
 
 const decodeRows = S.decodeEffect(CodexThreadRow.pipe(S.Array, S.fromJsonString))
 
@@ -177,7 +181,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
         Effect.forkChild({ startImmediately: true })
       )
       yield* Deferred.await(started)
-      yield* TestClock.adjust(LOOKUP_BUDGET)
+      yield* TestClock.adjust(JUST_UNDER_THE_BUDGET)
+      expect(fiber.pollUnsafe()).toBeUndefined()
+      yield* TestClock.adjust("1 millis")
       const found = yield* Fiber.join(fiber)
       assertNone(found.facts.threadTitle)
       expect(A.some(found.notes, Str.includes("took longer than 3s"))).toBe(true)
@@ -417,7 +423,8 @@ const waitForStarted = Effect.fn("test.waitForStarted")(function* (): Effect.fn.
     Stream.runHead,
     Effect.forkChild
   )
-  yield* Deferred.await(installed)
+  // A watch that fails before it is ready fails the test here, not at Vitest's time limit.
+  yield* Deferred.await(installed).pipe(Effect.raceFirst(appeared.pipe(Fiber.join, Effect.asVoid)))
   if (yield* there) yield* Fiber.interrupt(appeared)
   else yield* Fiber.join(appeared)
 })
@@ -467,7 +474,9 @@ describe("the real sources, on a temporary folder", () => {
           )
         )
         yield* waitForStarted()
-        yield* TestClock.adjust(LOOKUP_BUDGET)
+        yield* TestClock.adjust(JUST_UNDER_THE_BUDGET)
+        expect(fiber.pollUnsafe()).toBeUndefined()
+        yield* TestClock.adjust("1 millis")
         const found = yield* Fiber.join(fiber)
         assertNone(found.facts.threadTitle)
         expect(A.some(found.notes, Str.includes("took longer than 3s"))).toBe(true)

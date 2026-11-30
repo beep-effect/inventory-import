@@ -103,28 +103,26 @@ const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
 const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`
 
 /** An item someone changed, in words: its SKU and name, who changed it and when. */
-function Changed(props: { readonly item: ChangedItem; readonly now: DateTime.Utc }) {
+function Changed(props: { readonly item: ChangedItem }) {
+  // Read where the line is drawn: the take-back dialog's lines are drawn when it opens, which may be long after the page.
+  const registry = useAtomValue(registryOf)
   return (
     <>
       <Code>{props.item.sku}</Code> {props.item.name}
       {O.match(props.item.changedBy, { onNone: () => ", changed since", onSome: (who) => `, changed by ${who}` })}
       {/* The moment is said when it was stored. */}
-      {O.match(props.item.changedAt, { onNone: () => "", onSome: (at) => ` on ${whenShort(at, props.now)}` })}
+      {O.match(props.item.changedAt, { onNone: () => "", onSome: (at) => ` on ${whenShort(at, apiNow(registry))}` })}
     </>
   )
 }
 
 /** The items named one after another, and how many more there are than the list shows. */
-function ChangedList(props: {
-  readonly items: ReadonlyArray<ChangedItem>
-  readonly count: number
-  readonly now: DateTime.Utc
-}) {
+function ChangedList(props: { readonly items: ReadonlyArray<ChangedItem>; readonly count: number }) {
   return (
     <ul className="mt-1 flex flex-col gap-0.5">
       {A.map(props.items, (item) => (
         <li key={item.sku}>
-          <Changed item={item} now={props.now} />
+          <Changed item={item} />
         </li>
       ))}
       {props.count > props.items.length ? <li>and {props.count - props.items.length} more</li> : null}
@@ -348,7 +346,7 @@ export function ResultStep(props: {
                   ? null
                   : ` It keeps the ${changedCount === 1 ? "item" : `${changedCount} items`} someone changed since:`}
               </p>
-              {changedCount === 0 ? null : <ChangedList items={changed} count={changedCount} now={now} />}
+              {changedCount === 0 ? null : <ChangedList items={changed} count={changedCount} />}
               <p>Your decisions in the review are kept, so you can review the file again and confirm it.</p>
             </div>
           </AlertDialogDescription>
@@ -443,7 +441,7 @@ export function ResultStep(props: {
                   ? "Every item it created or replaced has been changed since:"
                   : `Taking it back ${undoes} and keeps ${changedCount === 1 ? "this one" : "these"}:`}
               </p>
-              <ChangedList items={changed} count={changedCount} now={now} />
+              <ChangedList items={changed} count={changedCount} />
             </AlertDescription>
           </Alert>
         </div>
@@ -455,7 +453,7 @@ export function ResultStep(props: {
               Kept {items(keptCount)} that {keptCount === 1 ? "was" : "were"} changed after the import
             </AlertTitle>
             <AlertDescription>
-              <ChangedList items={kept} count={keptCount} now={now} />
+              <ChangedList items={kept} count={keptCount} />
             </AlertDescription>
           </Alert>
         </div>

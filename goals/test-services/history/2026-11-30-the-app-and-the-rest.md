@@ -28,9 +28,10 @@ The row ids are from [research 02](../../../explorations/effect-test-services/re
 - TC-20. `NewestFirst.slow.test.ts` checks that D1 lists the later role change and the later draft first, with
   their own timestamps.
 - TC-21. `AbandonedUploads.test.ts` checks the memory store on both sides of the one-hour cutoff.
-- D-14. The plan moves the year used by `Dates.ts` onto the caller's clock. `Dates.test.ts` moves from vi's
-  fake `Date` to `TestClock` with it.
-- `PrSession.test.ts`. Benjamin chose to wait for the stand-in's start signal and then advance `TestClock` once.
+- D-14. The plan moves the year used by `Dates.ts` onto the caller's clock. `Dates.test.ts` moves off vi's
+  fake `Date`: the formatter is pure now, and the test passes it fixed times.
+- `PrSession.test.ts`. Benjamin chose to wait for the stand-in's start signal and then advance `TestClock`:
+  to one millisecond under the budget, where detection still waits, and over it.
   The waits law ends with an empty exceptions list. [The decision](../../../explorations/effect-test-services/decisions/2026-11-30-the-law-ends-with-no-exception.md)
   records why the real process wait and the faked library clocks stay.
 - `OutcomeRows.property.test.ts` measures the budget in processor time.
