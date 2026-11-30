@@ -131,17 +131,15 @@ describe("a read that could not be made", () => {
           return Effect.runPromiseWith(context)(Effect.succeed(native))
         }
       })
-      const response = yield* Effect.promise(() =>
-        request("/api/v1/items", {
-          method: "POST",
-          body: "request body",
-          credentials: "include",
-          cache: "no-store",
-          redirect: "manual",
-          integrity: "sha256-example",
-          signal
-        })
-      )
+      const response = yield* request("/api/v1/items", {
+        method: "POST",
+        body: "request body",
+        credentials: "include",
+        cache: "no-store",
+        redirect: "manual",
+        integrity: "sha256-example",
+        signal
+      })
       assertDefined(observed)
       expect([observed.credentials, observed.cache, observed.redirect, observed.integrity]).toEqual([
         "include",

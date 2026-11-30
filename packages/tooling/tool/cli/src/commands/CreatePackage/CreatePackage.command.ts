@@ -1,0 +1,60 @@
+/**
+ * `create-package`: an empty package of a family, its files like its siblings' and registered at the root
+ * (goals/create-package, step 5).
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as Argument from "effect/cli/Argument"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+
+import { emit } from "../../Report.schema.ts"
+import { createPackageSentence } from "./CreatePackage.rules.ts"
+import { FamilyName, FoundationKind, LayerName, PackageRequest } from "./CreatePackage.schema.ts"
+import { createPackage, rootFormat, rootInstall } from "./CreatePackage.task.ts"
+
+const name = Argument.String("name").pipe(
+  Argument.withDescription(
+    "The package's name, or for a context's layer the context's: small letters and digits, at most four words joined by hyphens (pricing, stock-count)"
+  )
+)
+const family = Flag.Literals("family", FamilyName.literals).pipe(
+  Flag.withDescription(
+    "The family: context, drivers, foundation, tooling or ui-system (kernel, infra, ontology, web-kit and app are refused, with the reason)"
+  )
+)
+const layer = Flag.Literals("layer", LayerName.literals).pipe(
+  Flag.withDescription("The layer: contract, domain, host or web for a context; review or library for ui-system"),
+  Flag.optional
+)
+const kind = Flag.Literals("kind", FoundationKind.literals).pipe(
+  Flag.withDescription("The kind of a foundation package: modeling, primitive, testing or typing"),
+  Flag.optional
+)
+const description = Flag.String("description").pipe(
+  Flag.withDescription("The package.json description: what the package holds"),
+  Flag.optional
+)
+const dryRun = Flag.Boolean("dry-run").pipe(
+  Flag.withDescription("Say the files and the root edits, and write nothing"),
+  Flag.withDefault(false)
+)
+
+/**
+ * `create-package <name> --family <family> [--layer <layer>] [--kind <kind>] [--description <text>] [--dry-run]`.
+ */
+export const createPackageCommand = Command.make(
+  "create-package",
+  { name, family, layer, kind, description, dryRun },
+  (flags) =>
+    Effect.flatMap(
+      createPackage(PackageRequest.make(flags), { install: rootInstall, format: rootFormat }),
+      emit(createPackageSentence)
+    )
+).pipe(
+  Command.withDescription(
+    "Make an empty package of a family, with the files its siblings have, registered in the root's workspaces, fallow's projects and, with screens, the app's two lists; then config-sync and the install"
+  )
+)

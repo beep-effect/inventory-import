@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { TakenBack } from "../../Import/values/TakenBack.value.ts"
@@ -12,6 +13,7 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { DecisionHistory } from "./DecisionHistory.value.ts"
 import { DecisionRow } from "./DecisionRow.value.ts"
+import { DraftActivity } from "./DraftActivity.value.ts"
 import { DraftFact } from "./DraftFact.value.ts"
 import { DraftPlace } from "./DraftPlace.value.ts"
 import { DraftStart } from "./DraftStart.value.ts"
@@ -23,7 +25,8 @@ import { InputPlace } from "./InputPlace.value.ts"
  *
  * What one input of `DraftRows` writes for its import: the facts it adds, the decisions of the rows it touched (and
  * the rows that hold none now), the act it adds to the history, the parts a match took back that it names, and the
- * import's place after it. Staging adds the draft's start and upload Activity to that same write.
+ * import's place after it. Staging adds the draft's start and upload Activity. Reopening and removal add their
+ * Activity, and removal clears the draft's stored rows.
  *
  * **Gotchas**
  *
@@ -36,6 +39,12 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import written" })),
     start: DraftStart.pipe(S.OptionFromOptionalKey),
+    activity: DraftActivity.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    removes: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether this write removes the import's draft rows" }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
+    ),
     decisionHistory: S.Array(DecisionHistory).annotateKey({ description: "The review history through this place" }),
     place: InputPlace,
     facts: S.Array(DraftFact).pipe(S.annotateKey({ description: "The facts the input adds" })),
@@ -58,6 +67,8 @@ export declare namespace DraftWrite {
   export interface Encoded {
     readonly importId: string
     readonly start?: DraftStart.Encoded
+    readonly activity?: DraftActivity.Encoded
+    readonly removes?: boolean
     readonly decisionHistory: ReadonlyArray<DecisionHistory.Encoded>
     readonly place: InputPlace.Encoded
     readonly facts: ReadonlyArray<DraftFact.Encoded>

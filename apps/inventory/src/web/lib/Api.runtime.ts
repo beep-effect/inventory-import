@@ -44,12 +44,7 @@ const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
       const answer = takeEarly(Str.replace(/^https?:\/\/[^/]+/, "")(request.url))
       return yield* O.match(answer, {
         onNone: () => response,
-        onSome: (answer) =>
-          Effect.tryPromise({
-            try: () => answer,
-            catch: (cause) =>
-              new HttpClientError.HttpClientError({ reason: new HttpClientError.TransportError({ request, cause }) })
-          }).pipe(Effect.map((native) => HttpClientResponse.fromWeb(request, native)))
+        onSome: Effect.map((native: Response) => HttpClientResponse.fromWeb(request, native))
       })
     })
   )
