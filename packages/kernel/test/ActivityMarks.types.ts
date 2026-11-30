@@ -9,6 +9,7 @@
  */
 
 import type * as S from "effect/Schema"
+import type * as Types from "effect/Types"
 import * as Model from "effect/schema/Model"
 
 import { Activity } from "@inventory/kernel/Activity"
@@ -20,16 +21,14 @@ const agent = Model.FieldOption(DisplayName)
 const createdAt = Model.DateTimeInsert
 const reference = Model.FieldOption(TraceId)
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
-
 /** Every side of two schemas agrees, compared in both directions. */
 type Agree<Marked extends S.Top, Unmarked extends S.Top> = [
-  Same<Marked["Type"], Unmarked["Type"]>,
-  Same<Unmarked["Type"], Marked["Type"]>,
-  Same<Marked["Encoded"], Unmarked["Encoded"]>,
-  Same<Unmarked["Encoded"], Marked["Encoded"]>,
-  Same<Marked["~type.make.in"], Unmarked["~type.make.in"]>,
-  Same<Unmarked["~type.make.in"], Marked["~type.make.in"]>
+  Types.Equals<Marked["Type"], Unmarked["Type"]>,
+  Types.Equals<Unmarked["Type"], Marked["Type"]>,
+  Types.Equals<Marked["Encoded"], Unmarked["Encoded"]>,
+  Types.Equals<Unmarked["Encoded"], Marked["Encoded"]>,
+  Types.Equals<Marked["~type.make.in"], Unmarked["~type.make.in"]>,
+  Types.Equals<Unmarked["~type.make.in"], Marked["~type.make.in"]>
 ] extends [true, true, true, true, true, true]
   ? true
   : false
@@ -66,9 +65,13 @@ export type CreatedAtVariants = readonly [
  * takes no `reference` (it starts as None).
  */
 export type ReferenceVariants = readonly [
-  Holds<Same<(typeof Activity.select.fields.reference)["Type"], (typeof reference.schemas.select)["Type"]>>,
-  Holds<Same<(typeof Activity.select.fields.reference)["Encoded"], (typeof reference.schemas.select)["Encoded"]>>,
-  Holds<Same<(typeof Activity.insert.fields.reference)["Encoded"], (typeof reference.schemas.insert)["Encoded"]>>,
+  Holds<Types.Equals<(typeof Activity.select.fields.reference)["Type"], (typeof reference.schemas.select)["Type"]>>,
+  Holds<
+    Types.Equals<(typeof Activity.select.fields.reference)["Encoded"], (typeof reference.schemas.select)["Encoded"]>
+  >,
+  Holds<
+    Types.Equals<(typeof Activity.insert.fields.reference)["Encoded"], (typeof reference.schemas.insert)["Encoded"]>
+  >,
   Holds<Agree<typeof Activity.json.fields.reference, typeof reference.schemas.json>>,
   Holds<Agree<typeof Activity.jsonCreate.fields.reference, typeof reference.schemas.jsonCreate>>,
   Holds<Agree<typeof Activity.jsonUpdate.fields.reference, typeof reference.schemas.jsonUpdate>>
@@ -76,7 +79,7 @@ export type ReferenceVariants = readonly [
 
 /** `Activity.make` takes a value with no `reference`: the line of anything but a failed attempt leaves it out. */
 export type MakeTakesNoReference = Holds<
-  Same<{} extends Pick<(typeof Activity)["~type.make.in"], "reference"> ? true : false, true>
+  Types.Equals<{} extends Pick<(typeof Activity)["~type.make.in"], "reference"> ? true : false, true>
 >
 
 /** The class itself is the select variant's fields: its own constructor takes the same `id`. */
@@ -84,5 +87,5 @@ export type ClassId = Holds<Agree<(typeof Activity.fields)["id"], typeof id.sche
 
 /** `Activity.insert.make` takes a value with no `id`: the key is optional in its input. */
 export type InsertTakesNoId = Holds<
-  Same<{} extends Pick<(typeof Activity.insert)["~type.make.in"], "id"> ? true : false, true>
+  Types.Equals<{} extends Pick<(typeof Activity.insert)["~type.make.in"], "id"> ? true : false, true>
 >

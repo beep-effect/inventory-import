@@ -7,7 +7,7 @@
  *
  * The scanner reads the paths {@link isSchemaIdiomHintPath} accepts and remembers each hint by its `(field, kind)`
  * within the session and file, so a declined hint is not repeated on the next edit. The rule not to break: the
- * variable's name and the key parts stay as they were before the shared core, so `.claude/hooks/schema-idiom.sh` and
+ * variable's name and the key parts stay as they were before the shared core, so `beep hook schema-idiom` and
  * a state file written earlier keep working.
  *
  * @packageDocumentation
@@ -29,7 +29,7 @@ import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
 
 /**
  * Environment variable naming the file that remembers which hints a session has already seen;
- * `.claude/hooks/schema-idiom.sh` sets it.
+ * `beep hook schema-idiom` reads it, and names one per checkout when it is not set (`commands/Hook/EditHook.task.ts`).
  *
  * @category configuration
  */
