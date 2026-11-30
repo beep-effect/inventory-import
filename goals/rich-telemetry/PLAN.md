@@ -139,6 +139,8 @@ All in [the packet's decisions](../../explorations/observability/decisions/), on
 
 ## Closing note
 
+Closed 2026-11-30, with one acceptance line open ([the decision](../../explorations/observability/decisions/2026-11-30-rich-telemetry-closes-collector-open.md)); the upstream list stays a list ([the decision](../../explorations/observability/decisions/2026-11-30-upstream-list-only.md)).
+
 The seven steps merged as #319, #333, #340, #348, #344, #365 and this one, with #364 between (a span test and the
 hosted upload staging crossed on main).
 
