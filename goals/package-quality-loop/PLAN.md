@@ -38,11 +38,11 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 | A | `@beep/csv` | #186 | 4 | done |
 | A | `@beep/xlsx` | #184 | 4 | done |
 | A | `@inventory/ui` (not `src/components/`, answer 14), walked twice | #202 | 4 | done |
-| A | `@beep/repo-cli` (`packages/tooling/tool/cli`) | | 3 | doing |
-| B | `@inventory/kernel` | | | todo |
-| B | `@inventory/review` | | | todo |
-| C | `@inventory/access-contract` | | | todo |
-| C | `@inventory/catalog-contract` | | | todo |
+| A | `@beep/repo-cli` (`packages/tooling/tool/cli`) | #242 | 4 | done |
+| B | `@inventory/kernel` | #247 | 4 | done |
+| B | `@inventory/review`, walked once | #258 | 4 | doing |
+| C | `@inventory/access-contract` | | | doing |
+| C | `@inventory/catalog-contract` | | | doing |
 | C | `@inventory/usage-contract` | | | todo |
 | C | `@inventory/client` | | | todo |
 | D | `@inventory/access-domain` | | | todo |
@@ -104,7 +104,13 @@ Filled as the loop runs. Each holds the package, the file and line, the finding,
 86 from wave A, each with its file, line and proposed change in [held.md](held.md): csv 22, ui 20, xlsx 19,
 vocabulary 10, openrouter 8, better-auth 5, d1 2. Each would change what a person sees or what the code does (the
 verifier's call, not checked one by one); none was changed. Ten of csv's closed on 2026-11-29, when the code they
-were in (the streaming channels and `Csv.decodeSchema`) was deleted, so 76 remain, csv 12.
+were in (the streaming channels and `Csv.decodeSchema`) was deleted, so 76 remain, csv 12. Two more went on the refresh after #222: the machine's state now keeps each cell's text and quotation flag together, and the streaming reader with its cumulative positions is gone; the header-row codec's half of a third stays, its streaming writer's half went. So 74 remain, csv 10, each cited at today's lines.
+
+Wave A's repo-cli (#242) held 25 and wave B 26 (kernel 2, review 24), in the same file.
+
+### Decided
+
+- **A row unticked in a fix group stays unticked after a reload** (2026-11-29, [decision](../../decisions/2026-11-29-whether-a-row-unticked-in-a-fix-group-stays-unticked-after-a-reload.md)): review's walk found that a reload ticks it again, because saved progress has never stored ticks. Benjamin chose to save them; it is built in its own pull request, after #258.
 
 ### Rule bodies the lock holds
 
