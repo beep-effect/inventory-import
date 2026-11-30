@@ -13,10 +13,11 @@ memLevel 8, windowBits 15) in the gzip frame Python writes gave the 17 files byt
 agent recommended the same.
 
 - How does the command compress, so `repin.py` can be deleted? Options: "Add pako (Recommended)"; "Ship bun's gzip";
-  "Keep repin.py for now". Answer: pako 2.1.0 (with `@types/pako` 2.0.4) is an exact-pinned dev dependency of
-  the repository's CLI (`packages/tooling/tool/cli`), and `Deflate` runs its `deflateRaw` and, for the registry's
-  files, its `ungzip`. A repin to the present commit changes no file, and the bytes do
-  not depend on the zlib inside the bun that runs the command. `repin.py` and its ledger line go.
+  "Keep repin.py for now". Answer: pako 2.1.0 is an exact-pinned dependency of the repository's CLI
+  (`packages/tooling/tool/cli`), `@types/pako` 2.0.4 a dev dependency, and `Deflate` runs pako's `deflateRaw` and,
+  for the registry's files, its `ungzip`. It is a dependency, not a dev dependency, because `boundaries:check` refuses
+  a package `src` imports that is declared only for tests. A repin to the present commit changes no file, and the
+  bytes do not depend on the zlib inside the bun that runs the command. `repin.py` and its ledger line go.
 
 Rejected:
 

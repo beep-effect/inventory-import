@@ -298,11 +298,12 @@ package's tar:
 | Bun's zlib, fflate, the system's zlib-ng | differ |
 
 A new dependency is Benjamin's, and he chose pako
-(`explorations/ideal-architecture/decisions/2026-11-29-commands-only-repin-deflates-with-pako.md`). pako 2.1.0 and
-`@types/pako` 2.0.4 are exact-pinned dev dependencies of `packages/tooling/tool/cli`, and `Deflate` runs pako's
-`deflateRaw` with those settings and its `ungzip` for the registry's files, so the service holds no Promise. A test holds
-the deflate, in its frame, to the SHA-256 Python 3.15's `GzipFile(mtime=0, filename="")` gave 2,000 lines of text
-(10,215 bytes), and reads it back.
+(`explorations/ideal-architecture/decisions/2026-11-29-commands-only-repin-deflates-with-pako.md`). pako 2.1.0 is an
+exact-pinned dependency of `packages/tooling/tool/cli` and `@types/pako` 2.0.4 a dev dependency (asked for as a dev
+dependency, pako moved to `dependencies` because `boundaries:check` refuses a package `src` imports that is declared
+for tests only). `Deflate` runs pako's `deflateRaw` with those settings and its `ungzip` for the registry's files, so
+the service holds no Promise. A test holds the deflate, in its frame, to the SHA-256 Python 3.15's
+`GzipFile(mtime=0, filename="")` gave 2,000 lines of text (10,215 bytes), and reads it back.
 
 Old against new, on the same tree; standard output, standard error and the exit code compared:
 
