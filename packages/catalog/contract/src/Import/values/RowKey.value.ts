@@ -5,15 +5,13 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
-
-import { rowIdPattern } from "../../values/RowId.id.ts"
+import { rowIdText } from "../../values/RowId.id.ts"
 
 /**
  * A row id as text: the key a draft has always held, checked against the row id's form (`RowId`). A key of any other
  * form names no row, so a record drops it and a list refuses it.
  */
-export const RowKey = S.String.check(S.isPattern(rowIdPattern))
+export const RowKey = rowIdText
 /** The decoded value of `RowKey`: a row id as text. */
 export type RowKey = typeof RowKey.Type
 /** `RowKey` on the wire. */

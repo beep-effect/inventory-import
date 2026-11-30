@@ -17,6 +17,7 @@ import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.c
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
+import { conflictMarkers, conflictMarkersSentence } from "./ConflictMarkers.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
@@ -136,6 +137,11 @@ export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
     "Every mark on a record is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary"
   )
 )
+
+/** `laws conflict-markers`: no line of a merge conflict in any file git would commit. */
+export const conflictMarkersCommand = Command.make("conflict-markers", {}, () =>
+  Effect.flatMap(conflictMarkers(), emit(conflictMarkersSentence))
+).pipe(Command.withDescription("No line of a merge conflict is left in any file git would commit"))
 
 /** `laws private-paths`: no home path or private folder named in the scratchpad. */
 export const privatePathsCommand = Command.make("private-paths", {}, () =>
@@ -477,6 +483,7 @@ export const lawsCommand = Command.make("laws").pipe(
     blockFilesCommand,
     boundariesCommand,
     collectionsCommand,
+    conflictMarkersCommand,
     defaultsCommand,
     deprecatedApisCommand,
     diagnosticsCommand,

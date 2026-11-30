@@ -27,7 +27,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
 import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
-import { perKey } from "@inventory/client/Api"
+import { perKey, press, registryOf } from "@inventory/client/Api"
 import { member } from "@inventory/client/MemberAtoms"
 import { toastCause } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
@@ -187,25 +187,38 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   useAtomMount(followDraft(view.id))
 
   // The person picked a file column for a field the headings left without one, from inside the review.
+  const registry = useAtomValue(registryOf)
   const matching = useAtomValue(matchColumn).waiting
-  const matchOne = useAtomSet(matchColumn, { mode: "promiseExit" })
   const match = (pick: { readonly field: Field; readonly column: number }, done: () => void) => {
     // True between a match made on this screen and the new view it returns, so the update is not announced as
     // someone else's.
     happened(DraftEvent.MatchStarted())
-    void matchOne({ id: view.id, field: pick.field, column: O.some(pick.column) }).then((exit) => {
-      happened(DraftEvent.MatchEnded())
-      done()
-      if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
+    press({
+      registry,
+      write: matchColumn,
+      value: { id: view.id, field: pick.field, column: O.some(pick.column) },
+      ended: (exit) => {
+        happened(DraftEvent.MatchEnded())
+        done()
+        Exit.match(exit, {
+          onSuccess: () => undefined,
+          onFailure: (cause) => toastCause(cause, { lead: O.none() })
+        })
+      }
     })
   }
   // Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person.
   const suggesting = useAtomValue(suggestFixes).waiting
-  const suggestNow = useAtomSet(suggestFixes, { mode: "promiseExit" })
   const suggest = () =>
-    void suggestNow(view.id).then((exit) => {
-      if (Exit.isSuccess(exit)) setLocal((now) => ({ ...now, suggested: O.some(exit.value) }))
-      else toastCause(exit.cause, { lead: O.some("No suggestions were made.") })
+    press({
+      registry,
+      write: suggestFixes,
+      value: view.id,
+      ended: (exit) =>
+        Exit.match(exit, {
+          onSuccess: (suggested) => setLocal((now) => ({ ...now, suggested: O.some(suggested) })),
+          onFailure: (cause) => toastCause(cause, { lead: O.some("No suggestions were made.") })
+        })
     })
   const suggested = local.suggested
 

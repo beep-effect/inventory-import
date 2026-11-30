@@ -69,6 +69,7 @@ export class Event extends Domain.Event(
  *     labelSize: 4
  *   }),
  *   below: "",
+ *   belowSize: 0,
  *   undone: Undone.noUndo
  * })
  *
@@ -102,6 +103,7 @@ export const evolve: {
           label: s.under.label,
           under: e.next,
           below: e.below,
+          belowSize: e.below.length,
           undone: Undone.make({ change: e.undo, step: e.step, by: e.by })
         })
       : RowState.Undecided.make({

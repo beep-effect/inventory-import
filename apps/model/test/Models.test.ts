@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HashSet from "effect/HashSet"
@@ -30,6 +31,8 @@ import {
 } from "@alchemy.run/domain/DefinitionError"
 import type { ModelHost } from "@alchemy.run/domain/Platform"
 
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -38,19 +41,32 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { modelsOn } from "../src/Models.host.ts"
+import { HostedModels, modelsOn } from "../src/Models.host.ts"
 import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
-import { PeopleStillIn, saidPerCall } from "./support/binding.ts"
+import { CatalogTwins, PeopleStillIn, saidPerCall } from "./support/binding.ts"
 
-/** Every served Api of the Worker, yielded once in process on the services `layer` builds. */
-const servedOn = <A, E, R>(layer: Layer.Layer<A, E, R>) =>
+/** Every served Api of the Worker, yielded once in process, each in its own model's context, on what `layer` builds. */
+const servedOn = <E, R>(layer: Layer.Layer<HostedModels, E, R>) =>
   layer.pipe(
     Layer.build,
     Effect.flatMap((services) =>
       Effect.gen(function* () {
-        yield* UsageServerApi.clientInProcess
-        yield* UsageMemberApi.clientInProcess
-      }).pipe(Effect.provideContext(services), saidPerCall)
+        const models = Context.get(services, HostedModels)
+        yield* Effect.provideContext(
+          Effect.gen(function* () {
+            yield* UsageServerApi.clientInProcess
+            yield* UsageMemberApi.clientInProcess
+          }),
+          models.usage
+        )
+        yield* Effect.provideContext(
+          Effect.gen(function* () {
+            yield* CatalogServerApi.clientInProcess
+            yield* CatalogMemberApi.clientInProcess
+          }),
+          models.catalog
+        )
+      }).pipe(saidPerCall)
     ),
     Effect.scoped
   )
@@ -136,7 +152,9 @@ describe("the model's Worker, put together in memory", () => {
   it.effect(
     "builds every model it hosts and serves each of their Apis",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const exit = yield* servedOn(modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn })).pipe(Effect.exit)
+      const exit = yield* servedOn(
+        modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
+      ).pipe(Effect.exit)
       expect(whyOf(exit)).toBe("built")
     })
   )

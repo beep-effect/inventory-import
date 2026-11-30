@@ -12,15 +12,14 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
- * The models the Worker hosts, by the name their addresses carry: the usage model now; the catalog joins at move 3
- * once it is hosted.
+ * The models the Worker hosts, by the name their addresses carry: the usage model and the catalog's (host-14).
  *
  * @category schemas
  */
-export const HostedModel = LiteralKit(["usage"]).annotate({
+export const HostedModel = LiteralKit(["usage", "catalog"]).annotate({
   identifier: "@inventory/model-app/HostedModel/HostedModel",
   description: "A model the model's Worker hosts, by the name its addresses carry",
-  examples: ["usage"]
+  examples: ["usage", "catalog"]
 })
 
 /**
@@ -36,7 +35,7 @@ export type HostedModel = typeof HostedModel.Type
  * @category models
  */
 export declare namespace HostedModel {
-  export type Encoded = "usage"
+  export type Encoded = "usage" | "catalog"
 }
 
 /**
