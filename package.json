@@ -55,6 +55,7 @@
     "imports:fix": "bun packages/tooling/tool/cli/src/bin.main.ts laws imports --write",
     "keys:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws keys",
     "lint": "turbo run lint",
+    "lint:fix": "bun packages/tooling/tool/cli/src/bin.main.ts lint fix",
     "lockfile:check": "bun packages/tooling/tool/cli/src/bin.main.ts deps lockfile",
     "model-inputs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws model-inputs",
     "module-headers:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws module-headers",
