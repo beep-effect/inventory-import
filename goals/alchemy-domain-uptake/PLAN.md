@@ -121,7 +121,7 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 | 1: the read side and the reactions, in memory | catalog-07, 08, 09, 10, 12, 13, 15, 18, 22, 23, 28, 29, access-05, host-15, host-23, tests-17, tests-18, web-18 | doing [notes](history/2026-11-29-status-notes.md) |
 | 2: D1 behind the ports, and the handlers | host-16, catalog-05, 16, 17, 19, 20, 21, 24, 25, host-18, host-21, host-22, tests-19, 22, 23, 24, 25 | todo [notes](history/2026-11-29-status-notes.md) |
 | 3: hosted, under `alchemy dev` | host-14, host-17, host-20, tests-20 | todo |
-| 4: the screens | web-09 to 15, web-19, 20, 21, 23 to 28, catalog-03, tests-26 | todo |
+| 4: the screens | web-09 to 15, web-19, 20, 21, 23 to 28, catalog-03, tests-26 | doing |
 | 5: what leaves once nothing calls it | catalog-06 (the endpoint), catalog-30, host-19, tests-15, tests-16 | todo |
 | 6: his stage | tests-21 | todo [notes](history/2026-11-29-status-notes.md) |
 | Held, against an answered decision | catalog-26, catalog-27 | todo [notes](history/2026-11-29-status-notes.md) |
@@ -129,6 +129,12 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 His answers of the second round, the same day: the Result step reads "Writing your items" with no counts until the last item is written (Q7); the projection reads a member's name when it writes a line (Q6); `TakeBackItems`, `ImportBatches`, `TakeBackPreview` and an address per model go into the brief as named (Q9); a row's typed values are listed in the item's field order (web-16).
 
 Built on 2026-11-29:
+
+- **web-09**, the browser client. `Models.runtime.ts` binds Catalog's member Api beside Usage at
+  `/api/model/catalog/member`. Commands and one-shot reads carry the page member header. Each live read
+  opens on its member's address. `Catalog.runtime.ts` gives the catalog screens model atoms beside the HTTP
+  client. In `test/web/session.test.ts`, a command atom changes a column match and a read sees it on the
+  memory host. Existing HTTP callers switch in their own items.
 
 - **catalog-04** `done`: `CatalogMemberApi` (`src/CatalogMember.api.ts`: `MatchColumn`, `ReopenImport`, the four acts) and `CatalogServerApi` (`src/CatalogServer.api.ts`: `StageImport`, `ConfirmImport`, `TakeBackImport`, `RemoveImport`, `RecordSuggestion`), export keys `./MemberApi` and `./ServerApi`. `CatalogApi` stays the whole-model Api the proofs, the explore test and the mutants read, so the lock is untouched. `test/CatalogApis.api.test.ts`: each of the eleven commands is on exactly one Api; nobody, a viewer and the second organization's member are refused every command; a member's client has none of the five server calls, at run time and at the type-check. Seen failing with `ConfirmImport` added to the member list. `StageImport` server-only and `ReopenImport` a member's are the item's reading, his to overturn.
 - **catalog-11** `done`: `Import/ImportStatus.view.ts`, on the member Api (`./ImportStatus`), keyed by the import, its state the import's own state folded by each event's `evolve`, guarded by `Session` and a `validate` that answers `ImportNotFound` to another organization, a never-staged id and a member no longer held. Every host of `Catalog` now takes its Layer (`CatalogHandlers`), so the stories, Verify's test, the Api tests and the fold test of `packages/catalog/web` give it. `test/ImportStatus.api.test.ts` (6 cases), seen failing with the organization check out and with the member check out. Verify passes with the lock unchanged; `Tutorial.test.ts` part 2 is rewritten on the view. The prove tests assert Deciding 197, Undoing 183, DecidingGroup 52, UndoingGroup 68 (the counts under tests-06 above are older). A viewer reads the view, as `GET /imports/:id` allows today, so `NotPermitted` is declared and never raised: his to overturn. `confirmedBy` of the item's sketch is left out. For host-14: a read is judged on the key's state before it waits for `atLeast`, so the staging handler sends `StageImport` with `consistency: "strong"`. Not hosted, no screen.

@@ -14,6 +14,7 @@ import type * as O from "effect/Option"
 
 import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -21,8 +22,6 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
-
-import { Session } from "../src/Actor/Session.middleware.ts"
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so

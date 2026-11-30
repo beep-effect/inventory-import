@@ -152,7 +152,8 @@ const world = () => {
   configureCatalog({
     ...makeApi(ManagedRuntime.make(Layer.merge(catalogLayer(client), recorded)), CatalogClient),
     runtime: ManagedRuntime.make(Layer.empty),
-    apiPrefix: "/api/v1"
+    apiPrefix: "/api/v1",
+    model: O.none()
   })
   browser.said.length = 0
   browser.described.length = 0

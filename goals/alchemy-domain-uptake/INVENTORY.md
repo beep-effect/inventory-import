@@ -1482,6 +1482,9 @@ Each item: **Block** is the library's; **Where** the lines it changes; **Today**
 
 ### web-09: The catalog screens reach the model through its member Api's client, beside the calls that stay HTTP
 
+- **Implementation**: `Models.runtime.ts` builds the browser's Catalog member client, and `Catalog.runtime.ts`
+  exposes `catalogModel` over its actual Api service. `test/web/session.test.ts` sends a command from the atom
+  runtime and reads the committed match in process. Both calls carry the page member's header.
 - **Block**: Api, Api clients, Middleware, DefaultConsistency
 - **Where**: `packages/catalog/web/src/Catalog.runtime.ts:23-34`, `packages/catalog/web/src/Catalog.runtime.ts:36-42`, `packages/catalog/web/src/Catalog.runtime.ts:64`, `packages/catalog/web/src/Catalog.runtime.ts:70`, `packages/catalog/web/src/Catalog.runtime.ts:76`, `packages/catalog/web/src/Catalog.data.ts:10-32`, `packages/catalog/web/test/support/catalog.ts:42`, `packages/catalog/model/src/Catalog.model.ts:161-165`, `apps/inventory/src/web/lib/OfThisPage.rules.ts:44-61`
 - **Today**: `CatalogClient` is one `HttpApiClient.Client` over the contract's three groups (imports, items, assistant), bound once by `configureCatalog`; `callWrite` retries a write twice, `call` sends once, `fork` runs requests outside atoms, and `catalogApi = makeApiAtoms(CatalogClient)` gives reads keyed by `catalogKeys` that a write makes stale with `invalidate`. No file under src imports `@alchemy.run/domain`, and nothing here can follow a live read.
