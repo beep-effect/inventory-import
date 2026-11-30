@@ -83,7 +83,10 @@ export const bindingsFromStack = Effect.fnUntraced(function* <Props extends obje
 
 /** A D1 binding as workerd hands it: an object that prepares statements and runs a batch. */
 const isD1Database = (binding: unknown): binding is D1Database =>
-  P.hasProperty(binding, "prepare") && P.hasProperty(binding, "batch")
+  P.hasProperty(binding, "prepare") &&
+  P.isFunction(binding.prepare) &&
+  P.hasProperty(binding, "batch") &&
+  P.isFunction(binding.batch)
 
 /**
  * The site's D1 database from the Worker's `env`, read in each execution, since a Worker's `env` is filled once it

@@ -11,6 +11,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { ApiSegment } from "./internal/ApiSegment.schema.ts"
+
 /**
  * The models the Worker hosts, by the name their addresses carry: the usage model and the catalog's (host-14).
  *
@@ -38,6 +40,8 @@ export declare namespace HostedModel {
   export type Encoded = "usage" | "catalog"
 }
 
+export type { ApiSegment } from "./internal/ApiSegment.schema.ts"
+
 /**
  * Where a member's page reaches `model` on the Worker: `/usage/member`. A live read's address adds the member's id as
  * its last segment (decided by the rule on 2026-11-27, for Benjamin to overrule), so a path under it is the member's
@@ -45,7 +49,7 @@ export declare namespace HostedModel {
  *
  * @category behaviour
  */
-export const memberPathOf = (model: HostedModel): string => `/${model}/member`
+export const memberPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.member}`
 
 /**
  * Where the site's Worker reaches what only a server may send to `model` (`TakeCall` for usage), over the service
@@ -53,4 +57,4 @@ export const memberPathOf = (model: HostedModel): string => `/${model}/member`
  *
  * @category behaviour
  */
-export const serverPathOf = (model: HostedModel): string => `/${model}/server`
+export const serverPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.server}`

@@ -46,7 +46,7 @@ import {
   waitingGroups,
   workList
 } from "./ReviewDraft.rules.ts"
-import type { Act, Entry } from "./ReviewRegion.schema.ts"
+import type { Act, Entry, HistoryBinding } from "./ReviewRegion.schema.ts"
 import type {
   Counts,
   FixGroup,
@@ -121,6 +121,8 @@ export interface RegionInput {
   readonly unticked?: Atom.Writable<UntickedRows>
   /** Where each press that changed something goes as one act, with its step and its rows. Undo and redo send none. */
   readonly onAct: Atom.Writable<unknown, Act>
+  /** The caller's recorded history and the presses it handles. */
+  readonly history: O.Option<HistoryBinding>
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
   /** "apply" where the rules' fixes arrive in force: one the person undid or turned down stays turned down. */
   readonly ruleFixes: Atom.Atom<RuleFixMode>
