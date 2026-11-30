@@ -58,7 +58,7 @@ Private means absent from the package's `exports`. A test sits in `test/<Module>
 | `.screen.tsx` | one component, the screen; no other component, no atom built | `<Stem>` |
 | `.component.tsx` | components only, a flat compound | `<Stem>` and names that start with it (`PageHeader`, `PageHeaderTitle`); props as `<Component>Props` |
 | `.atoms.ts` | atoms, write atoms and functions that answer an atom | no suffix; a noun to read, a verb to write, `...Of` for a keyed one (made with `perKey`), `...Scope` for a scoped one |
-| `.runtime.ts` | the atom runtime, a factory of a kit of atoms, an Effect that works through the registry | in a slice `<Context>Client` and `<context>Api` |
+| `.runtime.ts` | the atom runtime, a factory of a kit of atoms, a function or an Effect that works through the registry | in a slice's root file `<Context>Client` and `<context>Api`; in a module's, free names |
 | `.state.ts` (web) | one machine | `State`, `Message`, `Intent`, `initial`, `update`, with the state's own cases; read whole as `<Stem>State` |
 | `.value.ts` | one exported shape, with its helpers and the lists only it uses | the stem |
 | `.rules.ts` | functions that ask for no service; a sentence builder is `...Sentence` | free |
@@ -110,11 +110,11 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
 
 - [ ] A test pins every stored key and stored shape the moves touch, and it passes unchanged on the last pull
   request (`bun run test`).
-- [ ] The pilot's notices: `packages/catalog/web/src/Notices/` holds the values, the rules, the atoms and
+- [x] The pilot's notices: `packages/catalog/web/src/Notices/` holds the values, the rules, the atoms and
   `KeptNotices.component.tsx`, read by the app through pattern keys with a `.tsx` target; the type-check, the Vite
   build and the tests pass (`bun run check`). Seen in the headless browser: a notice after another tab takes up
   rows, then dismissed.
-- [ ] The pilot's `PageHeader`: a flat compound with its skeleton in the same file. Seen in the headless browser on
+- [x] The pilot's `PageHeader`: a flat compound with its skeleton in the same file. Seen in the headless browser on
   the People and the Items pages, at desk and at phone width: the title, the line while loading and loaded, the
   actions under the title on a phone.
 - [ ] Each UI kind's row of `Kinds.schema.ts` states what its file holds, and `bun run beep laws block-files`
@@ -145,10 +145,8 @@ pilot tells more than a guess would.
 
 - Which kinds the review region, the client, the kit and the app's web folder open. A slice's web package
   [opens seven](../../explorations/ideal-architecture/decisions/2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads.md).
-- What a module's runtime file may hold: the pilot's `Notices/Notices.runtime.ts` holds two plain functions that
-  work through the registry, under their own names, where the kinds table names `<Context>Client` and `<context>Api`.
-- When a function that answers a title and a text (`noticeWords`) takes the name the words convention gives, since
-  three tests call it by its name.
+- How a skeleton beside its component marks itself: `ViewsSkeleton` has a slot of its own, `PageHeaderSkeleton`
+  carries the header's slots. Asked with step 6's law of a component's names.
 - Which files may sit at the root of a package that has module folders: only those whose stem is the context's
   name, as in the domain, or others too.
 - A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named
@@ -183,6 +181,10 @@ In `explorations/module-taxonomy/decisions/`:
 - [a UI shape is a file for each exported shape](../../explorations/module-taxonomy/decisions/2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape.md)
 - [four smaller conventions join](../../explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md)
 - [the UI grammar is a goal, built pilot first](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-grammar-is-a-goal-built-pilot-first.md)
+- [the UI grammar stands as the pilot shows it](../../explorations/module-taxonomy/decisions/2026-11-30-the-ui-grammar-stands-as-the-pilot-shows-it.md),
+  with [a module's runtime file holds free-named registry functions](../../explorations/module-taxonomy/decisions/2026-11-30-a-modules-runtime-file-holds-free-named-registry-functions.md),
+  [the page header keeps its content part](../../explorations/module-taxonomy/decisions/2026-11-30-the-page-header-keeps-its-content-part.md)
+  and [noticeWords is renamed with catalog-web](../../explorations/module-taxonomy/decisions/2026-11-30-noticewords-is-renamed-with-catalog-web.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
 

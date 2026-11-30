@@ -22,9 +22,10 @@ import { pastImports } from "@inventory/catalog-web/Imports"
 import { PastImportsList, pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/PastImports"
 import { ofMember } from "@inventory/client/MemberAtoms"
 import { failureOf, sayError } from "@inventory/client/SayError"
-import { PageHeader, Views } from "@inventory/ui/PageHeader"
+import { PageHeader, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
+import { Views } from "@inventory/ui/Views"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
@@ -69,7 +70,11 @@ export function ActivityPage() {
     view === "decisions" ? O.isNone(changes.data) : view === "events" ? O.isNone(events.data) : O.isNone(past.data)
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title="Activity" />
+      <PageHeader>
+        <PageHeaderContent>
+          <PageHeaderTitle>Activity</PageHeaderTitle>
+        </PageHeaderContent>
+      </PageHeader>
       <Views label="What to show">
         <Button variant="ghost" size="sm" aria-pressed={view === "decisions"} onClick={() => setView("decisions")}>
           Decisions {O.match(changes.data, { onNone: () => "", onSome: (rows) => rows.length })}

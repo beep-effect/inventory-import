@@ -510,14 +510,16 @@ export const kinds: Readonly<Record<string, Kind>> = {
   }),
   runtime: Kind.make({
     declares:
-      "the context's atom runtime, the factories that make a kit of atoms and the Effects that work through the registry",
+      "the context's atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry",
     heldBy: ["web", "client", "review", "app", "library"],
     elsewhere: {
       client:
-        "the atom runtime every context's is built on, the factories that make a kit of atoms and the Effects that work through the registry",
-      review: "the atom runtime, the factories that make a kit of atoms and the Effects that work through the registry",
-      app: "the atom runtime every context's is built on, the factories that make a kit of atoms and the Effects that work through the registry",
-      library: "the atom runtime, the factories that make a kit of atoms and the Effects that work through the registry"
+        "the atom runtime every context's is built on, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+      review:
+        "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+      app: "the atom runtime every context's is built on, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+      library:
+        "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
     },
     importedBy: screens,
     exportedBy: opensToTheApp
