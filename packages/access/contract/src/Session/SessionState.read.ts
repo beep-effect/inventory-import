@@ -115,6 +115,12 @@ export declare namespace Ready {
   }
 }
 
+const sessionCases = {
+  "signed-out": SignedOut,
+  "no-organization": NoOrganization,
+  ready: Ready
+} satisfies { readonly [Status in SessionStatus]: S.Constraint & { readonly Type: { readonly status: Status } } }
+
 /**
  * Everything the browser needs to know about who is signed in, in one answer: nobody, someone in no organization yet,
  * or a member with the organizations they can switch between, and the sign-in features this copy has on. Always a
@@ -124,7 +130,11 @@ export declare namespace Ready {
  * @category schemas
  */
 export const SessionState = SessionStatus.mapMembers(
-  Tuple.evolve([() => SignedOut, () => NoOrganization, () => Ready])
+  Tuple.evolve([
+    (member) => sessionCases[member.literal],
+    (member) => sessionCases[member.literal],
+    (member) => sessionCases[member.literal]
+  ])
 ).pipe(
   S.toTaggedUnion("status"),
   $I.annoteSchema("SessionState", {

@@ -110,7 +110,8 @@ describe("the wire", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const wire = { memberId: "mem_priya", name: "Priya Raman", email: null, role: "viewer", joinedAt: null }
       const person = yield* S.decodeUnknownEffect(Person)(wire)
-      expect([person.email, person.joinedAt]).toEqual([O.none(), O.none()])
+      assertNone(person.email)
+      assertNone(person.joinedAt)
       const back = yield* S.encodeEffect(Person)(person)
       expect(back).toEqual(wire)
     })
@@ -151,6 +152,7 @@ describe("the session cases", () => {
   } satisfies Omit<NoOrganization.Encoded, "status">
 
   it("keeps the session discriminants in vocabulary order", () => {
+    expect(SessionState.discriminants).toEqual(SessionStatus.literals)
     expect(SessionState.discriminants).toEqual(["signed-out", "no-organization", "ready"])
   })
 
@@ -207,7 +209,9 @@ describe("the email lookup key", () => {
   it.effect.each([
     { rule: "255 characters after trimming", email: `  a${atLimit}  ` },
     { rule: "internal whitespace", email: "sam okafor@example.test" },
-    { rule: "a second @", email: "sam@okafor@example.test" }
+    { rule: "a second @", email: "sam@okafor@example.test" },
+    { rule: "an empty local part", email: "@example.test" },
+    { rule: "an empty domain", email: "sam@" }
   ])("refuses an address with $rule", ({ email }) =>
     Effect.flip(S.decodeEffect(EmailToFind)(email)).pipe(
       Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
@@ -275,6 +279,16 @@ describe("local test account limits", () => {
   const offer = { password: "x", accounts: [account] }
   const offers = new TestSchema.Asserts(TestAccountsOffer).decoding()
   const accounts = new TestSchema.Asserts(TestAccount).decoding()
+  const session = new TestSchema.Asserts(SessionState).decoding()
+
+  it.effect("decodes a signed-out session with its test accounts, memberships and shared password", () =>
+    session.succeedEffect(
+      { status: "signed-out", features: { ...featuresWire, testAccounts: offer } },
+      SignedOut.make({
+        features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
+      })
+    )
+  )
 
   it.effect.each([1, 128])("accepts a password of length %i", (length) => {
     const input = { ...offer, password: Str.repeat(length)("x") }
