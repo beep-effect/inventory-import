@@ -6,17 +6,19 @@
  * @packageDocumentation
  */
 
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as TestClock from "effect/testing/TestClock"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
-import type * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 
 import { Models } from "../../../src/server/Models.service.ts"
 
@@ -61,3 +63,19 @@ export const statusOf = Effect.fn("test.statusOf")(function* (input: {
     Effect.orDie
   )
 }, Effect.scoped)
+
+/** Wait for the model writer to finish before a test presses Reopen or Take back. */
+export const itemsWritten = Effect.fn("test.itemsWritten")(function* (
+  input: Parameters<typeof statusOf>[0]
+): Effect.fn.Return<void, never, Models> {
+  const complete = (state: O.Option<ImportState.State>): boolean =>
+    O.exists(
+      state,
+      (held) =>
+        (ImportState.guards.Imported(held) || ImportState.guards.Open(held)) && held.writtenAt === held.confirmedAt
+    )
+  const state = yield* Effect.andThen(TestClock.adjust("25 millis"), statusOf(input)).pipe(
+    Effect.repeat({ until: complete, times: 2000 })
+  )
+  assertTrue(complete(state), "expected the model item writer to finish")
+})

@@ -56,7 +56,7 @@ import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllow
 import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
-import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import type { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.port"
 import { CatalogMemoryRef, catalogMemory, catalogMemoryWith } from "@inventory/catalog-domain/Catalog.memory"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -683,6 +683,25 @@ const request = (prompt: string) => ({
   payload: ViewRequest.make({ prompt, table: "Items", columns, searchable: false })
 })
 
+// A table at the catalog's limits: 40 columns, each select with 100 long values, too long a prompt for the model.
+const wideColumns: ColumnCatalog = [
+  ...columns,
+  ...A.makeBy(40 - columns.length, (i) =>
+    CatalogColumn.make({
+      id: `extra${i}`,
+      label: `Extra ${i}`,
+      type: "select",
+      sortable: false,
+      hideable: true,
+      operators: ["inArray"],
+      values: A.makeBy(100, (j) => `${Str.repeat(70)("v")} ${i}-${j}`)
+    })
+  )
+]
+const wideRequest = (prompt: string) => ({
+  payload: ViewRequest.make({ prompt, table: "Items", columns: wideColumns, searchable: false })
+})
+
 // A model that counts how often it is asked, and answers one sort.
 const sortChanges = [{ kind: "sort", column: "name", direction: "desc" }]
 const sortByName: unknown = { changes: sortChanges, cannot: "" }
@@ -1057,6 +1076,27 @@ describe("the table assistant, over the twins", () => {
         expect(got10).toBe(1)
         const got11 = yield* lines
         expect(got11).toEqual(["Priya Raman: Asked for a view: Items: 1 change to the view, answered by twin/model"])
+      })
+    )
+  })
+
+  layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("a table too large for the model", (it) => {
+    it.effect(
+      "the rules answer at once and the day's one call is still there for the next request",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof assistantEndpoints>> {
+        const assistant = yield* assistantEndpoints
+        const before = yield* Ref.get(asked)
+        const wide = yield* assistant.view(wideRequest("sort by name descending")).pipe(as(priya))
+        assertTrue(Result.isSuccess(wide), "expected the rules to answer")
+        expect(wide.success.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: tooLarge }))
+        expect(wide.success.changes).toEqual(sortChanges)
+        const after = yield* Ref.get(asked)
+        expect(after).toBe(before)
+        const next = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
+        assertTrue(Result.isSuccess(next), "expected the model to answer")
+        assertTrue(AnsweredBy.guards.Model(next.success.answeredBy))
+        const afterNext = yield* Ref.get(asked)
+        expect(afterNext).toBe(before + 1)
       })
     )
   })

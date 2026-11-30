@@ -18,10 +18,11 @@ import * as React from "react"
 
 import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
-import { NewOrganization } from "@beep/better-auth/ClientSchema"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
+import type { Pressable } from "@inventory/form/Form"
 import { noProblems } from "@inventory/form/Form"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
@@ -32,16 +33,21 @@ import { Spinner } from "@inventory/ui/components/spinner"
 
 import { shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
 import { authSentence } from "./internal/authWords.ts"
-import { slugFor } from "./internal/organizationSlug.ts"
+import { createOrganization } from "./internal/firstOrganization.ts"
+import { reportFormPress } from "./internal/forms.ts"
+import { withPageContext } from "./internal/pageContext.ts"
+import { roleWords } from "./internal/roleWords.ts"
 
 /** Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. */
-const preloadAuth = Atom.fn((_: void) => betterAuthClient.preload)
-
-const roleWord = { admin: "Admin", editor: "Editor", viewer: "Viewer" } as const
+const preloadAuth = Atom.fn((_: void) =>
+  withPageContext(
+    betterAuthClient.preload.pipe(Effect.catchDefect(() => Effect.logDebug("Better Auth preload failed")))
+  )
+)
 
 /** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)"). */
 const membershipsOf = (account: TestAccount) =>
-  A.map(account.memberships, (membership) => `${roleWord[membership.role]}, ${membership.organizationName}`)
+  A.map(account.memberships, (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`)
 
 /** Which of the page's two forms is shown: signing in, or making an account. */
 const shownForm = Atom.make<"sign-in" | "sign-up">("sign-in")
@@ -52,19 +58,15 @@ const shownForm = Atom.make<"sign-in" | "sign-up">("sign-in")
  */
 const accountPressed = Atom.make<O.Option<string>>(O.none())
 
-/** A press of the shown form's button, as TanStack's `handleSubmit` is called: its Promise comes in here, at the edge. */
-type Press = Parameters<typeof Effect.promise>[0]
+const pressSignIn = reportFormPress("The sign-in form stopped before it was sent")
 
-/** The shown form's button, pressed: TanStack checks the boxes, then hands what was typed to the form's own submit. */
-const formPressed = Atom.fn((press: Press) => Effect.promise(press))
+/**
+ * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the form, not a
+ * function: a setter given a function calls it as an updater and passes its result on, so the press would arrive as
+ * TanStack's promise and fail every time.
+ */
+const formPressed = Atom.fn((form: Pressable) => withPageContext(pressSignIn(() => form.handleSubmit())))
 
-/** Making the first organization of an account that has none; `onCreated` runs when Better Auth has made it. */
-const createOrganization = Atom.fn((sent: { readonly name: string; readonly onCreated: () => void }) =>
-  slugFor(sent.name).pipe(
-    Effect.flatMap((slug) => betterAuthClient.createOrganization(NewOrganization.make({ name: sent.name, slug }))),
-    Effect.tap(() => Effect.sync(sent.onCreated))
-  )
-)
 const organizationName = Atom.make("")
 
 /**
@@ -76,10 +78,7 @@ const refusalOf = (result: AsyncResult.AsyncResult<void, BetterAuthRefused>): O.
     ? O.none()
     : result.pipe(
         AsyncResult.error,
-        O.match({
-          onNone: () => "Something went wrong. Try again.",
-          onSome: authSentence
-        }),
+        O.match({ onNone: () => "Something went wrong. Try again.", onSome: authSentence }),
         O.some
       )
 
@@ -100,7 +99,10 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
   const preload = useAtomSet(preloadAuth)
   const testAccounts = O.flatMap(props.features, (features) => features.testAccounts)
   // Until the features are known nothing is offered that may then be refused.
-  const offer = O.match(props.features, { onNone: () => "closed" as const, onSome: (features) => features.signUp })
+  const offer = O.match(props.features, {
+    onNone: () => SignUpOffer.Enum.closed,
+    onSome: (features) => features.signUp
+  })
 
   const signUp = current === "sign-up"
   const pending = signingIn || signingUp
@@ -127,7 +129,7 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
 
   // Offered only where an account can be made: closed, the page is sign-in alone.
   const switchButton =
-    offer === "closed" ? null : (
+    offer === SignUpOffer.Enum.closed ? null : (
       <Button type="button" variant="ghost" onClick={switchForm}>
         {signUp ? "I already have an account" : "Create an account"}
       </Button>
@@ -146,10 +148,10 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
           </CardTitle>
           <CardDescription>
             {signUp
-              ? offer === "invited"
+              ? offer === SignUpOffer.Enum.invited
                 ? "For an email that has been invited. You will be the admin of a new organization."
                 : "You will be the admin of a new organization."
-              : offer === "closed"
+              : offer === SignUpOffer.Enum.closed
                 ? "Use your email and password. New accounts are added by the person who runs this app."
                 : "Use your email and password."}
           </CardDescription>
@@ -160,8 +162,7 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
             onSubmit={(event) => {
               event.preventDefault()
               setPressed(O.none())
-              if (signUp) press(() => signUpBoxes.handleSubmit())
-              else press(() => signInBoxes.handleSubmit())
+              press(signUp ? signUpBoxes : signInBoxes)
             }}
           >
             {signUp ? (

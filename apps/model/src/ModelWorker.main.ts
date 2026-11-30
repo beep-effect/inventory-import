@@ -26,7 +26,6 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
 
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
-import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 
 import { address } from "./Address.data.ts"
 import { backfillWait } from "./BackfillWait.data.ts"
@@ -79,7 +78,7 @@ const SessionsOnWorker = Layer.unwrap(
 )
 
 /**
- * The catalog's two stores on this Worker (`catalogStoresOn`): `DraftRows` and `ItemRows` written, and the catalog's
+ * The catalog's stores on this Worker (`catalogStoresOn`): `DraftRows` and `ItemRows` written, with confirm plans and the catalog's
  * reads answered, over the site's D1 database, the one the session lookup reads, which the stack migrates with the
  * site's migrations (`0011_item_rows.sql` among them). Read when the Worker starts, as the session lookup is; nothing is
  * queried then.
@@ -91,20 +90,13 @@ const CatalogStoresOnWorker = Layer.unwrap(
   })
 )
 
-const ConfirmPlansOnWorker = Layer.unwrap(
-  Effect.gen(function* () {
-    const env = yield* Cloudflare.WorkerEnvironment
-    return ConfirmPlanStoreD1.pipe(Layer.provide(modelD1(boundDatabase(env))))
-  })
-)
-
 const ModelRuntime = Effect.gen(function* () {
   const models = modelsOn({
     platform: DurableObjects,
     sessions: SessionsOnWorker,
     catalogStores: CatalogStoresOnWorker
   })
-  const services = yield* Layer.build(Layer.mergeAll(models, ConfirmPlansOnWorker, ModelObservability))
+  const services = yield* Layer.build(Layer.mergeAll(models, CatalogStoresOnWorker, ModelObservability))
   yield* ConfirmPlanSweep.pipe(Effect.provideContext(services))
   return yield* modelsWorker.pipe(Effect.provideContext(services))
 }).pipe(Effect.scoped)

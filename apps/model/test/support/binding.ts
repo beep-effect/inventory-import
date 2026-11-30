@@ -23,6 +23,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { HttpEffect } from "alchemy/Http"
 
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -86,7 +87,7 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
  * The catalog's `DraftStore` and `ItemRowStore` as their twins in memory, each test its own: what a fast test of the
  * Worker's composition gives `modelsOn` in place of the D1 stores.
  */
-export const CatalogTwins = Layer.mergeAll(draftRowsMemory, itemRowsMemory)
+export const CatalogTwins = Layer.mergeAll(draftRowsMemory, itemRowsMemory, ConfirmPlanStoreMemory)
 
 /**
  * A client whose requests the Worker's `fetch` answers in process, in `scope`: a response's body may be read after
