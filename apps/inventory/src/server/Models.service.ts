@@ -34,12 +34,16 @@ import * as Domain from "@alchemy.run/domain"
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import type { HostedModel } from "@inventory/model-app/HostedModel"
 import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
-import { modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import type { AllowanceAnswer } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
@@ -184,34 +188,41 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
   }
 
   /**
-   * In this Worker's memory, on a memory host `platform`: the model Worker's own composition (`modelsOn`), behind the
-   * model Worker's own session (`UsageSession`) over the one session lookup this Worker already holds, so a call is
+   * In this Worker's memory, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
+   * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
+   * holds, so a call is
    * judged here as it is there. Built once for the Worker's life, so the day's count lasts until the dev server
    * restarts. A live read does not work here: the memory host answers an upgrade with the runtime's own WebSocket
    * pair, which a request Effect's web adapter does not give it; no screen reads one at move 2.
    */
-  static readonly inMemoryOn = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
+  static readonly inMemoryOn = <A, E, R, E2, R2>(host: {
+    readonly platform: Layer.Layer<A, E, R>
+    readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore, E2, R2>
+  }) =>
     Layer.effect(
       Models,
       Effect.gen(function* () {
         const lookup = yield* SessionLookup
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
-        const hosted = yield* Layer.build(
+        const built = yield* Layer.build(
           modelsOn({
-            platform,
+            platform: host.platform,
             sessions: Layer.sync(SessionLookup, () => {
               const verdictOf: SessionLookupShape["verdictOf"] = lookup.verdictOf
               const memberNow: SessionLookupShape["memberNow"] = lookup.memberNow
               return SessionLookup.of({ verdictOf, memberNow })
-            })
+            }),
+            catalogStores: host.catalogStores
           })
         )
-        // Each hosted model's member Api, by the name its address carries.
+        const hosted = Context.get(built, HostedModels)
+        // Each hosted model's member Api, by the name its address carries, resolved in that model's own context.
         const members: { readonly [model in HostedModel]: ApiServer } = {
-          usage: yield* Effect.provideContext(UsageMemberApi, hosted)
+          usage: yield* Effect.provideContext(UsageMemberApi, hosted.usage),
+          catalog: yield* Effect.provideContext(CatalogMemberApi, hosted.catalog)
         }
         const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientInProcess.pipe(
-          Effect.provideContext(hosted),
+          Effect.provideContext(hosted.usage),
           Effect.provideContext(perCall)
         )
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
@@ -233,8 +244,12 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
       })
     ).pipe(Layer.provide(SessionSaidPerCall))
 
-  /** In this Worker's memory on `Domain.InMemory`, which stamps commands with the wall clock: `bun run dev`. */
-  static readonly inMemory = Models.inMemoryOn(Domain.InMemory)
+  /**
+   * In this Worker's memory on `Domain.InMemory`, which stamps commands with the wall clock: `bun run dev`. The
+   * catalog's projections and queries write and read its two stores on this Worker's own D1 database, the one the
+   * model's Worker is bound to when it runs.
+   */
+  static readonly inMemory = Models.inMemoryOn({ platform: Domain.InMemory, catalogStores: CatalogStoresD1 })
 }
 
 /**

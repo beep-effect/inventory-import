@@ -5,13 +5,16 @@
  */
 
 import * as BigDecimal from "effect/BigDecimal"
+import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 /** A cost as stored: digits, with up to four decimals, no sign, no exponent. */
 export const decimalPattern = /^\d{1,12}(?:\.\d{1,4})?$/
+
+const CostDigits = S.String.check(S.isPattern(decimalPattern)).annotate({ examples: ["12.33"] })
+const isCostDigits = S.is(CostDigits)
 
 // A cost drawn for a test is built from its whole dollars and its ten-thousandths, so every draw is a cost: a decimal
 // drawn at random and then checked would almost never have four decimals or fewer, and the draw would run out.
@@ -25,7 +28,7 @@ class CostParts extends S.Opaque<CostParts, { readonly brand: unique symbol }>()
   })
 ) {}
 const isCost = (input: unknown): input is BigDecimal.BigDecimal =>
-  BigDecimal.isBigDecimal(input) && decimalPattern.test(BigDecimal.format(input))
+  BigDecimal.isBigDecimal(input) && pipe(input, BigDecimal.format, isCostDigits)
 const Cost = S.declare(isCost, {
   identifier: "Cost",
   description: "A cost in US dollars, exact",
@@ -46,22 +49,13 @@ const Cost = S.declare(isCost, {
  *
  * @example S.decodeSync(UnitCost)("12.50") // BigDecimal 12.5, encoded again as "12.5"
  */
-export const UnitCost = S.String.check(S.isPattern(decimalPattern))
-  .annotate({ examples: ["12.33"] })
+export const UnitCost = CostDigits.pipe(S.decodeTo(S.BigDecimalFromString), S.decodeTo(Cost))
+  .annotate({
+    identifier: "UnitCost",
+    description: "A cost in US dollars, as a decimal string read from the digits"
+  })
   .pipe(
-    S.decodeTo(
-      Cost,
-      SchemaTransformation.transform({
-        decode: (digits: string) => BigDecimal.fromStringUnsafe(digits),
-        encode: (cost: BigDecimal.BigDecimal) => BigDecimal.format(cost)
-      })
-    ),
-    S.annotate({
-      identifier: "UnitCost",
-      description: "A cost in US dollars, as a decimal string read from the digits"
-    }),
-    // The wire side named too: where the document is written from the wire side alone, an unnamed one would be a
-    // second, different copy of every schema that holds a cost.
+    // Name the wire side so the document reuses this schema wherever it describes a cost.
     S.annotateEncoded({
       identifier: "UnitCost",
       description: "A cost in US dollars, as a decimal string read from the digits"

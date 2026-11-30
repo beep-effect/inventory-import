@@ -8,8 +8,11 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
  * The ways a file can be wrong as a whole. `wrongType`: not a .csv or .xlsx, whatever its name says. `empty`: no
@@ -17,7 +20,7 @@ import * as S from "effect/Schema"
  * limit (bytes, rows, columns, or a cell too long to store). `unreadable`: damaged, cut short, or locked with a
  * password. `incomplete`: part of it did not reach the server whole.
  */
-export const FileProblemKind = S.Literals([
+export const FileProblemKind = LiteralKit([
   "wrongType",
   "empty",
   "noHeaderRow",
@@ -37,15 +40,16 @@ export declare namespace FileProblemKind {
  * not an error: the reader fails with it in the browser, and a server step answers it as the failure of a
  * `StagingOutcome`.
  */
-export class FileProblem extends S.TaggedClass<FileProblem, { readonly brand: unique symbol }>()(
-  "FileProblem",
-  {
+export class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("FileProblem", {
     kind: FileProblemKind,
     fileName: S.String.annotateKey({ description: "The file's name, as the person chose it" }),
     problem: S.String.annotateKey({ description: "What is wrong with the file, in a sentence that names it" }),
     todo: S.String.annotateKey({ description: "What the person can do about it, in a sentence" })
-  },
-  { description: "A file that cannot be staged, said for the person: what is wrong, and what to do about it" }
+  }).annotate({
+    identifier: "FileProblem",
+    description: "A file that cannot be staged, said for the person: what is wrong, and what to do about it"
+  })
 ) {}
 
 /** The encoded value of `FileProblem`, written out. */
@@ -222,30 +226,32 @@ export const fileProblem = {
       todo: "Delete the ones that are not about items and choose it again."
     }),
   /** A piece of rows, or the column names and notes, too long for one stored value. */
-  tooLong: (input: { readonly fileName: string; readonly part: "cells" | "headings" }) =>
-    FileProblem.make({
-      kind: "tooLarge",
-      fileName: input.fileName,
-      problem:
-        input.part === "cells"
-          ? `${quoted(input.fileName)} has cells too long to store.`
-          : `${quoted(input.fileName)} has notes or headings too long to store.`,
-      todo:
-        input.part === "cells"
-          ? "Shorten the longest descriptions and choose it again."
-          : "Shorten the column names and choose it again."
-    }),
+  tooLong: (input: { readonly fileName: string; readonly part: "cells" | "headings" }) => {
+    const { fileName, part } = input
+    const copy = Match.value(part).pipe(
+      Match.when("cells", () => ({
+        problem: `${quoted(fileName)} has cells too long to store.`,
+        todo: "Shorten the longest descriptions and choose it again."
+      })),
+      Match.when("headings", () => ({
+        problem: `${quoted(fileName)} has notes or headings too long to store.`,
+        todo: "Shorten the column names and choose it again."
+      })),
+      Match.exhaustive
+    )
+    return FileProblem.make({ kind: "tooLarge", fileName, ...copy })
+  },
   /** The pieces that reached the server do not make the whole file. */
   incomplete: (input: { readonly fileName: string; readonly how: "missing" | "order" | "unsent" }) =>
     FileProblem.make({
       kind: "incomplete",
       fileName: input.fileName,
-      problem:
-        input.how === "order"
-          ? `The rows of ${quoted(input.fileName)} arrived out of order.`
-          : input.how === "missing"
-            ? `Part of ${quoted(input.fileName)} did not reach the server.`
-            : `${quoted(input.fileName)} could not be sent.`,
+      problem: Match.value(input.how).pipe(
+        Match.when("order", () => `The rows of ${quoted(input.fileName)} arrived out of order.`),
+        Match.when("missing", () => `Part of ${quoted(input.fileName)} did not reach the server.`),
+        Match.when("unsent", () => `${quoted(input.fileName)} could not be sent.`),
+        Match.exhaustive
+      ),
       todo: again
     })
 }

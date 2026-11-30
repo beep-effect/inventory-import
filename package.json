@@ -33,6 +33,7 @@
     "config-sync": "bun packages/tooling/tool/cli/src/bin.main.ts config-sync",
     "config-sync:check": "bun packages/tooling/tool/cli/src/bin.main.ts config-sync --check",
     "configs:check": "tsrs -p tsconfig.config.json --noEmit",
+    "conflict-markers:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws conflict-markers",
     "db:reset": "bun run --cwd apps/inventory db:reset",
     "defaults:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws defaults",
     "deprecated:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws deprecated-apis",

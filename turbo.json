@@ -171,6 +171,8 @@
       ],
       "outputs": []
     },
+    // Scan git-visible text for unresolved conflict markers. Every file is an input.
+    "//#conflict-markers:check": { "outputs": [] },
     // Absence, starting values and clean-ups are a schema's (`beep laws defaults`): no file holds more fallbacks,
     // comparisons with null or undefined, Options turned back into missing values, or clean-ups outside a schema than
     // `defaults-baseline.json` allows it. The baseline only falls.

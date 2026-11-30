@@ -2,7 +2,8 @@
  * The forwarding route (host-04) through the app's own `fetch`, its models a recording stand-in and its session
  * lookup one that counts: a call (a POST) and a live read (a WebSocket upgrade) from another site are refused
  * `CrossSiteRequest` (403) before any session is read and never reach the models; the app's own are handed to the
- * member Api of the model their address names (`/api/model/usage/member`), and to nothing else; a name the model's
+ * member Api of the model their address names (`/api/model/usage/member`, `/api/model/catalog/member`), and to nothing
+ * else; a name the model's
  * Worker does not host, and usage's address before host-14 (`/api/model/member`), are not found and reach nothing; a
  * live read whose address names somebody else than the session goes on with the page's member header naming the
  * address's member, so the model's session refuses it. What it does not hold: a 101
@@ -181,6 +182,32 @@ layer(App)("the route a page reaches the models by", (it) => {
       const plainGet = yield* sent("/api/model/usage/member", { method: "GET", headers: from("own") })
       expect([server.status, server.forwarded]).toEqual([404, []])
       expect([plainGet.status, plainGet.forwarded]).toEqual([405, []])
+    })
+  )
+
+  it.effect(
+    "forwards the app's own call and live read to the catalog's member Api, refuses another site's, and never its server",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const call = yield* sent("/api/model/catalog/member", { method: "POST", headers: from("own") })
+      const read = yield* sent("/api/model/catalog/member/mem_dana", {
+        method: "GET",
+        headers: { ...from("own"), ...upgrade }
+      })
+      expect([call.status, call.forwarded, call.lookups]).toEqual([
+        204,
+        [{ model: "catalog", path: "/api/model/catalog/member", pageMember: O.none() }],
+        0
+      ])
+      expect([read.status, read.forwarded, read.lookups]).toEqual([
+        204,
+        [{ model: "catalog", path: "/api/model/catalog/member/mem_dana", pageMember: O.none() }],
+        1
+      ])
+      const elsewhere = yield* sent("/api/model/catalog/member", { method: "POST", headers: from("other") })
+      expect([elsewhere.status, elsewhere.forwarded, elsewhere.lookups]).toEqual([403, [], 0])
+      // `StageImport`, `ConfirmImport` and the other server commands have no address a page reaches.
+      const server = yield* sent("/api/model/catalog/server", { method: "POST", headers: from("own") })
+      expect([server.status, server.forwarded]).toEqual([404, []])
     })
   )
 
