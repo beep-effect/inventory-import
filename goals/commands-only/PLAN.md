@@ -23,8 +23,8 @@ Step 1 merged as pull request 160. Each later step is its own branch from `main`
 | 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | done |
 | 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | done |
 | 6 | The workflows' places over the limit as `beep ci <step>` | agent | done |
-| 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit) | agent | doing |
-| 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note | agent | todo |
+| 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit; [as built](#step-7-as-built); pull request 310) | agent | done |
+| 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note ([as built](#step-8-as-built)) | agent | doing |
 
 Not steps, and Benjamin's throughout: an exception to the law; merging each pull request.
 
@@ -33,9 +33,9 @@ except 3 on 2 (the app's CLI must exist); Python is last because it is the large
 
 ## Current blocker
 
-None. Step 2's last module, `reachable-sources.mjs`, waited for Benjamin; he chose to make `vite.config.ts` a Promise
-entry point (decisions/2026-11-29-commands-only-vite-config-is-a-promise-entry-point.md in
-`explorations/ideal-architecture`), and step 2 is done.
+Two acceptance lines are not met (see [the closing note](#closing-note)): the ported commands of steps 2 to 5 have
+no `Command.runWith` test read through `TestConsole`, which the decision of 2026-11-29 asks for; and CI did not pass
+on every wave's pull request. Step 8 stays `doing` until the first is built and this branch's pull request passes CI.
 
 ## Choices made along the way
 
@@ -418,6 +418,56 @@ Choices made along the way:
   complexity limits, split into `fetchOne`, `headerRead`, `wentBack` and `fullChecked`. Both pako runs above came
   after the split; the run on `CompressionStream` came before it.
 
+## Step 8, as built
+
+Branch `commands-only/close`, cut from step 7's head (`bb057511`, which pull request 310 brought into `main`).
+
+- **The law reads no ledger** (`60806223`). `Scripts.check.ts` no longer reads `ledgers/scripts.json`: the finding
+  lost its `Standing` and `Ledger` cases, `laws scripts` refuses every place outside the two exceptions, and the
+  `Write` hook no longer lets a file through because a ledger names it. Its sentences no longer mention a ledger line.
+  It is now written as `laws conflict-markers` is: the files git lists, the places, a refusal or a clean line. The
+  tests that held the ledger became two: a ledger left behind (at the root and in a package) lets nothing through,
+  and a new file is refused at its first place; the hook refuses a file such a ledger names. CI's step "The bans'
+  ledgers against the last passing push" no longer runs `//#scripts:check` (there is nothing to compare; "The root
+  laws" step before it still runs the law), and its comment counts eight laws. `beep ci ledger-base` names no ledger:
+  it reads which ledgers HEAD holds (`ledgerNames`), so it changed not at all; its test's stand-in ledger is now
+  `waits.json`. `beep laws lower` never read this ledger. The three check lines of the root `package.json` are
+  unchanged.
+- **The documents name commands** (`c28868d5`). `CLAUDE.md`'s "Commands only" bullet and the standard say the law
+  has no ledger and refuses every place; `docs/commands.md` names the Bash hook as `bun run beep hook bash`;
+  `no-try.md`'s example output names no deleted script; the ontology skills' shared profile and the ERP brief name
+  the `reason` command. The Alchemy and patch-mutants commands' headers say "the Python script it replaced". Left as
+  written, being history or not this repository's own: frozen `DECISIONS.md` files, dated decisions, research,
+  other goals' "as built" sections and inventories, the `> Here:` lines of the copied `ontology-validator` and
+  `ontology-architect` `SKILL.md` files (which still name `packages/ontology/scripts/reason.ts`; the shared profile,
+  which wins over skill text, is corrected), and `schema-first-development`'s `pattern-catalog.md`, copied from
+  beep-effect, which names beep-effect's `.claude/hooks/schema-idiom.sh`. `goals/promise-ledger/PLAN.md` row 7 (the
+  app's scripts, taken off as this goal ported them) still reads `todo`; that is its own goal's to mark.
+
+Checked on this branch, 2026-11-29:
+
+| Run | What it printed |
+| --- | --- |
+| `rg 'scripts/[a-z-]+\.(mjs\|sh)' docs CLAUDE.md .claude/agents` | nothing (exit 1) |
+| `git ls-files \| rg '\.(mjs\|sh\|py)$'` | 14 files, every one under `.agents/skills/` |
+| `bun run scripts:check` | `scripts:check OK  every runnable thing is a command: ... (.agents/skills/, apps/inventory/public/theme-init.js are excepted)` |
+| a planted `apps/inventory/tools/x.mjs` | `scripts:check FAIL`, the file and what to write instead, exit 1; removed |
+| `laws scripts-hook` fed a `Write` of `packages/kernel/run.sh`, then of `packages/kernel/src/a.ts` | the refusal on standard error, exit 2; nothing, exit 0 |
+| a `Write` of `packages/kernel/probe.mjs` in this Claude Code session | refused by the hook before the file existed: `scripts:check  packages/kernel/probe.mjs would be a script file: write a command: ...`. The session's project is the primary clone, so the words were `main`'s, which still end "or ledger line" |
+| `bun run build` | `tsc -b`, both Vite builds, `Production identity check OK: no header identity in 11 Worker files; sign-in is the only way in.`, 2 of 2 tasks, exit 0 |
+| `bun run db:reset` | `Local database: applied 78 migration(s).`, `test accounts ready`, `wrote a development BETTER_AUTH_SECRET into .dev.vars`, exit 0 |
+| `bun run dev -- --port 5176 --strictPort` | `db migrate` (`Local database: up to date.`), then `VITE v8.4.0 ready`, `Local: http://localhost:5176/`; `GET /` answered 200 with the app's page; stopped |
+| `bun run check:full` (load 100 to 176) | `Tasks: 159 successful, 161 total`, exit 1, below |
+
+`bun run check:full` failed two tasks:
+
+- `@beep/repo-cli#test`: eleven tests stopped at the 30 s limit (Assertions, Diagnostics, Ending, Hook, OxlintReport,
+  PrHook, Promises, PushHook, Release, SchemaIdiomsCommand, Shapes). The eleven files run alone, at a load of 147:
+  208 of 208 passed.
+- `@inventory/catalog-domain#verify`: `Catalog.verify.test.ts:195`, `expected 149 to be 148`. Not this branch's:
+  it changes nothing under `packages/catalog`. Its base holds a lock of 149 proved rules and a test that says 148;
+  `main` fixed the test in `2e7b4816` ("fix(catalog): verify the added sealed history rule"), after step 7's head.
+
 ## What was not checked
 
 - Step 6: nothing ran on a GitHub runner. The commands were run on this workstation against fake runner files,
@@ -461,3 +511,30 @@ Choices made along the way:
   ran both: see its table).
 - Step 3: the journeys on CI's runner (Ubuntu, `/usr/bin/google-chrome`); only on this workstation. A dev server that
   stops before it serves, or never says its port, was not provoked, nor a page that throws or logs an error.
+
+## Closing note
+
+The goal ported every script the repository ran: the app's thirteen to its own CLI (`apps/inventory/cli`), the five
+agent hooks to `beep hook`, the ontology's two to its own `bin.main.ts`, the workflows' sixteen places to `beep ci`,
+and the two Python files to `beep mutants patches` and `beep vendor alchemy`. Each was run old against new before its
+script was deleted (steps 2 to 7). The ledger fell from 64 places in 35 files to none and is deleted; the law reads
+none, and the edit hook refuses a new script file as it is written. What is left of a script is the two exceptions
+Benjamin chose: the vendored skills and `theme-init.js`.
+
+The acceptance, line by line:
+
+| Line | State | Evidence |
+| --- | --- | --- |
+| `scripts:check` in the three check lines, refusing a planted `.mjs`, `node -e` line and 6-line `run:` | met | the root `package.json`; `test/Scripts.test.ts`; `bun run --cwd packages/tooling/tool/cli test` passed in this step's `check:changed` (1,538 tests) |
+| The edit hook refuses a new script file and names the command file: seen in a session, and in its test | met | `Scripts.test.ts` ("refuses a new .mjs file before it exists"); seen in this session (step 8's table) |
+| Each row ported, proof in the plan, script deleted, ledger line gone | met | steps 2 to 7, as built; the ledger deleted |
+| Each ported command has a `Command.runWith` test through `TestConsole` of each failure its proof compared | not met | only `ci` (`Ci.test.ts`), `mutants patches` (`PatchMutants.test.ts`) and `vendor alchemy` (`AlchemyCommand.test.ts`) have one. The app CLI's commands (`db`, `auth schema`, `dev https`, `telemetry`, `build`, `parity record`, `lighthouse`, `journey`) are tested through their services and rules, the ontology's `write` and `reason` through `Reason.service.ts`, and the `hook` group through its rules or by starting the binary; none through `Command.runWith` |
+| The three folders gone; no `.mjs`, `.sh` or `.py` outside the exceptions | met | step 8's table |
+| The ledger empty and deleted; the law reads no ledger | met | step 8, `60806223` |
+| `dev`, `build`, `db:reset`, `grid:keys`, `two-reviewers` run as before | met | `grid:keys` and `two-reviewers`: step 3's table; `db reset`: step 2's and step 8's; `build` and `dev`: step 8's |
+| `bun run check:full` passes; CI passes on each wave's pull request | not met | `check:full` here: 159 of 161, the two failures above (timeouts that pass alone, and `main`'s already fixed verify count). Pull request 236 merged with "Check, test and build" failed; 310 merged while its checks were still queued; 160, 211, 246, 253 and 294 show no failed check |
+| The documents name commands; the probe finds nothing | met | step 8's table |
+| This plan says what was done, checked and not | met | this note, and "What was not checked" |
+
+Not checked at the close: CI on this branch (it is not pushed); `grid:keys` and `two-reviewers` again (step 3's runs
+stand); the hook's new words in a session (a session here runs `main`'s CLI until this merges).
