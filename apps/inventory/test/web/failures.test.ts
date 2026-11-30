@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -29,7 +29,7 @@ const deployed = Layer.mergeAll(Logger.layer([quietConsole]), ErrorReporter.laye
 const refused = Forbidden.make({ reason: "You are a viewer in Example Works.", required: "editor" })
 const address = "http://localhost:5173/api/v1/imports/imp_secret/rows"
 
-describe("a deployed stage's console", () => {
+layer(deployed)("a deployed stage's console", (it) => {
   it.effect("prints Warn and Error lines with their words, tag and trace id, and nothing lower", () =>
     Effect.gen(function* () {
       yield* Effect.logInfo("Read the items")
@@ -39,24 +39,39 @@ describe("a deployed stage's console", () => {
         "The file reader stopped",
         Cause.die(Invariant.make({ message: "no row" }))
       ).pipe(Effect.andThen(Effect.currentSpan), Effect.withSpan("a read"))
-      expect(yield* TestConsole.logLines).toEqual([])
-      expect(yield* TestConsole.infoLines).toEqual([])
-      expect(yield* TestConsole.debugLines).toEqual([])
-      expect(yield* TestConsole.warnLines).toEqual(["The chosen file was not kept"])
-      expect(yield* TestConsole.errorLines).toEqual([`The file reader stopped (Invariant) Reference ${span.traceId}`])
-    }).pipe(Effect.provide(deployed))
-  )
-
-  it.effect("never prints the failure object: a part of the message that is not text is left out", () =>
-    Effect.gen(function* () {
-      yield* Effect.logWarning("A failure was said", { url: address, error: refused })
-      expect(yield* TestConsole.warnLines).toEqual(["A failure was said"])
-    }).pipe(Effect.provide(deployed))
+      const lines = yield* Effect.all(
+        {
+          log: TestConsole.logLines,
+          info: TestConsole.infoLines,
+          debug: TestConsole.debugLines,
+          warn: TestConsole.warnLines,
+          error: TestConsole.errorLines
+        },
+        { concurrency: 1 }
+      )
+      expect(lines).toEqual({
+        log: [],
+        info: [],
+        debug: [],
+        warn: ["The chosen file was not kept"],
+        error: [`The file reader stopped (Invariant) Reference ${span.traceId}`]
+      })
+    })
   )
 })
 
-describe("the browser's reporter", () => {
-  it.effect("reports a defect as one Error line under the reporting fiber's trace", () =>
+layer(deployed)("a deployed stage's console, given a failure object", (it) => {
+  it.effect("never prints it: a part of the message that is not text is left out", () =>
+    Effect.gen(function* () {
+      yield* Effect.logWarning("A failure was said", { url: address, error: refused })
+      const warned = yield* TestConsole.warnLines
+      expect(warned).toEqual(["A failure was said"])
+    })
+  )
+})
+
+layer(deployed)("the browser's reporter, given a defect", (it) => {
+  it.effect("reports it as one Error line under the reporting fiber's trace", () =>
     Effect.gen(function* () {
       const cause = Cause.die(Invariant.make({ message: "a row with no id" }))
       const span = yield* ErrorReporter.report(cause).pipe(
@@ -64,17 +79,23 @@ describe("the browser's reporter", () => {
         Effect.andThen(Effect.currentSpan),
         Effect.withSpan("browser.defect")
       )
-      expect(yield* TestConsole.errorLines).toEqual([`A defect in the browser (Invariant) Reference ${span.traceId}`])
-    }).pipe(Effect.provide(deployed))
+      const errors = yield* TestConsole.errorLines
+      expect(errors).toEqual([`A defect in the browser (Invariant) Reference ${span.traceId}`])
+    })
   )
+})
 
-  it.effect("reports neither a refusal nor an interrupt", () =>
+layer(deployed)("the browser's reporter, given a refusal or an interrupt", (it) => {
+  it.effect("reports neither", () =>
     Effect.gen(function* () {
-      yield* ErrorReporter.report(Cause.fail(refused))
+      yield* refused.pipe(Cause.fail, ErrorReporter.report)
       yield* ErrorReporter.report(Cause.interrupt())
-      expect(yield* TestConsole.errorLines).toEqual([])
-      expect(yield* TestConsole.warnLines).toEqual([])
-    }).pipe(Effect.provide(deployed))
+      const lines = yield* Effect.all(
+        { warn: TestConsole.warnLines, error: TestConsole.errorLines },
+        { concurrency: 1 }
+      )
+      expect(lines).toEqual({ warn: [], error: [] })
+    })
   )
 })
 
