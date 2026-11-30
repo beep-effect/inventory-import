@@ -137,10 +137,10 @@ readers. Before changing one of those files, read [docs/verify.md](verify.md).
   held in `packages/tooling/tool/cli/ledgers/diagnostics.json`, and come off as they move. No new such comment is
   written (`diagnostics:check` refuses one), and a test writes no Promise: for example no `async` function,
   `await`, `new Promise`, `Promise.*` call or `.then` chain (`promises:check`; a Promise a call hands back without naming one
-  is caught only where its type is read). Provide layers with `layer(...)` from `@effect/vitest`, not `Effect.provide` inside the test.
+  is caught by TypeScript's checker, unless it is returned into a slot whose own type asks for one). Provide layers with `layer(...)` from `@effect/vitest`, not `Effect.provide` inside the test.
 
 In `src/web` the same compiler flags apply, but the type-check's rules that forbid native array methods, truthiness
-checks, `async` and browser globals are off there; `async` is refused everywhere all the same, by `promises:check`. The vendored components in `packages/ui/src/components` (`@inventory/ui`) are not checked by the Effect
+checks, `async` and browser globals are off there; `async` is refused everywhere all the same, by `promises:check`. The vendored components in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) are not checked by the Effect
 diagnostics at all.
 
 ## Platform: Cloudflare Workers and D1

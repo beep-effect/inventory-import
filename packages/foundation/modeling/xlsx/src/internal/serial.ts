@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -29,14 +30,17 @@ class SerialParts extends S.Opaque<SerialParts, { readonly brand: unique symbol 
 ) {}
 
 /** Days from 1970-01-01 to a civil date (proleptic Gregorian). */
-const daysFromCivil = (year: number, month: number, day: number): number => {
+const daysFromCivil: {
+  (month: number, day: number): (year: number) => number
+  (year: number, month: number, day: number): number
+} = dual(3, (year: number, month: number, day: number): number => {
   const y = month <= 2 ? year - 1 : year
   const era = Math.floor(y / 400)
   const yoe = y - era * 400
   const doy = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1
   const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy
   return era * 146_097 + doe - 719_468
-}
+})
 
 /** The civil date a count of days from 1970-01-01 is. */
 const civilFromDays = (days: number): readonly [year: number, month: number, day: number] => {

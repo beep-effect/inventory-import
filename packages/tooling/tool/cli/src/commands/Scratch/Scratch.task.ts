@@ -26,6 +26,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -33,7 +34,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { Repo } from "../../Repo.service.ts"
+import { Repo, toolDisplay } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc, entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
@@ -120,6 +121,29 @@ export declare namespace Note {
     readonly libraries: ReadonlyArray<string>
   }
 }
+
+class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Note.fields,
+    libraries: S.String.pipe(
+      S.annotateKey({ description: "Comma-separated package names from the note header" }),
+      S.decodeTo(
+        S.Array(S.String),
+        SchemaTransformation.transform<ReadonlyArray<string>, string>({
+          decode: (text) => A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty),
+          encode: A.join(", ")
+        })
+      ),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    )
+  }).pipe(
+    $I.annoteSchema("NoteFrontmatter", {
+      description: "An experiment note with comma-separated libraries in its header"
+    })
+  )
+) {}
+
+const NoteFromFrontmatter = NoteFrontmatter.pipe(S.decodeTo(Note))
 
 /**
  * How an experiment ended.
@@ -494,17 +518,7 @@ export const readNote = (text: string): O.Option<Note> => {
       )
     )
   )
-  return O.flatMap(fields, (found) =>
-    S.decodeUnknownOption(Note)({
-      status: O.getOrUndefined(R.get(found, "status")),
-      started: O.getOrUndefined(R.get(found, "started")),
-      template: O.getOrUndefined(R.get(found, "template")),
-      libraries: A.filter(
-        A.map(Str.split(",")(O.getOrElse(R.get(found, "libraries"), () => "")), Str.trim),
-        Str.isNonEmpty
-      )
-    })
-  )
+  return O.flatMap(fields, S.decodeUnknownOption(NoteFromFrontmatter))
 }
 
 /**
@@ -571,7 +585,7 @@ export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (
 ): Effect.fn.Return<{ readonly code: number; readonly output: string }, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["run", "tests", `${folder}/`], { cwd: repo.join(repo.root, scratchpad) })
-  return { code: answer.code, output: Str.trim(`${answer.stdout}\n${answer.stderr}`) }
+  return toolDisplay(answer)
 })
 
 /**

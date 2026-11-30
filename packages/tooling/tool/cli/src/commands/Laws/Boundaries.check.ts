@@ -331,9 +331,12 @@ const kindOf = (workspace: Workspace): Kind =>
   Str.includes("/apps/")(workspace.dir)
     ? { family: "app", context: undefined, layer: undefined }
     : {
-        family: workspace.manifest.beep?.family ?? "unknown",
-        context: workspace.manifest.beep?.context,
-        layer: workspace.manifest.beep?.layer
+        family: O.getOrElse(
+          O.flatMap(workspace.manifest.beep, (block) => block.family),
+          () => "unknown"
+        ),
+        context: O.getOrUndefined(O.flatMap(workspace.manifest.beep, (block) => block.context)),
+        layer: O.getOrUndefined(O.flatMap(workspace.manifest.beep, (block) => block.layer))
       }
 
 /**
@@ -536,7 +539,7 @@ export const keysAgainstKinds = ({
       })
     : A.empty<BoundariesFinding>()
 
-const Declared = S.optionalKey(S.Record(S.String, S.String))
+const Declared = S.Record(S.String, S.String).pipe(S.withDecodingDefaultKey(Effect.succeed({})))
 /** The part of the root manifest this rule reads: what it declares for every workspace. */
 class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbol }>()(
   S.Struct({ dependencies: Declared, devDependencies: Declared })
@@ -570,7 +573,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
 > {
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
-  const byName = R.fromEntries(A.map(workspaces, (workspace) => [String(workspace.manifest.name), workspace] as const))
+  const byName = R.fromEntries(
+    A.map(workspaces, (workspace) => [O.getOrElse(workspace.manifest.name, () => "undefined"), workspace] as const)
+  )
   // The workspace a path is in: the deepest whose folder holds it.
   const ownerOf = (path: string): O.Option<string> =>
     A.head(
@@ -598,7 +603,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   const scratchManifest = repo.join(scratchDir, "package.json")
   const hasScratchpad = yield* repo.exists(scratchManifest)
   const scratchName = hasScratchpad
-    ? O.fromUndefinedOr((yield* repo.json(S.Struct({ name: S.optionalKey(S.String) }))(scratchManifest)).name)
+    ? (yield* repo.json(S.Struct({ name: S.OptionFromOptionalKey(S.String) }))(scratchManifest)).name
     : O.none<string>()
   // By its name; by a path from the file; or by an alias that climbs out of its folder into the scratchpad (`@/` and
   // `#` forms, `~/`): such a path names the scratchpad's folder among its parts after a `..`.
@@ -670,7 +675,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   const perWorkspace = yield* Effect.forEach(
     workspaces,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<ReadonlyArray<BoundariesFinding>, RepoError> {
-      const name = String(workspace.manifest.name)
+      const name = O.getOrElse(workspace.manifest.name, () => "undefined")
       const kind = kindOf(workspace)
       const may = (other: string): boolean => R.get(byName, other).pipe(O.map(kindOf), O.exists(allowed(kind)))
       // What its code may import (dependencies and peerDependencies), and what its tests may import besides

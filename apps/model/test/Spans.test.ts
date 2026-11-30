@@ -16,6 +16,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
@@ -27,6 +28,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import * as Domain from "@alchemy.run/domain"
 
+import type { MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -75,7 +77,10 @@ const vic = {
 const organizationName = "Prairie Hardware (test)"
 
 /** A member as the directory holds them, with their name, signed in as the account `userId`. */
-const membershipOf = (member: typeof dana | typeof vic, userId: string) => ({
+const membershipOf: {
+  (userId: string): (member: typeof dana | typeof vic) => MemoryMembership.Encoded
+  (member: typeof dana | typeof vic, userId: string): MemoryMembership.Encoded
+} = dual(2, (member: typeof dana | typeof vic, userId: string): MemoryMembership.Encoded => ({
   member: Member.make({
     id: MemberId.make(member.memberId),
     name: member.name,
@@ -86,7 +91,7 @@ const membershipOf = (member: typeof dana | typeof vic, userId: string) => ({
   userId: O.some(UserId.make(userId)),
   joinedAt: O.none(),
   removed: false
-})
+}))
 
 /** The library's count of the allowance's `TakeCall` with `outcome`, read from the metric registry. */
 const takeCalls = (outcome: string) =>
@@ -173,8 +178,12 @@ const recorded = Effect.fnUntraced(
 )
 
 /** The first span named `name`; none fails the test. */
-const named = (spans: ReadonlyArray<Seen>, name: string) =>
+const named: {
+  (name: string): (spans: ReadonlyArray<Seen>) => Seen
+  (spans: ReadonlyArray<Seen>, name: string): Seen
+} = dual(2, (spans: ReadonlyArray<Seen>, name: string): Seen =>
   A.findFirst(spans, (span) => span.name === name).pipe(O.getOrThrow)
+)
 
 const ids = (member: typeof dana) => ({
   "actor.id": member.memberId,

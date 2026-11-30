@@ -50,11 +50,13 @@ export interface Owner {
  */
 export const asOwner = (workspace: {
   readonly dir: string
-  readonly manifest: { readonly name?: unknown; readonly exports?: Readonly<Record<string, unknown>> | undefined }
+  readonly manifest: { readonly name: O.Option<string>; readonly exports: Readonly<Record<string, unknown>> }
 }): ReadonlyArray<Owner> =>
-  workspace.manifest.name === undefined
-    ? []
-    : [{ name: String(workspace.manifest.name), dir: workspace.dir, exports: { ...workspace.manifest.exports } }]
+  A.map(O.toArray(workspace.manifest.name), (name) => ({
+    name,
+    dir: workspace.dir,
+    exports: workspace.manifest.exports
+  }))
 
 /** What the rules read besides the file: the packages, the files there are, and the app's web code. */
 export interface Layout {

@@ -27,7 +27,6 @@ import {
 } from "lucide-react"
 import * as React from "react"
 
-import { saveCsv } from "@inventory/ui/SaveFile"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -504,7 +503,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
 
   // The rows that will not be imported, as a file with a reason on each line: written out when the person asks for
   // it, never while they decide. Nothing to download while none is held.
-  const saveHeld = () => saveCsv(heldFileName, region.notImported())
+  const saveHeld = () => region.saveNotImported(heldFileName)
   const heldWords = `Download the ${whole.format(held)} ${held === 1 ? "row" : "rows"} not imported (CSV)`
   const download =
     held === 0 ? (

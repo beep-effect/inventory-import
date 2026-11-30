@@ -10,8 +10,9 @@ import * as Data from "effect/Data"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 

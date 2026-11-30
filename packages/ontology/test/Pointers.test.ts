@@ -3,9 +3,10 @@
  * schemas `src/Enrolled.data.ts` maps it to and the kernel's vocabulary give no finding of P1 to P15. The gate reads the
  * real records, never copies: the marks are read from their ASTs through `@beep/vocabulary/Pointer`'s reader.
  *
- * P13's table states section 3's placements (3.3, 3.5, 3.6) as report 18 section 7 changes and adds to them, twenty-two
- * rows over five records, each mark built with the kernel's helper that writes it and turned into a reading by the
- * same reader, so no annotation key is written here by hand.
+ * P13's table states section 3's placements (3.3, 3.5, 3.6) as report 18 section 7 changes and adds to them, with
+ * the failure reference of the observability packet: twenty-three rows over five records, each mark built with the
+ * kernel's helper that writes it and turned into a reading by the same reader, so no annotation key
+ * is written here by hand.
  *
  * Each negative hands the gate one planted input in place of a real one, and the table's rows for a planted field are
  * the plant's own marks, so the negative names its rule alone. The two the report specifies (the unmarked `name`,
@@ -61,7 +62,7 @@ const decodeEnrolment = S.decodeUnknownEffect(Enrolment, strict)
 const member = "packages/kernel/src/Member.schema.ts#Member"
 const role = "packages/kernel/src/Role.schema.ts#Role"
 const activity = "packages/kernel/src/Activity.schema.ts#Activity"
-const person = "packages/access/contract/src/People/Person.read.ts#Person"
+const person = "packages/access/contract/src/People/values/Person.value.ts#Person"
 const auditTrail = "packages/access/contract/src/Activity/AuditTrail.read.ts#AuditTrail"
 const agentRun = "packages/kernel/src/AgentRun.schema.ts#AgentRun"
 const organizationChoice = "packages/access/contract/src/Session/values/OrganizationChoice.value.ts#OrganizationChoice"
@@ -84,7 +85,7 @@ const roleGrant = aboutPath([
 /** The person's name, reached through the membership's person (report 18 section 7). */
 const personName = aboutPath([{ property: "inv:membershipOf", node: "inv:Person" }, { property: "inv:name" }])
 
-/** Report 14 sections 3.3, 3.5 and 3.6, with report 18 section 7: record, field, mark. Twenty-two rows. */
+/** Report 14 sections 3.3, 3.5 and 3.6, with report 18 section 7: record, field, mark, and `Activity.reference` (decision "failed-confirm-in-activity"). Twenty-three rows. */
 const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]> = [
   [member, "id", aboutClass("inv:Member")],
   [member, "name", personName],
@@ -106,6 +107,7 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
     "agent",
     aboutPath([{ property: "inv:recordedAgentRun", node: "inv:AgentRun" }, { property: "inv:agentName" }])
   ],
+  [activity, "reference", noTerm("error")],
   [activity, "createdAt", aboutProperty("inv:recordedAt")],
   [person, "memberId", aboutClass("inv:Member")],
   [person, "name", personName],
@@ -125,10 +127,14 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
 const placements = A.map(table, ([entry, field, mark]) => Placement.make({ entry, field, mark: reading(mark) }))
 
 /** The table with one row's mark replaced: a planted field is held to the plant's own mark. */
-const placedAs = (entry: string, field: string, mark: S.Annotations.Key<string>): ReadonlyArray<Placement> =>
+const placedAs: {
+  (field: string, mark: S.Annotations.Key<string>): (entry: string) => ReadonlyArray<Placement>
+  (entry: string, field: string, mark: S.Annotations.Key<string>): ReadonlyArray<Placement>
+} = dual(3, (entry: string, field: string, mark: S.Annotations.Key<string>): ReadonlyArray<Placement> =>
   A.map(placements, (row) =>
     row.entry === entry && row.field === field ? Placement.make({ entry, field, mark: reading(mark) }) : row
   )
+)
 
 /** A finding as its rule, entry and field, so a changed sentence does not fail the gate's test. */
 const named = (findings: ReadonlyArray<PointerFinding>) =>
@@ -232,9 +238,9 @@ describe("gate 5, record pointers", () => {
       })
   )
 
-  it("states twenty-two placements, every field of the five records once", () => {
-    expect(placements).toHaveLength(22)
-    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(22)
+  it("states twenty-three placements, every field of the five records once", () => {
+    expect(placements).toHaveLength(23)
+    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(23)
   })
 })
 

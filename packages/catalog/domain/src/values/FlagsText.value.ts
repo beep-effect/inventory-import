@@ -6,7 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
 /**
  * The codec for the row's stored decision flags.

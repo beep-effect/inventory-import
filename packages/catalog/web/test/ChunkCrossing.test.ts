@@ -16,8 +16,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
 import { ReadRequest } from "../src/internal/protocol.ts"
 

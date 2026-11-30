@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 
 const runs = { arbitrary: { runs: 200 } }
 

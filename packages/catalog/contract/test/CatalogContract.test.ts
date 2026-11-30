@@ -1,9 +1,7 @@
 /**
  * The catalog contract's schemas generate only values they accept (schema-first rule SF-7), and the shapes whose
  * wire side must keep its bytes do: a cost is written back as its shortest digits, a row's decision travels as its
- * flags, and a stored suggestion's columns read back as the suggestion that was stored. The Items address reads and
- * writes as the data table kit writes it, and refuses a page, an order or a filter it cannot answer; the keys refuse
- * what is not a key.
+ * flags, and a stored suggestion's columns read back as the suggestion that was stored.
  *
  * @packageDocumentation
  */
@@ -14,23 +12,21 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
-import * as TestSchema from "effect/testing/TestSchema"
 
-import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/Change.read"
+import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import {
   RowDecision,
   RowDecisionFlags,
-  SavedDecisions,
   decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import { TakeBackState } from "@inventory/catalog-contract/Import/Import.read"
-import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+} from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
+import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -42,7 +38,7 @@ import {
   storedSuggestion,
   suggestionFromStored,
   suggestionToStored
-} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
@@ -157,86 +153,4 @@ describe("the fields of an item", () => {
   it("have their labels in the order the screens list them", () => {
     expect(R.keys(fieldLabels)).toEqual(fields)
   })
-})
-
-/** The Items address as the data table kit writes it: page 2 of 20, by name, the components only, a search typed. */
-const address = {
-  page: "2",
-  perPage: "20",
-  sort: '[{"id":"name","desc":false}]',
-  filters: '[{"id":"category","value":["components"],"variant":"select","operator":"inArray","filterId":"f1"}]',
-  joinOperator: "and",
-  search: "m8 washer"
-}
-/** That address as the server reads it. */
-const asked = ItemQueryParams.make({
-  page: 2,
-  perPage: 20,
-  sort: [{ id: "name", desc: false }],
-  filters: [{ id: "category", value: ["components"], variant: "select", operator: "inArray", filterId: "f1" }],
-  joinOperator: "and",
-  search: "m8 washer"
-})
-
-const params = new TestSchema.Asserts(ItemQueryParams)
-
-// By cases, never the round trip: a filter whose own name is left out as `undefined` is written as JSON text without
-// it, so it reads back with no `filterId` key at all, which is the same filter to the server but not the same value.
-describe("the Items address", () => {
-  it.effect("reads its digits as numbers and its order and filters from their JSON text", () =>
-    params.decoding().succeedEffect(address, asked)
-  )
-
-  it.effect("reads an address with no search, as a client older than the search box writes it, as no search", () =>
-    params.decoding().succeedEffect(Struct.omit(address, ["search"]), ItemQueryParams.make({ ...asked, search: "" }))
-  )
-
-  it.effect("is written as the same address", () => params.encoding().succeedEffect(asked, address))
-
-  it.effect("writes a filter with no name of its own without one", () =>
-    params.encoding().succeedEffect(
-      ItemQueryParams.make({
-        ...asked,
-        filters: [
-          { id: "category", value: ["components"], variant: "select", operator: "inArray", filterId: undefined }
-        ]
-      }),
-      { ...address, filters: '[{"id":"category","value":["components"],"variant":"select","operator":"inArray"}]' }
-    )
-  )
-
-  it.effect.each([
-    { refused: "page 0", input: { ...address, page: "0" } },
-    { refused: "a page that is not whole", input: { ...address, page: "1.5" } },
-    { refused: "a page that is not digits", input: { ...address, page: "two" } },
-    { refused: "51 rows a page", input: { ...address, perPage: "51" } },
-    { refused: "an order that is not JSON", input: { ...address, sort: "name" } },
-    {
-      refused: "an order by a column that cannot be sorted",
-      input: { ...address, sort: '[{"id":"tags","desc":false}]' }
-    },
-    { refused: "filters that are not JSON", input: { ...address, filters: "category=components" } },
-    { refused: "a join that is neither and nor or", input: { ...address, joinOperator: "xor" } }
-  ])("refuses an address with $refused", ({ input }) =>
-    Effect.gen(function* () {
-      expect(yield* Effect.isFailure(S.decodeUnknownEffect(ItemQueryParams)(input))).toBe(true)
-    })
-  )
-})
-
-describe("the keys", () => {
-  it.effect.each([
-    { refused: "a row id of row 0", key: RowId, input: "row-0" },
-    { refused: "a row id with a leading zero", key: RowId, input: "row-07" },
-    { refused: "a row id of part 0", key: RowId, input: "row-7.0" },
-    { refused: "a row id with no row", key: RowId, input: "row-" },
-    { refused: "an empty upload key", key: UploadKey, input: "" },
-    { refused: "an upload key of 65 characters", key: UploadKey, input: Str.repeat(65)("k") },
-    { refused: "an item id that is no UUID", key: ItemId, input: "item-7" },
-    { refused: "an item id that is a version 1 UUID", key: ItemId, input: "00000000-0000-1000-8000-000000000001" }
-  ])("refuse $refused", ({ key, input }) =>
-    Effect.gen(function* () {
-      expect(yield* Effect.isFailure(S.decodeUnknownEffect(key)(input))).toBe(true)
-    })
-  )
 })

@@ -24,30 +24,29 @@ import type { D1Shape } from "@beep/d1/D1"
 // compared with what is stored, and written as one with that: what lands in between is compared again.
 import { D1 } from "@beep/d1/D1"
 
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  ConfirmRequest,
-  DecisionDelta,
-  SaveRequest,
-  decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { ImportStore, decisionsSaved, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
+import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { decisionsSaved } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -188,6 +187,7 @@ const Around = Layer.effect(
     const fixed: ImportStoreShape["fixed"] = inner.fixed
     const commit: ImportStoreShape["commit"] = inner.commit
     const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
+    const failed: ImportStoreShape["failed"] = inner.failed
     const history: ImportStoreShape["history"] = inner.history
     const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
@@ -234,6 +234,7 @@ const Around = Layer.effect(
       fixed,
       commit,
       takeBack,
+      failed,
       history,
       takeBackState,
       outcomes,

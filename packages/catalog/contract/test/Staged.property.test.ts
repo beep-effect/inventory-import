@@ -15,17 +15,13 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  StagedHead,
-  StagedHeadJson,
-  StagedRow,
-  UploadHead,
-  maxColumns,
-  maxNotes,
-  maxStagedRows
-} from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk, UploadStart, chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { StagedRow, maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { UploadHead, maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 
 const runs = { arbitrary: { runs: 200 } }
 

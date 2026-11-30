@@ -39,7 +39,7 @@ import { Vocabulary } from "@beep/vocabulary/Model"
 import { pointerFor } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
-import { Person } from "@inventory/access-contract/People/Person.read"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -288,6 +288,7 @@ describe("the lift's literals", () => {
         action: "Imported items",
         detail: "Created 11 items from items.csv",
         agent: null,
+        reference: null,
         createdAt: "2026-11-01T09:00:00Z"
       })
       const triples = yield* lift(context, Activity, activity)
@@ -588,6 +589,7 @@ describe("a path that ends in an attribute (decisions 155 and 161)", () => {
         actorName: "Ravi Example",
         action: "Imported items",
         detail: "Created 11 items from items.csv",
+        reference: null,
         createdAt: "2026-11-01T09:00:00Z"
       }
       const byPerson = yield* S.decodeEffect(Activity)({ ...row, agent: null })

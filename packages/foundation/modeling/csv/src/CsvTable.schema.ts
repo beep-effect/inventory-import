@@ -1,6 +1,5 @@
 /**
- * The canonical decoded side of every CSV codec: records of cells, each cell exactly as written, and one record with
- * where it was, for streams.
+ * The canonical decoded side of every CSV codec: records of cells, each cell exactly as written.
  *
  * @packageDocumentation
  */
@@ -12,7 +11,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { CsvIndex, CsvRecordEnd, CsvTextSpan, MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
+import { MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
 import { $CsvId } from "./internal/identity.ts"
 
 const $I = $CsvId.create("CsvTable")
@@ -141,29 +140,5 @@ export class CsvTable extends S.Opaque<CsvTable, { readonly brand: unique symbol
 export declare namespace CsvTable {
   export interface Encoded {
     readonly records: ReadonlyArray<CsvRecord.Encoded>
-  }
-}
-
-/**
- * One record in a stream, with where it was and how it ended.
- *
- * @category models
- */
-export class CsvRecordSlice extends S.Opaque<CsvRecordSlice, { readonly brand: unique symbol }>()(
-  S.Struct({
-    cells: CsvRecord.pipe(S.annotateKey({ description: "The record's cells" })),
-    record: CsvIndex.pipe(S.annotateKey({ description: "0-based record number, blank lines counted" })),
-    span: CsvTextSpan.pipe(S.annotateKey({ description: "Where the record is in the decoded text" })),
-    end: CsvRecordEnd.pipe(S.annotateKey({ description: "How the record ended" }))
-  }).pipe($I.annoteSchema("CsvRecordSlice", { description: "One record in a stream and where it was" }))
-) {}
-
-/** `CsvRecordSlice` on the wire. */
-export declare namespace CsvRecordSlice {
-  export interface Encoded {
-    readonly cells: CsvRecord.Encoded
-    readonly record: CsvIndex.Encoded
-    readonly span: CsvTextSpan.Encoded
-    readonly end: CsvRecordEnd.Encoded
   }
 }

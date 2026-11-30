@@ -1,5 +1,5 @@
 /**
- * Observable CSV behavior at the codec, parser and streaming boundaries.
+ * Observable CSV behavior at the codec and parser boundaries.
  *
  * @packageDocumentation
  */
@@ -7,12 +7,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { Csv } from "@beep/csv/Csv"
@@ -32,7 +30,6 @@ import {
   CsvCodecOptions,
   CsvDelimiter,
   CsvDetectDelimiter,
-  CsvDetectEncoding,
   CsvFixedDelimiter,
   CsvFixedEncoding,
   CsvReadOptions,
@@ -159,69 +156,34 @@ describe("byte input", () => {
     })
   )
 
-  it.effect(
-    "rejects a complete malformed sequence at its absolute offset after detecting UTF-8",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const options = CsvReadOptions.make({
-        delimiter: comma,
-        encoding: CsvDetectEncoding.make({ window: ByteSize.bytes(1n) })
-      })
-      const chunks = [encoder.encode("a,b\n"), Uint8Array.of(0xe2, 0x28, 0xa1)]
-      const read = yield* Stream.fromIterable(chunks, { chunkSize: 1 }).pipe(
-        Stream.pipeThroughChannel(Csv.decode(options)),
-        Stream.runCollect,
-        Effect.result
-      )
-      assertFailure(
-        Result.mapError(read, (error) => error.diagnostics),
-        [CsvFatal.make({ finding: InvalidUtf8.make({ byteOffset: 4 }) })]
-      )
-    })
-  )
+  it("keeps the invalid offset when fixed UTF-8 ends inside a character", () => {
+    const read = Csv.parseBytesResult(Uint8Array.of(0x61, 0x2c, 0xf0, 0x9f), fixedUtf8)
+    assertFailure(
+      Result.mapError(read, (error) => error.diagnostics),
+      badUtf8
+    )
+  })
 
-  it.effect(
-    "keeps the invalid offset when EOF flushes incomplete UTF-8",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const bytes = Uint8Array.of(0x61, 0x2c, 0xf0, 0x9f)
-      for (const options of [fixed, fixedUtf8]) {
-        const read = yield* Stream.fromIterable([bytes.subarray(0, 2), bytes.subarray(2)], { chunkSize: 1 }).pipe(
-          Stream.pipeThroughChannel(Csv.decode(options)),
-          Stream.runCollect,
-          Effect.result
-        )
-        assertFailure(
-          Result.mapError(read, (error) => error.diagnostics),
-          badUtf8
-        )
-      }
+  it("reads UTF-16 and Windows-1252 bytes, a trailing half character and an empty file", () => {
+    const fixedUtf16 = CsvReadOptions.make({
+      delimiter: comma,
+      encoding: CsvFixedEncoding.make({ encoding: "utf-16le" })
     })
-  )
-
-  it.effect(
-    "flushes buffered detection and preserves a live fixed decoder across pulls",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
-      const fixedUtf16 = CsvReadOptions.make({
-        delimiter: comma,
-        encoding: CsvFixedEncoding.make({ encoding: "utf-16le" })
-      })
-      const splitUtf16 = [utf16le.subarray(0, 3), utf16le.subarray(3)]
-      for (const [input, options, records] of [
-        [splitUtf16, fixed, [["é", "b"]]],
-        [[windows1252], fixed, [["a", "€"]]],
-        [splitUtf16, fixedUtf16, [["é", "b"]]],
-        [[Uint8Array.of(0x61, 0x00, 0x2c, 0x00), Uint8Array.of(0xe9)], fixedUtf16, [["a", "\uFFFD"]]],
-        [[], fixed, []],
-        [[], fixedUtf8, []],
-        [[], fixedUtf16, []]
-      ] as const) {
-        const slices = yield* Stream.fromIterable(input, { chunkSize: 1 }).pipe(
-          Stream.pipeThroughChannel(Csv.decode(options)),
-          Stream.runCollect
-        )
-        expect(A.map(slices, (slice) => slice.cells)).toEqual(records)
-      }
-    })
-  )
+    for (const [bytes, options, records] of [
+      [utf16le, fixed, [["é", "b"]]],
+      [windows1252, fixed, [["a", "€"]]],
+      [utf16le, fixedUtf16, [["é", "b"]]],
+      [Uint8Array.of(0x61, 0x00, 0x2c, 0x00, 0xe9), fixedUtf16, [["a", "\uFFFD"]]],
+      [new Uint8Array(0), fixed, []],
+      [new Uint8Array(0), fixedUtf8, []],
+      [new Uint8Array(0), fixedUtf16, []]
+    ] as const) {
+      assertSuccess(
+        Result.map(Csv.parseBytesResult(bytes, options), (read) => read.table.records),
+        records
+      )
+    }
+  })
 })
 
 describe("delimiter selection", () => {
@@ -411,17 +373,14 @@ describe("parser policies", () => {
     })
   )
 
-  it.effect(
-    "retains a quoted empty cell split across pulls and skips the following bare blank line",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
-      const options = CsvReadOptions.make({ delimiter: comma, blankLines: "skip" })
-      const slices = yield* Stream.fromIterable(['"', '"\n\n'], { chunkSize: 1 }).pipe(
-        Stream.pipeThroughChannel(Csv.decodeString(options)),
-        Stream.runCollect
-      )
-      expect(A.map(slices, (slice) => slice.cells)).toEqual([[""]])
-    })
-  )
+  it("retains a quoted empty cell split across pieces and skips the following bare blank line", () => {
+    const options = CsvReadOptions.make({ delimiter: comma, blankLines: "skip" })
+    const read = Csv.parseBytesInPiecesResult(encoder.encode('""\n\n'), { options, pieceChars: 1, onPiece: () => {} })
+    assertSuccess(
+      Result.map(read, (value) => value.table.records),
+      [[""]]
+    )
+  })
 
   it.effect(
     "trims unquoted and quoted cells according to the trim option",
@@ -575,45 +534,30 @@ describe("header view", () => {
   )
 })
 
-describe("decodeSchema", () => {
+describe("bind", () => {
   it.effect(
-    "decodes numeric quantities from the header in one pull or across pulls",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError | S.SchemaError> {
-      const input = A.map(["SKU,Qty\n", "BRK-040,12\n", "BLT-0042,3\n"], (text) => encoder.encode(text))
-      const options = CsvReadOptions.make({
-        delimiter: comma,
-        encoding: CsvFixedEncoding.make({ encoding: "utf-8" })
-      })
-      for (const [source, read] of [
-        [Stream.make(encoder.encode("SKU,Qty\nBRK-040,12\nBLT-0042,3\n")), CsvReadOptions.default],
-        [Stream.fromIterable(input, { chunkSize: 1 }), options]
-      ] as const) {
-        const rows = yield* source.pipe(Stream.pipeThroughChannel(Csv.decodeSchema(Row)(read)), Stream.runCollect)
-        expect(rows).toEqual([Row.make({ SKU: "BRK-040", Qty: 12 }), Row.make({ SKU: "BLT-0042", Qty: 3 })])
-      }
+    "decodes numeric quantities from the header and writes them back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const rows = Csv.bind(S.Array(Row), CsvCodecOptions.default)
+      const decoded = yield* rows.decode("SKU,Qty\nBRK-040,12\nBLT-0042,3\n")
+      expect(decoded).toEqual([Row.make({ SKU: "BRK-040", Qty: 12 }), Row.make({ SKU: "BLT-0042", Qty: 3 })])
+      const encoded = yield* rows.encode(decoded)
+      expect(encoded).toBe("SKU,Qty\r\nBRK-040,12\r\nBLT-0042,3\r\n")
     })
   )
 
   it.effect(
     "distinguishes repeated headers from invalid quantities",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const decode = Csv.decodeSchema(Row)(fixed)
-      const badHeader = yield* Stream.make(encoder.encode("SKU,SKU\na,1")).pipe(
-        Stream.pipeThroughChannel(decode),
-        Stream.runCollect,
-        Effect.result
-      )
-      const badQty = yield* Stream.make(encoder.encode("SKU,Qty\na,bad")).pipe(
-        Stream.pipeThroughChannel(decode),
-        Stream.runCollect,
-        Effect.result
+      const rows = Csv.bind(S.Array(Row), CsvCodecOptions.make({ read: fixed }))
+      const badHeader = yield* rows.decode("SKU,SKU\na,1").pipe(Effect.result)
+      const badQty = yield* rows.decode("SKU,Qty\na,bad").pipe(Effect.result)
+      assertFailure(
+        Result.mapError(badHeader, (error) => error.message),
+        'CSV parse failed: heading 2 repeats "SKU" from heading 1'
       )
       assertFailure(
-        Result.mapError(badHeader, (error) => (S.is(CsvParseError)(error) ? error.diagnostics : error)),
-        [CsvFatal.make({ finding: DuplicateHeader.make({ name: "SKU", field: 1, firstField: 0 }) })]
-      )
-      assertFailure(
-        Result.mapError(badQty, (error) => (S.isSchemaError(error) ? error.message : error)),
+        Result.mapError(badQty, (error) => error.message),
         'Expected a finite number\n  at [0]["Qty"]'
       )
     })
@@ -666,7 +610,7 @@ describe("canonical writing", () => {
   )
 
   it.effect(
-    "writes exact text and bytes across batches, including BOM, quotes, formula guard and final ending",
+    "writes exact text and bytes, including BOM, quotes, formula guard and final ending",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const table = CsvTable.make({
         records: [
@@ -692,30 +636,16 @@ describe("canonical writing", () => {
           })
           const mark = bom ? "\uFEFF" : ""
           const output = `${mark}"'=1+1","café"${end}"normal","😀"${finalTerminator ? end : ""}`
-          const source = Stream.fromIterable(table.records, { chunkSize: 1 })
           const options = CsvCodecOptions.make({ write })
           const text = yield* S.encodeEffect(Csv.fromString(options))(table)
           const bytes = yield* S.encodeEffect(Csv.fromBytes(options))(table)
-          const streamed = yield* source.pipe(Stream.pipeThroughChannel(Csv.encodeString(write)), Stream.runCollect)
-          const streamedBytes = yield* source.pipe(Stream.pipeThroughChannel(Csv.encode(write)), Stream.runCollect)
           expect(text).toBe(output)
-          expect(A.join(streamed, "")).toBe(output)
           expect(bytes).toEqual(encoder.encode(output))
-          expect(Uint8Array.from(A.flatMap(streamedBytes, (chunk) => A.fromIterable(chunk)))).toEqual(bytes)
+          expect(Csv.stringifyBytes(table, write)).toEqual(bytes)
 
           const empty = CsvTable.make({ records: [] })
-          const emptyText = yield* Stream.fromIterable(empty.records).pipe(
-            Stream.pipeThroughChannel(Csv.encodeString(write)),
-            Stream.runCollect
-          )
-          const emptyBytes = yield* Stream.fromIterable(empty.records).pipe(
-            Stream.pipeThroughChannel(Csv.encode(write)),
-            Stream.runCollect
-          )
           expect(Csv.stringify(empty, write)).toBe(mark)
           expect(Csv.stringifyBytes(empty, write)).toEqual(encoder.encode(mark))
-          expect(emptyText).toEqual([])
-          expect(emptyBytes).toEqual([])
         }
       }
     })

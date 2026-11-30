@@ -21,7 +21,8 @@ one `effect/Schema` codec, with streaming channels.
 
 ## Non-goals
 
-From the brief's No-gos: no byte-lossless `CsvDocument`; the app's two CSV downloads keep their own writers; no UTF-16
+From the brief's No-gos: no byte-lossless `CsvDocument`; the app's two CSV downloads keep their own writers (since moved onto `Csv.stringify` by Benjamin's
+decision of 2026-11-29, outside this goal); no UTF-16
 files in the app; no Windows-1252 writing, no delimiters beyond the four, no quote other than `"`, no comment lines;
 `@beep/xlsx`, `SheetLayout.ts`, header search and every Note's wording untouched.
 

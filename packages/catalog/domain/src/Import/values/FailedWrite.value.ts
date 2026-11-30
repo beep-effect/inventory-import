@@ -1,0 +1,100 @@
+/**
+ * A confirm or take-back that died on our side, as its audit line is written. The one thing not to break: the line is
+ * written only while nothing the attempt sent is stored, so it never says nothing was written of a write that landed.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Activity } from "@inventory/kernel/Activity"
+
+import { FailedKind, failedAction } from "./FailedKind.value.ts"
+
+class ConfirmFailed extends S.Opaque<ConfirmFailed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("confirm"),
+    draft: ImportId,
+    confirms: S.Array(ConfirmId).pipe(
+      S.annotateKey({
+        description:
+          "The confirms the request sent to be written, one per try; none when it died before it sent one. The line is written only while none of them is stored"
+      })
+    ),
+    line: Activity.pipe(
+      S.annotateKey({ description: `"${failedAction.confirm}": its detail is filled in by the store, the file's name` })
+    )
+  }).annotate({ identifier: "ConfirmFailed", description: "A confirm that died on our side, as its line is written" })
+) {}
+
+class TakeBackFailed extends S.Opaque<TakeBackFailed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("takeBack"),
+    draft: ImportId,
+    takeBack: S.String.check(S.isUUID()).pipe(
+      S.annotateKey({
+        description:
+          "The take-back's own id, made before anything was read: the line is written only while no confirm is marked with it"
+      })
+    ),
+    line: Activity.pipe(
+      S.annotateKey({
+        description: `"${failedAction.takeBack}": its detail is filled in by the store, the file's name`
+      })
+    )
+  }).annotate({
+    identifier: "TakeBackFailed",
+    description: "A take-back that died on our side, as its line is written"
+  })
+) {}
+
+/**
+ * A confirm or take-back that died on our side, as its audit line is written: on its own, after the failed write,
+ * so the write's rollback cannot take the line with it. Built with `FailedWrite.cases.confirm.make` and
+ * `.cases.takeBack.make`, told apart with `FailedWrite.match`.
+ */
+export const FailedWrite = FailedKind.mapMembers(() => Tuple.make(ConfirmFailed, TakeBackFailed)).pipe(
+  S.annotate({ identifier: "FailedWrite", description: "A confirm or take-back that died on our side" }),
+  S.toTaggedUnion("kind")
+)
+/** The decoded value of `FailedWrite`. */
+export type FailedWrite = typeof FailedWrite.Type
+/** `FailedWrite` on the wire. */
+export declare namespace FailedWrite {
+  export type Encoded =
+    | {
+        readonly kind: "confirm"
+        readonly draft: string
+        readonly confirms: ReadonlyArray<string>
+        readonly line: {
+          readonly id: string
+          readonly organizationId: string
+          readonly actorId: string
+          readonly actorName: string
+          readonly action: string
+          readonly detail: string
+          readonly agent: string | null
+          readonly reference: string | null
+          readonly createdAt: string
+        }
+      }
+    | {
+        readonly kind: "takeBack"
+        readonly draft: string
+        readonly takeBack: string
+        readonly line: {
+          readonly id: string
+          readonly organizationId: string
+          readonly actorId: string
+          readonly actorName: string
+          readonly action: string
+          readonly detail: string
+          readonly agent: string | null
+          readonly reference: string | null
+          readonly createdAt: string
+        }
+      }
+}

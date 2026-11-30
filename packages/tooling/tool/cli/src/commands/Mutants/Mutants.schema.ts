@@ -8,8 +8,8 @@
  * @packageDocumentation
  */
 
-import type * as A from "effect/Array"
-import type * as Duration from "effect/Duration"
+import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -228,7 +228,7 @@ export declare namespace TestStatus {
  *
  * @category schemas
  */
-export const FileStatus = LiteralKit(["passed", "failed"]).pipe(
+export const FileStatus = TestStatus.pick(["passed", "failed"]).pipe(
   $I.annoteSchema("FileStatus", { description: "How one test file of a vitest run ended" })
 )
 export type FileStatus = typeof FileStatus.Type
@@ -248,8 +248,7 @@ export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol 
     title: text("The test's own title"),
     fullName: text("Its title under its describe blocks"),
     status: TestStatus.pipe(S.annotateKey({ description: "How it ended" })),
-    failureMessages: S.String.pipe(
-      S.NullOr,
+    failureMessages: S.OptionFromNullOr(S.String).pipe(
       S.Array,
       S.annotateKey({
         description: "What it failed with, when it failed; null where the value it failed with had no message"
@@ -446,13 +445,25 @@ export declare namespace Trial {
     | NoResult.Encoded
 }
 
+const PassThrough = LiteralKit(["neither", "timeout", "notapplied", "error"]).pipe(
+  $I.annoteSchema("PassThrough", { description: "A trial classification that also serves as its verdict" })
+)
+
+/** The trial cases whose verdict is the same as their classification. */
+export const passThroughTrial = {
+  Neither: () => PassThrough.Enum.neither,
+  TimedOut: () => PassThrough.Enum.timeout,
+  NotApplied: () => PassThrough.Enum.notapplied,
+  NoResult: () => PassThrough.Enum.error
+}
+
 /**
  * How a run compares with the mutant's first run: as it was, held by less, held by a rule where a story held it, or
  * not held at all.
  *
  * @category schemas
  */
-export const Verdict = LiteralKit(["same", "weaker", "improvement", "neither", "timeout", "notapplied", "error"]).pipe(
+export const Verdict = LiteralKit(["same", "weaker", "improvement", ...PassThrough.literals]).pipe(
   $I.annoteSchema("Verdict", { description: "A mutant's run compared with what its first run found" })
 )
 export type Verdict = typeof Verdict.Type
@@ -483,7 +494,7 @@ export declare namespace FailingVerdict {
  *
  * @category schemas
  */
-export const TrialClass = LiteralKit(["rule", "proof", "story", "neither", "timeout", "notapplied", "error"]).pipe(
+export const TrialClass = LiteralKit(["rule", "proof", "story", ...PassThrough.literals]).pipe(
   $I.annoteSchema("TrialClass", { description: "What one run of a mutant found, as a run prints it" })
 )
 export type TrialClass = typeof TrialClass.Type
@@ -492,3 +503,48 @@ export type TrialClass = typeof TrialClass.Type
 export declare namespace TrialClass {
   export type Encoded = "rule" | "proof" | "story" | "neither" | "timeout" | "notapplied" | "error"
 }
+
+/** The class a trial prints as. */
+export const classOf: (trial: Trial) => TrialClass = Trial.match({
+  Rule: () => TrialClass.Enum.rule,
+  Proof: () => TrialClass.Enum.proof,
+  Story: () => TrialClass.Enum.story,
+  ...passThroughTrial
+})
+
+export const whyOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
+  Rule: (r) => r.why,
+  Proof: (r) => r.why,
+  Story: () => [],
+  Neither: () => [],
+  TimedOut: () => [],
+  NotApplied: () => [],
+  NoResult: () => []
+})
+
+export const storiesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
+  Rule: (r) => r.stories,
+  Proof: (r) => r.stories,
+  Story: (r) => r.stories,
+  Neither: () => [],
+  TimedOut: () => [],
+  NotApplied: () => [],
+  NoResult: () => []
+})
+
+/** The notes printed beside a trial. */
+export const noteOf = (trial: Trial): string =>
+  Trial.guards.NotApplied(trial) ? trial.reason : A.join(trial.notes, "; ")
+
+/** The duration of a trial, zero when the mutation could not be applied. */
+export const tookOf = (trial: Trial): Duration.Duration => (Trial.guards.NotApplied(trial) ? Duration.zero : trial.took)
+
+export const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
+  Rule: (r) => r.rules,
+  Proof: () => [],
+  Story: () => [],
+  Neither: () => [],
+  TimedOut: () => [],
+  NotApplied: () => [],
+  NoResult: () => []
+})

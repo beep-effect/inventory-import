@@ -35,8 +35,7 @@ import type * as Projection from "@alchemy.run/domain/Projection"
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
 import { Import } from "../Import/Import.aggregate.ts"
-import type { GroupMade, OwnMade } from "../Import/Rematch.rules.ts"
-import { DecisionsMade, outOfForce } from "../Import/Rematch.rules.ts"
+import { outOfForce } from "../Import/Rematch.rules.ts"
 import * as ActCounted from "../Import/events/ActCounted.event.ts"
 import * as ColumnMatched from "../Import/events/ColumnMatched.event.ts"
 import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
@@ -47,24 +46,28 @@ import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import * as ImportTakenBack from "../Import/events/ImportTakenBack.event.ts"
 import type { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
 import { MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
+import type { GroupMade, OwnMade } from "../Import/values/DecisionsMade.value.ts"
+import { DecisionsMade } from "../Import/values/DecisionsMade.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { itemsOfRow } from "../Review/Review.rules.ts"
-import { GroupPatches, GroupRows, Part } from "../Review/ReviewFold.rules.ts"
+import { GroupPatches } from "../Review/values/GroupPatches.value.ts"
+import { GroupRows } from "../Review/values/GroupRows.value.ts"
+import { Part } from "../Review/values/Part.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
-import type { DraftCompared, DraftStanding } from "./DraftStore.port.ts"
-import {
-  DecisionRow,
-  DraftFact,
-  DraftPlace,
-  DraftStore,
-  DraftWrite,
-  HistoryRow,
-  InputPlace
-} from "./DraftStore.port.ts"
+import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
+import type { DraftCompared } from "./DraftStore.port.ts"
+import { DraftStore } from "./DraftStore.port.ts"
 import { ImportActs } from "./ImportActs.stream.ts"
+import { DecisionRow } from "./values/DecisionRow.value.ts"
+import { DraftFact } from "./values/DraftFact.value.ts"
+import { DraftPlace } from "./values/DraftPlace.value.ts"
+import type { DraftStanding } from "./values/DraftStanding.value.ts"
+import { DraftWrite } from "./values/DraftWrite.value.ts"
+import { HistoryRow } from "./values/HistoryRow.value.ts"
+import { InputPlace } from "./values/InputPlace.value.ts"
 
 /**
  * **Details**
@@ -266,7 +269,8 @@ const factsOf: {
   (input: DraftRowsInput, before: ReadonlyArray<DraftFact>): ReadonlyArray<DraftFact>
 } = dual(2, (input: DraftRowsInput, before: ReadonlyArray<DraftFact>): ReadonlyArray<DraftFact> => {
   const event = input.event
-  const counted = (change: number, group: boolean) => DraftFact.cases.Counted.make({ change, group })
+  const counted = (change: number, group: boolean, redoes: O.Option<number>) =>
+    DraftFact.cases.Counted.make({ change, group, redoes })
   const stood = (change: number, standing: DraftStanding) => DraftFact.cases.Stood.make({ change, standing })
   if (isStaged(event)) {
     return [DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: event.columns }), stood(0, "open")]
@@ -274,7 +278,7 @@ const factsOf: {
   if (isMatched(event)) {
     return [
       DraftFact.cases.Matched.make({ matching: event.matching, change: event.change, columns: event.columns }),
-      counted(event.change, false)
+      counted(event.change, false, O.none())
     ]
   }
   if (isActCounted(event)) {
@@ -282,19 +286,26 @@ const factsOf: {
       DraftFact.cases.Own.make({
         row: event.row,
         act: event.change,
+        step: event.step,
+        label: event.label,
+        actor: event.actor,
+        redoes: O.fromUndefinedOr(event.redoes),
         holds: event.holds,
         by: event.by,
         madeOn: event.madeOn,
         flags: event.flags
       }),
-      counted(event.change, false)
+      counted(event.change, false, O.none())
     ]
   }
   if (isGroupCounted(event)) {
     // An act on a group names itself the last in force; its undo names the one under it.
     return event.top === event.change
-      ? [counted(event.change, true)]
-      : [DraftFact.cases.Undone.make({ step: event.step, change: event.change }), counted(event.change, false)]
+      ? [counted(event.change, true, O.fromUndefinedOr(event.redoes))]
+      : [
+          DraftFact.cases.Undone.make({ step: event.step, change: event.change }),
+          counted(event.change, false, O.none())
+        ]
   }
   if (isGroupDecided(event)) {
     return [
@@ -303,22 +314,23 @@ const factsOf: {
         change: event.change,
         by: event.by,
         madeOn: event.madeOn,
+        label: event.label,
         patch: event.patch,
         rows: event.rows
       })
     ]
   }
-  if (isConfirmed(event)) return [counted(event.change, false), stood(event.change, "imported")]
+  if (isConfirmed(event)) return [counted(event.change, false, O.none()), stood(event.change, "imported")]
   if (isTakenBack(event)) {
     // A take-back of a reopened import leaves it open.
     return [
-      counted(event.change, false),
+      counted(event.change, false, O.none()),
       stood(event.change, standingAt(before, event.change - 1) === "imported" ? "takenBack" : "open")
     ]
   }
-  if (isReopened(event)) return [counted(event.change, false), stood(event.change, "open")]
+  if (isReopened(event)) return [counted(event.change, false, O.none()), stood(event.change, "open")]
   // The one event left is the import's removal.
-  return [counted(event.change, false), stood(event.change, "removed")]
+  return [counted(event.change, false, O.none()), stood(event.change, "removed")]
 })
 
 /** Every row a group names. */
@@ -378,11 +390,13 @@ const namedAt = (input: {
  * @since 0.0.0
  */
 export const writesOf = (input: {
+  readonly organizationId: O.Option<string>
   readonly stored: ReadonlyArray<DraftFact>
   readonly compared: DraftCompared
   readonly batch: ReadonlyArray<DraftRowsInput>
 }): ReadonlyArray<DraftWrite> => {
   let facts = input.stored
+  let organizationId = input.organizationId
   const writes: Array<DraftWrite> = []
   for (const one of input.batch) {
     const before = placeOf(facts)
@@ -403,10 +417,15 @@ export const writesOf = (input: {
     )
     const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
     const event = one.event
+    if (isStaged(event)) organizationId = O.some(event.organizationId)
     writes.push(
       DraftWrite.make({
         importId: one.key.id,
         organizationId: isStaged(event) ? O.some(event.organizationId) : O.none(),
+        decisionHistory: O.match(organizationId, {
+          onNone: A.empty,
+          onSome: (organizationId) => decisionHistoryOf({ importId: one.key.id, organizationId, facts, through: after })
+        }),
         place: InputPlace.make({ stream: one.envelope.stream, seq: one.envelope.seq }),
         facts: added,
         decisions: A.getSomes(A.map(rows, ({ written }) => written)),
@@ -460,7 +479,8 @@ export const DraftRowsLive = DraftRows.toLayer(
       const importId = first.value.key.id
       const stored = yield* store.facts(importId)
       const compared = yield* store.compared(importId)
-      yield* store.write(writesOf({ stored, compared, batch }))
+      const organizationId = yield* store.organizationOf(importId)
+      yield* store.write(writesOf({ stored, compared, batch, organizationId }))
       for (const input of batch) {
         if (!isStaged(input.event)) yield* acts.append(input, input.event)
       }

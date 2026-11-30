@@ -17,7 +17,7 @@ language-service severities copied verbatim (the source commit is in its header 
 an error and suggestions fail the exit code too. Everything new starts on it with no exception. One recorded
 exception exists, and nothing else may:
 
-- **Stage D, the vendored components and hooks** (`packages/ui/src/components`, `packages/ui/src/hooks`): every rule
+- **Stage D, the vendored components and hooks** (`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`): every rule
   off, permanently.
 
 Stage C, the screens' own code with `preferEffectArray`, `preferEffectString`, `preferEffectRecord` and
@@ -78,13 +78,20 @@ profile, its copied tests included, with no override.
   `packages/tooling/tool/cli/ledgers/unsafe-asserts.json`, counted by file and exact reason. `assertions:check` refuses
   unlisted calls, stale entries, indirect helper values and counts or reasons added against the branch's base, even when source and ledger
   change together. The first ledger is a proposal for Benjamin's approval; later approvals only decrease. Fewer than
-  15 calls are allowed. The old `assertions.json` stays as a migration receipt; an own file removed from the old
+  15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
+  reason given), which the lint rule does not see: `assertions:check` refuses any import, re-export or namespace use
+  of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an own file removed from the old
   override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
   callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
-  so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)).
+  so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
+  written (`promises:check`): by name, by oxlint's typed rules, and by TypeScript's checker, which refuses every
+  expression typed as a Promise that no slot's own type asks for, outside the files `promiseEntryPoints` names (the
+  Worker's and the browser's roots, Better Auth's hooks, Web Locks in `Locks.browser.ts`; Benjamin, 2026-11-29).
+  `ledgers/promises.json` holds today's files at the numbers the first two measured, and only falls;
+  `goals/promise-ledger` empties it.
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the

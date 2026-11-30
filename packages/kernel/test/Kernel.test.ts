@@ -6,7 +6,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -30,13 +33,16 @@ const person = (role: Role) =>
     organizationName: "Example Works (test)"
   })
 
-const attempt = (role: Role, agent: O.Option<AgentRun>, minimum: Role) => {
+const attempt: {
+  (agent: O.Option<AgentRun>, minimum: Role): (role: Role) => Effect.Effect<Forbidden, Member>
+  (role: Role, agent: O.Option<AgentRun>, minimum: Role): Effect.Effect<Forbidden, Member>
+} = dual(3, (role: Role, agent: O.Option<AgentRun>, minimum: Role): Effect.Effect<Forbidden, Member> => {
   const check = requireRole(minimum)
   return O.match(agent, { onNone: () => check, onSome: (run) => check.pipe(asAgent(run)) }).pipe(
     Effect.provideService(CurrentActor, person(role)),
     Effect.flip
   )
-}
+})
 
 describe("requireRole", () => {
   it.effect("an agent capped at viewer cannot write for an admin", () =>
@@ -127,11 +133,37 @@ describe("Activity", () => {
   }
   it.effect("reads a stored NULL agent as None and stores None as NULL", () =>
     Effect.gen(function* () {
-      const stored = yield* S.decodeEffect(Activity)({ ...row, agent: null })
+      const stored = yield* S.decodeEffect(Activity)({ ...row, agent: null, reference: null })
       expect(O.isNone(stored.agent)).toBe(true)
+      expect(O.isNone(stored.reference)).toBe(true)
       expect(stored.id).toBe(ActivityId.make(row.id))
       const back = yield* S.encodeEffect(Activity)(stored)
-      expect(back.agent).toBeNull()
+      expect([back.agent, back.reference]).toEqual([null, null])
+    })
+  )
+  it.effect("a line made without a reference has none; a failed attempt's carries its trace id", () =>
+    Effect.gen(function* () {
+      const made = Activity.make({
+        id: ActivityId.make(row.id),
+        organizationId: OrganizationId.make(row.organizationId),
+        actorId: MemberId.make(row.actorId),
+        actorName: row.actorName,
+        action: row.action,
+        detail: row.detail,
+        agent: O.none(),
+        createdAt: DateTime.makeUnsafe(row.createdAt)
+      })
+      expect(O.isNone(made.reference)).toBe(true)
+      const failed = yield* S.decodeEffect(Activity.json)({
+        ...row,
+        action: "Import failed, nothing was written",
+        detail: "items.csv",
+        reference: "4bf92f3577b34da6a3ce929d0e0e4736"
+      })
+      expect(failed.reference).toEqual(O.some("4bf92f3577b34da6a3ce929d0e0e4736"))
+      // A reference is a trace id or nothing: no other text is taken for one.
+      const refused = yield* Effect.exit(S.decodeEffect(Activity.json)({ ...row, reference: "not-a-trace" }))
+      expect(Exit.isFailure(refused)).toBe(true)
     })
   )
   it.effect("reads the API's line with no agent key, or a named agent", () =>

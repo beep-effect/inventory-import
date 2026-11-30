@@ -11,7 +11,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import {
   AbandonedBefore,
   ItemInsert,

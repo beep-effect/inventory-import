@@ -47,7 +47,7 @@
       // `h-[calc(100%-1px)]`, Radix size variables) and inline styles (virtualised row offsets, floating positions,
       // chart variables) are upstream implementation; rewriting them would fork every file from its registry.
       // Raw colours and unknown classes still fail here: those break the theme or generate no CSS.
-      "files": ["packages/ui/src/components/**", "**/ui/src/components/**"],
+      "files": ["packages/foundation/ui-system/ui/src/components/**", "**/ui/src/components/**"],
       "rules": {
         "shadcn/no-restyle": "off",
         "shadcn/require-static-classes": "off",

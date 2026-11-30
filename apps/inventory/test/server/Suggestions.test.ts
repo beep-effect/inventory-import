@@ -19,14 +19,17 @@ import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { taken as callTaken, usedUp as callsUsedUp } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import {
+  taken as callTaken,
+  usedUp as callsUsedUp
+} from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { SuggestSource } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { digest, guard } from "@inventory/catalog-domain/Suggestion/Suggest.rules"

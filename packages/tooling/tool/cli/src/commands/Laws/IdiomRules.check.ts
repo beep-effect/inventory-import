@@ -68,7 +68,10 @@ export const moduleHeadersSpec: ListedSpec = {
 }
 
 /** The vendored ui components and hooks, stage D of the type-check, which keep their upstream code (`docs/laws.md`). */
-const vendoredUi: ReadonlyArray<string> = ["packages/ui/src/components/", "packages/ui/src/hooks/"]
+const vendoredUi: ReadonlyArray<string> = [
+  "packages/foundation/ui-system/ui/src/components/",
+  "packages/foundation/ui-system/ui/src/hooks/"
+]
 
 /** What the native-array law is (ID-3). */
 export const nativeArraysSpec: ListedSpec = {
@@ -83,12 +86,6 @@ export const nativeArraysSpec: ListedSpec = {
   exceptions: [
     {
       file: "packages/catalog/web/src/internal/spreadsheet/read.ts",
-      places: 3,
-      reason:
-        "a Uint8Array of a file's bytes, which effect/Array does not cover; copying it into a list would slow every read (Benjamin, 2026-11-29)"
-    },
-    {
-      file: "packages/foundation/modeling/csv/src/Csv.ts",
       places: 3,
       reason:
         "a Uint8Array of a file's bytes, which effect/Array does not cover; copying it into a list would slow every read (Benjamin, 2026-11-29)"
