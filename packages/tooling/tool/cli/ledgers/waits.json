@@ -2,8 +2,6 @@
   "apps/inventory/test/web/root.test.ts": 1,
   "apps/inventory/test/web/session.test.ts": 2,
   "apps/inventory/test/web/workspace.test.ts": 1,
-  "packages/catalog/web/src/Notices.atoms.ts": 3,
-  "packages/catalog/web/src/TableAssistant.screen.tsx": 1,
   "packages/catalog/web/test/ConfirmDraft.test.ts": 1,
   "packages/catalog/web/test/DraftRegion.test.ts": 2,
   "packages/catalog/web/test/ImportPage.test.ts": 2,
@@ -14,7 +12,6 @@
   "packages/catalog/web/test/RemoveImport.test.ts": 3,
   "packages/catalog/web/test/RemoveImportAddress.test.ts": 1,
   "packages/catalog/web/test/ResultRows.test.ts": 1,
-  "packages/catalog/web/test/ReviewDraft.test.ts": 2,
   "packages/catalog/web/test/ReviewHistory.test.ts": 1,
   "packages/catalog/web/test/SessionAsked.test.ts": 1,
   "packages/catalog/web/test/SessionStandIn.test.ts": 1,
@@ -23,6 +20,5 @@
   "packages/catalog/web/test/UploadOwner.test.ts": 1,
   "packages/client/test/Freshness.atoms.test.ts": 5,
   "packages/foundation/ui-system/ui/src/Dates.ts": 1,
-  "packages/review/src/SavedProgress.hook.ts": 1,
   "packages/tooling/tool/cli/test/PrSession.test.ts": 1
 }

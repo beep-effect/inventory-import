@@ -3,6 +3,7 @@ import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -13,6 +14,7 @@ import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { importTable, openImports, openWorkbook, removeImport } from "@inventory/catalog-web/Imports"
+import { answersAfter, settle, testTime } from "@inventory/client/TestWorld"
 // Removing an open import. The rules that hurt when wrong: a card for an import that no longer exists must not stay
 // on the first screen (after a refusal the list is asked again), an import somebody already removed counts as removed,
 // and nothing of a removed import is kept in the tab, its staged rows least of all.
@@ -22,7 +24,7 @@ import { draftOf } from "../src/Draft.atoms.ts"
 import type { Draft } from "../src/Draft.state.ts"
 import { Side, emptyDraft, startAgain } from "../src/Draft.state.ts"
 import { emptyTable } from "./support/catalog.ts"
-import { importNo, registryWith, viewAt } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 
 // Removing reads the browser's address (it leaves one that names the import: `RemoveImportAddress.test.ts`); here it
 // names none.
@@ -30,26 +32,32 @@ vi.hoisted(() => {
   Object.assign(globalThis, { window: { location: { pathname: "/", search: "" } } })
 })
 
-const settle = Effect.sleep("40 millis")
+/** What the server answers a removal with. */
+type Remove = () => Effect.Effect<void, ImportNotFound | AlreadyImported>
 
-/** A server with two open imports; `remove` answers as the test says. */
-const world = (remove: () => Effect.Effect<void, ImportNotFound | AlreadyImported>) => {
+/** A server with two open imports; `remove` answers as the test says, on `time` (the test's clock). */
+const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<never> }) => {
+  const { remove, time } = options
   const first = viewAt({ id: importNo(21), revision: 1, fileName: "a.csv" })
   const second = viewAt({ id: importNo(22), revision: 1, fileName: "b.csv" })
   const asked = { open: 0, table: 0 }
-  const registry = registryWith({
-    imports: {
-      open: () =>
-        Effect.sync(() => {
-          asked.open++
-          return OpenImports.make({ views: [first, second], older: 0 })
-        }),
-      table: () =>
-        Effect.sync(() => {
-          asked.table++
-          return { ...emptyTable, fileName: `items-${asked.table}.csv` }
-        }),
-      remove
+  const registry = registryFor({
+    ...registryStart,
+    time: O.some(time),
+    endpoints: {
+      imports: {
+        open: () =>
+          Effect.sync(() => {
+            asked.open++
+            return OpenImports.make({ views: [first, second], older: 0 })
+          }),
+        table: () =>
+          Effect.sync(() => {
+            asked.table++
+            return { ...emptyTable, fileName: `items-${asked.table}.csv` }
+          }),
+        remove
+      }
     }
   })
   registry.mount(openImports)
@@ -66,10 +74,15 @@ const world = (remove: () => Effect.Effect<void, ImportNotFound | AlreadyImporte
   return { registry, first, second, asked, listed, press }
 }
 
+/** The server, on the clock of the `it.effect` test that asks for it. */
+const world = (remove: Remove): Effect.Effect<ReturnType<typeof worldOn>> =>
+  Effect.map(testTime, (time) => worldOn({ remove, time }))
+
 describe("removing an open import", () => {
-  it.live("that is already gone counts as removed", () =>
-    Effect.gen(function* () {
-      const t = world(() =>
+  it.effect(
+    "that is already gone counts as removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world(() =>
         Effect.fail(ImportNotFound.make({ reason: "It is gone.", organizationId: OrganizationId.make("org_prairie") }))
       )
       yield* settle
@@ -78,9 +91,10 @@ describe("removing an open import", () => {
     })
   )
 
-  it.live("that the server refuses puts the card back and asks for the list again", () =>
-    Effect.gen(function* () {
-      const t = world(() => Effect.fail(AlreadyImported.make({ reason: "It has created items." })))
+  it.effect(
+    "that the server refuses puts the card back and asks for the list again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world(() => Effect.fail(AlreadyImported.make({ reason: "It has created items." })))
       yield* settle
       expect(t.asked.open).toBe(1)
       const exit = yield* t.press(t.first)
@@ -91,9 +105,10 @@ describe("removing an open import", () => {
     })
   )
 
-  it.live("lets its staged rows go: nothing of it is kept in the tab", () =>
-    Effect.gen(function* () {
-      const t = world(() => Effect.void)
+  it.effect(
+    "lets its staged rows go: nothing of it is kept in the tab",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world(() => Effect.void)
       yield* settle
       // The review of the file was open: its rows are kept for the page.
       const leave = t.registry.mount(importTable(t.first.id))
@@ -109,9 +124,10 @@ describe("removing an open import", () => {
     })
   )
 
-  it.live("empties its draft and forgets the workbook it was read from, and leaves the other import's alone", () =>
-    Effect.gen(function* () {
-      const t = world(() => Effect.void)
+  it.effect(
+    "empties its draft and forgets the workbook it was read from, and leaves the other import's alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world(() => Effect.void)
       yield* settle
       // Both imports have a decision waiting in their draft, and the workbook each was read from is in the tab.
       const side = Side.make({
@@ -154,14 +170,16 @@ describe("removing an open import", () => {
     })
   )
 
-  it.live("leaves the other imports' removal alone while one is on its way", () =>
-    Effect.gen(function* () {
-      const t = world(() => Effect.sleep("60 millis"))
+  it.effect(
+    "leaves the other imports' removal alone while one is on its way",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      // The server answers the removal after 60 ms of the test's time, which the test never moves: it stays on its way.
+      const t = yield* world(() => answersAfter("60 millis")(Effect.void))
       yield* settle
       t.registry.mount(removeImport(t.first.id))
       t.registry.mount(removeImport(t.second.id))
       t.registry.set(removeImport(t.first.id), t.first)
-      yield* Effect.sleep("10 millis")
+      yield* settle
       expect(t.registry.get(removeImport(t.first.id)).waiting).toBe(true)
       expect(t.registry.get(removeImport(t.second.id)).waiting).toBe(false)
     })

@@ -12,11 +12,10 @@ import * as O from "effect/Option"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { memberKey } from "@inventory/client/MemberAtoms"
+import { settle } from "@inventory/client/TestWorld"
 
-import { registryFor, registryStart } from "./support/catalog.ts"
+import { registryOnTestClock, registryStart } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
-
-const settle = Effect.sleep("10 millis")
 
 interface SignedInPage {
   readonly session: ReturnType<typeof sessionStandIn>
@@ -25,10 +24,10 @@ interface SignedInPage {
   readonly who: () => string
 }
 
-/** Dana's page, in Prairie, and how to ask who is signed in again. */
+/** Dana's page, in Prairie, on the test's clock, and how to ask who is signed in again. */
 const page = Effect.fnUntraced(function* (): Effect.fn.Return<SignedInPage, never> {
   const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
-  const registry = registryFor({
+  const registry = yield* registryOnTestClock({
     ...registryStart,
     endpoints: {},
     signedIn: O.some(session.signedIn),
@@ -54,8 +53,9 @@ const marcusInNorthline = memberOf({
 })
 
 describe("the person's own switch, as the tests' page has it", () => {
-  it.live("is her own account in the organization she chose: the page goes on, as her member there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is her own account in the organization she chose: the page goes on, as her member there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()
@@ -66,8 +66,9 @@ describe("the person's own switch, as the tests' page has it", () => {
     })
   )
 
-  it.live("answered for another account in that organization: the page is left", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answered for another account in that organization: the page is left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()
@@ -78,8 +79,9 @@ describe("the person's own switch, as the tests' page has it", () => {
     })
   )
 
-  it.live("is over with the answer it got: somebody else there later leaves the page", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is over with the answer it got: somebody else there later leaves the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()
@@ -94,8 +96,9 @@ describe("the person's own switch, as the tests' page has it", () => {
     })
   )
 
-  it.live("is over with any answer: one for the member she had ends it, and the next in Northline is not hers", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is over with any answer: one for the member she had ends it, and the next in Northline is not hers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()

@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
+import { beforeEach, describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
@@ -18,9 +18,11 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
@@ -31,6 +33,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { memberKey } from "@inventory/client/MemberAtoms"
+import { answersAfter, libraryClockFaked, libraryTimePasses, testTime } from "@inventory/client/TestWorld"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
@@ -69,16 +72,10 @@ const browser = vi.hoisted(() => {
   return { kept, tab }
 })
 
-// Each test is a new browser: a test run again (a retry) never finds what an earlier run of it left kept. And the page's
-// clock is the test's: its timers and its dates move only when the test lets time pass, so what a test waits for, and
-// what it says never happens, rest on the page's own steps and never on how busy the machine is.
+// Each test is a new browser: a test run again (a retry) never finds what an earlier run of it left kept.
 beforeEach(() => {
   for (const key of R.keys(browser.kept)) delete browser.kept[key]
   for (const key of R.keys(browser.tab)) delete browser.tab[key]
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
-})
-afterEach(() => {
-  vi.useRealTimers()
 })
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, success: () => 0, loading: () => 0, error: () => 0 })
@@ -93,10 +90,18 @@ const drained = (left: number): Effect.Effect<void> =>
         Effect.suspend(() => drained(left - 1))
       )
 
-/** Ten milliseconds of the page's time pass, and what fell due in them has run. */
-const tick = Effect.andThen(
-  Effect.promise(() => vi.advanceTimersByTimeAsync(10)),
-  Effect.suspend(() => drained(20))
+/**
+ * Ten milliseconds of the page's time pass, and what fell due in them has run. The page keeps two clocks, and both
+ * move: the test's (`TestClock`), which our code reads (a save tried again, a read's start, the server's answer), and
+ * the wall clock the library reads, faked by vi for the test (`libraryClockFaked`): the registry's idle sweep, which
+ * lets an atom go 20 ms after nobody reads it here (`setTimeout` and `Date.now()` in
+ * `effect/reactivity/AtomRegistry.ts:681`, `:688`), and `Atom.swr`'s second of freshness (`Date.now()` in
+ * `effect/reactivity/Atom.ts:2532`). So what a test waits for, and what it says never happens, rest on the page's own
+ * steps and never on how busy the machine is.
+ */
+const tick = TestClock.adjust("10 millis").pipe(
+  Effect.andThen(libraryTimePasses("10 millis")),
+  Effect.andThen(Effect.suspend(() => drained(20)))
 )
 
 /** `span` milliseconds of the page's time pass, ten at a time, with all the page did in them run. */
@@ -166,105 +171,111 @@ type Server = {
   readonly reads: number
 }
 
-/** A page of the app on one import's review: the server answers a save as the test says. */
+/**
+ * A page of the app on one import's review: the server answers a save as the test says. Every runtime it binds keeps the
+ * clock of the `it.effect` test that opens it.
+ */
 const page: {
-  (who: typeof dana): (id: ImportId) => Page
-  (id: ImportId, who: typeof dana): Page
-} = dual(2, (id: ImportId, who: typeof dana): Page => {
-  const session = sessionStandIn(who)
-  const server = MutableRef.make<Server>({
-    signedOut: false,
-    view: viewAt({ id, revision: 4 }),
-    notFoundIn: O.none(),
-    reads: 0
-  })
-  const saves: Array<{ readonly payload: SaveRequest; readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure> }> =
-    []
-  const commits: Array<unknown> = []
-  const registry = registryFor({
-    ...registryStart,
-    endpoints: {
-      imports: {
-        get: () =>
-          Effect.suspend(() => {
-            server.current = { ...server.current, reads: server.current.reads + 1 }
-            const { notFoundIn, view } = server.current
-            return Effect.sleep("5 millis").pipe(
-              Effect.andThen((): Effect.Effect<ImportView, ImportNotFound> =>
+  (who: typeof dana): (id: ImportId) => Effect.Effect<Page>
+  (id: ImportId, who: typeof dana): Effect.Effect<Page>
+} = dual(2, (id: ImportId, who: typeof dana): Effect.Effect<Page> =>
+  Effect.map(testTime, (time): Page => {
+    const session = sessionStandIn(who)
+    const server = MutableRef.make<Server>({
+      signedOut: false,
+      view: viewAt({ id, revision: 4 }),
+      notFoundIn: O.none(),
+      reads: 0
+    })
+    const saves: Array<{ readonly payload: SaveRequest; readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure> }> =
+      []
+    const commits: Array<unknown> = []
+    const registry = registryFor({
+      ...registryStart,
+      time: O.some(time),
+      endpoints: {
+        imports: {
+          get: () =>
+            Effect.suspend(() => {
+              server.current = { ...server.current, reads: server.current.reads + 1 }
+              const { notFoundIn, view } = server.current
+              // Answered 5 ms after it was asked, on the test's clock.
+              return answersAfter("5 millis")(
                 O.match(notFoundIn, {
-                  onNone: () => Effect.succeed(view),
+                  onNone: (): Effect.Effect<ImportView, ImportNotFound> => Effect.succeed(view),
                   onSome: (organization) =>
                     Effect.fail(
                       ImportNotFound.make({ reason: "It is gone.", organizationId: OrganizationId.make(organization) })
                     )
                 })
               )
-            )
-          }),
-        decide: (request: { readonly payload: SaveRequest }) =>
-          Effect.suspend((): Effect.Effect<SaveAnswer, SaveFailure> => {
-            const answer = Deferred.makeUnsafe<SaveAnswer, SaveFailure>()
-            saves.push({ payload: request.payload, answer })
-            if (server.current.signedOut) return Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
-            return Deferred.await(answer)
-          }),
-        commit: (request: { readonly payload: unknown }) =>
-          Effect.suspend(() => {
-            commits.push(request.payload)
-            return Deferred.await(Deferred.makeUnsafe<ImportView>())
-          })
-      }
-    },
-    idleTTL: O.some(20),
-    signedIn: O.some(session.signedIn),
-    asked: O.some(session.asked)
-  })
-  // The page as it draws: while there is a member it reads the import, and while there is a view to draw the review
-  // follows the draft. What was drawn is told in order, each once in a row.
-  const drew: Array<string> = []
-  session.drawn(registry, () => {
-    const step: MutableRef.MutableRef<{ readonly leave: O.Option<() => void> }> = MutableRef.make<{
-      readonly leave: O.Option<() => void>
-    }>({ leave: O.none() })
-    const draw = () => {
-      const view = openedOf({ read: registry.get(importViewShown(id)), isGone: S.is(ImportNotFound) })
-      const now = view.gone ? "gone" : O.match(view.data, { onNone: () => "skeleton", onSome: () => "review" })
-      if (drew[drew.length - 1] !== now) drew.push(now)
-      if (now === "review")
-        step.current = {
-          ...step.current,
-          leave: O.orElse(step.current.leave, () => O.some(registry.mount(followDraft(id))))
+            }),
+          decide: (request: { readonly payload: SaveRequest }) =>
+            Effect.suspend((): Effect.Effect<SaveAnswer, SaveFailure> => {
+              const answer = Deferred.makeUnsafe<SaveAnswer, SaveFailure>()
+              saves.push({ payload: request.payload, answer })
+              if (server.current.signedOut) return Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
+              return Deferred.await(answer)
+            }),
+          commit: (request: { readonly payload: unknown }) =>
+            Effect.suspend(() => {
+              commits.push(request.payload)
+              return Deferred.await(Deferred.makeUnsafe<ImportView>())
+            })
         }
-      else {
-        O.map(step.current.leave, (leave) => leave())
-        step.current = { ...step.current, leave: O.none() }
+      },
+      idleTTL: O.some(20),
+      signedIn: O.some(session.signedIn),
+      asked: O.some(session.asked)
+    })
+    // The page as it draws: while there is a member it reads the import, and while there is a view to draw the review
+    // follows the draft. What was drawn is told in order, each once in a row.
+    const drew: Array<string> = []
+    session.drawn(registry, () => {
+      const step: MutableRef.MutableRef<{ readonly leave: O.Option<() => void> }> = MutableRef.make<{
+        readonly leave: O.Option<() => void>
+      }>({ leave: O.none() })
+      const draw = () => {
+        const view = openedOf({ read: registry.get(importViewShown(id)), isGone: S.is(ImportNotFound) })
+        const now = view.gone ? "gone" : O.match(view.data, { onNone: () => "skeleton", onSome: () => "review" })
+        if (drew[drew.length - 1] !== now) drew.push(now)
+        if (now === "review")
+          step.current = {
+            ...step.current,
+            leave: O.orElse(step.current.leave, () => O.some(registry.mount(followDraft(id))))
+          }
+        else {
+          O.map(step.current.leave, (leave) => leave())
+          step.current = { ...step.current, leave: O.none() }
+        }
       }
+      const stops = [
+        registry.mount(reviewLocal(id)),
+        registry.subscribe(importViewShown(id), () => draw()),
+        () => O.map(step.current.leave, (leave) => leave())
+      ]
+      draw()
+      return () => A.forEach(stops, (stop) => stop())
+    })
+    return {
+      session,
+      server,
+      registry,
+      saves,
+      commits,
+      drew,
+      onScreen: () => registry.get(draftOf(id)).onScreen,
+      decide: (rowId: string) =>
+        registry.set(draftEvents(id), DraftEvent.Decided({ changes: { [rowId]: O.some(out) } })),
+      /** The rows of every save sent, in order. */
+      sent: () => A.map(saves, (save) => R.keys(save.payload.set))
     }
-    const stops = [
-      registry.mount(reviewLocal(id)),
-      registry.subscribe(importViewShown(id), () => draw()),
-      () => O.map(step.current.leave, (leave) => leave())
-    ]
-    draw()
-    return () => A.forEach(stops, (stop) => stop())
   })
-  return {
-    session,
-    server,
-    registry,
-    saves,
-    commits,
-    drew,
-    onScreen: () => registry.get(draftOf(id)).onScreen,
-    decide: (rowId: string) => registry.set(draftEvents(id), DraftEvent.Decided({ changes: { [rowId]: O.some(out) } })),
-    /** The rows of every save sent, in order. */
-    sent: () => A.map(saves, (save) => R.keys(save.payload.set))
-  }
-})
+)
 
 /** A page whose save of row 2 was refused for nobody signed in, so who is signed in is being asked again. */
-const askedAgain = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<ReturnType<typeof page>, never> {
-  const t = page(id, dana)
+const askedAgain = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<Page, never> {
+  const t = yield* page(id, dana)
   // The review is drawn once its read has landed; a decision made before that is not the case here.
   yield* until("the review drawn", t.onScreen, 1_000)
   t.server.current = { ...t.server.current, signedOut: true }
@@ -276,8 +287,11 @@ const askedAgain = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
 })
 
 describe("the review while who is signed in is asked again", () => {
-  it.live("stays drawn, and what is decided meanwhile waits; the same member's goes once they are known", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stays drawn, and what is decided meanwhile waits; the same member's goes once they are known",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The library's wall clock faked, before the page's registry sets a timer of its idle sweep.
+      yield* libraryClockFaked
       const t = yield* askedAgain(importNo(91))
       t.decide("row-7")
       yield* passes(longEnough)
@@ -293,8 +307,11 @@ describe("the review while who is signed in is asked again", () => {
     })
   )
 
-  it.live("somebody else: the page is left, nothing of hers is sent, and the page they load has nothing of hers", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "somebody else: the page is left, nothing of hers is sent, and the page they load has nothing of hers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The library's wall clock faked, before the page's registry sets a timer of its idle sweep.
+      yield* libraryClockFaked
       const id = importNo(92)
       const t = yield* askedAgain(id)
       t.decide("row-7")
@@ -312,7 +329,7 @@ describe("the review while who is signed in is asked again", () => {
       ])
       expect([A.length(keptOf(id, "mem_dana")), keptOf(id, "mem_marcus")]).toEqual([1, []])
       // Marcus's own page, in the same browser and tab.
-      const his = page(id, marcus)
+      const his = yield* page(id, marcus)
       yield* until("his page's decisions shown", () => O.isSome(his.registry.get(shownDecisions(id))), 1_000)
       yield* passes(longEnough)
       expect([his.registry.get(shownDecisions(id)), his.saves, A.length(keptOf(id, "mem_dana"))]).toEqual([
@@ -321,7 +338,7 @@ describe("the review while who is signed in is asked again", () => {
         1
       ])
       // Dana signs in again: her rows come back with her page, and are sent.
-      const hers = page(id, dana)
+      const hers = yield* page(id, dana)
       // Her page sends once its reads have landed: waited for. A try that looked too early also left her rows kept, and
       // every further try then failed.
       yield* until("her two rows sent", () => A.length(A.flatten(hers.sent())) >= 2, 1_000)
@@ -329,8 +346,11 @@ describe("the review while who is signed in is asked again", () => {
     })
   )
 
-  it.live("not answered: nothing is sent on what the page last knew, and it goes once it is answered", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "not answered: nothing is sent on what the page last knew, and it goes once it is answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The library's wall clock faked, before the page's registry sets a timer of its idle sweep.
+      yield* libraryClockFaked
       const t = yield* askedAgain(importNo(93))
       t.decide("row-7")
       yield* t.session.fail()
@@ -346,10 +366,13 @@ describe("the review while who is signed in is asked again", () => {
     })
   )
 
-  it.live("a confirm pressed meanwhile is not made until it is known, and then as the member who pressed it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a confirm pressed meanwhile is not made until it is known, and then as the member who pressed it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The library's wall clock faked, before the page's registry sets a timer of its idle sweep.
+      yield* libraryClockFaked
       const id = importNo(94)
-      const t = page(id, dana)
+      const t = yield* page(id, dana)
       yield* until("the review drawn", t.onScreen, 1_000)
       t.registry.refresh(t.session.signedIn)
       yield* until("who is signed in asked again", () => t.session.times() > 0, 1_000)
@@ -362,43 +385,44 @@ describe("the review while who is signed in is asked again", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "another organization she chose here: the review of the one left is not drawn there, and nothing is sent",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(95)
-        const t = page(id, dana)
-        yield* until("the review drawn", t.onScreen, 1_000)
-        t.decide("row-2")
-        yield* until("row 2 sent", () => A.isReadonlyArrayNonEmpty(t.saves), 1_000)
-        const requiredEntry1 = A.get(t.saves, 0)
-        assertTrue(O.isSome(requiredEntry1), "expected t.saves[0]")
-        yield* Deferred.fail(requiredEntry1.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        // The failure lands, and the row waits to be sent again.
-        yield* passes(100)
-        t.session.choose("org_northline")
-        t.registry.refresh(t.session.signedIn)
-        yield* until("who is signed in asked again", () => t.session.times() > 0, 1_000)
-        t.server.current = { ...t.server.current, notFoundIn: O.some("org_northline") }
-        yield* t.session.answer(
-          memberOf({ ...memberStart, id: "mem_dana_northline", organization: "org_northline", account: "mem_dana" })
-        )
-        yield* until("the import drawn as gone", () => t.drew[t.drew.length - 1] === "gone", 1_000)
-        yield* passes(longEnough)
-        expect([t.session.left.times, t.drew[t.drew.length - 1], A.length(t.saves)]).toEqual([0, "gone", 1])
-        expect(A.length(keptOf(id, "mem_dana"))).toBe(1)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The library's wall clock faked, before the page's registry sets a timer of its idle sweep.
+      yield* libraryClockFaked
+      const id = importNo(95)
+      const t = yield* page(id, dana)
+      yield* until("the review drawn", t.onScreen, 1_000)
+      t.decide("row-2")
+      yield* until("row 2 sent", () => A.isReadonlyArrayNonEmpty(t.saves), 1_000)
+      const requiredEntry1 = A.get(t.saves, 0)
+      assertTrue(O.isSome(requiredEntry1), "expected t.saves[0]")
+      yield* Deferred.fail(requiredEntry1.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      // The failure lands, and the row waits to be sent again.
+      yield* passes(100)
+      t.session.choose("org_northline")
+      t.registry.refresh(t.session.signedIn)
+      yield* until("who is signed in asked again", () => t.session.times() > 0, 1_000)
+      t.server.current = { ...t.server.current, notFoundIn: O.some("org_northline") }
+      yield* t.session.answer(
+        memberOf({ ...memberStart, id: "mem_dana_northline", organization: "org_northline", account: "mem_dana" })
+      )
+      yield* until("the import drawn as gone", () => t.drew[t.drew.length - 1] === "gone", 1_000)
+      yield* passes(longEnough)
+      expect([t.session.left.times, t.drew[t.drew.length - 1], A.length(t.saves)]).toEqual([0, "gone", 1])
+      expect(A.length(keptOf(id, "mem_dana"))).toBe(1)
+    })
   )
 })
 
 describe("an import not found while it is open", () => {
   /** The session answers each question it is asked, as Dana, a while after it was: slower than an unread atom is kept. */
   const answering: {
-    (times: number): (t: ReturnType<typeof page>) => Effect.Effect<void>
-    (t: ReturnType<typeof page>, times: number): Effect.Effect<void>
+    (times: number): (t: Page) => Effect.Effect<void>
+    (t: Page, times: number): Effect.Effect<void>
   } = dual(
     2,
-    Effect.fnUntraced(function* (t: ReturnType<typeof page>, times: number): Effect.fn.Return<void, never> {
+    Effect.fnUntraced(function* (t: Page, times: number): Effect.fn.Return<void, never> {
       for (const _ of A.range(1, times)) {
         const before = t.session.times()
         yield* passes(60)
@@ -408,10 +432,13 @@ describe("an import not found while it is open", () => {
     })
   )
 
-  it.live("removed: says so once, asks nobody who is signed in, and is never drawn again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "removed: says so once, asks nobody who is signed in, and is never drawn again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The library's wall clock faked, before the page's registry sets a timer of its idle sweep.
+      yield* libraryClockFaked
       const id = importNo(96)
-      const t = page(id, dana)
+      const t = yield* page(id, dana)
       yield* until("the review drawn", t.onScreen, 1_000)
       const { reads } = t.server.current
       t.server.current = { ...t.server.current, notFoundIn: O.some("org_prairie") }
@@ -425,10 +452,13 @@ describe("an import not found while it is open", () => {
     })
   )
 
-  it.live("in another organization: asked once for each answer that said so, with no loop and no redraw", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "in another organization: asked once for each answer that said so, with no loop and no redraw",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The library's wall clock faked, before the page's registry sets a timer of its idle sweep.
+      yield* libraryClockFaked
       const id = importNo(97)
-      const t = page(id, dana)
+      const t = yield* page(id, dana)
       // Read more than a second ago: shown again, it would be asked again behind it.
       yield* passes(1_100)
       const { reads } = t.server.current

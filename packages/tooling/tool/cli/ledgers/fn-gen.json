@@ -104,7 +104,6 @@
   "packages/catalog/web/test/RemoveImport.test.ts": 5,
   "packages/catalog/web/test/RemoveImportAddress.test.ts": 2,
   "packages/catalog/web/test/ResultRows.test.ts": 1,
-  "packages/catalog/web/test/ReviewDraft.test.ts": 16,
   "packages/catalog/web/test/ReviewHistory.test.ts": 4,
   "packages/catalog/web/test/ReviewModelFold.fold.test.ts": 9,
   "packages/catalog/web/test/ReviewRules.test.ts": 6,

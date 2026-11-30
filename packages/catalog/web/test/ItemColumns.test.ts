@@ -4,6 +4,7 @@
  * component, or React would draw each anew and an open row editor would close under the person. The columns are read
  * as the table reads them: through `applyColumnConfig` with the page's own config, which is what the Filter menu's
  * controls are given; the two toolbar filters read `quickFilterOptions`.
+ * On the test's clock: the filters' stand-in answers at once, and `settle` lets the answer reach the columns.
  *
  * @packageDocumentation
  */
@@ -20,10 +21,11 @@ import { vi } from "vitest"
 import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { itemColumns, itemFacets, itemsTableConfig, quickFilterOptions } from "@inventory/catalog-web/ItemsPage"
+import { settle } from "@inventory/client/TestWorld"
 import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { UseDataTableProps } from "@inventory/ui/hooks/use-data-table"
 
-import { registryWith } from "./support/catalog.ts"
+import { registryOnTestClock, registryStart } from "./support/catalog.ts"
 
 // The page's module asks how wide the window is when it is first read, and its toasts want a document: a desk-wide
 // page with no sidebar cookie, and toasts that say nothing.
@@ -54,14 +56,13 @@ const facets: {
 }))
 
 describe("the Items table's columns", () => {
-  it.live("keep every cell and heading when the filters' answer differs, and the filters offer the new values", () =>
-    Effect.gen(function* () {
+  it.effect("keep every cell and heading when the filters' answer differs, and the filters offer the new values", Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       let answer = facets([["components", 2]], [1.2, 9.6])
-      const registry = registryWith({ items: { facets: () => Effect.sync(() => answer) } })
+      const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { items: { facets: () => Effect.sync(() => answer) } } })
       registry.mount(itemFacets)
       registry.mount(itemColumns(true))
       registry.mount(quickFilterOptions)
-      yield* Effect.sleep("20 millis")
+      yield* settle
       // What the table holds: the page's columns as `useDataTable` takes them.
       const taken = () => {
         const columns: UseDataTableProps<StoredItem>["columns"] = registry.get(itemColumns(true))
@@ -89,7 +90,7 @@ describe("the Items table's columns", () => {
       // Asked again with the same answer: the very same columns.
       const held = registry.get(itemColumns(true))
       registry.refresh(itemFacets)
-      yield* Effect.sleep("20 millis")
+      yield* settle
       expect(registry.get(itemColumns(true))).toBe(held)
 
       // A save moved an item to a new category and raised the highest cost: the filters are asked again.
@@ -101,7 +102,7 @@ describe("the Items table's columns", () => {
         [1.2, 41.5]
       )
       registry.refresh(itemFacets)
-      yield* Effect.sleep("20 millis")
+      yield* settle
       const after = taken()
       expect(registry.get(quickFilterOptions).category).toEqual([
         { label: "components", value: "components", count: 1 },
@@ -121,12 +122,11 @@ describe("the Items table's columns", () => {
     })
   )
 
-  it.live("a viewer's have no pencil", () =>
-    Effect.gen(function* () {
-      const registry = registryWith({ items: { facets: () => Effect.succeed(facets([], [0, 0])) } })
+  it.effect("a viewer's have no pencil", Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { items: { facets: () => Effect.succeed(facets([], [0, 0])) } } })
       registry.mount(itemFacets)
       registry.mount(itemColumns(false))
-      yield* Effect.sleep("20 millis")
+      yield* settle
       expect(A.some(registry.get(itemColumns(false)), (column) => column.id === "edit")).toBe(false)
     })
   )

@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { ProgressScope, UntickedRows } from "./SavedProgress.schema.ts"
 import { SavedProgress, progressKey } from "./SavedProgress.schema.ts"
@@ -136,27 +137,50 @@ export const progressOf = (
 ): Atom.Writable<O.Option<SavedProgress>, O.Option<SavedProgress>> =>
   O.match(scope, { onNone: () => noProgress, onSome: (scope) => progressAt(progressKey(scope)) })
 
-/** The progress to keep after a change: what was kept (or a first record), the change over it, and the time now. */
+/**
+ * The progress to keep after a change: what was kept (or a first record), the change over it, and `now`, the time it
+ * is saved at, read by the caller from its runtime's clock (the wall clock on the page).
+ */
 export const progressWith = (input: {
   readonly before: O.Option<SavedProgress>
   readonly change: Partial<Omit<SavedProgress, "version" | "savedAt">>
+  readonly now: DateTime.Utc
 }): O.Option<SavedProgress> => {
-  const now = DateTime.nowUnsafe()
+  const { now } = input
   return O.match(input.before, {
     onNone: () => O.some(SavedProgress.make({ ...input.change, savedAt: now })),
     onSome: (before) => O.some(SavedProgress.make({ ...before, ...input.change, savedAt: now }))
   })
 }
 
-/** Reads and writes fix-group ticks in the same scoped progress as the rest of the review. */
-export const progressUnticked = (scope: Atom.Atom<O.Option<ProgressScope>>): Atom.Writable<UntickedRows> =>
+/**
+ * The time now, as a screen's registry keeps it: the caller's runtime's clock (the catalog's `apiNow`). This package
+ * has no runtime of its own that a clock is given to, so the time a write is saved at comes from the caller.
+ */
+export type NowIn = (registry: AtomRegistry.AtomRegistry) => DateTime.Utc
+
+/** The registry an atom is written in, for the time a write is saved at. */
+const registryOf = Atom.readable((get) => get.registry)
+
+/**
+ * Reads and writes fix-group ticks in the same scoped progress as the rest of the review, each write saved at the
+ * time `now` reads in the registry it is made in.
+ */
+export const progressUnticked: {
+  (now: NowIn): (scope: Atom.Atom<O.Option<ProgressScope>>) => Atom.Writable<UntickedRows>
+  (scope: Atom.Atom<O.Option<ProgressScope>>, now: NowIn): Atom.Writable<UntickedRows>
+} = dual(2, (scope: Atom.Atom<O.Option<ProgressScope>>, now: NowIn): Atom.Writable<UntickedRows> =>
   Atom.writable(
     (get) => O.match(get(progressOf(get(scope))), { onNone: () => ({}), onSome: (progress) => progress.unticked }),
     (ctx, unticked) => {
       const at = progressOf(ctx.get(scope))
-      ctx.set(at, progressWith({ before: ctx.get(at), change: { step: "review", unticked } }))
+      ctx.set(
+        at,
+        progressWith({ before: ctx.get(at), change: { step: "review", unticked }, now: now(ctx.get(registryOf)) })
+      )
     }
   )
+)
 
 /**
  * Whether the browser would not keep the file chosen under one key (`FileNotKept`): true from the save that failed
@@ -175,7 +199,8 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
 
   const save = (change: Partial<Omit<SavedProgress, "version" | "savedAt">>) => {
     if (O.isNone(scope)) return
-    update((before) => progressWith({ before, change }))
+    // Saved at the time on the page's runtime, which keeps the wall clock (a test's clock, when a test gives it one).
+    update((before) => progressWith({ before, change, now: browserRuntime.runSync(DateTime.now) }))
   }
 
   const keepFile = (file: File) => {

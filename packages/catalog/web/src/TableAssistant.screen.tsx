@@ -27,7 +27,7 @@ import { maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
-import { apiRuntime, perKey } from "@inventory/client/Api"
+import { apiNow, apiRuntime, perKey } from "@inventory/client/Api"
 import { member, memberKey, ofMember } from "@inventory/client/MemberAtoms"
 import { sayCause } from "@inventory/client/SayError"
 import { stringify } from "@inventory/ui/Json"
@@ -349,7 +349,8 @@ export function TableAssistant(props: {
       if (O.isSome(pending)) return
       setUi((now) => ({ ...now, prompt: "" }))
       setOut(O.some(typed))
-      const id = `${DateTime.toEpochMillis(DateTime.nowUnsafe())}`
+      // The entry's id is the time it was asked, on the clock of the API's runtime (the wall clock on the page).
+      const id = `${DateTime.toEpochMillis(apiNow(registry))}`
       // Who asked, and from which drawing of this table's assistant: an answer that arrives after the person has left
       // it (another screen, the same table opened again, another organization) changes nothing.
       const asked = askingFrom(registry, props.name)

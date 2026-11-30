@@ -269,9 +269,10 @@ describe("saved progress", () => {
         const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
         const at = progressOf(O.some(scope))
         const { file, review } = progress("review")
-        here.update(at, (before) => progressWith({ before, change: { file, review, step: "review" } }))
-        here.update(at, (before) => progressWith({ before, change: { decided: 2 } }))
-        here.update(at, (before) => progressWith({ before, change: { needed: 4 } }))
+        const now = yield* DateTime.now
+        here.update(at, (before) => progressWith({ before, change: { file, review, step: "review" }, now }))
+        here.update(at, (before) => progressWith({ before, change: { decided: 2 }, now }))
+        here.update(at, (before) => progressWith({ before, change: { needed: 4 }, now }))
         yield* settle
         const text = browser.items[progressKey(scope)]
         assertDefined(text)

@@ -800,7 +800,8 @@ export const reviewState = perKey((id: ImportId) =>
         kept,
         progressWith({
           before: ctx.get(kept),
-          change: { step: "review", review: O.some(storedReview(next)), decided: R.keys(decisions).length }
+          change: { step: "review", review: O.some(storedReview(next)), decided: R.keys(decisions).length },
+          now: apiNow(ctx.get(registryOf))
         })
       )
     }
@@ -842,7 +843,10 @@ export const reviewStateAt = perKey((id: ImportId) =>
 
 /** The current region keeps its fix-group ticks with the rest of this import's saved progress. */
 export const reviewUntickedAt = perKey((id: ImportId) => {
-  const source = progressUnticked(Atom.map(member, (signedIn) => scopeFor(signedIn, id)))
+  const source = progressUnticked(
+    Atom.map(member, (signedIn) => scopeFor(signedIn, id)),
+    apiNow
+  )
   return perKey((epoch: number) => {
     const read = whileCurrent({ id, epoch, source })
     return Atom.writable(

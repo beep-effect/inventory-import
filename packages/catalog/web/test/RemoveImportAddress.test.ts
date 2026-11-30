@@ -8,6 +8,8 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import type * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
@@ -15,8 +17,9 @@ import { vi } from "vitest"
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { openImports, removeImport } from "@inventory/catalog-web/Imports"
 import { importAddress } from "@inventory/catalog-web/Route"
+import { settle, testTime } from "@inventory/client/TestWorld"
 
-import { importNo, registryWith, viewAt } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
@@ -38,16 +41,20 @@ const browser = vi.hoisted(() => {
 })
 vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
 
-const settle = Effect.sleep("40 millis")
 const here = () => `${browser.at.pathname}${browser.at.search}`
 
-const world = () => {
+/** Two open imports, on `time`: the test's clock, so nothing here waits for real. */
+const worldOn = (time: Layer.Layer<never>) => {
   const first = viewAt({ id: importNo(31), revision: 1, fileName: "a.csv" })
   const second = viewAt({ id: importNo(32), revision: 1, fileName: "b.csv" })
-  const registry = registryWith({
-    imports: {
-      open: () => Effect.succeed(OpenImports.make({ views: [first, second], older: 0 })),
-      remove: () => Effect.void
+  const registry = registryFor({
+    ...registryStart,
+    time: O.some(time),
+    endpoints: {
+      imports: {
+        open: () => Effect.succeed(OpenImports.make({ views: [first, second], older: 0 })),
+        remove: () => Effect.void
+      }
     }
   })
   registry.mount(openImports)
@@ -59,10 +66,14 @@ const world = () => {
   return { registry, first, second, press }
 }
 
+/** The two open imports, on the clock of the `it.effect` test that asks for them. */
+const world: Effect.Effect<ReturnType<typeof worldOn>> = Effect.map(testTime, worldOn)
+
 describe("removing an import the address names", () => {
-  it.live("leaves that address for the first screen", () =>
-    Effect.gen(function* () {
-      const t = world()
+  it.effect(
+    "leaves that address for the first screen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world
       browser.go(null, "", importAddress(t.first.id, "upload"))
       yield* settle
       yield* t.press(t.first)
@@ -70,9 +81,10 @@ describe("removing an import the address names", () => {
     })
   )
 
-  it.live("stays on an address that names another import", () =>
-    Effect.gen(function* () {
-      const t = world()
+  it.effect(
+    "stays on an address that names another import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world
       const other = importAddress(t.second.id, "review")
       browser.go(null, "", other)
       yield* settle
