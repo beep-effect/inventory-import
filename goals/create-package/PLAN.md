@@ -18,7 +18,7 @@ from: explorations/ideal-architecture
 | 2 | The file plan as data, one family at a time, with the fast parity test against a sibling | agent | done |
 | 3 | The empty-shell proof: a slow test generates each family and layer and runs the laws and the type-check on it | agent | done |
 | 4 | Registration: workspaces, `.fallowrc.jsonc`, the two screen lists, then `config-sync` and the install; `--dry-run` | agent | done |
-| 5 | The command on `Root.command.ts`; a real run in a scratch worktree, then `bun run check` | agent | doing |
+| 5 | The command on `Root.command.ts`; a real run in a scratch worktree, then `bun run check` | agent | done |
 | 6 | The standard, `CLAUDE.md`, `docs/commands.md`; the pull request | agent | todo |
 
 Not a step, and Benjamin's: merging the pull requests.
@@ -27,6 +27,38 @@ Not a step, and Benjamin's: merging the pull requests.
 
 Benjamin's hold on local checks (2026-11-29): no `bun run check`, vitest or turbo run until it lifts. Step 3's
 slow test is not written, step 5's real run is not done, step 6 is not started.
+
+## The real run (step 5, 2026-11-29)
+
+In this worktree at `84f941b7`, three runs, each exiting 0, then `bun run check` and the cleanup:
+
+```sh
+bun run beep create-package pricing --family context --layer domain
+bun run beep create-package pricing --family context --layer web
+bun run beep create-package stripe --family drivers
+bun run check
+```
+
+- The domain run wrote 8 files in `packages/pricing/domain` (`package.json`, `LICENSE`, `tsconfig.json`,
+  `tsconfig.test.json`, `vitest.config.ts`, `turbo.json`, `src/internal/identity.ts`, `test/Identity.test.ts`). It
+  edited `package.json` (adds `"packages/pricing/*"` to workspaces) and `.fallowrc.jsonc` (the two tsconfig paths).
+  It formatted 9 files. config-sync wrote 2 places: `.syncpackrc.json` `source` gained
+  `packages/pricing/*/package.json`, and the root `tsconfig.json` `references` gained the test project. The install
+  ran, and six next steps were printed, the prove and verify scripts among them.
+- The web run wrote 9 files, adding `components.json` and `.oxlintrc.json`. It edited `.fallowrc.jsonc`,
+  `apps/inventory/vite.config.ts` (`screenPackages`) and `apps/inventory/src/web/index.css` (`@source`), but not the
+  workspaces, which `packages/pricing/*` already covered. It formatted 10 files; config-sync wrote 1 place and the
+  install ran.
+- The drivers run wrote 7 files, edited `.fallowrc.jsonc` only, formatted 7 files; config-sync wrote 1 place and
+  the install ran.
+- `bun run check` exited 0: 149 of 149 tasks passed, 0 cached, in 9 min 6 s. Each new package ran its `check`, `lint`
+  and `test` (1 test each, passed). `fallow-projects` counted 71 projects, each named, and `screens` passed with 4
+  packages with screens: the empty web package holds no `.tsx`, so it is not one of them.
+- The cleanup removed `packages/pricing` and `packages/drivers/stripe` and checked out the 7 root files the runs had
+  changed (`.fallowrc.jsonc`, `.syncpackrc.json`, `apps/inventory/src/web/index.css`,
+  `apps/inventory/vite.config.ts`, `bun.lock`, `package.json`, `tsconfig.json`). It then ran `bun install` ("no
+  changes") and removed the three workspace links that install left dangling in `node_modules`. After it,
+  `git status` was clean.
 
 ## What the design left unchecked
 
