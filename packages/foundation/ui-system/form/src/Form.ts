@@ -30,12 +30,32 @@ import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { AnyFormApi, DeepKeys, StandardSchemaV1, StandardSchemaV1Issue } from "@tanstack/react-form"
+import type {
+  AnyFormApi,
+  DeepKeys,
+  StandardSchemaV1,
+  StandardSchemaV1Issue,
+  ValidationLogicFn
+} from "@tanstack/react-form"
 import { formOptions, revalidateLogic } from "@tanstack/react-form"
 
 import { $FormId } from "./internal/identity.ts"
 
 const $I = $FormId.create("Form")
+
+const revalidate = revalidateLogic({ mode: "submit", modeAfterSubmission: "change" })
+
+/** Entering or leaving a box is not a correction. Keep server field errors on blur, including when focus moves. */
+const validationLogic: ValidationLogicFn = (props) =>
+  revalidate({
+    ...props,
+    runValidation: ({ validators, form }) =>
+      props.runValidation({
+        validators:
+          props.event.type === "blur" ? A.filter(validators, (validator) => validator?.cause !== "server") : validators,
+        form
+      })
+  })
 
 /**
  * What is said of a form as a whole: the sentence, and the reference of a failure on our side, the id a person quotes
@@ -403,7 +423,7 @@ const define =
     const options = (initial: Opening<Schema>) =>
       formOptions({
         defaultValues: blank(initial),
-        validationLogic: revalidateLogic({ mode: "submit", modeAfterSubmission: "change" }),
+        validationLogic,
         validators: { onDynamic: validator }
       })
 

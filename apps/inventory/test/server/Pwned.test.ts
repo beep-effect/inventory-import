@@ -86,8 +86,9 @@ const watchingPwned: {
   )
 )
 
-it.effect("off: a breached password is let through and the service is never called", () =>
-  Effect.gen(function* () {
+it.effect(
+  "off: a breached password is let through and the service is never called",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const { result, calls } = yield* watchingPwned(
       signUp(authWith(false), "off@example.test"),
       new TypeError("the breach service must not be called")
@@ -97,8 +98,9 @@ it.effect("off: a breached password is let through and the service is never call
   })
 )
 
-it.effect("on and unreachable: sign-up is refused, and only a hash prefix was sent", () =>
-  Effect.gen(function* () {
+it.effect(
+  "on and unreachable: sign-up is refused, and only a hash prefix was sent",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const { result, calls } = yield* watchingPwned(
       signUp(authWith(true), "offline@example.test"),
       new TypeError("fetch failed")
