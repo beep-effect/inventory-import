@@ -1,3 +1,5 @@
+import { dual } from "effect/Function"
+
 const DEFAULT_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 interface GenerateIdOptions {
@@ -5,10 +7,13 @@ interface GenerateIdOptions {
   length?: number
 }
 
-export function generateId(prefixOrOptions?: string | GenerateIdOptions, inputOptions: GenerateIdOptions = {}): string {
+export const generateId: {
+  (inputOptions: GenerateIdOptions): (prefixOrOptions: string | GenerateIdOptions | undefined) => string
+  (prefixOrOptions: string | GenerateIdOptions | undefined, inputOptions: GenerateIdOptions): string
+} = dual(2, (prefixOrOptions: string | GenerateIdOptions | undefined, inputOptions: GenerateIdOptions): string => {
   const options = typeof prefixOrOptions === "object" ? prefixOrOptions : inputOptions
 
   const { alphabet = DEFAULT_ALPHABET, length = 12 } = options
 
   return Array.from({ length }, () => alphabet[(Math.random() * alphabet.length) | 0]).join("")
-}
+})

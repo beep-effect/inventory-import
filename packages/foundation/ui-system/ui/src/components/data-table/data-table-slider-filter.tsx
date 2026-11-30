@@ -7,6 +7,7 @@
 "use client"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -133,7 +134,7 @@ function DataTableSliderFilterContent<TData extends RowData>({
     const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
     setDrafts(nextDrafts)
 
-    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), [min, max])
+    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), { bounds: [min, max] })
     if (nextBounds) setRangeFilter(nextBounds)
     onInvalidChange(!nextBounds)
   }
@@ -141,7 +142,7 @@ function DataTableSliderFilterContent<TData extends RowData>({
   function onDraftCommit() {
     if (drafts[0] === null && drafts[1] === null) return
 
-    setRangeFilter(getRangeFilterBounds(getInputValues(drafts), [min, max]))
+    setRangeFilter(getRangeFilterBounds(getInputValues(drafts), { bounds: [min, max] }))
     setDrafts([null, null])
     onInvalidChange(false)
   }
@@ -276,11 +277,14 @@ function getFacetedRange<TData extends RowData>(column: Column<DataTableFeatures
   return null
 }
 
-function getRangeStep(min: number, max: number) {
+const getRangeStep: {
+  (max: number): (min: number) => number
+  (min: number, max: number): number
+} = dual(2, (min: number, max: number): number => {
   const rangeSize = max - min
   if (rangeSize <= 100) return 1
   return 10 ** Math.floor(Math.log10(rangeSize / 100))
-}
+})
 
 function parseRangeBounds(value: unknown): [number | undefined, number | undefined] | undefined {
   if (!Array.isArray(value) || value.length !== 2) return undefined
