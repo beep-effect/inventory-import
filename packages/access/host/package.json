@@ -30,6 +30,7 @@
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "@inventory/access-contract": "workspace:*",
     "@inventory/access-domain": "workspace:*",

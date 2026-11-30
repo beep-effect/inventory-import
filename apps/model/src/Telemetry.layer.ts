@@ -28,6 +28,8 @@ import * as S from "effect/Schema"
 
 import { layerOtlp } from "alchemy/Telemetry"
 
+import * as Logging from "@beep/observability/Logging"
+
 /**
  * The stage's collector as the stack hands it to this Worker: its base address, to which each signal's OTLP path is
  * added (`/v1/traces`, `/v1/logs`, `/v1/metrics`), and the `authorization` header it asks for, when it asks for one.
@@ -93,3 +95,20 @@ export const exporterFor = (collector: O.Option<Collector>): Layer.Layer<never> 
  * @category layers
  */
 export const ModelTelemetry = Layer.unwrap(Effect.map(ModelWorkerCollector, exporterFor))
+
+/**
+ * The model Worker's logging and error reporting: the one layer the site's Worker installs too
+ * (`@beep/observability/Logging`), so it honours `LOG_LEVEL` and `LOG_FORMAT`, writes the trace and span ids on every
+ * line, and reports a defect as one line with its stack and a refusal as one line without. JSON unless `LOG_FORMAT`
+ * says otherwise: a deployed Worker's lines are read by Workers Logs.
+ *
+ * @category layers
+ */
+export const ModelLogging = Logging.layer({ production: true })
+
+/**
+ * What the model's Worker installs beside its models: its exporter and its logging.
+ *
+ * @category layers
+ */
+export const ModelObservability = Layer.merge(ModelTelemetry, ModelLogging)

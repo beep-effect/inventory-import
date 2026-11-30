@@ -248,7 +248,7 @@
       },
       "DecideRow.AndWhatWasBelowStaysBelow": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !RowState.guards.Decided(before.row) ||\n        changesNothing({ row: before.row, command }) ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.below ===\n          (before.row.under.change === 0\n            ? \"\"\n            : before.row.below.length > MOST_BELOW\n              ? CUT\n              : seal({ level: before.row.under, below: before.row.below }))"
+        "source": "({ before, after, command }) =>\n  !RowState.guards.Decided(before.row)\n  || changesNothing({ row: before.row, command })\n  || !RowState.guards.Decided(after.row)\n  || after.row.below\n    === (before.row.under.change === 0\n      ? \"\"\n      : before.row.belowSize > MOST_BELOW\n        ? CUT\n        : seal({ level: before.row.under, below: before.row.below }))"
       },
       "DecideRow.OnlyItsOwnOrganizationChangesTheRow": {
         "kind": "transition",
@@ -697,6 +697,10 @@
       "Catalog.AnImportsItemsCanBeWritten": {
         "kind": "sometimes",
         "source": "(all) => recorded(all.Import, ImportEvent.guards.ItemsWritten)"
+      },
+      "Row.ARowKeepsTheSizeOfBelow": {
+        "kind": "transition",
+        "source": "({ after }) =>\n  !RowState.guards.Decided(after) || after.belowSize === after.below.length"
       }
     }
   }

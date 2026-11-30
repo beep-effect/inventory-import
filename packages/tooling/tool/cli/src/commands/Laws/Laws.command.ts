@@ -17,6 +17,7 @@ import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.c
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
+import { conflictMarkers, conflictMarkersSentence } from "./ConflictMarkers.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
@@ -29,10 +30,14 @@ import {
   causeStringSentence,
   die,
   dieSentence,
+  loggers,
+  loggersSentence,
   reporting,
   reportingSentence,
   runs,
   runsSentence,
+  spanKeys,
+  spanKeysSentence,
   squash,
   squashSentence,
   swallow,
@@ -136,6 +141,11 @@ export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
     "Every mark on a record is a typed helper's, where a gate reads it, and only the ontology package loads the vocabulary"
   )
 )
+
+/** `laws conflict-markers`: no line of a merge conflict in any file git would commit. */
+export const conflictMarkersCommand = Command.make("conflict-markers", {}, () =>
+  Effect.flatMap(conflictMarkers(), emit(conflictMarkersSentence))
+).pipe(Command.withDescription("No line of a merge conflict is left in any file git would commit"))
 
 /** `laws private-paths`: no home path or private folder named in the scratchpad. */
 export const privatePathsCommand = Command.make("private-paths", {}, () =>
@@ -386,6 +396,26 @@ export const runsCommand = Command.make("runs", { files }, (flags) =>
 )
 
 /**
+ * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger (goals/rich-telemetry,
+ * step 1). Given files it reads only those.
+ */
+export const loggersCommand = Command.make("loggers", { files }, (flags) =>
+  Effect.flatMap(loggers(flags.files), emit(loggersSentence))
+).pipe(
+  Command.withDescription(
+    "No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span"
+  )
+)
+
+/**
+ * `laws span-keys [file...]`: a span attribute is written through `@beep/observability/Span`, whose keys are the
+ * registry's (goals/rich-telemetry, step 2). Given files it reads only those.
+ */
+export const spanKeysCommand = Command.make("span-keys", { files }, (flags) =>
+  Effect.flatMap(spanKeys(flags.files), emit(spanKeysSentence))
+).pipe(Command.withDescription("No span attribute written by hand: the span helpers take the registry's keys alone"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -477,6 +507,7 @@ export const lawsCommand = Command.make("laws").pipe(
     blockFilesCommand,
     boundariesCommand,
     collectionsCommand,
+    conflictMarkersCommand,
     defaultsCommand,
     deprecatedApisCommand,
     diagnosticsCommand,
@@ -499,6 +530,8 @@ export const lawsCommand = Command.make("laws").pipe(
     reportingCommand,
     dieCommand,
     runsCommand,
+    loggersCommand,
+    spanKeysCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

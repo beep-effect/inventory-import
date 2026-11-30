@@ -37,6 +37,7 @@ import { Story } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
 
 import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
@@ -58,7 +59,6 @@ import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level } from "@inventory/catalog-domain/values/Level.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { CatalogApi } from "../src/Catalog.api.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 import { afterTakeBackWitness } from "./takeBackWitness.ts"
 
@@ -198,7 +198,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
       const proved = yield* lockedProved()
       // The number docs/verify.md states for the rules that must stay proved. It is read from the lock as it stood
       // before this run: a rule added or taken out on purpose changes it here and there, with the lock.
-      expect(proved.length).toBe(149)
+      expect(proved.length).toBe(150)
       const report = yield* Verify.report(Catalog, {
         apis: [CatalogApi],
         story: replay,

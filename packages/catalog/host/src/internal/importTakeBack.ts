@@ -17,6 +17,7 @@ import type * as SqlError from "effect/sql/SqlError"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import * as Span from "@beep/observability/Span"
 
 import { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
@@ -26,8 +27,7 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import { takeBackCounts as sumTakeBackHistory } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
-import type { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
-import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { TookBack, nothingInForce, tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -159,6 +159,24 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         WHERE organizationId = ${r.org} AND id = ${r.id} AND EXISTS ${ofTakeBack(r.org, r.takeBack)}`
   })
 
+  // What the span says: the import, how many confirms were asked for, how it ended, and `refused` when none of them
+  // was in force any more. Never the file's name. The same is logged once, as one Info line.
+  const takeBackSpan = <E, R>(effect: Effect.Effect<TookBack, E, R>, write: TakeBackWrite) => {
+    const asked = { "import.id": write.draft, "import.take_back.confirms": write.confirms.length } as const
+    return effect.pipe(
+      Effect.orDie,
+      Span.before(asked),
+      Span.after((done) => ({ "import.result": done.kind })),
+      Effect.tap((done) =>
+        Span.line(TookBack.guards.nothingInForce(done) ? "Take-back found nothing in force" : "Took back the import", {
+          ...asked,
+          "import.result": done.kind
+        })
+      ),
+      Span.outcome((done) => TookBack.guards.nothingInForce(done))
+    )
+  }
+
   const takeBack = Effect.fn("Imports.takeBack")(function* (write: TakeBackWrite): Effect.fn.Return<TookBack, D1Error> {
     const audit = lineOf(write.audit)
     const confirms = write.confirms
@@ -190,7 +208,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       settleDraft(scope)
     ])
     return A.isReadonlyArrayNonEmpty(marked) ? tookBack : nothingInForce
-  }, Effect.orDie)
+  }, takeBackSpan)
 
   const history: ImportStoreShape["history"] = dual(
     2,

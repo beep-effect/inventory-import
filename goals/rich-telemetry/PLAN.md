@@ -12,9 +12,9 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | `packages/foundation/observability`: the key registry, the metric label subset, `Span.before`, `Span.after`, `Span.outcome`, and the logging and reporter layer both Workers install (trace and span ids on every line, `tracerLogger` kept) | the goal `failures-said` | todo |
-| 2 | The fifteen spans of research 05 carry ids, counts by the five outcome words, sizes and `app.outcome`; outlier and duplicated names fixed; search and filter parameters redacted; a law holds keys to the registry | 1 | todo |
-| 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | todo |
+| 1 | `packages/foundation/observability`: the key registry, the metric label subset, `Span.before`, `Span.after`, `Span.outcome`, and the logging and reporter layer both Workers install (trace and span ids on every line, `tracerLogger` kept) | the goal `failures-said` | done |
+| 2 | The fifteen spans of research 05 carry ids, counts by the five outcome words, sizes and `app.outcome`; outlier and duplicated names fixed; search and filter parameters redacted; a law holds keys to the registry | 1 | done |
+| 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | done |
 | 4 | The `.metrics.ts` kind; instruments for model use, row outcomes, uploads and refusals | 1 | todo |
 | 5 | The site Worker exports under the model Worker's rule, with the authorization header, flushed under `waitUntil` with a timeout; one rate setting per stage, shared with Cloudflare's sampling | 1; turning it on is Benjamin's (a collector URL) | todo |
 | 6 | The per-request scope guarded on every exit, with a law for scopes opened by hand; reads stop when the client leaves and writes finish; one browser runtime under hot reload | a measurement of what a Worker is told when a connection drops | todo |
@@ -22,11 +22,11 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 
 ## Acceptance
 
-- [ ] A Confirm of the sample file, seen in DevTools or the test tracer, has a span with the organization id, the
+- [x] A Confirm of the sample file, seen in DevTools or the test tracer, has a span with the organization id, the
       import id, the five row counts adding up to the rows in the file, and `app.outcome`.
-- [ ] A search for a word leaves that word in no span attribute and no log line (a test reads the exported spans).
-- [ ] Every log line of a request carries its trace id and span id, in both Workers (a test for each).
-- [ ] The model Worker honours `LOG_LEVEL` and `LOG_FORMAT` and reports a defect through the shared layer.
+- [x] A search for a word leaves that word in no span attribute and no log line (a test reads the exported spans).
+- [x] Every log line of a request carries its trace id and span id, in both Workers (a test for each).
+- [x] The model Worker honours `LOG_LEVEL` and `LOG_FORMAT` and reports a defect through the shared layer.
 - [ ] `bun run check` fails on an attribute key outside the registry, on a metric label outside its subset, and on
       a metric declared outside a `.metrics.ts` file.
 - [ ] A model answer records tokens, cost and whether it was a fallback; a Confirm records its row outcomes (tests
@@ -41,3 +41,52 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 ## Decisions
 
 All in [the packet's decisions](../../explorations/observability/decisions/), one file each.
+
+## Choices made along the way
+
+- **Step 1: the package is `packages/foundation/primitive/observability`**, not `packages/foundation/observability`
+  as the decision names it: `bun run beep create-package` makes a foundation package under one of four kinds, and
+  `primitive` is the one that fits. Its name is `@beep/observability`.
+- **Step 1: the layer's file is `Logging.ts`, with no ending.** A library may not hold a `.layer.ts` or a
+  `.config.ts` (`Kinds.schema.ts`), and a library's file with no ending is held, named for its module.
+- **Step 1: the pretty format writes the ids as a last part of the message**, since Effect's pretty logger takes no
+  extra field; the other three formats write `trace_id` and `span_id` as fields.
+- **Step 1: the law is `loggers:check`** (research 05's `logger-merge`): outside the browser, a `Logger.layer` lists
+  `Logger.tracerLogger` or merges. It found one place, the per-request exporter's loggers, now fixed. The browser's
+  two are left out: it plugs its exporters in later, by design.
+- **Step 1: the metric label subset is held by a test, not by type**: `LiteralKit` takes a literal tuple, which a
+  `satisfies ReadonlyArray<SpanKey>` widens.
+- **Step 2: the confirm's five counts are on the handler's span, `imports.confirmChecked`**, which holds the
+  review; the store's span, `Imports.commit`, counts what it stores for each row (`.created`, `.updated`,
+  `.already_there`, `.not_imported`), since a plan no longer tells a row left out from one nobody settled. The
+  registry gained `import.rows.not_imported` for it. Both add up to `import.rows`.
+- **Step 2: two more helpers, `Span.note` and `Span.under`**, for an attribute known part-way through a body and for
+  who acts on every span beneath; with them no code outside the package calls Effect's annotators, which is what
+  `span-keys:check` holds. The package's own folder is the law's scope, not an exception to it.
+- **Step 2: `db.query.summary` is not written.** It needs a name on each of the 90 `D1.statement`s, a design change
+  to the driver that is a pull request of its own; the key stays in the registry for it. `D1.batch` and `D1.run`
+  say their statements and rows.
+- **Step 2: the names fixed** are the ten of ours with no dot or two (`Identity.provide`, `SameOrigin.check`,
+  `Actor.requireRole`, `Spreadsheet.read`, `.readCsv` and `.readXlsx`,
+  `Rematch.columnsAtOf`, `ImportReader.mayRead`, `ImportReview.read`, `Usage.verdictOn`, `lighthouse.run`) and the
+  three shared by two different things (the browser's `People.add` and `People.setRole`, now `AddPerson.send` and
+  `PeopleScreen.setRole`; the ontology command's `ontology.reason`, now `ontology.runReason`). A name shared by the
+  implementations of one service method (a live layer and its in-memory, test or off layer) stays. `makeDrainableWorker` is in a file
+  vendored from beep-effect, so its name is fixed there (step 7's upstream list). The CLI's
+  `journey.*` names and the xlsx library's sub-steps (`Xlsx.fromBytes.decode`) are left as they are.
+- **Step 2: the model call's log keys (`ai.model`, `ai.detail`) are untouched**: logs are step 3. The idiom hook's
+  one hand-written attribute, which nothing read, is removed.
+- **Step 2: `agent.maxRole` is now `agent.max_role`**, on the span and the log line alike, and `auth.signedIn` is
+  `auth.signed_in`: the registry's keys are snake case.
+- **Step 2: a search's log lines are read as the events on its spans**, at the default level (Info); the one line
+  the search plan writes is at Debug and says a count. No test reads the console of a search.
+- **Step 3: the line is written by `Span.line`**, a fourth helper of the package, so a log line's keys are the
+  registry's by type as a span's are. The lines written before this step keep `Effect.annotateLogs`.
+- **Step 3: the Confirm's and the take-back's lines are the store's** (`Imports.commit`, `Imports.takeBack`), where
+  the answer that wrote nothing is known; who acted is on every line of a request already.
+- **Step 3: sign-in is said for a write only.** `BetterAuth.handle` logs every request that is not a GET (a
+  sign-in, a sign-up, a sign-out), by the endpoint's template and the status; the session a page reads logs nothing.
+- **Step 3: "development" is "not a production build"**: `providerText` is `!production` in `Model.layer.ts`, the
+  flag `App.layer.ts` already holds. A preview is a production build, so it logs no provider text either.
+- **Step 3: the failed attempt's Warn line stays**, one per attempt, now with `gen_ai.request.model` and
+  `error.type` in place of `ai.model`; the one Info line is the call's end.

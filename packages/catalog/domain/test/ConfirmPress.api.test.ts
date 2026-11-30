@@ -28,6 +28,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -50,8 +52,6 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
@@ -170,6 +170,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
 })
 
 const press = (host: Hosted) => ({
+  organizationId: "org_prairie",
   importId,
   commandId,
   seen: 1,
@@ -224,7 +225,10 @@ describe("preparing a confirm press on the memory host", () => {
       }
       expect([confirmed.created, confirmed.updated, confirmed.already, confirmed.notImported]).toEqual([1, 1, 1, 1])
       expect(command.planAt).toBe(1)
-      const saved = yield* Effect.flatMap(host.plans.get(commandId), Effect.fromOption)
+      const saved = yield* Effect.flatMap(
+        host.plans.get({ organizationId: "org_prairie", commandId }),
+        Effect.fromOption
+      )
       expect(saved.replacements).toEqual([
         { row: "row-3", itemId: "00000000-0000-4000-8000-000000000003", revision: 1 }
       ])
@@ -293,7 +297,7 @@ describe("preparing a confirm press on the memory host", () => {
       yield* TestClock.adjust("1 millis")
       const refused = yield* Fiber.join(pending)
       expect(refused).toEqual(ConfirmStillSaving.make({}))
-      const unstaged = yield* host.plans.get(commandId)
+      const unstaged = yield* host.plans.get({ organizationId: "org_prairie", commandId })
       expect(unstaged).toEqual(O.none())
     }, Effect.scoped),
     { timeout: 3000 }
@@ -325,7 +329,7 @@ describe("preparing a confirm press on the memory host", () => {
       const pending = yield* prepare({ ...press(host), seen: 2, timeout: "100 millis" }, host).pipe(Effect.forkScoped)
       yield* TestClock.adjust("25 millis")
       expect(pending.pollUnsafe()).toBeUndefined()
-      const unstaged = yield* host.plans.get(commandId)
+      const unstaged = yield* host.plans.get({ organizationId: "org_prairie", commandId })
       expect(unstaged).toEqual(O.none())
       yield* host.releaseGroup
       const released = yield* host.drafts.read(importId)
@@ -334,7 +338,10 @@ describe("preparing a confirm press on the memory host", () => {
       const command = yield* Fiber.join(pending)
       expect(command.planAt).toBe(2)
       expect([command.created, command.updated, command.already, command.notImported]).toEqual([0, 0, 1, 3])
-      const saved = yield* Effect.flatMap(host.plans.get(commandId), Effect.fromOption)
+      const saved = yield* Effect.flatMap(
+        host.plans.get({ organizationId: "org_prairie", commandId }),
+        Effect.fromOption
+      )
       expect(A.map(A.filter(saved.plan.rows, PlannedRow.guards.notImported), (row) => row.rowNumber)).toEqual([2, 3, 5])
     }, Effect.scoped)
   )
@@ -364,10 +371,13 @@ describe("preparing a confirm press on the memory host", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | NoPlan, Scope.Scope> {
       const host = yield* hosted(false)
       yield* prepare(press(host), host)
-      const staged = yield* Effect.flatMap(host.plans.get(commandId), Effect.fromOption)
+      const staged = yield* Effect.flatMap(
+        host.plans.get({ organizationId: "org_prairie", commandId }),
+        Effect.fromOption
+      )
       const changed = StagedConfirmPlan.make({ ...staged, planAt: 2, digest: "different" })
-      const answer = yield* host.plans.stage(changed)
-      const saved = yield* host.plans.get(commandId)
+      const answer = yield* host.plans.stage({ organizationId: "org_prairie", plan: changed })
+      const saved = yield* host.plans.get({ organizationId: "org_prairie", commandId })
       expect(answer).toEqual(staged)
       expect(saved).toEqual(O.some(staged))
     }, Effect.scoped)

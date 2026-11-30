@@ -54,14 +54,15 @@ const world = () => {
   const press = (view: typeof first) => {
     registry.mount(removeImport(view.id))
     registry.set(removeImport(view.id), view)
-    return Effect.promise(() => Effect.runPromiseExit(AtomRegistry.getResult(registry, removeImport(view.id))))
+    return Effect.exit(AtomRegistry.getResult(registry, removeImport(view.id)))
   }
   return { registry, first, second, press }
 }
 
 describe("removing an import the address names", () => {
-  it.live("leaves that address for the first screen", () =>
-    Effect.gen(function* () {
+  it.live(
+    "leaves that address for the first screen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       browser.go(null, "", importAddress(t.first.id, "upload"))
       yield* settle
@@ -70,8 +71,9 @@ describe("removing an import the address names", () => {
     })
   )
 
-  it.live("stays on an address that names another import", () =>
-    Effect.gen(function* () {
+  it.live(
+    "stays on an address that names another import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       const other = importAddress(t.second.id, "review")
       browser.go(null, "", other)

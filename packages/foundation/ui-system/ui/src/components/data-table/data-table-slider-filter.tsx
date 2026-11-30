@@ -303,3 +303,5 @@ function parseRangeBound(value: unknown) {
   const number = Number(value)
   return Number.isNaN(number) ? null : number
 }
+// Local change: the toolbar loads this module directly with React.lazy.
+export default DataTableSliderFilter

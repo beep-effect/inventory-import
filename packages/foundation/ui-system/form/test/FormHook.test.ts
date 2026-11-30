@@ -2,9 +2,10 @@
  * The bound fields as they are drawn, on the supplier fixture: what a box hands its input (`type`, `autoComplete`,
  * `required`, first needed by the Add person form, goals/forms step 3), a choice's words, a refusal put on a choice
  * said under it, the form's alert with the reference of a failure on our side under its sentence, and where focus goes
- * on a refused Save. Drawn to markup on Node: the box reads its field from TanStack's context, as `form.AppField`
- * hands it. Node has no document, so where a form is drawn is a stand-in that reads TanStack's marks in the order the
- * boxes would be drawn, and React's flush is recorded rather than run.
+ * on a refused Save and on a form opened on a refusal (the item editor's "Edit again", step 6). Drawn to markup on
+ * Node: the box reads its field from TanStack's context, as `form.AppField` hands it. Node has no document, so where a
+ * form is drawn is a stand-in that reads TanStack's marks in the order the boxes would be drawn, and React's flush is
+ * recorded rather than run.
  *
  * @packageDocumentation
  */
@@ -28,6 +29,7 @@ import { FormSentence, Problems, plainSentence } from "@inventory/form/Form"
 import {
   ChoiceField,
   FormProblem,
+  SubmitButton,
   TextField,
   drawnIn,
   fieldContext,
@@ -105,12 +107,27 @@ describe("a box of text", () => {
     expect(markup).toContain('value="Acme Foam"')
   })
 
+  it("hands a date box the browser's calendar, and an empty box what it shows", () => {
+    const { name } = opened()
+    const markup = drawn(name, React.createElement(TextField, { label: "Since", type: "date", placeholder: "Not set" }))
+    expect(markup).toContain('type="date"')
+    expect(markup).toContain('placeholder="Not set"')
+  })
+
   it("hands nothing it was not given", () => {
     const { name } = opened()
     const markup = drawn(name, React.createElement(TextField, { label: "Name" }))
     expect(markup).not.toContain("type=")
     expect(markup).not.toContain("autoComplete=")
     expect(markup).not.toContain("required")
+    expect(markup).not.toContain("placeholder=")
+    expect(markup).not.toContain("maxLength=")
+  })
+
+  it("hands its input the most characters it takes, as a password box of the sign-in page asks (step 4)", () => {
+    const { name } = opened()
+    const markup = drawn(name, React.createElement(TextField, { label: "Password", type: "password", maxLength: 128 }))
+    expect(markup).toContain('maxLength="128"')
   })
 })
 
@@ -197,6 +214,52 @@ describe("what is wrong with the whole form", () => {
   it("draws nothing when nothing is wrong with the form", () => {
     expect(alerted(Problems.make({ form: O.none(), fields: {} }))).toBe("")
   })
+
+  it("draws the sentence alone as a line under the boxes when given no title, its reference under it", () => {
+    const { form } = opened()
+    supplierForm.put(
+      form,
+      "onSubmit",
+      Problems.make({
+        form: O.some(FormSentence.make({ sentence: "Invalid email or password", reference: O.some("7c6f") })),
+        fields: {}
+      })
+    )
+    const markup = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(formContext.Provider, { value: form }, React.createElement(FormProblem, {}))
+    )
+    expect(markup).toContain('role="alert"')
+    expect(markup).toContain('data-slot="field-error"')
+    expect(markup).toContain(
+      'Invalid email or password<span class="block">Reference <span class="font-mono">7c6f</span></span>'
+    )
+    expect(markup).not.toContain('data-slot="alert-title"')
+  })
+})
+
+describe("the form's button", () => {
+  /** The button, drawn in the form it reads. */
+  const button = (props: { readonly waiting?: boolean; readonly spinner?: boolean }): string => {
+    const { form } = opened()
+    return ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        formContext.Provider,
+        { value: form },
+        React.createElement(SubmitButton, { ...props, children: "Sign in" })
+      )
+    )
+  }
+
+  it("says what it does, and draws no spinner unless asked", () => {
+    expect(button({})).toContain("Sign in")
+    expect(button({ waiting: true })).toContain("disabled")
+    expect(button({ waiting: true })).not.toContain('role="status"')
+  })
+
+  it("draws the kit's spinner before its words for a wait that is the person's own press", () => {
+    const markup = button({ waiting: true, spinner: true })
+    expect(markup).toMatch(/role="status".*Sign in/)
+  })
 })
 
 /**
@@ -278,6 +341,57 @@ describe("focus on a refused Save", () => {
     "moves nothing on a Save that goes through",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* pressed(leadTimeFirst({}))
+      expect(happened.steps).toEqual([])
+    })
+  )
+})
+
+/** The supplier opened on a refusal, its boxes drawn lead time first, as `useForm` opens it on "Edit again". */
+const openedOnRefusal = (problems: Problems) => {
+  happened.steps.length = 0
+  const form = new FormApi({ ...supplierForm.options(base), listeners: supplierForm.opening(problems) })
+  const order = ["leadDays", "name"] as const
+  // The boxes are registered before the form mounts, as React draws a form's boxes before it mounts the form.
+  A.forEach(order, (name) => new FieldApi({ form, name }).mount())
+  drawnIn(form, () => {
+    happened.steps.push("looked")
+    return O.map(
+      A.findFirst(order, (name) =>
+        O.exists(O.fromUndefinedOr(form.getFieldMeta(name)), (meta) => A.isReadonlyArrayNonEmpty(meta.errors))
+      ),
+      (name) => ({ focus: () => happened.steps.push(`focused ${name}`) })
+    )
+  })
+  form.mount()
+  return form
+}
+
+/** The end of the commit a form mounts in: the microtask its focus waits for. */
+const commitEnded = Effect.callback<void>((resume) => queueMicrotask(() => resume(Effect.void)))
+
+describe("focus on a form opened on a refusal", () => {
+  it.effect(
+    "goes to the first box the refusal marks, once the commit the form mounts in has ended",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const form = openedOnRefusal(
+        Problems.make({ form: O.none(), fields: { name: "Taken is another supplier's name." } })
+      )
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBe("Taken is another supplier's name.")
+      // Nothing moves inside the commit: React cannot draw the marks there.
+      expect(happened.steps).toEqual([])
+      yield* commitEnded
+      expect(happened.steps).toEqual(["drawn", "looked", "focused name"])
+    })
+  )
+
+  it.effect(
+    "moves nothing when the refusal is said only of the form, or there is none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      openedOnRefusal(Problems.make({ form: O.some(plainSentence("Reload the page and try again.")), fields: {} }))
+      yield* commitEnded
+      expect(happened.steps).toEqual([])
+      openedOnRefusal(Problems.make({ form: O.none(), fields: {} }))
+      yield* commitEnded
       expect(happened.steps).toEqual([])
     })
   )

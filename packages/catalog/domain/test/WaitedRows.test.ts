@@ -10,6 +10,7 @@
 
 import { describe, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -22,6 +23,12 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  AcceptsTakenBack,
+  ColumnNotFound,
+  DraftMoved,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import {
   AlreadyImported,
   DraftBusy,
@@ -33,9 +40,13 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecisionFlags, decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import type { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -46,6 +57,7 @@ import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead
 import { ItemsOfRow } from "@inventory/catalog-domain/Review/ItemsOfRow.reference"
 import type { ItemsOfRow as ItemsOfRowShape } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
+import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 
@@ -176,27 +188,53 @@ describe("a row that waited", () => {
   layer(App)("is written only while what is stored is one of the decisions named", (it) => {
     it.effect(
       "decided by somebody else since: not written, named with theirs, and the save's other rows are written",
-      () =>
-        Effect.gen(function* () {
-          const { view, marcusSaves, danaSaves, stored } = yield* seeded
-          yield* marcusSaves({ set: { "row-4": { out: true } } })
-          const saved = yield* danaSaves({
-            on: view.revision,
-            set: { "row-4": { edits: { name: "Hemp Rope 10m" } }, "row-5": { out: true }, "row-2": { stored: "keep" } },
-            over: { "row-4": [O.none()], "row-5": [O.none()] }
-          })
-          expect([named(saved.decidedSince), saved.changed, saved.revision]).toEqual([
-            [["row-4", some({ out: true })]],
-            true,
-            view.revision + 2
-          ])
-          const now = yield* stored(["row-4", "row-5", "row-2"])
-          expect(now).toEqual([some({ out: true }), some({ out: true }), some({ stored: "keep" })])
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const { view, marcusSaves, danaSaves, stored } = yield* seeded
+        yield* marcusSaves({ set: { "row-4": { out: true } } })
+        const saved = yield* danaSaves({
+          on: view.revision,
+          set: { "row-4": { edits: { name: "Hemp Rope 10m" } }, "row-5": { out: true }, "row-2": { stored: "keep" } },
+          over: { "row-4": [O.none()], "row-5": [O.none()] }
         })
+        expect([named(saved.decidedSince), saved.changed, saved.revision]).toEqual([
+          [["row-4", some({ out: true })]],
+          true,
+          view.revision + 2
+        ])
+        const now = yield* stored(["row-4", "row-5", "row-2"])
+        expect(now).toEqual([some({ out: true }), some({ out: true }), some({ stored: "keep" })])
+      })
     )
 
-    it.effect("what is stored is one of those named: written", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "what is stored is one of those named: written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
         yield* marcusSaves({ set: { "row-4": { out: true } } })
         const saved = yield* danaSaves({
@@ -212,33 +250,59 @@ describe("a row that waited", () => {
 
     it.effect(
       "a decision that says nothing and no decision are the same, whichever is stored and whichever is named",
-      () =>
-        Effect.gen(function* () {
-          const { view, marcusSaves, danaSaves, stored } = yield* seeded
-          // Left out and put back by Marcus: what is stored of row 4 says nothing. Row 5 has no decision.
-          yield* marcusSaves({ set: { "row-4": { out: true } } })
-          yield* marcusSaves({ set: { "row-4": {} } })
-          const saved = yield* danaSaves({
-            on: view.revision,
-            set: { "row-4": { out: true }, "row-5": { out: true } },
-            over: { "row-4": [O.none()], "row-5": [O.some({})] }
-          })
-          expect(saved.decidedSince).toEqual([])
-          const now = yield* stored(["row-4", "row-5"])
-          expect(now).toEqual([some({ out: true }), some({ out: true })])
-          // A stored decision that says nothing, named by neither: the row is held, and nothing is said to be theirs.
-          yield* marcusSaves({ set: { "row-4": {} } })
-          const held = yield* danaSaves({
-            on: view.revision,
-            set: { "row-4": { edits: { name: "Rope" } } },
-            over: { "row-4": [O.some({ out: true })] }
-          })
-          expect(named(held.decidedSince)).toEqual([["row-4", O.none()]])
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const { view, marcusSaves, danaSaves, stored } = yield* seeded
+        // Left out and put back by Marcus: what is stored of row 4 says nothing. Row 5 has no decision.
+        yield* marcusSaves({ set: { "row-4": { out: true } } })
+        yield* marcusSaves({ set: { "row-4": {} } })
+        const saved = yield* danaSaves({
+          on: view.revision,
+          set: { "row-4": { out: true }, "row-5": { out: true } },
+          over: { "row-4": [O.none()], "row-5": [O.some({})] }
         })
+        expect(saved.decidedSince).toEqual([])
+        const now = yield* stored(["row-4", "row-5"])
+        expect(now).toEqual([some({ out: true }), some({ out: true })])
+        // A stored decision that says nothing, named by neither: the row is held, and nothing is said to be theirs.
+        yield* marcusSaves({ set: { "row-4": {} } })
+        const held = yield* danaSaves({
+          on: view.revision,
+          set: { "row-4": { edits: { name: "Rope" } } },
+          over: { "row-4": [O.some({ out: true })] }
+        })
+        expect(named(held.decidedSince)).toEqual([["row-4", O.none()]])
+      })
     )
 
-    it.effect("cleared while somebody else decided it since: theirs stays; cleared over what was named: gone", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "cleared while somebody else decided it since: theirs stays; cleared over what was named: gone",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
         const first = yield* marcusSaves({ set: { "row-4": { out: true }, "row-5": { out: true } } })
         yield* marcusSaves({ set: { "row-4": { edits: { name: "Rope" } } } })
@@ -263,8 +327,22 @@ describe("a row that waited", () => {
       })
     )
 
-    it.effect("sent twice (the answer was lost): the second changes nothing and names nothing", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "sent twice (the answer was lost): the second changes nothing and names nothing",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { view, danaSaves, stored } = yield* seeded
         const save: (typeof Save)["~type.make.in"] = {
           on: view.revision,
@@ -282,8 +360,22 @@ describe("a row that waited", () => {
       })
     )
 
-    it.effect("Use mine: named again with theirs among them, it is written over theirs", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "Use mine: named again with theirs among them, it is written over theirs",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
         yield* marcusSaves({ set: { "row-4": { out: true } } })
         const mine: (typeof Save)["~type.make.in"] = {
@@ -303,26 +395,39 @@ describe("a row that waited", () => {
 
     it.effect(
       "every row of the save decided otherwise since: nothing is written, and nothing of them is taken back",
-      () =>
-        Effect.gen(function* () {
-          const { view, marcusSaves, danaSaves, matched, stored } = yield* seeded
-          // Dana accepted row 4's unit before the unit was matched again; Marcus left the row out since.
-          yield* matched("uom", "Alt code")
-          const theirs = yield* marcusSaves({ set: { "row-4": { out: true } } })
-          const saved = yield* danaSaves({
-            on: view.revision,
-            set: { "row-4": { accepted: ["uom"] } },
-            over: { "row-4": [O.none()] }
-          })
-          expect(saved).toEqual({
-            revision: theirs.revision,
-            changed: false,
-            notApplied: [],
-            decidedSince: [{ rowId: "row-4", theirs: some({ out: true }) }]
-          })
-          const now = yield* stored(["row-4"])
-          expect(now).toEqual([some({ out: true })])
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const { view, marcusSaves, danaSaves, matched, stored } = yield* seeded
+        // Dana accepted row 4's unit before the unit was matched again; Marcus left the row out since.
+        yield* matched("uom", "Alt code")
+        const theirs = yield* marcusSaves({ set: { "row-4": { out: true } } })
+        const saved = yield* danaSaves({
+          on: view.revision,
+          set: { "row-4": { accepted: ["uom"] } },
+          over: { "row-4": [O.none()] }
         })
+        expect(saved).toEqual({
+          revision: theirs.revision,
+          changed: false,
+          notApplied: [],
+          decidedSince: [{ rowId: "row-4", theirs: some({ out: true }) }]
+        })
+        const now = yield* stored(["row-4"])
+        expect(now).toEqual([some({ out: true })])
+      })
     )
   })
 })
@@ -331,19 +436,31 @@ describe("a row that did not wait", () => {
   layer(App)("is a live press: the last one stands", (it) => {
     it.effect(
       "a row beside those named in `over`, and a key of `over` that names no row of the save, are not compared",
-      () =>
-        Effect.gen(function* () {
-          const { view, marcusSaves, danaSaves, stored } = yield* seeded
-          yield* marcusSaves({ set: { "row-4": { out: true }, "row-5": { out: true } } })
-          const saved = yield* danaSaves({
-            on: view.revision,
-            set: { "row-4": { edits: { name: "Rope" } } },
-            over: { "row-5": [O.none()], "not-a-row": [O.none()] }
-          })
-          expect([saved.decidedSince, saved.changed]).toEqual([[], true])
-          const now = yield* stored(["row-4", "row-5"])
-          expect(now).toEqual([some({ edits: { name: "Rope" } }), some({ out: true })])
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const { view, marcusSaves, danaSaves, stored } = yield* seeded
+        yield* marcusSaves({ set: { "row-4": { out: true }, "row-5": { out: true } } })
+        const saved = yield* danaSaves({
+          on: view.revision,
+          set: { "row-4": { edits: { name: "Rope" } } },
+          over: { "row-5": [O.none()], "not-a-row": [O.none()] }
         })
+        expect([saved.decidedSince, saved.changed]).toEqual([[], true])
+        const now = yield* stored(["row-4", "row-5"])
+        expect(now).toEqual([some({ edits: { name: "Rope" } }), some({ out: true })])
+      })
     )
   })
 })
@@ -352,29 +469,54 @@ describe("a row that waited across a match", () => {
   layer(App)("what a match took back of a decision named is nobody's decision since", (it) => {
     it.effect(
       "the SKU matched again: the Replace named is stored as nothing, and what is left of the row is written",
-      () =>
-        Effect.gen(function* () {
-          const { marcusSaves, danaSaves, matched, stored } = yield* seeded
-          const replaced = yield* marcusSaves({ set: { "row-2": { stored: "replace" } } })
-          yield* matched("sku", "Alt code")
-          const before = yield* stored(["row-2"])
-          expect(before).toEqual([some({})])
-          const saved = yield* danaSaves({
-            on: replaced.revision,
-            set: { "row-2": { stored: "replace", edits: { name: "Crate" } } },
-            over: { "row-2": [O.some({ stored: "replace" })] }
-          })
-          expect([saved.decidedSince, saved.notApplied]).toEqual([
-            [],
-            [{ rowId: "row-2", field: "sku", kind: "stored" }]
-          ])
-          const now = yield* stored(["row-2"])
-          expect(now).toEqual([some({ edits: { name: "Crate" } })])
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const { marcusSaves, danaSaves, matched, stored } = yield* seeded
+        const replaced = yield* marcusSaves({ set: { "row-2": { stored: "replace" } } })
+        yield* matched("sku", "Alt code")
+        const before = yield* stored(["row-2"])
+        expect(before).toEqual([some({})])
+        const saved = yield* danaSaves({
+          on: replaced.revision,
+          set: { "row-2": { stored: "replace", edits: { name: "Crate" } } },
+          over: { "row-2": [O.some({ stored: "replace" })] }
         })
+        expect([saved.decidedSince, saved.notApplied]).toEqual([[], [{ rowId: "row-2", field: "sku", kind: "stored" }]])
+        const now = yield* stored(["row-2"])
+        expect(now).toEqual([some({ edits: { name: "Crate" } })])
+      })
     )
 
-    it.effect("another column matched again: taken back where it changed how the row compares, and only there", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "another column matched again: taken back where it changed how the row compares, and only there",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
         const replaced = yield* marcusSaves({
           set: { "row-2": { stored: "replace" }, "row-3": { stored: "replace", accepted: ["unitCost"] } }
@@ -399,8 +541,23 @@ describe("a row that waited across a match", () => {
       })
     )
 
-    it.effect("several decisions named, the second the one the match rewrote: each is judged", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "several decisions named, the second the one the match rewrote: each is judged",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
         const replaced = yield* marcusSaves({ set: { "row-3": { stored: "replace", edits: { name: "Bolt" } } } })
         yield* matched("unitCost", "Net cost")
@@ -415,8 +572,29 @@ describe("a row that waited across a match", () => {
       })
     )
 
-    it.effect("a cleared row is judged on its revision too, and a revision the draft has not reached is refused", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a cleared row is judged on its revision too, and a revision the draft has not reached is refused",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | {
+            readonly revision: number
+            readonly changed: boolean
+            readonly notApplied: ReadonlyArray<StaleAccept>
+            readonly decidedSince: ReadonlyArray<DecidedSince>
+          }
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { marcusSaves, danaSaves, matched, stored } = yield* seeded
         const accepted = yield* marcusSaves({ set: { "row-4": { accepted: ["uom"], edits: { name: "Rope" } } } })
         // The match takes Marcus's accept back: what is stored is his decision as the match left it.
@@ -492,8 +670,23 @@ describe("a row that waited across a match, and the items since", () => {
   const alone = (name: string, body: () => Effect.Effect<void, unknown, Layer.Success<typeof App>>) =>
     layer(App)(name, (it) => it.effect(name, body))
 
-  alone("a Replace the match left, put back by a colleague since: named, though an item was stocked since", () =>
-    Effect.gen(function* () {
+  alone(
+    "a Replace the match left, put back by a colleague since: named, though an item was stocked since",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { view, danaSaves, marcusSaves, matched, stored } = yield* seededSacks
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
       // Nothing is stored under the sack's SKU: the match changes nothing of how it compares, and the Replace stands.
@@ -513,8 +706,21 @@ describe("a row that waited across a match, and the items since", () => {
     })
   )
 
-  alone("the same with no item stocked since: named", () =>
-    Effect.gen(function* () {
+  alone(
+    "the same with no item stocked since: named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { view, danaSaves, marcusSaves, matched, stored } = yield* seededSacks
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
       yield* matched("unitCost", "Net cost")
@@ -530,8 +736,23 @@ describe("a row that waited across a match, and the items since", () => {
     })
   )
 
-  alone("a Replace the match took back, its item taken back since: written over what the match left", () =>
-    Effect.gen(function* () {
+  alone(
+    "a Replace the match took back, its item taken back since: written over what the match left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const stock = yield* stockSack
       const { view, danaSaves, matched, stored } = yield* seededSacks
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
@@ -551,8 +772,23 @@ describe("a row that waited across a match, and the items since", () => {
     })
   )
 
-  alone("the same with the item still there: written", () =>
-    Effect.gen(function* () {
+  alone(
+    "the same with the item still there: written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       yield* stockSack
       const { view, danaSaves, matched, stored } = yield* seededSacks
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
@@ -570,8 +806,23 @@ describe("a row that waited across a match, and the items since", () => {
 
   const keepSack = { stored: "keep", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
 
-  alone("a colleague's Keep-stored the match took back reads as hers did: named with his, not written", () =>
-    Effect.gen(function* () {
+  alone(
+    "a colleague's Keep-stored the match took back reads as hers did: named with his, not written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       yield* stockSack
       const { view, danaSaves, marcusSaves, matched, stored } = yield* seededSacks
       // Dana's Replace lands and its answer is lost; Marcus decides the row since, and the match takes his Keep-stored.
@@ -594,8 +845,23 @@ describe("a row that waited across a match, and the items since", () => {
     })
   )
 
-  alone("the same with the colleague's name alone and nothing taken back: named with his", () =>
-    Effect.gen(function* () {
+  alone(
+    "the same with the colleague's name alone and nothing taken back: named with his",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       yield* stockSack
       const { view, danaSaves, marcusSaves, matched, stored } = yield* seededSacks
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
@@ -613,8 +879,23 @@ describe("a row that waited across a match, and the items since", () => {
     })
   )
 
-  alone("a colleague's Replace the match took back, a Keep-stored of hers waiting over it: named with his", () =>
-    Effect.gen(function* () {
+  alone(
+    "a colleague's Replace the match took back, a Keep-stored of hers waiting over it: named with his",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       yield* stockSack
       const { view, danaSaves, marcusSaves, matched, stored } = yield* seededSacks
       yield* danaSaves({ on: view.revision, set: { "row-2": keepSack } })
@@ -631,8 +912,24 @@ describe("a row that waited across a match, and the items since", () => {
     })
   )
 
-  alone("a take-back stored before it said which decision it took from cannot say: named, not written", () =>
-    Effect.gen(function* () {
+  alone(
+    "a take-back stored before it said which decision it took from cannot say: named, not written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+    > {
       yield* stockSack
       const { view, danaSaves, matched, stored } = yield* seededSacks
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
@@ -666,33 +963,59 @@ describe("a row that waited across a match, and the items since", () => {
 
   alone(
     "her own Replace she took off since, under a closed tab's press over it across a match that took nothing: named, not written",
-    () =>
-      Effect.gen(function* () {
-        const { view, danaSaves, matched, stored } = yield* seededSacks
-        const first = yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
-        // In another tab she takes the Replace off: she both decided and last saved what is stored.
-        yield* danaSaves({
-          on: first.revision,
-          set: { "row-2": { edits: { name: "Sack" } } },
-          over: { "row-2": [O.some(mine)] }
-        })
-        const match = yield* matched("unitCost", "Net cost")
-        expect(match.takenBack).toEqual([])
-        // Her closed tab's press over the Replace: what a match would leave of the Replace reads as what is stored, but
-        // no match took it, and she took it off herself. She is asked.
-        const saved = yield* danaSaves({
-          on: first.revision,
-          set: { "row-2": { ...mine, out: true } },
-          over: { "row-2": [O.some(mine)] }
-        })
-        expect(named(saved.decidedSince)).toEqual([["row-2", some({ edits: { name: "Sack" } })]])
-        const now = yield* stored(["row-2"])
-        expect(now).toEqual([some({ edits: { name: "Sack" } })])
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
+      const { view, danaSaves, matched, stored } = yield* seededSacks
+      const first = yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
+      // In another tab she takes the Replace off: she both decided and last saved what is stored.
+      yield* danaSaves({
+        on: first.revision,
+        set: { "row-2": { edits: { name: "Sack" } } },
+        over: { "row-2": [O.some(mine)] }
       })
+      const match = yield* matched("unitCost", "Net cost")
+      expect(match.takenBack).toEqual([])
+      // Her closed tab's press over the Replace: what a match would leave of the Replace reads as what is stored, but
+      // no match took it, and she took it off herself. She is asked.
+      const saved = yield* danaSaves({
+        on: first.revision,
+        set: { "row-2": { ...mine, out: true } },
+        over: { "row-2": [O.some(mine)] }
+      })
+      expect(named(saved.decidedSince)).toEqual([["row-2", some({ edits: { name: "Sack" } })]])
+      const now = yield* stored(["row-2"])
+      expect(now).toEqual([some({ edits: { name: "Sack" } })])
+    })
   )
 
-  alone("her own save that did not apply its Replace, its item taken back since: hers, not named", () =>
-    Effect.gen(function* () {
+  alone(
+    "her own save that did not apply its Replace, its item taken back since: hers, not named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const stock = yield* stockSack
       const { view, danaSaves, matched, stored } = yield* seededSacks
       yield* matched("unitCost", "Net cost")
@@ -717,8 +1040,23 @@ describe("a row that waited across a match, and the items since", () => {
     })
   )
 
-  alone("her own save that did not apply its Replace, an item stocked since: hers, not named", () =>
-    Effect.gen(function* () {
+  alone(
+    "her own save that did not apply its Replace, an item stocked since: hers, not named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const stock = yield* stockSack
       const { view, danaSaves, matched, stored } = yield* seededSacks
       yield* matched("unitCost", "Net cost")
@@ -756,8 +1094,23 @@ describe("a row that waited across a match, and the items since", () => {
       over: { "row-2": [O.none(), O.some(mine)], "row-3": [O.none(), O.some(both)] }
     })
 
-  alone("as each match recorded: the Replace taken and the one that stood are both what the match left", () =>
-    Effect.gen(function* () {
+  alone(
+    "as each match recorded: the Replace taken and the one that stood are both what the match left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const seeded = yield* takenAndStanding
       const saved = yield* waitedOver(seeded)
       expect(saved.decidedSince).toEqual([])
@@ -768,33 +1121,61 @@ describe("a row that waited across a match, and the items since", () => {
 
   alone(
     "a match whose take-backs a confirm let go: both named, the one the match did take and the one that stood",
-    () =>
-      Effect.gen(function* () {
-        const seeded = yield* takenAndStanding
-        const { imports, params } = seeded
-        const before = yield* imports.get({ params }).pipe(as(marcus))
-        yield* imports
-          .commit({
-            params,
-            payload: ConfirmRequest.make(
-              { revision: before.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        yield* imports.reopen({ params }).pipe(as(marcus))
-        const saved = yield* waitedOver(seeded)
-        expect(named(saved.decidedSince)).toEqual([
-          ["row-2", some({ edits: { name: "Sack" } })],
-          ["row-3", some({ stored: "replace" })]
-        ])
-        const now = yield* seeded.stored(["row-2", "row-3"])
-        expect(now).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "replace" })])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
+      const seeded = yield* takenAndStanding
+      const { imports, params } = seeded
+      const before = yield* imports.get({ params }).pipe(as(marcus))
+      yield* imports
+        .commit({
+          params,
+          payload: ConfirmRequest.make(
+            { revision: before.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(as(marcus))
+      yield* imports.reopen({ params }).pipe(as(marcus))
+      const saved = yield* waitedOver(seeded)
+      expect(named(saved.decidedSince)).toEqual([
+        ["row-2", some({ edits: { name: "Sack" } })],
+        ["row-3", some({ stored: "replace" })]
+      ])
+      const now = yield* seeded.stored(["row-2", "row-3"])
+      expect(now).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "replace" })])
+    })
   )
 
-  alone("a row past those a match's entry names by row is named, whatever the match did; one it names is written", () =>
-    Effect.gen(function* () {
+  alone(
+    "a row past those a match's entry names by row is named, whatever the match did; one it names is written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const imports = yield* importsEndpoints
       // The rows the match takes back, then one it leaves standing: past the rows the entry names.
       const taken = A.makeBy(takenBackRowsNamed + 1, (index) => ({
@@ -849,8 +1230,21 @@ describe("a row that waited across a match, and the items since", () => {
 
 describe("a row of hers past those a match's entry names by row: the known limit", () => {
   layer(App)("is asked about, as the record cannot say what the match took of it", (it) => {
-    it.effect("hers and his past them, named as sent after the match: both named, not written", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "hers and his past them, named as sent after the match: both named, not written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const imports = yield* importsEndpoints
         // Every row has a cost that compares otherwise under "Net cost", and an accept of it: the match takes them all,
         // and its entry names only the first rows. His are first, then his past them, then hers.
@@ -947,8 +1341,22 @@ describe("what lands between a save's comparison and its write", () => {
   })
 
   layer(App)("is never written over, and never confirmed under it", (it) => {
-    it.effect("a colleague's decision of the row: compared again, and named with theirs", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a colleague's decision of the row: compared again, and named with theirs",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { view, params, marcusSaves, stored } = yield* seeded
         const { imports, tries } = yield* windowed(Effect.orDie(marcusSaves({ set: { "row-4": { out: true } } })), 1)
         const saved = yield* people(imports, params.id).danaSaves(waiting(view.revision))
@@ -958,8 +1366,22 @@ describe("what lands between a save's comparison and its write", () => {
       })
     )
 
-    it.effect("a colleague's decision of another row: compared again, and written", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a colleague's decision of another row: compared again, and written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { view, params, marcusSaves, stored } = yield* seeded
         const { imports, tries } = yield* windowed(Effect.orDie(marcusSaves({ set: { "row-5": { out: true } } })), 1)
         const saved = yield* people(imports, params.id).danaSaves(waiting(view.revision))
@@ -971,21 +1393,47 @@ describe("what lands between a save's comparison and its write", () => {
 
     it.effect(
       "a colleague's put-back of a row held a moment before: the answer is of one revision, and the row is written",
-      () =>
-        Effect.gen(function* () {
-          const { view, params, marcusSaves, stored } = yield* seeded
-          yield* marcusSaves({ set: { "row-4": { out: true } } })
-          // Only held rows: there is nothing to write, and still the answer is not of a draft that moved on.
-          const { imports, tries } = yield* windowed(Effect.orDie(marcusSaves({ clear: ["row-4"] })), 1)
-          const saved = yield* people(imports, params.id).danaSaves(waiting(view.revision))
-          expect([MutableRef.get(tries), saved.decidedSince]).toEqual([2, []])
-          const now = yield* stored(["row-4"])
-          expect(now).toEqual([some({ edits: { name: "Rope" } })])
-        })
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const { view, params, marcusSaves, stored } = yield* seeded
+        yield* marcusSaves({ set: { "row-4": { out: true } } })
+        // Only held rows: there is nothing to write, and still the answer is not of a draft that moved on.
+        const { imports, tries } = yield* windowed(Effect.orDie(marcusSaves({ clear: ["row-4"] })), 1)
+        const saved = yield* people(imports, params.id).danaSaves(waiting(view.revision))
+        expect([MutableRef.get(tries), saved.decidedSince]).toEqual([2, []])
+        const now = yield* stored(["row-4"])
+        expect(now).toEqual([some({ edits: { name: "Rope" } })])
+      })
     )
 
-    it.effect("a match: compared and judged again against the columns it left", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a match: compared and judged again against the columns it left",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { params, marcusSaves, matched, stored } = yield* seeded
         const replaced = yield* marcusSaves({ set: { "row-2": { stored: "replace" } } })
         const { imports, tries } = yield* windowed(Effect.orDie(matched("sku", "Alt code")), 1)
@@ -1004,8 +1452,28 @@ describe("what lands between a save's comparison and its write", () => {
       })
     )
 
-    it.effect("a confirm: refused as any save of an import already confirmed is", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a confirm: refused as any save of an import already confirmed is",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | {
+            readonly revision: number
+            readonly changed: boolean
+            readonly notApplied: ReadonlyArray<StaleAccept>
+            readonly decidedSince: ReadonlyArray<DecidedSince>
+          }
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { imports: plain, view, params } = yield* seeded
         const confirmed = plain
           .commit({
@@ -1024,30 +1492,66 @@ describe("what lands between a save's comparison and its write", () => {
 
     it.effect(
       "on every try: refused as busy after `draftTries`, with nothing written; without `over`, not at all",
-      () =>
-        Effect.gen(function* () {
-          const { imports: plain, view, params, stored } = yield* seeded
-          const flip = Effect.gen(function* () {
-            const now = yield* plain.get({ params }).pipe(as(marcus))
-            const out = O.isSome(R.get(now.decisions, "row-5"))
-            yield* people(plain, params.id).marcusSaves(
-              out ? { clear: ["row-5"] } : { set: { "row-5": { out: true } } }
-            )
-          }).pipe(Effect.orDie)
-          const { imports, tries } = yield* windowed(flip, draftTries * 2)
-          const refused = yield* Effect.flip(people(imports, params.id).danaSaves(waiting(view.revision)))
-          expect([S.is(DraftBusy)(refused), MutableRef.get(tries)]).toEqual([true, draftTries])
-          const now = yield* stored(["row-4"])
-          expect(now).toEqual([O.none()])
-          // A live press has nothing compared: a save that lands before it is no reason to try again.
-          const { over: _over, ...live } = waiting(view.revision)
-          const saved = yield* people(imports, params.id).danaSaves(live)
-          expect([saved.changed, MutableRef.get(tries)]).toEqual([true, draftTries + 1])
-        })
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | {
+            readonly revision: number
+            readonly changed: boolean
+            readonly notApplied: ReadonlyArray<StaleAccept>
+            readonly decidedSince: ReadonlyArray<DecidedSince>
+          }
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const { imports: plain, view, params, stored } = yield* seeded
+        const flip = Effect.gen(function* () {
+          const now = yield* plain.get({ params }).pipe(as(marcus))
+          const out = O.isSome(R.get(now.decisions, "row-5"))
+          yield* people(plain, params.id).marcusSaves(out ? { clear: ["row-5"] } : { set: { "row-5": { out: true } } })
+        }).pipe(Effect.orDie)
+        const { imports, tries } = yield* windowed(flip, draftTries * 2)
+        const refused = yield* Effect.flip(people(imports, params.id).danaSaves(waiting(view.revision)))
+        expect([S.is(DraftBusy)(refused), MutableRef.get(tries)]).toEqual([true, draftTries])
+        const now = yield* stored(["row-4"])
+        expect(now).toEqual([O.none()])
+        // A live press has nothing compared: a save that lands before it is no reason to try again.
+        const { over: _over, ...live } = waiting(view.revision)
+        const saved = yield* people(imports, params.id).danaSaves(live)
+        expect([saved.changed, MutableRef.get(tries)]).toEqual([true, draftTries + 1])
+      })
     )
 
-    it.effect("overtaken on every try by the same person's other tab: the words do not say it was somebody else", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "overtaken on every try by the same person's other tab: the words do not say it was somebody else",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | {
+            readonly revision: number
+            readonly changed: boolean
+            readonly notApplied: ReadonlyArray<StaleAccept>
+            readonly decidedSince: ReadonlyArray<DecidedSince>
+          }
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { imports: plain, view, params } = yield* seeded
         // Dana's other tab puts row 5 out and back, as herself, before each try of this one.
         const otherTab = Effect.gen(function* () {
@@ -1070,8 +1574,22 @@ describe("what lands between a save's comparison and its write", () => {
       })
     )
 
-    it.effect("the store itself answers `moved` for the revision it was compared at, an empty delta included", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the store itself answers `moved` for the revision it was compared at, an empty delta included",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { view, marcusSaves, stored } = yield* seeded
         const store = yield* ImportStore
         yield* marcusSaves({ set: { "row-5": { out: true } } })
@@ -1103,50 +1621,78 @@ describe("what lands between a save's comparison and its write", () => {
   layer(App)("a take-back of the import itself", (it) => {
     it.effect(
       "between the comparison and the write: compared again, and judged by what the match took back, not by the items it changed",
-      () =>
-        Effect.gen(function* () {
-          yield* stockSack
-          const { imports: plain, params, danaSaves, matched, stored } = yield* seededSacks
-          // Confirmed (the burlap sack is created), then opened again: a take-back now has something to take back.
-          const staged = yield* plain.get({ params }).pipe(as(marcus))
-          yield* plain
-            .commit({
-              params,
-              payload: ConfirmRequest.make(
-                { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-          const open = yield* plain.reopen({ params }).pipe(as(marcus))
-          yield* danaSaves({ on: open.revision, set: { "row-2": mine } })
-          yield* matched("unitCost", "Net cost")
-          const confirms = (yield* plain.get({ params }).pipe(as(marcus))).takeBack.confirms
-          const takeBack = Effect.orDie(plain.takeBack({ params, payload: { confirms } }).pipe(as(marcus)))
-          const { imports, tries } = yield* windowed(takeBack, 1)
-          const saved = yield* people(imports, params.id).danaSaves({
-            on: open.revision,
-            set: { "row-2": { out: true } },
-            over: { "row-2": [O.none(), O.some(mine)] }
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        yield* stockSack
+        const { imports: plain, params, danaSaves, matched, stored } = yield* seededSacks
+        // Confirmed (the burlap sack is created), then opened again: a take-back now has something to take back.
+        const staged = yield* plain.get({ params }).pipe(as(marcus))
+        yield* plain
+          .commit({
+            params,
+            payload: ConfirmRequest.make(
+              { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
-          const after = yield* plain.get({ params }).pipe(as(marcus))
-          expect([MutableRef.get(tries), saved.decidedSince, after.createdRows, after.status]).toEqual([
-            2,
-            [],
-            [],
-            "open"
-          ])
-          const now = yield* stored(["row-2"])
-          expect(now).toEqual([some({ out: true })])
+          .pipe(as(marcus))
+        const open = yield* plain.reopen({ params }).pipe(as(marcus))
+        yield* danaSaves({ on: open.revision, set: { "row-2": mine } })
+        yield* matched("unitCost", "Net cost")
+        const confirms = (yield* plain.get({ params }).pipe(as(marcus))).takeBack.confirms
+        const takeBack = Effect.orDie(plain.takeBack({ params, payload: { confirms } }).pipe(as(marcus)))
+        const { imports, tries } = yield* windowed(takeBack, 1)
+        const saved = yield* people(imports, params.id).danaSaves({
+          on: open.revision,
+          set: { "row-2": { out: true } },
+          over: { "row-2": [O.none(), O.some(mine)] }
         })
+        const after = yield* plain.get({ params }).pipe(as(marcus))
+        expect([MutableRef.get(tries), saved.decidedSince, after.createdRows, after.status]).toEqual([
+          2,
+          [],
+          [],
+          "open"
+        ])
+        const now = yield* stored(["row-2"])
+        expect(now).toEqual([some({ out: true })])
+      })
     )
   })
 })
 
 describe("what a save with rows that waited costs", () => {
   layer(App)("the file's review is asked the same however many decisions a row names", (it) => {
-    it.effect("one named decision a row or eight, across a match of the cost: the same reviews, a few per save", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "one named decision a row or eight, across a match of the cost: the same reviews, a few per save",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const plain = yield* importsEndpoints
         const rows = 30
         const lines = A.makeBy(rows, (index) => ({ ...sackLine, sku: `CCC-${Str.padStart(4, "0")(`${index + 1}`)}` }))
@@ -1215,8 +1761,28 @@ describe("what a save with rows that waited costs", () => {
 
 describe("who may send a save with rows that waited", () => {
   layer(App)("as any save", (it) => {
-    it.effect("a viewer is refused; another organization finds no import, and is told nothing of what is stored", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a viewer is refused; another organization finds no import, and is told nothing of what is stored",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | {
+            readonly revision: number
+            readonly changed: boolean
+            readonly notApplied: ReadonlyArray<StaleAccept>
+            readonly decidedSince: ReadonlyArray<DecidedSince>
+          }
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { imports, view, params, marcusSaves } = yield* seeded
         yield* marcusSaves({ set: { "row-4": { out: true } } })
         const payload = request({
@@ -1277,29 +1843,57 @@ describe("a row that waited, and who last saved what is stored", () => {
     ({ sender, colleague }) =>
       alone(
         `a colleague's save of exactly what the match left of her Replace: named with it, not written (${sender.name} waits)`,
-        () =>
-          Effect.gen(function* () {
-            const { view, sends, presses, matched, stored, credit } = yield* sackSeen
-            // Her Replace lands and its answer is lost; the match takes the Replace back, the name stays hers.
-            yield* sends(sender)({ on: view.revision, set: { "row-2": mine } })
-            yield* matched("unitCost", "Net cost")
-            const hers = yield* credit
-            // He sends the name as it is stored: nothing of the row changes, and the draft stays where it was.
-            const his = yield* presses(colleague)({ set: { "row-2": { edits: { name: "Sack" } } } })
-            expect(his.changed).toBe(false)
-            const after = yield* credit
-            expect(after).toEqual({ ...hers, last: O.some(colleague.id) })
-            expect(hers.by).toEqual(O.some(sender.id))
-            const saved = yield* sends(sender)(outOverMine(view.revision))
-            expect(named(saved.decidedSince)).toEqual([["row-2", some({ edits: { name: "Sack" } })]])
-            const now = yield* stored(["row-2"])
-            expect(now).toEqual([some({ edits: { name: "Sack" } })])
-          })
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          | FileProblem
+          | Forbidden
+          | UploadNotFound
+          | AlreadyImported
+          | ColumnNotFound
+          | DraftBusy
+          | ImportNotFound
+          | RevisionAhead
+          | AcceptsTakenBack
+          | DraftMoved
+          | Cause.NoSuchElementError,
+          SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        > {
+          const { view, sends, presses, matched, stored, credit } = yield* sackSeen
+          // Her Replace lands and its answer is lost; the match takes the Replace back, the name stays hers.
+          yield* sends(sender)({ on: view.revision, set: { "row-2": mine } })
+          yield* matched("unitCost", "Net cost")
+          const hers = yield* credit
+          // He sends the name as it is stored: nothing of the row changes, and the draft stays where it was.
+          const his = yield* presses(colleague)({ set: { "row-2": { edits: { name: "Sack" } } } })
+          expect(his.changed).toBe(false)
+          const after = yield* credit
+          expect(after).toEqual({ ...hers, last: O.some(colleague.id) })
+          expect(hers.by).toEqual(O.some(sender.id))
+          const saved = yield* sends(sender)(outOverMine(view.revision))
+          expect(named(saved.decidedSince)).toEqual([["row-2", some({ edits: { name: "Sack" } })]])
+          const now = yield* stored(["row-2"])
+          expect(now).toEqual([some({ edits: { name: "Sack" } })])
+        })
       )
   )
 
-  alone("the same with his screen behind the match, still showing her Replace, and the Replace removed: named", () =>
-    Effect.gen(function* () {
+  alone(
+    "the same with his screen behind the match, still showing her Replace, and the Replace removed: named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { view, sends, matched, stored } = yield* sackSeen
       yield* sends(dana)({ on: view.revision, set: { "row-2": mine } })
       const shown = yield* matched("unitCost", "Net cost")
@@ -1313,8 +1907,23 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
   )
 
-  alone("the same person sending her save twice, the second after the match: still hers, and written", () =>
-    Effect.gen(function* () {
+  alone(
+    "the same person sending her save twice, the second after the match: still hers, and written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { view, sends, matched, stored, credit } = yield* sackSeen
       yield* sends(dana)({ on: view.revision, set: { "row-2": mine } })
       yield* matched("unitCost", "Net cost")
@@ -1330,8 +1939,23 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
   )
 
-  alone("her own other save of what is stored, from another tab: still hers, and written", () =>
-    Effect.gen(function* () {
+  alone(
+    "her own other save of what is stored, from another tab: still hers, and written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { view, sends, presses, matched, stored } = yield* sackSeen
       yield* sends(dana)({ on: view.revision, set: { "row-2": mine } })
       yield* matched("unitCost", "Net cost")
@@ -1344,8 +1968,23 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
   )
 
-  alone("his save of what is stored on the very revision her screen had: named, since it may have come after it", () =>
-    Effect.gen(function* () {
+  alone(
+    "his save of what is stored on the very revision her screen had: named, since it may have come after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { view, sends, presses, matched, stored } = yield* sackSeen
       const first = yield* sends(dana)({ on: view.revision, set: { "row-2": mine } })
       // On the revision her save moved the draft to, the one her screen then read: it moves nothing.
@@ -1363,8 +2002,23 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
   )
 
-  alone("his save of what is stored on a revision before the one her screen had: her screen held it, written", () =>
-    Effect.gen(function* () {
+  alone(
+    "his save of what is stored on a revision before the one her screen had: her screen held it, written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { view, sends, presses, matched, stored } = yield* sackSeen
       const first = yield* sends(dana)({ on: view.revision, set: { "row-2": mine } })
       yield* presses(marcus)({ set: { "row-2": mine } })
@@ -1383,8 +2037,23 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
   )
 
-  alone("what a match took back of a colleague's decision she named counts as that decision: written", () =>
-    Effect.gen(function* () {
+  alone(
+    "what a match took back of a colleague's decision she named counts as that decision: written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { presses, sends, matched, stored } = yield* sackSeen
       const his = yield* presses(marcus)({ set: { "row-2": mine } })
       yield* matched("unitCost", "Net cost")
@@ -1400,8 +2069,23 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
   )
 
-  alone("a named decision without the Replace the match took from his: not the one taken from, named", () =>
-    Effect.gen(function* () {
+  alone(
+    "a named decision without the Replace the match took from his: not the one taken from, named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { presses, sends, matched, stored } = yield* sackSeen
       const his = yield* presses(marcus)({ set: { "row-2": mine } })
       yield* matched("unitCost", "Net cost")
@@ -1417,8 +2101,23 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
   )
 
-  alone("a named decision with a part the match took from none: not the one stored, named", () =>
-    Effect.gen(function* () {
+  alone(
+    "a named decision with a part the match took from none: not the one stored, named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { presses, sends, matched, stored } = yield* sackSeen
       const his = yield* presses(marcus)({ set: { "row-2": { edits: { name: "Sack" } } } })
       const match = yield* matched("unitCost", "Net cost")
@@ -1435,8 +2134,23 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
   )
 
-  alone("named as it reads now, a part of his the match took since not named: not his decision, named", () =>
-    Effect.gen(function* () {
+  alone(
+    "named as it reads now, a part of his the match took since not named: not his decision, named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { presses, sends, matched, stored } = yield* sackSeen
       const his = yield* presses(marcus)({ set: { "row-2": { accepted: ["unitCost"], edits: { name: "Sack" } } } })
       const match = yield* matched("unitCost", "Net cost")
@@ -1456,8 +2170,23 @@ describe("a row that waited, and who last saved what is stored", () => {
   // Her decision is out when the match takes its accept; her screen reads the draft after it and she decides the row
   // again over the decision still on its way, which is all she named. What is stored is hers as the match left it.
   const acceptedSack = { accepted: ["unitCost"], edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
-  alone("her own decision as a match left it, named by a press made after the match: still hers, and written", () =>
-    Effect.gen(function* () {
+  alone(
+    "her own decision as a match left it, named by a press made after the match: still hers, and written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { view, sends, matched, stored, credit } = yield* sackSeen
       yield* sends(dana)({ on: view.revision, set: { "row-2": acceptedSack } })
       const match = yield* matched("unitCost", "Net cost")
@@ -1476,29 +2205,57 @@ describe("a row that waited, and who last saved what is stored", () => {
 
   alone(
     "her own decision, two matches since, named as her screen showed it after the first: still hers, and written",
-    () =>
-      Effect.gen(function* () {
-        const { view, sends, matched, stored } = yield* sackSeen
-        yield* sends(dana)({
-          on: view.revision,
-          set: { "row-2": { accepted: ["unitCost", "uom"], edits: { name: "Sack" } } }
-        })
-        const first = yield* matched("unitCost", "Net cost")
-        yield* matched("uom", "Alt code")
-        // Her screen read the draft between the two matches: it showed her decision without the accept of the cost.
-        const saved = yield* sends(dana)({
-          on: first.revision,
-          set: { "row-2": { out: true } },
-          over: { "row-2": [O.some({ accepted: ["uom"], edits: { name: "Sack" } })] }
-        })
-        expect(saved.decidedSince).toEqual([])
-        const now = yield* stored(["row-2"])
-        expect(now).toEqual([some({ out: true })])
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
+      const { view, sends, matched, stored } = yield* sackSeen
+      yield* sends(dana)({
+        on: view.revision,
+        set: { "row-2": { accepted: ["unitCost", "uom"], edits: { name: "Sack" } } }
       })
+      const first = yield* matched("unitCost", "Net cost")
+      yield* matched("uom", "Alt code")
+      // Her screen read the draft between the two matches: it showed her decision without the accept of the cost.
+      const saved = yield* sends(dana)({
+        on: first.revision,
+        set: { "row-2": { out: true } },
+        over: { "row-2": [O.some({ accepted: ["uom"], edits: { name: "Sack" } })] }
+      })
+      expect(saved.decidedSince).toEqual([])
+      const now = yield* stored(["row-2"])
+      expect(now).toEqual([some({ out: true })])
+    })
   )
 
-  alone("his decision, saved again by her unchanged before the match: his still, named", () =>
-    Effect.gen(function* () {
+  alone(
+    "his decision, saved again by her unchanged before the match: his still, named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { sends, presses, matched, stored, credit } = yield* sackSeen
       yield* presses(marcus)({ set: { "row-2": acceptedSack } })
       const mine = yield* presses(dana)({ set: { "row-2": acceptedSack } })
@@ -1518,8 +2275,23 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
   )
 
-  alone("the same decision his, named by her press made after the match: not as the match left it, named", () =>
-    Effect.gen(function* () {
+  alone(
+    "the same decision his, named by her press made after the match: not as the match left it, named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { presses, sends, matched, stored } = yield* sackSeen
       yield* presses(marcus)({ set: { "row-2": acceptedSack } })
       const match = yield* matched("unitCost", "Net cost")
@@ -1536,28 +2308,55 @@ describe("a row that waited, and who last saved what is stored", () => {
 
   alone(
     "her own decision as a match left it, saved again by him unchanged before her screen read it: his too, named",
-    () =>
-      Effect.gen(function* () {
-        const { view, sends, presses, matched, stored } = yield* sackSeen
-        yield* sends(dana)({ on: view.revision, set: { "row-2": acceptedSack } })
-        yield* matched("unitCost", "Net cost")
-        const his = yield* presses(marcus)({ set: { "row-2": { edits: { name: "Sack" } } } })
-        expect(his.changed).toBe(false)
-        // A save of another row moves the draft on: her screen reads it after his save.
-        const moved = yield* presses(dana)({ set: { "row-3": { out: true } } })
-        const saved = yield* sends(dana)({
-          on: moved.revision,
-          set: { "row-2": { out: true } },
-          over: { "row-2": [O.none(), O.some(acceptedSack)] }
-        })
-        expect(named(saved.decidedSince)).toEqual([["row-2", some({ edits: { name: "Sack" } })]])
-        const now = yield* stored(["row-2"])
-        expect(now).toEqual([some({ edits: { name: "Sack" } })])
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
+      const { view, sends, presses, matched, stored } = yield* sackSeen
+      yield* sends(dana)({ on: view.revision, set: { "row-2": acceptedSack } })
+      yield* matched("unitCost", "Net cost")
+      const his = yield* presses(marcus)({ set: { "row-2": { edits: { name: "Sack" } } } })
+      expect(his.changed).toBe(false)
+      // A save of another row moves the draft on: her screen reads it after his save.
+      const moved = yield* presses(dana)({ set: { "row-3": { out: true } } })
+      const saved = yield* sends(dana)({
+        on: moved.revision,
+        set: { "row-2": { out: true } },
+        over: { "row-2": [O.none(), O.some(acceptedSack)] }
       })
+      expect(named(saved.decidedSince)).toEqual([["row-2", some({ edits: { name: "Sack" } })]])
+      const now = yield* stored(["row-2"])
+      expect(now).toEqual([some({ edits: { name: "Sack" } })])
+    })
   )
 
-  alone("the store answers `moved` when a save of what is stored came after the rows were compared", () =>
-    Effect.gen(function* () {
+  alone(
+    "the store answers `moved` when a save of what is stored came after the rows were compared",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | AlreadyImported
+      | DraftBusy
+      | ImportNotFound
+      | RevisionAhead
+      | AcceptsTakenBack
+      | DraftMoved
+      | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+    > {
       const { view, presses, sends } = yield* sackSeen
       yield* sends(dana)({ on: view.revision, set: { "row-2": mine } })
       const store = yield* ImportStore

@@ -299,3 +299,106 @@ Effect.flatMap(currentReference, (reference) =>
   true. Keep the ids the attempt sent (a `Ref` of the confirms it tried; a take-back's id made before anything is read)
   so the guard can name them.
 - The words, the fields and who sees the line are product decisions: ask before adding a new failure line.
+
+## One logging layer for both Workers
+
+Do not build a `Logger.layer` in a Worker: install the shared one. It reads `LOG_LEVEL` and `LOG_FORMAT`, writes the
+trace id and span id on every line logged inside a span, keeps each line as an event on its span, and reports a
+failure as one line (`packages/foundation/primitive/observability/src/Logging.ts`).
+
+```ts
+import * as Logging from "@beep/observability/Logging"
+
+app.pipe(Layer.provideMerge(Logging.layer({ production: true }))) // json unless LOG_FORMAT says otherwise
+```
+
+- `Logger.layer(loggers)` **replaces** the set (`node_modules/effect/src/Logger.ts`, `layer`: it starts from an empty
+  set unless `mergeWithExisting` is true), and Effect's default set holds `Logger.tracerLogger`. A layer that leaves
+  it out stops log lines from being span events. `bun run loggers:check` refuses one outside the browser; list
+  `Logger.tracerLogger` or pass `{ mergeWithExisting: true }`.
+- Effect's console formats print no trace id (`Logger.formatStructured` returns level, fiber, time, message, cause,
+  annotations and spans). Ours are `loggers` of the same module, built with `Logger.make`, which is handed the
+  fiber: the ids are those of `Tracer.ParentSpan` in `fiber.context`.
+- A level is a setting, never a logger: `References.MinimumLogLevel`. `Effect.logDebug` writes nothing at the
+  default, `Info`.
+
+## Attributes on a span
+
+A key comes from the registry and is written through a span helper, three of them in the trailing-transform position
+of `Effect.fn`, so no handler is restructured (`@beep/observability/Keys`, `@beep/observability/Span`).
+`bun run span-keys:check` refuses `Effect.annotateCurrentSpan`, `Effect.annotateSpans` and an `attributes` in a span's
+options anywhere else.
+
+```ts
+import * as Span from "@beep/observability/Span"
+
+export const commit = Effect.fn("Imports.commit")(
+  function* (write: Write): Effect.fn.Return<Confirmed, DraftMoved> {
+    /* ... */
+  },
+  (effect, write) =>
+    effect.pipe(
+      Span.before({ "import.id": write.draft, "import.rows": write.rows.length }), // known before the work
+      Span.after((done) => ({ "import.result": done.kind })), // what only the answer knows
+      Span.outcome((done) => done.kind !== "confirmed") // app.outcome, and error.type on a failure
+    )
+)
+```
+
+- A key outside `SpanKey` is a type error, and so is a value that is no string, finite number or boolean. A new key
+  is added to the registry first: an id, a count, a size or a word from a fixed set. Never row content, search
+  text, a file's name, an error's message, a name or an email.
+- `Span.before` builds its record when the function is called: fine for a count over a plan, not inside a loop over
+  rows.
+- `Span.outcome` writes `ok`, `refused`, `defect` or `interrupted`. **Where it sits decides the word**: after
+  `Effect.orDie` a typed failure reads `defect`, which is what the caller gets; before it, `refused`. Put it last.
+- `error.type` is the failure's name (the last part of a class identifier) or `"defect"`. The span's status stays
+  as Effect sets it: Error for a refusal and for a defect alike, which is why charts filter on `app.outcome`.
+- A metric label comes from `MetricLabel`, the subset of keys with bounded values. An organization, import or
+  member id is on a span and never a label.
+- From inside a body, for what is only known part-way: `yield* Span.note({ "upload.chars": json.length })`. For
+  every span beneath (who acts): `handler.pipe(Span.under(who))`.
+- A transform that is more than a line is a named function beside the `Effect.fn`, with a comment saying what the
+  span says and what it never says (`commitSpan` in `packages/catalog/host/src/internal/importConfirm.ts`). Its
+  parameters are the function's own, after the effect.
+- A guard as `Span.outcome`'s refusal needs the answer's type named, since a guard takes `unknown`:
+  `Span.outcome<AllowanceAnswer>(AllowanceAnswer.guards.usedUp)`.
+- Counts of an import's rows use the five outcome words and add up to `import.rows`; the store's write counts what
+  it stores (`.created`, `.updated`, `.already_there`, `.not_imported`).
+- A query parameter a person types into goes in the contract's list (`typedItemQueryParams`), which the server
+  redacts on the request's span. Our own spans say how many words or filters, never which.
+- A span's name has one dot: `Service.method`, `group.endpoint` or `Aggregate.Block`. Two different things never
+  share one.
+
+## An outcome on one log line
+
+An outcome a person could ask about (a Confirm, a take-back, a write to sign-in, a model's answer, the day's
+allowance used up) is logged once, where it is known, by `Span.line`: the words say what happened and the attributes
+say which and how many, with the registry's keys alone.
+
+```ts
+import * as Effect from "effect/Effect"
+
+import * as Span from "@beep/observability/Span"
+
+// bad: a confirm that wrote nothing answers quietly, and the only trace is the HTTP status
+return confirmClosed
+// good: in the function's trailing transform, beside the span's own attributes
+effect.pipe(
+  Effect.tap((done) =>
+    Span.line(done.kind === "confirmed" ? "Confirm wrote the import" : "Confirm wrote nothing", {
+      "import.id": write.draft,
+      "import.result": done.kind
+    })
+  )
+)
+```
+
+- One line an outcome, at Info. A failed attempt on the way (a model that timed out before a fallback answered) is a
+  Warn line of its own, and the end is still one line.
+- Never a file's name, an email, a search or a value of the file: the keys are `SpanAttributes`, so a new one is added
+  to the registry first.
+- Text from outside (a provider's error) is logged in development only, behind a setting the app turns off for a
+  production build (`providerText` in `packages/drivers/openrouter/src/OpenRouter.config.ts`).
+- The line is an event on its span, so a test reads it from a recording tracer's `span.events`
+  (`apps/inventory/test/server/RichSpans.slow.test.ts`).

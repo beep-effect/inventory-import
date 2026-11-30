@@ -19,12 +19,11 @@ import * as Domain from "@alchemy.run/domain"
 import type { Servable } from "@alchemy.run/domain/Api"
 import type * as Rejection from "@alchemy.run/domain/Rejection"
 
+import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
-
-import { CatalogApi } from "../src/Catalog.api.ts"
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 
 /** A declaration as this check reads it: its name and its description, if it has one. */
 type Said = { readonly name: string; readonly description: O.Option<string> }

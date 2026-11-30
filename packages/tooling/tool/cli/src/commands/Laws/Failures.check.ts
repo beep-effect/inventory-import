@@ -29,6 +29,8 @@ import { shapesLeftOut } from "./Shapes.check.ts"
 import {
   causeStrings,
   globalRuns,
+  handWrittenAttributes,
+  replacedLoggers,
   squashes,
   stringDies,
   swallows,
@@ -157,3 +159,41 @@ export const runs = (only: ReadonlyArray<string>) => listedLawOf({ spec: runsSpe
 
 /** The lines `laws runs` prints. */
 export const runsSentence = listedSentence(runsSpec)
+
+/** What the kept-tracer-logger law is. */
+export const loggersSpec: ListedSpec = {
+  check: "loggers:check",
+  rule: "a Logger.layer on the server keeps the tracer's logger, so a log line stays an event on its span",
+  instead:
+    "a Logger.layer([...]) that replaces the loggers and drops Logger.tracerLogger: Logger.layer replaces the whole set unless told otherwise, and then a log line is no longer an event on the span it was logged in. Install the shared layer (Logging.layer from @beep/observability/Logging), or list Logger.tracerLogger among the loggers, or pass { mergeWithExisting: true }",
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: replacedLoggers,
+  exceptions: []
+}
+
+/** `laws loggers [file...]`: over the files named, or every file when none is. */
+export const loggers = (only: ReadonlyArray<string>) => listedLawOf({ spec: loggersSpec, only })
+
+/** The lines `laws loggers` prints. */
+export const loggersSentence = listedSentence(loggersSpec)
+
+/** What the span-keys law is. */
+export const spanKeysSpec: ListedSpec = {
+  check: "span-keys:check",
+  rule: "a span attribute is written through the span helpers, whose keys are the registry's",
+  instead:
+    "a span attribute written by hand: Effect.annotateCurrentSpan, Effect.annotateSpans and an `attributes` in a span's options take any key, so a misspelt key, one of our own invention or one that holds what a person typed reaches the trace unseen. Write it with @beep/observability/Span, whose keys are the registry's (@beep/observability/Keys): Span.before({ ... }) and Span.after((answer) => ({ ... })) in the trailing-transform position of Effect.fn, Span.outcome() for how the work ended, Span.note({ ... }) from inside a body, Span.under({ ... }) for every span beneath. A key the registry lacks is added there first, as an id, a count, a size or a word from a fixed set (docs/standards/config-and-logs.md, Traces)",
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: handWrittenAttributes,
+  exceptions: []
+}
+
+/** `laws span-keys [file...]`: over the files named, or every file when none is. */
+export const spanKeys = (only: ReadonlyArray<string>) => listedLawOf({ spec: spanKeysSpec, only })
+
+/** The lines `laws span-keys` prints. */
+export const spanKeysSentence = listedSentence(spanKeysSpec)

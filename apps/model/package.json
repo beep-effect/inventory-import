@@ -12,7 +12,8 @@
     "./Models": "./src/Models.host.ts",
     "./ModelRoutes": "./src/Model.route.ts",
     "./Session": "./src/Session.layer.ts",
-    "./UsageHost": "./src/Usage.host.ts"
+    "./UsageHost": "./src/Usage.host.ts",
+    "./CatalogHost": "./src/Catalog.host.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -26,10 +27,13 @@
     "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "@inventory/access-domain": "workspace:*",
     "@inventory/access-host": "workspace:*",
+    "@inventory/catalog-domain": "workspace:*",
+    "@inventory/catalog-host": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/usage-domain": "workspace:*",
     "alchemy": "2.0.0-beta.87-449ba5c",
@@ -39,6 +43,7 @@
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@inventory/catalog-contract": "workspace:*",
     "@types/node": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"

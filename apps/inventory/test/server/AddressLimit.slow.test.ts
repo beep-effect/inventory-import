@@ -9,6 +9,7 @@ import { TooManyRequests } from "@inventory/kernel/AccessError"
 
 import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
+import type { TestFetch } from "./support/app.ts"
 import { browser, signInApp, signInStart } from "./support/app.ts"
 
 // The coarse limit in front of Better Auth's own routes, on the app as the Worker builds it (a real D1 database in
@@ -29,8 +30,9 @@ const dana = { email: "dana@example-works.test", password: testAccountPassword }
 layer(signInApp({ ...signInStart, limit: RefusesOne }), { timeout: "60 seconds" })(
   "the coarse limit in front of sign-in",
   (it) => {
-    it.effect("refuses a sign-in and a sign-up from the address before Better Auth sees them", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "refuses a sign-in and a sign-up from the address before Better Auth sees them",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
         const refused = browser(refusedAddress)
         const signIn = yield* refused.send("/api/auth/sign-in/email", { method: "POST", body: O.some(dana), extra: {} })
         expect(signIn.status).toBe(429)
@@ -51,8 +53,9 @@ layer(signInApp({ ...signInStart, limit: RefusesOne }), { timeout: "60 seconds" 
       })
     )
 
-    it.effect("another address signs in", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "another address signs in",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
         const other = browser("10.0.0.67")
         const signIn = yield* other.send("/api/auth/sign-in/email", { method: "POST", body: O.some(dana), extra: {} })
         expect(signIn.status).toBe(200)

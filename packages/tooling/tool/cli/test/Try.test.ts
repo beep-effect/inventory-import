@@ -275,8 +275,9 @@ export const y = 1
 `
 
 describe("laws try", () => {
-  it.effect("passes Effect.try, Result.try, Option.liftThrowable and the word where it is no statement", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes Effect.try, Result.try, Option.liftThrowable and the word where it is no statement",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "packages/catalog/web/src/Read.ts": given }, inRepository)
       expect(printed(report)).toEqual([clean])
       expect(report.failed).toBe(false)
@@ -285,26 +286,26 @@ describe("laws try", () => {
 
   it.effect(
     "refuses every try statement: a catch, a finally, both, nested, in a method and an arrow, each at its line",
-    () =>
-      Effect.gen(function* () {
-        const file = "packages/catalog/domain/src/Forms.ts"
-        const report = yield* inTree({ [file]: forms }, inRepository)
-        expect(report.failed).toBe(true)
-        expect(printed(report)).toEqual([
-          refused,
-          `err: ${file}:2  ${caught}`,
-          `err: ${file}:9  ${finalised}`,
-          `err: ${file}:16  ${both}`,
-          `err: ${file}:25  ${caught}`,
-          `err: ${file}:26  ${caught}`,
-          `err: ${file}:33  ${caught}`,
-          `err: ${file}:36  ${caught}`
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/catalog/domain/src/Forms.ts"
+      const report = yield* inTree({ [file]: forms }, inRepository)
+      expect(report.failed).toBe(true)
+      expect(printed(report)).toEqual([
+        refused,
+        `err: ${file}:2  ${caught}`,
+        `err: ${file}:9  ${finalised}`,
+        `err: ${file}:16  ${both}`,
+        `err: ${file}:25  ${caught}`,
+        `err: ${file}:26  ${caught}`,
+        `err: ${file}:33  ${caught}`,
+        `err: ${file}:36  ${caught}`
+      ])
+    })
   )
 
-  it.effect("reads every code file: a .tsx, a .mts, a .cts, a script, a .mjs, a .cjs and a .jsx", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads every code file: a .tsx, a .mts, a .cts, a script, a .mjs, a .cjs and a .jsx",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "apps/inventory/scripts/start.mjs": script,
@@ -333,35 +334,34 @@ describe("laws try", () => {
 
   it.effect(
     "refuses a try statement in a doc comment's example: under a tag, fenced, and in one that is no module",
-    () =>
-      Effect.gen(function* () {
-        const file = "packages/foundation/modeling/identity/src/Id.ts"
-        const report = yield* inTree({ [file]: examples }, inRepository)
-        expect(printed(report)).toEqual([
-          refused,
-          `err: ${file}:5  ${inExample}`,
-          `err: ${file}:13  ${inExample}`,
-          `err: ${file}:22  ${inExample}`,
-          `err: ${file}:32  ${caught}`
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/foundation/modeling/identity/src/Id.ts"
+      const report = yield* inTree({ [file]: examples }, inRepository)
+      expect(printed(report)).toEqual([
+        refused,
+        `err: ${file}:5  ${inExample}`,
+        `err: ${file}:13  ${inExample}`,
+        `err: ${file}:22  ${inExample}`,
+        `err: ${file}:32  ${caught}`
+      ])
+    })
   )
 
   it.effect(
     "refuses a try statement in every fence and every part of an example; a regular expression holds no statement",
-    () =>
-      Effect.gen(function* () {
-        const file = "packages/a/src/Fences.ts"
-        const report = yield* inTree({ [file]: everyFence }, inRepository)
-        expect(printed(report)).toEqual([
-          refused,
-          ...A.map([5, 9, 13, 19, 26, 30], (line) => `err: ${file}:${line}  ${inExample}`)
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/a/src/Fences.ts"
+      const report = yield* inTree({ [file]: everyFence }, inRepository)
+      expect(printed(report)).toEqual([
+        refused,
+        ...A.map([5, 9, 13, 19, 26, 30], (line) => `err: ${file}:${line}  ${inExample}`)
+      ])
+    })
   )
 
-  it.effect("reads an example as its own code: a fragment's strings and comments, JSX, a fence's own mark", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads an example as its own code: a fragment's strings and comments, JSX, a fence's own mark",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/a/src/Own.ts"
       const report = yield* inTree({ [file]: ownCode }, inRepository)
       expect(printed(report)).toEqual([
@@ -375,8 +375,9 @@ describe("laws try", () => {
     })
   )
 
-  it.effect("does not read .agents/, the scratchpad or theme-init.js, and says so; a file beside them is read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "does not read .agents/, the scratchpad or theme-init.js, and says so; a file beside them is read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ".agents/skills/probe/scripts/probe.mjs": script,
@@ -405,8 +406,9 @@ describe("laws try", () => {
     })
   )
 
-  it.effect("refuses a comment that turns a rule against try off, and is not turned off by it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a comment that turns a rule against try off, and is not turned off by it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/client/src/Tab.ts"
       const silenced = `// ${off("eslint", "-next-line", { rules: "no-restricted-syntax" })}
 try { go() } catch {}
@@ -428,8 +430,9 @@ try { go() } catch {}
     })
   )
 
-  it.effect("excepts no file: a ledger, a linter's ignore list or a setting at the root changes nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "excepts no file: a ledger, a linter's ignore list or a setting at the root changes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/review/src/internal/keptStore.ts"
       const report = yield* inTree(
         {
@@ -446,32 +449,30 @@ try { go() } catch {}
 
   it.effect(
     "refuses a file it cannot read, in words: one that does not parse, one nested too deep, an example too",
-    () =>
-      Effect.gen(function* () {
-        const deep = `export const x = ${Str.repeat(1200)("(")}1${Str.repeat(1200)(")")}\n`
-        const deepExample = `/**\n * @example\n * const x = ${Str.repeat(1200)("[")}1${Str.repeat(1200)("]")}\n */\nexport const y = 1\n`
-        const report = yield* inTree(
-          {
-            "packages/a/src/Broken.ts": "export const x = {\n  try {\n",
-            "packages/a/src/Deep.ts": deep,
-            "packages/a/src/DeepExample.ts": deepExample
-          },
-          inRepository
-        )
-        const lines = printed(report)
-        expect(report.failed).toBe(true)
-        expect(lines[0]).toBe(refused)
-        expect(A.length(lines)).toBe(4)
-        expect(lines[1]).toMatch(/^err: packages\/a\/src\/Broken\.ts:\d+ {2}the file could not be parsed \(/)
-        expect(lines[2]).toMatch(/^err: packages\/a\/src\/Deep\.ts:1 {2}the code here is nested too deep to read/)
-        expect(lines[3]).toMatch(
-          /^err: packages\/a\/src\/DeepExample\.ts:3 {2}the code here is nested too deep to read/
-        )
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const deep = `export const x = ${Str.repeat(1200)("(")}1${Str.repeat(1200)(")")}\n`
+      const deepExample = `/**\n * @example\n * const x = ${Str.repeat(1200)("[")}1${Str.repeat(1200)("]")}\n */\nexport const y = 1\n`
+      const report = yield* inTree(
+        {
+          "packages/a/src/Broken.ts": "export const x = {\n  try {\n",
+          "packages/a/src/Deep.ts": deep,
+          "packages/a/src/DeepExample.ts": deepExample
+        },
+        inRepository
+      )
+      const lines = printed(report)
+      expect(report.failed).toBe(true)
+      expect(lines[0]).toBe(refused)
+      expect(A.length(lines)).toBe(4)
+      expect(lines[1]).toMatch(/^err: packages\/a\/src\/Broken\.ts:\d+ {2}the file could not be parsed \(/)
+      expect(lines[2]).toMatch(/^err: packages\/a\/src\/Deep\.ts:1 {2}the code here is nested too deep to read/)
+      expect(lines[3]).toMatch(/^err: packages\/a\/src\/DeepExample\.ts:3 {2}the code here is nested too deep to read/)
+    })
   )
 
-  it.effect("reads what git would commit: tracked files, a name outside ASCII, a new file; not what git ignores", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads what git would commit: tracked files, a name outside ASCII, a new file; not what git ignores",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ".gitignore": "built/\n",
@@ -493,36 +494,37 @@ try { go() } catch {}
 
   it.effect(
     "reads a file git holds three times in a merge once, and passes over a tracked file gone from the folder",
-    () =>
-      Effect.gen(function* () {
-        const both = "packages/a/src/Both.ts"
-        const gone = "packages/a/src/Gone.ts"
-        const report = yield* inTree(
-          { [both]: script, [gone]: script },
-          Effect.gen(function* () {
-            const repo = yield* Repo
-            yield* repo.run("git", ["init", "-q"])
-            yield* repo.run("git", ["add", "--", gone])
-            yield* repo.run("rm", [gone])
-            const blob = Str.trim((yield* repo.run("git", ["hash-object", "-w", "--", both])).stdout)
-            const stages = A.join(
-              A.map([1, 2, 3], (stage) => `100644 ${blob} ${stage}\t${both}\n`),
-              ""
-            )
-            yield* repo.run("git", ["update-index", "--index-info"], { stdin: stages })
-            const found = yield* tryStatements()
-            return render(trySentence)(found)
-          })
-        )
-        expect(printed(report)).toEqual([refused, `err: ${both}:2  ${caught}`])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const both = "packages/a/src/Both.ts"
+      const gone = "packages/a/src/Gone.ts"
+      const report = yield* inTree(
+        { [both]: script, [gone]: script },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.run("git", ["init", "-q"])
+          yield* repo.run("git", ["add", "--", gone])
+          yield* repo.run("rm", [gone])
+          const blob = Str.trim((yield* repo.run("git", ["hash-object", "-w", "--", both])).stdout)
+          const stages = A.join(
+            A.map([1, 2, 3], (stage) => `100644 ${blob} ${stage}\t${both}\n`),
+            ""
+          )
+          yield* repo.run("git", ["update-index", "--index-info"], { stdin: stages })
+          const found = yield* tryStatements()
+          return render(trySentence)(found)
+        })
+      )
+      expect(printed(report)).toEqual([refused, `err: ${both}:2  ${caught}`])
+    })
   )
 
-  it.effect("fails when git cannot list the files: nothing checked is not nothing found", () =>
-    Effect.gen(function* () {
-      const found = yield* tryStatements()
-      return render(trySentence)(found)
-    }).pipe(
+  it.effect(
+    "fails when git cannot list the files: nothing checked is not nothing found",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<Report, RepoError, Repo> {
+        const found = yield* tryStatements()
+        return render(trySentence)(found)
+      },
       (rule) => inTree({ "packages/catalog/web/src/Step.ts": script }, rule),
       Effect.map((report) => {
         expect(report.failed).toBe(true)

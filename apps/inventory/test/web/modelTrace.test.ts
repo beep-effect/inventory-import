@@ -19,15 +19,18 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import type { Scope } from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
 import * as RpcClient from "effect/rpc/RpcClient"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import { vi } from "vitest"
 
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { openPage, pageStart } from "./support/page.ts"
 
@@ -104,23 +107,31 @@ const receiving: {
     ).pipe(Layer.provide(protocol))
 )
 
-it.live("a model's call and live read carry the page's trace only once its exporters are plugged in", () =>
-  Effect.gen(function* () {
+type AllowanceReadError = Effect.Error<
+  ReturnType<Effect.Success<typeof UsageMemberApi.Client>["AllowanceToday"]["get"]>
+>
+
+it.live(
+  "a model's call and live read carry the page's trace only once its exporters are plugged in",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, ConsistencyTimeout | AllowanceReadError, Scope> {
     openPage({ ...pageStart() })
     vi.resetModules()
-    const [models, telemetry, modelApp, lookups, members, ids, memberApi, Domain] = yield* Effect.all(
-      [
-        Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
-        Effect.promise(() => import("../../src/web/lib/Telemetry.layer.ts")),
-        Effect.promise(() => import("@inventory/model-app/Models")),
-        Effect.promise(() => import("@inventory/kernel/SessionLookup")),
-        Effect.promise(() => import("@inventory/kernel/Member")),
-        Effect.promise(() => import("@inventory/kernel/Ids")),
-        Effect.promise(() => import("@inventory/usage-domain/UsageMember.api")),
-        Effect.promise(() => import("@alchemy.run/domain"))
-      ],
-      { concurrency: "unbounded" }
-    )
+    const [models, telemetry, modelApp, lookups, members, ids, memberApi, Domain, draftTwin, itemTwin] =
+      yield* Effect.all(
+        [
+          Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
+          Effect.promise(() => import("../../src/web/lib/Telemetry.layer.ts")),
+          Effect.promise(() => import("@inventory/model-app/Models")),
+          Effect.promise(() => import("@inventory/kernel/SessionLookup")),
+          Effect.promise(() => import("@inventory/kernel/Member")),
+          Effect.promise(() => import("@inventory/kernel/Ids")),
+          Effect.promise(() => import("@inventory/usage-domain/UsageMember.api")),
+          Effect.promise(() => import("@alchemy.run/domain")),
+          Effect.promise(() => import("@inventory/catalog-domain/Draft/DraftStore.memory")),
+          Effect.promise(() => import("@inventory/catalog-domain/Item/ItemRowStore.memory"))
+        ],
+        { concurrency: "unbounded" }
+      )
     const dana = members.Member.make({
       id: ids.MemberId.make("mem_dana"),
       name: "Dana Whitfield",
@@ -140,10 +151,17 @@ it.live("a model's call and live read carry the page's trace only once its expor
     })
     const page = recorder()
     const received: Array<Received> = []
-    const hosted = yield* Layer.build(
-      modelApp.modelsOn({ platform: Domain.InMemory, sessions: Layer.succeed(lookups.SessionLookup, lookup) })
+    const built = yield* Layer.build(
+      modelApp.modelsOn({
+        platform: Domain.InMemory,
+        sessions: Layer.succeed(lookups.SessionLookup, lookup),
+        catalogStores: Layer.merge(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory)
+      })
     )
-    const served = Domain.protocolInProcess(memberApi.UsageMemberApi).pipe(Layer.provide(Layer.succeedContext(hosted)))
+    const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
+    const served = Domain.protocolInProcess(memberApi.UsageMemberApi).pipe(
+      Layer.provide(Layer.succeedContext(hosted.usage))
+    )
     const client = yield* Layer.build(models.usageClientOver(receiving(served, received)))
     const pageTelemetry = yield* Layer.build(telemetry.browserTelemetry)
     /** A press on the page, in the page's telemetry: a read of the day's count, then its live read's first state. */

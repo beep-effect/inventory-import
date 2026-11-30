@@ -19,7 +19,9 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 import * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1Shape, Pending } from "@beep/d1/D1"
@@ -27,16 +29,28 @@ import { D1 } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type {
+  AcceptsTakenBack,
+  AlreadyImported,
+  DraftBusy,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
+import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
@@ -218,45 +232,76 @@ const confirmOf = (revision: number) =>
 layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
   it.effect(
     "a confirm that fails part-way leaves 'Import failed, nothing was written' with the file, who and the reference, and nothing else",
-    () =>
-      Effect.gen(function* () {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
-        const marcus = as("mem_marcus")
-        const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
-        const params = { id: staged.id }
-        const itemsBefore = yield* client.items.list().pipe(marcus)
-        yield* arm({ at: "commit", how: "midway" })
-        const exit = yield* client.imports
-          .commit({ params, payload: confirmOf(staged.revision) })
-          .pipe(marcus, Effect.exit)
-        // The person still gets the failure: the batch's own defect, as before this line existed, nothing in its place.
-        expect(stageOf(exit)).toEqual(O.some("execute"))
-        expect(MutableRef.get(nextBatch)).toEqual(O.none())
-        const trail = yield* client.activity.recent().pipe(marcus)
-        const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
-        expect(A.map(failed, (line) => [line.detail, line.actorName, line.actorId])).toEqual([
-          ["items_clean.csv", "Marcus Oyelaran", "mem_marcus"]
-        ])
-        expect(A.map(failed, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
-        // The batch ran up to the failing statement and was rolled back: no item, no line for an import, the import
-        // open at the revision it had.
-        const itemsAfter = yield* client.items.list().pipe(marcus)
-        const still = yield* client.imports.get({ params }).pipe(marcus)
-        expect([
-          itemsAfter.length,
-          itemsBefore.length,
-          A.filter(trail, (line) => line.action === "Imported items").length,
-          still.status,
-          still.revision
-        ]).toEqual([0, 0, 0, "open", staged.revision])
-        // Confirmed again with nothing broken, it imports: the failed one held nothing back.
-        const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
-        expect(confirmed.status).toBe("imported")
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"activity" | "imports" | "items">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const marcus = as("mem_marcus")
+      const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
+      const params = { id: staged.id }
+      const itemsBefore = yield* client.items.list().pipe(marcus)
+      yield* arm({ at: "commit", how: "midway" })
+      const exit = yield* client.imports
+        .commit({ params, payload: confirmOf(staged.revision) })
+        .pipe(marcus, Effect.exit)
+      // The person still gets the failure: the batch's own defect, as before this line existed, nothing in its place.
+      expect(stageOf(exit)).toEqual(O.some("execute"))
+      expect(MutableRef.get(nextBatch)).toEqual(O.none())
+      const trail = yield* client.activity.recent().pipe(marcus)
+      const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
+      expect(A.map(failed, (line) => [line.detail, line.actorName, line.actorId])).toEqual([
+        ["items_clean.csv", "Marcus Oyelaran", "mem_marcus"]
+      ])
+      expect(A.map(failed, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
+      // The batch ran up to the failing statement and was rolled back: no item, no line for an import, the import
+      // open at the revision it had.
+      const itemsAfter = yield* client.items.list().pipe(marcus)
+      const still = yield* client.imports.get({ params }).pipe(marcus)
+      expect([
+        itemsAfter.length,
+        itemsBefore.length,
+        A.filter(trail, (line) => line.action === "Imported items").length,
+        still.status,
+        still.revision
+      ]).toEqual([0, 0, 0, "open", staged.revision])
+      // Confirmed again with nothing broken, it imports: the failed one held nothing back.
+      const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
+      expect(confirmed.status).toBe("imported")
+    })
   )
 
-  it.effect("a confirm whose batch landed and then lost its answer leaves no failure line: its own is there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a confirm whose batch landed and then lost its answer leaves no failure line: its own is there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"activity" | "imports" | "items">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "landed.csv")) }).pipe(marcus)
@@ -283,8 +328,27 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
     })
   )
 
-  it.effect("a take-back that fails part-way leaves 'Take-back failed, nothing was changed' and every item stays", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a take-back that fails part-way leaves 'Take-back failed, nothing was changed' and every item stays",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"activity" | "imports" | "items">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "taken.csv")) }).pipe(marcus)
@@ -310,40 +374,56 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
 
   it.effect(
     "a refusal leaves no failure line: a confirm on a draft that moved on, a viewer's confirm and take-back",
-    () =>
-      Effect.gen(function* () {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-        const marcus = as("mem_marcus")
-        const staged = yield* upload({ client, table: yield* stage(new File([clean], "refused.csv")) }).pipe(marcus)
-        const params = { id: staged.id }
-        // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
-        const set = { "row-2": decisionFromFlags({ out: true }) }
-        yield* client.imports
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              { over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as("mem_dana"))
-        const before = yield* client.activity.recent().pipe(marcus)
-        const moved = yield* Effect.flip(
-          client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
-        )
-        expect(S.is(DraftMoved)(moved)).toBe(true)
-        const viewer = as("mem_priya")
-        const forbidden = yield* Effect.flip(
-          client.imports.commit({ params, payload: confirmOf(staged.revision + 1) }).pipe(viewer)
-        )
-        const backForbidden = yield* Effect.flip(
-          client.imports
-            .takeBack({ params, payload: { confirms: [ConfirmId.make("00000000-0000-4000-8000-000000000001")] } })
-            .pipe(viewer)
-        )
-        expect([S.is(Forbidden)(forbidden), S.is(Forbidden)(backForbidden)]).toEqual([true, true])
-        const trail = yield* client.activity.recent().pipe(marcus)
-        expect(trail.length).toBe(before.length)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | ImportView
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"activity" | "imports">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+      const marcus = as("mem_marcus")
+      const staged = yield* upload({ client, table: yield* stage(new File([clean], "refused.csv")) }).pipe(marcus)
+      const params = { id: staged.id }
+      // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
+      const set = { "row-2": decisionFromFlags({ out: true }) }
+      yield* client.imports
+        .decide({
+          params,
+          payload: SaveRequest.make(
+            { over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(as("mem_dana"))
+      const before = yield* client.activity.recent().pipe(marcus)
+      const moved = yield* Effect.flip(
+        client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
+      )
+      expect(S.is(DraftMoved)(moved)).toBe(true)
+      const viewer = as("mem_priya")
+      const forbidden = yield* Effect.flip(
+        client.imports.commit({ params, payload: confirmOf(staged.revision + 1) }).pipe(viewer)
+      )
+      const backForbidden = yield* Effect.flip(
+        client.imports
+          .takeBack({ params, payload: { confirms: [ConfirmId.make("00000000-0000-4000-8000-000000000001")] } })
+          .pipe(viewer)
+      )
+      expect([S.is(Forbidden)(forbidden), S.is(Forbidden)(backForbidden)]).toEqual([true, true])
+      const trail = yield* client.activity.recent().pipe(marcus)
+      expect(trail.length).toBe(before.length)
+    })
   )
 })

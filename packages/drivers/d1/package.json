@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "@effect/sql-d1": "catalog:",

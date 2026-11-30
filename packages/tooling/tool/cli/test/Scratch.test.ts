@@ -11,7 +11,7 @@ import * as TestClock from "effect/testing/TestClock"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import type { Install, Listing } from "../src/commands/Scratch/Scratch.task.ts"
+import type { Install, Listing, ScratchFinding } from "../src/commands/Scratch/Scratch.task.ts"
 import {
   commentsOf,
   diagnosticLines,
@@ -45,8 +45,12 @@ type InstallOptions = { readonly code?: number; readonly output?: string }
 const marked: {
   (options: InstallOptions): (file: string) => Install
   (file: string, options: InstallOptions): Install
-} = dual(2, (file: string, { code = 0, output = "" }: InstallOptions): Install =>
-  Effect.gen(function* () {
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    file: string,
+    { code = 0, output = "" }: InstallOptions
+  ): Effect.fn.Return<{ readonly code: number; readonly output: string }, RepoError, Repo> {
     const repo = yield* Repo
     yield* repo.write(repo.join(repo.root, file), "ran\n")
     return { code, output }
@@ -66,11 +70,12 @@ const included: Listing = Effect.gen(function* () {
   )
 })
 // A list the test states itself, each path from the repository's root.
-const only = (...paths: ReadonlyArray<string>): Listing =>
-  Effect.gen(function* () {
-    const repo = yield* Repo
-    return A.map(paths, (path) => repo.join(repo.root, path))
-  })
+const only = Effect.fnUntraced(function* (
+  ...paths: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, never, Repo> {
+  const repo = yield* Repo
+  return A.map(paths, (path) => repo.join(repo.root, path))
+})
 // The same with the scratchpad's own two configuration files, which the compiler always lists.
 const lists = (...paths: ReadonlyArray<string>): Listing =>
   only("scratchpad/vite.config.ts", "scratchpad/vitest.config.ts", ...paths)
@@ -148,8 +153,9 @@ const there = Effect.fnUntraced(function* (file: string): Effect.fn.Return<boole
 })
 
 describe("scratch", () => {
-  it.effect("new writes an experiment from a template, with a note that says when it started", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "new writes an experiment from a template, with a note that says when it started",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | ReadonlyArray<ScratchFinding>> {
       yield* at("2026-11-22T12:00:00Z")
       const result = yield* inTree(
         repository({}, {}),
@@ -182,8 +188,9 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("new refuses a name that is not one, and the two model templates until their package is pinned", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "new refuses a name that is not one, and the two model templates until their package is pinned",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | ReadonlyArray<ScratchFinding>> {
       const result = yield* inTree(
         repository({}, {}),
         Effect.gen(function* () {
@@ -207,8 +214,9 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("new makes the verify template once the root's install has the prover, with no library of its own", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "new makes the verify template once the root's install has the prover, with no library of its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       yield* at("2026-11-22T12:00:00Z")
       const result = yield* inTree(
         repository({ "node_modules/@alchemy.run/domain/package.json": "{}" }, {}),
@@ -238,8 +246,9 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("new writes the scratchpad's configuration where it is missing; check names one that differs", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "new writes the scratchpad's configuration where it is missing; check names one that differs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* inTree(
         {
           ...repository({}, {}),
@@ -278,8 +287,9 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("list says what is open and how old, names what is past 30 days or 200 files, and reads the log back", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "list says what is open and how old, names what is past 30 days or 200 files, and reads the log back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       yield* at("2026-11-22T12:00:00Z")
       const many = R.fromEntries(
         A.map(A.range(1, 201), (n) => [`scratchpad/experiments/big/file-${n}.ts`, ""] as const)
@@ -323,8 +333,9 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("an empty scratchpad lists nothing, and its check type-checks its own configuration", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an empty scratchpad lists nothing, and its check type-checks its own configuration",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* inTree(
         repository({}, {}),
         Effect.gen(function* () {
@@ -343,8 +354,9 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("check refuses an install inside an experiment, a missing note and a dependency nobody accounts for", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "check refuses an install inside an experiment, a missing note and a dependency nobody accounts for",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         repository(
           {
@@ -407,8 +419,9 @@ describe("scratch", () => {
     expect(diagnosticLines(`${line}\n// ${diagnosticDirective}-next-line floatingEffect:off\n`)).toEqual([1, 2])
   })
 
-  it.effect("check refuses a diagnostic turned off anywhere, a decide file's first line included", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "check refuses a diagnostic turned off anywhere, a decide file's first line included",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const line = `// ${diagnosticDirective} newSchemaClass:off`
       const result = yield* inTree(
         repository(
@@ -435,8 +448,9 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("check reads the files the compiler lists, wherever they are, and no other", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "check reads the files the compiler lists, wherever they are, and no other",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const off = `// ${diagnosticDirective} floatingEffect:off\n`
       const result = yield* inTree(
         {
@@ -528,8 +542,9 @@ describe("scratch", () => {
     ).toEqual(["/repo/scratchpad/vite.config.ts", "/repo/a/B.tsx"])
   })
 
-  it.effect("check says so when the compiler's list is not whole, and passes nothing on an empty one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "check says so when the compiler's list is not whole, and passes nothing on an empty one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const tree = repository(
         {
           "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "probe", libraries: "" }),
@@ -671,8 +686,9 @@ describe("scratch", () => {
     expect(leakingLines(`// ${diagnosticDirective} floatingEffect:off\n`)).toEqual([])
   })
 
-  it.effect("check refuses a comment that silences a leaking requirement, and lets a quoted directive stand", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "check refuses a comment that silences a leaking requirement, and lets a quoted directive stand",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* inTree(
         repository(
           {
@@ -699,8 +715,9 @@ describe("scratch", () => {
     expect(uncheckedLines("Try.ts")("// @ts-check\nexport const count = 1\n")).toEqual([])
   })
 
-  it.effect("check refuses a file that turns the type-checker off whole, a decide file too", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "check refuses a file that turns the type-checker off whole, a decide file too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* inTree(
         repository(
           {
@@ -728,8 +745,9 @@ describe("scratch", () => {
     expect(ignoredLines("Try.ts")(`// ${expectError}\ncount()\n`)).toEqual([])
   })
 
-  it.effect("check refuses a line that hides a type error, and lets one that expects it stand", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "check refuses a line that hides a type error, and lets one that expects it stand",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* inTree(
         repository(
           {
@@ -754,25 +772,25 @@ describe("scratch", () => {
 
   it.effect(
     "check holds the scratchpad's scripts to the CLI's: the type-check and its list of files run through them",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* inTree(
-          {
-            ...repository({ "scratchpad/experiments/idea/NOTE.md": note("2026-11-22", {}) }, {}),
-            "scratchpad/package.json": manifest([], { types: "tsrs -p tsconfig.json --noCheck" })
-          },
-          scratchCheck(types, included).pipe(said)
-        )
-        expect(result).toEqual([
-          "err: scratch:check FAIL  1 problem",
-          "err:   scratchpad/package.json: its `types` script is `tsrs -p tsconfig.json --noCheck`, not `tsrs -p tsconfig.json` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): the scratchpad's checks run through its scripts, so change both together",
-          "out: scratch:check OK  the scratchpad's configuration and 1 experiment pass the type-checker and the Effect diagnostics"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* inTree(
+        {
+          ...repository({ "scratchpad/experiments/idea/NOTE.md": note("2026-11-22", {}) }, {}),
+          "scratchpad/package.json": manifest([], { types: "tsrs -p tsconfig.json --noCheck" })
+        },
+        scratchCheck(types, included).pipe(said)
+      )
+      expect(result).toEqual([
+        "err: scratch:check FAIL  1 problem",
+        "err:   scratchpad/package.json: its `types` script is `tsrs -p tsconfig.json --noCheck`, not `tsrs -p tsconfig.json` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): the scratchpad's checks run through its scripts, so change both together",
+        "out: scratch:check OK  the scratchpad's configuration and 1 experiment pass the type-checker and the Effect diagnostics"
+      ])
+    })
   )
 
-  it.effect("check asks for the scratchpad's own lockfile once it lists a library", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "check asks for the scratchpad's own lockfile once it lists a library",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* inTree(
         {
           ...repository(
@@ -795,8 +813,9 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("graduate deletes the folder, removes the libraries only it named, and logs what was learned", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "graduate deletes the folder, removes the libraries only it named, and logs what was learned",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       yield* at("2026-11-25T08:00:00Z")
       const result = yield* inTree(
         repository(
@@ -857,8 +876,9 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("an experiment does not end without what was learned, or by graduating to nowhere", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an experiment does not end without what was learned, or by graduating to nowhere",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | ReadonlyArray<ScratchFinding>> {
       const result = yield* inTree(
         repository(
           { "scratchpad/experiments/idea/NOTE.md": note("2026-11-20", {}), "packages/kernel/src/a.ts": "" },
@@ -891,41 +911,40 @@ describe("scratch", () => {
 
   it.effect(
     "test runs one experiment's folder, never another whose name starts the same, and refuses one that is not there",
-    () =>
-      Effect.gen(function* () {
-        const asked: Array<string> = []
-        const run = (folder: string) =>
-          Effect.sync(() => {
-            asked.push(folder)
-            return {
-              code: 0,
-              output:
-                folder === "experiments/empty" ? "No test files found, exiting with code 0" : "Test Files  1 passed (1)"
-            }
-          })
-        const result = yield* inTree(
-          repository(
-            {
-              "scratchpad/experiments/xlsx-dates/NOTE.md": note("2026-11-22", {}),
-              "scratchpad/experiments/xlsx-dates-2/NOTE.md": note("2026-11-22", {}),
-              "scratchpad/experiments/empty/NOTE.md": note("2026-11-22", {})
-            },
-            {}
-          ),
-          Effect.gen(function* () {
-            const one = yield* said(scratchTest(O.some("xlsx-dates"), run))
-            const every = yield* said(scratchTest(O.none(), run))
-            const empty = yield* Effect.map(scratchTest(O.some("empty"), run), render(scratchSentence))
-            const missing = yield* Effect.flip(scratchTest(O.some("xlsx"), run))
-            return { one, every, empty, missing: missing.message }
-          })
-        )
-        expect(asked).toEqual(["experiments/xlsx-dates", "experiments", "experiments/empty"])
-        expect(result.one).toEqual(["out: scratch:test OK  xlsx-dates\nTest Files  1 passed (1)"])
-        expect(result.every).toEqual(["out: scratch:test OK  every experiment\nTest Files  1 passed (1)"])
-        expect(result.empty.failed).toBe(true)
-        expect(result.missing).toBe("scratchpad/experiments/xlsx is not there. Open: empty, xlsx-dates, xlsx-dates-2")
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | ReadonlyArray<ScratchFinding>> {
+      const asked: Array<string> = []
+      const run = (folder: string) =>
+        Effect.sync(() => {
+          asked.push(folder)
+          return {
+            code: 0,
+            output:
+              folder === "experiments/empty" ? "No test files found, exiting with code 0" : "Test Files  1 passed (1)"
+          }
+        })
+      const result = yield* inTree(
+        repository(
+          {
+            "scratchpad/experiments/xlsx-dates/NOTE.md": note("2026-11-22", {}),
+            "scratchpad/experiments/xlsx-dates-2/NOTE.md": note("2026-11-22", {}),
+            "scratchpad/experiments/empty/NOTE.md": note("2026-11-22", {})
+          },
+          {}
+        ),
+        Effect.gen(function* () {
+          const one = yield* said(scratchTest(O.some("xlsx-dates"), run))
+          const every = yield* said(scratchTest(O.none(), run))
+          const empty = yield* Effect.map(scratchTest(O.some("empty"), run), render(scratchSentence))
+          const missing = yield* Effect.flip(scratchTest(O.some("xlsx"), run))
+          return { one, every, empty, missing: missing.message }
+        })
+      )
+      expect(asked).toEqual(["experiments/xlsx-dates", "experiments", "experiments/empty"])
+      expect(result.one).toEqual(["out: scratch:test OK  xlsx-dates\nTest Files  1 passed (1)"])
+      expect(result.every).toEqual(["out: scratch:test OK  every experiment\nTest Files  1 passed (1)"])
+      expect(result.empty.failed).toBe(true)
+      expect(result.missing).toBe("scratchpad/experiments/xlsx is not there. Open: empty, xlsx-dates, xlsx-dates-2")
+    })
   )
 
   it("reads a note saved on Windows or with a byte-order mark as the same note", () => {

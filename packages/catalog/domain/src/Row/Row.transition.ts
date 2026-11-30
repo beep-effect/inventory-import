@@ -31,3 +31,12 @@ export const ARowNeverChangesImportOrOrganization: Rule = ({ before, after }) =>
   RowState.guards.Untouched(before)
   || RowState.guards.Untouched(after)
   || (before.organizationId === after.organizationId && before.importId === after.importId)
+
+/**
+ * Each change to a decided row leaves it with the true length of its sealed history.
+ * Using the relation as a starting assumption would turn the numeric bound back into a string-length question.
+ * @category rules
+ * @since 0.0.0
+ */
+export const ARowKeepsTheSizeOfBelow: Rule = ({ after }) =>
+  !RowState.guards.Decided(after) || after.belowSize === after.below.length

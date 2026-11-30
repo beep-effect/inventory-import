@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import type { NoSuchElementError } from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -23,28 +24,46 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
 
-import type { ClientOf, Servable } from "@alchemy.run/domain/Api"
+import type { ConsistencyTimeout } from "@alchemy.run/domain"
+import type { ClientOf, QueryError, Servable } from "@alchemy.run/domain/Api"
 import * as Read from "@alchemy.run/domain/Read"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
+import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import type { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import type { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import type { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import type { DecidedBeforeTheConfirm } from "@inventory/catalog-domain/Review/Review.rejection"
+import type { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
+import type { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
+import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-import type { Session } from "../src/Actor/Session.middleware.ts"
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
-import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
+import type { MySteps } from "../src/Draft/MySteps.query.ts"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { noSession, sessionAs } from "./session.ts"
@@ -163,9 +182,24 @@ const openAtOne = ImportState.Open.make({
   matching: 1
 })
 
+type StatusReadError = Effect.Error<ReturnType<Clients["member"]["ImportStatus"]["get"]>>
+
 describe("ImportActs, read in process through Session", () => {
-  it.effect("another organization's member and a removed member are refused on all four reads", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "another organization's member and a removed member are refused on all four reads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | RpcClientError,
+      Scope.Scope
+    > {
       const { clientsAs, draftsApplied, remove } = yield* hosted
       const { member: editor, server } = yield* clientsAs(sessionAs(ana))
       const { member: other } = yield* clientsAs(sessionAs(elena))
@@ -207,11 +241,25 @@ describe("ImportActs, read in process through Session", () => {
       yield* editor.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }).pipe(Effect.flatMap(draftsApplied))
       yield* assertRefused({ acts: other.ImportActs, key: importId })
       yield* assertRefused({ acts: viewer.ImportActs, key: importId })
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("a member resumes after a cursor, catches up, then receives a live act until removed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a member resumes after a cursor, catches up, then receives a live act until removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | RpcClientError
+      | NoSuchElementError,
+      Scope.Scope
+    > {
       const { clientsAs, asAna, draftsApplied, receipts, remove } = yield* stagedAndMatched
       const { member } = yield* clientsAs(sessionAs(priya))
       const { ImportActs: acts } = member
@@ -274,7 +322,7 @@ describe("ImportActs, read in process through Session", () => {
       expect(endedWatch).toEqual(refused)
       expect(leakedFrames).toBe(0)
       expect(leakedSnapshots).toBe(0)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 })
 
@@ -286,8 +334,13 @@ describe("ImportStatus, read in process through Session", () => {
     expect(views(CatalogServerApi.serves)).toEqual([])
   })
 
-  it.effect("a member reads the status and place the import's events imply, a viewer included", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a member reads the status and place the import's events imply, a viewer included",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError,
+      Scope.Scope
+    > {
       const { clientsAs, asAna, receipts } = yield* stagedAndMatched
       const byEditor = yield* asAna.member.ImportStatus.get(importId, { atLeast: receipts })
       expect(byEditor).toEqual(openAtOne)
@@ -297,11 +350,25 @@ describe("ImportStatus, read in process through Session", () => {
       // The cursor a screen follows on from, read with the state: the import's two events.
       const snapshot = yield* asPriya.member.ImportStatus.snapshot(importId, { atLeast: receipts })
       expect(snapshot).toMatchObject({ state: openAtOne, cursor: 2 })
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("a watch receives the import as it is, then a colleague's confirm without asking again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a watch receives the import as it is, then a colleague's confirm without asking again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | ReviewMovedOn
+      | PlanBehind
+      | NotWhatWasShown
+      | CountsDoNotAddUp
+      | StatusReadError,
+      Scope.Scope
+    > {
       const { clientsAs, asAna, receipts } = yield* stagedAndMatched
       const asPriya = yield* clientsAs(sessionAs(priya))
       yield* asPriya.member.ImportStatus.get(importId, { atLeast: receipts })
@@ -335,66 +402,85 @@ describe("ImportStatus, read in process through Session", () => {
         created: 2,
         notImported: 1
       })
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
   it.effect(
     "a member reads through the view's readers whether a confirm stands and whether a group is in force, as the events imply",
-    () =>
-      Effect.gen(function* () {
-        const { asAna, receipts } = yield* stagedAndMatched
-        const { confirmStands, hasGroupInForce } = ImportStatus.computed
-        // What the two readers say of the import as a member reads it now; a key with no state would say nothing.
-        const read = Effect.map(asAna.member.ImportStatus.get(importId), (state) =>
-          O.map(O.fromNullOr(state), (held) => ({
-            confirmStands: confirmStands(held),
-            hasGroupInForce: hasGroupInForce(held)
-          }))
-        )
-        yield* asAna.member.ImportStatus.get(importId, { atLeast: receipts })
-        const open = yield* read
-        expect(open).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))
-        yield* asAna.member.DecideGroup(
-          {
-            importId,
-            step: "g1",
-            opening: 0,
-            seen: 1,
-            madeOn: 1,
-            patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
-            rows: '[["row-2","row-3"]]',
-            count: 2,
-            label: "2 fixes accepted"
-          },
-          { consistency: "strong" }
-        )
-        const grouped = yield* read
-        expect(grouped).toEqual(O.some({ confirmStands: false, hasGroupInForce: true }))
-        yield* asAna.member.UndoGroup({ importId, step: "g1", undo: 2, opening: 0, seen: 2 }, { consistency: "strong" })
-        const undone = yield* read
-        expect(undone).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))
-        yield* asAna.server.ConfirmImport(
-          {
-            importId,
-            seen: 3,
-            planAt: 3,
-            shown: "plan",
-            plan: "plan",
-            planId: "confirm-1",
-            created: 2,
-            updated: 0,
-            already: 0,
-            notImported: 1
-          },
-          { consistency: "strong" }
-        )
-        const confirmed = yield* read
-        expect(confirmed).toEqual(O.some({ confirmStands: true, hasGroupInForce: false }))
-        yield* asAna.server.MarkItemsWritten({ importId, plan: "confirm-1" }, { consistency: "strong" })
-        yield* asAna.server.TakeBackImport({ importId, seen: 4, kept: 0, keptReplaced: 0 }, { consistency: "strong" })
-        const takenBack = yield* read
-        expect(takenBack).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))
-      }).pipe(Effect.scoped)
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | ReviewMovedOn
+      | PlanBehind
+      | NotWhatWasShown
+      | CountsDoNotAddUp
+      | NotImported
+      | MoreKeptThanInForce
+      | ItemsStillBeingWritten
+      | NotYourStep
+      | GroupedAfter
+      | DecidedBeforeTheConfirm
+      | StepTaken
+      | StatusReadError,
+      Scope.Scope
+    > {
+      const { asAna, receipts } = yield* stagedAndMatched
+      const { confirmStands, hasGroupInForce } = ImportStatus.computed
+      // What the two readers say of the import as a member reads it now; a key with no state would say nothing.
+      const read = Effect.map(asAna.member.ImportStatus.get(importId), (state) =>
+        O.map(O.fromNullOr(state), (held) => ({
+          confirmStands: confirmStands(held),
+          hasGroupInForce: hasGroupInForce(held)
+        }))
+      )
+      yield* asAna.member.ImportStatus.get(importId, { atLeast: receipts })
+      const open = yield* read
+      expect(open).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))
+      yield* asAna.member.DecideGroup(
+        {
+          importId,
+          step: "g1",
+          opening: 0,
+          seen: 1,
+          madeOn: 1,
+          patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
+          rows: '[["row-2","row-3"]]',
+          count: 2,
+          label: "2 fixes accepted"
+        },
+        { consistency: "strong" }
+      )
+      const grouped = yield* read
+      expect(grouped).toEqual(O.some({ confirmStands: false, hasGroupInForce: true }))
+      yield* asAna.member.UndoGroup({ importId, step: "g1", undo: 2, opening: 0, seen: 2 }, { consistency: "strong" })
+      const undone = yield* read
+      expect(undone).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))
+      yield* asAna.server.ConfirmImport(
+        {
+          importId,
+          seen: 3,
+          planAt: 3,
+          shown: "plan",
+          plan: "plan",
+          planId: "confirm-1",
+          created: 2,
+          updated: 0,
+          already: 0,
+          notImported: 1
+        },
+        { consistency: "strong" }
+      )
+      const confirmed = yield* read
+      expect(confirmed).toEqual(O.some({ confirmStands: true, hasGroupInForce: false }))
+      yield* asAna.server.MarkItemsWritten({ importId, plan: "confirm-1" }, { consistency: "strong" })
+      yield* asAna.server.TakeBackImport({ importId, seen: 4, kept: 0, keptReplaced: 0 }, { consistency: "strong" })
+      const takenBack = yield* read
+      expect(takenBack).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))
+    }, Effect.scoped)
   )
 
   it("an import no file was staged for, and a removed one, have no confirm standing and no group in force", () => {
@@ -404,8 +490,21 @@ describe("ImportStatus, read in process through Session", () => {
     expect(A.map(none, hasGroupInForce)).toEqual([false, false])
   })
 
-  it.effect("with no session nothing is read: NotSignedIn", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "with no session nothing is read: NotSignedIn",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | RpcClientError,
+      Scope.Scope
+    > {
       const { clientsAs } = yield* stagedAndMatched
       const { member } = yield* clientsAs(noSession)
       const answers = yield* Effect.all(
@@ -417,48 +516,64 @@ describe("ImportStatus, read in process through Session", () => {
         { concurrency: 1 }
       )
       expect(answers).toEqual(A.makeBy(3, () => ({ refused: "NotSignedIn" })))
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
   it.effect(
     "a member of another organization reads every read of it as an import that does not exist, and so does anyone of one never staged",
-    () =>
-      Effect.gen(function* () {
-        const { clientsAs, asAna, receipts } = yield* stagedAndMatched
-        const { member } = yield* clientsAs(sessionAs(elena))
-        const asked = yield* Effect.all(
-          [
-            answer(member.ImportStatus.get(importId, { atLeast: receipts })),
-            answer(member.ImportStatus.snapshot(importId, { atLeast: [] })),
-            answer(member.ImportStatus.list(importId, { atLeast: [] }))
-          ],
-          { concurrency: 1 }
-        )
-        expect(asked).toEqual(A.makeBy(3, () => notThere))
-        // The live reads end at once with the same answer, before anything is sent.
-        const followed = yield* Effect.all(
-          [
-            member.ImportStatus.watch(importId).pipe(Stream.runCollect, answer),
-            member.ImportStatus.events(importId).pipe(Stream.runHead, answer)
-          ],
-          { concurrency: 1 }
-        )
-        expect(followed).toEqual(A.makeBy(2, () => notThere))
-        // An import no file was staged for reads the same, to them and to a member of the first organization.
-        const ofNone = yield* Effect.all(
-          [
-            answer(member.ImportStatus.get(neverStaged, { atLeast: [] })),
-            answer(asAna.member.ImportStatus.get(neverStaged, { atLeast: [] })),
-            asAna.member.ImportStatus.watch(neverStaged).pipe(Stream.runCollect, answer)
-          ],
-          { concurrency: 1 }
-        )
-        expect(ofNone).toEqual(A.makeBy(3, () => notThere))
-      }).pipe(Effect.scoped)
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | RpcClientError,
+      Scope.Scope
+    > {
+      const { clientsAs, asAna, receipts } = yield* stagedAndMatched
+      const { member } = yield* clientsAs(sessionAs(elena))
+      const asked = yield* Effect.all(
+        [
+          answer(member.ImportStatus.get(importId, { atLeast: receipts })),
+          answer(member.ImportStatus.snapshot(importId, { atLeast: [] })),
+          answer(member.ImportStatus.list(importId, { atLeast: [] }))
+        ],
+        { concurrency: 1 }
+      )
+      expect(asked).toEqual(A.makeBy(3, () => notThere))
+      // The live reads end at once with the same answer, before anything is sent.
+      const followed = yield* Effect.all(
+        [
+          member.ImportStatus.watch(importId).pipe(Stream.runCollect, answer),
+          member.ImportStatus.events(importId).pipe(Stream.runHead, answer)
+        ],
+        { concurrency: 1 }
+      )
+      expect(followed).toEqual(A.makeBy(2, () => notThere))
+      // An import no file was staged for reads the same, to them and to a member of the first organization.
+      const ofNone = yield* Effect.all(
+        [
+          answer(member.ImportStatus.get(neverStaged, { atLeast: [] })),
+          answer(asAna.member.ImportStatus.get(neverStaged, { atLeast: [] })),
+          asAna.member.ImportStatus.watch(neverStaged).pipe(Stream.runCollect, answer)
+        ],
+        { concurrency: 1 }
+      )
+      expect(ofNone).toEqual(A.makeBy(3, () => notThere))
+    }, Effect.scoped)
   )
 
-  it.effect("both history reads refuse another organization and a member removed after sign-in", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "both history reads refuse another organization and a member removed after sign-in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | QueryError<typeof MySteps>,
+      Scope.Scope
+    > {
       const { clientsAs, remove, receipts } = yield* stagedAndMatched
       const other = yield* clientsAs(sessionAs(elena))
       const current = yield* clientsAs(sessionAs(priya))
@@ -475,36 +590,39 @@ describe("ImportStatus, read in process through Session", () => {
         { concurrency: 1 }
       )
       expect(asked).toEqual(A.makeBy(4, () => notThere))
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
   it.effect(
     "a member removed while watching receives nothing more: the watch ends at the next change as for an import that does not exist",
-    () =>
-      Effect.gen(function* () {
-        const { clientsAs, remove, asAna, receipts } = yield* stagedAndMatched
-        const asPriya = yield* clientsAs(sessionAs(priya))
-        yield* asPriya.member.ImportStatus.get(importId, { atLeast: receipts })
-        const delivered = yield* Queue.unbounded<unknown>()
-        const watching = yield* asPriya.member.ImportStatus.watch(importId).pipe(
-          Stream.runForEach((frame) => Queue.offer(delivered, frame)),
-          answer,
-          Effect.forkScoped
-        )
-        const before = yield* Queue.take(delivered)
-        expect(before).toMatchObject({ state: openAtOne })
-        yield* remove(priya)
-        yield* asAna.member.MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0 })
-        const ended = yield* Fiber.join(watching)
-        expect(ended).toEqual(notThere)
-        // The change that ended it was never delivered, and a new read by the removed member is refused too.
-        const after = yield* Queue.clear(delivered)
-        expect(after).toEqual([])
-        const again = yield* answer(asPriya.member.ImportStatus.get(importId, { atLeast: [] }))
-        expect(again).toEqual(notThere)
-        // A member still in reads the change.
-        const stillIn = yield* asAna.member.ImportStatus.get(importId)
-        expect(stillIn).toMatchObject({ changes: 2, matching: 2 })
-      }).pipe(Effect.scoped)
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError,
+      Scope.Scope
+    > {
+      const { clientsAs, remove, asAna, receipts } = yield* stagedAndMatched
+      const asPriya = yield* clientsAs(sessionAs(priya))
+      yield* asPriya.member.ImportStatus.get(importId, { atLeast: receipts })
+      const delivered = yield* Queue.unbounded<unknown>()
+      const watching = yield* asPriya.member.ImportStatus.watch(importId).pipe(
+        Stream.runForEach((frame) => Queue.offer(delivered, frame)),
+        answer,
+        Effect.forkScoped
+      )
+      const before = yield* Queue.take(delivered)
+      expect(before).toMatchObject({ state: openAtOne })
+      yield* remove(priya)
+      yield* asAna.member.MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0 })
+      const ended = yield* Fiber.join(watching)
+      expect(ended).toEqual(notThere)
+      // The change that ended it was never delivered, and a new read by the removed member is refused too.
+      const after = yield* Queue.clear(delivered)
+      expect(after).toEqual([])
+      const again = yield* answer(asPriya.member.ImportStatus.get(importId, { atLeast: [] }))
+      expect(again).toEqual(notThere)
+      // A member still in reads the change.
+      const stillIn = yield* asAna.member.ImportStatus.get(importId)
+      expect(stillIn).toMatchObject({ changes: 2, matching: 2 })
+    }, Effect.scoped)
   )
 })

@@ -152,12 +152,11 @@ describe("the choices read back from the columns", () => {
   it.effect.prop(
     "give `review` the same reading of the file as the choices a draft stores today, over any matches",
     [Arbitrary.schema(Picks)],
-    ([picks]) =>
-      Effect.gen(function* () {
-        const { stored, columnsAt } = yield* run(picks)
-        const derived = choicesAt({ head, columnsAt })
-        expect(readingUnder(derived)).toEqual(readingUnder(stored))
-      }),
+    Effect.fnUntraced(function* ([picks]): Effect.fn.Return<void, S.SchemaError> {
+      const { stored, columnsAt } = yield* run(picks)
+      const derived = choicesAt({ head, columnsAt })
+      expect(readingUnder(derived)).toEqual(readingUnder(stored))
+    }),
     { arbitrary: { runs: 500 } }
   )
 
