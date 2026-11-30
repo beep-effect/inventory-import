@@ -107,7 +107,7 @@ export function StalePage() {
     onNone: () => null,
     onSome: (said) => (
       <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
-        <Alert aria-live="assertive" className="pointer-events-auto max-w-md shadow-lg">
+        <Alert aria-live="assertive" className="pointer-events-auto max-w-md">
           <AlertTitle>{said.title}</AlertTitle>
           <AlertDescription>
             <p>{said.sentence}</p>

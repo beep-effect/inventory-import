@@ -91,7 +91,7 @@ const load = (options: Parameters<typeof openPage>[0]) =>
     Effect.tap(() => settle),
     Effect.map((loaded) => {
       const registry = loaded.root.rootRegistry({ api: Layer.empty })
-      withPerson(registry, loaded.session)
+      withPerson({ registry, session: loaded.session })
       const onPurpose: Array<string> = []
       window.addEventListener(loaded.route.leavingApp, () => onPurpose.push("left on purpose"))
       const who = () => registry.get(loaded.member.memberKey)
@@ -115,12 +115,15 @@ const load = (options: Parameters<typeof openPage>[0]) =>
 const pressesAtOnce = MutableRef.make(true)
 
 /** The person at the page: Reload is pressed as soon as it is offered, while `pressesAtOnce` says so. */
-const withPerson = (
-  registry: AtomRegistry.AtomRegistry,
-  session: typeof import("@inventory/access-web/Session")
-): void => {
-  registry.subscribe(session.stalePage, (stale) => {
-    if (O.isSome(stale) && MutableRef.get(pressesAtOnce)) registry.set(session.reloadStalePage, undefined)
+const withPerson = (page: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly session: typeof import("@inventory/access-web/Session")
+}): void => {
+  page.registry.subscribe(page.session.stalePage, (stale) => {
+    O.map(
+      O.filter(stale, () => MutableRef.get(pressesAtOnce)),
+      () => page.registry.set(page.session.reloadStalePage, undefined)
+    )
   })
 }
 
@@ -430,7 +433,7 @@ describe("a write pressed on the page", () => {
       const save = api.makeApiAtoms(SaveServer).write<void>()((one) => one.save, { reactivityKeys: O.none() })
       const registry = root.rootRegistry({ api: layer })
       const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
-      withPerson(registry, sessionAtoms)
+      withPerson({ registry, session: sessionAtoms })
       yield* settle
       page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
       yield* settle
@@ -644,7 +647,7 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
   const save = atoms.write<void>()((one) => one.save, { reactivityKeys: O.none() })
   const registry = root.rootRegistry({ api: layer })
   const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
-  withPerson(registry, sessionAtoms)
+  withPerson({ registry, session: sessionAtoms })
   yield* settle
   page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
   yield* settle
@@ -989,7 +992,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
   })
   const registry = root.rootRegistry({ api: layer })
   const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
-  withPerson(registry, sessionAtoms)
+  withPerson({ registry, session: sessionAtoms })
   yield* settle
   page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
   yield* settle

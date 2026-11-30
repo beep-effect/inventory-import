@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/Struct.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/Struct.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Struct helpers for typed paths, entries, keys, and reverse mappings.
  *
@@ -6,6 +6,7 @@
  * @since 0.0.0
  */
 
+import { defect } from "@beep/identity/Defect";
 import { $UtilsId } from "@beep/identity/packages";
 import { cast, dual, pipe } from "effect/Function";
 import * as Match from "effect/Match";
@@ -60,8 +61,6 @@ const isNonEmptyStringKeys = S.is(NonEmptyStringKeys);
 // input is opaque unknown data: equivalence is declared diagnostic identity, input stays payload.
 
 /**
- * Thrown when a struct expected to have at least one string key is empty.
- *
  * **Example** (EmptyStructError instance)
  *
  * ```ts
@@ -83,38 +82,25 @@ export class EmptyStructError extends S.TaggedError<EmptyStructError, { readonly
     cause: S.OptionFromOptionalKey(S.Defect({ includeStack: true }).annotate({ toEquivalence: () => () => true })),
   },
   $I.annoteError<EmptyStructError>("EmptyStructError", {
-    description: "Invariant violation thrown when a struct expected to have at least one string key is empty.",
+    description: "Invariant violation: a struct expected to have at least one string key is empty.",
   })
 ) {}
+
+const refuseEmptyStruct = (nonEmpty: boolean, source: object): void =>
+  nonEmpty ? undefined : defect(EmptyStructError.make({ input: source, cause: O.none() }));
 
 function assertStructHasStringKeys<T extends string>(
   input: Array<T>,
   source: object
 ): asserts input is A.NonEmptyArray<T> {
-  return Match.value(isNonEmptyStringKeys(input)).pipe(
-    Match.when(true, () => undefined),
-    Match.orElse(() => {
-      throw EmptyStructError.make({
-        input: source,
-        cause: O.none(),
-      });
-    })
-  );
+  refuseEmptyStruct(isNonEmptyStringKeys(input), source);
 }
 
 function assertStructHasStringEntries<T>(
   input: ReadonlyArray<T>,
   source: object
 ): asserts input is A.NonEmptyReadonlyArray<T> {
-  return Match.value(A.isReadonlyArrayNonEmpty(input)).pipe(
-    Match.when(true, () => undefined),
-    Match.orElse(() => {
-      throw EmptyStructError.make({
-        input: source,
-        cause: O.none(),
-      });
-    })
-  );
+  refuseEmptyStruct(A.isReadonlyArrayNonEmpty(input), source);
 }
 
 const pathFromOptions = (options: { readonly path: PathInput }): PathInput =>
@@ -710,8 +696,6 @@ export const fromEntries = <const E extends readonly [PropertyKey, unknown]>(ent
 };
 
 /**
- * Re-export of all helpers from `effect/Struct`.
- *
  * **Example** (Import effect Struct helpers)
  *
  * ```ts
