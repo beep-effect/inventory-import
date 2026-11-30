@@ -40,6 +40,7 @@ import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCoun
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import {
   DecidedBeforeTheConfirm,
   GroupedAfter,
@@ -1033,7 +1034,8 @@ it.effect(
         life,
         staged,
         groupCounted({ change: 1 }),
-        ImportConfirmed.Event.make({ change: 2, plan: "confirm-2", ...counts, by: "ana" })
+        ImportConfirmed.Event.make({ change: 2, plan: "confirm-2", ...counts, by: "ana" }),
+        ItemsWritten.Event.make({ plan: "confirm-2", created: counts.created, updated: counts.updated, skipped: [] })
       ),
       Story.given(g1, groupDecided({ change: 1 })),
       Story.provide(CurrentActor, ana),

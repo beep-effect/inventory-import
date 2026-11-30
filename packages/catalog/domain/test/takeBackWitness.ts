@@ -1,5 +1,5 @@
 /**
- * The shortest take-back sequence, replayed in memory beside the catalog's three-command search.
+ * A take-back and reopen after writing, replayed in memory beside the catalog's three-command search.
  *
  * @packageDocumentation
  */
@@ -15,9 +15,11 @@ import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
+import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
@@ -54,7 +56,9 @@ const takeBackWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
   Story.when(MarkItemsWritten.Command.make({ importId, plan, created: 1, updated: 0, skipped: [] })),
   Story.then(life, ItemsWritten.Event.make({ plan, created: 1, updated: 0, skipped: [] })),
   Story.when(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 })),
-  Story.then(life, ImportTakenBack.Event.make({ change: 2, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by }))
+  Story.then(life, ImportTakenBack.Event.make({ change: 2, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by })),
+  Story.when(ReopenImport.Command.make({ importId, seen: 2 })),
+  Story.then(life, ImportReopened.Event.make({ change: 3, by }))
 )
 
 /** With the directed witness established, keep every other obligation of the bounded search. */
@@ -64,7 +68,9 @@ export const afterTakeBackWitness = takeBackWitness.pipe(
       reasons,
       (reason) =>
         reason !==
-        "Catalog.AnImportCanBeTakenBack is never reached: no sequence of up to 3 commands, and no walk, gets there"
+          "Catalog.AnImportCanBeTakenBack is never reached: no sequence of up to 3 commands, and no walk, gets there" &&
+        reason !==
+          "Catalog.AnImportCanBeReopened is never reached: no sequence of up to 3 commands, and no walk, gets there"
     )
   )
 )

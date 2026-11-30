@@ -16,6 +16,7 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NotPermitted, ReviewMovedOn, requireOwnedImport } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
 import * as ImportReopened from "../events/ImportReopened.event.ts"
+import { ItemsStillBeingWritten } from "./TakeBackImport.command.ts"
 
 /**
  * **Details**
@@ -46,7 +47,7 @@ export class Command extends Domain.Command(
     middleware: [Session],
     input: { importId: ImportKey, seen: Change },
     events: [ImportReopened.Event],
-    rejects: [NotPermitted, ImportNotFound, NotClosed, ReviewMovedOn]
+    rejects: [NotPermitted, ImportNotFound, NotClosed, ReviewMovedOn, ItemsStillBeingWritten]
   },
   { description: "Open a confirmed or taken-back import again, naming its last change" }
 ) {}
@@ -58,7 +59,8 @@ export class Command extends Domain.Command(
  *
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
  * for an import never staged or another organization's; `NotClosed` for an import neither
- * confirmed nor taken back; `ReviewMovedOn` when `seen` is not the last change.
+ * confirmed nor taken back; `ReviewMovedOn` when `seen` is not the last change; `ItemsStillBeingWritten` while the last
+ * confirm is writing its items.
  *
  * @category behavior
  * @since 0.0.0
@@ -70,7 +72,7 @@ export const decide: {
     self: ImportState.State
   ) => Effect.Effect<
     ReadonlyArray<ImportReopened.Event>,
-    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
+    ImportNotFound | ItemsStillBeingWritten | NotClosed | NotPermitted | ReviewMovedOn,
     CurrentActor
   >
   (
@@ -78,7 +80,7 @@ export const decide: {
     cmd: Command
   ): Effect.Effect<
     ReadonlyArray<ImportReopened.Event>,
-    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
+    ImportNotFound | ItemsStillBeingWritten | NotClosed | NotPermitted | ReviewMovedOn,
     CurrentActor
   >
 } = dual(
@@ -88,13 +90,14 @@ export const decide: {
     cmd: Command
   ): Effect.fn.Return<
     ReadonlyArray<ImportReopened.Event>,
-    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
+    ImportNotFound | ItemsStillBeingWritten | NotClosed | NotPermitted | ReviewMovedOn,
     CurrentActor
   > {
     const actor = yield* CurrentActor
     const s = yield* requireOwnedImport({ state: before, actor })
     if (!ImportState.guards.Imported(s) && !ImportState.guards.TakenBack(s)) return yield* NotClosed.make({})
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
+    if (ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})
     return [ImportReopened.Event.make({ change: s.changes + 1, by: actor.memberId })]
   })
 )

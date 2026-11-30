@@ -314,6 +314,7 @@ describe("MySteps on the memory host", () => {
         )
         const reopened = yield* as(ana)
         expect(readyToRedo((yield* reopened.MySteps({ importId })).entries)).toEqual([])
+        yield* synced(commands.MarkItemsWritten({ importId, plan: "confirm-1", created: 0, updated: 0, skipped: [] }))
         yield* synced(reopened.ReopenImport({ importId, seen: 5 }))
         expect(readyToRedo((yield* reopened.MySteps({ importId })).entries)).toEqual([])
         yield* synced(reopened.DecideRow(row({ step: "C", opening: 1, sawUndone: 1 })))

@@ -168,11 +168,19 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotWhatWasShown
       | CountsDoNotAddUp
       | NotClosed
+      | ItemsStillBeingWritten
       | RpcClientError.RpcClientError,
       Scope.Scope
     > {
       const { member, server, applied, commitCount } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
+      yield* server.MarkItemsWritten({
+        importId,
+        plan: plan.planId,
+        created: plan.created,
+        updated: plan.updated,
+        skipped: []
+      })
       yield* member.ReopenImport({ importId, seen: 1 }).pipe(Effect.flatMap(applied))
       const before = commitCount()
       const refused = yield* Effect.flip(server.RemoveImport({ importId, seen: 2 }))
@@ -288,11 +296,19 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotWhatWasShown
       | CountsDoNotAddUp
       | NotClosed
+      | ItemsStillBeingWritten
       | RpcClientError.RpcClientError,
       Scope.Scope
     > {
       const { member, server, applied, activity } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
+      yield* server.MarkItemsWritten({
+        importId,
+        plan: plan.planId,
+        created: plan.created,
+        updated: plan.updated,
+        skipped: []
+      })
       yield* member.ReopenImport({ importId, seen: 1 }).pipe(Effect.flatMap(applied))
       const lines = yield* activity
       expect(lines).toEqual(
