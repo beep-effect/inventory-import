@@ -7,10 +7,11 @@
  * @packageDocumentation
  */
 
+import { threadCpuUsage } from "node:process"
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -423,11 +424,9 @@ describe("a stored reason longer than the result reads", () => {
     })
   )
 
-  // The bound is wall time, so it is far above what the reading needs (a few milliseconds) and far below what a
-  // reading slower than linear took on these reasons (a second or more each, five of them at least 6 s): a loaded CI
-  // runner, or a run with nothing warmed up before it, stays inside it.
-  it.live(
-    "reads the reasons that cost a pairing most, quotes everywhere, in linear time: under 1,000 ms for all",
+  // Count the test thread's user and system CPU time. Time spent waiting for a busy runner does not count.
+  it.effect(
+    "reads the reasons that cost a pairing most, quotes everywhere, in under 1,000 ms of processor time",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const cell = (piece: string) => Str.repeat(Math.floor(32_767 / piece.length))(piece)
       const reasons = [
@@ -447,11 +446,11 @@ describe("a stored reason longer than the result reads", () => {
         Str.repeat(1_000_000)('"'),
         Str.repeat(10_000)('. Name "')
       ]
-      const [took, read] = yield* Effect.timed(
-        Effect.forEach(reasons, (reason) => readReason(reason), { concurrency: 1 })
-      )
+      const started = threadCpuUsage()
+      const read = yield* Effect.forEach(reasons, (reason) => readReason(reason), { concurrency: 1 })
+      const took = threadCpuUsage(started)
       expect(A.every(read, (reason) => reason.length <= maxReason)).toBe(true)
-      expect(Duration.toMillis(took)).toBeLessThan(1000)
+      expect((took.user + took.system) / 1000).toBeLessThan(1000)
     })
   )
 
