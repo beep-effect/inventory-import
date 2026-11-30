@@ -12,23 +12,147 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { Role } from "@inventory/kernel/Role"
+import { DisplayName } from "@inventory/kernel/Text"
+
+import { $AccessHostId } from "./identity.ts"
+
+const $I = $AccessHostId.create("TestAccounts")
+
 /** The one password of every test account. Written in README.md; it opens nothing outside a local database. */
 export const testAccountPassword = "local-test-password"
 
-/** One membership of a test account: `role` null for a member seeds/organizations.sql holds, linked to the account. */
-type SeededMembership = {
-  readonly memberId: string
-  readonly organizationId: string
-  readonly role: "admin" | "editor" | "viewer" | null
+const membershipKeys = {
+  memberId: MemberId.pipe(S.annotateKey({ description: "The member to link or create" })),
+  organizationId: OrganizationId.pipe(S.annotateKey({ description: "The member's organization" }))
 }
 
-/** The seeded people: user id, name, email and memberships, in the order the sign-in page lists them. */
-export const seededAccounts: ReadonlyArray<{
-  readonly userId: string
-  readonly name: string
-  readonly email: string
-  readonly memberships: ReadonlyArray<SeededMembership>
-}> = [
+/** The two ways the seed gives an account a membership. */
+export const MembershipAction = S.TaggedUnion({
+  LinkExisting: membershipKeys,
+  CreateMembership: {
+    ...membershipKeys,
+    role: Role.pipe(S.annotateKey({ description: "The new member's role" }))
+  }
+}).pipe($I.annoteSchema("MembershipAction", { description: "Link a seeded member or create one with a role" }))
+
+/** A decoded membership action. */
+export type MembershipAction = typeof MembershipAction.Type
+
+/** The tagged membership actions before conversion to the CLI row. */
+export declare namespace MembershipAction {
+  export type LinkExisting = Extract<MembershipAction, { readonly _tag: "LinkExisting" }>
+  export namespace LinkExisting {
+    export interface Encoded {
+      readonly _tag: "LinkExisting"
+      readonly memberId: MemberId.Encoded
+      readonly organizationId: OrganizationId.Encoded
+    }
+  }
+  export type CreateMembership = Extract<MembershipAction, { readonly _tag: "CreateMembership" }>
+  export namespace CreateMembership {
+    export interface Encoded {
+      readonly _tag: "CreateMembership"
+      readonly memberId: MemberId.Encoded
+      readonly organizationId: OrganizationId.Encoded
+      readonly role: Role.Encoded
+    }
+  }
+  export type Encoded = LinkExisting.Encoded | CreateMembership.Encoded
+}
+
+/** A CLI membership row with an optional role. */
+export class SeededMembershipRow extends S.Opaque<SeededMembershipRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...membershipKeys,
+    role: Role.pipe(
+      S.annotateKey({ description: "The new member's role, or null to link an existing member" }),
+      S.OptionFromNullOr
+    )
+  }).pipe($I.annoteSchema("SeededMembershipRow", { description: "The CLI's nullable-role membership row" }))
+) {}
+
+/** The CLI membership row before its nullable role is decoded. */
+export declare namespace SeededMembershipRow {
+  export interface Encoded {
+    readonly memberId: MemberId.Encoded
+    readonly organizationId: OrganizationId.Encoded
+    readonly role: Role.Encoded | null
+  }
+}
+
+/** Converts a CLI membership row to the action the seed will take. */
+export const SeededMembership = SeededMembershipRow.pipe(
+  S.decodeTo(
+    MembershipAction.pipe(S.toType),
+    SchemaTransformation.transform({
+      decode: ({ role, ...membership }) =>
+        O.match(role, {
+          onNone: () => MembershipAction.cases.LinkExisting.make(membership),
+          onSome: (role) => MembershipAction.cases.CreateMembership.make({ ...membership, role })
+        }),
+      encode: MembershipAction.match({
+        LinkExisting: ({ memberId, organizationId }) =>
+          SeededMembershipRow.make({ memberId, organizationId, role: O.none() }),
+        CreateMembership: ({ memberId, organizationId, role }) =>
+          SeededMembershipRow.make({ memberId, organizationId, role: O.some(role) })
+      })
+    })
+  ),
+  $I.annoteSchema("SeededMembership", { description: "A membership linked or created by the account seed" })
+)
+
+/** The membership action decoded from a CLI row. */
+export type SeededMembership = typeof SeededMembership.Type
+
+/** The CLI row used to encode a membership action. */
+export declare namespace SeededMembership {
+  export type Encoded = SeededMembershipRow.Encoded
+}
+
+/** An account in the local seed and the memberships it receives. */
+export class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: unique symbol }>()(
+  S.Struct({
+    userId: UserId.pipe(S.annotateKey({ description: "The user the seed creates" })),
+    name: DisplayName.pipe(S.annotateKey({ description: "The account holder's display name" })),
+    email: AccountEmail.pipe(S.annotateKey({ description: "The email the account signs in with" })),
+    memberships: S.Array(SeededMembership).pipe(S.annotateKey({ description: "The organizations the account joins" }))
+  }).pipe($I.annoteSchema("SeededAccount", { description: "A seeded sign-in account and its memberships" }))
+) {}
+
+/** The account record with its CLI membership rows. */
+export declare namespace SeededAccount {
+  export interface Encoded {
+    readonly userId: UserId.Encoded
+    readonly name: DisplayName.Encoded
+    readonly email: AccountEmail.Encoded
+    readonly memberships: ReadonlyArray<SeededMembership.Encoded>
+  }
+}
+
+/** The local seed in sign-in order. */
+export const SeedList = S.Array(SeededAccount).pipe(
+  $I.annoteSchema("SeedList", { description: "The local test accounts in sign-in order" })
+)
+
+/** The decoded local account seed. */
+export type SeedList = typeof SeedList.Type
+
+/** The local account seed as written for the CLI. */
+export declare namespace SeedList {
+  export type Encoded = ReadonlyArray<SeededAccount.Encoded>
+}
+
+/** The local test accounts in sign-in order, with each membership decoded to its seed operation. */
+export const decodedSeededAccounts = S.decodeResult(SeedList)([
   {
     userId: "usr_dana",
     name: "Dana Whitfield",
@@ -62,4 +186,9 @@ export const seededAccounts: ReadonlyArray<{
     email: "tom@sample-supply.test",
     memberships: [{ memberId: "mem_tom", organizationId: "org_northline", role: null }]
   }
-]
+]).pipe(Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." })))
+
+/** The seeded people and their nullable-role membership rows, in sign-in order, for the app CLI. */
+export const seededAccounts = S.encodeResult(SeedList)(decodedSeededAccounts).pipe(
+  Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." }))
+)

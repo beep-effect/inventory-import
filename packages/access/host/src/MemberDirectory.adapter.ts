@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -25,29 +26,42 @@ import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { $AccessHostId } from "./internal/identity.ts"
+
+const $I = $AccessHostId.create("MemberDirectory")
+
 /** One membership row of a test account, as the database holds it. */
 class AccountRow extends S.Opaque<AccountRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    userId: UserId,
-    email: AccountEmail,
-    name: DisplayName,
-    organizationName: DisplayName,
-    role: Role
-  }).annotate({ description: "A test account's membership, read from user, member and organization." })
+    userId: UserId.pipe(S.annotateKey({ description: "The signed-in user's id" })),
+    email: AccountEmail.pipe(S.annotateKey({ description: "The account's sign-in email" })),
+    name: DisplayName.pipe(S.annotateKey({ description: "The account holder's display name" })),
+    organizationName: DisplayName.pipe(S.annotateKey({ description: "The organization where the user is a member" })),
+    role: Role.pipe(S.annotateKey({ description: "The user's role in this organization" }))
+  }).pipe(
+    $I.annoteSchema("AccountRow", {
+      description: "A test account's membership, read from user, member and organization"
+    })
+  )
 ) {}
 
 /** A user and, when they chose one, the organization they act in. */
 class Chosen extends S.Opaque<Chosen, { readonly brand: unique symbol }>()(
-  S.Struct({ userId: UserId, organizationId: S.OptionFromNullOr(OrganizationId) }).annotate({
-    description: "A user and the organization they chose, or null for their earliest"
-  })
+  S.Struct({
+    userId: UserId.pipe(S.annotateKey({ description: "The user whose membership is looked up" })),
+    organizationId: OrganizationId.pipe(
+      S.annotateKey({ description: "The active organization, or null for the earliest membership" }),
+      S.OptionFromNullOr
+    )
+  }).pipe($I.annoteSchema("Chosen", { description: "A user and the organization they chose to act in" }))
 ) {}
 
 /** A member and the organization they are asked about. */
 class MemberIn extends S.Opaque<MemberIn, { readonly brand: unique symbol }>()(
-  S.Struct({ id: MemberId, organizationId: OrganizationId }).annotate({
-    description: "A member's id and the organization a guarded read asks whether they are still in"
-  })
+  S.Struct({
+    id: MemberId.pipe(S.annotateKey({ description: "The member whose access is being checked" })),
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the read is scoped to" }))
+  }).pipe($I.annoteSchema("MemberIn", { description: "The membership a guarded read checks for continued access" }))
 ) {}
 
 /**
@@ -146,21 +160,22 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
       userIds: ReadonlyArray<UserId>
     ): Effect.fn.Return<ReadonlyArray<TestAccount>> {
       if (!A.isReadonlyArrayNonEmpty(userIds)) return []
-      const rows = yield* findAccounts(A.copy(userIds)).pipe(Effect.orDie)
+      const rows = yield* findAccounts(userIds).pipe(Effect.orDie)
+      const byUserId = A.groupBy(rows, (row) => row.userId)
       // In the order asked for, each with its memberships, earliest first.
       return A.getSomes(
-        A.map(userIds, (userId) => {
-          const mine = A.filter(rows, (row) => row.userId === userId)
-          return O.map(A.head(mine), (first) =>
-            TestAccount.make({
+        A.map(userIds, (userId) =>
+          O.map(R.get(byUserId, userId), (mine) => {
+            const first = A.headNonEmpty(mine)
+            return TestAccount.make({
               email: first.email,
               name: first.name,
               memberships: A.map(mine, (row) =>
                 Membership.make({ organizationName: row.organizationName, role: row.role })
               )
             })
-          )
-        })
+          })
+        )
       )
     })
     return MemberDirectory.of({ byId, stillIn, actorFor, inOrganization, organizationsOf, testAccounts })
