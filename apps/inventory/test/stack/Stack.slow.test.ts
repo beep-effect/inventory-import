@@ -70,7 +70,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import { memberPrefix, serverPrefix } from "@inventory/model-app/ModelRoutes"
+import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import { modelsOn } from "@inventory/model-app/Models"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
@@ -455,7 +455,7 @@ test(
     ]
 
     // On Durable Objects, at the address `alchemy dev` gives the model's Worker.
-    const onObjects = yield* UsageServerApi.clientHttp(`${model}${serverPrefix}`).pipe(Effect.flatMap(calls))
+    const onObjects = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`).pipe(Effect.flatMap(calls))
     // In memory, on the model Worker's own composition (`modelsOn`), judged over the same sessions.
     const hosted = yield* Layer.build(modelsOn({ platform: Domain.InMemory, sessions: sessionsOverSite(url) }))
     const inMemory = yield* UsageServerApi.clientInProcess.pipe(Effect.provideContext(hosted), Effect.flatMap(calls))
@@ -471,10 +471,10 @@ test(
     deepStrictEqual(nobody, NotSignedIn.make({ reason: signInSentence }))
     const lastOf = (run: typeof onObjects) => A.takeRight(A.getSuccesses(run[0]), 1)
 
-    // The site's forwarding route (host-04), as a page reaches it: the view read through `/api/model/member` with
-    // the cookie and the page's own origin, at least as new as the fortieth call, the same as the memory host's.
+    // The site's forwarding route (host-04), as a page reaches it: the view read through `/api/model/usage/member`
+    // with the cookie and the page's own origin, at least as new as the fortieth call, the same as the memory host's.
     const page = HttpClient.mapRequest(HttpClientRequest.setHeaders({ origin: url, "sec-fetch-site": "same-origin" }))
-    const throughSite = yield* UsageMemberApi.clientHttp(`${url}/api/model/member`).pipe(
+    const throughSite = yield* UsageMemberApi.clientHttp(`${url}/api/model/usage/member`).pipe(
       Effect.provideServiceEffect(HttpClient.HttpClient, Effect.map(Effect.service(HttpClient.HttpClient), page))
     )
     const read = yield* throughSite.AllowanceToday.get(elena.organizationId, {
@@ -494,7 +494,7 @@ test(
     // delivers the count. One at another member's address is refused by the model's session, as the page's member.
     const sockets = yield* socketsWith({ cookie: admin, origin: url })
     const watchedAt = (member: string) =>
-      UsageMemberApi.clientWebSocket(`${url}/api/model/member/${member}`).pipe(
+      UsageMemberApi.clientWebSocket(`${url}/api/model/usage/member/${member}`).pipe(
         Effect.provideService(Socket.WebSocketConstructor, sockets),
         Effect.flatMap((reader) => reader.AllowanceToday.watch(elena.organizationId).pipe(Stream.runHead)),
         Effect.timeout("30 seconds"),
@@ -517,7 +517,7 @@ test(
     // From another site's page, the route refuses the call before anything is read or forwarded.
     const crossSite = yield* Effect.flatMap(Effect.service(HttpClient.HttpClient), (http) =>
       http.execute(
-        HttpClientRequest.post(`${url}/api/model/member`).pipe(
+        HttpClientRequest.post(`${url}/api/model/usage/member`).pipe(
           HttpClientRequest.setHeaders({
             cookie: admin,
             origin: "https://elsewhere.example",
@@ -540,8 +540,8 @@ test(
     const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
     const withCookie = { headers: { cookie } }
-    const server = yield* UsageServerApi.clientHttp(`${model}${serverPrefix}`)
-    const reader = yield* UsageMemberApi.clientHttp(`${model}${memberPrefix}/${member.id}`)
+    const server = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`)
+    const reader = yield* UsageMemberApi.clientHttp(`${model}${memberPathOf("usage")}/${member.id}`)
 
     // Decided as the member the cookie names: their organization's count goes up by the call.
     const before = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
@@ -575,10 +575,10 @@ test(
     const http = yield* HttpClient.HttpClient
     const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
-    const server = yield* UsageServerApi.clientHttp(`${model}${serverPrefix}`)
+    const server = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`)
     yield* server.TakeCall({ organizationId: member.organizationId, purpose: "view" }, { headers: { cookie } })
     const sockets = yield* socketsWithCookie(cookie)
-    const reader = yield* UsageMemberApi.clientWebSocket(`${model}${memberPrefix}/${member.id}`).pipe(
+    const reader = yield* UsageMemberApi.clientWebSocket(`${model}${memberPathOf("usage")}/${member.id}`).pipe(
       Effect.provideService(Socket.WebSocketConstructor, sockets)
     )
     const delivered = yield* Queue.unbounded<unknown>()

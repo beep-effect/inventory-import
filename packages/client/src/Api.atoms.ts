@@ -383,16 +383,17 @@ export interface ApiAtoms<Id, Client> {
   }
   /**
    * A write, made by setting the atom to its input. Every press runs on its own (a second press does not interrupt
-   * the first); when it succeeds the reads under `reactivityKeys` are asked again.
+   * the first); when it succeeds the reads under `reactivityKeys` are asked again. The write may read and set atoms
+   * through the registry it runs in (the form it came from closed once the server took it), with no Promise to wait on.
    */
   readonly write: <Input>() => {
     (options: {
       readonly reactivityKeys: O.Option<Reactivity.KeysInput>
     }): <A, E>(
-      self: (client: Client, input: Input) => Effect.Effect<A, E>
+      self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>
     ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     <A, E>(
-      self: (client: Client, input: Input) => Effect.Effect<A, E>,
+      self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>,
       options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
     ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
   }
@@ -667,7 +668,9 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
     })
   })
   // Each send of a write goes as the member who pressed it or not at all (`asPressed`), a retry too.
-  function send<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E | NotSentElsewhere, Id> {
+  function send<A, E, R = never>(
+    use: (client: Client) => Effect.Effect<A, E, R>
+  ): Effect.Effect<A, E | NotSentElsewhere, Id | R> {
     return Effect.flatMap(client, use).pipe(asPressed, Effect.retry(writeRetry))
   }
   const write = <Input>() =>
@@ -675,16 +678,16 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       (options: {
         readonly reactivityKeys: O.Option<Reactivity.KeysInput>
       }) => <A, E>(
-        self: (client: Client, input: Input) => Effect.Effect<A, E>
+        self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>
       ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>,
       <A, E>(
-        self: (client: Client, input: Input) => Effect.Effect<A, E>,
+        self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
       ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     >(
       2,
       <A, E>(
-        self: (client: Client, input: Input) => Effect.Effect<A, E>,
+        self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
       ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere> =>
         apiRuntime.fn<Input>()(

@@ -100,8 +100,8 @@ profile, its copied tests included, with no override.
   `Effect.fnUntraced` (`fn-return:check`; the wrapped generators' ledger, `ledgers/fn-gen.json`, holds the tests'
   `it.effect` callbacks and only falls until goals/fn-gen-everywhere deletes it); every named generator of two values or more is `dual`, its
   subject first, and so is every plain function named at module scope but a React hook (`dual:check`, beside its
-  older rule on helpers that name their subject; the plain functions' ledger, `ledgers/dual.json`, only falls until
-  goals/dual-everywhere deletes it); every exported schema
+  older rule on helpers that name their subject; goals/dual-everywhere emptied and deleted the plain functions'
+  ledger); every exported schema
   exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
   `typeof X.Encoded` but R4's own line and the drift test (`schema-types:check`); no named `S.Struct` or
   `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
