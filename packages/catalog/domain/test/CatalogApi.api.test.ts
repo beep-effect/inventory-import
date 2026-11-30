@@ -115,6 +115,18 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
   MarkItemsWritten: (client) =>
     answer(client.MarkItemsWritten({ importId, plan: "confirm-1", created: 0, updated: 0, skipped: [] })),
   TakeBackImport: (client) => answer(client.TakeBackImport({ importId, seen: 0, kept: 0, keptReplaced: 0 })),
+  MarkItemsTakenBack: (client) =>
+    answer(
+      client.MarkItemsTakenBack({
+        importId,
+        takeBack: 0,
+        removed: 0,
+        restored: 0,
+        kept: 0,
+        keptReplaced: 0,
+        keptRows: []
+      })
+    ),
   ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),
   RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 })),
   DecideRow: (client) =>
@@ -323,6 +335,7 @@ describe("CatalogApi, served in process through Session", () => {
         AuthorizeConfirmPlanExpiry: "accepted",
         MarkItemsWritten: "accepted",
         TakeBackImport: "NotImported",
+        MarkItemsTakenBack: "accepted",
         ReopenImport: "NotClosed",
         RemoveImport: "ReviewMovedOn",
         DecideRow: "MatchedSince",

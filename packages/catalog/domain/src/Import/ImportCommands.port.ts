@@ -17,12 +17,11 @@ import type * as O from "effect/Option"
 import type { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection.ts"
-import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn } from "./Import.rejection.ts"
-import type { NotWhatWasShown, PlanBehind } from "./commands/ConfirmImport.command.ts"
+import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
+import type { ConfirmPlanExpired, NotWhatWasShown, PlanBehind } from "./commands/ConfirmImport.command.ts"
 import type { HasItemsInForce } from "./commands/RemoveImport.command.ts"
 import type { NotClosed } from "./commands/ReopenImport.command.ts"
 import type { ItemsStillBeingWritten, MoreKeptThanInForce, NotImported } from "./commands/TakeBackImport.command.ts"
@@ -30,6 +29,7 @@ import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
 
 /** What the model may refuse a confirm with, or the handler's wait for `DraftRows` answer, before anything is written. */
 export type ConfirmRefused =
+  | ConfirmPlanExpired
   | ConfirmStillSaving
   | ImportNotFound
   | NotOpen
@@ -37,6 +37,7 @@ export type ConfirmRefused =
   | NotWhatWasShown
   | PlanBehind
   | ReviewMovedOn
+  | StillBeingTakenBack
 
 /** What the model may refuse a take-back with. */
 export type TakeBackRefused =
@@ -48,7 +49,13 @@ export type TakeBackRefused =
   | ReviewMovedOn
 
 /** What the model may refuse a reopen with. */
-export type ReopenRefused = ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn
+export type ReopenRefused =
+  | ImportNotFound
+  | ItemsStillBeingWritten
+  | NotClosed
+  | NotPermitted
+  | ReviewMovedOn
+  | StillBeingTakenBack
 
 /** What the model may refuse a removal with. */
 export type RemoveRefused = HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn
@@ -74,25 +81,6 @@ export interface ImportCommandsShape {
     readonly seen: number
     readonly shown: string
   }) => Effect.Effect<void, ConfirmRefused>
-  /**
-   * Records that the confirm's items are written (`MarkItemsWritten`, under the plan's id), as today's D1 batch
-   * counted them: the items it created and replaced, and the rows it found already there. A bridge: sent by the
-   * confirm's endpoint after that batch wrote them, until the confirm's own process writes the items. Where D1's
-   * counts are more than the model planned, the model's are sent and both are logged: D1 wins (Benjamin, 2026-11-30).
-   */
-  readonly itemsWritten: (input: {
-    readonly importId: ImportId
-    readonly actor: Member
-    readonly plan: string
-    readonly created: number
-    readonly updated: number
-    readonly alreadyThere: ReadonlyArray<RowId>
-  }) => Effect.Effect<void>
-  /**
-   * The plan of the confirm the model holds standing and not yet written, if any: one whose items today's batch
-   * failed to write after the model recorded it. A bridge, read when the model holds closed an import D1 holds open.
-   */
-  readonly unwrittenPlan: (input: { readonly importId: ImportId }) => Effect.Effect<O.Option<string>>
   /** Sends `TakeBackImport` with what D1 counts of the changed items, under the press's id. */
   readonly takeBack: (input: {
     readonly importId: ImportId

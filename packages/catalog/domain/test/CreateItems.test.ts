@@ -13,6 +13,7 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -36,10 +37,13 @@ import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanS
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
@@ -248,23 +252,32 @@ it.effect(
         { commandId: "stage-test" }
       )
       .pipe(Effect.orDie)
+    const confirm = ConfirmImport.Command.make({
+      importId,
+      planId: confirmId,
+      seen: 0,
+      planAt: 0,
+      shown: "reviewed",
+      plan: "reviewed",
+      created: 1,
+      updated: 1,
+      already: 1,
+      notImported: 1
+    })
     yield* imports
-      .send(
-        ConfirmImport.Command.make({
-          importId,
-          planId: confirmId,
-          seen: 0,
-          planAt: 0,
-          shown: "reviewed",
-          plan: "reviewed",
-          created: 1,
-          updated: 1,
-          already: 1,
-          notImported: 1
-        }),
-        { commandId: confirmId }
-      )
+      .send(confirm, { commandId: confirmId })
       .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    const anotherPlan = ConfirmId.make("00000000-0000-4000-8000-000000000021")
+    const confirmedAgain = yield* imports
+      .send(ConfirmImport.Command.make({ ...confirm, planId: anotherPlan, seen: 1, planAt: 1 }), {
+        commandId: anotherPlan
+      })
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.result)
+    expect(confirmedAgain).toEqual(Result.fail(NotOpen.make({})))
+    const early = yield* imports
+      .send(ReopenImport.Command.make({ importId, seen: 1 }))
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.result)
+    expect(early).toEqual(Result.fail(TakeBackImport.ItemsStillBeingWritten.make({})))
     yield* items
       .send(
         ReplaceItem.Command.make({
@@ -292,11 +305,15 @@ it.effect(
       result: { created: 1, updated: 0, already: 1, notImported: 2, skipped: [{ row: "row-3", why: "changedSince" }] }
     })
     expect(finished).toMatchObject({ created: 1, updated: 0, already: 1, notImported: 2, replaced: 0, writtenAt: 1 })
+    const reopened = yield* imports
+      .send(ReopenImport.Command.make({ importId, seen: 1 }))
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    expect(reopened.events).toEqual([ImportReopened.Event.make({ change: 2, by })])
     const takenBack = yield* imports
-      .send(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 }))
+      .send(TakeBackImport.Command.make({ importId, seen: 2, kept: 0, keptReplaced: 0 }))
       .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
     expect(A.filter(takenBack.events, S.is(ImportTakenBack.Event))).toEqual([
-      ImportTakenBack.Event.make({ change: 2, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by })
+      ImportTakenBack.Event.make({ change: 3, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by })
     ])
   }, Effect.scoped)
 )

@@ -38,6 +38,13 @@ import { AssistantLog } from "./AssistantLog.port.ts"
 import { checkCommand, readByRules } from "./TableView.rules.ts"
 export const noKey = "No AI key is set, so the rules answered."
 
+/**
+ * What an answer says when the table's columns and their values are too long to send to the model. The request is
+ * refused before the day's allowance is touched, so it costs nothing (Benjamin, 2026-11-30).
+ */
+export const tooLarge =
+  "This table's columns and their values are too long to send to the model, so the rules answered."
+
 /** What an answer says when the organization has used the day's model calls; the rules answer until some come back. */
 export const usedUpSentence = (words: string): string => `${words}, so the rules answered.`
 
@@ -75,6 +82,9 @@ class PromptCatalog extends S.Opaque<PromptCatalog, { readonly brand: unique sym
 
 const toJson = S.encodeEffect(S.fromJsonString(PromptCatalog))
 
+/** Whether a prompt is short enough for the model service to take. */
+const fitsModel = S.is(ModelQuestion.fields.prompt)
+
 // What the model is told. The catalog travels as JSON in the prompt; the answer's Schema says the rest.
 const system = A.join(
   [
@@ -107,19 +117,24 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   if (!ModelAvailability.is.on(answerer.status)) {
     return answerByRules({ request, why: noKey })
   }
+  const catalog = yield* toJson(
+    PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })
+  ).pipe(Effect.orDie)
+  const prompt = `The table and its columns:\n${catalog}\n\nThe person asks: ${request.prompt}`
+  // A prompt the model service would refuse is refused here, before a call is taken from the day's allowance.
+  if (!fitsModel(prompt)) {
+    return answerByRules({ request, why: tooLarge })
+  }
   // One call from the day's allowance, taken before the call is made, so a call that fails still counts.
   const call = yield* allowance.take("view")
   if (AllowanceAnswer.guards.usedUp(call)) {
     return answerByRules({ request, why: usedUpSentence(call.reason) })
   }
-  const catalog = yield* toJson(
-    PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })
-  ).pipe(Effect.orDie)
   const asked = yield* answerer
     .ask(
       ModelQuestion.make({
         name: "view",
-        prompt: `The table and its columns:\n${catalog}\n\nThe person asks: ${request.prompt}`,
+        prompt,
         system: O.some(system),
         maxOutputTokens: O.some(1200)
       }),

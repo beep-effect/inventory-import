@@ -24,6 +24,7 @@ import * as Str from "effect/String"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
+import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
@@ -321,10 +322,12 @@ it.effect(
       readAuthor: () => Effect.succeedSome(marcus.name)
     }).pipe(Effect.provideContext(services), Effect.orDie)
     const confirmed = yield* server.ConfirmImport(prepared, { commandId }).pipe(Effect.orDie)
-    yield* memory.control.drain
+    const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+    yield* Effect.repeat(tick, { times: 5 })
     const status = yield* member.ImportStatus.get(importId, { atLeast: confirmed.commits }).pipe(Effect.orDie)
     expect(status).toMatchObject({
       status: "Imported",
+      writtenAt: 3,
       created: 155,
       updated: 0,
       already: 0,

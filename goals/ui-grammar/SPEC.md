@@ -147,20 +147,8 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
 Found by the dry run and not asked yet. Each is asked by dialog at the step that meets it, not before, since the
 pilot tells more than a guess would.
 
-- Which kinds the review region, the client, the kit and the app's web folder open. A slice's web package
-  [opens seven](../../explorations/ideal-architecture/decisions/2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads.md).
-- How a skeleton beside its component marks itself: `ViewsSkeleton` has a slot of its own, `PageHeaderSkeleton`
-  carries the header's slots. Asked with step 6's law of a component's names.
-- Whether a module-level `const X = lazyScreen(...)` in a screen is a second component (research 05, ruling R1):
-  five in two screens today.
-- Whether a capitalised function that is drawn as JSX, but whose own body draws none, counts as a component for the
-  laws of names and props: six today (`ThemeProvider`, and five small ones inside screens).
-- Whether the web state file's shape is held by a law in step 6, or from step 12 when its three files are reshaped.
-- A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named
-  components that a `.data.ts` names, or a `.tsx` form of `data` and `atoms`.
-- Where a tagged error of a UI package lives when what fails with it is no rule.
 - What `update` answers: a record `{ state, intents }`, which keeps the draft a rename, or a tuple.
-- The name of the shared browser package.
+- Whether the unsafe-asserts ledger (a count by reason) carries a split, when a step splits a file it lists.
 
 Each has its reading and its options in research
 [05](../../explorations/module-taxonomy/research/05-catalog-web-placed.md),
@@ -194,8 +182,15 @@ In `explorations/module-taxonomy/decisions/`:
   and [noticeWords is renamed with catalog-web](../../explorations/module-taxonomy/decisions/2026-11-30-noticewords-is-renamed-with-catalog-web.md)
 - for step 6's laws: [only the context's own files sit at a module package's root](../../explorations/module-taxonomy/decisions/2026-11-30-only-the-contexts-own-files-sit-at-a-module-packages-root.md),
   [every test sits in a module's folder](../../explorations/module-taxonomy/decisions/2026-11-30-every-test-of-a-module-package-sits-in-a-modules-folder.md),
-  [the atoms law reads source, not tests](../../explorations/module-taxonomy/decisions/2026-11-30-the-atoms-law-reads-source-not-tests.md)
-  and [the words law reads values only](../../explorations/module-taxonomy/decisions/2026-11-30-the-words-law-reads-values-only.md)
+  [the atoms law reads source, not tests](../../explorations/module-taxonomy/decisions/2026-11-30-the-atoms-law-reads-source-not-tests.md),
+  [the words law reads values only](../../explorations/module-taxonomy/decisions/2026-11-30-the-words-law-reads-values-only.md),
+  [the web state shape is a law from step 6](../../explorations/module-taxonomy/decisions/2026-11-30-the-web-state-shape-is-a-law-from-step-6.md),
+  [a lazy screen constant is a second component](../../explorations/module-taxonomy/decisions/2026-11-30-a-lazy-screen-constant-is-a-second-component.md)
+  [a capitalised function drawn as JSX is a component](../../explorations/module-taxonomy/decisions/2026-11-30-a-capitalised-function-drawn-as-jsx-is-a-component.md),
+  [a table's cells are named components a data file names](../../explorations/module-taxonomy/decisions/2026-11-30-a-tables-cells-are-named-components-a-data-file-names.md),
+  [a UI tagged error sits beside the code that fails with it](../../explorations/module-taxonomy/decisions/2026-11-30-a-ui-tagged-error-sits-beside-the-code-that-fails-with-it.md),
+  [a skeleton is held by its name, not a slot](../../explorations/module-taxonomy/decisions/2026-11-30-a-skeleton-is-held-by-its-name-not-a-slot.md)
+  and [a flat package's tests stay flat](../../explorations/module-taxonomy/decisions/2026-11-30-a-flat-packages-tests-stay-flat.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
 
@@ -207,3 +202,8 @@ In `explorations/ideal-architecture/decisions/`, since each changes a rule of th
 - [shared browser code lives in one foundation package](../../explorations/ideal-architecture/decisions/2026-11-29-shared-browser-code-lives-in-one-foundation-package.md)
   and [create-package offers a foundation kind, browser](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-offers-a-foundation-kind-browser.md)
 - [a moved file's ledger entries follow it and never grow](../../explorations/ideal-architecture/decisions/2026-11-29-a-moved-files-ledger-entries-follow-it-and-never-grow.md)
+  with [a carried line's reach is held by review](../../explorations/ideal-architecture/decisions/2026-11-30-a-carried-ledger-lines-reach-is-held-by-review.md)
+  and [a carried line names sources of its own law](../../explorations/ideal-architecture/decisions/2026-11-30-a-carried-ledger-line-names-sources-of-its-own-law.md)
+- [each UI package opens the kinds others read of it](../../explorations/ideal-architecture/decisions/2026-11-30-each-ui-package-opens-the-kinds-others-read-of-it.md)
+  and [the client's TestWorld is a named exception](../../explorations/ideal-architecture/decisions/2026-11-30-the-clients-testworld-is-a-named-exception.md)
+- [the shared browser package is @beep/browser](../../explorations/ideal-architecture/decisions/2026-11-30-the-shared-browser-package-is-beep-browser.md)

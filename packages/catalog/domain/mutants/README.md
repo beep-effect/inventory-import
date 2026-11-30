@@ -127,6 +127,22 @@ command's rule by name (`item-replace-version`, `item-restore-version`, `item-re
 removal that records on an item not stored breaks `OnlyACreateRecordsOnAnItemNotStored`. The other 229 were not run
 again with the item's story file added to `stories`.
 
+Fifteen more came with the walk of a take-back's items (catalog-22, 2026-11-30): `MarkItemsTakenBack`'s three checks
+(a take-back not the import's last, a walk already recorded, more kept than the file has rows), each field of
+`ItemsTakenBack`, the command made to record nothing, the walk's mark and count in force in `ItemsTakenBack`'s
+`evolve`, and the take-back's own new fields (`since` on `ImportTakenBack`, `tookBackAt` in its `evolve`). Run
+together (`--only`), all as recorded: 10 held by a rule (`AWalkIsRecordedOnceForTheLastTakeBack`,
+`AWalkSaysWhatItDid`, `NoMoreInForceThanRows`, `EveryEventSaysWhose`, `WhatIsInForceThenIsWhatWasKept`), 1 by the
+proof with no rule (`markback-nothing`, "is never accepted") and 4 by a story only (the kept rows, `since`,
+`tookBackAt` and the walk's mark in `evolve`). The check that a removed import records nothing has no mutant: with it
+removed a removed import still records nothing, since it holds no take-back to name, so the change is not one any
+test could notice; it is there for the type of the state.
+
+Two more came with the wait for that walk (Benjamin, 2026-11-30, "an import being taken back cannot be reopened or
+confirmed"): the `StillBeingTakenBack` check taken out of `ReopenImport` (`reopen-still-taken-back`) and out of
+`ConfirmImport` (`confirm-still-taken-back`). Run together (`--only`), both as recorded: held by the rule
+`NothingReopensOrConfirmsWhileItemsAreTakenBack`, each naming its own command.
+
 ## Where they run
 
 The sample is the turbo task `mutants:sample` (`bun run --cwd packages/catalog/domain mutants:sample`), part of

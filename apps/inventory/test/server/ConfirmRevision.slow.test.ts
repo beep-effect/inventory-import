@@ -53,7 +53,7 @@ import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { recorded } from "./support/model.ts"
+import { itemsWritten, recorded } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
@@ -319,11 +319,12 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       expect([again.status, again.history]).toEqual([first.status, first.history])
       expect(A.map(A.getSomes([again.result]), (result) => result.created)).toEqual([25])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(25)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(events, (event) => [event.tag, event.commandId])).toEqual([
         ["ImportStaged", staged.id],
         ["ImportConfirmed", payload.commandId],
-        ["ItemsWritten", `${payload.commandId}:written`]
+        ["ItemsWritten", `items-written/${payload.commandId}`]
       ])
       expect(A.map(events, (event) => event.by)).toEqual([O.some("mem_marcus"), O.some("mem_marcus"), O.none()])
     })
@@ -377,10 +378,11 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
         | Effect.Error<ReturnType<typeof stage>>
         | Effect.Error<ReturnType<typeof upload>>
         | Effect.Error<ReturnType<typeof confirmOf>>,
-        TestApiNeeds<"imports" | "items">
+        TestApiNeeds<"imports" | "items"> | Models
       > {
         const staged = yield* upload({ client, table: yield* stage(new File([clean], fileName)) }).pipe(marcus)
         yield* confirmOf(staged)
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
         return yield* client.imports.reopen({ params: { id: staged.id } }).pipe(marcus)
       })
       const confirms = (id: ImportId) =>

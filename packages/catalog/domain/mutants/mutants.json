@@ -62,6 +62,36 @@
       ]
     },
     {
+      "key": "reopen-still-taken-back",
+      "target": "import",
+      "kind": "check",
+      "file": "src/Import/commands/ReopenImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.ReopenImport\")"],
+      "old": "    if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["NothingReopensOrConfirmsWhileItemsAreTakenBack"],
+      "trialStories": [
+        "a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused"
+      ]
+    },
+    {
+      "key": "confirm-still-taken-back",
+      "target": "import",
+      "kind": "check",
+      "file": "src/Import/commands/ConfirmImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.ConfirmImport\")"],
+      "old": "    if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["NothingReopensOrConfirmsWhileItemsAreTakenBack"],
+      "trialStories": [
+        "an import whose take-back is still putting its items back is neither opened again nor confirmed"
+      ]
+    },
+    {
       "key": "markwritten-repeat",
       "target": "import",
       "kind": "nothing",
@@ -5064,6 +5094,210 @@
       "trialStories": [
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
         "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "markback-superseded",
+      "target": "import",
+      "kind": "check",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "    if (cmd.takeBack !== s.tookBackAt) return []\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AWalkIsRecordedOnceForTheLastTakeBack"],
+      "trialStories": []
+    },
+    {
+      "key": "markback-repeat",
+      "target": "import",
+      "kind": "check",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "    if (s.walkedAt === s.tookBackAt) return []\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AWalkIsRecordedOnceForTheLastTakeBack"],
+      "trialStories": []
+    },
+    {
+      "key": "markback-kept-rows",
+      "target": "import",
+      "kind": "check",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "    if (cmd.kept > s.rows) return []\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["NoMoreInForceThanRows"],
+      "trialStories": []
+    },
+    {
+      "key": "markback-nothing",
+      "target": "import",
+      "kind": "nothing",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "    if (cmd.kept > s.rows) return []\n",
+      "new": "    if (cmd.kept > s.rows) return []\n    return []\n",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": []
+    },
+    {
+      "key": "markback-f-takeback",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "        takeBack: cmd.takeBack,",
+      "new": "        takeBack: s.walkedAt,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AWalkIsRecordedOnceForTheLastTakeBack"],
+      "trialStories": []
+    },
+    {
+      "key": "markback-f-removed",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "        removed: cmd.removed,",
+      "new": "        removed: cmd.kept,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AWalkSaysWhatItDid"],
+      "trialStories": []
+    },
+    {
+      "key": "markback-f-restored",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "        restored: cmd.restored,",
+      "new": "        restored: cmd.removed,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AWalkSaysWhatItDid"],
+      "trialStories": []
+    },
+    {
+      "key": "markback-f-kept",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "        kept: cmd.kept,",
+      "new": "        kept: cmd.removed,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["NoMoreInForceThanRows", "AWalkSaysWhatItDid"],
+      "trialStories": []
+    },
+    {
+      "key": "markback-f-keptreplaced",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "        keptReplaced: cmd.keptReplaced,",
+      "new": "        keptReplaced: cmd.kept,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AWalkSaysWhatItDid"],
+      "trialStories": []
+    },
+    {
+      "key": "markback-f-keptrows",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "        keptRows: cmd.keptRows,",
+      "new": "        keptRows: [],",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: the walk of the last take-back is recorded once with what it did; a repeat and an unknown take-back record nothing"
+      ]
+    },
+    {
+      "key": "markback-f-by",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
+      "old": "        by: actor.memberId",
+      "new": "        by: actor.organizationId",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["EveryEventSaysWhose"],
+      "trialStories": []
+    },
+    {
+      "key": "itemstakenback-state-walked",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/events/ItemsTakenBack.event.ts",
+      "anchors": ["ImportState.guards.TakenBack(s)"],
+      "until": ": ImportState.guards.Open(s)",
+      "old": "walkedAt: e.takeBack,",
+      "new": "walkedAt: s.walkedAt,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
+      ]
+    },
+    {
+      "key": "itemstakenback-state-inforce",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/events/ItemsTakenBack.event.ts",
+      "anchors": ["ImportState.guards.TakenBack(s)"],
+      "old": "inForce: e.kept",
+      "new": "inForce: s.inForce",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["WhatIsInForceThenIsWhatWasKept"],
+      "trialStories": []
+    },
+    {
+      "key": "takeback-f-since",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/TakeBackImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.TakeBackImport\")"],
+      "old": "since: s.tookBackAt",
+      "new": "since: 0",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused"
+      ]
+    },
+    {
+      "key": "takentback-state-tookback",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/events/ImportTakenBack.event.ts",
+      "anchors": ["ImportState.guards.Imported(s)"],
+      "old": "tookBackAt: e.change,",
+      "new": "tookBackAt: s.tookBackAt,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ]
     }
   ]
