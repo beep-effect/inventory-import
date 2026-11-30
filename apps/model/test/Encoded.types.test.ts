@@ -7,10 +7,13 @@
 
 import { describe, expectTypeOf, it } from "vitest"
 
-import type * as M0 from "../src/Telemetry.layer.ts"
+import type * as M0 from "@inventory/model-app/HostedModel"
+
+import type * as M1 from "../src/Telemetry.layer.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
-    expectTypeOf<M0.Collector.Encoded>().toEqualTypeOf<typeof M0.Collector.Encoded>()
+    expectTypeOf<M0.HostedModel.Encoded>().toEqualTypeOf<typeof M0.HostedModel.Encoded>()
+    expectTypeOf<M1.Collector.Encoded>().toEqualTypeOf<typeof M1.Collector.Encoded>()
   })
 })

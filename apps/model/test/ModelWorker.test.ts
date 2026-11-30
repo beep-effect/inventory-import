@@ -16,6 +16,7 @@
 
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -48,10 +49,10 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { address } from "../src/Address.data.ts"
-import { memberPrefix, serverPrefix } from "../src/Model.route.ts"
-import { workerOn } from "../src/Models.host.ts"
+import { HostedModel, memberPathOf, serverPathOf } from "../src/HostedModel.schema.ts"
+import { modelsWorker, workerOn } from "../src/Models.host.ts"
 import { sessionsOver } from "../src/SignIn.layer.ts"
-import { UsageHosted, usageWorker } from "../src/Usage.host.ts"
+import { UsageHosted } from "../src/Usage.host.ts"
 import { PeopleStillIn, SessionTest, ana, as, hal, saidPerCall, throughBinding } from "./support/binding.ts"
 import { authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
@@ -64,6 +65,29 @@ type UsageCallError = Domain.ConsistencyTimeout | AllowanceReadError | DayUsedUp
 /** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */
 const at = (path: string) => `http://model${path}`
 
+/** The usage model's two addresses on the Worker. */
+const usageMember = memberPathOf("usage")
+const usageServer = serverPathOf("usage")
+
+/**
+ * Paths that name no hosted model's Api: none of the Worker's, usage's addresses before host-14, a name the Worker
+ * does not host, and usage with no Api or another after it.
+ */
+const unanswered = [
+  "/",
+  "/members",
+  "/servers/x",
+  "/api/model",
+  "/member",
+  "/member/mem_ana",
+  "/server",
+  "/nobody/member",
+  "/nobody/server",
+  "/usage",
+  "/usage/members",
+  "/usage/servers/x"
+] as const
+
 /** A Worker's `fetch`, and a client whose requests it answers, for the life of the test. */
 const bindingTo = Effect.fnUntraced(function* <E, R>(
   worker: Effect.Effect<{ readonly fetch: HttpEffect }, E, R>
@@ -74,7 +98,7 @@ const bindingTo = Effect.fnUntraced(function* <E, R>(
 })
 
 /** The usage model's `fetch` on the platform and session of the test's layer. */
-const binding = bindingTo(usageWorker)
+const binding = bindingTo(modelsWorker)
 
 /** What a call was refused with, or what it answered, as a value a test compares. */
 const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>
@@ -136,6 +160,30 @@ const signedInWorker = ({
     })
   )
 
+/** The commands an Api serves, by tag. */
+type Serving = { readonly commands: ReadonlyArray<{ readonly tag: string }> }
+
+/**
+ * Each hosted model's two Apis as declared: one entry for each name of `HostedModel`, so a model that joins the list
+ * fails the type-check here until its Apis are named.
+ */
+const declared: { readonly [model in HostedModel]: { readonly member: Serving; readonly server: Serving } } = {
+  usage: { member: UsageMemberApi, server: UsageServerApi }
+}
+
+describe("the Apis at each hosted model's two addresses", () => {
+  it("a model's member Api lists none of the commands its server Api serves", () => {
+    const tags = (api: Serving) => A.map(api.commands, (command) => command.tag)
+    const shared = A.map(HostedModel.literals, (model) => [
+      model,
+      A.intersection(tags(declared[model].member), tags(declared[model].server))
+    ])
+    expect(shared).toEqual(A.map(HostedModel.literals, (model) => [model, []]))
+    // Said by name for usage: the server's one command is not a member's.
+    expect(tags(declared.usage.server)).toEqual(["TakeCall"])
+  })
+})
+
 describe("the model's Worker", () => {
   layer(
     Layer.mergeAll(SessionTest, SessionSaidPerCall, UsageHosted).pipe(
@@ -144,17 +192,17 @@ describe("the model's Worker", () => {
     )
   )("behind a session", (it) => {
     it.effect(
-      "takes TakeCall at the server prefix, and a member reads the count at the member prefix",
+      "takes TakeCall at usage's server address, and a member reads the count at its member address",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         UsageCallError,
         RpcMiddleware.ForClient<Session> | Internals | Scope.Scope | Session
       > {
         const client = yield* binding
-        const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
+        const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
-        const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${ana.memberId}`)).pipe(
+        const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${ana.memberId}`)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
         const taken = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "view" }, as(ana))
@@ -164,7 +212,7 @@ describe("the model's Worker", () => {
     )
 
     it.effect(
-      "takes nothing when TakeCall is sent to the member prefix, whose Api serves no command",
+      "takes nothing when TakeCall is sent to usage's member address, whose Api serves no command",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Domain.ConsistencyTimeout | AllowanceReadError,
@@ -172,14 +220,14 @@ describe("the model's Worker", () => {
       > {
         expect(UsageMemberApi.commands).toEqual([])
         const client = yield* binding
-        const misrouted = yield* UsageServerApi.clientHttp(at(memberPrefix)).pipe(
+        const misrouted = yield* UsageServerApi.clientHttp(at(usageMember)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
         const sent = yield* misrouted
           .TakeCall({ organizationId: hal.organizationId, purpose: "view" }, as(hal))
           .pipe(Effect.exit)
         assertTrue(sent.pipe(Exit.isFailure))
-        const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${hal.memberId}`)).pipe(
+        const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${hal.memberId}`)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
         const read = yield* member.AllowanceToday.get(hal.organizationId, { ...as(hal), atLeast: [] })
@@ -188,7 +236,7 @@ describe("the model's Worker", () => {
     )
 
     it.effect(
-      "answers a path under neither prefix with a 404 and no body",
+      "answers a path that names no hosted model's Api with a 404 and no body: the old addresses, an unknown model",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         HttpClientError.HttpClientError,
@@ -196,21 +244,18 @@ describe("the model's Worker", () => {
       > {
         const client = yield* binding
         const statuses = yield* Effect.forEach(
-          ["/", "/members", "/servers/x", "/api/model"],
+          unanswered,
           (path) =>
             client
               .execute(HttpClientRequest.post(at(path)))
               .pipe(
-                Effect.flatMap((response) => Effect.map(response.text, (body) => [response.status, body] as const))
+                Effect.flatMap((response) =>
+                  Effect.map(response.text, (body) => [path, response.status, body] as const)
+                )
               ),
           { concurrency: 1 }
         )
-        expect(statuses).toEqual([
-          [404, ""],
-          [404, ""],
-          [404, ""],
-          [404, ""]
-        ])
+        expect(statuses).toEqual(A.map(unanswered, (path) => [path, 404, ""]))
       }, Effect.scoped)
     )
   })
@@ -224,10 +269,10 @@ describe("the model's Worker", () => {
           const signedIn = yield* signedInMember(store, dana)
           const client = yield* signedInWorker({ store, memberships: [membershipOf(dana, signedIn.userId)] })
           const withCookie = { headers: { cookie: signedIn.cookie } }
-          const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
+          const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
-          const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${dana.memberId}`)).pipe(
+          const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${dana.memberId}`)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
           const taken = yield* server.TakeCall({ organizationId: dana.organizationId, purpose: "view" }, withCookie)
@@ -251,10 +296,10 @@ describe("the model's Worker", () => {
           const store = authStore()
           const signedIn = yield* signedInMember(store, dana)
           const client = yield* signedInWorker({ store, memberships: [membershipOf(dana, signedIn.userId)] })
-          const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
+          const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
-          const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${dana.memberId}`)).pipe(
+          const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${dana.memberId}`)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
           // The test session's header names Dana, and the Worker's own session reads no header for who acts.
@@ -283,10 +328,10 @@ describe("the model's Worker", () => {
           const signedIn = yield* signedInMember(store, vic)
           const client = yield* signedInWorker({ store, memberships: [membershipOf(vic, signedIn.userId)] })
           const withCookie = { headers: { cookie: signedIn.cookie } }
-          const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
+          const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
-          const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${vic.memberId}`)).pipe(
+          const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${vic.memberId}`)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
           const check = yield* server
