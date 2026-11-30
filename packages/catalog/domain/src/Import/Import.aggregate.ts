@@ -40,6 +40,8 @@ import {
   ASuggestionWritesNothing,
   ATakeBackIsOfEverythingInForce,
   AViewerChangesNothing,
+  AWalkIsRecordedOnceForTheLastTakeBack,
+  AWalkSaysWhatItDid,
   AnAgentAsksNoHigherThanItsRole,
   AnImportIsOpenedAgainOnlyByReopen,
   AnImportNeverChangesOrganization,
@@ -47,6 +49,7 @@ import {
   EveryChangeHasItsOwnNumber,
   EveryEventSaysWhose,
   NothingIsWrittenBeforeConfirm,
+  NothingReopensOrConfirmsWhileItemsAreTakenBack,
   OnlyAConfirmWithItemsWrittenIsTakenBack,
   OnlyAnImportWithAConfirmStandingIsTakenBack,
   OnlyAnImportWithNothingInForceIsRemoved,
@@ -56,6 +59,7 @@ import {
 } from "./Import.transition.ts"
 import * as AuthorizeConfirmPlanExpiry from "./commands/AuthorizeConfirmPlanExpiry.command.ts"
 import * as ConfirmImport from "./commands/ConfirmImport.command.ts"
+import * as MarkItemsTakenBack from "./commands/MarkItemsTakenBack.command.ts"
 import * as MarkItemsWritten from "./commands/MarkItemsWritten.command.ts"
 import * as MatchColumn from "./commands/MatchColumn.command.ts"
 import * as RecordSuggestion from "./commands/RecordSuggestion.command.ts"
@@ -72,6 +76,7 @@ import * as ImportRemoved from "./events/ImportRemoved.event.ts"
 import * as ImportReopened from "./events/ImportReopened.event.ts"
 import * as ImportStaged from "./events/ImportStaged.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
+import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
@@ -108,8 +113,11 @@ export class Import extends Domain.Aggregate(
       EveryChangeHasItsOwnNumber,
       OnlyAnImportWithAConfirmStandingIsTakenBack,
       OnlyAConfirmWithItemsWrittenIsTakenBack,
+      NothingReopensOrConfirmsWhileItemsAreTakenBack,
       ATakeBackIsOfEverythingInForce,
       AndOfEverythingReplaced,
+      AWalkIsRecordedOnceForTheLastTakeBack,
+      AWalkSaysWhatItDid,
       EveryEventSaysWhose,
       AMatchIsOfThisOpening,
       ASuggestionWritesNothing,
@@ -134,6 +142,7 @@ export class Import extends Domain.Aggregate(
       MarkItemsWritten.Command,
       AuthorizeConfirmPlanExpiry.Command,
       TakeBackImport.Command,
+      MarkItemsTakenBack.Command,
       ReopenImport.Command,
       RemoveImport.Command
     ],
@@ -148,6 +157,7 @@ export class Import extends Domain.Aggregate(
       MarkItemsWritten: MarkItemsWritten.decide,
       AuthorizeConfirmPlanExpiry: AuthorizeConfirmPlanExpiry.decide,
       TakeBackImport: TakeBackImport.decide,
+      MarkItemsTakenBack: MarkItemsTakenBack.decide,
       ReopenImport: ReopenImport.decide,
       RemoveImport: RemoveImport.decide
     },
@@ -161,6 +171,7 @@ export class Import extends Domain.Aggregate(
       ItemsWritten: ItemsWritten.evolve,
       ConfirmPlanFenced: ConfirmPlanFenced.evolve,
       ImportTakenBack: ImportTakenBack.evolve,
+      ItemsTakenBack: ItemsTakenBack.evolve,
       ImportReopened: ImportReopened.evolve,
       ImportRemoved: ImportRemoved.evolve
     }

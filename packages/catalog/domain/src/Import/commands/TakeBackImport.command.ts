@@ -91,6 +91,9 @@ export class Command extends Domain.Command(
  * `ItemsStillBeingWritten` while the last confirm is writing; `MoreKeptThanInForce` when `kept` is more than
  * is in force or `keptReplaced` more than was replaced.
  *
+ * The event names the import's take-back before this one (`since`, 0 for none), so the walk of this one's items leaves
+ * alone the replacements an earlier take-back already walked.
+ *
  * @category behavior
  * @since 0.0.0
  */
@@ -136,7 +139,8 @@ export const decide: {
         kept: cmd.kept,
         restored: s.replaced - cmd.keptReplaced,
         keptReplaced: cmd.keptReplaced,
-        by: actor.memberId
+        by: actor.memberId,
+        since: s.tookBackAt
       })
     ]
   })

@@ -118,7 +118,7 @@ describe("laws diagnostics", () => {
       const added = "packages/x/src/added.ts"
       const grew = yield* inTree(held, inRepository({ ...ledger({ [listed]: 2, [added]: 1 }), [added]: directives(1) }))
       expect(grew).toContain(
-        `err: ${added}  is in ${diagnosticsLedger} but not on main: a ledger only loses files. Fix the file instead`
+        `err: ${added}  is in ${diagnosticsLedger} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       )
       const gone = yield* inTree(
         { ...ledger({ [listed]: 1, "packages/x/src/gone.ts": 1 }), [listed]: directives(1) },
@@ -369,7 +369,7 @@ describe("laws diagnostics", () => {
       )
       const broken = yield* inTree({ [diagnosticsLedger]: json({ "a.ts": 0 }) }, inRepository())
       expect(broken).toContain(
-        `err: ${diagnosticsLedger} is not a ledger: an object of files, each with a number of places, one at least`
+        `err: ${diagnosticsLedger} is not a ledger: an object of files, each with a number of places, one at least, or { "places": n, "from": [the files on main they came from] }`
       )
     })
   )
