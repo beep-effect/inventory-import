@@ -23,6 +23,7 @@ import {
   TurboTask
 } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence, checkSummary } from "../src/commands/Check/CheckSummary.task.ts"
+import { consoleMark, linesSince } from "./support/console.ts"
 import { inTree } from "./support/tree.ts"
 
 const task = (taskId: string, exitCode: number, directory = "", logFile = `.turbo/${taskId}.log`) =>
@@ -476,12 +477,14 @@ layer(TestConsole.layer)("failing checks report their own run", (it) => {
     inTree(
       oldRun,
       Effect.gen(function* () {
+        const mark = yield* consoleMark
         const result = yield* Effect.result(checkRun(["sh", "-c", "exit 7"]))
         assertFailure(result, CheckRunFailed.make({ code: 7 }))
-        const lines = yield* TestConsole.errorLines
-        const errors = A.join(A.map(lines, String), "\n")
-        expect(errors).toContain(".turbo/runs (no new record from this run)")
-        expect(errors).not.toContain("Error: older diagnostic")
+        // What the person reads when `bun run check` fails, on standard error only: the heading, then why there is
+        // no summary to give, and nothing of the older run.
+        const noRun = CheckFinding.cases.NoRun.make({ runs: ".turbo/runs (no new record from this run)" })
+        const [logs, errors] = yield* linesSince(mark)
+        expect([logs, errors]).toEqual([[], ["\nCheck failures", checkSentence(noRun).text]])
       })
     )
   )
