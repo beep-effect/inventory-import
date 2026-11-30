@@ -323,7 +323,9 @@ const expectedLines = (pin: RobotLock): ReadonlyArray<string> => [
 ]
 
 layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
-  it.effect("passes on Java 17 and the approved jar: every run, each named for its ban or its fixture", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "passes on Java 17 and the approved jar: every run, each named for its ban or its fixture",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* gate({})
       assertSuccess(run.result, expectedLines(run.pin))
       // Each run is the profile check and then the reasoner, with the pinned Java and no other.
@@ -334,7 +336,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("the pin is what decisions 112 and 113 approved", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+  it.effect(
+    "the pin is what decisions 112 and 113 approved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const pin = yield* robotPin
       expect({ ...pin }).toStrictEqual({
         tool: "ROBOT",
@@ -530,7 +534,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("refusal 1: no Java is installed", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "refusal 1: no Java is installed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({ javas: [absent] })
       expect(O.exists(run.refusal, S.is(JavaNotPinned))).toBe(true)
       expect(run.sentence).toContain("Java 17 is not installed")
@@ -539,7 +545,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("refusal 2: Java is installed and is not 17", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "refusal 2: Java is installed and is not 17",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({
         javas: [
           java27,
@@ -563,7 +571,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("refusal 3: the jar is not there and cannot be fetched", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "refusal 3: the jar is not there and cannot be fetched",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({ jar: O.none(), fetchFails: O.some("no route to host") })
       expect(O.exists(run.refusal, S.is(JarNotFetched))).toBe(true)
       expect(run.sentence).toContain(`could not be fetched from ${run.pin.url}: no route to host`)
@@ -575,7 +585,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("refusal 4: the jar's bytes do not hash to the pin, kept or just fetched", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "refusal 4: the jar's bytes do not hash to the pin, kept or just fetched",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const other = JarFound.make({ sha256: Str.repeat(64)("0"), bytes: ByteSize.bytes(82708624) })
       const kept = yield* refusalOf({ jar: O.some(other) })
       expect(O.exists(kept.refusal, S.is(JarNotPinned))).toBe(true)
@@ -599,7 +611,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("fetches the jar once when it is missing, and says so", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "fetches the jar once when it is missing, and says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* gate({ jar: O.none() })
       expect(run.fetches).toStrictEqual([run.pin.url])
       assertTrue(Result.isSuccess(run.result), "expected the tested value to be present")
@@ -607,7 +621,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("fails when a run that must be inconsistent is found consistent", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "fails when a run that must be inconsistent is found consistent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({ robot: () => fine })
       expect(O.exists(run.refusal, S.is(RunRefused))).toBe(true)
       expect(run.sentence).toContain(
@@ -629,7 +645,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("fails when a run that must be inconsistent stops for another reason: a crash is no refusal", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "fails when a run that must be inconsistent stops for another reason: a crash is no refusal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({
         robot: (command, document) =>
           command === "reason" && honest(document, command).code !== 0
@@ -641,7 +659,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("fails when a refused file is not in the DL profile: the refusal must be the inconsistency", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "fails when a refused file is not in the DL profile: the refusal must be the inconsistency",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({
         robot: (command, document) =>
           command === "validate-profile" && Str.includes("test_Ravi> a inv:Tenant")(document)
@@ -656,7 +676,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("fails when a run that must be consistent is not, and when it stops for another reason", Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+  it.effect(
+    "fails when a run that must be consistent is not, and when it stops for another reason",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const all = yield* refusalOf({ robot: (command) => (command === "reason" ? inconsistent : fine) })
       expect(all.sentence).toContain(
         "the thread's graph: it must be consistent, and the reasoner reports an inconsistency"
@@ -669,7 +691,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it.effect("a run's document states the triples its files state apart, no more and no fewer", Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused> {
+  it.effect(
+    "a run's document states the triples its files state apart, no more and no fewer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused> {
       const base = "https://example.invalid/unused/"
       const linesIn = (text: string) => Effect.map(readTurtle(base, text), linesOf)
       const each = yield* Effect.forEach(
@@ -806,7 +830,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     ).toStrictEqual([inPacket("CQ-P33.fixture.ttl")])
   })
 
-  it.effect("every hand-written fixture is held consistent by a run of its own, the thread's by its graph", Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused> {
+  it.effect(
+    "every hand-written fixture is held consistent by a run of its own, the thread's by its graph",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused> {
       const base = "https://example.invalid/unused/"
       // The thread's hand-written text is not a file of its own: the thread's graph, the lift beside it, holds it.
       expect(unrun(runs)).toStrictEqual(["CQ-P06.fixture.ttl"])
