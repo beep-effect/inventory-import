@@ -146,7 +146,8 @@ const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unk
         notImported: 0
       })
     ),
-  MarkItemsWritten: (client) => answer(client.MarkItemsWritten({ importId, plan: "confirm-1" })),
+  MarkItemsWritten: (client) =>
+    answer(client.MarkItemsWritten({ importId, plan: "confirm-1", created: 0, updated: 0, skipped: [] })),
   TakeBackImport: (client) => answer(client.TakeBackImport({ importId, seen: 0, kept: 0, keptReplaced: 0 })),
   RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 })),
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId }))
@@ -318,11 +319,17 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       expect(refusal).toEqual(Result.fail(ItemsStillBeingWritten.make({})))
       expect(control.commits.length).toBe(before)
 
-      const marked = yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId })
+      const marked = yield* server.MarkItemsWritten({
+        importId,
+        plan: confirmInput.planId,
+        created: 0,
+        updated: 0,
+        skipped: []
+      })
       expect(marked.commits).toHaveLength(1)
       const history = yield* member.ImportStatus.list(importId, { atLeast: marked.commits })
       expect(A.last(A.map(history.entries, (entry) => entry.event))).toEqual(
-        O.some(ItemsWritten.Event.make({ plan: confirmInput.planId }))
+        O.some(ItemsWritten.Event.make({ plan: confirmInput.planId, created: 0, updated: 0, skipped: [] }))
       )
       yield* server.TakeBackImport(takeBack)
       expect(control.commits.length).toBe(before + 2)
@@ -334,7 +341,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ServerSendError | ViewError, Scope.Scope> {
       const { member, server, control } = yield* stageForWrite()
       yield* server.ConfirmImport(confirmInput)
-      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId })
+      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId, created: 0, updated: 0, skipped: [] })
 
       const takeBack = { importId, seen: 1, kept: 0, keptReplaced: 0 }
       const options = { commandId: "take-back-first" }
@@ -362,7 +369,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ServerSendError, Scope.Scope> {
       const { server, control } = yield* stageForWrite()
       yield* server.ConfirmImport(confirmInput)
-      const mark = { importId, plan: confirmInput.planId }
+      const mark = { importId, plan: confirmInput.planId, created: 0, updated: 0, skipped: [] }
       const before = control.commits.length
       yield* server.MarkItemsWritten(mark, { commandId: "mark-first" })
       expect(control.commits.length).toBe(before + 1)
@@ -376,21 +383,21 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ServerSendError | ReopenError, Scope.Scope> {
       const { member, server, control } = yield* stageForWrite()
       yield* server.ConfirmImport(confirmInput)
-      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId })
+      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId, created: 0, updated: 0, skipped: [] })
       yield* member.ReopenImport({ importId, seen: 1 })
       const nextPlan = "confirm-2"
       yield* server.ConfirmImport({ ...confirmInput, planId: nextPlan, seen: 2, planAt: 2 })
 
       const takeBack = { importId, seen: 3, kept: 0, keptReplaced: 0 }
       const before = control.commits.length
-      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId })
+      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId, created: 0, updated: 0, skipped: [] })
       expect(control.commits.length).toBe(before)
-      yield* server.MarkItemsWritten({ importId, plan: "never-confirmed" })
+      yield* server.MarkItemsWritten({ importId, plan: "never-confirmed", created: 0, updated: 0, skipped: [] })
       const refusal = yield* Effect.result(server.TakeBackImport(takeBack))
       expect(refusal).toEqual(Result.fail(ItemsStillBeingWritten.make({})))
       expect(control.commits.length).toBe(before)
 
-      const marked = yield* server.MarkItemsWritten({ importId, plan: nextPlan })
+      const marked = yield* server.MarkItemsWritten({ importId, plan: nextPlan, created: 0, updated: 0, skipped: [] })
       expect(marked.commits).toHaveLength(1)
       yield* server.TakeBackImport(takeBack)
     }, Effect.scoped)

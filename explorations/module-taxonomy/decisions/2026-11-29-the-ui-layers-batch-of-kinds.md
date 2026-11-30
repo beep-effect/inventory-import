@@ -40,7 +40,8 @@ recommended option.
 - Corrected the same day, after the dry run read the files: `Session.decode.ts` and `FontFamily.codec.ts` export
   functions, so they are rules and not values, as he was first shown; the DOM helpers and the kit's `PageRuntime.ts`
   go to the new foundation package and do not stay in the kit. The rows of the table are as he chose them.
-- Found by the dry run and not asked yet: the `app` layer holds neither `value` nor `hook`.
+- Found by the dry run, and answered on 2026-11-30: the `app` layer held neither `value` nor `hook`;
+  [it holds both](2026-11-30-the-app-layer-holds-value-and-hook.md).
 - No words kind: a table of words is `data` and a function that builds a sentence is `rules`, as
   module-kinds-everywhere step 7 left it.
 - Lands with: [goals/ui-grammar](../../../goals/ui-grammar/SPEC.md).
