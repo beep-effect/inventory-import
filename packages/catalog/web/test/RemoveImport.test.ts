@@ -67,8 +67,9 @@ const world = (remove: () => Effect.Effect<void, ImportNotFound | AlreadyImporte
 }
 
 describe("removing an open import", () => {
-  it.live("that is already gone counts as removed", () =>
-    Effect.gen(function* () {
+  it.live(
+    "that is already gone counts as removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(() =>
         Effect.fail(ImportNotFound.make({ reason: "It is gone.", organizationId: OrganizationId.make("org_prairie") }))
       )
@@ -78,8 +79,9 @@ describe("removing an open import", () => {
     })
   )
 
-  it.live("that the server refuses puts the card back and asks for the list again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "that the server refuses puts the card back and asks for the list again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(() => Effect.fail(AlreadyImported.make({ reason: "It has created items." })))
       yield* settle
       expect(t.asked.open).toBe(1)
@@ -91,8 +93,9 @@ describe("removing an open import", () => {
     })
   )
 
-  it.live("lets its staged rows go: nothing of it is kept in the tab", () =>
-    Effect.gen(function* () {
+  it.live(
+    "lets its staged rows go: nothing of it is kept in the tab",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(() => Effect.void)
       yield* settle
       // The review of the file was open: its rows are kept for the page.
@@ -109,8 +112,9 @@ describe("removing an open import", () => {
     })
   )
 
-  it.live("empties its draft and forgets the workbook it was read from, and leaves the other import's alone", () =>
-    Effect.gen(function* () {
+  it.live(
+    "empties its draft and forgets the workbook it was read from, and leaves the other import's alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(() => Effect.void)
       yield* settle
       // Both imports have a decision waiting in their draft, and the workbook each was read from is in the tab.
@@ -154,8 +158,9 @@ describe("removing an open import", () => {
     })
   )
 
-  it.live("leaves the other imports' removal alone while one is on its way", () =>
-    Effect.gen(function* () {
+  it.live(
+    "leaves the other imports' removal alone while one is on its way",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(() => Effect.sleep("60 millis"))
       yield* settle
       t.registry.mount(removeImport(t.first.id))

@@ -60,8 +60,9 @@ const world = () => {
 }
 
 describe("removing an import the address names", () => {
-  it.live("leaves that address for the first screen", () =>
-    Effect.gen(function* () {
+  it.live(
+    "leaves that address for the first screen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       browser.go(null, "", importAddress(t.first.id, "upload"))
       yield* settle
@@ -70,8 +71,9 @@ describe("removing an import the address names", () => {
     })
   )
 
-  it.live("stays on an address that names another import", () =>
-    Effect.gen(function* () {
+  it.live(
+    "stays on an address that names another import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       const other = importAddress(t.second.id, "review")
       browser.go(null, "", other)

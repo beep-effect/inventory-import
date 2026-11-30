@@ -125,8 +125,9 @@ const inStepBox = (html: string) =>
   Str.includes('<div class="flex h-full flex-col">')(html)
 
 describe("the import page", () => {
-  it.live("keeps the step drawn, the same one, when a later read fails, also while it is asked once more", () =>
-    Effect.gen(function* () {
+  it.live(
+    "keeps the step drawn, the same one, when a later read fails, also while it is asked once more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(pageStart)
       yield* settle
       const before = yield* drawn(t.registry)
@@ -148,8 +149,9 @@ describe("the import page", () => {
     })
   )
 
-  it.live("draws nothing from before for an import found gone, also while it is asked once more", () =>
-    Effect.gen(function* () {
+  it.live(
+    "draws nothing from before for an import found gone, also while it is asked once more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(pageStart)
       yield* settle
       t.server.current = { ...t.server.current, answer: notFound }
@@ -164,8 +166,9 @@ describe("the import page", () => {
     })
   )
 
-  it.live("says a first read that failed in the step's place", () =>
-    Effect.gen(function* () {
+  it.live(
+    "says a first read that failed in the step's place",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(down)
       yield* settle
       const html = yield* drawn(t.registry)
@@ -173,8 +176,9 @@ describe("the import page", () => {
     })
   )
 
-  it.live("follows the import being removed, and what could not be read being read again, on any of its steps", () =>
-    Effect.gen(function* () {
+  it.live(
+    "follows the import being removed, and what could not be read being read again, on any of its steps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(pageStart)
       yield* settle
       yield* drawn(t.registry)
@@ -189,8 +193,9 @@ describe("the import page", () => {
     })
   )
 
-  it.live("reads what could not be read again by itself: online, or once the server has answered anything", () =>
-    Effect.gen(function* () {
+  it.live(
+    "reads what could not be read again by itself: online, or once the server has answered anything",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(pageStart)
       t.registry.mount(readAgainWhenBack(id))
       yield* settle

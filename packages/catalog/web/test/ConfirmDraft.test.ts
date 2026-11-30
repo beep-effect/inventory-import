@@ -146,8 +146,9 @@ const world = (id: ImportId) => {
 }
 
 describe("a confirm", () => {
-  it.live("waits for the save that is out, then names the revision that save left and carries nothing else", () =>
-    Effect.gen(function* () {
+  it.live(
+    "waits for the save that is out, then names the revision that save left and carries nothing else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(31)
       const t = world(id)
       yield* settle
@@ -173,84 +174,84 @@ describe("a confirm", () => {
 
   it.live(
     "refused because the draft moved on is said on the screen, asks for the newer picture, and is not sent again",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(32)
-        const t = world(id)
-        yield* settle
-        page.went.length = 0
-        page.said.length = 0
-        t.press()
-        yield* settle
-        expect(t.sent()).toEqual([{ revision: 10, madeOn: {}, set: {}, clear: [] }])
-        const asked = t.gets.length
-        const requiredEntry2 = A.get(t.confirms, 0)
-        assertTrue(O.isSome(requiredEntry2), "expected t.confirms[0]")
-        yield* Deferred.fail(
-          requiredEntry2.value.answer,
-          DraftMoved.make({ reason: "Someone else changed this import.", revision: 11 })
-        )
-        yield* settle
-        // Nothing was imported and the screen says so above the review, not in a toast that goes away; the button
-        // waits while the newer picture is read.
-        expect([t.confirming(), t.heldBack(), page.said, page.went]).toEqual([
-          true,
-          O.some({ read: false, apart: 0, accepts: [] }),
-          [],
-          []
-        ])
-        expect([t.gets.length, t.confirms.length]).toEqual([asked + 1, 1])
-        // The newer picture: somebody else left row 5 out.
-        const expectedSome3 = A.last(t.gets)
-        assertTrue(O.isSome(expectedSome3), "expected A.last(t.gets)")
-        yield* Deferred.succeed(
-          expectedSome3.value,
-          t.atRevision({ revision: 11, decisions: { "row-7": kept, "row-5": out } })
-        )
-        yield* settle
-        expect([t.shown(), t.heldBack(), t.confirming()]).toEqual([
-          { "row-7": kept, "row-5": out },
-          O.some({ read: true, apart: 1, accepts: [] }),
-          false
-        ])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(32)
+      const t = world(id)
+      yield* settle
+      page.went.length = 0
+      page.said.length = 0
+      t.press()
+      yield* settle
+      expect(t.sent()).toEqual([{ revision: 10, madeOn: {}, set: {}, clear: [] }])
+      const asked = t.gets.length
+      const requiredEntry2 = A.get(t.confirms, 0)
+      assertTrue(O.isSome(requiredEntry2), "expected t.confirms[0]")
+      yield* Deferred.fail(
+        requiredEntry2.value.answer,
+        DraftMoved.make({ reason: "Someone else changed this import.", revision: 11 })
+      )
+      yield* settle
+      // Nothing was imported and the screen says so above the review, not in a toast that goes away; the button
+      // waits while the newer picture is read.
+      expect([t.confirming(), t.heldBack(), page.said, page.went]).toEqual([
+        true,
+        O.some({ read: false, apart: 0, accepts: [] }),
+        [],
+        []
+      ])
+      expect([t.gets.length, t.confirms.length]).toEqual([asked + 1, 1])
+      // The newer picture: somebody else left row 5 out.
+      const expectedSome3 = A.last(t.gets)
+      assertTrue(O.isSome(expectedSome3), "expected A.last(t.gets)")
+      yield* Deferred.succeed(
+        expectedSome3.value,
+        t.atRevision({ revision: 11, decisions: { "row-7": kept, "row-5": out } })
+      )
+      yield* settle
+      expect([t.shown(), t.heldBack(), t.confirming()]).toEqual([
+        { "row-7": kept, "row-5": out },
+        O.some({ read: true, apart: 1, accepts: [] }),
+        false
+      ])
 
-        // The person has seen it and confirms again: on the newer revision, and the server makes it.
-        t.press()
-        yield* settle
-        expect([O.map(A.last(t.sent()), (sent) => sent.revision), t.heldBack()]).toEqual([O.some(11), O.none()])
-        const result = O.some(
-          ImportResult.make({
-            importedBy: "Dana Whitfield",
-            importedAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
-            created: 3,
-            updated: 0,
-            already: 0,
-            notImported: 0,
-            takenBack: 0,
-            fixed: { rows: 0, cells: 0 },
-            rows: A.map([1, 2, 3], (rowNumber) =>
-              RowOutcome.cases.created.make({ rowNumber, part: O.none(), sku: `SKU-${rowNumber}`, name: "Bolt" })
-            )
-          })
-        )
-        const requiredEntry3 = A.get(t.confirms, 1)
-        assertTrue(O.isSome(requiredEntry3), "expected t.confirms[1]")
-        yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "imported", result }))
-        yield* settle
-        expect([t.held().revision, t.held().status]).toEqual([12, "imported"])
-        // The draft ends on the confirmed picture: nothing held, nothing left over (every row was in the confirm).
-        expect([t.draft().ended, t.draft().leftOver, O.isNone(t.draft().held), t.draft().unsent]).toEqual([
-          true,
-          O.none(),
-          true,
-          {}
-        ])
-        expect(page.went).toEqual([`/?import=${id}&step=result`])
-      })
+      // The person has seen it and confirms again: on the newer revision, and the server makes it.
+      t.press()
+      yield* settle
+      expect([O.map(A.last(t.sent()), (sent) => sent.revision), t.heldBack()]).toEqual([O.some(11), O.none()])
+      const result = O.some(
+        ImportResult.make({
+          importedBy: "Dana Whitfield",
+          importedAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
+          created: 3,
+          updated: 0,
+          already: 0,
+          notImported: 0,
+          takenBack: 0,
+          fixed: { rows: 0, cells: 0 },
+          rows: A.map([1, 2, 3], (rowNumber) =>
+            RowOutcome.cases.created.make({ rowNumber, part: O.none(), sku: `SKU-${rowNumber}`, name: "Bolt" })
+          )
+        })
+      )
+      const requiredEntry3 = A.get(t.confirms, 1)
+      assertTrue(O.isSome(requiredEntry3), "expected t.confirms[1]")
+      yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "imported", result }))
+      yield* settle
+      expect([t.held().revision, t.held().status]).toEqual([12, "imported"])
+      // The draft ends on the confirmed picture: nothing held, nothing left over (every row was in the confirm).
+      expect([t.draft().ended, t.draft().leftOver, O.isNone(t.draft().held), t.draft().unsent]).toEqual([
+        true,
+        O.none(),
+        true,
+        {}
+      ])
+      expect(page.went).toEqual([`/?import=${id}&step=result`])
+    })
   )
 
-  it.live("refused because somebody else confirmed it is said, and the import is asked again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "refused because somebody else confirmed it is said, and the import is asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(33)
       const t = world(id)
       yield* settle
@@ -282,8 +283,9 @@ describe("a confirm", () => {
     })
   )
 
-  it.live("a save answered without an accept says so, and the row shows its proposal open again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a save answered without an accept says so, and the row shows its proposal open again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(35)
       const t = world(id)
       yield* settle
@@ -308,54 +310,53 @@ describe("a confirm", () => {
 
   it.live(
     "refused for an accept made before its column was matched again: nothing was imported, the accept is named, the button is free at once, and a row that was only that accept writes nothing",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(36)
-        const t = world(id)
-        yield* settle
-        page.said.length = 0
-        const accepted = decisionFromFlags({ accepted: ["unitCost"] })
-        t.registry.set(draftEvents(id), DraftEvent.Decided({ changes: { "row-55": O.some(accepted) } }))
-        yield* settle
-        // The save fails: the row waits, and rides with the confirm.
-        const requiredEntry7 = A.get(t.saves, 0)
-        assertTrue(O.isSome(requiredEntry7), "expected t.saves[0]")
-        yield* Deferred.fail(requiredEntry7.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        yield* settle
-        t.press()
-        yield* settle
-        expect(t.sent()).toEqual([{ revision: 10, madeOn: { "row-55": 10 }, set: { "row-55": accepted }, clear: [] }])
-        const asked = t.gets.length
-        const requiredEntry8 = A.get(t.confirms, 0)
-        assertTrue(O.isSome(requiredEntry8), "expected t.confirms[0]")
-        yield* Deferred.fail(
-          requiredEntry8.value.answer,
-          AcceptsTakenBack.make({
-            reason: "A column was matched again.",
-            accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }]
-          })
-        )
-        yield* settle
-        // Nothing was imported, said above the review with the accept named; the server checked the revision first, so
-        // the screen already holds the picture the confirm named and the button is free at once. The row goes without
-        // the accept, and the import is asked for.
-        expect([t.heldBack(), t.confirming(), t.gets.length]).toEqual([
-          O.some({ read: true, apart: 0, accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }] }),
-          false,
-          asked + 1
-        ])
-        expect(page.said).toEqual(["Not saved yet", "An accept was taken back"])
-        const expectedSome4 = A.last(t.gets)
-        assertTrue(O.isSome(expectedSome4), "expected A.last(t.gets)")
-        yield* Deferred.succeed(expectedSome4.value, t.atRevision({ revision: 11, decisions: { "row-7": kept } }))
-        yield* settle
-        expect([t.heldBack(), t.confirming()]).toEqual([
-          O.some({ read: true, apart: 0, accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }] }),
-          false
-        ])
-        // The row's only decision was the accept: without it, it is a decision the person never made, and nothing is
-        // written for it, even once the import has been read again (the server is sent no empty decision for row 55).
-        expect(A.length(t.saves)).toBe(1)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(36)
+      const t = world(id)
+      yield* settle
+      page.said.length = 0
+      const accepted = decisionFromFlags({ accepted: ["unitCost"] })
+      t.registry.set(draftEvents(id), DraftEvent.Decided({ changes: { "row-55": O.some(accepted) } }))
+      yield* settle
+      // The save fails: the row waits, and rides with the confirm.
+      const requiredEntry7 = A.get(t.saves, 0)
+      assertTrue(O.isSome(requiredEntry7), "expected t.saves[0]")
+      yield* Deferred.fail(requiredEntry7.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      t.press()
+      yield* settle
+      expect(t.sent()).toEqual([{ revision: 10, madeOn: { "row-55": 10 }, set: { "row-55": accepted }, clear: [] }])
+      const asked = t.gets.length
+      const requiredEntry8 = A.get(t.confirms, 0)
+      assertTrue(O.isSome(requiredEntry8), "expected t.confirms[0]")
+      yield* Deferred.fail(
+        requiredEntry8.value.answer,
+        AcceptsTakenBack.make({
+          reason: "A column was matched again.",
+          accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }]
+        })
+      )
+      yield* settle
+      // Nothing was imported, said above the review with the accept named; the server checked the revision first, so
+      // the screen already holds the picture the confirm named and the button is free at once. The row goes without
+      // the accept, and the import is asked for.
+      expect([t.heldBack(), t.confirming(), t.gets.length]).toEqual([
+        O.some({ read: true, apart: 0, accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }] }),
+        false,
+        asked + 1
+      ])
+      expect(page.said).toEqual(["Not saved yet", "An accept was taken back"])
+      const expectedSome4 = A.last(t.gets)
+      assertTrue(O.isSome(expectedSome4), "expected A.last(t.gets)")
+      yield* Deferred.succeed(expectedSome4.value, t.atRevision({ revision: 11, decisions: { "row-7": kept } }))
+      yield* settle
+      expect([t.heldBack(), t.confirming()]).toEqual([
+        O.some({ read: true, apart: 0, accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }] }),
+        false
+      ])
+      // The row's only decision was the accept: without it, it is a decision the person never made, and nothing is
+      // written for it, even once the import has been read again (the server is sent no empty decision for row 55).
+      expect(A.length(t.saves)).toBe(1)
+    })
   )
 })

@@ -40,8 +40,9 @@ const suggestion = Suggestion.cases.name.make({
 })
 
 describe("an answer put into the import's view", () => {
-  it.live("suggestions change only the suggestions of the view held when they arrive", () =>
-    Effect.gen(function* () {
+  it.live(
+    "suggestions change only the suggestions of the view held when they arrive",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const answer = Deferred.makeUnsafe<SuggestAnswer>()
       const registry = registryWith({ imports: { suggest: () => Deferred.await(answer) } })
       const read = importView(importId)
@@ -71,8 +72,9 @@ describe("an answer put into the import's view", () => {
     })
   )
 
-  it.live("an earlier match that answers last does not replace the newer view", () =>
-    Effect.gen(function* () {
+  it.live(
+    "an earlier match that answers last does not replace the newer view",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const answers: Array<Deferred.Deferred<ImportView>> = []
       const registry = registryWith({
         imports: {

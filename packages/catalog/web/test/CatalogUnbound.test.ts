@@ -25,16 +25,18 @@ const defectOf = <A, E>(exit: Exit.Exit<A, E>): O.Option<unknown> =>
   })
 
 describe("a catalog call before the app binds the screens", () => {
-  it.effect("rejects a call with CatalogUnbound", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects a call with CatalogUnbound",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       // A rejected promise is the defect `Effect.promise` dies with: the reason the call gave.
       const called = yield* Effect.exit(Effect.promise(() => call(() => Effect.succeed(1))))
       expect(O.exists(defectOf(called), isUnbound)).toBe(true)
     })
   )
 
-  it.effect("ends a forked program, a run and the runtime's start, each dying with CatalogUnbound", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "ends a forked program, a run and the runtime's start, each dying with CatalogUnbound",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const forked = yield* Fiber.await(fork(() => Effect.succeed(1)))
       const ran = yield* Effect.promise(() => runExit(Effect.succeed(1)))
       const onRuntime = yield* Effect.exit(catalogRuntime().contextEffect)

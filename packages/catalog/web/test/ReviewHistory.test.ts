@@ -165,98 +165,94 @@ const labels = (state: ReviewState) => A.map(state.undo, (step) => step.label)
 describe("the undo history kept in the browser", () => {
   it.live(
     "is written with every decision, and comes back after a refresh while it ends at the server's decisions",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(60)
-        const first = visit(id, { ...visitStart })
-        first.open(10, {})
-        yield* settle
-        expect(labels(first.state())).toEqual([])
-        first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
-        const left = first.run({ type: "leaveOut" as const, rowIds: ["row-3"] })
-        yield* settle
-        expect(labels(left)).toHaveLength(2)
-        // Written to the browser with each step, not when the screen leaves.
-        expect(R.keys(browser.kept)).toHaveLength(1)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(60)
+      const first = visit(id, { ...visitStart })
+      first.open(10, {})
+      yield* settle
+      expect(labels(first.state())).toEqual([])
+      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      const left = first.run({ type: "leaveOut" as const, rowIds: ["row-3"] })
+      yield* settle
+      expect(labels(left)).toHaveLength(2)
+      // Written to the browser with each step, not when the screen leaves.
+      expect(R.keys(browser.kept)).toHaveLength(1)
 
-        // A refresh: another page, the same browser. The server holds the two decisions the person made.
-        const again = visit(id, { ...visitStart })
-        again.open(12, { "row-2": out, "row-3": out })
-        yield* settle
-        expect(labels(again.state())).toEqual(labels(left))
-        // "Undo last step" takes back the last step taken before the refresh.
-        const undone = again.run({ type: "undo" as const })
-        expect(R.keys(saved(undone))).toEqual(["row-2"])
-      })
+      // A refresh: another page, the same browser. The server holds the two decisions the person made.
+      const again = visit(id, { ...visitStart })
+      again.open(12, { "row-2": out, "row-3": out })
+      yield* settle
+      expect(labels(again.state())).toEqual(labels(left))
+      // "Undo last step" takes back the last step taken before the refresh.
+      const undone = again.run({ type: "undo" as const })
+      expect(R.keys(saved(undone))).toEqual(["row-2"])
+    })
   )
 
   it.live(
     "is not used when the server's decisions were changed on another screen: a new history starts from them",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(61)
-        const first = visit(id, { ...visitStart })
-        first.open(10, {})
-        yield* settle
-        first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
-        yield* settle
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(61)
+      const first = visit(id, { ...visitStart })
+      first.open(10, {})
+      yield* settle
+      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      yield* settle
 
-        // Somebody else has since put row 2 back and left row 3 out: the kept history ends somewhere else.
-        const again = visit(id, { ...visitStart })
-        again.open(13, { "row-3": out })
-        yield* settle
-        expect(labels(again.state())).toEqual([])
-        expect(R.keys(saved(again.state()))).toEqual(["row-3"])
-      })
+      // Somebody else has since put row 2 back and left row 3 out: the kept history ends somewhere else.
+      const again = visit(id, { ...visitStart })
+      again.open(13, { "row-3": out })
+      yield* settle
+      expect(labels(again.state())).toEqual([])
+      expect(R.keys(saved(again.state()))).toEqual(["row-3"])
+    })
   )
 
   it.live(
     "does not decide what comes back: rows the server never took come back over what it holds, and are sent again",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(63)
-        // The network loses the save: row 2 is on the screen, kept in this browser, and not on the server.
-        const first = visit(id, { ...visitStart, saves: "lost" })
-        first.open(10, {})
-        yield* settle
-        first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
-        yield* settle
-        expect(first.sent).toEqual([{ madeOn: { "row-2": 10 }, over: {}, set: { "row-2": out }, clear: [] }])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(63)
+      // The network loses the save: row 2 is on the screen, kept in this browser, and not on the server.
+      const first = visit(id, { ...visitStart, saves: "lost" })
+      first.open(10, {})
+      yield* settle
+      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      yield* settle
+      expect(first.sent).toEqual([{ madeOn: { "row-2": 10 }, over: {}, set: { "row-2": out }, clear: [] }])
 
-        // A refresh. Somebody else has left row 3 out meanwhile: the server holds that, and not row 2.
-        const again = visit(id, { ...visitStart, reads: "answered" })
-        again.open(13, { "row-3": out })
-        yield* settle
-        // Both are on the screen: what the server holds, with the person's waiting row over it.
-        expect(R.keys(saved(again.state()))).toEqual(["row-2", "row-3"])
-        // And the row is sent again as the person's decision, made on the revision it was made on, as one that waited:
-        // written only over what the server may hold of it (nothing, when it was decided, or itself: the save that was
-        // out when the page went). The server judges it.
-        expect(again.sent).toEqual([
-          { madeOn: { "row-2": 10 }, over: { "row-2": [O.none(), O.some(out)] }, set: { "row-2": out }, clear: [] }
-        ])
-        yield* settle
-        // The server took it: nothing of it waits in this browser any more.
-        expect(A.filter(R.keys(browser.kept), Str.includes("waiting"))).toEqual([])
-      })
+      // A refresh. Somebody else has left row 3 out meanwhile: the server holds that, and not row 2.
+      const again = visit(id, { ...visitStart, reads: "answered" })
+      again.open(13, { "row-3": out })
+      yield* settle
+      // Both are on the screen: what the server holds, with the person's waiting row over it.
+      expect(R.keys(saved(again.state()))).toEqual(["row-2", "row-3"])
+      // And the row is sent again as the person's decision, made on the revision it was made on, as one that waited:
+      // written only over what the server may hold of it (nothing, when it was decided, or itself: the save that was
+      // out when the page went). The server judges it.
+      expect(again.sent).toEqual([
+        { madeOn: { "row-2": 10 }, over: { "row-2": [O.none(), O.some(out)] }, set: { "row-2": out }, clear: [] }
+      ])
+      yield* settle
+      // The server took it: nothing of it waits in this browser any more.
+      expect(A.filter(R.keys(browser.kept), Str.includes("waiting"))).toEqual([])
+    })
   )
 
   it.live(
     "is one person's: another member opening the same import in this browser starts with none of the undo history (the waiting rows: KeptRows.test.ts)",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(62)
-        const first = visit(id, { ...visitStart })
-        first.open(10, {})
-        yield* settle
-        first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
-        yield* settle
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(62)
+      const first = visit(id, { ...visitStart })
+      first.open(10, {})
+      yield* settle
+      first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
+      yield* settle
 
-        const other = visit(id, { ...visitStart, member: "mem_lee" })
-        other.open(11, { "row-2": out })
-        yield* settle
-        expect(labels(other.state())).toEqual([])
-        expect(R.keys(saved(other.state()))).toEqual(["row-2"])
-      })
+      const other = visit(id, { ...visitStart, member: "mem_lee" })
+      other.open(11, { "row-2": out })
+      yield* settle
+      expect(labels(other.state())).toEqual([])
+      expect(R.keys(saved(other.state()))).toEqual(["row-2"])
+    })
   )
 })
