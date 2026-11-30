@@ -189,7 +189,6 @@ describe("what the Items filters offer", () => {
   it.prop(
     "is refused when it counts more items than a stock number may be, though every list adds up",
     [
-      Arbitrary.schema(ItemFacets),
       Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: 40 }))),
       Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: maxCount - 1 }))),
       Arbitrary.schema(
@@ -205,7 +204,7 @@ describe("what the Items filters offer", () => {
         ])
       )
     ],
-    ([facets, pick, cut, quantities, costs]) => {
+    ([pick, cut, quantities, costs]) => {
       // Each list counts the items under two of its values, chosen by the draw, cut where the draw says: every count
       // stays within a stock number's bound, and each range runs from the lower drawn end to the higher.
       const rangeOver = (ends: readonly [number, number]): Range => ({
@@ -220,7 +219,6 @@ describe("what the Items filters offer", () => {
             (value, count) => ({ value, count })
           )
         return {
-          ...facets,
           total,
           category: split(valuesOf.category),
           uom: split(valuesOf.uom),

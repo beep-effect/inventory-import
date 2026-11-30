@@ -8,6 +8,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -225,30 +226,32 @@ export const fileProblem = {
       todo: "Delete the ones that are not about items and choose it again."
     }),
   /** A piece of rows, or the column names and notes, too long for one stored value. */
-  tooLong: (input: { readonly fileName: string; readonly part: "cells" | "headings" }) =>
-    FileProblem.make({
-      kind: "tooLarge",
-      fileName: input.fileName,
-      problem:
-        input.part === "cells"
-          ? `${quoted(input.fileName)} has cells too long to store.`
-          : `${quoted(input.fileName)} has notes or headings too long to store.`,
-      todo:
-        input.part === "cells"
-          ? "Shorten the longest descriptions and choose it again."
-          : "Shorten the column names and choose it again."
-    }),
+  tooLong: (input: { readonly fileName: string; readonly part: "cells" | "headings" }) => {
+    const { fileName, part } = input
+    const copy = Match.value(part).pipe(
+      Match.when("cells", () => ({
+        problem: `${quoted(fileName)} has cells too long to store.`,
+        todo: "Shorten the longest descriptions and choose it again."
+      })),
+      Match.when("headings", () => ({
+        problem: `${quoted(fileName)} has notes or headings too long to store.`,
+        todo: "Shorten the column names and choose it again."
+      })),
+      Match.exhaustive
+    )
+    return FileProblem.make({ kind: "tooLarge", fileName, ...copy })
+  },
   /** The pieces that reached the server do not make the whole file. */
   incomplete: (input: { readonly fileName: string; readonly how: "missing" | "order" | "unsent" }) =>
     FileProblem.make({
       kind: "incomplete",
       fileName: input.fileName,
-      problem:
-        input.how === "order"
-          ? `The rows of ${quoted(input.fileName)} arrived out of order.`
-          : input.how === "missing"
-            ? `Part of ${quoted(input.fileName)} did not reach the server.`
-            : `${quoted(input.fileName)} could not be sent.`,
+      problem: Match.value(input.how).pipe(
+        Match.when("order", () => `The rows of ${quoted(input.fileName)} arrived out of order.`),
+        Match.when("missing", () => `Part of ${quoted(input.fileName)} did not reach the server.`),
+        Match.when("unsent", () => `${quoted(input.fileName)} could not be sent.`),
+        Match.exhaustive
+      ),
       todo: again
     })
 }

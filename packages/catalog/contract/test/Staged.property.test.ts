@@ -118,12 +118,12 @@ describe("a staged head", () => {
   )
 })
 
-/** This many copies of a note: none for 0 (`A.makeBy` makes one at least). */
+/** This many copies of a note: none for 0 (`A.replicate` makes one at least). */
 const copies: {
   (count: number): (note: StagedNote) => ReadonlyArray<StagedNote>
   (note: StagedNote, count: number): ReadonlyArray<StagedNote>
 } = dual(2, (note: StagedNote, count: number): ReadonlyArray<StagedNote> =>
-  count === 0 ? [] : A.makeBy(count, () => note)
+  count === 0 ? [] : A.replicate(note, count)
 )
 
 describe("a staged head's notes", () => {
@@ -133,6 +133,7 @@ describe("a staged head's notes", () => {
     ([head, note]) => {
       const full = [...head.notes, ...copies(note, maxNotes - head.notes.length)]
       expect(full.length).toBe(1000)
+      expect(copies(note, maxNotes - full.length)).toEqual([])
       expect(S.is(UploadHead)({ ...head, notes: full })).toBe(true)
       expect(S.is(UploadHead)({ ...head, notes: [...full, note] })).toBe(false)
     },

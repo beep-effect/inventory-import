@@ -27,6 +27,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
 import { ImportsApi, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -294,20 +295,44 @@ describe("a stored suggestion", () => {
   })
 })
 
+describe("a table assistant command", () => {
+  it.effect(
+    "accepts 12 changes and refuses a thirteenth at changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ViewCommand> {
+      const change = ViewChange.cases.search.make({ text: "steel" })
+      const wire = { changes: A.replicate(change, 12), cannot: "" }
+      const decoding = new TestSchema.Asserts(ViewCommand).decoding()
+      yield* decoding.succeedEffect(wire, ViewCommand.make(wire))
+
+      const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...wire, changes: [...wire.changes, change] }))
+      expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
+        ["changes"]
+      ])
+    })
+  )
+})
+
 describe("stored change provenance", () => {
   it.effect(
-    "refuses person as the source of an accepted proposal",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    "accepts rule and model as proposal sources and refuses person at source",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Change> {
       const proposal = {
         how: "acceptedProposal",
         field: "uom",
         from: "bx",
         to: "BX",
         basis: "The unit is written as BX."
-      }
+      } as const
       const decoding = new TestSchema.Asserts(Change.cases.acceptedProposal).decoding()
-      const refused = yield* Effect.isFailure(decoding.decodeUnknownEffect({ ...proposal, source: "person" }))
-      expect(refused).toBe(true)
+      for (const source of ["rule", "model"] as const) {
+        const wire = { ...proposal, source }
+        yield* decoding.succeedEffect(wire, Change.cases.acceptedProposal.make({ ...wire, confidence: O.none() }))
+      }
+
+      const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...proposal, source: "person" }))
+      expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
+        ["source"]
+      ])
     })
   )
 

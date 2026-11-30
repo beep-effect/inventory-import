@@ -5,10 +5,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSome } from "@effect/vitest/utils"
+import { assertExitFailure, assertFailure } from "@effect/vitest/utils"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -117,21 +117,19 @@ const acquireHandler = Effect.sync(() =>
   }))
 )
 
-const sendWith = (acquire: typeof acquireHandler) =>
-  Effect.fn("uploadTest.send")((request: Request) =>
-    Effect.acquireUseRelease(
-      acquire,
-      ({ handle }) =>
-        Effect.gen(function* () {
-          const response = yield* handle(request)
-          const json = yield* Effect.tryPromise({
-            try: (): Promise<unknown> => response.json(),
-            catch: uploadFailure("read JSON body")
-          })
-          return { status: response.status, json }
-        }),
-      ({ dispose }) => dispose
-    )
+const sendWith = (acquire: typeof acquireHandler) => (request: Request) =>
+  Effect.acquireUseRelease(
+    acquire,
+    ({ handle }) =>
+      Effect.gen(function* () {
+        const response = yield* handle(request)
+        const json = yield* Effect.tryPromise({
+          try: (): Promise<unknown> => response.json(),
+          catch: uploadFailure("read JSON body")
+        })
+        return { status: response.status, json }
+      }),
+    ({ dispose }) => dispose
   )
 
 const send = sendWith(acquireHandler)
@@ -238,7 +236,7 @@ describe("the published upload routes", () => {
         })
       )
       const exit = yield* Effect.exit(sendBroken(new Request(uploadUrl)))
-      assertSome(Exit.findErrorOption(exit), failure)
+      assertExitFailure(exit, Cause.fail(failure))
     })
   )
 })
@@ -263,6 +261,18 @@ describe("a file problem", () => {
     expect(fileProblemTitle("tooLarge", "items")).toBe("This file is too large")
     expect(fileProblemTitle("unreadable", "items")).toBe("This file could not be read")
     expect(fileProblemTitle("incomplete", "items")).toBe("The file did not arrive whole")
+  })
+
+  it("reports 201 columns and tells the person which columns to delete", () => {
+    const problem = fileProblem.tooManyColumns({ fileName, columns: 201 })
+    expect(problem).toEqual(
+      FileProblem.make({
+        kind: "tooLarge",
+        fileName,
+        problem: '"items.csv" has 201 columns.',
+        todo: "Delete the ones that are not about items and choose it again."
+      })
+    )
   })
 
   it("tells the person which content to shorten and how to retry an incomplete upload", () => {

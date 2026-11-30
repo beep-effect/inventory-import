@@ -82,6 +82,24 @@ describe("a row's decision", () => {
     })
   )
 
+  for (const [list, field] of [
+    ["accepted", "unitCost"],
+    ["reverted", "uom"]
+  ] as const) {
+    it.effect(
+      `refuses a repeated field in ${list}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RowDecision> {
+        const decoding = new TestSchema.Asserts(RowDecision).decoding()
+        yield* decoding.succeedEffect({ [list]: [field] }, decisionOf({ [list]: [field] }))
+
+        const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ [list]: [field, field] }))
+        expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
+          [list]
+        ])
+      })
+    )
+  }
+
   it.effect(
     "encodes the keep whether or not the row was left out",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -289,6 +307,10 @@ describe("the decisions of a draft", () => {
         const valid = yield* decoding.decodeUnknownEffect(baseline)
         expect(valid.set).toEqual({ [setId]: decision })
         expect(valid.clear).toEqual([clearId])
+        const malformed = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: ["row-08"] }))
+        expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(malformed).issues, (issue) => issue.path)).toEqual([
+          ["clear", 0]
+        ])
         yield* decoding.failEffect(
           { ...baseline, clear: [clearId, setId] },
           "Expected no row both in `set` and in `clear`"
