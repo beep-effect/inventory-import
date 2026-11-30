@@ -22,12 +22,13 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
 // Local change: `dual`, so `setInputFiles` can be piped (the shape rules' R3).
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-// Local change: `Result`, for the `try` statement upstream has here (none in this repository).
-import * as Result from "effect/Result"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -47,6 +48,8 @@ import * as React from "react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+// Local change: run uploads on the page runtime when the file is accepted.
+import { pageRuntime } from "@inventory/ui/PageRuntime"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
 
@@ -239,14 +242,15 @@ interface FileUploadProps extends Omit<React.ComponentProps<"div">, "defaultValu
   onFileAccept?: (file: File) => void
   onFileReject?: (file: File, message: string) => void
   onFileValidate?: (file: File) => string | null | undefined
+  // Local change: the upload callback may finish inline or return an Effect with a displayable failure.
   onUpload?: (
     files: File[],
     options: {
       onProgress: (file: File, progress: number) => void
       onSuccess: (file: File) => void
-      onError: (file: File, error: Error) => void
+      onError: (file: File, error: { readonly message: string }) => void
     }
-  ) => Promise<void> | void
+  ) => Effect.Effect<void, string> | void
   accept?: string
   maxFiles?: number
   maxSize?: number
@@ -462,51 +466,50 @@ const makeInstance: {
     })
   }
 
-  const onFilesUpload = async (files: File[]) => {
-    // Local change: a promise read as a `Result` where upstream has a `try` statement; a refused upload marks every
-    // file with why, as upstream's did. The upload starts at once, inside the event, as upstream's did: an async
-    // function runs up to its first `await` when it is called, and what it throws is its promise's rejection.
-    const upload = async () => {
+  // Local change: a refused upload marks every file with its failure, as upstream's did.
+  const onFilesUpload = Effect.fnUntraced(
+    function* (files: File[]): Effect.fn.Return<void, string> {
       for (const file of files) {
         dispatch({ type: "SET_PROGRESS", file, progress: 0 })
       }
 
       const onUpload = drawn.current.onUpload
       if (onUpload) {
-        await onUpload(files, {
-          onProgress,
-          onSuccess: (file) => {
-            dispatch({ type: "SET_SUCCESS", file })
-          },
-          onError: (file, error) => {
-            dispatch({
-              type: "SET_ERROR",
-              file,
-              error: error.message ?? "Upload failed"
-            })
-          }
+        const upload = yield* Effect.try({
+          try: () =>
+            onUpload(files, {
+              onProgress,
+              onSuccess: (file) => {
+                dispatch({ type: "SET_SUCCESS", file })
+              },
+              onError: (file, error) => {
+                dispatch({
+                  type: "SET_ERROR",
+                  file,
+                  error: error.message
+                })
+              }
+            }),
+          catch: (error) => (P.isError(error) ? error.message : "Upload failed")
         })
+        if (upload) yield* upload
       } else {
         for (const file of files) {
           dispatch({ type: "SET_SUCCESS", file })
         }
       }
-    }
-    const uploaded = await upload().then(
-      () => Result.succeed(undefined),
-      (error: unknown) => Result.fail(error instanceof Error ? error.message : "Upload failed")
-    )
-    if (Result.isFailure(uploaded)) {
-      const errorMessage = uploaded.failure
-      for (const file of files) {
-        dispatch({
-          type: "SET_ERROR",
-          file,
-          error: errorMessage
-        })
-      }
-    }
-  }
+    },
+    (effect, files) =>
+      effect.pipe(
+        Effect.catch((message) =>
+          Effect.sync(() => {
+            for (const file of files) {
+              dispatch({ type: "SET_ERROR", file, error: message })
+            }
+          })
+        )
+      )
+  )
 
   const onFilesChange = (originalFiles: File[]) => {
     const props = drawn.current
@@ -628,7 +631,7 @@ const makeInstance: {
         const start = requestAnimationFrame(() => {
           MutableHashSet.remove(uploadFrames, start)
           if (released || inputRef.current === null) return
-          void onFilesUpload(acceptedFiles)
+          pageRuntime().runFork(onFilesUpload(acceptedFiles))
         })
         MutableHashSet.add(uploadFrames, start)
       }
@@ -716,22 +719,22 @@ const FileUploadContext = React.createContext<Drawing | null>(null)
 function useFileUploadContext(consumerName: string) {
   // oxlint-disable-next-line no-restricted-properties -- the parts read what the root and an item were drawn with (file header)
   const context = React.useContext(FileUploadContext)
-  if (!context) {
-    throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
-  }
-  return context
+  // Local change: report a misplaced part with an Effect error.
+  return O.getOrThrowWith(
+    O.fromNullishOr(context),
+    () => new Cause.IllegalArgumentError(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
+  )
 }
 
 const itemOf: {
   (consumerName: string): (context: Drawing) => ItemDrawing
   (context: Drawing, consumerName: string): ItemDrawing
 } = dual(2, (context: Drawing, consumerName: string): ItemDrawing => {
-  return O.match(context.item, {
-    onNone: () => {
-      throw new Error(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
-    },
-    onSome: (item) => item
-  })
+  // Local change: report a misplaced part with an Effect error.
+  return O.getOrThrowWith(
+    context.item,
+    () => new Cause.IllegalArgumentError(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
+  )
 })
 
 /** A value of the store, as this draw's props have it, read again when the store changes. */

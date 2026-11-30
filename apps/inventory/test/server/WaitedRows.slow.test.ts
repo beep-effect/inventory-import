@@ -17,20 +17,37 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 import * as SqlClient from "effect/sql/SqlClient"
+import type { SqlError } from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  AcceptsTakenBack,
+  AlreadyImported,
+  ColumnNotFound,
+  DraftBusy,
+  DraftMoved,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { RowDecisionFlags, decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import type { TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { upload } from "./support/upload.ts"
@@ -158,58 +175,94 @@ const seeded = Effect.gen(function* () {
 layer(TypedApp)("a row that waited, set or cleared", (it) => {
   it.effect(
     "decided by somebody else since is named with theirs and not written; the save's other rows are written",
-    () =>
-      Effect.gen(function* () {
-        const { view, marcusSaves, danaSaves, stored } = yield* seeded
-        yield* marcusSaves({ set: { "row-4": { out: true }, "row-3": { stored: "keep" } } })
-        // Row 3 is cleared over nothing, row 5 set over nothing; row 2 is a live press beside them.
-        const saved = yield* danaSaves({
-          on: view.revision,
-          set: { "row-4": { edits: { name: "Rope" } }, "row-5": { out: true }, "row-2": { stored: "keep" } },
-          clear: ["row-3"],
-          over: { "row-4": [O.none()], "row-5": [O.none()], "row-3": [O.none()], "not-a-row": [O.none()] }
-        })
-        expect(saved).toEqual({
-          revision: view.revision + 2,
-          changed: true,
-          notApplied: [],
-          decidedSince: [
-            { rowId: "row-4", theirs: some({ out: true }) },
-            { rowId: "row-3", theirs: some({ stored: "keep" }) }
-          ]
-        })
-        const now = yield* stored(["row-2", "row-3", "row-4", "row-5"])
-        expect(now).toEqual([
-          some({ stored: "keep" }),
-          some({ stored: "keep" }),
-          some({ out: true }),
-          some({ out: true })
-        ])
-        // Use mine: theirs named among them, each row is written, the clear included.
-        const used = yield* danaSaves({
-          on: view.revision,
-          set: { "row-4": { edits: { name: "Rope" } } },
-          clear: ["row-3"],
-          over: { "row-4": [O.none(), O.some({ out: true })], "row-3": [O.none(), O.some({ stored: "keep" })] }
-        })
-        expect([used.decidedSince, used.changed]).toEqual([[], true])
-        const after = yield* stored(["row-3", "row-4"])
-        expect(after).toEqual([O.none(), some({ edits: { name: "Rope" } })])
-        // Every row held: nothing is written, and the draft stays where it was.
-        const held = yield* danaSaves({ on: view.revision, clear: ["row-4"], over: { "row-4": [O.none()] } })
-        expect(held).toEqual({
-          revision: used.revision,
-          changed: false,
-          notApplied: [],
-          decidedSince: [{ rowId: "row-4", theirs: some({ edits: { name: "Rope" } }) }]
-        })
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
+      const { view, marcusSaves, danaSaves, stored } = yield* seeded
+      yield* marcusSaves({ set: { "row-4": { out: true }, "row-3": { stored: "keep" } } })
+      // Row 3 is cleared over nothing, row 5 set over nothing; row 2 is a live press beside them.
+      const saved = yield* danaSaves({
+        on: view.revision,
+        set: { "row-4": { edits: { name: "Rope" } }, "row-5": { out: true }, "row-2": { stored: "keep" } },
+        clear: ["row-3"],
+        over: { "row-4": [O.none()], "row-5": [O.none()], "row-3": [O.none()], "not-a-row": [O.none()] }
       })
+      expect(saved).toEqual({
+        revision: view.revision + 2,
+        changed: true,
+        notApplied: [],
+        decidedSince: [
+          { rowId: "row-4", theirs: some({ out: true }) },
+          { rowId: "row-3", theirs: some({ stored: "keep" }) }
+        ]
+      })
+      const now = yield* stored(["row-2", "row-3", "row-4", "row-5"])
+      expect(now).toEqual([
+        some({ stored: "keep" }),
+        some({ stored: "keep" }),
+        some({ out: true }),
+        some({ out: true })
+      ])
+      // Use mine: theirs named among them, each row is written, the clear included.
+      const used = yield* danaSaves({
+        on: view.revision,
+        set: { "row-4": { edits: { name: "Rope" } } },
+        clear: ["row-3"],
+        over: { "row-4": [O.none(), O.some({ out: true })], "row-3": [O.none(), O.some({ stored: "keep" })] }
+      })
+      expect([used.decidedSince, used.changed]).toEqual([[], true])
+      const after = yield* stored(["row-3", "row-4"])
+      expect(after).toEqual([O.none(), some({ edits: { name: "Rope" } })])
+      // Every row held: nothing is written, and the draft stays where it was.
+      const held = yield* danaSaves({ on: view.revision, clear: ["row-4"], over: { "row-4": [O.none()] } })
+      expect(held).toEqual({
+        revision: used.revision,
+        changed: false,
+        notApplied: [],
+        decidedSince: [{ rowId: "row-4", theirs: some({ edits: { name: "Rope" } }) }]
+      })
+    })
   )
 })
 
 layer(TypedApp)("a row that waited, sent again after a lost answer", (it) => {
-  it.effect("finds its own decision, set or cleared: nothing changes, and nothing is named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "finds its own decision, set or cleared: nothing changes, and nothing is named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, marcusSaves, danaSaves, stored } = yield* seeded
       yield* marcusSaves({ set: { "row-5": { out: true } } })
       // What is stored of row 4 says nothing: left out and put back, the same as no decision.
@@ -235,8 +288,28 @@ layer(TypedApp)("a row that waited, sent again after a lost answer", (it) => {
 })
 
 layer(TypedApp)("a row that waited across a match", (it) => {
-  it.effect("what the match took back of a decision named is nobody's; a colleague's own put-back is his", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "what the match took back of a decision named is nobody's; a colleague's own put-back is his",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { marcusSaves, danaSaves, matched, stored } = yield* seeded
       const replaced = yield* marcusSaves({
         set: { "row-2": { stored: "replace" }, "row-3": { stored: "replace" }, "row-4": { accepted: ["unitCost"] } }
@@ -264,8 +337,33 @@ layer(TypedApp)("a row that waited across a match", (it) => {
 })
 
 layer(TypedApp)("who may send rows that waited", (it) => {
-  it.effect("a viewer is refused; another organization finds no import, and is told nothing of what is stored", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a viewer is refused; another organization finds no import, and is told nothing of what is stored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | {
+          readonly revision: number
+          readonly changed: boolean
+          readonly notApplied: readonly StaleAccept[]
+          readonly decidedSince: readonly DecidedSince[]
+        }
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { client, view, params, marcusSaves, stored } = yield* seeded
       yield* marcusSaves({ set: { "row-4": { out: true } } })
       const payload = request({
@@ -348,8 +446,28 @@ const waitedOverMine = (on: number): SaveInput => ({
 })
 
 layer(TypedApp)("a row that waited across a match, an item stocked since", (it) => {
-  it.effect("a Replace the match left, put back by a colleague since: named with his, the item notwithstanding", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a Replace the match left, put back by a colleague since: named with his, the item notwithstanding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, stock, stored, danaSaves, marcusSaves, matched } = yield* seededSacks
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
       // Nothing is stored under the sack's SKU: the match changes nothing of how it compares, and the Replace stands.
@@ -367,8 +485,26 @@ layer(TypedApp)("a row that waited across a match, an item stocked since", (it) 
 })
 
 layer(TypedApp)("a row that waited across a match, no item stocked since", (it) => {
-  it.effect("a Replace the match left, put back by a colleague since: named with his", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a Replace the match left, put back by a colleague since: named with his",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, stored, danaSaves, marcusSaves, matched } = yield* seededSacks
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
       yield* matched()
@@ -382,8 +518,28 @@ layer(TypedApp)("a row that waited across a match, no item stocked since", (it) 
 })
 
 layer(TypedApp)("a row that waited across a match, its item taken back since", (it) => {
-  it.effect("a Replace the match took back: written over what the match left, the item gone notwithstanding", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a Replace the match took back: written over what the match left, the item gone notwithstanding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, stock, stored, danaSaves, matched } = yield* seededSacks
       const stocked = yield* stock
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
@@ -401,8 +557,28 @@ layer(TypedApp)("a row that waited across a match, its item taken back since", (
 })
 
 layer(TypedApp)("a row that waited across a match, its item still there", (it) => {
-  it.effect("a Replace the match took back: written over what the match left", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a Replace the match took back: written over what the match left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, stock, stored, danaSaves, matched } = yield* seededSacks
       yield* stock
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
@@ -432,8 +608,28 @@ const takenAndStanding = Effect.gen(function* () {
 })
 
 layer(TypedApp)("a row that waited across a match whose take-backs are kept", (it) => {
-  it.effect("the Replace the match took and the one that stood are both what the match left: written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the Replace the match took and the one that stood are both what the match left: written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { waited, stored, danaSaves } = yield* takenAndStanding
       const saved = yield* danaSaves(waited)
       expect(saved.decidedSince).toEqual([])
@@ -444,8 +640,28 @@ layer(TypedApp)("a row that waited across a match whose take-backs are kept", (i
 })
 
 layer(TypedApp)("a row that waited across a match whose take-backs a confirm let go", (it) => {
-  it.effect("not known: named, the Replace the match took and the one that stood alike", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "not known: named, the Replace the match took and the one that stood alike",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { client, params, waited, stored, danaSaves } = yield* takenAndStanding
       const before = yield* client.imports.get({ params }).pipe(marcus)
       yield* client.imports
@@ -472,8 +688,28 @@ layer(TypedApp)("a row that waited across a match whose take-backs a confirm let
 const keepSack = { stored: "keep", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
 
 layer(TypedApp)("a row that waited across a match that took a colleague's Keep-stored", (it) => {
-  it.effect("what the match left of his reads as hers would: named with his, not written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "what the match left of his reads as hers would: named with his, not written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, stock, stored, danaSaves, marcusSaves, matched } = yield* seededSacks
       yield* stock
       // Dana's Replace lands and its answer is lost; Marcus decides the row since, and the match takes his Keep-stored.
@@ -492,8 +728,28 @@ layer(TypedApp)("a row that waited across a match that took a colleague's Keep-s
 })
 
 layer(TypedApp)("a row that waited across a match, a colleague's name alone since", (it) => {
-  it.effect("nothing taken back: named with his", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "nothing taken back: named with his",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, stock, stored, danaSaves, marcusSaves, matched } = yield* seededSacks
       yield* stock
       yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
@@ -509,8 +765,28 @@ layer(TypedApp)("a row that waited across a match, a colleague's name alone sinc
 })
 
 layer(TypedApp)("a row that waited across a match that took a colleague's Replace", (it) => {
-  it.effect("a Keep-stored of hers waiting over it: named with his, not written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a Keep-stored of hers waiting over it: named with his, not written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, stock, stored, danaSaves, marcusSaves, matched } = yield* seededSacks
       yield* stock
       yield* danaSaves({ on: view.revision, set: { "row-2": keepSack } })
@@ -531,8 +807,29 @@ layer(TypedApp)("a row that waited across a match that took a colleague's Replac
 layer(TypedApp)(
   "a row that waited across a match whose entry is from before it said which decision it took from",
   (it) => {
-    it.effect("cannot say: named, not written", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "cannot say: named, not written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | S.SchemaError
+        | FileProblem
+        | Forbidden
+        | NotSignedIn
+        | UploadNotFound
+        | ImportNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | RevisionAhead
+        | DraftMoved
+        | AcceptsTakenBack
+        | BadRequestProblem
+        | InternalServerErrorProblem
+        | CrossSiteRequest
+        | HttpClientError
+        | SqlError,
+        SqlClient.SqlClient | TestApiNeeds<"imports">
+      > {
         const { view, params, stock, stored, danaSaves, matched } = yield* seededSacks
         yield* stock
         yield* danaSaves({ on: view.revision, set: { "row-2": mine } })
@@ -550,8 +847,28 @@ layer(TypedApp)(
 )
 
 layer(TypedApp)("a row that waited, her own save not applying its Replace", (it) => {
-  it.effect("its item taken back since: what her save stored is hers, and the row is written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "its item taken back since: what her save stored is hers, and the row is written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, stock, stored, danaSaves, matched } = yield* seededSacks
       const stocked = yield* stock
       yield* matched()
@@ -611,8 +928,29 @@ A.forEach(
     layer(TypedApp)(
       `a row that waited, a colleague's save of exactly what is stored since (${sender.id} waits)`,
       (it) => {
-        it.effect("named with what is stored, not written; who it is credited to stays", () =>
-          Effect.gen(function* () {
+        it.effect(
+          "named with what is stored, not written; who it is credited to stays",
+          Effect.fnUntraced(function* (): Effect.fn.Return<
+            void,
+            | S.SchemaError
+            | FileProblem
+            | Forbidden
+            | NotSignedIn
+            | UploadNotFound
+            | ImportNotFound
+            | AlreadyImported
+            | ColumnNotFound
+            | DraftBusy
+            | RevisionAhead
+            | DraftMoved
+            | AcceptsTakenBack
+            | BadRequestProblem
+            | InternalServerErrorProblem
+            | CrossSiteRequest
+            | HttpClientError
+            | SqlError,
+            SqlClient.SqlClient | TestApiNeeds<"imports">
+          > {
             const { view, sends, presses, cost, stored, credit } = yield* sacksStocked
             // Her Replace lands and its answer is lost; the match takes the Replace back, the name stays hers.
             yield* sends(sender)({ on: view.revision, set: { "row-2": mine } })
@@ -636,8 +974,28 @@ A.forEach(
 )
 
 layer(TypedApp)("a row that waited, a colleague's screen behind the match since", (it) => {
-  it.effect("he removes the Replace his screen still shows: what is stored stays, and her row is named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "he removes the Replace his screen still shows: what is stored stays, and her row is named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, sends, cost, stored } = yield* sacksStocked
       yield* sends(people.dana)({ on: view.revision, set: { "row-2": mine } })
       const shown = yield* cost()
@@ -655,8 +1013,29 @@ layer(TypedApp)("a row that waited, a colleague's screen behind the match since"
 })
 
 layer(TypedApp)("a row that waited, her save sent twice", (it) => {
-  it.effect("the second after the match changes nothing and leaves it hers: written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the second after the match changes nothing and leaves it hers: written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError
+      | SqlError,
+      SqlClient.SqlClient | TestApiNeeds<"imports">
+    > {
       const { view, sends, cost, stored, credit } = yield* sacksStocked
       yield* sends(people.dana)({ on: view.revision, set: { "row-2": mine } })
       yield* cost()
@@ -677,8 +1056,28 @@ layer(TypedApp)("a row that waited, her save sent twice", (it) => {
 })
 
 layer(TypedApp)("a row that waited, her own other save of what is stored", (it) => {
-  it.effect("from another tab, after the match: still hers, written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "from another tab, after the match: still hers, written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, sends, presses, cost, stored } = yield* sacksStocked
       yield* sends(people.dana)({ on: view.revision, set: { "row-2": mine } })
       yield* cost()
@@ -693,8 +1092,28 @@ layer(TypedApp)("a row that waited, her own other save of what is stored", (it) 
 })
 
 layer(TypedApp)("a row that waited, a colleague's save of what is stored on the revision her screen had", (it) => {
-  it.effect("it may have come after her screen read it: named, not written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "it may have come after her screen read it: named, not written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, sends, presses, cost, stored } = yield* sacksStocked
       const first = yield* sends(people.dana)({ on: view.revision, set: { "row-2": mine } })
       const his = yield* presses(people.marcus)({ set: { "row-2": mine } })
@@ -715,8 +1134,28 @@ layer(TypedApp)("a row that waited, a colleague's save of what is stored on the 
 layer(TypedApp)(
   "a row that waited, her own save not applying its Replace, the item taken back and stocked again",
   (it) => {
-    it.effect("what her save stored is hers, and the row is written", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "what her save stored is hers, and the row is written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | S.SchemaError
+        | FileProblem
+        | Forbidden
+        | NotSignedIn
+        | UploadNotFound
+        | ImportNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | RevisionAhead
+        | DraftMoved
+        | AcceptsTakenBack
+        | BadRequestProblem
+        | InternalServerErrorProblem
+        | CrossSiteRequest
+        | HttpClientError,
+        TestApiNeeds<"imports">
+      > {
         const { view, stocked, stock, sends, cost, stored } = yield* sacksStocked
         yield* cost()
         // Made before the match, her save lands after it and does not apply the Replace; its answer is lost.
@@ -742,8 +1181,28 @@ layer(TypedApp)(
 
 layer(TypedApp)("a row that waited across a match, her own decision taken from", (it) => {
   const rope = { accepted: ["unitCost", "uom"], edits: { name: "Rope" } } satisfies RowDecisionFlags.Encoded
-  it.effect("named as her screen showed it between two matches: hers, and written; his, after both, named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "named as her screen showed it between two matches: hers, and written; his, after both, named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, marcusSaves, danaSaves, matched, stored } = yield* seeded
       yield* danaSaves({ on: view.revision, set: { "row-4": rope } })
       yield* marcusSaves({ set: { "row-5": rope } })
@@ -770,8 +1229,28 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
     })
   )
 
-  it.effect("named as she sent it by her press made after both matches: hers, and written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "named as she sent it by her press made after both matches: hers, and written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, danaSaves, matched, stored } = yield* seeded
       yield* danaSaves({ on: view.revision, set: { "row-4": rope } })
       yield* matched("unitCost", "Net cost")
@@ -787,8 +1266,28 @@ layer(TypedApp)("a row that waited across a match, her own decision taken from",
     })
   )
 
-  it.effect("saved again unchanged by the other one of them: not hers, named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "saved again unchanged by the other one of them: not hers, named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | ColumnNotFound
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const { view, marcusSaves, danaSaves, matched, stored } = yield* seeded
       // Row 4 is hers, saved again by Marcus unchanged after the match; row 5 is his, saved again by her unchanged
       // before it.

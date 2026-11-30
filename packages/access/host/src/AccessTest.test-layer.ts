@@ -20,6 +20,8 @@ import type * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import * as Span from "@beep/observability/Span"
+
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -48,7 +50,7 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
   /* @__PURE__ */ Effect.gen(function* () {
     const directory = yield* MemberDirectory
     return Identity.of(
-      Effect.fn("Identity")(function* (httpEffect): Effect.fn.Return<
+      Effect.fn("Identity.provide")(function* (httpEffect): Effect.fn.Return<
         HttpServerResponse.HttpServerResponse,
         NotSignedIn | Types.unhandled,
         HttpServerRequest.HttpServerRequest
@@ -66,13 +68,13 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
           "actor.role": member.value.role,
           "organization.id": member.value.organizationId
         }
-        yield* Effect.annotateCurrentSpan(who)
+        yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
         // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
         return yield* httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, member.value),
-          Effect.annotateSpans(who),
+          Span.under(who),
           Effect.annotateLogs(who)
         )
       })

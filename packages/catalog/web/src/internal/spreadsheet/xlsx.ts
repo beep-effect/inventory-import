@@ -145,7 +145,7 @@ const unreadableNote: {
 )
 
 /** Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data). */
-export const readXlsx = Effect.fn("readXlsx")(function* (input: {
+export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
   readonly fileName: string
   readonly bytes: Uint8Array
   readonly sheet: O.Option<string>

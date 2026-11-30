@@ -65,7 +65,7 @@ export const logRefused = (source: RequestSource) =>
 export const SameOriginLive = Layer.succeed(
   SameOrigin,
   SameOrigin.of(
-    Effect.fn("SameOrigin")(function* (httpEffect): Effect.fn.Return<
+    Effect.fn("SameOrigin.check")(function* (httpEffect): Effect.fn.Return<
       HttpServerResponse.HttpServerResponse,
       CrossSiteRequest | Types.unhandled,
       HttpServerRequest.HttpServerRequest

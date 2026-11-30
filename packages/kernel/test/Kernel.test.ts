@@ -137,11 +137,11 @@ describe("asAgent", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, NoSuchElementError> {
         const span = yield* Effect.log("Inside the agent run").pipe(Effect.andThen(Effect.currentSpan), asAgent(run))
         expect(span.name).toBe("Agent.run")
-        expect([span.attributes.get("agent.name"), span.attributes.get("agent.maxRole")]).toEqual([
+        expect([span.attributes.get("agent.name"), span.attributes.get("agent.max_role")]).toEqual([
           "Assistant",
           "editor"
         ])
-        expect(logged).toMatchObject({ "agent.name": "Assistant", "agent.maxRole": "editor" })
+        expect(logged).toMatchObject({ "agent.name": "Assistant", "agent.max_role": "editor" })
       })
     )
   })
