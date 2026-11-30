@@ -25,14 +25,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import type { Vocabulary } from "@beep/vocabulary/Model"
-import { GistProperty } from "@beep/vocabulary/Model"
+import { GistProperty, Vocabulary } from "@beep/vocabulary/Model"
 
-import type { Iri, Triple } from "./Graph.schema.ts"
-import { lineOf } from "./Graph.schema.ts"
+import type { Iri } from "./Graph.schema.ts"
+import { Triple } from "./Graph.schema.ts"
 import { ontologyIri, taxonomyIri, term, w3 } from "./Project.rules.ts"
-import type { ParsedTriple } from "./Turtle.rules.ts"
-import { ParsedNode } from "./Turtle.rules.ts"
+import { ParsedNode, ParsedTriple } from "./Turtle.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Constructs")
@@ -55,7 +53,7 @@ export declare namespace FileKind {
 /** The first line at which two texts differ, counted from one, with each text's line there. */
 export class Difference extends S.Opaque<Difference, { readonly brand: unique symbol }>()(
   S.Struct({
-    line: S.Int.pipe(S.annotateKey({ description: "The line's number, from one" })),
+    line: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The line's number, from one" })),
     projected: S.String.pipe(
       S.annotateKey({ description: "The line as the projector writes it now; empty past its end" })
     ),
@@ -120,8 +118,12 @@ export const differenceSentence: {
 /** How a text read back differs from what the writer was given, each triple as its line. */
 export class Reparse extends S.Opaque<Reparse, { readonly brand: unique symbol }>()(
   S.Struct({
-    missing: S.Array(S.String).pipe(S.annotateKey({ description: "Given to the writer and not in the text" })),
-    extra: S.Array(S.String).pipe(S.annotateKey({ description: "In the text and not given to the writer" }))
+    missing: S.Array(S.String.annotateKey({ description: "One missing triple as a line" })).pipe(
+      S.annotateKey({ description: "Given to the writer and not in the text" })
+    ),
+    extra: S.Array(S.String.annotateKey({ description: "One extra triple as a line" })).pipe(
+      S.annotateKey({ description: "In the text and not given to the writer" })
+    )
   }).pipe($I.annoteSchema("Reparse", { description: "How a text read back differs from what was written" }))
 ) {}
 /** `Reparse` on the wire. */
@@ -142,8 +144,8 @@ export const reparse: {
   (readBack: ReadonlyArray<Triple>): (given: ReadonlyArray<Triple>) => Reparse
   (given: ReadonlyArray<Triple>, readBack: ReadonlyArray<Triple>): Reparse
 } = dual(2, (given: ReadonlyArray<Triple>, readBack: ReadonlyArray<Triple>): Reparse => {
-  const written = A.dedupe(A.map(given, lineOf))
-  const read = A.dedupe(A.map(readBack, lineOf))
+  const written = A.dedupe(A.map(given, Triple.lineOf))
+  const read = A.dedupe(A.map(readBack, Triple.lineOf))
   return Reparse.make({ missing: A.difference(written, read), extra: A.difference(read, written) })
 })
 
@@ -180,10 +182,24 @@ export declare namespace ConstructFinding {
 }
 
 /** What gate 3 reads beside the statements: the decoded vocabulary. */
-export type ConstructInput = {
-  readonly kind: FileKind
-  readonly vocabulary: Vocabulary
-  readonly statements: ReadonlyArray<ParsedTriple>
+export class ConstructInput extends S.Opaque<ConstructInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: FileKind.pipe(S.annotateKey({ description: "Which generated file is inspected" })),
+    vocabulary: Vocabulary.annotateKey({ description: "The vocabulary the statements may name" }).pipe(
+      S.Opaque<Vocabulary>()
+    ),
+    statements: S.Array(
+      ParsedTriple.annotateKey({ description: "One parsed statement" }).pipe(S.Opaque<ParsedTriple>())
+    ).pipe(S.annotateKey({ description: "Statements of the parsed file" }))
+  }).pipe($I.annoteSchema("ConstructInput", { description: "The parsed file and vocabulary inspected by gate 3" }))
+) {}
+/** `ConstructInput` on the wire. */
+export declare namespace ConstructInput {
+  export interface Encoded {
+    readonly kind: FileKind.Encoded
+    readonly vocabulary: Vocabulary.Encoded
+    readonly statements: ReadonlyArray<ParsedTriple.Encoded>
+  }
 }
 
 const found: {
@@ -285,7 +301,7 @@ const termsOf = (vocabulary: Vocabulary): ReadonlyArray<string> => [
  * Gate 3: every statement of one file that is outside its predicate list, its type list or the namespace guard, and
  * every blank node. None when the file holds only what it may.
  *
- * @example constructFindings({ kind: "owl", vocabulary, statements }) // []
+ * @example constructFindings(ConstructInput.make({ kind: "owl", vocabulary, statements })) // []
  */
 export const constructFindings = (input: ConstructInput): ReadonlyArray<ConstructFinding> => {
   const { kind, vocabulary, statements } = input
