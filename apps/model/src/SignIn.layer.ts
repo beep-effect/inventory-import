@@ -28,7 +28,7 @@ import { RuntimeContext } from "alchemy/RuntimeContext"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
 import * as Span from "@beep/observability/Span"
@@ -108,8 +108,8 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
       // call of this construction reads it (no secondary storage is given).
       const context = yield* Effect.context<RuntimeContext>()
       const runtime = Context.pick(RuntimeContext)(context)
-      const failedAt = (operation: "handle" | "session") => (cause: unknown) =>
-        BetterAuthError.make({ operation, cause })
+      const sessionFailed = (cause: unknown) =>
+        BetterAuthError.make({ operation: BetterAuthOperation.Enum.session, cause })
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
       const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(
         function* (): Effect.fn.Return<Response> {
@@ -119,11 +119,11 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
       const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
         headers: Headers
       ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
-        // One Better Auth instance for this lookup: Alchemy's package makes one per execution, on its scope.
+        // Alchemy memoizes the instance and drains its background tasks in the Worker event's scope.
         const answer = yield* auth
           .getSession(headers)
-          .pipe(Effect.mapError(failedAt("session")), Effect.provideContext(runtime), Effect.scoped)
-        const session = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
+          .pipe(Effect.mapError(sessionFailed), Effect.provideContext(runtime))
+        const session = yield* authSessionOf(answer).pipe(Effect.mapError(sessionFailed))
         yield* Span.note({ "auth.signed_in": O.isSome(session) })
         return session
       })

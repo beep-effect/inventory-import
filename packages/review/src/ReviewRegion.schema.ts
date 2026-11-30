@@ -85,6 +85,8 @@ export {
 } from "./internal/schema/vocabulary.ts"
 export { Activity, ActivitySource, ActivityStep, Fact } from "./internal/schema/activity.ts"
 export { ReviewWords } from "./internal/schema/words.ts"
+export type { HistoryBinding, HistoryPress } from "./internal/schema/history.ts"
+export { HistoryStep, ReviewHistory } from "./internal/schema/history.ts"
 export type { CellEditor, ReviewRegionProps, RowAction, Total } from "./internal/schema/props.ts"
 
 const $I = $ReviewId.create("ReviewRegion")

@@ -22,6 +22,7 @@ import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -80,6 +81,7 @@ const staged = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
+      Layer.provide(ConfirmPlanStoreMemory),
       Layer.provide(itemRowsMemory),
       Layer.provide(Layer.succeedContext(drafts))
     )
@@ -172,11 +174,19 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotClosed
+      | ItemsStillBeingWritten
       | RpcClientError.RpcClientError,
       Scope.Scope
     > {
       const { member, server, applied, commitCount } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
+      yield* server.MarkItemsWritten({
+        importId,
+        plan: plan.planId,
+        created: plan.created,
+        updated: plan.updated,
+        skipped: []
+      })
       yield* member.ReopenImport({ importId, seen: 1 }).pipe(Effect.flatMap(applied))
       const before = commitCount()
       const refused = yield* Effect.flip(server.RemoveImport({ importId, seen: 2 }))
@@ -306,11 +316,19 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotClosed
+      | ItemsStillBeingWritten
       | RpcClientError.RpcClientError,
       Scope.Scope
     > {
       const { member, server, applied, activity } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
+      yield* server.MarkItemsWritten({
+        importId,
+        plan: plan.planId,
+        created: plan.created,
+        updated: plan.updated,
+        skipped: []
+      })
       yield* member.ReopenImport({ importId, seen: 1 }).pipe(Effect.flatMap(applied))
       const lines = yield* activity
       expect(lines).toEqual(

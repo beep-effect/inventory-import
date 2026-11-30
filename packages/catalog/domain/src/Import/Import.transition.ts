@@ -147,6 +147,17 @@ export const OnlyAConfirmWithItemsWrittenIsTakenBack: Rule = ({ before, command 
   || before.writtenAt === before.confirmedAt
 
 /**
+ * A confirmed import can only reopen after the standing confirm has written its items.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const OnlyAConfirmWithItemsWrittenIsReopened: Rule = ({ before, command }) =>
+  !ImportCommand.guards.ReopenImport(command)
+  || !ImportState.guards.Imported(before)
+  || before.writtenAt === before.confirmedAt
+
+/**
  * No reopen and no confirm records while the items of the import's last take-back are not all back: the take-back's
  * walk is recorded first.
  *

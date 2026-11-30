@@ -60,8 +60,9 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
-import { Importer, Layer, endingOf, kinds, patternKey, renamed } from "./Kinds.schema.ts"
+import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
+import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Boundaries.rules")
 
@@ -513,8 +514,9 @@ const patterned: ReadonlyArray<Layer> = ["domain", "contract"]
 
 /**
  * What a domain's or a contract's `exports` holds that decision 25b does not: a key that names one file, or a pattern
- * that is not the registry's for a kind the layer opens (`patternKey`, `exportedBy`). `./package.json` is the one key
- * a pattern cannot say. A design-system package's keys are its own law's (`laws exports`).
+ * that is not the registry's for a kind the layer opens (`patternKey`, `exportedBy`; read by `readPatternKey`, which
+ * `laws pattern-keys` reads a UI package's keys by too). `./package.json` is the one key a pattern cannot say. A UI
+ * package's keys are `laws pattern-keys`', and the kit's vendored keys `laws exports`'.
  *
  * @category rules
  */
@@ -531,13 +533,7 @@ export const keysAgainstKinds = ({
     ? A.flatMap(R.toEntries(exports), ([key, target]) => {
         if (key === "./package.json" && target === "./package.json") return A.empty<BoundariesFinding>()
         if (!Str.includes("*")(key)) return A.of(BoundariesFinding.cases.OneFileKey.make({ where, key, layer }))
-        const opened = O.exists(
-          O.flatMap(Str.match(/^\.\/\*\.([a-z-]+)$/)(key), (found) => A.get(found, 1)),
-          (kind) =>
-            target === patternKey(kind)[1] &&
-            O.exists(R.get(kinds, kind), (registered) => A.contains(registered.exportedBy, layer))
-        )
-        return opened
+        return PatternReading.guards.Opened(readPatternKey({ key, target, layer }))
           ? A.empty<BoundariesFinding>()
           : A.of(BoundariesFinding.cases.NotAKindPattern.make({ where, key, layer }))
       })

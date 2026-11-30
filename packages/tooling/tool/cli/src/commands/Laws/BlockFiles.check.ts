@@ -53,6 +53,19 @@
  * ending alone. A library's file with no ending is named for its module and is held, and one vendored from
  * beep-effect is not asked. The registry names no file by its path, so every file outside `internal/` is asked.
  *
+ * In a UI package (`internal/uiPackages.ts`: a slice's web package, the client, the review kit, the kit and the form
+ * package, and an app's `src/web/` alone) `internal/` is no exemption, and `src/internal/` holds `identity.ts` and
+ * nothing else (explorations/ideal-architecture, decisions of 2026-11-29): every other file under an `internal/`
+ * folder there, a nested one and a nested `identity.ts` included, is refused once and told to move to its module's
+ * folder with the ending of its kind. A domain, a contract, a host, the kernel, a driver, a tool, the infrastructure,
+ * the ontology and a modeling library keep the exemption, and so do an app's `src/server`, `src/api` and `src/build`.
+ *
+ * `ledgers/block-files.json`, one part a package (`internal/ledger.ts`), names the files that break the law today,
+ * each with how many of the law's lines name it; the number only falls, held against the files there are and against
+ * main. Every line that names a file counts toward that file's number, whatever rule said it, so a rule added later
+ * adds to the same number; a file the parser could not read is never listed, and a folder's line (`foldered`) names
+ * no file the law reads, so neither is held by the ledger.
+ *
  * A file whose ending is an event's or a command's is read as a namespace named for its stem (explorations/
  * module-taxonomy, decision 2), so three things hold of it: its block's tag is the file's stem, the block is exported
  * as `Event` or `Command`, and in a domain `evolve` or `decide` is exported beside it; and no file of the four layers
@@ -95,8 +108,18 @@ import type { Layer } from "./Kinds.schema.ts"
 import { Placement, endingOf, isVendored, kinds, layerOf, place } from "./Kinds.schema.ts"
 import type { BlockAt, BlocksRead } from "./internal/blocksCode.ts"
 import { readBlocks } from "./internal/blocksCode.ts"
+import type { Ledger } from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
+
+/**
+ * The ledger's file, from each package's folder (`internal/ledger.ts`).
+ *
+ * @category constants
+ */
+export const blockFilesLedger = ledgerShard("block-files")
 
 /**
  * What `laws block-files` finds: every block in the file its ending names, or a refusal and each file to change.
@@ -106,7 +129,8 @@ const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
 export const BlockFilesFinding = S.TaggedUnion({
   Held: {
     files: S.Int.pipe(S.annotateKey({ description: "How many files were read" })),
-    packages: S.Int.pipe(S.annotateKey({ description: "How many packages they are in" }))
+    packages: S.Int.pipe(S.annotateKey({ description: "How many packages they are in" })),
+    listed: S.Int.pipe(S.annotateKey({ description: "How many of them the ledger lists, each at its number" }))
   },
   Refused: {},
   Misplaced: {
@@ -136,6 +160,16 @@ export const BlockFilesFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file or folder, from the root" })),
     says: S.String.pipe(S.annotateKey({ description: "What is wrong with its ending" })),
     write: S.String.pipe(S.annotateKey({ description: "What to do: the name to give it, or where it moves" }))
+  },
+  Standing: {
+    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of lines moved" })),
+    grew: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the law" })
+    ),
+    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+  },
+  Ledger: {
+    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
   }
 }).pipe(
   $I.annoteSchema("BlockFilesFinding", {
@@ -158,6 +192,7 @@ export declare namespace BlockFilesFinding {
       readonly _tag: "Held"
       readonly files: number
       readonly packages: number
+      readonly listed: number
     }
   }
   export type Refused = Extract<BlockFilesFinding, { readonly _tag: "Refused" }>
@@ -214,6 +249,22 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  export type Standing = Extract<BlockFilesFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Ledger = Extract<BlockFilesFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded
@@ -222,6 +273,8 @@ export declare namespace BlockFilesFinding {
     | Unread.Encoded
     | Unshaped.Encoded
     | Unkind.Encoded
+    | Standing.Encoded
+    | Ledger.Encoded
 }
 
 /**
@@ -230,20 +283,22 @@ export declare namespace BlockFilesFinding {
  * @category rendering
  */
 export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFilesFinding.match({
-  Held: ({ files, packages }) =>
+  Held: ({ files, packages, listed }) =>
     out(
-      `block-files:check OK  ${plural(files, "file", "files")} in ${plural(packages, "package", "packages")}, each ending a kind its layer holds and each block in the file its ending names`
+      `block-files:check OK  ${plural(files, "file", "files")} in ${plural(packages, "package", "packages")}, each ending a kind its layer holds and each block in the file its ending names${listed === 0 ? "" : `, but the ${plural(listed, "file", "files")} ${blockFilesLedger} lists, each at its number`}`
     ),
   Refused: () =>
     err(
-      "block-files:check FAIL  a file's ending is not a kind its layer holds, a block of a model is not in the file its ending names, or an ending is taken by something else. Write what each line says:"
+      "block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
     ),
   Misplaced: ({ file, line, name, block, write }) => err(`  ${file}:${line} declares ${name} with ${block}: ${write}`),
   Unfilled: ({ file, ending, block, write }) =>
     err(`  ${file} ends ${ending}, which is kept for ${block}, and declares none: ${write}`),
   Unread: ({ file, why }) => err(`  ${file} could not be read, so its blocks were not checked: ${why}`),
   Unshaped: ({ file, line, says, write }) => err(`  ${file}:${line} ${says}: ${write}`),
-  Unkind: ({ file, says, write }) => err(`  ${file} ${says}: ${write}`)
+  Unkind: ({ file, says, write }) => err(`  ${file} ${says}: ${write}`),
+  Standing: ({ file, words }) => err(`  ${file}  ${words}`),
+  Ledger: ({ said }) => err(`  ${said}`)
 })
 
 /** A count and its noun, one or many. */
@@ -478,42 +533,56 @@ const a = (layer: Layer): string =>
           ? "an app"
           : `a ${layer}`
 
-/** What the registry refuses of a file's ending in its layer, when it refuses anything. */
+/**
+ * What the registry refuses of a file's ending in its layer, when it refuses anything; `ui` says the file is UI
+ * (`isUiFile`), where `internal/` holds `identity.ts` and nothing else.
+ */
 const unkind: {
-  (file: string): (layer: Layer) => O.Option<BlockFilesFinding>
-  (layer: Layer, file: string): O.Option<BlockFilesFinding>
-} = dual(2, (layer: Layer, file: string): O.Option<BlockFilesFinding> => {
-  const extension = extensionOf(file)
-  const refused = (says: string, write: string): O.Option<BlockFilesFinding> =>
-    O.some(BlockFilesFinding.cases.Unkind.make({ file, says, write }))
-  return Placement.match(place({ file, layer }), {
-    Held: () => O.none(),
-    NoEnding: () =>
-      refused(
-        "has no ending, so nothing says what kind of file it is",
-        `name it ${stemOf(file)}.<kind>.${extension}, with a kind the registry holds for ${a(layer)} (Kinds.schema.ts)`
-      ),
-    Unknown: ({ ending }) =>
-      refused(
-        `ends .${ending}.${extension}, which is no kind in the registry`,
-        `give it the ending of a kind ${a(layer)} holds, or add the kind to the registry (Kinds.schema.ts)`
-      ),
-    Renamed: ({ ending, to }) =>
-      refused(
-        `ends .${ending}.${extension}, which says what .${to}.${extension} says`,
-        `rename it to ${stemOf(file)}.${to}.${extension}`
-      ),
-    WrongLayer: ({ ending, heldBy }) => {
-      const ofContext = A.filter(heldBy, (holder) => A.contains(inContext, holder))
-      return refused(
-        `ends .${ending}.${extension}, a kind ${a(layer)} does not hold`,
-        A.contains(inContext, layer) && A.isArrayNonEmpty(ofContext)
-          ? `move it to ${holders(ofContext)} package of its context, or give it the ending of what it is`
-          : `give it the ending of what it is: the registry holds .${ending}.${extension} for ${A.join(A.map(heldBy, a), ", ")} (Kinds.schema.ts)`
-      )
-    }
-  })
-})
+  (file: string): (at: { readonly layer: Layer; readonly ui: boolean }) => O.Option<BlockFilesFinding>
+  (at: { readonly layer: Layer; readonly ui: boolean }, file: string): O.Option<BlockFilesFinding>
+} = dual(
+  2,
+  ({ layer, ui }: { readonly layer: Layer; readonly ui: boolean }, file: string): O.Option<BlockFilesFinding> => {
+    const extension = extensionOf(file)
+    const refused = (says: string, write: string): O.Option<BlockFilesFinding> =>
+      O.some(BlockFilesFinding.cases.Unkind.make({ file, says, write }))
+    return Placement.match(place({ file, layer, ui }), {
+      Held: () => O.none(),
+      // A file whose name already holds at the path it moves to (its internal/ folders taken out) keeps its name.
+      Internal: () =>
+        refused(
+          "sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else",
+          Placement.guards.Held(place({ file: Str.replaceAll("/internal/", "/")(file), layer, ui }))
+            ? `move it to the folder of its module, keeping its name ${baseOf(file)}; private means left out of the package's exports`
+            : `move it to the folder of its module and give it the ending of its kind, ${stemOf(file)}.<kind>.${extension} with a kind the registry holds for ${a(layer)} (Kinds.schema.ts); private means left out of the package's exports`
+        ),
+      NoEnding: () =>
+        refused(
+          "has no ending, so nothing says what kind of file it is",
+          `name it ${stemOf(file)}.<kind>.${extension}, with a kind the registry holds for ${a(layer)} (Kinds.schema.ts)`
+        ),
+      Unknown: ({ ending }) =>
+        refused(
+          `ends .${ending}.${extension}, which is no kind in the registry`,
+          `give it the ending of a kind ${a(layer)} holds, or add the kind to the registry (Kinds.schema.ts)`
+        ),
+      Renamed: ({ ending, to }) =>
+        refused(
+          `ends .${ending}.${extension}, which says what .${to}.${extension} says`,
+          `rename it to ${stemOf(file)}.${to}.${extension}`
+        ),
+      WrongLayer: ({ ending, heldBy }) => {
+        const ofContext = A.filter(heldBy, (holder) => A.contains(inContext, holder))
+        return refused(
+          `ends .${ending}.${extension}, a kind ${a(layer)} does not hold`,
+          A.contains(inContext, layer) && A.isArrayNonEmpty(ofContext)
+            ? `move it to ${holders(ofContext)} package of its context, or give it the ending of what it is`
+            : `give it the ending of what it is: the registry holds .${ending}.${extension} for ${A.join(A.map(heldBy, a), ", ")} (Kinds.schema.ts)`
+        )
+      }
+    })
+  }
+)
 
 /**
  * What decision 2 asks of a file whose ending is an event's or a command's and which declares one: the block's tag is
@@ -880,6 +949,77 @@ const inContract: {
 )
 
 /**
+ * The file a finding names, which the ledger holds it under: every line that names a file the law reads, whatever
+ * rule said it, so a rule added later adds to the same number. None for a file that could not be read (it is never
+ * listed) and for the lines that are no file's.
+ */
+const counted: (finding: BlockFilesFinding) => O.Option<string> = BlockFilesFinding.match({
+  Held: () => O.none(),
+  Refused: () => O.none(),
+  Misplaced: ({ file }) => O.some(file),
+  Unfilled: ({ file }) => O.some(file),
+  Unread: () => O.none(),
+  Unshaped: ({ file }) => O.some(file),
+  Unkind: ({ file }) => O.some(file),
+  Standing: () => O.none(),
+  Ledger: () => O.none()
+})
+
+/**
+ * The findings held to the ledger: a listed file's lines go when its number holds, and a line of its standing takes
+ * their place when it moved, beside them when it grew, so the new ones are named. A file the ledger does not list
+ * keeps its lines. `read` is the files the law read, so a line for a file it did not read is left to `ledgerAgainst`.
+ *
+ * @category rules
+ */
+export const heldToLedger: {
+  (at: {
+    readonly ledger: Ledger
+    readonly read: ReadonlyArray<string>
+  }): (findings: ReadonlyArray<BlockFilesFinding>) => ReadonlyArray<BlockFilesFinding>
+  (
+    findings: ReadonlyArray<BlockFilesFinding>,
+    at: { readonly ledger: Ledger; readonly read: ReadonlyArray<string> }
+  ): ReadonlyArray<BlockFilesFinding>
+} = dual(
+  2,
+  (
+    findings: ReadonlyArray<BlockFilesFinding>,
+    { ledger, read }: { readonly ledger: Ledger; readonly read: ReadonlyArray<string> }
+  ): ReadonlyArray<BlockFilesFinding> => {
+    const linesOf = (file: string) => A.filter(findings, (finding) => O.contains(counted(finding), file))
+    const listed = A.sort(
+      A.filter(R.keys(ledger), (file) => A.contains(read, file)),
+      Order.String
+    )
+    const standings = A.flatMap(listed, (file) =>
+      O.match(
+        O.flatMap(standingOf(ledger, { file, now: linesOf(file).length }), (standing) =>
+          O.map(standingWords(standing, blockFilesLedger), (words) => ({ standing, words }))
+        ),
+        {
+          onNone: () => A.empty<BlockFilesFinding>(),
+          onSome: ({ standing, words }) =>
+            A.of<BlockFilesFinding>(
+              BlockFilesFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) })
+            )
+        }
+      )
+    )
+    const grown = A.filterMap(standings, (finding) =>
+      BlockFilesFinding.guards.Standing(finding) && finding.grew ? Result.succeed(finding.file) : Result.failVoid
+    )
+    const kept = A.filter(findings, (finding) =>
+      O.match(counted(finding), {
+        onNone: () => true,
+        onSome: (file) => !A.contains(listed, file) || A.contains(grown, file)
+      })
+    )
+    return A.appendAll(kept, standings)
+  }
+)
+
+/**
  * Reads every file of the domain and contract packages and holds each block to its file's ending.
  *
  * @category rules
@@ -891,6 +1031,8 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
 > {
   const repo = yield* Repo
   const all = yield* repo.workspaces
+  const ui = yield* uiPackages()
+  const isUi = isUiFile(ui)
   const layered = A.filterMap(all, (workspace) =>
     O.match(
       layerOf({
@@ -907,7 +1049,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
   const perPackage = yield* Effect.forEach(
     layered,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<
-      { readonly files: number; readonly findings: ReadonlyArray<BlockFilesFinding> },
+      { readonly read: ReadonlyArray<string>; readonly findings: ReadonlyArray<BlockFilesFinding> },
       RepoError
     > {
       const src = repo.join(workspace.dir, "src")
@@ -925,12 +1067,15 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           > {
             const file = repo.relative(path, repo.root)
             const source = workspace.layer === "library" ? yield* repo.text(path) : ""
-            return { file, findings: isVendored(source) ? [] : O.toArray(unkind(workspace.layer, file)) }
+            return {
+              file,
+              findings: isVendored(source) ? [] : O.toArray(unkind({ layer: workspace.layer, ui: isUi(file) }, file))
+            }
           }),
           { concurrency: 1 }
         )
         return {
-          files: files.length,
+          read: A.map(asked, (one) => one.file),
           findings: A.flatMap(asked, (one) => one.findings)
         }
       }
@@ -976,7 +1121,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
                 )
         })
         return A.flatten([
-          O.toArray(unkind(workspace.layer, file)),
+          O.toArray(unkind({ layer: workspace.layer, ui: isUi(file) }, file)),
           declares ? declared : [],
           declares ? shaped(file, blocks, workspace.model) : [],
           declares ? named(file, blocks.exported) : [],
@@ -987,6 +1132,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       // nothing else, so a test's own name and what it declares stay free.
       const underTest = workspace.model ? yield* repo.files(repo.join(workspace.dir, "test")) : []
       const tests = A.sort(A.filter(underTest, isTest), Order.String)
+      const testFiles = A.map(tests, (path) => repo.relative(path, repo.root))
       const inTests = yield* Effect.forEach(
         tests,
         Effect.fnUntraced(function* (path): Effect.fn.Return<ReadonlyArray<BlockFilesFinding>, RepoError> {
@@ -1003,19 +1149,35 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           )
         : []
       return {
-        files: files.length + tests.length,
+        read: A.appendAll(
+          A.map(read, (one) => one.file),
+          testFiles
+        ),
         findings: A.flatten([A.flatten(findings), folds, A.flatten(inTests)])
       }
     }),
     { concurrency: 1 }
   )
-  const problems = A.flatMap(perPackage, (one) => one.findings)
-  return A.isArrayNonEmpty(problems)
-    ? A.prepend<BlockFilesFinding, BlockFilesFinding>(problems, BlockFilesFinding.cases.Refused.make({}))
+  const read = A.flatMap(perPackage, (one) => one.read)
+  const refused = (problems: A.NonEmptyReadonlyArray<BlockFilesFinding>) =>
+    A.prepend<BlockFilesFinding, BlockFilesFinding>(problems, BlockFilesFinding.cases.Refused.make({}))
+  const ledger = yield* readLedger(blockFilesLedger)
+  if (Result.isFailure(ledger)) return refused([BlockFilesFinding.cases.Ledger.make({ said: ledger.failure })])
+  const against = yield* ledgerAgainst({ path: blockFilesLedger, now: ledger.success, files: read })
+  const problems = A.appendAll(
+    heldToLedger(
+      A.flatMap(perPackage, (one) => one.findings),
+      { ledger: ledger.success, read }
+    ),
+    A.map(against, (said) => BlockFilesFinding.cases.Ledger.make({ said }))
+  )
+  return A.isReadonlyArrayNonEmpty(problems)
+    ? refused(problems)
     : A.of<BlockFilesFinding>(
         BlockFilesFinding.cases.Held.make({
-          files: A.reduce(perPackage, 0, (sum, one) => sum + one.files),
-          packages: layered.length
+          files: read.length,
+          packages: layered.length,
+          listed: A.filter(R.keys(ledger.success), (file) => A.contains(read, file)).length
         })
       )
 })

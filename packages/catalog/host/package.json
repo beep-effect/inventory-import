@@ -11,6 +11,7 @@
     "./Host": "./src/Catalog.host.ts",
     "./Http": "./src/Catalog.http.ts",
     "./ImportStoreD1": "./src/ImportStore.adapter.ts",
+    "./ImportResultStoreD1": "./src/ImportResultStore.adapter.ts",
     "./DraftStoreD1": "./src/DraftStore.adapter.ts",
     "./ItemRowStoreD1": "./src/ItemRowStore.adapter.ts",
     "./TakeBackPreviewStoreD1": "./src/TakeBackPreviewStore.adapter.ts",

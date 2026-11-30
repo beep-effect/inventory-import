@@ -55,13 +55,33 @@
       ],
       "outputs": []
     },
-    // Every block of a model is in the file its ending names, a file with a block's ending holds only that block, and
-    // `.command.ts` and `.external.ts` are kept for their block (`beep laws block-files`).
-    "//#block-files:check": {
+    // No exported name of a UI package's `.atoms.ts` ends in Atom, a keyed atom's ends in Of and a scoped one's in Scope
+    // (`beep laws atom-names`). Which packages are UI is read from their package.json, so those are inputs too.
+    "//#atom-names:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
       "inputs": [
-        "packages/**/package.json",
-        "packages/**/src/**/*.{ts,tsx}",
+        ".gitignore",
+        "{apps,packages}/**/*.atoms.{ts,tsx}",
+        "{apps,packages}/**/package.json",
         "!**/node_modules/**",
+        "**/ledgers/atom-names.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every block of a model is in the file its ending names, a file with a block's ending holds only that block,
+    // `.command.ts` and `.external.ts` are kept for their block, and in a UI package src/internal/ holds identity.ts
+    // and nothing else, but in the files its ledger names (`beep laws block-files`). It reads the app too.
+    "//#block-files:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "{apps,packages}/**/package.json",
+        "{apps,packages}/**/src/**/*.{ts,tsx,mts,cts}",
+        "packages/**/test/**/*.{ts,tsx,mts,cts}",
+        "!**/node_modules/**",
+        "**/ledgers/block-files.json",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
@@ -558,6 +578,19 @@
         "vendor/alchemy/*.tgz",
         "package.json",
         "bun.lock",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // A UI package exports one pattern key for each kind it opens (`beep laws pattern-keys`), but the exact keys its
+    // ledger lists: every package.json is an input, with its ledger and the law's own source.
+    "//#pattern-keys:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "**/ledgers/pattern-keys.json",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
