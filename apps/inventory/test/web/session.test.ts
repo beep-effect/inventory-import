@@ -619,9 +619,7 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
         Effect.promise(() => import("effect/http/HttpClient")),
         Effect.promise(() => import("effect/http/HttpClientRequest")),
         Effect.promise(() => import("effect/http/HttpClientResponse")),
-        Effect.promise(() => import("effect/http/Headers")),
-        Effect.promise(() => import("@inventory/catalog-domain/Draft/DraftStore.memory")),
-        Effect.promise(() => import("@inventory/catalog-domain/Item/ItemRowStore.memory"))
+        Effect.promise(() => import("effect/http/Headers"))
       ],
       { concurrency: "unbounded" }
     )
