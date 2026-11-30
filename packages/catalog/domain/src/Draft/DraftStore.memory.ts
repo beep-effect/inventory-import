@@ -34,6 +34,7 @@ import type { DecisionHistory } from "./values/DecisionHistory.value.ts"
 import type { DecisionRow } from "./values/DecisionRow.value.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import { latestChange } from "./values/DecisionStep.value.ts"
+import type { DraftActivity } from "./values/DraftActivity.value.ts"
 import type { DraftFact } from "./values/DraftFact.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import { DraftRead } from "./values/DraftRead.value.ts"
@@ -45,7 +46,7 @@ import type { InputPlace } from "./values/InputPlace.value.ts"
 import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
- * What each draft holds in memory: its start and upload Activity, facts, row decisions, acts in the order written,
+ * What each draft holds in memory: its start and Activity, facts, row decisions, acts in the order written,
  * parts a match took back, its place, what its review is compared against, and the marks of completed writes.
  *
  * @category models
@@ -53,7 +54,7 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
  */
 export type DraftRowsState = {
   readonly starts: HashMap.HashMap<string, DraftStart>
-  readonly activity: HashMap.HashMap<string, ReadonlyArray<DraftUploadActivity>>
+  readonly activity: HashMap.HashMap<string, ReadonlyArray<DraftUploadActivity | DraftActivity>>
   readonly decisionHistory: HashMap.HashMap<string, ReadonlyArray<DecisionHistory>>
   readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact>>
   readonly decisions: HashMap.HashMap<string, HashMap.HashMap<RowKey, DecisionRow>>
@@ -162,22 +163,32 @@ const applied: {
   const named = A.reduce(write.takenBack, namedWas, (list, part) =>
     A.some(list, (one) => samePart(one, part)) ? list : A.append(list, part)
   )
-  return {
+  const activity = A.getSomes([O.map(write.start, (start) => start.activity), write.activity])
+  const next: DraftRowsState = {
     ...state,
     starts: O.match(write.start, {
       onNone: () => state.starts,
       onSome: (start) => HashMap.set(state.starts, key, start)
     }),
-    activity: O.match(write.start, {
-      onNone: () => state.activity,
-      onSome: ({ activity }) => appended(state.activity, key, [activity])
-    }),
+    activity: A.isReadonlyArrayNonEmpty(activity) ? appended(state.activity, key, activity) : state.activity,
     decisionHistory: HashMap.set(state.decisionHistory, key, write.decisionHistory),
     facts: appended(state.facts, key, write.facts),
     decisions: HashMap.set(state.decisions, key, rows),
     history: appended(state.history, key, write.history),
     takenBack: HashMap.set(state.takenBack, key, named),
     places: HashMap.set(state.places, key, write.at)
+  }
+  if (!write.removes) return next
+  return {
+    ...next,
+    starts: HashMap.remove(next.starts, key),
+    decisionHistory: HashMap.remove(next.decisionHistory, key),
+    facts: HashMap.remove(next.facts, key),
+    decisions: HashMap.remove(next.decisions, key),
+    history: HashMap.remove(next.history, key),
+    takenBack: HashMap.remove(next.takenBack, key),
+    places: HashMap.remove(next.places, key),
+    compared: HashMap.remove(next.compared, key)
   }
 })
 
