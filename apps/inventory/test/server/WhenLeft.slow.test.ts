@@ -1,0 +1,170 @@
+/**
+ * What a request does when its client leaves (src/server/WhenLeft.rules.ts), on the real store: a read of the audit
+ * trail stops with its span ended as interrupted, and a Confirm of the messy sample still writes every row and
+ * records its result. The client leaves as a named span starts, so no timing decides the case.
+ * The one thing not to break: a write is never stopped between its review, its batch and its result.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import type * as Fiber from "effect/Fiber"
+import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Tracer from "effect/Tracer"
+import * as HttpApiClient from "effect/http-api/HttpApiClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
+
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+
+import messy from "../../public/samples/items_messy.csv?raw"
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { toTracedServe } from "../../src/server/App.layer.ts"
+import type { RequestExports } from "../../src/server/RequestTelemetry.service.ts"
+import { Collector, RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
+import { TestApp, afterAnswerInto, settingsLayer, settled, testOrigin, testSettings } from "./support/app.ts"
+import { stage } from "./support/files.ts"
+import { upload } from "./support/upload.ts"
+
+/** Whether a span ended because its fiber was interrupted, and for no other reason. */
+const endedInterrupted = (span: Tracer.NativeSpan): boolean =>
+  Match.valueTags(span.status, {
+    Started: () => false,
+    Ended: ({ exit }) => Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)
+  })
+
+/** The Worker's per-request tracing, with `collector` standing in for the exporters. */
+const telemetryInto = (collector: O.Option<() => Effect.Effect<RequestExports>>) =>
+  RequestTelemetry.layer.pipe(
+    Layer.provide(Layer.succeed(Collector, collector)),
+    Layer.provide(settingsLayer(testSettings))
+  )
+
+/** A client that can leave: its `signal` goes on a request, and `abort` is the client closing the connection. */
+const aClient = (): AbortController => new AbortController()
+
+/**
+ * The app on the test database, served as the Worker serves it, with a typed client whose every request carries a
+ * `signal` of its own. `leaveAt` names a span: the request that starts it loses its client there, as when a person
+ * closes the tab while the server works.
+ */
+const serving = Effect.gen(function* () {
+  const spans: Array<Tracer.NativeSpan> = []
+  const pending: Array<Fiber.Fiber<void>> = []
+  const leaveAt = MutableRef.make(O.none<string>())
+  const client = MutableRef.make(aClient())
+  const tracer = Tracer.make({
+    span: (options) => {
+      const span = new Tracer.NativeSpan(options)
+      spans.push(span)
+      if (O.contains(MutableRef.get(leaveAt), options.name)) MutableRef.get(client).abort()
+      return span
+    }
+  })
+  const exports: RequestExports = { tracer, context: Context.empty() }
+  const served = yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      toTracedServe({
+        app: TestApp,
+        telemetry: telemetryInto(O.some(() => Effect.succeed(exports))),
+        afterAnswer: afterAnswerInto(pending)
+      })
+    ),
+    (served) => served.dispose
+  )
+  // Each request goes to the app as the platform hands it one, with a client of its own that can leave.
+  const http = HttpClient.make((request) =>
+    Effect.suspend(() => {
+      MutableRef.set(client, aClient())
+      return HttpClientRequest.toWeb(request, { signal: MutableRef.get(client).signal })
+    }).pipe(
+      Effect.orDie,
+      Effect.flatMap(served.serve),
+      Effect.map((answer) => HttpClientResponse.fromWeb(request, answer))
+    )
+  )
+  // No header names the actor, so every request acts as the header identity's default, the admin Dana: the header
+  // is not among those the site carries to the catalog's model, which would then see another member finish the upload.
+  const api = yield* HttpApiClient.make(Api, { baseUrl: testOrigin }).pipe(
+    Effect.provideService(HttpClient.HttpClient, http)
+  )
+  return { api, spans, pending, leaveAt, left: () => MutableRef.get(client).signal.aborted }
+})
+
+/** The attributes of the last span named `name`, and none when no such span was made. */
+const lastOf = (read: { readonly spans: ReadonlyArray<Tracer.NativeSpan>; readonly name: string }) =>
+  O.match(
+    A.findLast(read.spans, (span) => span.name === read.name),
+    { onNone: (): Record<string, unknown> => ({}), onSome: (span) => R.fromEntries(span.attributes) }
+  )
+
+it.live("a read whose client leaves stops, and its span ends as interrupted", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { api, leaveAt, left, pending, spans } = yield* serving
+      // With its client there, the read answers.
+      yield* api.activity.recent()
+      expect(A.filter(spans, endedInterrupted)).toEqual([])
+      const before = spans.length
+      MutableRef.set(leaveAt, O.some("Activities.recent"))
+      const answer = yield* Effect.exit(api.activity.recent())
+      expect(left()).toBe(true)
+      expect(Exit.isFailure(answer)).toBe(true)
+      const mine = A.drop(spans, before)
+      // The store's read was stopped, and so was everything around it, up to the request's own span.
+      expect(A.map(A.filter(mine, endedInterrupted), (span) => span.name)).toEqual(
+        expect.arrayContaining(["Activities.recent", "activity.recent", "GET /api/v1/activity"])
+      )
+      yield* settled(pending)
+    })
+  )
+)
+
+it.live("a Confirm whose client leaves still writes every row and records its result", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { api, leaveAt, left, pending, spans } = yield* serving
+      const table = yield* stage(new File([messy], "items_messy.csv"))
+      const staged = yield* upload({ client: api, table })
+      const params = { id: staged.id }
+      const payload = ConfirmRequest.make(
+        { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
+      // The client leaves as the store begins its write: after the review, before the batch.
+      const before = spans.length
+      MutableRef.set(leaveAt, O.some("Imports.commit"))
+      yield* api.imports.commit({ params, payload })
+      expect(left()).toBe(true)
+      MutableRef.set(leaveAt, O.none())
+      // Nothing of the Confirm was stopped. (The upload before it ends a live read of its own once it has answered.)
+      expect(A.filter(A.drop(spans, before), endedInterrupted)).toEqual([])
+      // The write, as its own span says it, and the handler's result around it.
+      expect(lastOf({ spans, name: "Imports.commit" })).toMatchObject({
+        "import.id": staged.id,
+        "import.rows": 200,
+        "import.rows.created": 155,
+        "import.result": "confirmed",
+        "app.outcome": "ok"
+      })
+      expect(lastOf({ spans, name: "imports.confirmChecked" })).toMatchObject({
+        "import.id": staged.id,
+        "app.outcome": "ok"
+      })
+      // And as the store holds it: the next visit finds the import confirmed, with a confirm to take back.
+      const view = yield* api.imports.get({ params })
+      expect(view.takeBack.confirms.length).toBe(1)
+      yield* settled(pending)
+    })
+  )
+)

@@ -668,6 +668,23 @@
       ],
       "outputs": []
     },
+    // A scope opened by hand has the guard that closes it on every exit (`beep laws scopes`).
+    "//#scopes:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every package with screens is in both lists Tailwind reads class names from (`beep laws screens`).
     "//#screens:check": {
       "dependsOn": ["@beep/repo-cli#transit"],

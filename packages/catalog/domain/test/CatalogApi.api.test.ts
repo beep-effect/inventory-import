@@ -103,7 +103,8 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
         notImported: 0
       })
     ),
-  MarkItemsWritten: (client) => answer(client.MarkItemsWritten({ importId, plan: "confirm-1" })),
+  MarkItemsWritten: (client) =>
+    answer(client.MarkItemsWritten({ importId, plan: "confirm-1", created: 0, updated: 0, skipped: [] })),
   TakeBackImport: (client) => answer(client.TakeBackImport({ importId, seen: 0, kept: 0, keptReplaced: 0 })),
   ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),
   RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 })),

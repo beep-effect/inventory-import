@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -28,7 +29,8 @@ export class StagedReplacement extends S.Opaque<StagedReplacement, { readonly br
   S.Struct({
     ...ConfirmReplacement.fields,
     version: S.OptionFromNullOr(Version).pipe(
-      S.annotateKey({ description: "The Item aggregate's version of the item when the plan was staged; none if none" })
+      S.annotateKey({ description: "The Item aggregate's version of the item when the plan was staged; none if none" }),
+      S.withDecodingDefaultTypeKey(Effect.succeedNone)
     )
   }).annotate({ description: "A replacement in the staged plan, with the item's version when it was staged" })
 ) {}
@@ -44,6 +46,6 @@ export declare namespace StagedReplacement {
     readonly row: RowId.Encoded
     readonly itemId: string
     readonly revision: number
-    readonly version: Version.Encoded | null
+    readonly version?: Version.Encoded | null
   }
 }
