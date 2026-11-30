@@ -29,8 +29,9 @@ class PageServer extends Context.Service<PageServer, PageServerShape>()(
 ) {}
 
 describe("paging", () => {
-  it.effect("keeps the previous page's rows, waiting, until the next page has come", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the previous page's rows, waiting, until the next page has come",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const answers: Array<Deferred.Deferred<void>> = []
       const layer = Layer.sync(PageServer, () => {
         const page: PageServerShape["page"] = Effect.fnUntraced(function* (
