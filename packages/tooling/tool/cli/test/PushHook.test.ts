@@ -150,8 +150,9 @@ const payload: {
 } = dual(2, (command: string, cwd: string): string => json({ tool_name: "Bash", tool_input: { command }, cwd }))
 
 describe("the push guard program", () => {
-  it.effect("asks for the branch in the push's folder and refuses a push of main", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "asks for the branch in the push's folder and refuses a push of main",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asked = yield* Ref.make(A.empty<string>())
       const checkedOut = CheckedOut.of({
         branchIn: Effect.fn("test.branchIn")(function* (directory: string): Effect.fn.Return<O.Option<string>> {

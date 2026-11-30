@@ -65,8 +65,9 @@ const findingsOfCopy = Effect.fn("findingsOfCopy")(function* (
 })
 
 describe("gate 4, vocabulary coherence", () => {
-  it.effect("finds nothing in the kernel's vocabulary, the committed exception list and the decision log", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "finds nothing in the kernel's vocabulary, the committed exception list and the decision log",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       const exceptions = yield* decodeExceptions(exceptionFile)
       expect(coherenceFindings({ vocabulary: decoded, exceptions, decisions })).toEqual([])
@@ -79,120 +80,117 @@ describe("gate 4, vocabulary coherence", () => {
   // section 4.4), so both name 176 now.
   it.effect(
     "the thread's 20 other terms name decision 111, the slice's ninety-six name 176, and so does Party's exception entry",
-    () =>
-      Effect.gen(function* () {
-        const decoded = yield* decodeVocabulary(vocabulary)
-        const exceptions = yield* decodeExceptions(exceptionFile)
-        const named176 = A.filter(termRatifications(decoded), ([, decision]) => decision === 176)
-        const named111 = A.filter(termRatifications(decoded), ([, decision]) => decision === 111)
-        expect(A.map(named176, ([key]) => key)).toStrictEqual([
-          "Member",
-          "Party",
-          "SourceRecord",
-          "IdentityDecision",
-          "IdentityEvidence",
-          "AgentRun",
-          "ModelCall",
-          "SignInAccount",
-          "PostalAddress",
-          "ContactPoint",
-          "ContactAssignment",
-          "membershipIn",
-          "recordOf",
-          "decidesOn",
-          "identityOutcome",
-          "decidedBy",
-          "citesEvidence",
-          "membershipStatus",
-          "memberAccount",
-          "recordedAgentRun",
-          "maxRole",
-          "callPurpose",
-          "calledFor",
-          "hasPostalAddress",
-          "addressPurpose",
-          "defaultFor",
-          "hasContactPoint",
-          "contactPointKind",
-          "contactPerson",
-          "contactAccount",
-          "assignmentPoint",
-          "servesPurpose",
-          "contactAt",
-          "contactType",
-          "contactOwner",
-          "primaryContact",
-          "accountStatus",
-          "membershipWorkspace",
-          "memberContactPoint",
-          "sourceSystem",
-          "sourceType",
-          "sourceId",
-          "capturedAt",
-          "isCustomer",
-          "isVendor",
-          "eventTime",
-          "evidenceText",
-          "joinedAt",
-          "accountEmail",
-          "name",
-          "agentName",
-          "calledAt",
-          "addressLines",
-          "locality",
-          "region",
-          "postalCode",
-          "countryCode",
-          "contactValue",
-          "extension",
-          "givenName",
-          "middleName",
-          "familyName",
-          "jobTitle",
-          "profileImage",
-          "profileText",
-          "IdentityOutcomeScheme",
-          "sameParty",
-          "differentParties",
-          "MembershipStatusScheme",
-          "pending",
-          "active",
-          "suspended",
-          "revoked",
-          "ModelCallPurposeScheme",
-          "view",
-          "check",
-          "suggest",
-          "ContactPurposeScheme",
-          "billing",
-          "shipping",
-          "receiving",
-          "ordering",
-          "ship_from",
-          "manufacturing",
-          "other",
-          "ContactPointKindScheme",
-          "email",
-          "phone",
-          "ContactTypeScheme",
-          "customer",
-          "marketing",
-          "sales",
-          "vendor",
-          "AccountStatusScheme",
-          "active",
-          "archived"
-        ])
-        expect(named111).toHaveLength(20)
-        expect(A.map(named111, ([key]) => key)).toEqual(
-          expect.arrayContaining(["Person", "Organization", "grantScope"])
-        )
-        expect(termRatifications(decoded)).toHaveLength(116)
-        expect(A.map(exceptions, (entry) => [entry.class, entry.ratification.decision])).toEqual([
-          ["Role", 97],
-          ["Party", 176]
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const decoded = yield* decodeVocabulary(vocabulary)
+      const exceptions = yield* decodeExceptions(exceptionFile)
+      const named176 = A.filter(termRatifications(decoded), ([, decision]) => decision === 176)
+      const named111 = A.filter(termRatifications(decoded), ([, decision]) => decision === 111)
+      expect(A.map(named176, ([key]) => key)).toStrictEqual([
+        "Member",
+        "Party",
+        "SourceRecord",
+        "IdentityDecision",
+        "IdentityEvidence",
+        "AgentRun",
+        "ModelCall",
+        "SignInAccount",
+        "PostalAddress",
+        "ContactPoint",
+        "ContactAssignment",
+        "membershipIn",
+        "recordOf",
+        "decidesOn",
+        "identityOutcome",
+        "decidedBy",
+        "citesEvidence",
+        "membershipStatus",
+        "memberAccount",
+        "recordedAgentRun",
+        "maxRole",
+        "callPurpose",
+        "calledFor",
+        "hasPostalAddress",
+        "addressPurpose",
+        "defaultFor",
+        "hasContactPoint",
+        "contactPointKind",
+        "contactPerson",
+        "contactAccount",
+        "assignmentPoint",
+        "servesPurpose",
+        "contactAt",
+        "contactType",
+        "contactOwner",
+        "primaryContact",
+        "accountStatus",
+        "membershipWorkspace",
+        "memberContactPoint",
+        "sourceSystem",
+        "sourceType",
+        "sourceId",
+        "capturedAt",
+        "isCustomer",
+        "isVendor",
+        "eventTime",
+        "evidenceText",
+        "joinedAt",
+        "accountEmail",
+        "name",
+        "agentName",
+        "calledAt",
+        "addressLines",
+        "locality",
+        "region",
+        "postalCode",
+        "countryCode",
+        "contactValue",
+        "extension",
+        "givenName",
+        "middleName",
+        "familyName",
+        "jobTitle",
+        "profileImage",
+        "profileText",
+        "IdentityOutcomeScheme",
+        "sameParty",
+        "differentParties",
+        "MembershipStatusScheme",
+        "pending",
+        "active",
+        "suspended",
+        "revoked",
+        "ModelCallPurposeScheme",
+        "view",
+        "check",
+        "suggest",
+        "ContactPurposeScheme",
+        "billing",
+        "shipping",
+        "receiving",
+        "ordering",
+        "ship_from",
+        "manufacturing",
+        "other",
+        "ContactPointKindScheme",
+        "email",
+        "phone",
+        "ContactTypeScheme",
+        "customer",
+        "marketing",
+        "sales",
+        "vendor",
+        "AccountStatusScheme",
+        "active",
+        "archived"
+      ])
+      expect(named111).toHaveLength(20)
+      expect(A.map(named111, ([key]) => key)).toEqual(expect.arrayContaining(["Person", "Organization", "grantScope"]))
+      expect(termRatifications(decoded)).toHaveLength(116)
+      expect(A.map(exceptions, (entry) => [entry.class, entry.ratification.decision])).toEqual([
+        ["Role", 97],
+        ["Party", 176]
+      ])
+    })
   )
 
   // The literal states gist's release twice, as a number and inside the IRI the OWL file names as its source. No rule
@@ -203,8 +201,9 @@ describe("gate 4, vocabulary coherence", () => {
 
   // Section 6.4's planted mistake: `none` is a legal parent, so the copy decodes, and only C4 can see that no entry
   // of the list allows it. The reason is held to a definition's length, so it is longer than the report's "planted".
-  it.effect("reports exactly C4 on Grant when a copy gives Grant no parent and the list no entry", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports exactly C4 on Grant when a copy gives Grant no parent and the list no entry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...vocabulary,
         classes: {
@@ -221,8 +220,9 @@ describe("gate 4, vocabulary coherence", () => {
   )
 
   // The C12 negative: decision 999 has no heading in the real log, which is read unchanged.
-  it.effect("reports exactly C12 on Member when a copy names decision 999", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports exactly C12 on Member when a copy names decision 999",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const unanswered = {
         ...vocabulary,
         classes: {
@@ -240,8 +240,9 @@ describe("gate 4, vocabulary coherence", () => {
 
   // Report 18 section 4.2: eventTime passes C9 because gist:atDateTime declares no domain and the range xsd:dateTime,
   // eventTime's datatype; the kernel's literal above is the near miss.
-  it.effect("reports exactly C9 on eventTime when atDateTime declares another range, or leaves the gist list", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports exactly C9 on eventTime when atDateTime declares another range, or leaves the gist list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const exceptions = yield* decodeExceptions(exceptionFile)
       const { atDateTime, ...others } = vocabulary.gist.properties
       const ranged = yield* decodeVocabulary({
@@ -263,52 +264,50 @@ describe("gate 4, vocabulary coherence", () => {
   // parents; the kernel's literal above is the near miss. Given the range gist:Event, or taken off the list, each fails.
   it.effect(
     "reports exactly C9 on the three address links when hasAddress declares another range, or leaves the list",
-    () =>
-      Effect.gen(function* () {
-        const exceptions = yield* decodeExceptions(exceptionFile)
-        const { hasAddress, ...others } = vocabulary.gist.properties
-        const ranged = yield* decodeVocabulary({
-          ...vocabulary,
-          gist: { ...vocabulary.gist, properties: { ...others, hasAddress: { ...hasAddress, range: "Event" } } }
-        })
-        const unlisted = yield* decodeVocabulary({ ...vocabulary, gist: { ...vocabulary.gist, properties: others } })
-        const links = [
-          ["C9", "objectProperty", "hasPostalAddress"],
-          ["C9", "objectProperty", "hasContactPoint"],
-          ["C9", "objectProperty", "memberContactPoint"]
-        ]
-        expect(named(coherenceFindings({ vocabulary: ranged, exceptions, decisions }))).toEqual(links)
-        expect(named(coherenceFindings({ vocabulary: unlisted, exceptions, decisions }))).toEqual(links)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const exceptions = yield* decodeExceptions(exceptionFile)
+      const { hasAddress, ...others } = vocabulary.gist.properties
+      const ranged = yield* decodeVocabulary({
+        ...vocabulary,
+        gist: { ...vocabulary.gist, properties: { ...others, hasAddress: { ...hasAddress, range: "Event" } } }
       })
+      const unlisted = yield* decodeVocabulary({ ...vocabulary, gist: { ...vocabulary.gist, properties: others } })
+      const links = [
+        ["C9", "objectProperty", "hasPostalAddress"],
+        ["C9", "objectProperty", "hasContactPoint"],
+        ["C9", "objectProperty", "memberContactPoint"]
+      ]
+      expect(named(coherenceFindings({ vocabulary: ranged, exceptions, decisions }))).toEqual(links)
+      expect(named(coherenceFindings({ vocabulary: unlisted, exceptions, decisions }))).toEqual(links)
+    })
   )
 
   it.effect(
     "near miss: a copy holding a category, retired terms and gist sub-properties, with Party's entry, passes",
-    () =>
-      Effect.gen(function* () {
-        const decoded = yield* decodeVocabulary(constructsVocabulary)
-        const exceptions = yield* decodeExceptions(constructsExceptions)
-        expect(coherenceFindings({ vocabulary: decoded, exceptions, decisions })).toEqual([])
-        // The copy's own terms name decisions 12, 33 and 35, each a heading of the real log (rule C12), beside the
-        // kernel's 111 and 176.
-        expect(A.dedupe(termDecisions(decoded))).toEqual([111, 176, 12, 33, 35])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const decoded = yield* decodeVocabulary(constructsVocabulary)
+      const exceptions = yield* decodeExceptions(constructsExceptions)
+      expect(coherenceFindings({ vocabulary: decoded, exceptions, decisions })).toEqual([])
+      // The copy's own terms name decisions 12, 33 and 35, each a heading of the real log (rule C12), beside the
+      // kernel's 111 and 176.
+      expect(A.dedupe(termDecisions(decoded))).toEqual([111, 176, 12, 33, 35])
+    })
   )
 
   it.effect(
     "reports exactly C4 on Party when the copy is read with the committed list, whose entry gives another reason",
-    () =>
-      Effect.gen(function* () {
-        const decoded = yield* decodeVocabulary(constructsVocabulary)
-        const exceptions = yield* decodeExceptions(exceptionFile)
-        expect(named(coherenceFindings({ vocabulary: decoded, exceptions, decisions }))).toEqual([
-          ["C4", "class", "Party"]
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const decoded = yield* decodeVocabulary(constructsVocabulary)
+      const exceptions = yield* decodeExceptions(exceptionFile)
+      expect(named(coherenceFindings({ vocabulary: decoded, exceptions, decisions }))).toEqual([
+        ["C4", "class", "Party"]
+      ])
+    })
   )
 
-  it.effect("reports exactly C7 on Party when the category states an identity criterion", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports exactly C7 on Party when the category states an identity criterion",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...constructsVocabulary,
         classes: {
@@ -324,8 +323,9 @@ describe("gate 4, vocabulary coherence", () => {
     })
   )
 
-  it.effect("reports exactly C14 on Person when its category parent is Tenant, which is no category", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports exactly C14 on Person when its category parent is Tenant, which is no category",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...constructsVocabulary,
         classes: {
@@ -338,8 +338,9 @@ describe("gate 4, vocabulary coherence", () => {
     })
   )
 
-  it.effect("reports exactly C15 on Workspace when its successor is no class", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports exactly C15 on Workspace when its successor is no class",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...constructsVocabulary,
         classes: {
@@ -355,8 +356,9 @@ describe("gate 4, vocabulary coherence", () => {
     })
   )
 
-  it.effect("reports exactly C9 on every relation and attribute under a gist property that leaves the gist list", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports exactly C9 on every relation and attribute under a gist property that leaves the gist list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...constructsVocabulary,
         gist: {
@@ -409,15 +411,17 @@ const restingOn = {
 }
 
 describe("gate 4, what a criterion rests on (CQ-I08, V18)", () => {
-  it.effect("near miss: Member on membershipIn, AuditEntry on inTenant and Grant on grantedTo give no finding", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "near miss: Member on membershipIn, AuditEntry on inTenant and Grant on grantedTo give no finding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* findingsOfCopy(restingOn)
       expect(found).toEqual([])
     })
   )
 
-  it.effect("reports exactly C16 on Organization when its criterion rests on its name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports exactly C16 on Organization when its criterion rests on its name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...restingOn,
         classes: {
@@ -441,8 +445,9 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
     return Str.replace(from, to)(coverageReport)
   }
 
-  it.effect("near miss: every name the table places is a term, and no field it leaves has a property of its name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "near miss: every name the table places is a term, and no field it leaves has a property of its name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       expect(coverageFaults({ report: coverageReport, vocabulary: decoded })).toStrictEqual([])
       // The table covers SPEC's nine types in 74 rows; `UserProfile.email`, unplaced, passes beside the concept
@@ -483,32 +488,32 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
 
   it.effect(
     "planted: a dotted name that is no field of the table, or an excused word off its own row, is one fault",
-    () =>
-      Effect.gen(function* () {
-        const decoded = yield* decodeVocabulary(vocabulary)
-        expect(
-          coverageFaults({
-            report: edited(
-              "| `CurrentUser` | `id` | as `User.id`: unplaced (158) |",
-              "| `CurrentUser` | `id` | as `User.idd`: unplaced (158) |"
-            ),
-            vocabulary: decoded
-          })
-        ).toStrictEqual(["CurrentUser `id`: User.idd is no field of the table"])
-        expect(
-          coverageFaults({
-            report: edited(
-              "| `Company` | `status` | `accountStatus` (130) |",
-              "| `Company` | `status` | `company` (130) |"
-            ),
-            vocabulary: decoded
-          })
-        ).toStrictEqual(["Company `status`: company is no term of the module"])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const decoded = yield* decodeVocabulary(vocabulary)
+      expect(
+        coverageFaults({
+          report: edited(
+            "| `CurrentUser` | `id` | as `User.id`: unplaced (158) |",
+            "| `CurrentUser` | `id` | as `User.idd`: unplaced (158) |"
+          ),
+          vocabulary: decoded
+        })
+      ).toStrictEqual(["CurrentUser `id`: User.idd is no field of the table"])
+      expect(
+        coverageFaults({
+          report: edited(
+            "| `Company` | `status` | `accountStatus` (130) |",
+            "| `Company` | `status` | `company` (130) |"
+          ),
+          vocabulary: decoded
+        })
+      ).toStrictEqual(["Company `status`: company is no term of the module"])
+    })
   )
 
-  it.effect("planted: a placement on a name the module lacks, or on no class for a type's record, is one fault", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: a placement on a name the module lacks, or on no class for a type's record, is one fault",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       expect(
         coverageFaults({
@@ -547,62 +552,62 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
 
   it.effect(
     "planted: a field given no term, left unplaced or left for later, with a property of its name, is one fault",
-    () =>
-      Effect.gen(function* () {
-        const decoded = yield* decodeVocabulary(vocabulary)
-        expect(
-          coverageFaults({
-            report: edited("| `Contact` | `notes`, `dateCreated` |", "| `Contact` | `notes`, `jobTitle` |"),
-            vocabulary: decoded
-          })
-        ).toStrictEqual([
-          "Contact `notes`, `jobTitle`: the table says no term, and the module holds the property jobTitle"
-        ])
-        expect(
-          coverageFaults({
-            // `Address.id`, which no view's row names, so the edit leaves every dotted name a field of the table.
-            report: edited("| `Address` | `id` | unplaced:", "| `Address` | `name` | unplaced:"),
-            vocabulary: decoded
-          })
-        ).toStrictEqual(["Address `name`: the table says unplaced, and the module holds the property name"])
-        expect(
-          coverageFaults({
-            report: edited("| `Company` | `customFields`, `files` |", "| `Company` | `customFields`, `extension` |"),
-            vocabulary: decoded
-          })
-        ).toStrictEqual([
-          "Company `customFields`, `extension`: the table says later, and the module holds the property extension"
-        ])
-        // A view's row read after its "as `Type.field`: ".
-        expect(
-          coverageFaults({
-            report: edited(
-              "| `CurrentUser` | `id` | as `User.id`: unplaced (158) |",
-              "| `CurrentUser` | `name` | as `User.id`: unplaced (158) |"
-            ),
-            vocabulary: decoded
-          })
-        ).toStrictEqual(["CurrentUser `name`: the table says unplaced, and the module holds the property name"])
-        // The two fields whose fact is stated from the other side, each given a property of its name.
-        const withContacts = yield* decodeVocabulary({
-          ...vocabulary,
-          datatypeProperties: { ...vocabulary.datatypeProperties, contacts: vocabulary.datatypeProperties.jobTitle }
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const decoded = yield* decodeVocabulary(vocabulary)
+      expect(
+        coverageFaults({
+          report: edited("| `Contact` | `notes`, `dateCreated` |", "| `Contact` | `notes`, `jobTitle` |"),
+          vocabulary: decoded
         })
-        expect(coverageFaults({ report: coverageReport, vocabulary: withContacts })).toStrictEqual([
-          "Company `contacts`: the table says no property, and the module holds the property contacts"
-        ])
-        const withMembers = yield* decodeVocabulary({
-          ...vocabulary,
-          datatypeProperties: { ...vocabulary.datatypeProperties, members: vocabulary.datatypeProperties.jobTitle }
+      ).toStrictEqual([
+        "Contact `notes`, `jobTitle`: the table says no term, and the module holds the property jobTitle"
+      ])
+      expect(
+        coverageFaults({
+          // `Address.id`, which no view's row names, so the edit leaves every dotted name a field of the table.
+          report: edited("| `Address` | `id` | unplaced:", "| `Address` | `name` | unplaced:"),
+          vocabulary: decoded
         })
-        expect(coverageFaults({ report: coverageReport, vocabulary: withMembers })).toStrictEqual([
-          "Organization `members`: the table says no path, and the module holds the property members"
-        ])
+      ).toStrictEqual(["Address `name`: the table says unplaced, and the module holds the property name"])
+      expect(
+        coverageFaults({
+          report: edited("| `Company` | `customFields`, `files` |", "| `Company` | `customFields`, `extension` |"),
+          vocabulary: decoded
+        })
+      ).toStrictEqual([
+        "Company `customFields`, `extension`: the table says later, and the module holds the property extension"
+      ])
+      // A view's row read after its "as `Type.field`: ".
+      expect(
+        coverageFaults({
+          report: edited(
+            "| `CurrentUser` | `id` | as `User.id`: unplaced (158) |",
+            "| `CurrentUser` | `name` | as `User.id`: unplaced (158) |"
+          ),
+          vocabulary: decoded
+        })
+      ).toStrictEqual(["CurrentUser `name`: the table says unplaced, and the module holds the property name"])
+      // The two fields whose fact is stated from the other side, each given a property of its name.
+      const withContacts = yield* decodeVocabulary({
+        ...vocabulary,
+        datatypeProperties: { ...vocabulary.datatypeProperties, contacts: vocabulary.datatypeProperties.jobTitle }
       })
+      expect(coverageFaults({ report: coverageReport, vocabulary: withContacts })).toStrictEqual([
+        "Company `contacts`: the table says no property, and the module holds the property contacts"
+      ])
+      const withMembers = yield* decodeVocabulary({
+        ...vocabulary,
+        datatypeProperties: { ...vocabulary.datatypeProperties, members: vocabulary.datatypeProperties.jobTitle }
+      })
+      expect(coverageFaults({ report: coverageReport, vocabulary: withMembers })).toStrictEqual([
+        "Organization `members`: the table says no path, and the module holds the property members"
+      ])
+    })
   )
 
-  it.effect("planted: a scheme the enums name that the module lacks, or no scheme read at all, is one fault", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: a scheme the enums name that the module lacks, or no scheme read at all, is one fault",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       expect(
         coverageFaults({
@@ -624,30 +629,27 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
 
   it.effect(
     "planted: an excused word that leaves the table, or becomes a term, is one fault, so it hides no term",
-    () =>
-      Effect.gen(function* () {
-        const decoded = yield* decodeVocabulary(vocabulary)
-        expect(
-          coverageFaults({
-            report: edited(
-              "`extension` on `phoneNumber`'s `ContactPoint`",
-              "`extension` on the phone's `ContactPoint`"
-            ),
-            vocabulary: decoded
-          })
-        ).toStrictEqual(['the excused word phoneNumber is not in the "Placed as" cell of UserProfile `phoneNumberExt`'])
-        const withKind = yield* decodeVocabulary({
-          ...vocabulary,
-          datatypeProperties: { ...vocabulary.datatypeProperties, kind: vocabulary.datatypeProperties.jobTitle }
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const decoded = yield* decodeVocabulary(vocabulary)
+      expect(
+        coverageFaults({
+          report: edited("`extension` on `phoneNumber`'s `ContactPoint`", "`extension` on the phone's `ContactPoint`"),
+          vocabulary: decoded
         })
-        expect(coverageFaults({ report: coverageReport, vocabulary: withKind })).toStrictEqual([
-          "the excused word kind is a term of the module"
-        ])
+      ).toStrictEqual(['the excused word phoneNumber is not in the "Placed as" cell of UserProfile `phoneNumberExt`'])
+      const withKind = yield* decodeVocabulary({
+        ...vocabulary,
+        datatypeProperties: { ...vocabulary.datatypeProperties, kind: vocabulary.datatypeProperties.jobTitle }
       })
+      expect(coverageFaults({ report: coverageReport, vocabulary: withKind })).toStrictEqual([
+        "the excused word kind is a term of the module"
+      ])
+    })
   )
 
-  it.effect("planted: the section's heading changed, the text holds no row and that is a fault, not agreement", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: the section's heading changed, the text holds no row and that is a fault, not agreement",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       const moved = edited("## 9. Sutton's slice-1 records, as answered", "## 9. Sutton's records")
       expect(A.length(coverageRows(moved))).toBe(0)

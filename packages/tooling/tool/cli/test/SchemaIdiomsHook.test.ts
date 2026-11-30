@@ -201,8 +201,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
   timeout: "30 seconds",
   buildPerTest: true
 })((it) => {
-  it.effect("hints the text a Write or Edit call wrote", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "hints the text a Write or Edit call wrote",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const { file } = yield* sourceFile(SOURCE)
       const write = yield* hook("Write", { file, toolInput: { content: SOURCE }, state: O.none() })
       const writeFields = yield* hintedFields(write)
@@ -218,8 +223,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("a MultiEdit payload does not decode, so a transient edit hints nothing and consumes no key", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a MultiEdit payload does not decode, so a transient edit hints nothing and consumes no key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(MULTI_TRANSIENT)
@@ -247,8 +257,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("a hint is shown once per field per session", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a hint is shown once per field per session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const state = O.some(path.join(root, "state.json"))
@@ -268,8 +283,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("decodes only Edit and Write payloads with a session", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes only Edit and Write payloads with a session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const { file } = yield* sourceFile(SOURCE)
       const refused = yield* Effect.all(
         [
@@ -294,8 +314,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("an edit that only adds a comment repeating a field line hints nothing and consumes no key", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an edit that only adds a comment repeating a field line hints nothing and consumes no key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(COMMENTED)
@@ -316,8 +341,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("stays silent on paths it does not hint, bad payloads and missing files", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stays silent on paths it does not hint, bad payloads and missing files",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const path = yield* Path.Path
       const { root } = yield* sourceFile(SOURCE)
       const silent = yield* Effect.all(
@@ -333,8 +363,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("persists only owner-only digests of the hint keys", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "persists only owner-only digests of the hint keys",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
@@ -358,8 +393,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("discards legacy plaintext state entries and tightens an existing state file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "discards legacy plaintext state entries and tightens an existing state file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
@@ -378,8 +418,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("treats a corrupt or unwritable state file as empty", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "treats a corrupt or unwritable state file as empty",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
@@ -400,8 +445,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("refuses a state path that is a symbolic link and leaves its target untouched", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a state path that is a symbolic link and leaves its target untouched",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
@@ -429,8 +479,13 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     })
   )
 
-  it.effect("the hook program reads stdin and the state variable and prints one line", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the hook program reads stdin and the state variable and prints one line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Stdio.Stdio | Digest.Digest | HookIO
+    > {
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const stdin = yield* payload("Write", file, { content: SOURCE }, {})

@@ -110,8 +110,13 @@ const sourceFile: {
 )
 
 layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { timeout: "30 seconds" })((it) => {
-  it.effect("joins one message per scanner with new hints, in scanner order", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "joins one message per scanner with new hints, in scanner order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile("Todo.ts", SOURCE)
       const stdin = yield* writePayload(file, SOURCE)
@@ -128,8 +133,13 @@ layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { time
     })
   )
 
-  it.effect("prints nothing when no scanner accepts the file or none has hints", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints nothing when no scanner accepts the file or none has hints",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const { file } = yield* sourceFile("Todo.ts", SOURCE)
       const stdin = yield* writePayload(file, SOURCE)
       const refused = yield* idiomHookOutput([refusingScanner], stdin, O.none())
@@ -141,8 +151,13 @@ layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { time
     })
   )
 
-  it.effect("parses a file once for every scanner, as TSX when the path says so", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "parses a file once for every scanner, as TSX when the path says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const tsx = parseIdiomSource("View.tsx", "export const v = <div />;\n")
       const ts = parseIdiomSource("export const v = <div />;\n")("View.ts")
       expect([A.length(tsx.errors), A.isReadonlyArrayNonEmpty(ts.errors)]).toEqual([0, true])
@@ -153,8 +168,13 @@ layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { time
     })
   )
 
-  it.effect("keys a schema idiom hint by the digest of its session, file, field and kind, as before the split", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keys a schema idiom hint by the digest of its session, file, field and kind, as before the split",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | Digest.Digest
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const text = 'import * as S from "effect/Schema";\nexport const Wire = S.Struct({ timeoutMs: S.Number });\n'

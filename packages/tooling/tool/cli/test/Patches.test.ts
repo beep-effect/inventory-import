@@ -188,19 +188,19 @@ describe("a patch's header", () => {
 describe("patches check", () => {
   it.effect(
     "passes a patch that has its header and test, is registered, is for what is installed, and is installed",
-    () =>
-      Effect.gen(function* () {
-        const held = yield* inTree(registry(), checked)
-        expect(held).toEqual([
-          "out: patches:check OK  1 patch to 1 package: each has its header and its test, applies to what bun.lock holds, and is installed"
-        ])
-        const none = yield* inTree({ "packages/patches/package.json": json({ name: "@x/patches" }) }, checked)
-        expect(none).toEqual(["out: patches:check OK  no dependency is patched"])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const held = yield* inTree(registry(), checked)
+      expect(held).toEqual([
+        "out: patches:check OK  1 patch to 1 package: each has its header and its test, applies to what bun.lock holds, and is installed"
+      ])
+      const none = yield* inTree({ "packages/patches/package.json": json({ name: "@x/patches" }) }, checked)
+      expect(none).toEqual(["out: patches:check OK  no dependency is patched"])
+    })
   )
 
-  it.effect("refuses a patch with no header, with a field missing, with no test, and one badly named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a patch with no header, with a field missing, with no test, and one badly named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(
         registry({
           "packages/patches/left/01-says-b.patch": diff("a", "b"),
@@ -233,79 +233,75 @@ describe("patches check", () => {
 
   it.effect(
     "takes an address under Upstream only when it has a host and a path: the scheme alone names no report",
-    () =>
-      Effect.gen(function* () {
-        const upstream = (value: string) =>
-          inTree(
-            registry({
-              "packages/patches/left/01-says-b.patch":
-                header("1.0.0", { fields: { Upstream: value } }) + diff("a", "b"),
-              "packages/patches/left.patch": header("1.0.0", { fields: { Upstream: value } }) + diff("a", "b")
-            }),
-            checked
-          )
-        const scheme = yield* upstream("https://")
-        expect(scheme[0]).toBe(
-          'err: packages/patches/left/01-says-b.patch: Upstream is "https://". Write the address of the issue or pull request (https://…), or "not yet reported"'
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const upstream = (value: string) =>
+        inTree(
+          registry({
+            "packages/patches/left/01-says-b.patch": header("1.0.0", { fields: { Upstream: value } }) + diff("a", "b"),
+            "packages/patches/left.patch": header("1.0.0", { fields: { Upstream: value } }) + diff("a", "b")
+          }),
+          checked
         )
-        const host = yield* upstream("https://github.com")
-        expect(host[0]).toMatch(/Upstream is "https:\/\/github\.com"/)
-        const whole = yield* upstream("https://github.com/left/left/issues/12")
-        expect(whole[0]).toMatch(/^out: patches:check OK {2}1 patch to 1 package/)
-      })
+      const scheme = yield* upstream("https://")
+      expect(scheme[0]).toBe(
+        'err: packages/patches/left/01-says-b.patch: Upstream is "https://". Write the address of the issue or pull request (https://…), or "not yet reported"'
+      )
+      const host = yield* upstream("https://github.com")
+      expect(host[0]).toMatch(/Upstream is "https:\/\/github\.com"/)
+      const whole = yield* upstream("https://github.com/left/left/issues/12")
+      expect(whole[0]).toMatch(/^out: patches:check OK {2}1 patch to 1 package/)
+    })
   )
 
   it.effect(
     "refuses a patch that names another patch's test: what fails without one shows nothing about the other",
-    () =>
-      Effect.gen(function* () {
-        const second = header("1.0.0", {}) + otherDiff("x", "y")
-        const lines = yield* inTree(
-          registry({
-            "packages/patches/left/02-other-says-y.patch": second,
-            "packages/patches/left.patch": patch("1.0.0") + second,
-            "node_modules/left/other.js": otherSays("y")
-          }),
-          checked
-        )
-        expect(lines).toEqual([
-          "err: packages/patches/left/02-other-says-y.patch: its header names the test packages/patches/test/left/SaysB.test.ts, which is packages/patches/left/01-says-b.patch's. A patch has a test of its own: what fails without one patch shows nothing about another",
-          "err: patches:check failed: 1 problem"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const second = header("1.0.0", {}) + otherDiff("x", "y")
+      const lines = yield* inTree(
+        registry({
+          "packages/patches/left/02-other-says-y.patch": second,
+          "packages/patches/left.patch": patch("1.0.0") + second,
+          "node_modules/left/other.js": otherSays("y")
+        }),
+        checked
+      )
+      expect(lines).toEqual([
+        "err: packages/patches/left/02-other-says-y.patch: its header names the test packages/patches/test/left/SaysB.test.ts, which is packages/patches/left/01-says-b.patch's. A patch has a test of its own: what fails without one patch shows nothing about another",
+        "err: patches:check failed: 1 problem"
+      ])
+    })
   )
 
   it.effect(
     "refuses a task that does not wait for what is installed to be read, in the root's turbo.json or a package's",
-    () =>
-      Effect.gen(function* () {
-        const turbo = (tasks: Readonly<Record<string, unknown>>) =>
-          `{\n  // which task waits for which\n  "tasks": ${json(tasks)}\n}\n`
-        const wired = {
-          transit: { dependsOn: ["^transit", "//#patches:installed"] },
-          test: { dependsOn: ["transit"], outputs: [] },
-          prove: { dependsOn: ["//#patches:installed"] },
-          "//#patches:installed": { cache: false },
-          "//#docs:check": {}
-        }
-        const held = yield* inTree(registry({ "turbo.json": turbo(wired) }), checked)
-        expect(held[0]).toMatch(/^out: patches:check OK/)
-        const lines = yield* inTree(
-          registry({
-            "turbo.json": turbo({ ...wired, prove: { outputs: [] }, fold: { dependsOn: ["^build"] } }),
-            "packages/patches/turbo.json": turbo({ test: { dependsOn: [] }, lint: { outputs: [] } })
-          }),
-          checked
-        )
-        const notWaiting = (file: string, task: string) =>
-          `err: ${file}: the task "${task}" does not wait for //#patches:installed, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "//#patches:installed" to its dependsOn, or to a task it depends on`
-        expect(lines).toEqual([
-          notWaiting("turbo.json", "prove"),
-          notWaiting("turbo.json", "fold"),
-          notWaiting("packages/patches/turbo.json", "test"),
-          "err: patches:check failed: 3 problems"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const turbo = (tasks: Readonly<Record<string, unknown>>) =>
+        `{\n  // which task waits for which\n  "tasks": ${json(tasks)}\n}\n`
+      const wired = {
+        transit: { dependsOn: ["^transit", "//#patches:installed"] },
+        test: { dependsOn: ["transit"], outputs: [] },
+        prove: { dependsOn: ["//#patches:installed"] },
+        "//#patches:installed": { cache: false },
+        "//#docs:check": {}
+      }
+      const held = yield* inTree(registry({ "turbo.json": turbo(wired) }), checked)
+      expect(held[0]).toMatch(/^out: patches:check OK/)
+      const lines = yield* inTree(
+        registry({
+          "turbo.json": turbo({ ...wired, prove: { outputs: [] }, fold: { dependsOn: ["^build"] } }),
+          "packages/patches/turbo.json": turbo({ test: { dependsOn: [] }, lint: { outputs: [] } })
+        }),
+        checked
+      )
+      const notWaiting = (file: string, task: string) =>
+        `err: ${file}: the task "${task}" does not wait for //#patches:installed, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "//#patches:installed" to its dependsOn, or to a task it depends on`
+      expect(lines).toEqual([
+        notWaiting("turbo.json", "prove"),
+        notWaiting("turbo.json", "fold"),
+        notWaiting("packages/patches/turbo.json", "test"),
+        "err: patches:check failed: 3 problems"
+      ])
+    })
   )
 
   it("follows a task to the one it waits for, through the tasks between, and stops at a circle", () => {
@@ -318,8 +314,9 @@ describe("patches check", () => {
     ])
   })
 
-  it.effect("refuses a patch for a version that is no longer installed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a patch for a version that is no longer installed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(
         registry({ "bun.lock": '{ "packages": { "left": ["left@1.1.0", "", {}, "sha512-y"] } }\n' }),
         checked
@@ -331,8 +328,9 @@ describe("patches check", () => {
     })
   )
 
-  it.effect("refuses what bun would not apply: a file that is not its patches, a missing or a stale registration", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses what bun would not apply: a file that is not its patches, a missing or a stale registration",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(
         registry({
           "package.json": json({
@@ -355,8 +353,9 @@ describe("patches check", () => {
     })
   )
 
-  it.effect("refuses an install that does not hold the patch: bun installed the package unpatched", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an install that does not hold the patch: bun installed the package unpatched",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(registry({ "node_modules/left/index.js": says("a") }), checked)
       expect(lines).toEqual([
         "err: node_modules/left: does not hold what packages/patches/left.patch writes, so the package runs unpatched. Run `bun install`",
@@ -365,8 +364,9 @@ describe("patches check", () => {
     })
   )
 
-  it.effect("applies each patch to the kept file, and names the one that no longer applies", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "applies each patch to the kept file, and names the one that no longer applies",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const applies = yield* inTree(kept({ aaa: "a" }, {}), packed(["aaa"], checked))
       expect(applies).toEqual([
         "out: patches:check OK  1 patch to 1 package: each has its header and its test, applies to what bun.lock holds, and is installed"
@@ -380,8 +380,9 @@ describe("patches check", () => {
 })
 
 describe("patches build", () => {
-  it.effect("writes the file bun reads as the package's patches one after another, in the order of their names", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes the file bun reads as the package's patches one after another, in the order of their names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const second = header("1.0.0", {}) + diff("b", "c")
       const [lines, built, again] = yield* inTree(
         registry({ "packages/patches/left/02-says-c.patch": second }),
@@ -431,8 +432,9 @@ describe("patches carry", () => {
     }
   })
 
-  it.effect("carries a package's patches to the file it is redirected to now, when each applies there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "carries a package's patches to the file it is redirected to now, when each applies there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const carried = yield* inTree(kept({ aaa: "a", bbb: "a" }, { files: moved() }), packed(["aaa", "bbb"], after))
       expect(carried.lines).toEqual([
         "out: patches:carry  packages/patches/left: 1 patch carried from vendor/left-aaa.tgz to vendor/left-bbb.tgz. Whether each is still needed is `bun run beep patches prove`'s to say"
@@ -443,8 +445,9 @@ describe("patches carry", () => {
     })
   )
 
-  it.effect("stops on a patch that does not apply to the new file, and writes nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stops on a patch that does not apply to the new file, and writes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const stopped = yield* inTree(kept({ aaa: "a", bbb: "b" }, { files: moved() }), packed(["aaa", "bbb"], after))
       expect(stopped.lines).toHaveLength(1)
       expect(stopped.lines[0]).toMatch(
@@ -456,8 +459,9 @@ describe("patches carry", () => {
     })
   )
 
-  it.effect("has nothing to do while every patch names the file its package is redirected to", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "has nothing to do while every patch names the file its package is redirected to",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const still = yield* inTree(kept({ aaa: "a" }, {}), packed(["aaa"], after))
       expect(still.lines).toEqual([
         "out: patches:carry OK  every patch of a kept package names the file the package is redirected to"
@@ -473,15 +477,17 @@ describe("patches installed", () => {
     expect([packageOf("left@1.0.0"), packageOf("@x/left@vendor/x-left-aaa.tgz")]).toEqual(["left", "@x/left"])
   })
 
-  it.effect("passes when what is installed holds what each registered file writes, reading no header", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes when what is installed holds what each registered file writes, reading no header",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = yield* inTree(registry({ "packages/patches/left/01-says-b.patch": diff("a", "b") }), installed)
       expect(held).toEqual(["out: patches:installed OK  1 patched package is installed with what the patches write"])
     })
   )
 
-  it.effect("refuses an install made before the patch: every task that runs code waits for this", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an install made before the patch: every task that runs code waits for this",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const behind = yield* inTree(registry({ "node_modules/left/index.js": says("a") }), installed)
       expect(behind).toEqual([
         "err: node_modules/left: does not hold what packages/patches/left.patch writes, so nothing was run: a test or a proof would run on the package as it was before and be replayed later as if it had run with the patch. Run `bun install`",
@@ -510,8 +516,9 @@ describe("patches prove", () => {
       ...files
     })
 
-  it.effect("leaves out one patch at a time: a patch that names another's test is not shown to be needed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves out one patch at a time: a patch that names another's test is not shown to be needed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(
         two(header("1.0.0", {}) + otherDiff("x", "y"), {
           "node_modules/left/other.js": otherSays("y"),
@@ -531,26 +538,26 @@ describe("patches prove", () => {
 
   it.effect(
     "leaves out a later patch written on the same lines too, and runs the test once more with only that out",
-    () =>
-      Effect.gen(function* () {
-        const lines = yield* inTree(
-          two(onTop, {
-            "node_modules/left/index.js": says("c"),
-            "packages/patches/test/left/SaysB.test.ts": expects("a", "not.toBe"),
-            "packages/patches/test/left/second/SaysC.test.ts": expects("c")
-          }),
-          proved
-        )
-        expect(lines).toEqual([
-          "out:   needed  packages/patches/left/01-says-b.patch: with it left out and the others applied, 1 of its tests fails (02-second.patch does not apply without it and was left out too; with only that out, the test passes)",
-          "out:   needed  packages/patches/left/02-second.patch: with it left out and the others applied, 1 of its tests fails",
-          "out: patches:prove OK  2 patches: each one's test fails with that patch alone left out"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const lines = yield* inTree(
+        two(onTop, {
+          "node_modules/left/index.js": says("c"),
+          "packages/patches/test/left/SaysB.test.ts": expects("a", "not.toBe"),
+          "packages/patches/test/left/second/SaysC.test.ts": expects("c")
+        }),
+        proved
+      )
+      expect(lines).toEqual([
+        "out:   needed  packages/patches/left/01-says-b.patch: with it left out and the others applied, 1 of its tests fails (02-second.patch does not apply without it and was left out too; with only that out, the test passes)",
+        "out:   needed  packages/patches/left/02-second.patch: with it left out and the others applied, 1 of its tests fails",
+        "out: patches:prove OK  2 patches: each one's test fails with that patch alone left out"
+      ])
+    })
   )
 
-  it.effect("refuses a test that fails for the later patch's sake: it shows nothing about the earlier one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a test that fails for the later patch's sake: it shows nothing about the earlier one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(
         two(onTop, {
           "node_modules/left/index.js": says("c"),
@@ -597,8 +604,9 @@ describe("a package with one patch left out, for a proof", () => {
       }
     )
 
-  it.effect("holds every other patch of the package, applied to the kept file in order", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds every other patch of the package, applied to the kept file in order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const first = yield* inTree(tree({}), packed(["aaa"], without("01-says-b.patch")))
       expect(first).toEqual([says("a"), otherSays("y"), []])
       const last = yield* inTree(tree({}), packed(["aaa"], without("02-second.patch")))
@@ -606,8 +614,9 @@ describe("a package with one patch left out, for a proof", () => {
     })
   )
 
-  it.effect("names a later patch that does not apply without the one left out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a later patch that does not apply without the one left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const made = yield* inTree(
         tree({ "packages/patches/left/02-second.patch": header("vendor/left-aaa.tgz", {}) + diff("b", "c") }),
         packed(["aaa"], without("01-says-b.patch"))
@@ -629,15 +638,17 @@ describe("a package without its patches, for a proof", () => {
     return [O.isNone(refused), text] as const
   })
 
-  it.effect("is the kept file unpacked", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is the kept file unpacked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const without = yield* inTree(kept({ aaa: "a" }, {}), packed(["aaa"], unpatched("vendor/left-aaa.tgz")))
       expect(without).toEqual([true, says("a")])
     })
   )
 
-  it.effect("is what is installed with the patches taken out again, for a package from a registry", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is what is installed with the patches taken out again, for a package from a registry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const without = yield* inTree(registry(), unpatched("1.0.0"))
       expect(without).toEqual([true, says("a")])
     })

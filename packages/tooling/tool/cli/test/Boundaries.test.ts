@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { boundaries, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -26,8 +27,9 @@ const base = {
 const intoApps = `import ${'"../../../apps/shop/src/x"'}`
 
 describe("laws boundaries", () => {
-  it.effect("passes when each workspace imports what it declares and its row allows", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes when each workspace imports what it declares and its row allows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -44,8 +46,9 @@ describe("laws boundaries", () => {
     })
   )
 
-  it.effect("names an undeclared import, a refused one, and a path into apps", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names an undeclared import, a refused one, and a path into apps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -70,8 +73,9 @@ describe("laws boundaries", () => {
     })
   )
 
-  it.effect("names a relative path into another package, and lets one reach a file no package owns (IM-6)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a relative path into another package, and lets one reach a file no package owns (IM-6)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -94,8 +98,9 @@ describe("laws boundaries", () => {
     })
   )
 
-  it.effect("names a third-party package a workspace imports without declaring it, under any hoisted name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a third-party package a workspace imports without declaring it, under any hoisted name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -129,8 +134,9 @@ describe("laws boundaries", () => {
     })
   )
 
-  it.effect("refuses in src what a workspace declares only for its tests, and lets its tests import it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses in src what a workspace declares only for its tests, and lets its tests import it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -167,8 +173,9 @@ describe("laws boundaries", () => {
 
   // The holes the second review found: the root's tools (its devDependencies) passed in any src, and TypeScript's
   // own `import x = require()` was never read.
-  it.effect("refuses in src a tool only the root's devDependencies declare, and reads import x = require()", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses in src a tool only the root's devDependencies declare, and reads import x = require()",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -198,8 +205,9 @@ describe("laws boundaries", () => {
     })
   )
 
-  it.effect("lets nothing depend on the tooling package, not even an app", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lets nothing depend on the tooling package, not even an app",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { ...base, "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: { "@x/cli": "workspace:*" } }) },
         Effect.map(boundaries(), render(boundariesSentence))
@@ -211,8 +219,9 @@ describe("laws boundaries", () => {
     })
   )
 
-  it.effect("lets nothing depend on the infra package, not even an app, and lets it use only the foundation", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lets nothing depend on the infra package, not even an app, and lets it use only the foundation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -239,48 +248,48 @@ describe("laws boundaries", () => {
 
   it.effect(
     "lets an app's tests import the infra package's local stack, declared for its tests, and nothing else of it",
-    () =>
-      Effect.gen(function* () {
-        const report = yield* inTree(
-          {
-            ...base,
-            "packages/infra/package.json": pkg("@x/infra", { family: "infra" }, {}),
-            "apps/shop/package.json": json({
-              name: "@x/shop",
-              beep: {},
-              dependencies: {},
-              devDependencies: { "@x/infra": "workspace:*" }
-            }),
-            "apps/shop/test/stack.slow.test.ts": 'import "@x/infra/InventoryDev"\n',
-            "apps/shop/test/other.test.ts": 'import "@x/infra/Inventory"\nimport "@x/infra"\n',
-            "apps/shop/src/main.ts": 'import "@x/infra/InventoryDev"\n',
-            "apps/till/package.json": pkg("@x/till", {}, { dependencies: { "@x/infra": "workspace:*" } }),
-            "apps/till/test/stack.slow.test.ts": 'import "@x/infra/InventoryDev"\n',
-            "packages/kernel/package.json": json({
-              name: "@x/kernel",
-              beep: { family: "kernel" },
-              devDependencies: { "@x/infra": "workspace:*" }
-            }),
-            "packages/kernel/test/stack.test.ts": 'import "@x/infra/InventoryDev"\n'
-          },
-          Effect.map(boundaries(), render(boundariesSentence))
-        )
-        expect(printed(report)).toEqual([
-          "err: check-boundaries FAIL",
-          "err:   apps/shop/src/main.ts imports @x/infra, which @x/shop declares only for its tests (devDependencies): declare it in dependencies, or keep it in test",
-          "err:   apps/shop/test/other.test.ts imports @x/infra, which its layer may not use",
-          "err:   @x/till declares @x/infra, which its layer may not use",
-          "err:   apps/till/test/stack.slow.test.ts imports @x/infra, which its layer may not use",
-          "err:   @x/kernel declares @x/infra, which its layer may not use",
-          "err:   packages/kernel/test/stack.test.ts imports @x/infra, which its layer may not use"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...base,
+          "packages/infra/package.json": pkg("@x/infra", { family: "infra" }, {}),
+          "apps/shop/package.json": json({
+            name: "@x/shop",
+            beep: {},
+            dependencies: {},
+            devDependencies: { "@x/infra": "workspace:*" }
+          }),
+          "apps/shop/test/stack.slow.test.ts": 'import "@x/infra/InventoryDev"\n',
+          "apps/shop/test/other.test.ts": 'import "@x/infra/Inventory"\nimport "@x/infra"\n',
+          "apps/shop/src/main.ts": 'import "@x/infra/InventoryDev"\n',
+          "apps/till/package.json": pkg("@x/till", {}, { dependencies: { "@x/infra": "workspace:*" } }),
+          "apps/till/test/stack.slow.test.ts": 'import "@x/infra/InventoryDev"\n',
+          "packages/kernel/package.json": json({
+            name: "@x/kernel",
+            beep: { family: "kernel" },
+            devDependencies: { "@x/infra": "workspace:*" }
+          }),
+          "packages/kernel/test/stack.test.ts": 'import "@x/infra/InventoryDev"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        "err:   apps/shop/src/main.ts imports @x/infra, which @x/shop declares only for its tests (devDependencies): declare it in dependencies, or keep it in test",
+        "err:   apps/shop/test/other.test.ts imports @x/infra, which its layer may not use",
+        "err:   @x/till declares @x/infra, which its layer may not use",
+        "err:   apps/till/test/stack.slow.test.ts imports @x/infra, which its layer may not use",
+        "err:   @x/kernel declares @x/infra, which its layer may not use",
+        "err:   packages/kernel/test/stack.test.ts imports @x/infra, which its layer may not use"
+      ])
+    })
   )
 
   // Benjamin, 2026-11-26: "A second app, apps/model, with one new row in the boundaries law so packages/infra may
   // declare it". The stack yields the model's Worker, so its code imports the app's Worker entry, and nothing else.
-  it.effect("lets the infra package's code import the model app's Worker entry, declared, and nothing else of it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lets the infra package's code import the model app's Worker entry, declared, and nothing else of it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -314,8 +323,9 @@ describe("laws boundaries", () => {
 
   // The row names the one app: any other app, the site's included, is still not infra's to declare or import, so the
   // stack never depends on the app whose stack test depends on it.
-  it.effect("refuses the infra package any app but the model's Worker, the site's included", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses the infra package any app but the model's Worker, the site's included",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -346,8 +356,9 @@ describe("laws boundaries", () => {
 
   // Before, the Worker's exception came ahead of the test-only check, so the stack's code imported the model app
   // declared only in devDependencies and passed. Declared in peerDependencies, it is there for the code.
-  it.effect("refuses the Worker entry in src when the infra package declares the model app only for its tests", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses the Worker entry in src when the infra package declares the model app only for its tests",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,
@@ -376,8 +387,9 @@ describe("laws boundaries", () => {
 
   // goals/module-kinds, step 4: the row lets a screen import its context's domain; the registry of kinds says which
   // files of it. Each import is resolved through the package's exports to a file, and the file's ending is its kind.
-  it.effect("refuses a screen that loads a port of its model, by the kind of the file the entry names", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a screen that loads a port of its model, by the kind of the file the entry names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const context = (
         layer: string,
         dependencies: Record<string, string> = {},
@@ -436,8 +448,9 @@ describe("laws boundaries", () => {
 
   // goals/module-kinds-everywhere, step 18 (decision 25b after its experiment): under a pattern key the kind is the
   // specifier's own ending. Read by the key as written, `./Item/ItemStore.port` finds no entry and would pass.
-  it.effect("refuses a screen that loads a port through a pattern key, by the kind the pattern resolves to", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a screen that loads a port through a pattern key, by the kind the pattern resolves to",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const context = (
         layer: string,
         dependencies: Record<string, string> = {},
@@ -491,8 +504,9 @@ describe("laws boundaries", () => {
   // goals/module-kinds-everywhere, step 18 (decision 25b): a domain and a contract export by one pattern key for each
   // kind they open, so a key that names one file is refused there. Any other package keeps its own keys, and a
   // design-system package's are `laws exports`' (exact, no wildcard).
-  it.effect("refuses, in a domain and a contract, a key that names one file or a pattern of a kind not opened", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses, in a domain and a contract, a key that names one file or a pattern of a kind not opened",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const context = (layer: string, exports: Record<string, unknown>) =>
         json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, exports })
       const report = yield* inTree(
@@ -542,8 +556,9 @@ describe("laws boundaries", () => {
 
   // Report 14 section 7.2: the ontology package may use the foundation, the kernel and a context's contract package,
   // and nothing else of the repository's.
-  it.effect("lets the ontology package use the foundation, the kernel and a context's contract, and nothing else", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lets the ontology package use the foundation, the kernel and a context's contract, and nothing else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const contextPkg = (name: string, layer: string) => pkg(name, { family: "context", context: "access", layer }, {})
       const ontology = (dependencies: Record<string, string>) =>
         pkg("@x/ontology", { family: "ontology" }, { dependencies })
@@ -592,76 +607,76 @@ describe("laws boundaries", () => {
   // Api, at move 3) lives in the model's Worker, an app, which may import both.
   it.effect(
     "refuses a context's domain or host another context's domain, and lets the model's Worker import both",
-    () =>
-      Effect.gen(function* () {
-        const contextPkg = (name: string, context: string, layer: string, dependencies: Record<string, string> = {}) =>
-          pkg(name, { family: "context", context, layer }, { dependencies })
-        const tree = {
-          ...base,
-          "packages/usage/contract/package.json": contextPkg("@x/usage-contract", "usage", "contract"),
-          "packages/usage/domain/package.json": contextPkg("@x/usage-domain", "usage", "domain", {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const contextPkg = (name: string, context: string, layer: string, dependencies: Record<string, string> = {}) =>
+        pkg(name, { family: "context", context, layer }, { dependencies })
+      const tree = {
+        ...base,
+        "packages/usage/contract/package.json": contextPkg("@x/usage-contract", "usage", "contract"),
+        "packages/usage/domain/package.json": contextPkg("@x/usage-domain", "usage", "domain", {
+          "@x/usage-contract": "workspace:*"
+        }),
+        "packages/catalog/contract/package.json": contextPkg("@x/catalog-contract", "catalog", "contract")
+      }
+      const passing = yield* inTree(
+        {
+          ...tree,
+          "packages/catalog/domain/package.json": contextPkg("@x/catalog-domain", "catalog", "domain", {
+            "@x/catalog-contract": "workspace:*",
+            "@x/kernel": "workspace:*"
+          }),
+          "packages/catalog/domain/src/a.ts": 'import "@x/catalog-contract/Import"\nimport "@x/kernel/Ids"\n',
+          "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
+            "@x/catalog-domain": "workspace:*",
             "@x/usage-contract": "workspace:*"
           }),
-          "packages/catalog/contract/package.json": contextPkg("@x/catalog-contract", "catalog", "contract")
-        }
-        const passing = yield* inTree(
-          {
-            ...tree,
-            "packages/catalog/domain/package.json": contextPkg("@x/catalog-domain", "catalog", "domain", {
-              "@x/catalog-contract": "workspace:*",
-              "@x/kernel": "workspace:*"
-            }),
-            "packages/catalog/domain/src/a.ts": 'import "@x/catalog-contract/Import"\nimport "@x/kernel/Ids"\n',
-            "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
-              "@x/catalog-domain": "workspace:*",
-              "@x/usage-contract": "workspace:*"
-            }),
-            "packages/catalog/host/src/a.ts":
-              'import "@x/catalog-domain/Model"\nimport "@x/usage-contract/ModelAllowance"\n',
-            "apps/model/package.json": pkg(
-              "@x/model-app",
-              {},
-              {
-                dependencies: {
-                  "@x/usage-domain": "workspace:*",
-                  "@x/catalog-host": "workspace:*",
-                  "@x/catalog-domain": "workspace:*"
-                }
+          "packages/catalog/host/src/a.ts":
+            'import "@x/catalog-domain/Model"\nimport "@x/usage-contract/ModelAllowance"\n',
+          "apps/model/package.json": pkg(
+            "@x/model-app",
+            {},
+            {
+              dependencies: {
+                "@x/usage-domain": "workspace:*",
+                "@x/catalog-host": "workspace:*",
+                "@x/catalog-domain": "workspace:*"
               }
-            ),
-            "apps/model/src/CallAllowance.ts":
-              'import "@x/usage-domain/ServerApi"\nimport "@x/catalog-domain/CallAllowance"\nimport "@x/catalog-host/Host"\n'
-          },
-          Effect.map(boundaries(), render(boundariesSentence))
-        )
-        expect(printed(passing)).toEqual(["out: check-boundaries OK  9 workspaces"])
-        const refused = yield* inTree(
-          {
-            ...tree,
-            "packages/catalog/domain/package.json": contextPkg("@x/catalog-domain", "catalog", "domain", {
-              "@x/usage-domain": "workspace:*"
-            }),
-            "packages/catalog/domain/src/a.ts": 'import "@x/usage-domain/Allowance"\n',
-            "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
-              "@x/usage-domain": "workspace:*"
-            }),
-            "packages/catalog/host/src/a.ts": 'import "@x/usage-domain/ServerApi"\n'
-          },
-          Effect.map(boundaries(), render(boundariesSentence))
-        )
-        expect(printed(refused)).toEqual([
-          "err: check-boundaries FAIL",
-          "err:   @x/catalog-domain declares @x/usage-domain, which its layer may not use",
-          "err:   packages/catalog/domain/src/a.ts imports @x/usage-domain, which its layer may not use",
-          "err:   @x/catalog-host declares @x/usage-domain, which its layer may not use",
-          "err:   packages/catalog/host/src/a.ts imports @x/usage-domain, which its layer may not use"
-        ])
-      })
+            }
+          ),
+          "apps/model/src/CallAllowance.ts":
+            'import "@x/usage-domain/ServerApi"\nimport "@x/catalog-domain/CallAllowance"\nimport "@x/catalog-host/Host"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(passing)).toEqual(["out: check-boundaries OK  9 workspaces"])
+      const refused = yield* inTree(
+        {
+          ...tree,
+          "packages/catalog/domain/package.json": contextPkg("@x/catalog-domain", "catalog", "domain", {
+            "@x/usage-domain": "workspace:*"
+          }),
+          "packages/catalog/domain/src/a.ts": 'import "@x/usage-domain/Allowance"\n',
+          "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
+            "@x/usage-domain": "workspace:*"
+          }),
+          "packages/catalog/host/src/a.ts": 'import "@x/usage-domain/ServerApi"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(refused)).toEqual([
+        "err: check-boundaries FAIL",
+        "err:   @x/catalog-domain declares @x/usage-domain, which its layer may not use",
+        "err:   packages/catalog/domain/src/a.ts imports @x/usage-domain, which its layer may not use",
+        "err:   @x/catalog-host declares @x/usage-domain, which its layer may not use",
+        "err:   packages/catalog/host/src/a.ts imports @x/usage-domain, which its layer may not use"
+      ])
+    })
   )
 
   // Decision 9: nothing imports the ontology package, the app and the kernel included, in its code or its tests.
-  it.effect("lets nothing depend on the ontology package, not even an app", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lets nothing depend on the ontology package, not even an app",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const onOntology = { "@x/ontology": "workspace:*" }
       const report = yield* inTree(
         {
@@ -688,8 +703,9 @@ describe("laws boundaries", () => {
     })
   )
 
-  it.effect("lets nothing reach the scratchpad: not declared, not imported by name or by path, from any file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lets nothing reach the scratchpad: not declared, not imported by name or by path, from any file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       // Put together here, so the rule does not read this file as reaching into the scratchpad itself.
       const byPath = (up: string) => `import ${`"${up}scratchpad/experiments/idea/Idea.ts"`}`
       const report = yield* inTree(
@@ -730,69 +746,68 @@ describe("laws boundaries", () => {
 
   it.effect(
     "a repository with a scratchpad nothing reaches passes, and the scratchpad is not counted as a workspace",
-    () =>
-      Effect.gen(function* () {
-        const report = yield* inTree(
-          {
-            ...base,
-            "scratchpad/package.json": pkg(
-              "@x/scratchpad",
-              { family: "scratchpad" },
-              { dependencies: { "@x/kernel": "workspace:*" } }
-            ),
-            "scratchpad/experiments/idea/Idea.ts": 'import "@x/ui/button"\nimport "left-pad"\n'
-          },
-          Effect.map(boundaries(), render(boundariesSentence))
-        )
-        expect(printed(report)).toEqual(["out: check-boundaries OK  3 workspaces"])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...base,
+          "scratchpad/package.json": pkg(
+            "@x/scratchpad",
+            { family: "scratchpad" },
+            { dependencies: { "@x/kernel": "workspace:*" } }
+          ),
+          "scratchpad/experiments/idea/Idea.ts": 'import "@x/ui/button"\nimport "left-pad"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(report)).toEqual(["out: check-boundaries OK  3 workspaces"])
+    })
   )
 
   it.effect(
     "refuses the other ways in: the root's files and manifest, an alias, an import map, a glob, a stylesheet",
-    () =>
-      Effect.gen(function* () {
-        // Put together here, so the rule does not read this file's fixtures as its own.
-        const quote = (text: string) => `"${text}"`
-        const report = yield* inTree(
-          {
-            ...base,
-            "package.json": json({
-              name: "root",
-              workspaces: ["apps/*", "packages/*", "scratchpad"],
-              devDependencies: { "@x/scratchpad": "workspace:*" },
-              imports: { "#exp/*": "./scratchpad/experiments/*" }
-            }),
-            "scratchpad/package.json": pkg("@x/scratchpad", { family: "scratchpad" }, {}),
-            "alchemy.run.ts": `import ${quote("./scratchpad/experiments/idea/Stack.ts")}\n`,
-            "apps/shop/package.json": json({
-              name: "@x/shop",
-              beep: { family: "app" },
-              imports: { "#idea": "../../scratchpad/experiments/idea/Idea.ts" }
-            }),
-            "apps/shop/src/web/Page.tsx": `import ${quote("@/../../../../scratchpad/experiments/idea/Idea.ts")}\nconst all = import.meta.glob(${quote("../../../../scratchpad/experiments/**/*.ts")})\nexport { all }\n`,
-            "apps/shop/src/web/index.css": `@source ${quote("../../../../scratchpad/experiments")};\n@import ${quote("../../../../scratchpad/experiments/idea/screen.css")};\n`
-          },
-          Effect.map(boundaries(), render(boundariesSentence))
-        )
-        const refused = (where: string, specifier: string) =>
-          `err:   ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
-        expect(printed(report)).toEqual([
-          "err: check-boundaries FAIL",
-          "err:   the root's package.json declares @x/scratchpad: nothing depends on the scratchpad. Move what it needs into a package",
-          refused("package.json", "./scratchpad/experiments/*"),
-          refused("alchemy.run.ts", "./scratchpad/experiments/idea/Stack.ts"),
-          refused("apps/shop/src/web/Page.tsx", "../../../../scratchpad/experiments/**/*.ts"),
-          refused("apps/shop/src/web/Page.tsx", "@/../../../../scratchpad/experiments/idea/Idea.ts"),
-          refused("apps/shop/src/web/index.css", "../../../../scratchpad/experiments"),
-          refused("apps/shop/src/web/index.css", "../../../../scratchpad/experiments/idea/screen.css"),
-          refused("apps/shop/package.json", "../../scratchpad/experiments/idea/Idea.ts")
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      // Put together here, so the rule does not read this file's fixtures as its own.
+      const quote = (text: string) => `"${text}"`
+      const report = yield* inTree(
+        {
+          ...base,
+          "package.json": json({
+            name: "root",
+            workspaces: ["apps/*", "packages/*", "scratchpad"],
+            devDependencies: { "@x/scratchpad": "workspace:*" },
+            imports: { "#exp/*": "./scratchpad/experiments/*" }
+          }),
+          "scratchpad/package.json": pkg("@x/scratchpad", { family: "scratchpad" }, {}),
+          "alchemy.run.ts": `import ${quote("./scratchpad/experiments/idea/Stack.ts")}\n`,
+          "apps/shop/package.json": json({
+            name: "@x/shop",
+            beep: { family: "app" },
+            imports: { "#idea": "../../scratchpad/experiments/idea/Idea.ts" }
+          }),
+          "apps/shop/src/web/Page.tsx": `import ${quote("@/../../../../scratchpad/experiments/idea/Idea.ts")}\nconst all = import.meta.glob(${quote("../../../../scratchpad/experiments/**/*.ts")})\nexport { all }\n`,
+          "apps/shop/src/web/index.css": `@source ${quote("../../../../scratchpad/experiments")};\n@import ${quote("../../../../scratchpad/experiments/idea/screen.css")};\n`
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      const refused = (where: string, specifier: string) =>
+        `err:   ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        "err:   the root's package.json declares @x/scratchpad: nothing depends on the scratchpad. Move what it needs into a package",
+        refused("package.json", "./scratchpad/experiments/*"),
+        refused("alchemy.run.ts", "./scratchpad/experiments/idea/Stack.ts"),
+        refused("apps/shop/src/web/Page.tsx", "../../../../scratchpad/experiments/**/*.ts"),
+        refused("apps/shop/src/web/Page.tsx", "@/../../../../scratchpad/experiments/idea/Idea.ts"),
+        refused("apps/shop/src/web/index.css", "../../../../scratchpad/experiments"),
+        refused("apps/shop/src/web/index.css", "../../../../scratchpad/experiments/idea/screen.css"),
+        refused("apps/shop/package.json", "../../scratchpad/experiments/idea/Idea.ts")
+      ])
+    })
   )
 
-  it.effect("omitted root dependency maps and an unnamed scratchpad still enforce path boundaries", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "omitted root dependency maps and an unnamed scratchpad still enforce path boundaries",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const files = {
         ...base,
         "package.json": json({ name: "root", workspaces: ["apps/*", "packages/*"] }),
@@ -810,8 +825,9 @@ describe("laws boundaries", () => {
     })
   )
 
-  it.effect("a folder of a package that is only named scratchpad is not the scratchpad", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a folder of a package that is only named scratchpad is not the scratchpad",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...base,

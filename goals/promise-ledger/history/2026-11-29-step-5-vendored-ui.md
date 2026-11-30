@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Promise ledger, step 5: vendored UI"
-description: "The vendored UI Promise ledger fell from 69 places to zero. Browser observations and the remaining test dependency."
+description: "The vendored UI Promise ledger fell from 69 places to zero. Browser observations and the grid callback test."
 from: goals/promise-ledger
 ---
 
@@ -17,10 +17,9 @@ The existing named exports still serve direct callers. The changed places are ma
 on this base. `bun run promises:check` identified all ten entries as obsolete. They were removed, and the check
 passed with the TypeScript-backed pass reading the newly unlisted files. The UI tests passed (63 tests).
 
-`check:changed` found one failing task, the app type check. The step 6 file
-`apps/inventory/test/web/gridCallbacks.test.ts` expects the previous Promise-returning `settle` signature.
-Its callback and failure assertions need to run the Effect instead. The step 5 branch leaves that file with
-its owner.
+After step 6 landed, `apps/inventory/test/web/gridCallbacks.test.ts` was updated to run `settle` as an Effect.
+It still checks that the callback starts immediately and that a synchronous throw and a failed callback
+produce the same failure message.
 
 ## Seen on screen
 

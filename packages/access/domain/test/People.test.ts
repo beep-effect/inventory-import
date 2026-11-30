@@ -8,6 +8,7 @@
 import { describe, expect, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type { NoSuchElementError } from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -23,13 +24,16 @@ import type { Person } from "@inventory/access-contract/People/values/Person.val
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
+import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
 import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf } from "@inventory/access-domain/Session/Session.handler"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
 
 import { as, dana, elena, marcus, priya, seed } from "./support.ts"
 
@@ -92,8 +96,13 @@ const lines = Effect.map(recentActivity(), (found) => A.map(found, (line) => `${
 
 describe("people", () => {
   layer(App)("adding", (it) => {
-    it.effect("everyone sees the list; only an admin adds, and an add is one audit line", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "everyone sees the list; only an admin adds, and an add is one audit line",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        S.SchemaError | Forbidden | NoSuchElementError | AddPersonProblem | Result.Result<Person, AddPersonProblem>,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
         const seen = yield* listPeople().pipe(as(priya))
         expect(A.map(seen, (person) => [person.name, person.role, person.email])).toEqual([
           ["Dana Whitfield", "admin", O.some("dana@example-works.test")],
@@ -137,8 +146,13 @@ describe("people", () => {
   })
 
   layer(App)("the last admin", (it) => {
-    it.effect("cannot be demoted or removed; with a second admin the first steps down", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "cannot be demoted or removed; with a second admin the first steps down",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        void | NoSuchElementError | Forbidden | LastAdmin | PersonNotFound | Person | Member,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
         const role = (role: "viewer" | "editor" | "admin") => ChangeRole.make({ role })
         const self = dana.member.id
         yield* refusedAs(changeRole({ member: self, command: role("editor") }).pipe(as(dana)), LastAdmin)

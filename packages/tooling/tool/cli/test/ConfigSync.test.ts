@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as R from "effect/Record"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { syncSentence } from "../src/Sync.schema.ts"
 import { configSync } from "../src/commands/ConfigSync/ConfigSync.task.ts"
@@ -34,8 +35,9 @@ const scripts = { check: "tsrs -p tsconfig.json", lint: "oxlint --quiet src" }
 const agrees = (places: number) => [`out: config-sync OK  ${places} places agree with what they are derived from`]
 
 describe("config-sync", () => {
-  it.effect("writes syncpack's sources from the workspace patterns, and a second run changes nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes syncpack's sources from the workspace patterns, and a second run changes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["apps/*", "packages/*", "packages/group/*"] }),
@@ -78,8 +80,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("writes syncpack's catalog group from the root's catalog, and asks for the group when there is none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes syncpack's catalog group from the root's catalog, and asks for the group when there is none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const root = json({
         name: "root",
         workspaces: ["packages/*"],
@@ -127,44 +130,44 @@ describe("config-sync", () => {
 
   it.effect(
     "the catalog group is the one that says so, whatever order its keys are in and whatever else it holds",
-    () =>
-      Effect.gen(function* () {
-        const root = json({ name: "root", workspaces: ["packages/*"], catalog: { vitest: "^5.1.0", effect: "4.1.5" } })
-        const config = (dependencies: string) =>
-          lines([
-            "{",
-            '  "source": ["package.json", "packages/*/package.json"],',
-            '  "versionGroups": [',
-            '    { "label": "kept {files}", "dependencies": ["alchemy"], "isIgnored": true },',
-            "    {",
-            '      "label": "the } catalog",',
-            `      "dependencies": ${dependencies},`,
-            '      "severity": { "NotUsingCatalog": "error" },',
-            '      "policy": "catalog"',
-            "    }",
-            "  ]",
-            "}"
-          ])
-        const result = yield* run(
-          {
-            "package.json": root,
-            ".syncpackrc.json": config('["effect"]'),
-            "packages/kernel/package.json": json({ name: "@x/kernel", scripts, dependencies: { effect: "catalog:" } }),
-            "packages/kernel/tsconfig.json": "{}"
-          },
-          { files: [".syncpackrc.json"] }
-        )
-        expect(result.before).toEqual([
-          "err: config-sync FAIL  1 place differs from what it is derived from (`bun run config-sync` writes it)",
-          "err:   .syncpackrc.json:7  the catalog group's `dependencies`, from the `catalog` of package.json: found effect, expected effect, vitest"
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const root = json({ name: "root", workspaces: ["packages/*"], catalog: { vitest: "^5.1.0", effect: "4.1.5" } })
+      const config = (dependencies: string) =>
+        lines([
+          "{",
+          '  "source": ["package.json", "packages/*/package.json"],',
+          '  "versionGroups": [',
+          '    { "label": "kept {files}", "dependencies": ["alchemy"], "isIgnored": true },',
+          "    {",
+          '      "label": "the } catalog",',
+          `      "dependencies": ${dependencies},`,
+          '      "severity": { "NotUsingCatalog": "error" },',
+          '      "policy": "catalog"',
+          "    }",
+          "  ]",
+          "}"
         ])
-        expect(result.files[".syncpackrc.json"]).toBe(config('["effect", "vitest"]'))
-        expect(result.again.length).toBe(1)
-      })
+      const result = yield* run(
+        {
+          "package.json": root,
+          ".syncpackrc.json": config('["effect"]'),
+          "packages/kernel/package.json": json({ name: "@x/kernel", scripts, dependencies: { effect: "catalog:" } }),
+          "packages/kernel/tsconfig.json": "{}"
+        },
+        { files: [".syncpackrc.json"] }
+      )
+      expect(result.before).toEqual([
+        "err: config-sync FAIL  1 place differs from what it is derived from (`bun run config-sync` writes it)",
+        "err:   .syncpackrc.json:7  the catalog group's `dependencies`, from the `catalog` of package.json: found effect, expected effect, vitest"
+      ])
+      expect(result.files[".syncpackrc.json"]).toBe(config('["effect", "vitest"]'))
+      expect(result.again.length).toBe(1)
+    })
   )
 
-  it.effect("a catalog group on one line whose list no longer fits there is written one key a line", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a catalog group on one line whose list no longer fits there is written one key a line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const names = A.map(A.range(10, 21), (n) => `@scope/a-dependency-${n}`)
       const root = json({
         name: "root",
@@ -207,8 +210,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("a list too long for one line is written one item a line, as the formatter leaves it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a list too long for one line is written one item a line, as the formatter leaves it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const patterns = ["apps/*", "packages/*", "packages/catalog/*", "packages/access/*", "packages/foundation/*/*"]
       const result = yield* run(
         {
@@ -246,8 +250,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("names a package no workspace pattern covers and a pattern that names none: neither is repaired", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a package no workspace pattern covers and a pattern that names none: neither is repaired",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["packages/*", "extras/*"] }),
@@ -269,8 +274,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("writes a `$schema`, an `extends` and a script's path for the depth of the folder they are in", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes a `$schema`, an `extends` and a script's path for the depth of the folder they are in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["packages/*", "packages/group/*"] }),
@@ -357,8 +363,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("a solution file references every project beside it, the root's every package's test project", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a solution file references every project beside it, the root's every package's test project",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["apps/*", "packages/*"] }),
@@ -430,8 +437,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("a package's own project references are left as written: no rule derives them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a package's own project references are left as written: no rule derives them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const references = lines([
         "{",
         '  "references": [{ "path": "../../schema" }, { "path": "./tsconfig.json" }]',
@@ -457,8 +465,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("a `./` path that names nothing beside it is a problem, never the root's file of that name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a `./` path that names nothing beside it is a problem, never the root's file of that name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const project = lines(["{", '  "extends": "./tsconfig.base.json"', "}"])
       const result = yield* run(
         {
@@ -478,8 +487,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("a list with a comment inside is never rewritten whole: the comment would be lost", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a list with a comment inside is never rewritten whole: the comment would be lost",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const syncpack = lines(["{", '  "source": [', "    // the root first", '    "package.json"', "  ]", "}"])
       const result = yield* run(
         {
@@ -498,8 +508,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("the formatter reads again a package that stopped being vendored", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the formatter reads again a package that stopped being vendored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["apps/*", "packages/*"] }),
@@ -522,8 +533,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("gives a package the scripts turbo runs for what it holds", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "gives a package the scripts turbo runs for what it holds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["packages/*"] }),
@@ -589,8 +601,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("the three checks run every root task turbo.json defines, and the formatter skips a vendored package", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the three checks run every root task turbo.json defines, and the formatter skips a vendored package",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": lines([
@@ -657,8 +670,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("the scratchpad is no workspace and is not read: its manifest and configuration are the CLI's", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the scratchpad is no workspace and is not read: its manifest and configuration are the CLI's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const scratch = lines(["{", '  "name": "@x/scratchpad",', '  "dependencies": { "left-pad": "^1.0.0" }', "}"])
       const result = yield* run(
         {
@@ -679,8 +693,9 @@ describe("config-sync", () => {
     })
   )
 
-  it.effect("a `scratchpad` pattern with no scratchpad behind it is a problem", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a `scratchpad` pattern with no scratchpad behind it is a problem",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["packages/*", "scratchpad"] }),

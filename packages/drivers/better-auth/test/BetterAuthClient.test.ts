@@ -16,6 +16,7 @@ import { vi } from "vitest"
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { makeBetterAuthClient } from "@beep/better-auth/Client"
+import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { ClientAnswer, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import { throwInTest } from "@beep/test-throw"
 
@@ -44,8 +45,13 @@ describe("Better Auth's browser client requests", () => {
       send: (client: BetterAuthClient) => client.signUp(account),
       decode: S.decodeEffect(S.fromJsonString(NewAccount))
     }
-  ])("sends the $operation password exactly as typed", ({ path, send, decode }) =>
-    Effect.gen(function* () {
+  ])(
+    "sends the $operation password exactly as typed",
+    Effect.fnUntraced(function* ({
+      path,
+      send,
+      decode
+    }): Effect.fn.Return<void, BetterAuthError | S.SchemaError | BetterAuthRefused> {
       const requestFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
       yield* send(clientWithFetch(requestFetch))
       expect(requestFetch).toHaveBeenCalledTimes(1)
@@ -65,8 +71,9 @@ describe("Better Auth's browser client requests", () => {
 })
 
 describe("Better Auth's browser client refusals", () => {
-  it.effect("fails what needs a session when the browser sends none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails what needs a session when the browser sends none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const { client } = browser(authServer())
       const made = yield* Effect.flip(
         client.createOrganization(NewOrganization.make({ name: "Example Works", slug: "example-works" }))
@@ -77,8 +84,9 @@ describe("Better Auth's browser client refusals", () => {
     })
   )
 
-  it.effect("fails with no status when no answer comes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails with no status when no answer comes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const client = clientWithFetch(() => throwInTest(new TypeError("Failed to fetch")))
       const refused = yield* Effect.flip(client.signOut)
       assertNone(refused.status)
@@ -86,8 +94,9 @@ describe("Better Auth's browser client refusals", () => {
     })
   )
 
-  it.effect("fails without a status or sentence when the answer is malformed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails without a status or sentence when the answer is malformed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const client = clientWithResponse(Response.json({ message: null }, { status: 400 }))
       const refused = yield* Effect.flip(client.signOut)
       assertNone(refused.status)
@@ -95,8 +104,9 @@ describe("Better Auth's browser client refusals", () => {
     })
   )
 
-  it.effect("retains a rate-limit status when the server gives no sentence", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "retains a rate-limit status when the server gives no sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const client = clientWithResponse(Response.json({}, { status: 429 }))
       const refused = yield* Effect.flip(client.signOut)
       assertSome(refused.status, 429)
@@ -108,8 +118,9 @@ describe("Better Auth's browser client refusals", () => {
 describe("the SDK's message field", () => {
   const decode = S.decodeUnknownEffect(ClientAnswer)
 
-  it.effect("accepts omission and explicit undefined, and encodes None as omission", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "accepts omission and explicit undefined, and encodes None as omission",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const omitted = yield* decode({ error: { status: 429 } })
       const explicit = yield* decode({ error: { status: 429, message: undefined } })
       assertSome(omitted.error, { status: 429, message: O.none() })
@@ -119,8 +130,9 @@ describe("the SDK's message field", () => {
     })
   )
 
-  it.effect("retains both empty and non-empty strings and rejects null", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "retains both empty and non-empty strings and rejects null",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ClientAnswer> {
       const empty = yield* decode({ error: { status: 429, message: "" } })
       const text = yield* decode({ error: { status: 429, message: "Try again." } })
       assertSome(empty.error, { status: 429, message: O.some("") })
