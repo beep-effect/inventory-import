@@ -121,6 +121,24 @@ export class Command extends Domain.Command(
   { description: "Take back the sender's own decision on one row, bringing the level it uncovers" }
 ) {}
 
+/** The undo command stored by a tab and sent to the model. */
+export declare namespace Command {
+  export interface Encoded {
+    readonly _tag: "UndoRowStep"
+    readonly importId: ImportKey.Encoded
+    readonly row: RowKey.Encoded
+    readonly undo: Change.Encoded
+    readonly step: Step.Encoded
+    readonly sawGroup: Change.Encoded
+    readonly covered: boolean
+    readonly madeOn: number
+    readonly sawUndone: Change.Encoded
+    readonly opening: number
+    readonly next: Level.Encoded
+    readonly below: Below.Encoded
+  }
+}
+
 /** What the decision reads for `UndoRowStep`: the import, and the row the command names. */
 type Reads = {
   readonly life: Domain.Decision.Read<typeof Import>

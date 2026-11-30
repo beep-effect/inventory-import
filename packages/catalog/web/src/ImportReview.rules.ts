@@ -13,6 +13,7 @@ import * as R from "effect/Record"
 
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags, decisionToFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -25,6 +26,7 @@ import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-cont
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
 import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import type { ReviewDecision } from "@inventory/review/ReviewDecision"
 import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
 import type { SavedDecisions as RegionDecisions } from "@inventory/review/ReviewTypes"
 import {
@@ -241,19 +243,21 @@ const isStoredChoice = (value: string): value is "keep" | "replace" => value ===
  * The region's decisions as the server takes them: the region's `ReviewDecision` as the flags the server stores, and a
  * keep-or-replace answer moved from the typed values (`edits[storedChoice]`) to `stored`, where the review reads it.
  */
-export const toServerDecisions = (decisions: RegionDecisions): SavedDecisions =>
-  R.map(decisions, (decision) => {
-    // Decode the review library's encoded flags once, so edited fields are required from here on.
-    const row = decisionFromFlags(toFlags(decision))
-    return O.match(O.filter(R.get(decision.edits, storedChoice), isStoredChoice), {
-      onNone: () => row,
-      onSome: (answer) => ({
-        ...row,
-        edits: R.remove(row.edits, storedChoice),
-        stored: answer === "keep" ? storedKeep : storedReplace
-      })
+export const toServerDecision = (decision: ReviewDecision): RowDecision => {
+  // Decode the review library's encoded flags once, so edited fields are required from here on.
+  const row = decisionFromFlags(toFlags(decision))
+  return O.match(O.filter(R.get(decision.edits, storedChoice), isStoredChoice), {
+    onNone: () => row,
+    onSome: (answer) => ({
+      ...row,
+      edits: R.remove(row.edits, storedChoice),
+      stored: answer === "keep" ? storedKeep : storedReplace
     })
   })
+}
+
+/** Convert each decision shown in the region to the catalog's saved decision. */
+export const toServerDecisions = (decisions: RegionDecisions): SavedDecisions => R.map(decisions, toServerDecision)
 
 /** The server's decisions as the region holds them: the inverse of `toServerDecisions`. */
 export const toRegionDecisions = (decisions: SavedDecisions): RegionDecisions =>
