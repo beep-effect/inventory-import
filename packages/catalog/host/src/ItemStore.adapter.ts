@@ -48,6 +48,7 @@ import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
 import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 
 import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
@@ -569,7 +570,7 @@ export const ItemStoreD1 = Layer.effect(
           pageCount(narrowed)(organizationId)
         ])
         const total = yield* O.match(A.head(count), {
-          onNone: () => Effect.die("item count returned no row"),
+          onNone: () => Effect.die(Invariant.make({ message: "item count returned no row" })),
           onSome: (row) => Effect.succeed(row.n)
         })
         return ItemPage.make(
@@ -591,7 +592,7 @@ export const ItemStoreD1 = Layer.effect(
       ])
       // An aggregate without GROUP BY always answers one row.
       const answered = A.head(summaries)
-      if (O.isNone(answered)) return yield* Effect.die("the totals answered no row")
+      if (O.isNone(answered)) return yield* Effect.die(Invariant.make({ message: "the totals answered no row" }))
       const summary = answered.value
       return {
         total: summary.total,

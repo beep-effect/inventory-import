@@ -8,8 +8,9 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 
-import type { AgentRun } from "./AgentRun.schema.ts"
+import { AgentRun } from "./AgentRun.schema.ts"
 import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("Agent")
@@ -33,11 +34,14 @@ export class CurrentAgent extends Context.Service<CurrentAgent, CurrentAgentShap
  *
  * @category combinators
  */
-export const asAgent =
-  (run: AgentRun) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-    effect.pipe(
-      Effect.provideService(CurrentAgent, run),
-      Effect.annotateLogs({ "agent.name": run.agent, "agent.maxRole": run.maxRole }),
-      Effect.withSpan("Agent.run", { attributes: { "agent.name": run.agent, "agent.maxRole": run.maxRole } })
-    )
+export const asAgent: {
+  (run: AgentRun): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, Exclude<R, CurrentAgent>>
+  <A, E, R>(effect: Effect.Effect<A, E, R>, run: AgentRun): Effect.Effect<A, E, Exclude<R, CurrentAgent>>
+} = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, run: AgentRun): Effect.Effect<A, E, Exclude<R, CurrentAgent>> => {
+  const annotations = AgentRun.annotations(run)
+  return effect.pipe(
+    Effect.provideService(CurrentAgent, run),
+    Effect.annotateLogs(annotations),
+    Effect.withSpan("Agent.run", { attributes: annotations })
+  )
+})

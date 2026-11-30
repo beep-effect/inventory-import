@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -25,12 +26,21 @@ import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode } from "./tryCode.ts"
 
-const nodeAt = (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode)
-const nodesAt = (node: Node, key: string): ReadonlyArray<Node> => {
+const nodeAt: {
+  (key: string): (node: Node) => O.Option<Node>
+  (node: Node, key: string): O.Option<Node>
+} = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
+const nodesAt: {
+  (key: string): (node: Node) => ReadonlyArray<Node>
+  (node: Node, key: string): ReadonlyArray<Node>
+} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => {
   const value = node[key]
   return A.isArray(value) ? A.filter(value, isNode) : []
-}
-const textAt = (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString)
+})
+const textAt: {
+  (key: string): (node: Node) => O.Option<string>
+  (node: Node, key: string): O.Option<string>
+} = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 
 /** The five helpers a record is marked with, as `@inventory/kernel/TermsPointer` names them. */
 export const helperNames: ReadonlyArray<string> = ["aboutClass", "aboutProperty", "aboutScheme", "aboutPath", "noTerm"]
@@ -146,30 +156,42 @@ const joined = (parts: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<stri
  * `?:`, a constant of the file by its name, and any of them in brackets or under `as` and `satisfies`. Anything else
  * gives none.
  */
-const textsOf = (written: Node, lookup: Lookup = noLookup, depth = 0): ReadonlyArray<string> => {
-  const node = bare(written)
-  const of = (key: string): ReadonlyArray<string> =>
-    O.match(nodeAt(node, key), { onNone: () => [], onSome: (inner) => textsOf(inner, lookup, depth + 1) })
-  if (depth > 8) return []
-  if (node.type === "ConditionalExpression") return [...of("consequent"), ...of("alternate")]
-  if (node.type === "BinaryExpression" && node["operator"] === "+") return joined([of("left"), of("right")])
-  if (node.type === "Identifier") {
-    return O.match(O.flatMap(textAt(node, "name"), lookup), {
-      onNone: () => [],
-      onSome: (held) => textsOf(held, lookup, depth + 1)
-    })
+const textsOf: {
+  (options: { readonly lookup?: Lookup; readonly depth?: number }): (written: Node) => ReadonlyArray<string>
+  (written: Node, options: { readonly lookup?: Lookup; readonly depth?: number }): ReadonlyArray<string>
+} = dual(
+  2,
+  (
+    written: Node,
+    { lookup = noLookup, depth = 0 }: { readonly lookup?: Lookup; readonly depth?: number }
+  ): ReadonlyArray<string> => {
+    const node = bare(written)
+    const of = (key: string): ReadonlyArray<string> =>
+      O.match(nodeAt(node, key), {
+        onNone: () => [],
+        onSome: (inner) => textsOf(inner, { lookup: lookup, depth: depth + 1 })
+      })
+    if (depth > 8) return []
+    if (node.type === "ConditionalExpression") return [...of("consequent"), ...of("alternate")]
+    if (node.type === "BinaryExpression" && node["operator"] === "+") return joined([of("left"), of("right")])
+    if (node.type === "Identifier") {
+      return O.match(O.flatMap(textAt(node, "name"), lookup), {
+        onNone: () => [],
+        onSome: (held) => textsOf(held, { lookup: lookup, depth: depth + 1 })
+      })
+    }
+    if (node.type === "TemplateLiteral") {
+      const quasis = A.map(nodesAt(node, "quasis"), (quasi): ReadonlyArray<string> => {
+        const value = quasi["value"]
+        return P.isObject(value) && P.isString(value["cooked"]) ? [value["cooked"]] : []
+      })
+      const holes = A.map(nodesAt(node, "expressions"), (hole) => textsOf(hole, { lookup: lookup, depth: depth + 1 }))
+      // quasi, hole, quasi, hole, …, quasi
+      return joined(A.flatMap(quasis, (quasi, index) => (index < holes.length ? [quasi, holes[index] ?? []] : [quasi])))
+    }
+    return A.fromOption(stringOf(node))
   }
-  if (node.type === "TemplateLiteral") {
-    const quasis = A.map(nodesAt(node, "quasis"), (quasi): ReadonlyArray<string> => {
-      const value = quasi["value"]
-      return P.isObject(value) && P.isString(value["cooked"]) ? [value["cooked"]] : []
-    })
-    const holes = A.map(nodesAt(node, "expressions"), (hole) => textsOf(hole, lookup, depth + 1))
-    // quasi, hole, quasi, hole, …, quasi
-    return joined(A.flatMap(quasis, (quasi, index) => (index < holes.length ? [quasi, holes[index] ?? []] : [quasi])))
-  }
-  return A.fromOption(stringOf(node))
-}
+)
 
 const markKeys: ReadonlyArray<string> = ["term", "path", "noTerm"]
 
@@ -177,40 +199,54 @@ const markKeys: ReadonlyArray<string> = ["term", "path", "noTerm"]
  * The name a property is written under: an identifier, a string, or an expression between square brackets that can
  * be read as a text, which is the same key. Where it can be read as more than one, a mark's key is the one taken.
  */
-const keyOf = (property: Node, lookup: Lookup = noLookup): O.Option<string> =>
+const keyOf: {
+  (options: { readonly lookup?: Lookup }): (property: Node) => O.Option<string>
+  (property: Node, options: { readonly lookup?: Lookup }): O.Option<string>
+} = dual(2, (property: Node, { lookup = noLookup }: { readonly lookup?: Lookup }): O.Option<string> =>
   property.type !== "Property"
     ? O.none()
     : O.flatMap(nodeAt(property, "key"), (key) => {
         if (property["computed"] !== true) return key.type === "Identifier" ? textAt(key, "name") : stringOf(key)
-        const texts = textsOf(key, lookup)
+        const texts = textsOf(key, { lookup: lookup })
         return O.orElse(
           A.findFirst(texts, (text) => A.contains(markKeys, text)),
           () => A.head(texts)
         )
       })
+)
 
 /** The name a property is written under in the literal form a helper takes: never between square brackets. */
-const plainKeyOf = (property: Node): O.Option<string> => (property["computed"] === true ? O.none() : keyOf(property))
+const plainKeyOf = (property: Node): O.Option<string> =>
+  property["computed"] === true ? O.none() : keyOf(property, {})
 
 /** An object literal whose every member is a written-out key with a value `allowed` accepts. */
-const isObjectOf = (node: Node, allowed: (key: string, value: Node) => boolean): boolean =>
-  node.type === "ObjectExpression" &&
-  A.every(nodesAt(node, "properties"), (property) =>
-    O.exists(
-      O.all({ key: plainKeyOf(property), value: nodeAt(property, "value") }),
-      ({ key, value }) => property["shorthand"] !== true && property["method"] !== true && allowed(key, value)
+const isObjectOf: {
+  (allowed: (key: string, value: Node) => boolean): (node: Node) => boolean
+  (node: Node, allowed: (key: string, value: Node) => boolean): boolean
+} = dual(
+  2,
+  (node: Node, allowed: (key: string, value: Node) => boolean): boolean =>
+    node.type === "ObjectExpression" &&
+    A.every(nodesAt(node, "properties"), (property) =>
+      O.exists(
+        O.all({ key: plainKeyOf(property), value: nodeAt(property, "value") }),
+        ({ key, value }) => property["shorthand"] !== true && property["method"] !== true && allowed(key, value)
+      )
     )
-  )
+)
 
 /** An array literal with no hole and no spread, each element accepted. */
-const isArrayOf = (node: Node, allowed: (element: Node) => boolean): boolean => {
+const isArrayOf: {
+  (allowed: (element: Node) => boolean): (node: Node) => boolean
+  (node: Node, allowed: (element: Node) => boolean): boolean
+} = dual(2, (node: Node, allowed: (element: Node) => boolean): boolean => {
   const written = node["elements"]
   return (
     node.type === "ArrayExpression" &&
     A.isArray(written) &&
     A.every(written, (element) => isNode(element) && allowed(element))
   )
-}
+})
 
 const isTrue = (node: Node): boolean => node.type === "Literal" && node["value"] === true
 
@@ -225,7 +261,10 @@ const isStep = (node: Node): boolean =>
   )
 
 /** Whether a helper's arguments are the literal form its position takes (report 14 section 6.7, rule 3). */
-const isLiteralCall = (helper: string, given: ReadonlyArray<Node>): boolean => {
+const isLiteralCall: {
+  (given: ReadonlyArray<Node>): (helper: string) => boolean
+  (helper: string, given: ReadonlyArray<Node>): boolean
+} = dual(2, (helper: string, given: ReadonlyArray<Node>): boolean => {
   const [first, second, ...rest] = given
   if (first === undefined || A.isReadonlyArrayNonEmpty(rest)) return false
   if (helper === "aboutPath") return second === undefined && isArrayOf(first, isStep)
@@ -233,13 +272,16 @@ const isLiteralCall = (helper: string, given: ReadonlyArray<Node>): boolean => {
     return second === undefined ? isString(first) : O.contains(stringOf(first), "deferred") && isString(second)
   }
   return second === undefined && isString(first)
-}
+})
 
 /** Whether a member has the shape a helper returns: a CURIE under `term`, steps under `path`, a reason under `noTerm`. */
-const isMarkShape = (key: string, value: Node): boolean => {
+const isMarkShape: {
+  (value: Node): (key: string) => boolean
+  (key: string, value: Node): boolean
+} = dual(2, (key: string, value: Node): boolean => {
   const hasKey = (object: Node, name: string): boolean =>
     object.type === "ObjectExpression" &&
-    A.some(nodesAt(object, "properties"), (inner) => O.contains(keyOf(inner), name))
+    A.some(nodesAt(object, "properties"), (inner) => O.contains(keyOf(inner, {}), name))
   if (key === "noTerm") return hasKey(value, "reason")
   if (key === "term") return O.exists(stringOf(value), Str.includes(":"))
   return (
@@ -247,15 +289,19 @@ const isMarkShape = (key: string, value: Node): boolean => {
     value.type === "ArrayExpression" &&
     A.some(nodesAt(value, "elements"), (element) => hasKey(element, "property"))
   )
-}
+})
 
 /** Whether a member's value is the kind a mark has under that key: a string, a list, an object. A schema is none. */
-const isMarkLike = (key: string, value: Node): boolean =>
+const isMarkLike: {
+  (value: Node): (key: string) => boolean
+  (key: string, value: Node): boolean
+} = dual(2, (key: string, value: Node): boolean =>
   key === "term"
     ? isString(value)
     : key === "path"
       ? value.type === "ArrayExpression"
       : value.type === "ObjectExpression"
+)
 
 /**
  * The mark keys an object literal writes by hand. In the argument of an `annotate…` call any of the three keys is
@@ -263,21 +309,32 @@ const isMarkLike = (key: string, value: Node): boolean =>
  * value is the kind a mark has (a field's value is a schema, never a string, a list or an object literal). Anywhere
  * else only a member with the shape a helper returns, so a record keyed by the three names is not taken for a mark.
  */
-const handKeysOf = (
-  object: Node,
-  annotation: "named" | "second" | "none",
-  lookup: Lookup = noLookup
-): ReadonlyArray<string> =>
-  A.getSomes(
-    A.map(nodesAt(object, "properties"), (property) =>
-      O.flatMap(O.all({ key: keyOf(property, lookup), value: nodeAt(property, "value") }), ({ key, value }) =>
-        A.contains(markKeys, key) &&
-        (annotation === "named" || (annotation === "second" && isMarkLike(key, value)) || isMarkShape(key, value))
-          ? O.some(key)
-          : O.none()
+const handKeysOf: {
+  (
+    annotation: "named" | "second" | "none",
+    options: { readonly lookup?: Lookup }
+  ): (object: Node) => ReadonlyArray<string>
+  (object: Node, annotation: "named" | "second" | "none", options: { readonly lookup?: Lookup }): ReadonlyArray<string>
+} = dual(
+  3,
+  (
+    object: Node,
+    annotation: "named" | "second" | "none",
+    { lookup = noLookup }: { readonly lookup?: Lookup }
+  ): ReadonlyArray<string> =>
+    A.getSomes(
+      A.map(nodesAt(object, "properties"), (property) =>
+        O.flatMap(
+          O.all({ key: keyOf(property, { lookup: lookup }), value: nodeAt(property, "value") }),
+          ({ key, value }) =>
+            A.contains(markKeys, key) &&
+            (annotation === "named" || (annotation === "second" && isMarkLike(key, value)) || isMarkShape(key, value))
+              ? O.some(key)
+              : O.none()
+        )
       )
     )
-  )
+)
 
 /** Whether a call takes annotations by its name: `x.annotate(…)`, `S.annotateKey(…)`, `$I.annoteSchema(…)`. */
 const takesAnnotations = (callee: Node): "named" | "none" => {
@@ -389,7 +446,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     )
     const named = O.flatMap(nodeAt(node, "property"), (property) =>
       node["computed"] === true
-        ? A.findFirst(textsOf(property, lookup), (text) => A.contains(tracked, text))
+        ? A.findFirst(textsOf(property, { lookup: lookup }), (text) => A.contains(tracked, text))
         : textAt(property, "name")
     )
     return O.flatMap(from, (module) =>
@@ -411,14 +468,14 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     const held = R.get(constants, name.value)
     if (O.isNone(held) || held.value.type !== "ObjectExpression") return []
     return [
-      ...handKeysOf(held.value, how, lookup),
+      ...handKeysOf(held.value, how, { lookup: lookup }),
       ...A.flatMap(nodesAt(held.value, "properties"), (property) =>
         property.type === "SpreadElement"
           ? O.match(nodeAt(property, "argument"), {
               onNone: () => [],
               onSome: (inner) =>
                 bare(inner).type === "ObjectExpression"
-                  ? handKeysOf(bare(inner), how, lookup)
+                  ? handKeysOf(bare(inner), how, { lookup: lookup })
                   : keysBehind(bare(inner), how, [...seen, name.value])
             })
           : []
@@ -447,7 +504,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
         // A dynamic import's module is an expression: every text it can be read as is a module it may load.
         for (const specifier of O.match(nodeAt(node, "source"), {
           onNone: () => [],
-          onSome: (source) => textsOf(source, lookup)
+          onSome: (source) => textsOf(source, { lookup: lookup })
         })) {
           imports.push({ line: lineOf(node.start), specifier, typeOnly: kind === "type" })
         }
@@ -488,7 +545,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
         )
         if (O.isSome(pattern) && O.isSome(from)) {
           for (const property of nodesAt(pattern.value, "properties")) {
-            const key = keyOf(property, lookup)
+            const key = keyOf(property, { lookup: lookup })
             if (O.isSome(key) && A.contains(tracked, key.value)) {
               uses.push({ line: lineOf(property.start), helper: key.value, from: from.value, literal: false, owner })
             }
@@ -558,7 +615,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       }
       if (node.type === "ObjectExpression") {
         const how = A.contains(named, node.start) ? "named" : A.contains(second, node.start) ? "second" : "none"
-        for (const key of handKeysOf(node, how, lookup)) {
+        for (const key of handKeysOf(node, how, { lookup: lookup })) {
           handKeys.push({ line: lineOf(node.start), key })
         }
         // What an annotation object spreads is part of it: an object written in place, or a constant by its name.

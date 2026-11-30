@@ -95,7 +95,7 @@ const staged = Effect.gen(function* () {
   const built = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
   const member = Context.get(built, CatalogMemberApi.Client)
   const stage = Context.get(server, CatalogServerApi.Client).StageImport
-  yield* stage({ importId, rows: 3, columns: columnsByHeading }, { consistency: "strong" })
+  yield* stage({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
   const status = (atLeast: Parameters<typeof member.ImportStatus.get>[1]) => member.ImportStatus.get(importId, atLeast)
   return { member, stage, status, commits: () => memory.control.commits.length }
 })
@@ -192,9 +192,20 @@ describe("Command texts through the in-process Api", () => {
     readonly send: (host: Staged) => Effect.Effect<Exit.Exit<unknown, unknown>>
   }> = [
     {
+      field: "StageImport.fileName",
+      send: ({ stage }: Staged) =>
+        stage(
+          { importId: anotherImport, fileName: "   ", rows: 3, columns: columnsByHeading },
+          { consistency: "strong" }
+        ).pipe(Effect.exit)
+    },
+    {
       field: "StageImport.columns",
       send: ({ stage }: Staged) =>
-        stage({ importId: anotherImport, rows: 3, columns: "{}" }, { consistency: "strong" }).pipe(Effect.exit)
+        stage(
+          { importId: anotherImport, fileName: "items.csv", rows: 3, columns: "{}" },
+          { consistency: "strong" }
+        ).pipe(Effect.exit)
     },
     {
       field: "MatchColumn.columns",

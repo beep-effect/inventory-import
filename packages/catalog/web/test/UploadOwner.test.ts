@@ -12,14 +12,20 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
+import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { vi } from "vitest"
 
@@ -30,11 +36,13 @@ import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
 import { UploadEnd, startUpload, uploadState } from "@inventory/catalog-web/Upload"
 import { UploadState } from "@inventory/catalog-web/UploadMachine"
 import { makeApi } from "@inventory/client/ApiRuntime"
+import { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { FileMoved } from "@inventory/client/File"
 import { settledBeforeOwnSwitch } from "@inventory/client/MemberAtoms"
 import { leavingApp } from "@inventory/ui/Route"
 
 import type { PlainHead } from "../src/internal/protocol.ts"
-import { ReadMessage } from "../src/internal/protocol.ts"
+import { ReadMessage, ReaderCause } from "../src/internal/protocol.ts"
 import { catalogClientWith, catalogLayer, importId, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
@@ -43,6 +51,7 @@ import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 const browser = vi.hoisted(() => {
   const readers: Array<{
     readonly onmessage: ((event: { readonly data: unknown }) => void) | null
+    readonly onerror: unknown
     readonly ended: MutableRef.MutableRef<boolean>
   }> = []
   const asked: Array<O.Option<string>> = []
@@ -69,8 +78,18 @@ const browser = vi.hoisted(() => {
       return Promise.resolve(new Response(null, { status: 204 }))
     }
   })
-  return { readers, asked, said: Array<string>(), described: Array<O.Option<string>>() }
+  return { readers, asked, said: Array<string>(), described: Array<O.Option<string>>(), lines: Array<string>() }
 })
+
+/** The page's log, as lines of text: the runtime the upload runs on writes here instead of the console. */
+const recorded = Logger.layer([
+  Logger.make(({ cause, logLevel, message }) => {
+    const words = A.map(A.isArray(message) ? message : [message], (part) =>
+      P.isString(part) ? part : Formatter.format(part)
+    )
+    browser.lines.push(A.join([logLevel, ...words, Cause.pretty(cause)], " "))
+  })
+])
 vi.mock("sonner", () => ({
   toast: Object.assign((title: string) => browser.said.push(title), {
     error: (title: string, options?: { readonly description?: string }) => {
@@ -127,7 +146,7 @@ const world = () => {
     asked: O.some(session.asked)
   })
   configureCatalog({
-    ...makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient),
+    ...makeApi(ManagedRuntime.make(Layer.merge(catalogLayer(client), recorded)), CatalogClient),
     runtime: ManagedRuntime.make(Layer.empty),
     apiPrefix: "/api/v1"
   })
@@ -172,7 +191,7 @@ describe("an upload", () => {
       yield* t.session.answer(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
       yield* settle
       expect(t.sent).toEqual(["begin", "chunk"])
-      t.says(ReadMessage.Crashed({ message: "Enough." }))
+      t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))
       yield* settle
     })
   )
@@ -204,7 +223,7 @@ describe("an upload", () => {
       window.dispatchEvent(new Event("pagehide"))
       yield* settle
       expect(browser.asked).toEqual([O.some("DELETE")])
-      t.says(ReadMessage.Crashed({ message: "Enough." }))
+      t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))
       yield* settle
     })
   )
@@ -257,7 +276,7 @@ describe("an upload", () => {
   it.live("that failed says so to whoever started it, and nothing in another organization", () =>
     Effect.gen(function* () {
       const t = world()
-      t.says(ReadMessage.Crashed({ message: '"items.csv" could not be read.' }))
+      t.says(ReadMessage.Crashed({ message: '"items.csv" could not be read.', cause: [] }))
       yield* settle
       expect(UploadState.guards.Failed(t.state())).toBe(true)
       yield* t.switched
@@ -336,6 +355,115 @@ describe("an upload, when the person presses another organization", () => {
         true,
         ["items.csv was uploaded for the organization you were in when you chose it. It is listed there."]
       ])
+    })
+  )
+})
+
+/** What the page wrote to the log while `run` ran: each line's level, words and pretty cause, joined. */
+const logged = <A, E>(run: Effect.Effect<A, E>) =>
+  Effect.suspend(() => {
+    const from = browser.lines.length
+    return Effect.map(run, () => A.drop(browser.lines, from))
+  })
+
+/** The worker stopping, as the browser tells the page: `worker.onerror` with the event it fires. */
+const stops = (stop: { readonly reader: { readonly onerror: unknown }; readonly event: Event }) => {
+  if (typeof stop.reader.onerror === "function") stop.reader.onerror(stop.event)
+}
+
+describe("an upload whose reader failed", () => {
+  it.live("crashed: the page writes the crash's whole cause once, with its stack, and says the reader's sentence", () =>
+    Effect.gen(function* () {
+      const t = world()
+      const crash = yield* S.encodeEffect(ReaderCause)(
+        Cause.die(new DOMException("The reader broke on a cell", "InvalidStateError"))
+      )
+      const lines = yield* logged(
+        Effect.gen(function* () {
+          t.says(ReadMessage.Crashed({ message: '"items.csv" could not be read.', cause: crash }))
+          yield* settle
+        })
+      )
+      const records = A.filter(lines, Str.includes("The file reader stopped"))
+      expect(records.length).toBe(1)
+      expect(records[0]).toContain("The reader broke on a cell")
+      expect(records[0]).toMatch(/\n\s+at /)
+      expect(t.state()).toEqual(
+        UploadState.cases.Failed.make({
+          fileName: "items.csv",
+          step: "read",
+          message: '"items.csv" could not be read.'
+        })
+      )
+    })
+  )
+
+  it.live("stopped with an error: one record of it, with the line it names", () =>
+    Effect.gen(function* () {
+      const t = world()
+      const stopped = Object.assign(new Event("error"), {
+        message: "Uncaught TypeError: a cell was not text",
+        filename: "reader.worker.js",
+        lineno: 42
+      })
+      const lines = yield* logged(
+        Effect.gen(function* () {
+          stops({ reader: t.reader, event: stopped })
+          yield* settle
+        })
+      )
+      const records = A.filter(lines, Str.includes("The file reader stopped"))
+      expect(records.length).toBe(1)
+      expect(records[0]).toContain("a cell was not text (reader.worker.js:42)")
+      expect(UploadState.guards.Failed(t.state())).toBe(true)
+    })
+  )
+
+  it.live("its code did not load: a newer version is out, said with Reload, the file kept, and no error line", () =>
+    Effect.gen(function* () {
+      const t = world()
+      const lines = yield* logged(
+        Effect.gen(function* () {
+          // A worker whose script the browser could not load fires an error with no message.
+          stops({ reader: t.reader, event: new Event("error") })
+          yield* settle
+        })
+      )
+      expect(t.state()).toEqual(UploadState.cases.Outdated.make({ fileName: "items.csv" }))
+      expect(A.map(t.ended, UploadEnd.$is("Outdated"))).toEqual([true])
+      expect(A.filter(lines, Str.includes("The file reader stopped"))).toEqual([])
+      expect(A.filter(lines, Str.includes("The reader's code did not load")).length).toBe(1)
+    })
+  )
+
+  it.live("a chunk of its code did not load: the same, from the worker's own word", () =>
+    Effect.gen(function* () {
+      const t = world()
+      const error = yield* S.encodeEffect(ChunkNotLoaded)(
+        ChunkNotLoaded.make({ cause: new DOMException("Failed to fetch dynamically imported module", "NetworkError") })
+      )
+      t.says(ReadMessage.Outdated({ error }))
+      yield* settle
+      expect(t.state()).toEqual(UploadState.cases.Outdated.make({ fileName: "items.csv" }))
+    })
+  )
+
+  it.live("the file moved on disk: said in its own words, and not kept to continue", () =>
+    Effect.gen(function* () {
+      const t = world()
+      const error = yield* S.encodeEffect(FileMoved)(
+        FileMoved.make({ cause: new DOMException("The requested file could not be read", "NotReadableError") })
+      )
+      t.says(ReadMessage.Moved({ error }))
+      yield* settle
+      expect(t.state()).toEqual(
+        UploadState.cases.Failed.make({
+          fileName: "items.csv",
+          step: "read",
+          message: "The file was moved or changed, choose it again."
+        })
+      )
+      expect(t.ended).toEqual([UploadEnd.Failed({ step: "read" })])
     })
   )
 })

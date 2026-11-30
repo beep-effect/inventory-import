@@ -28,6 +28,7 @@ import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionSte
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
@@ -113,7 +114,7 @@ const hosted = Effect.gen(function* () {
   })
   const synced = <E>(send: Effect.Effect<Committed, E>): Effect.Effect<void, E | ConsistencyTimeout> =>
     Effect.flatMap(send, wait)
-  yield* synced(commands.StageImport({ importId, rows: 3, columns: columnsByHeading }))
+  yield* synced(commands.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }))
   return { as, commands, synced }
 })
 
@@ -159,7 +160,8 @@ describe("MySteps on the memory host", () => {
         expect(readyToRedo(undone.entries)).toEqual([1, 2, 3])
         const first = A.findFirst(undone.entries, (step) => step.change === 1)
         assertTrue(O.isSome(first))
-        if (!DecisionStep.guards.Row(first.value)) return yield* Effect.die("No recorded row decision")
+        if (!DecisionStep.guards.Row(first.value))
+          return yield* Effect.die(Invariant.make({ message: "No recorded row decision" }))
         yield* synced(
           a.DecideRow(
             row({

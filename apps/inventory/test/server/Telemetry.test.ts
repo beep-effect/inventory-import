@@ -16,6 +16,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 
 import { toTracedServe } from "../../src/server/App.layer.ts"
@@ -191,7 +192,7 @@ it.live(
           O.some([spans, O.some("Bearer ingest-test")])
         )
         // From another site: refused, and the collector is answered nothing (it sees only the batch above).
-        collectorSeen.answer = () => Effect.die("a refused batch must not be forwarded")
+        collectorSeen.answer = () => Effect.die(Invariant.make({ message: "a refused batch must not be forwarded" }))
         const refused = yield* served.serve(batch("cross-site", spans))
         expect(refused.status).toBe(403)
         // Over 1 MiB: refused, and not forwarded either.

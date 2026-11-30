@@ -194,7 +194,7 @@ const runRoot = Effect.gen(function* () {
   const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, SessionSourcesLive, CheckedOutLive).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),
     Layer.provideMerge(NodeServices.layer),
-    Layer.provide(Digest.layerWebCrypto)
+    Layer.provideMerge(Digest.layerWebCrypto)
   )
   const context = yield* Layer.build(services)
   return yield* root(["check", "affects", "origin/main", "@x/web"]).pipe(Effect.provideContext(context))

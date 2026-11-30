@@ -1,4 +1,12 @@
-import { describe, expect, it, layer } from "@effect/vitest"
+/**
+ * The PreToolUse hook that refuses a pull request body written past the provenance footer: which commands it refuses
+ * and which it lets through, the line it says to write instead, the program reading Claude Code's payload, and
+ * `hook bash` itself, started as Claude Code starts it.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -9,16 +17,8 @@ import * as Str from "effect/String"
 import { Repo } from "../src/Repo.service.ts"
 import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
-import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
-/**
- * The PreToolUse hook that refuses a pull request body written past the provenance footer: which commands it refuses
- * and which it lets through, the line it says to write instead, the program reading Claude Code's payload, and the
- * shell script itself, started as Claude Code starts it.
- *
- * @packageDocumentation
- */
-import { HookIO } from "./support/hookIO.ts"
-import { claudeSettingsSource, prHookSource } from "./support/rootSources.ts"
+import { prHookOutput, prHookSays } from "../src/commands/Pr/PrHook.task.ts"
+import { claudeSettingsSource } from "./support/rootSources.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const refused = (command: string) => O.isSome(refusalFor(command))
@@ -108,16 +108,7 @@ describe("what the hook says to write", () => {
 
 const payload = (command: string) => json({ tool_name: "Bash", tool_input: { command }, session_id: "s" })
 
-const runHook = prHookMain.pipe(
-  Effect.provideService(
-    CheckedOut,
-    CheckedOut.of({
-      branchIn: Effect.fn("CheckedOut.branchIn")(() => Effect.succeedNone)
-    })
-  )
-)
-
-layer(HookIO.layer, { buildPerTest: true })("the hook program", (it) => {
+describe("the hook program", () => {
   it("reads Claude Code's payload and gives the refusal for its command", () => {
     expect(O.isSome(prHookOutput(payload("gh pr create --fill")))).toBe(true)
     assertNone(prHookOutput(payload("gh pr view 1")))
@@ -129,25 +120,32 @@ layer(HookIO.layer, { buildPerTest: true })("the hook program", (it) => {
     assertNone(prHookOutput(json({ tool_name: "Bash", tool_input: {} })))
   })
 
-  it.effect("prints the refusal on standard output, and nothing for a command it lets through", () =>
+  it.effect("says the refusal, and nothing for a command it lets through", () =>
     Effect.gen(function* () {
-      const fixture = yield* HookIO
-      yield* fixture.reset({ stdin: payload("gh pr create --fill") })
-      yield* runHook
-      const refusal = yield* fixture.output
-      yield* fixture.reset({ stdin: payload("gh pr view 1") })
-      yield* runHook
-      const quiet = yield* fixture.output
-      expect(Str.startsWith("Refused: a pull request's body is written with the repository's command")(refusal)).toBe(
-        true
-      )
-      expect(Str.endsWith("\n")(refusal)).toBe(true)
-      expect(quiet).toBe("")
+      const saidFor = (stdin: string) =>
+        prHookSays(stdin).pipe(
+          Effect.provideService(
+            CheckedOut,
+            CheckedOut.of({
+              branchIn: Effect.fn("test.noBranch")(function* (): Effect.fn.Return<O.Option<string>> {
+                return O.none()
+              })
+            })
+          )
+        )
+      const refusal = yield* saidFor(payload("gh pr create --fill"))
+      const quiet = yield* saidFor(payload("gh pr view 1"))
+      expect(
+        Str.startsWith("Refused: a pull request's body is written with the repository's command")(
+          O.getOrElse(refusal, () => "")
+        )
+      ).toBe(true)
+      assertNone(quiet)
     })
   )
 })
 
-const SCRIPT = new URL(`../../../../../${prHookSource}`, import.meta.url).pathname
+const BIN = new URL("../src/bin.main.ts", import.meta.url).pathname
 const SETTINGS = new URL(`../../../../../${claudeSettingsSource}`, import.meta.url).pathname
 
 /** The part of the project's Claude Code settings that registers hooks before a tool runs. */
@@ -161,7 +159,7 @@ const decodeSettings = S.decodeUnknownEffect(
   )
 )
 
-describe("the hook script, as Claude Code starts it", () => {
+describe("hook bash, as Claude Code starts it", () => {
   it.effect(
     "exits 2 with the refusal on standard error; exits 0 and says nothing otherwise",
     () =>
@@ -169,10 +167,10 @@ describe("the hook script, as Claude Code starts it", () => {
         {},
         Effect.gen(function* () {
           const repo = yield* Repo
-          const create = yield* repo.run("sh", [SCRIPT], { stdin: payload("gh pr create --fill") })
-          const view = yield* repo.run("sh", [SCRIPT], { stdin: payload("gh pr view 1") })
-          const other = yield* repo.run("sh", [SCRIPT], { stdin: payload("ls -la") })
-          const unreadable = yield* repo.run("sh", [SCRIPT], { stdin: "gh pr create, not json" })
+          const create = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: payload("gh pr create --fill") })
+          const view = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: payload("gh pr view 1") })
+          const other = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: payload("ls -la") })
+          const unreadable = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: "gh pr create, not json" })
           expect(create.code).toBe(2)
           expect(create.stdout).toBe("")
           expect(Str.includes("bun run beep pr open --title '<title>' --body-file <file.md>")(create.stderr)).toBe(true)
@@ -193,7 +191,7 @@ describe("the hook script, as Claude Code starts it", () => {
         const settings = yield* decodeSettings(text)
         const bash = A.filter(settings.hooks.PreToolUse, (entry) => entry.matcher === "Bash")
         expect(A.flatMap(bash, (entry) => A.map(entry.hooks, (hook) => hook.command))).toContain(
-          '"$CLAUDE_PROJECT_DIR"/.claude/hooks/bash-guard.sh'
+          'PATH="$HOME/.local/share/mise/shims:$PATH" bun "$CLAUDE_PROJECT_DIR"/packages/tooling/tool/cli/src/bin.main.ts hook bash'
         )
       })
     )

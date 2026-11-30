@@ -508,7 +508,10 @@ test(
     const forSomebodyElse = yield* watchedAt(dana.id)
     deepStrictEqual(
       forSomebodyElse,
-      NotSignedIn.make({ reason: "This page was opened for somebody else than is signed in now. Load the page again." })
+      NotSignedIn.make({
+        reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+        cause: "another member"
+      })
     )
 
     // From another site's page, the route refuses the call before anything is read or forwarded.

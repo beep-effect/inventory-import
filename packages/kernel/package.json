@@ -16,6 +16,7 @@
     "./AgentRun": "./src/AgentRun.schema.ts",
     "./Activity": "./src/Activity.schema.ts",
     "./AccessError": "./src/AccessError.errors.ts",
+    "./Invariant": "./src/Invariant.errors.ts",
     "./Actor": "./src/Actor.context.ts",
     "./Agent": "./src/Agent.context.ts",
     "./Identity": "./src/Identity.middleware.ts",

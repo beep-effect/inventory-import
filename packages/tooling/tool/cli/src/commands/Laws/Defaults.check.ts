@@ -29,7 +29,7 @@
  *
  * Given files, it parses only those and leaves the baseline's comparison to the run over the whole tree: git's lists
  * still cover the tree, but the run takes under half a second, most of it starting bun, so the same law can answer the
- * moment a file is edited (`.claude/hooks/defaults.sh`) as well as before a commit. Where a file is over, the places
+ * moment a file is edited (`beep hook defaults`) as well as before a commit. Where a file is over, the places
  * said are the ones its committed version does not have, so the line just written is the line named.
  *
  * A place that is where the rule wants it is not left in the baseline to be argued over: its file is named in
@@ -546,15 +546,18 @@ const countOf = (places: ReadonlyArray<DefaultsPlace>): Held => {
   const of = (kind: DefaultsKind): number => A.filter(places, (place) => place.kind === kind).length
   return [of("fallback"), of("absence"), of("unwrap"), of("normalise")]
 }
-const sum = (a: Held, b: Held): Held => [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]]
+const sum: {
+  (b: Held): (a: Held) => Held
+  (a: Held, b: Held): Held
+} = dual(2, (a: Held, b: Held): Held => [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]])
 const isTest = (file: string): boolean => Str.includes("/test/")(file) || Str.includes(".test.")(file)
 
 // The places a file's committed version does not have: each old place takes one new place with the same code away,
 // so a place whose line only moved is not said, and the place just written is.
-const added = (
-  now: ReadonlyArray<DefaultsPlace>,
-  before: ReadonlyArray<DefaultsPlace>
-): ReadonlyArray<DefaultsPlace> => {
+const added: {
+  (before: ReadonlyArray<DefaultsPlace>): (now: ReadonlyArray<DefaultsPlace>) => ReadonlyArray<DefaultsPlace>
+  (now: ReadonlyArray<DefaultsPlace>, before: ReadonlyArray<DefaultsPlace>): ReadonlyArray<DefaultsPlace>
+} = dual(2, (now: ReadonlyArray<DefaultsPlace>, before: ReadonlyArray<DefaultsPlace>): ReadonlyArray<DefaultsPlace> => {
   const left = A.map(before, (place) => place.code)
   const fresh: Array<DefaultsPlace> = []
   for (const place of now) {
@@ -563,7 +566,7 @@ const added = (
     else fresh.push(place)
   }
   return fresh
-}
+})
 
 const encodeKey = S.encodeEffect(S.fromJsonString(S.String))
 

@@ -79,6 +79,7 @@ export declare namespace ImportEvent {
     | {
         readonly _tag: "ImportStaged"
         readonly organizationId: string
+        readonly fileName: string
         readonly rows: number
         readonly columns: Columns.Encoded
         readonly by: string

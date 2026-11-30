@@ -54,7 +54,7 @@ const settle = Effect.sleep("10 millis")
 
 interface SaveServerShape {
   /** One save, sent as the person who pressed it. */
-  readonly save: (what: string) => Effect.Effect<string>
+  readonly save: (what: string) => Effect.Effect<string, NotSentElsewhere>
 }
 class SaveServer extends Context.Service<SaveServer, SaveServerShape>()(
   "@inventory/client/test/SignedIn.atoms.test/SaveServer"

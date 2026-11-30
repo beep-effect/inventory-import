@@ -23,6 +23,8 @@ import * as R from "effect/Record"
 import type * as Cloudflare from "@alchemy.run/cloudflare"
 import type { D1Database } from "@cloudflare/workers-types"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 /** The binding the site's D1 database is under, on this Worker as on the site's. */
 export const databaseBinding = "DB"
 
@@ -93,7 +95,8 @@ const isD1Database = (binding: unknown): binding is D1Database =>
 export const boundDatabase = (env: Readonly<Record<string, unknown>>) =>
   Effect.suspend(() =>
     O.match(O.filter(R.get(env, databaseBinding), isD1Database), {
-      onNone: () => Effect.die(`The model's Worker has no D1 database bound as ${databaseBinding}.`),
+      onNone: () =>
+        Effect.die(Invariant.make({ message: `The model's Worker has no D1 database bound as ${databaseBinding}.` })),
       onSome: Effect.succeed
     })
   )
