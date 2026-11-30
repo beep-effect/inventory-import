@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -69,7 +70,10 @@ const samples = [
 
 const whole = new Intl.NumberFormat()
 /** A number with its noun: "1 row", "1,200 rows". */
-const count = (n: number, noun: string): string => `${whole.format(n)} ${noun}${n === 1 ? "" : "s"}`
+const count: {
+  (noun: string): (n: number) => string
+  (n: number, noun: string): string
+} = dual(2, (n: number, noun: string): string => `${whole.format(n)} ${noun}${n === 1 ? "" : "s"}`)
 
 /** Where an upload stands, in words and numbers: "Reading 12,400 of about 50,000 rows". */
 const line = (state: UploadState): string => {
@@ -142,14 +146,17 @@ const carriesFiles = (event: DragEvent): boolean =>
  */
 const stepOnPage = (): O.Option<HTMLElement> => query({ selector: "[data-upload-step]", root: document })
 
-const giveStep = (step: HTMLElement, files: ReadonlyArray<File>): void => {
+const giveStep: {
+  (files: ReadonlyArray<File>): (step: HTMLElement) => void
+  (step: HTMLElement, files: ReadonlyArray<File>): void
+} = dual(2, (step: HTMLElement, files: ReadonlyArray<File>): void => {
   const input = query<HTMLInputElement>({ selector: 'input[type="file"]', root: step })
   if (O.isNone(input) || A.isReadonlyArrayEmpty(files)) return
   const transfer = new DataTransfer()
   for (const file of files) transfer.items.add(file)
   input.value.files = transfer.files
   input.value.dispatchEvent(new Event("change", { bubbles: true }))
-}
+})
 
 /**
  * Whether a file is being dragged over the page, and the page's one way to take a dropped file. dragenter and

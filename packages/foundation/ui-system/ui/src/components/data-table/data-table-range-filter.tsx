@@ -78,7 +78,7 @@ export function DataTableRangeFilter<TData extends RowData>({
     const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
     setDrafts(nextDrafts)
 
-    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts))
+    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), {})
     if (nextBounds) onBoundsUpdate(nextBounds)
     onInvalidChange(!nextBounds)
   }
@@ -86,7 +86,7 @@ export function DataTableRangeFilter<TData extends RowData>({
   function onDraftCommit() {
     if (drafts[0] === null && drafts[1] === null) return
 
-    onBoundsUpdate(getRangeFilterBounds([startInput, endInput]))
+    onBoundsUpdate(getRangeFilterBounds([startInput, endInput], {}))
     setDrafts([null, null])
     onInvalidChange(false)
   }

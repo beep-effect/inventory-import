@@ -873,6 +873,22 @@ export const generatorsUntyped = (program: Node): ReadonlyArray<number> =>
     })
   )
 
+/** Whether a value is `Effect.gen(…)`, with a chain after it or not: `Effect.gen(function* …).pipe(Effect.orDie)`. */
+const isEffectGen = (node: unknown): boolean =>
+  O.exists(chainRoot(unwrapped(node)), ({ member, module }) => module === "Effect" && member === "gen")
+
+/**
+ * R2's other half: where a function that is not a generator returns `Effect.gen(…)`, `(x) => Effect.gen(function* …)`.
+ * It is a generator in a wrapper Effect.fn already is, so it is written `Effect.fn` or `Effect.fnUntraced`, and
+ * `generatorsUntyped` then reads its return type. The functions inside it are their own places.
+ *
+ * @example generatorsWrapped(program of "const f = (x) => Effect.gen(function* () {})") // [its offset]
+ */
+export const generatorsWrapped = (program: Node): ReadonlyArray<number> =>
+  A.flatMap(nodesOf(program), (node) =>
+    isFunction(node) && node["generator"] !== true && A.some(ownReturns(node), isEffectGen) ? [node.start] : []
+  )
+
 /** The service a layer builds and the values it is built from: `Layer.effect(X, …)`, `Layer.succeed`, `Layer.sync`. */
 const layerParts = (
   call: Node

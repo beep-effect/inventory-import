@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/schema/src/LiteralKit/internal/builders.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/schema/src/LiteralKit/internal/builders.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Runtime builders shared by `LiteralKit` and `MappedLiteralKit`: helper-key
  * derivation, keyed record construction, dispatch, and static attachment.
@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 
+import { defect } from "@beep/identity/Defect";
 import * as A from "@beep/utils/Array";
 import * as R from "@beep/utils/Record";
 import { identity } from "effect/Function";
@@ -79,9 +80,8 @@ export const literalKey = (literal: LiteralValue): string => (literalKeyByType[t
  */
 export const deriveKeys = (literals: Literals): Keys => A.map(literals, literalKey);
 
-const unhandled = (literals: Literals, key: string, value: LiteralValue): never => {
-  throw LiteralKitUnhandledCaseError.make({ key: String(key), value, literals });
-};
+const unhandled = (literals: Literals, key: string, value: LiteralValue): never =>
+  defect(LiteralKitUnhandledCaseError.make({ key: String(key), value, literals }));
 
 /**
  * Dispatches `value` to its case by helper key, through an own-property lookup
@@ -183,10 +183,9 @@ export const literalKitBuilders = {
       HashMap.empty<string, LiteralValue>(),
       (seen, [key, literal]: readonly [string, LiteralValue]) => {
         const existing = HashMap.get(seen, key);
-        if (O.isSome(existing) && !Object.is(existing.value, literal)) {
-          throw LiteralKitKeyCollisionError.make({ key, existing: existing.value, incoming: literal });
-        }
-        return HashMap.set(seen, key, literal);
+        return O.isSome(existing) && !Object.is(existing.value, literal)
+          ? defect(LiteralKitKeyCollisionError.make({ key, existing: existing.value, incoming: literal }))
+          : HashMap.set(seen, key, literal);
       }
     );
   },

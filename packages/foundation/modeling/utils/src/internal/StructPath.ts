@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/internal/StructPath.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/internal/StructPath.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Internal runtime path lookup helpers for struct utilities.
  *
@@ -19,8 +19,6 @@ import * as A from "../Array.ts";
 const $I = $UtilsId.create("StructPath");
 
 /**
- * Schema for dot-delimited paths or path segment arrays.
- *
  * **Example** (Import PathInput schema)
  *
  * ```ts
@@ -40,8 +38,6 @@ export const PathInput = S.Union([S.String, S.Array(S.String)]).pipe(
 );
 
 /**
- * Runtime path input accepted by struct lookup helpers.
- *
  * **Example** (Typed path segment array)
  *
  * ```ts

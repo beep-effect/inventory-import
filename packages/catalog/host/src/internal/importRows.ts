@@ -229,13 +229,19 @@ const headOf = (cell: string): number => {
   return Str.isEmpty(parts.length) ? parts.text.length : parts.text.length - 1
 }
 
+type ReasonReading = {
+  readonly text: string
+  readonly parts: ReadonlyArray<string>
+  readonly kept: ReadonlyArray<number>
+}
+
 // A reason read with its cells where `separator` puts them (each odd part of the split), each said again as the
 // review says one, and cut to the length the result reads. With its parts as they stand in the reason, and how many
 // characters of each part, from its start, the cut text shows: of a cell, those after its opening quote.
-const readWith = (
-  reason: string,
-  separator: string | RegExp
-): { readonly text: string; readonly parts: ReadonlyArray<string>; readonly kept: ReadonlyArray<number> } => {
+const readWith: {
+  (separator: string | RegExp): (reason: string) => ReasonReading
+  (reason: string, separator: string | RegExp): ReasonReading
+} = dual(2, (reason: string, separator: string | RegExp): ReasonReading => {
   const parts = Str.split(reason, separator)
   const shown = A.map(parts, (part, index) => (index % 2 === 1 ? said(part) : part))
   const whole = A.join(shown, "")
@@ -252,7 +258,7 @@ const readWith = (
         : Math.max(0, Math.min(part.length, room - start))
   )
   return { text, parts, kept }
-}
+})
 
 const quotesIn = (text: string): number => Str.split(text, '"').length - 1
 
@@ -260,10 +266,10 @@ const quotesIn = (text: string): number => Str.split(text, '"').length - 1
 // aside. A split takes one quote at each of its places, so a part starts after as many quotes as it has parts before
 // it and those parts hold: what the pairing shows of a part, split at its own quotes, is the start of the exact parts
 // from that one on, each but the last whole. The exact reading must show each of them at least as far.
-const showsAllOf = (
-  paired: { readonly parts: ReadonlyArray<string>; readonly kept: ReadonlyArray<number> },
-  exact: { readonly kept: ReadonlyArray<number> }
-): boolean =>
+const showsAllOf: {
+  (exact: Pick<ReasonReading, "kept">): (paired: Pick<ReasonReading, "parts" | "kept">) => boolean
+  (paired: Pick<ReasonReading, "parts" | "kept">, exact: Pick<ReasonReading, "kept">): boolean
+} = dual(2, (paired: Pick<ReasonReading, "parts" | "kept">, exact: Pick<ReasonReading, "kept">): boolean =>
   A.every(
     A.zip(
       A.zip(paired.parts, paired.kept),
@@ -274,6 +280,7 @@ const showsAllOf = (
         O.exists(A.get(exact.kept, index + held + step), (shown) => shown >= piece.length)
       )
   )
+)
 
 // Every version before `said` named a field's problem once in a reason (one problem a field), so an exact reading
 // that quotes a label twice has read a cell's own text as a sentence.

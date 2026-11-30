@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/identity/test/shape-stable.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/identity/test/shape-stable.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import * as Identity from "@beep/identity";
 import { make } from "@beep/identity";
 import * as IdentityPackages from "@beep/identity/packages";
@@ -67,7 +67,6 @@ const currentRootRuntimeNamedImports = [
   "$LibpffId",
   "$M365Id",
   "$MdId",
-  "$NlpId",
   "$NlpMcpId",
   "$NlpProcessingId",
   "$OipWebId",
@@ -114,7 +113,6 @@ const currentPackagesRuntimeNamedImports = [
   "$EpistemicUseCasesId",
   "$FfmpegId",
   "$I",
-  "$InfraId",
   "$LawPracticeDomainId",
   "$LawPracticeUseCasesId",
   "$LexicalSchemaId",
@@ -124,7 +122,6 @@ const currentPackagesRuntimeNamedImports = [
   "$OipWebId",
   "$OntologyId",
   "$ProfessionalDesktopId",
-  "$ProvenanceId",
   "$RdfId",
   "$RepoAiMetricsId",
   "$RepoCliId",
@@ -134,6 +131,7 @@ const currentPackagesRuntimeNamedImports = [
   "$SemanticWebId",
   "$SharedDomainId",
   "$TestUtilsId",
+  "$TextId",
   "$UsptoMcpId",
   "$UtilsId",
   "$WorkspaceDomainId",
@@ -145,7 +143,7 @@ const expectedPackageComposerIdentities = {
   $DataId: "@beep/data",
   $IdentityId: "@beep/identity",
   $SchemaId: "@beep/schema",
-  $ProvenanceId: "@beep/provenance",
+  $TextId: "@beep/text",
   $RdfId: "@beep/rdf",
   $OntologyId: "@beep/ontology",
   $TypesId: "@beep/types",
@@ -159,14 +157,12 @@ const expectedPackageComposerIdentities = {
   $SharedDomainId: "@beep/shared-domain",
   $SharedTablesId: "@beep/shared-tables",
   $SemanticWebId: "@beep/semantic-web",
-  $NlpId: "@beep/nlp",
   $NlpProcessingId: "@beep/nlp-processing",
   $LangExtractId: "@beep/langextract",
   $ObservabilityId: "@beep/observability",
   $ColorsId: "@beep/colors",
   $ChalkId: "@beep/chalk",
   $RepoDocgenId: "@beep/repo-docgen",
-  $InfraId: "@beep/infra",
   $WorkspaceDomainId: "@beep/workspace-domain",
   $EpistemicDomainId: "@beep/epistemic-domain",
   $EpistemicUseCasesId: "@beep/epistemic-use-cases",
@@ -414,7 +410,7 @@ describe("@beep/identity shape-stable harness", () => {
     const representatives = [
       IdentityPackages.$I,
       IdentityPackages.$SchemaId,
-      IdentityPackages.$OntologyId.create("Ontology.models").create("OWLClass"),
+      IdentityPackages.$OntologyId.create("Classification.models").create("ClassificationPin"),
       IdentityPackages.$UsptoMcpId.create("Server"),
     ];
 
@@ -427,22 +423,30 @@ describe("@beep/identity shape-stable harness", () => {
   });
 
   it("keeps annote and annoteSchema existing record keys and values stable while allowing additions", () => {
-    const $I = IdentityPackages.$OntologyId.create("Ontology.models");
-    const annotation = $I.annote("OWLClass", {
-      description: "Regression model for ontology class annotations.",
+    const $I = IdentityPackages.$OntologyId.create("Classification.models");
+    const annotation = $I.annote("ClassificationPin", {
+      description: "Regression model for classification pin annotations.",
     });
     const schema = S.String.pipe(
-      $I.annoteSchema("OWLClassLabel", {
+      $I.annoteSchema("ClassificationPinLabel", {
         description: "Regression schema annotation.",
       })
     );
     const schemaAnnotations = S.resolveAnnotations(schema);
 
-    expectExistingAnnotationShape(annotation, "@beep/ontology/Ontology.models/OWLClass", "OWLClass", ["description"]);
-    expect(annotation.description).toBe("Regression model for ontology class annotations.");
-    expectExistingAnnotationShape(schemaAnnotations, "@beep/ontology/Ontology.models/OWLClassLabel", "OWLClassLabel", [
-      "description",
-    ]);
+    expectExistingAnnotationShape(
+      annotation,
+      "@beep/ontology/Classification.models/ClassificationPin",
+      "ClassificationPin",
+      ["description"]
+    );
+    expect(annotation.description).toBe("Regression model for classification pin annotations.");
+    expectExistingAnnotationShape(
+      schemaAnnotations,
+      "@beep/ontology/Classification.models/ClassificationPinLabel",
+      "ClassificationPinLabel",
+      ["description"]
+    );
     expect(schemaAnnotations?.description).toBe("Regression schema annotation.");
   });
 

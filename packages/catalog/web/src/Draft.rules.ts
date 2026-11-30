@@ -22,8 +22,12 @@ import { shown } from "./internal/draftHolds.ts"
 import { lined } from "./internal/draftLines.ts"
 
 /** True when two screens show the same decision on every row: one with nothing in it reads as none. */
-const sameShown = (one: SavedDecisions, other: SavedDecisions): boolean =>
+const sameShown: {
+  (other: SavedDecisions): (one: SavedDecisions) => boolean
+  (one: SavedDecisions, other: SavedDecisions): boolean
+} = dual(2, (one: SavedDecisions, other: SavedDecisions): boolean =>
   A.every(A.dedupe([...R.keys(one), ...R.keys(other)]), (rowId) => sameDecision(R.get(one, rowId), R.get(other, rowId)))
+)
 
 /**
  * What one event does to a draft, and what to do about it.
@@ -41,7 +45,7 @@ export const step: {
     onNone: () => stepped.effects,
     onSome: (first) => A.filter(stepped.effects, (effect, at) => at === first || !DraftEffect.$is("Ask")(effect))
   })
-  return told(draft, event, { draft: reached(lined(stepped.draft)), effects })
+  return told({ draft: reached(lined(stepped.draft)), effects }, draft, event)
 })
 
 /**
@@ -50,7 +54,10 @@ export const step: {
  * their undo history) would otherwise go on saying what it said, while the totals and the confirm say the new
  * thing. A transition that says so itself (with its own `announce`) is left as it is.
  */
-const told = (before: Draft, event: DraftEvent, stepped: Stepped): Stepped => {
+const told: {
+  (before: Draft, event: DraftEvent): (stepped: Stepped) => Stepped
+  (stepped: Stepped, before: Draft, event: DraftEvent): Stepped
+} = dual(3, (stepped: Stepped, before: Draft, event: DraftEvent): Stepped => {
   if (A.some(stepped.effects, DraftEffect.$is("Restart")) || O.isNone(before.held)) return stepped
   // The person's own press is drawn by the region as she made it; where the screen shows another thing for it (the row
   // went onto a line: somebody decided it since), the region is drawn again from what is shown.
@@ -65,21 +72,30 @@ const told = (before: Draft, event: DraftEvent, stepped: Stepped): Stepped => {
       : { draft: stepped.draft, effects: [...stepped.effects, DraftEffect.Restart({ announce: false })] }
   }
   if (Eq.equals(shown(before), shown(stepped.draft))) return stepped
-  return redrawn(stepped, changedElsewhere(event, stepped))
-}
+  return redrawn(stepped, changedElsewhere(stepped, event))
+})
 
 /** The region told to start again over a new epoch of the draft, said as a change on another screen or not. */
-const redrawn = (stepped: Stepped, announce: boolean): Stepped => ({
+const redrawn: {
+  (announce: boolean): (stepped: Stepped) => Stepped
+  (stepped: Stepped, announce: boolean): Stepped
+} = dual(2, (stepped: Stepped, announce: boolean): Stepped => ({
   draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
   effects: [...stepped.effects, DraftEffect.Restart({ announce })]
-})
+}))
 
 /**
  * Whether what the screen shows changed on another screen: not the person's own pick or press, a save refused, or
  * accepts taken back (said in their own words).
  */
-const changedElsewhere = (event: DraftEvent, stepped: Stepped): boolean =>
-  !DraftEvent.$is("Settled")(event) &&
-  !DraftEvent.$is("ConfirmPressed")(event) &&
-  !DraftEvent.$is("SaveRefused")(event) &&
-  !A.some(stepped.effects, (effect) => DraftEffect.$is("Say")(effect) && Said.$is("AcceptsTakenBack")(effect.what))
+const changedElsewhere: {
+  (event: DraftEvent): (stepped: Stepped) => boolean
+  (stepped: Stepped, event: DraftEvent): boolean
+} = dual(
+  2,
+  (stepped: Stepped, event: DraftEvent): boolean =>
+    !DraftEvent.$is("Settled")(event) &&
+    !DraftEvent.$is("ConfirmPressed")(event) &&
+    !DraftEvent.$is("SaveRefused")(event) &&
+    !A.some(stepped.effects, (effect) => DraftEffect.$is("Say")(effect) && Said.$is("AcceptsTakenBack")(effect.what))
+)

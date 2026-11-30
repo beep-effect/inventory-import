@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/Option.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/Option.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Extended Option utilities built on `effect/Option`.
  *
@@ -183,8 +183,6 @@ export const getSomesStruct = <const Self extends OptionStruct>(self: Self): Get
   cast<Record<string, unknown>, GetSomesStruct<Self>>(R.getSomes(self));
 
 /**
- * Re-export of all helpers from `effect/Option`.
- *
  * **Example** (Import Option helpers)
  *
  * ```ts

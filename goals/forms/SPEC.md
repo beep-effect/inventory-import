@@ -13,7 +13,7 @@ from: explorations/ideal-architecture
 Every real form of the app is declared from schemas and drawn with `@tanstack/react-form` through one layer,
 `@inventory/form`: the schema of what its boxes hold, the codec that reads them into what is sent, and the submit
 as an Effect. Asked for by Benjamin on 2026-11-29; the design was tried in
-[the experiment](../../scratchpad/experiments/effect-tanstack-react-form/NOTE.md), whose note holds what was found
+[the experiment](history/2026-11-29-the-experiment.md), whose note holds what was found
 and what was seen on screen.
 
 ## Non-goals
@@ -38,7 +38,7 @@ it is an alpha. `@inventory/review` does not move. No rule of an import changes,
 - [ ] `packages/ui` is at `packages/foundation/ui-system/ui`, its manifest still family `ui-system`, and
   `bun run check` passes with no path naming the old folder (`git grep -n "packages/ui\b"` gives none outside
   history files).
-- [ ] `@inventory/form` is at `packages/foundation/ui-system/form` with the experiment's tests as its own;
+- [x] `@inventory/form` is at `packages/foundation/ui-system/form` with the experiment's tests as its own;
   `bun run check` passes with `@tanstack/store` refused everywhere else; the experiment is ended with
   `bun run scratch:graduate`.
 - [ ] Add person, sign-in and sign-up, the Dimensions and Vendors popovers and the item editor each use
@@ -55,7 +55,7 @@ it is an alpha. `@inventory/review` does not move. No rule of an import changes,
 [TanStack Form replaces react-hook-form](../../explorations/ideal-architecture/decisions/2026-11-29-forms-tanstack-form-replaces-react-hook-form-a4-in-part.md),
 [the kit moves](../../explorations/ideal-architecture/decisions/2026-11-29-the-kit-moves-to-packages-foundation-ui-system.md)
 and [a kind for a form](../../explorations/module-taxonomy/decisions/2026-11-29-decision-37-a-kind-for-a-form.md).
-The rounds of the experiment are in [its note](../../scratchpad/experiments/effect-tanstack-react-form/NOTE.md).
+The rounds of the experiment are in [its note](history/2026-11-29-the-experiment.md).
 The two the person feels are in the root `decisions/`:
 [when a box shows its problem](../../decisions/2026-11-29-when-a-form-field-shows-its-problem.md) and
 [what "Edit again" opens](../../decisions/2026-11-29-what-edit-again-opens-after-a-refused-save.md).
