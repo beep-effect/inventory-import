@@ -7,6 +7,7 @@
 
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -27,6 +28,7 @@ import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/value
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { answerOf, perKey } from "@inventory/client/Api"
+import { loadChunk } from "@inventory/client/Chunk"
 import { member } from "@inventory/client/MemberAtoms"
 import { sayError } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
@@ -52,6 +54,7 @@ import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
+import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { TableAssistant, keptVisibility } from "./TableAssistant.screen.tsx"
 import { VendoredTable } from "./internal/dataTable.adapter.ts"
 import { day, when } from "./internal/format.tsx"
@@ -60,15 +63,15 @@ import { resultOf } from "./internal/result.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
-const DataTableSortMenu = React.lazy(() =>
-  import("@inventory/ui/components/data-table/data-table-sort-menu").then((module) => ({
-    default: module.DataTableSortMenu<StoredItem>
-  }))
+const DataTableSortMenu = lazyScreen(
+  loadChunk(() => import("@inventory/ui/components/data-table/data-table-sort-menu")).pipe(
+    Effect.map((module) => module.DataTableSortMenu<StoredItem>)
+  )
 )
-const DataTableFilterMenu = React.lazy(() =>
-  import("@inventory/ui/components/data-table/data-table-filter-menu").then((module) => ({
-    default: module.DataTableFilterMenu<StoredItem>
-  }))
+const DataTableFilterMenu = lazyScreen(
+  loadChunk(() => import("@inventory/ui/components/data-table/data-table-filter-menu")).pipe(
+    Effect.map((module) => module.DataTableFilterMenu<StoredItem>)
+  )
 )
 
 /** The menus of the toolbar, with a stand-in for each while its code arrives. */

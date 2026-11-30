@@ -8,7 +8,8 @@
  * for what it runs and nothing more.
  *
  * A rule that found problems has printed them and fails with `CheckFailed`, which only sets the exit code. A command
- * that could not do its work prints its one sentence. Anything else is a defect and is printed whole.
+ * that could not do its work prints its one sentence. Anything else, a defect or a failure no command names, is printed
+ * whole, `Cause.pretty` with its stack, once (`Ending.rules.ts`).
  *
  * @packageDocumentation
  */
@@ -16,14 +17,14 @@
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
-import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Stdio from "effect/Stdio"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
+
+import { sayEnding } from "./Ending.rules.ts"
 
 /** What `--version` prints, kept equal to the package's own by `version-sync`. */
 const runOptions = { version: "0.0.0" }
@@ -80,7 +81,7 @@ Stdio.Stdio.use(({ args }) =>
 ).pipe(
   Effect.scoped,
   Effect.provide([BunServices.layer, Digest.layerWebCrypto]),
-  Effect.tapErrorTag("RepoError", (error) => Console.error(error.message)),
-  Effect.tapDefect((defect) => Console.error(Cause.die(defect).pipe(Cause.pretty))),
+  // Said once, here: runMain is told not to print, so nothing is printed twice (Ending.rules.ts).
+  Effect.tapCause(sayEnding),
   BunRuntime.runMain({ disableErrorReporting: true })
 )

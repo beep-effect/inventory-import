@@ -21,6 +21,10 @@ import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { loadChunk } from "@inventory/client/Chunk"
+import type { FileMoved } from "@inventory/client/File"
+import { fileBytes } from "@inventory/client/File"
 
 import type { ReaderProgress } from "../protocol.ts"
 
@@ -198,11 +202,13 @@ const looksLikeTable = (table: SpreadsheetTable): boolean => {
 
 /**
  * Reads a chosen .csv or .xlsx into one table the rest of the app imports from. Fails with a `FileProblem` that
- * says what is wrong with the file and what to do. Format comes from the bytes; a misleading extension gets a Note.
+ * says what is wrong with the file and what to do, `FileMoved` when the file changed on disk after it was chosen, or
+ * `ChunkNotLoaded` when the reader for its format could not be fetched (a newer version is out). Format comes from the
+ * bytes; a misleading extension gets a Note.
  */
 export const readSpreadsheet = Effect.fn("readSpreadsheet")(function* (
   input: ReadSpreadsheetInput
-): Effect.fn.Return<SpreadsheetTable, FileProblem> {
+): Effect.fn.Return<SpreadsheetTable, FileProblem | FileMoved | ChunkNotLoaded> {
   const { file } = input
   const fileName = file.name
   if (file.size > maxFileBytes.csv) {
@@ -211,12 +217,12 @@ export const readSpreadsheet = Effect.fn("readSpreadsheet")(function* (
     )
   }
   if (file.size === 0) return yield* Effect.fail(fileProblem.emptyFile({ fileName }))
-  const buffer = yield* Effect.promise(() => file.arrayBuffer())
+  const buffer = yield* fileBytes(file)
   const bytes = new Uint8Array(buffer)
   const first = sniff(fileName, bytes)
   // An archive is looked inside by the workbook reader, which is fetched only now: a CSV never downloads it.
   const sniffed = Sniffed.$is("Archive")(first)
-    ? archiveKind(fileName, bytes, (yield* Effect.promise(() => import("./xlsx.ts"))).containerOf(bytes))
+    ? archiveKind(fileName, bytes, (yield* loadChunk(() => import("./xlsx.ts"))).containerOf(bytes))
     : first
   const format = yield* formatOf(fileName, sniffed)
   const limit = maxFileBytes[format]
@@ -249,7 +255,7 @@ export const readSpreadsheet = Effect.fn("readSpreadsheet")(function* (
       ]
   const { onProgress } = input
   if (format === "csv") {
-    const { readCsv, pieceChars } = yield* Effect.promise(() => import("./csv.ts"))
+    const { readCsv, pieceChars } = yield* loadChunk(() => import("./csv.ts"))
     const table = yield* readCsv({ fileName, bytes, notes, onProgress, pieceChars })
     // A .txt is read as CSV only when it holds a table: short column names over rows of as many cells. Notes or a
     // letter saved as text (its commas make ragged "rows") are said to be what they are, instead of a Match screen
@@ -263,6 +269,6 @@ export const readSpreadsheet = Effect.fn("readSpreadsheet")(function* (
   }
   // Opening a workbook is one step with nothing to count until it is done.
   onProgress({ rowsRead: 0, rowsAbout: null, exact: false })
-  const { readXlsx } = yield* Effect.promise(() => import("./xlsx.ts"))
+  const { readXlsx } = yield* loadChunk(() => import("./xlsx.ts"))
   return yield* readXlsx({ fileName, bytes, notes, sheet: input.sheet, onProgress })
 })

@@ -40,6 +40,7 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M6.Notice.Encoded>().toEqualTypeOf<typeof M6.Notice.Encoded>()
     expectTypeOf<M6.NoticesKept.Encoded>().toEqualTypeOf<typeof M6.NoticesKept.Encoded>()
     expectTypeOf<M7.ReadRequest.Encoded>().toEqualTypeOf<typeof M7.ReadRequest.Encoded>()
+    expectTypeOf<M7.ReaderCause.Encoded>().toEqualTypeOf<typeof M7.ReaderCause.Encoded>()
     expectTypeOf<M7.ReaderProgress.Encoded>().toEqualTypeOf<typeof M7.ReaderProgress.Encoded>()
     expectTypeOf<M7.ReaderWorkbook.Encoded>().toEqualTypeOf<typeof M7.ReaderWorkbook.Encoded>()
     expectTypeOf<M7.WorkbookDetails.Encoded>().toEqualTypeOf<typeof M7.WorkbookDetails.Encoded>()
