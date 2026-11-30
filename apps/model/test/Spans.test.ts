@@ -38,7 +38,7 @@ import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCal
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { memberPrefix, serverPrefix } from "../src/Model.route.ts"
+import { memberPathOf, serverPathOf } from "../src/HostedModel.schema.ts"
 import { workerOn } from "../src/Models.host.ts"
 import { sessionsOver } from "../src/SignIn.layer.ts"
 import { usageLayerOptions } from "../src/Usage.host.ts"
@@ -58,6 +58,10 @@ type RecordError =
 
 /** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */
 const at = (path: string) => `http://model${path}`
+
+/** The usage model's two addresses on the Worker. */
+const usageMember = memberPathOf("usage")
+const usageServer = serverPathOf("usage")
 
 /** An editor and a viewer of one organization, each with a name and an email no span may carry. */
 const dana = {
@@ -154,10 +158,10 @@ const recorded = Effect.fnUntraced(
       })
       const scope = yield* Effect.scope
       const client = throughBinding({ fetch, scope })
-      const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
+      const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
         Effect.provideService(HttpClient.HttpClient, client)
       )
-      const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${dana.memberId}`)).pipe(
+      const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${dana.memberId}`)).pipe(
         Effect.provideService(HttpClient.HttpClient, client)
       )
       const asEditor = { headers: { cookie: editor.cookie } }
