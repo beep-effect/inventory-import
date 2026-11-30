@@ -7,6 +7,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -107,7 +108,8 @@ export class Command extends Domain.Command(
       sawUndone: Change,
       flags: Flags.pipe(commandText(FlagsText)),
       madeOn: S.Int,
-      label: Label
+      label: Label,
+      redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
     },
     events: [RowDecided.Event, ActCounted.Event],
     rejects: [
@@ -130,6 +132,26 @@ export class Command extends Domain.Command(
   },
   { description: "Decide one row of an import's review, naming the decision the sender saw there" }
 ) {}
+
+/** The encoded DecideRow command, including the optional Redo marker. */
+export declare namespace Command {
+  export interface Encoded {
+    readonly _tag: "DecideRow"
+    readonly importId: string
+    readonly row: string
+    readonly step: string
+    readonly sawGroup: number
+    readonly covered: boolean
+    readonly asItReads: boolean
+    readonly opening: number
+    readonly saw: number
+    readonly sawUndone: number
+    readonly flags: string
+    readonly madeOn: number
+    readonly label: string
+    readonly redoes?: number | undefined
+  }
+}
 
 /**
  * The act would leave the row reading as it reads: on a row a group in force covers since its own decision, as its
@@ -328,6 +350,7 @@ export const decide: {
       return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })
     }
     const change = life.state.changes + 1
+    const redoes = O.fromUndefinedOr(cmd.redoes)
     return [
       row.record(
         RowDecided.Event.make({
@@ -350,6 +373,7 @@ export const decide: {
           holds: change,
           by: actor.memberId,
           actor: actor.memberId,
+          ...(O.isSome(redoes) ? { redoes: redoes.value } : {}),
           flags: cmd.flags,
           madeOn: cmd.madeOn
         })

@@ -131,6 +131,26 @@ profile, its copied tests included, with no override.
   `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`). None has a
   ledger or an exception, and none reads a test. Given files (`bun run beep laws squash <file>…`), each reads only
   those, and in a Claude Code session both read each file as it is edited (`.claude/hooks/idioms.sh`).
+- **Time in a test is `TestClock`'s** (Benjamin, 2026-11-29; `docs/standards/engineering.md`, "Tests",
+  goals/test-services): no test waits in real time, through `Effect.sleep` or a call of `setTimeout` (bare or through
+  `globalThis`, `window` or `self`), and no source reads the wall clock through `DateTime.nowUnsafe`, which `TestClock`
+  cannot move (`waits:check`, `bun run beep laws waits`). A test is what the other laws call one (`isTest`): a file
+  under a `test`, `tests` or `__tests__` folder, its support and fixtures included, or one named `.test` or `.spec`
+  with a JavaScript or TypeScript extension (the header of `Laws/internal/waitsCode.ts`). Only `apps/` and
+  `packages/` are read, the kit's hashed files left out. The law reads the syntax tree, so a word in a comment or a
+  string is no place, and vi's fake timers are not refused. What it does not see, each passed as no place:
+  `Effect.sleep` or `DateTime.nowUnsafe` imported by name or through the module under another name (both refused by
+  `imports:check`); a timer under another name (`const t = setTimeout`, `(0, setTimeout)(f)`, `node:timers/promises`'s
+  `setTimeout` imported as `delay`); `setTimeout` through a longer path (`globalThis.window.setTimeout`);
+  `setInterval` and the platform's other timers; `Bun.sleep` and `Bun.sleepSync`; `Effect.delay`, and every wait a
+  `Schedule` drives (`Effect.retry`, `Effect.repeat`, `Effect.schedule`), real time on the live clock; `it.live` and
+  `TestClock.withLive`; `vi.useFakeTimers({ shouldAdvanceTime: true })`, which moves with the real clock; a wait in
+  the code a test calls, ours or a library's; and in source, `Date.now()`, `new Date()` with no argument and
+  `performance.now()`. A test may read the wall clock. Whether to refuse any of these is Benjamin's decision. Its
+  ledger (`packages/tooling/tool/cli/ledgers/waits.json`) holds the files that wait or read the wall clock today and
+  only shrinks, compared with main's as the bans' ledgers are; a place it lets through for good is a named exception
+  in its source (`waitsExceptions` in `Laws/Waits.check.ts`), with its reason. It names none yet, and adding one is
+  Benjamin's decision.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with

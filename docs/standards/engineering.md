@@ -64,13 +64,36 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **Property tests from Schemas** (`it.prop` or `it.effect.prop`, which take Schemas as arbitraries) for rules that
   hold for every input: cents read from digits, a key normalised twice equals once, outcome counts add up to the
   rows. Check: at least one property test for the import's main rule.
-- **Anything timed is tested on `TestClock`**, never with a real wait. Check: no `sleep` or timer in a test. Not held
-  today: 28 test files wait in real time (`Effect.sleep("20 millis")`, then look), most in `packages/client/test` and
-  `packages/catalog/web/test`. A wait that runs long on a busy machine lets the code's next timer fire first, so they
-  fail now and then on code that is right: on two pinned cores the client package's tests failed in 1 run of 8. Until
-  they run on `TestClock`, those four test runs try a failed test again, three times at most (`realTime` in
-  `vitest.shared.ts`), and never a property that was falsified; without it the check pinned to four cores was red in
-  two runs of three.
+- **Anything timed is tested on `TestClock`**, never with a real wait: `TestClock` wherever our code reads `Clock`.
+  vi's fake timers are used only where a library reads the real clock (the atom registry's idle sweep, `Atom.swr`,
+  `Atom.debounce`, the vendored one-timer, Better Auth), scoped to that test, and the test says which in a comment.
+  Not held yet: goal `test-services`, pull request 4; `waits:check` does not check it.
+  Check: `bun run waits:check` (`bun run beep laws waits`), part of `bun run check`: no `Effect.sleep` or `setTimeout`
+  in a test, no `DateTime.nowUnsafe` in source (what it does not see is in [laws](../laws.md)). Its ledger
+  (`packages/tooling/tool/cli/ledgers/waits.json`) holds the files that wait or read the wall clock today, and only
+  shrinks: a line goes in the commit that fixes its file, and none is added
+  ([a law for real waits](../../explorations/effect-test-services/decisions/2026-11-29-a-law-for-real-waits-with-a-ledger.md)).
+  A place the law lets through is a named exception in its source, with its reason, and each is mine to give
+  ([the law has named exceptions](../../explorations/effect-test-services/decisions/2026-11-29-the-law-has-named-exceptions.md)).
+  A wait that runs long on a busy machine lets the code's next timer fire first, so the test files in the ledger fail
+  now and then on code that is right: on two pinned cores the client package's tests failed in 1 run of 8. Until the
+  ledger is empty (goal `test-services`), those four test runs try a failed test again, three times at most
+  (`realTime` in `vitest.shared.ts`), and never a property that was falsified; without it the check pinned to four
+  cores was red in two runs of three.
+- **What a command or a log prints is tested through `TestConsole`**, which `it.effect` already provides: the test
+  reads `TestConsole.logLines` or `errorLines`. `Effect.logError` lands in `logLines`, not `errorLines`, and the lines
+  are shared by the tests of an `it.layer` block. A command's output is tested at its seams (`emit`, `check run`,
+  `check affects`, `laws scripts-hook`, `infra`, the root command and `bin.main.ts`'s closing sentence), not one test
+  per command: the rules' pure render tests already pin the words
+  ([command output tested at the seams](../../explorations/effect-test-services/decisions/2026-11-29-command-output-tested-at-the-seams.md)).
+  `sayError` logs on the default runtime, which `TestConsole` cannot see, so its test spies on `console.log` and
+  asserts one call: the one console spy in the repository
+  ([sayError spies, fixed and once asserted](../../explorations/effect-test-services/decisions/2026-11-29-sayerror-spies-fixed-and-once-asserted.md);
+  not built yet: pull request 5). Check: each seam has a test that reads `TestConsole`, in
+  `packages/tooling/tool/cli/test`. Not held yet: they come in goal `test-services`, pull request 5.
+- **A new codec test uses `effect/testing/TestSchema`**: a round trip where the codec is not lossy on purpose,
+  `decoding` and `encoding` cases where it is ([schema-first](schema-first.md), SF-7, which accepts both forms: the
+  existing "generates only valid values" tests stay until each is touched). Check: SF-7's.
 - **A test's limit is a guard against a hang, sized for the slowest machine that runs the check**, and is one
   decision: `vitest.shared.ts` at the root (30 s for a test, 60 s for a hook, 120 s for a `*.slow.test.ts`), which
   every package's `vitest.config.ts` spreads in. A test never asserts how long something took on the clock; a budget

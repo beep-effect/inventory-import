@@ -1,0 +1,56 @@
+/**
+ * A member's review decisions and the history needed by an individual row undo.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
+import * as Domain from "@alchemy.run/domain"
+
+import type { CurrentActor } from "../Actor/Actor.context.ts"
+import { Session } from "../Actor/Session.middleware.ts"
+import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
+import { ImportKey } from "../values/ImportKey.id.ts"
+import { accessToDraft } from "./DraftAccess.rules.ts"
+import { DraftRows } from "./DraftRows.projection.ts"
+import { DecisionStep, latestChange } from "./values/DecisionStep.value.ts"
+
+const importId = ImportKey.annotateKey({ description: "The import whose review is being read" })
+
+/** The signed-in member's decisions on an import, ordered by their latest decision or undo. */
+export class MySteps extends Domain.Query(
+  "MySteps",
+  {
+    input: { importId },
+    success: DecisionStep,
+    paged: true,
+    waitsFor: [DraftRows],
+    middleware: [Session],
+    rejects: [ImportNotFound, NotPermitted]
+  },
+  { description: "The member's decisions on this import, with their Undo and Redo status" }
+) {}
+
+/** Read a page of the current member's history. */
+export const MyStepsLive = MySteps.toLayer(
+  Effect.map(accessToDraft, ({ store, memberOf }) =>
+    Effect.fn("MySteps.read")(function* (
+      { importId },
+      { after, take }
+    ): Effect.fn.Return<Domain.Query.Page<DecisionStep>, ImportNotFound, CurrentActor> {
+      const by = yield* memberOf(importId)
+      const cursor = O.match(O.fromUndefinedOr(after), { onNone: () => Infinity, onSome: Number })
+      const found = yield* store.mySteps(importId, by, cursor, take + 1)
+      const entries = A.take(found, take)
+      const last = A.last(entries)
+      return {
+        entries,
+        cursor: found.length > take && O.isSome(last) ? String(latestChange(last.value)) : null
+      }
+    })
+  ),
+  { take: { default: 50, max: 500 } }
+)

@@ -24,12 +24,34 @@ import * as ImportState from "../Import.state.ts"
  */
 export class Event extends Domain.Event(
   "GroupCounted",
-  { change: Change, step: Step, rows: S.Natural, label: Label, by: S.String, top: Change },
+  {
+    change: Change,
+    step: Step,
+    rows: S.Natural,
+    label: Label,
+    by: S.String,
+    top: Change,
+    redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
+  },
   {
     description:
       "One act on a group of rows, or its undo, was taken: how many rows, who acted, which group is last in force"
   }
 ) {}
+
+/** The encoded GroupCounted event, including the optional Redo marker. */
+export declare namespace Event {
+  export interface Encoded {
+    readonly _tag: "GroupCounted"
+    readonly change: number
+    readonly step: string
+    readonly rows: number
+    readonly label: string
+    readonly by: string
+    readonly top: number
+    readonly redoes?: number | undefined
+  }
+}
 
 /**
  * Makes the act an open import's last group act and its change number, and `top` the last group still in force; any

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -234,6 +236,37 @@ describe("decisions move", () => {
         '---\ntype: Decision\ntitle: "A new one"\ndate: 2026-11-29\nstate: answered\n---\n\nAnswer: no, "never".\n'
       )
       expect(answer.second).toContain("\n\nSecond.\n")
+      expect(answer.after).toBe(logText)
+      expect(answer.held.failed).toBe(false)
+    })
+  )
+
+  it.effect("names an entry whose heading has no day with the day it is moved on, read from the clock", () =>
+    Effect.gen(function* () {
+      const answer = yield* inTree(
+        { [log]: logText },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([log])
+          yield* onMain()
+          yield* repo.write(repo.join(repo.root, log), `${logText}\n### 2. A new one\n\nAnswer: no.\n`)
+          yield* DateTime.makeUnsafe("2026-11-27T12:00:00Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+          const report = yield* Effect.map(moveDecisions("main"), render(moveSentence))
+          // Read only when it is there, so a wrong day fails on the report's line, which names the day written.
+          const moved = repo.join(repo.root, "explorations/a/decisions/2026-11-27-a-new-one.md")
+          const file = (yield* repo.exists(moved)) ? yield* repo.text(moved) : ""
+          const after = yield* repo.text(repo.join(repo.root, log))
+          const held = yield* checked
+          return { report, file, after, held }
+        })
+      )
+      expect(printed(answer.report)).toEqual([
+        "out: decisions move  explorations/a/DECISIONS.md: an entry is now explorations/a/decisions/2026-11-27-a-new-one.md",
+        "out: decisions move  explorations/a/DECISIONS.md is as its base has it"
+      ])
+      expect(answer.file).toBe(
+        '---\ntype: Decision\ntitle: "A new one"\ndate: 2026-11-27\nstate: answered\n---\n\nAnswer: no.\n'
+      )
       expect(answer.after).toBe(logText)
       expect(answer.held.failed).toBe(false)
     })
