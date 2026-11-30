@@ -22,6 +22,7 @@ import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -238,8 +239,8 @@ const crashedSentence = (fileName: string) => `"${fileName}" could not be read. 
 
 /** The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker. */
 const reader = (request: ReadRequest) =>
-  Stream.callback<ReadMessage>((queue) =>
-    Effect.gen(function* () {
+  Stream.callback<ReadMessage>(
+    Effect.fnUntraced(function* (queue): Effect.fn.Return<Worker, never, Scope.Scope> {
       const wire = yield* S.encodeEffect(ReadRequest)(request).pipe(Effect.orDie)
       return yield* Effect.acquireRelease(
         Effect.sync(() => {

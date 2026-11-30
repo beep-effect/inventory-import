@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Types from "effect/Types"
 import * as Headers from "effect/http/Headers"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -109,8 +110,12 @@ const refused = HttpServerResponse.schemaJson(TooManyRequests)(
 export const LimitedByAddress = HttpRouter.middleware(
   Effect.gen(function* () {
     const limit = yield* AddressLimit
-    return (httpEffect) =>
-      Effect.gen(function* () {
+    const limited: (
+      httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, Types.unhandled>
+    ) => Effect.Effect<HttpServerResponse.HttpServerResponse, Types.unhandled, HttpServerRequest.HttpServerRequest> =
+      Effect.fnUntraced(function* (
+        httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, Types.unhandled>
+      ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, Types.unhandled, HttpServerRequest.HttpServerRequest> {
         const request = yield* HttpServerRequest.HttpServerRequest
         const url = HttpServerRequest.toURL(request)
         const address = Headers.get(request.headers, "cf-connecting-ip")
@@ -124,6 +129,7 @@ export const LimitedByAddress = HttpRouter.middleware(
         yield* Effect.logWarning("Refused: too many counted requests from one address")
         return yield* refused
       })
+    return limited
   }),
   { global: true }
 )

@@ -32,6 +32,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
+import type * as Types from "effect/Types"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -155,21 +156,22 @@ export const collector = (build: { readonly production: boolean }) =>
 
 /** Counts every answered request in `httpRequests` and `httpDuration`. */
 export const RequestMetrics = HttpRouter.middleware(
-  (httpEffect) =>
-    Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const started = yield* Clock.currentTimeMillis
-      const response = yield* httpEffect
-      const finished = yield* Clock.currentTimeMillis
-      const attributes = {
-        "http.method": request.method,
-        "http.route": routeOf(request.url),
-        "http.status_class": `${Math.floor(response.status / 100)}xx`
-      }
-      yield* Metric.update(Metric.withAttributes(httpRequests, attributes), 1)
-      yield* Metric.update(Metric.withAttributes(httpDuration, attributes), Number(finished - started))
-      return response
-    }),
+  Effect.fnUntraced(function* (
+    httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, Types.unhandled>
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, Types.unhandled, HttpServerRequest.HttpServerRequest> {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const started = yield* Clock.currentTimeMillis
+    const response = yield* httpEffect
+    const finished = yield* Clock.currentTimeMillis
+    const attributes = {
+      "http.method": request.method,
+      "http.route": routeOf(request.url),
+      "http.status_class": `${Math.floor(response.status / 100)}xx`
+    }
+    yield* Metric.update(Metric.withAttributes(httpRequests, attributes), 1)
+    yield* Metric.update(Metric.withAttributes(httpDuration, attributes), Number(finished - started))
+    return response
+  }),
   { global: true }
 )
 

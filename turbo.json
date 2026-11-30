@@ -645,7 +645,8 @@
       ],
       "outputs": []
     },
-    // Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return (`beep laws fn-return`).
+    // Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return, and no function returns Effect.gen
+    // (`beep laws fn-return`).
     "//#fn-return:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
