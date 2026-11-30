@@ -10,19 +10,26 @@ import * as S from "effect/Schema"
 /** A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items. */
 export const rowIdPattern = /^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/
 
+/** The checked text shared by row ids and unbranded draft keys. */
+export const rowIdText = S.String.check(S.isPattern(rowIdPattern))
+/** A row id's text without the brand. */
+export type rowIdText = typeof rowIdText.Type
+/** The unbranded row id on the wire. */
+export declare namespace rowIdText {
+  export type Encoded = string
+}
+
 /**
  * One item of a file, as the review, the saved decisions and the confirm name it: its row's number, and its part
  * when the row holds several items ("row-56", "row-8.2").
  */
-export const RowId = S.String.check(S.isPattern(rowIdPattern))
-  .annotate({ examples: ["row-7"] })
-  .pipe(
-    S.brand("RowId"),
-    S.annotate({
-      identifier: "RowId",
-      description: "One item of a file: its row's number, and its part when the row holds several"
-    })
-  )
+export const RowId = rowIdText.annotate({ examples: ["row-7"] }).pipe(
+  S.brand("RowId"),
+  S.annotate({
+    identifier: "RowId",
+    description: "One item of a file: its row's number, and its part when the row holds several"
+  })
+)
 /** The decoded value of `RowId`. */
 export type RowId = typeof RowId.Type
 /** The encoded value of `RowId`, written out. */
