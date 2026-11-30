@@ -37,8 +37,9 @@ documents-only pull request is the first run to read; SPEC's acceptance list say
   merge commit the run checks out, which is the main the merge was made on. Before, each step passed the event's
   `base.sha`. On #220, a documents-only pull request, that was `354917c4` while the merge was made on `c21eff2a`,
   two merges later, so fallow's profile said "runs: 263 changed files since 354917c4 hold code" and the audit ran
-  over main's own files. A stale base only ever ran more, never less. Not seen on CI yet: the pull request that
-  makes this change touches the workflows, so its own run runs everything.
+  over main's own files. A stale base only ever ran more, never less. Seen on CI on #250, a documents-only pull
+  request merged after it (run 46332292453): each job printed `BASE: HEAD^1`, and `rest` said "runs the root laws
+  only: the 1 changed file since 21ebfdaa is a document", 21ebfdaa being the main the merge was made on.
 
 ## Step 1
 

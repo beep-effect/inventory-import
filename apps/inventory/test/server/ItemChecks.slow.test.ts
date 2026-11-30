@@ -11,6 +11,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -74,14 +75,25 @@ const held = <R>(write: Effect.Effect<unknown, SqlError.SqlError, R>) =>
   )
 
 /** Writes one item and says whether the table took it. */
-const writeItem = (
-  sql: SqlClient.SqlClient,
-  item: { readonly sku: string; readonly key: string; readonly cost: string }
-) =>
-  held(sql`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost,
+const writeItem: {
+  (
+    sql: SqlClient.SqlClient
+  ): (item: { readonly sku: string; readonly key: string; readonly cost: string }) => Effect.Effect<boolean>
+  (
+    item: { readonly sku: string; readonly key: string; readonly cost: string },
+    sql: SqlClient.SqlClient
+  ): Effect.Effect<boolean>
+} = dual(
+  2,
+  (
+    item: { readonly sku: string; readonly key: string; readonly cost: string },
+    sql: SqlClient.SqlClient
+  ): Effect.Effect<boolean> =>
+    held(sql`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost,
         importId, batchId, sourceRow, createdById, createdBy, createdAt)
       VALUES ('itm_checks', 'org_prairie', ${item.sku}, ${item.key}, 'Checked item', 'supplies', 'EA', ${item.cost},
         'imp_checks', 'bat_checks', 1, 'mem_dana', 'Dana Whitfield', '2026-11-23T00:00:00.000Z')`)
+)
 
 /**
  * Takes the item away again, with any copy of it, however the run ended: a run that fails must leave nothing behind,
@@ -101,7 +113,7 @@ layer(TestDatabase, { timeout: "60 seconds" })("the item table's own checks", (i
         const sql = yield* parents
         const own = skuKey({ sku })
         const given = key.of === "own" ? own : key.of === "written" ? sku : key.other
-        const written = yield* writeItem(sql, { sku, key: given, cost })
+        const written = yield* writeItem({ sku, key: given, cost }, sql)
         expect(written).toBe(skuPattern.test(sku) && given === own)
       }).pipe(Effect.ensuring(removeItem)),
     runs
@@ -113,7 +125,7 @@ layer(TestDatabase, { timeout: "60 seconds" })("the item table's own checks", (i
     ([sku, cost]) =>
       Effect.gen(function* () {
         const sql = yield* parents
-        const written = yield* writeItem(sql, { sku, key: skuKey({ sku }), cost })
+        const written = yield* writeItem({ sku, key: skuKey({ sku }), cost }, sql)
         expect(written).toBe(decimalPattern.test(cost))
       }).pipe(Effect.ensuring(removeItem)),
     runs
@@ -125,7 +137,7 @@ layer(TestDatabase, { timeout: "60 seconds" })("the item table's own checks", (i
     ([sku, cost, kept]) =>
       Effect.gen(function* () {
         const sql = yield* parents
-        const itemHeld = yield* writeItem(sql, { sku, key: skuKey({ sku }), cost })
+        const itemHeld = yield* writeItem({ sku, key: skuKey({ sku }), cost }, sql)
         expect(itemHeld).toBe(true)
         const copied = yield* held(sql`INSERT INTO importReplaced (organizationId, importId, batchId, itemId,
             sourceRow, name, category, uom, unitCost, quantityOnHand, isActive, lotTracked, tags, vendors, revision,

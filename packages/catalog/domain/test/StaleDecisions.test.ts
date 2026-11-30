@@ -85,50 +85,58 @@ type Line = Partial<Record<(typeof headings)[number], string>>
 const column = (heading: (typeof headings)[number]): number =>
   O.getOrThrow(A.findFirstIndex(headings, (candidate) => candidate === heading))
 
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
-  stagedTableOf({ fileName, headings, lines })
+const tableOf: {
+  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
+  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
+} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable => stagedTableOf({ fileName, headings, lines }))
 
 const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
 /** What the organization already has: two items, confirmed from a first file. */
-const stocked = tableOf("stocked.csv", [
-  { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
-  { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
-])
+const stocked = tableOf(
+  [
+    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
+    { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
+  ],
+  "stocked.csv"
+)
 /**
  * The file reviewed. Row 2's cost differs from the stored item's in every cost column; row 3's cost reads the stored
  * 3 only in "List cost". Rows 4 and 5 share a SKU, but not an alternative code. Row 6 has a unit a rule fixes.
  */
-const reviewed = tableOf("reviewed.csv", [
-  {
-    ...item,
-    sku: "AAA-0001",
-    name: "Oak Crate",
-    unit_cost: "99.00",
-    "List cost": "99.00",
-    "Net cost": "99.00",
-    "Alt code": "ZZZ-0001"
-  },
-  {
-    ...item,
-    sku: "AAA-0002",
-    name: "Steel Bolt",
-    unit_cost: "9.00",
-    "List cost": "3",
-    "Net cost": "9.00",
-    "Alt code": "ZZZ-0002"
-  },
-  { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
-  { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
-  {
-    ...item,
-    sku: "CCC-0001",
-    name: "Hemp Rope",
-    uom: "each",
-    unit_cost: "4",
-    "Alt code": "XXX-0001",
-    "Pack unit": "kg"
-  }
-])
+const reviewed = tableOf(
+  [
+    {
+      ...item,
+      sku: "AAA-0001",
+      name: "Oak Crate",
+      unit_cost: "99.00",
+      "List cost": "99.00",
+      "Net cost": "99.00",
+      "Alt code": "ZZZ-0001"
+    },
+    {
+      ...item,
+      sku: "AAA-0002",
+      name: "Steel Bolt",
+      unit_cost: "9.00",
+      "List cost": "3",
+      "Net cost": "9.00",
+      "Alt code": "ZZZ-0002"
+    },
+    { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
+    { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
+    {
+      ...item,
+      sku: "CCC-0001",
+      name: "Hemp Rope",
+      uom: "each",
+      unit_cost: "4",
+      "Alt code": "XXX-0001",
+      "Pack unit": "kg"
+    }
+  ],
+  "reviewed.csv"
+)
 
 /** The two items stocked, then the reviewed file staged twice: one import to save and confirm on, one to match on. */
 const seeded = Effect.gen(function* () {
@@ -235,8 +243,14 @@ const scenario = Effect.fn("scenario")(function* (input: {
   }
 })
 
-const decided = (decisions: Readonly<Record<string, unknown>>, rows: ReadonlyArray<string>) =>
-  A.map(rows, (row) => R.get(decisions, row))
+const decided: {
+  (rows: ReadonlyArray<string>): (decisions: Readonly<Record<string, unknown>>) => ReadonlyArray<O.Option<unknown>>
+  (decisions: Readonly<Record<string, unknown>>, rows: ReadonlyArray<string>): ReadonlyArray<O.Option<unknown>>
+} = dual(
+  2,
+  (decisions: Readonly<Record<string, unknown>>, rows: ReadonlyArray<string>): ReadonlyArray<O.Option<unknown>> =>
+    A.map(rows, (row) => R.get(decisions, row))
+)
 
 /** What row 6's unit reads, and the fix it is offered, as the screen draws the import's review from this view. */
 const unitOfRow6 = (view: ImportView) => {
@@ -675,10 +689,20 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
           // under "Pack unit", which a rule writes in capitals: neither re-match changes how a row compares. Row 2
           // accepted the unit's fix, row 3 undid it, both with a Replace. Each re-match takes that accept or undo back
           // on both sides, so row 3 kept as "ea" against the stored "EA" on one side only is not a change of the cost.
-          const table = tableOf("two-moves.csv", [
-            { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50", "Net cost": "12.50", "Pack unit": "ea" },
-            { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "3", "Pack unit": "ea" }
-          ])
+          const table = tableOf(
+            [
+              {
+                ...item,
+                sku: "AAA-0001",
+                name: "Oak Crate",
+                unit_cost: "12.50",
+                "Net cost": "12.50",
+                "Pack unit": "ea"
+              },
+              { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "3", "Pack unit": "ea" }
+            ],
+            "two-moves.csv"
+          )
           const view = yield* stage(table).pipe(as(marcus))
           const set = flags({
             "row-2": { stored: "replace", accepted: ["uom"] },
@@ -725,9 +749,10 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
       Effect.gen(function* () {
         yield* seeded
         // Row 2's unit reads the same under both unit columns; its cost reads the stored 3 only under "unit_cost".
-        const table = tableOf("named.csv", [
-          { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "9.00", "Pack unit": "EA" }
-        ])
+        const table = tableOf(
+          [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "9.00", "Pack unit": "EA" }],
+          "named.csv"
+        )
         const view = yield* stage(table).pipe(as(marcus))
         const choices: ReadonlyArray<MappingChoice> = [
           MappingChoice.make({ field: "uom", column: O.some(column("Pack unit")), by: "person", at: 2 }),
@@ -1257,10 +1282,13 @@ describe("a match worked out again because something changed between two tries",
         const first = yield* stage(stocked).pipe(as(marcus))
         // Nothing is stocked yet under row 2's SKU; stocked at 3, "unit_cost" would compare otherwise than "List cost".
         const view = yield* stage(
-          tableOf("held.csv", [
-            { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "List cost": "3" },
-            { ...item, sku: "DDD-0001", name: "Hemp Rope", unit_cost: "4" }
-          ])
+          tableOf(
+            [
+              { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "List cost": "3" },
+              { ...item, sku: "DDD-0001", name: "Hemp Rope", unit_cost: "4" }
+            ],
+            "held.csv"
+          )
         ).pipe(as(marcus))
         const params = { id: view.id }
         yield* plain
@@ -1317,10 +1345,13 @@ describe("a match worked out again because something changed between two tries",
         const first = yield* stage(stocked).pipe(as(marcus))
         // Nothing is stocked yet under either row's SKU; stocked, "unit_cost" compares otherwise than "List cost".
         const view = yield* stage(
-          tableOf("again.csv", [
-            { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "List cost": "3" },
-            { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "9.00", "List cost": "12.50" }
-          ])
+          tableOf(
+            [
+              { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "List cost": "3" },
+              { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "9.00", "List cost": "12.50" }
+            ],
+            "again.csv"
+          )
         ).pipe(as(marcus))
         const params = { id: view.id }
         const both = flags({ "row-2": { stored: "replace" }, "row-3": { stored: "replace" } })
@@ -1394,9 +1425,10 @@ describe("a match worked out again because something changed between two tries",
           .pipe(as(marcus))
         // Row 2 compares the same under "unit_cost" and "Net cost"; "List cost" says otherwise.
         const view = yield* stage(
-          tableOf("afresh.csv", [
-            { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "3", "List cost": "9.00" }
-          ])
+          tableOf(
+            [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "3", "List cost": "9.00" }],
+            "afresh.csv"
+          )
         ).pipe(as(marcus))
         const params = { id: view.id }
         const decideReplace = Effect.flatMap(plain.get({ params }).pipe(as(marcus)), (now) =>
@@ -1450,9 +1482,10 @@ describe("a save worked out again because something it read changed, and a colum
           .pipe(as(marcus))
         // Row 2 compares the same under "unit_cost" and "List cost"; "Net cost" says otherwise.
         const view = yield* stage(
-          tableOf("between.csv", [
-            { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "List cost": "3", "Net cost": "9.00" }
-          ])
+          tableOf(
+            [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "List cost": "3", "Net cost": "9.00" }],
+            "between.csv"
+          )
         ).pipe(as(marcus))
         const params = { id: view.id }
         const match = (heading: (typeof headings)[number]) =>

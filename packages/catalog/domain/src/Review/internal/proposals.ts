@@ -94,7 +94,7 @@ export const proposeFor: {
   (row: FileRow, field: Field): (ctx: Context) => O.Option<Proposal>
   (ctx: Context, row: FileRow, field: Field): O.Option<Proposal>
 } = dual(3, (ctx: Context, row: FileRow, field: Field): O.Option<Proposal> =>
-  O.orElse(proposeByRule(ctx, row, field), () => proposeStored(ctx, row, field))
+  O.orElse(proposeByRule(row, ctx, field), () => proposeStored(row, ctx, field))
 )
 
 /**
@@ -102,7 +102,10 @@ export const proposeFor: {
  * made for, and only while it still fits the row (`suggestionFits`). Never lossless, so it is in force only once
  * the person accepts it, and its group is the row's own, so one accept settles one row.
  */
-const proposeStored = (ctx: Context, row: FileRow, field: Field): O.Option<Proposal> =>
+const proposeStored: {
+  (ctx: Context, field: Field): (row: FileRow) => O.Option<Proposal>
+  (row: FileRow, ctx: Context, field: Field): O.Option<Proposal>
+} = dual(3, (row: FileRow, ctx: Context, field: Field): O.Option<Proposal> =>
   O.map(
     A.findLast(
       ctx.suggestions,
@@ -129,8 +132,12 @@ const proposeStored = (ctx: Context, row: FileRow, field: Field): O.Option<Propo
       group: `${field}:suggested:${row.id}`
     })
   )
+)
 
-const proposeByRule = (ctx: Context, row: FileRow, field: Field): O.Option<Proposal> => {
+const proposeByRule: {
+  (ctx: Context, field: Field): (row: FileRow) => O.Option<Proposal>
+  (row: FileRow, ctx: Context, field: Field): O.Option<Proposal>
+} = dual(3, (row: FileRow, ctx: Context, field: Field): O.Option<Proposal> => {
   const text = row.file[field]
   const trimmed = cellValue(text)
   const rows = plural(ctx.countOf(field, text), "row", "rows")
@@ -387,4 +394,4 @@ const proposeByRule = (ctx: Context, row: FileRow, field: Field): O.Option<Propo
     }
   }
   return O.none()
-}
+})

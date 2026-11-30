@@ -24,7 +24,18 @@ import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
-import { causeString, causeStringSentence, squash, squashSentence, swallow, swallowSentence } from "./Failures.check.ts"
+import {
+  causeString,
+  causeStringSentence,
+  die,
+  dieSentence,
+  reporting,
+  reportingSentence,
+  squash,
+  squashSentence,
+  swallow,
+  swallowSentence
+} from "./Failures.check.ts"
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { formatHookMain } from "./FormatHook.task.ts"
@@ -337,6 +348,28 @@ export const swallowCommand = Command.make("swallow", { files }, (flags) =>
 )
 
 /**
+ * `laws reporting [file...]`: every error class with a 4xx status declares how it is reported, Warn for a 409 and a
+ * 429 and Info for the rest (goals/failures-said). Given files it reads only those.
+ */
+export const reportingCommand = Command.make("reporting", { files }, (flags) =>
+  Effect.flatMap(reporting(flags.files), emit(reportingSentence))
+).pipe(
+  Command.withDescription(
+    "Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else"
+  )
+)
+
+/**
+ * `laws die [file...]`: a defect is a tagged error, never a text given to `Effect.die` (goals/failures-said). It
+ * reads tests too. Given files it reads only those.
+ */
+export const dieCommand = Command.make("die", { files }, (flags) =>
+  Effect.flatMap(die(flags.files), emit(dieSentence))
+).pipe(
+  Command.withDescription("No Effect.die of a string or a template: a defect is Invariant or a named tagged error")
+)
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -441,6 +474,8 @@ export const lawsCommand = Command.make("laws").pipe(
     squashCommand,
     causeStringCommand,
     swallowCommand,
+    reportingCommand,
+    dieCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

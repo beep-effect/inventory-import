@@ -156,7 +156,10 @@ const latestOwn = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, Dra
   )
 
 /** The facts as they stood before change `bound`: what a match that `bound` recorded was read against. */
-const asOf = (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<DraftFact> =>
+const asOf: {
+  (bound: number): (facts: ReadonlyArray<DraftFact>) => ReadonlyArray<DraftFact>
+  (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<DraftFact>
+} = dual(2, (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<DraftFact> =>
   A.filter(facts, (fact) =>
     DraftFact.match(fact, {
       Matched: (one) => one.change <= bound,
@@ -167,6 +170,7 @@ const asOf = (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<Dra
       Stood: (one) => one.change < bound
     })
   )
+)
 
 const readColumns = S.decodeOption(ColumnsText)
 const readFlags = S.decodeOption(FlagsText)
@@ -228,7 +232,10 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
 }
 
 /** What the matches of the import put out of force, and what each row then reads as, by `outOfForce`. */
-const foundOf = (known: Known, compared: DraftCompared): OutOfForce =>
+const foundOf: {
+  (compared: DraftCompared): (known: Known) => OutOfForce
+  (known: Known, compared: DraftCompared): OutOfForce
+} = dual(2, (known: Known, compared: DraftCompared): OutOfForce =>
   outOfForce({
     ...compared,
     itemsOf: itemsOfRow,
@@ -243,6 +250,7 @@ const foundOf = (known: Known, compared: DraftCompared): OutOfForce =>
       }))
     })
   })
+)
 
 /**
  * The import's place: the last change it counted, unless an act on a group it counted has not brought its rows yet;
@@ -262,12 +270,18 @@ const placeOf = (facts: ReadonlyArray<DraftFact>): number => {
 const opened: { readonly change: number; readonly standing: DraftStanding } = { change: -1, standing: "open" }
 
 /** Where the import stood at change `at`: the latest standing said by then; open, as staged, before any. */
-const standingAt = (facts: ReadonlyArray<DraftFact>, at: number): DraftStanding =>
-  A.reduce(
-    A.filter(stoodOf(facts), (fact) => fact.change <= at),
-    opened,
-    (latest, fact) => (fact.change > latest.change ? { change: fact.change, standing: fact.standing } : latest)
-  ).standing
+const standingAt: {
+  (at: number): (facts: ReadonlyArray<DraftFact>) => DraftStanding
+  (facts: ReadonlyArray<DraftFact>, at: number): DraftStanding
+} = dual(
+  2,
+  (facts: ReadonlyArray<DraftFact>, at: number): DraftStanding =>
+    A.reduce(
+      A.filter(stoodOf(facts), (fact) => fact.change <= at),
+      opened,
+      (latest, fact) => (fact.change > latest.change ? { change: fact.change, standing: fact.standing } : latest)
+    ).standing
+)
 
 /** The facts one input adds, read from its event; `before` is what the import held before it. */
 const factsOf: {
@@ -363,7 +377,10 @@ const touchedBy: {
 /**
  * The act that last shaped a row: the latest group in force laid over it after its own decision, else that decision.
  */
-const shapedBy = (known: Known, row: string): O.Option<{ readonly holds: number; readonly by: string }> => {
+const shapedBy: {
+  (row: string): (known: Known) => O.Option<{ readonly holds: number; readonly by: string }>
+  (known: Known, row: string): O.Option<{ readonly holds: number; readonly by: string }>
+} = dual(2, (known: Known, row: string): O.Option<{ readonly holds: number; readonly by: string }> => {
   const own = R.get(known.own, row)
   const over = A.filter(
     known.groups,
@@ -376,7 +393,7 @@ const shapedBy = (known: Known, row: string): O.Option<{ readonly holds: number;
     O.map(A.last(A.sort(over, byChange)), (group) => ({ holds: group.change, by: group.by })),
     () => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by }))
   )
-}
+})
 
 /** What a match recorded at `change`, of matching `matching`, took back: read from the facts made before it. */
 const namedAt = (input: {

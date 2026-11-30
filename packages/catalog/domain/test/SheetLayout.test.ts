@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -21,15 +22,31 @@ import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/Workboo
 const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : Cell.make({ type: "text", text }))
 const n = (value: number): Cell => Cell.make({ type: "number", text: numberText(value) })
 /** A sheet of `rows`, with what `extra` says Excel knows besides: merges and hidden columns. */
-const gridWith = (rows: ReadonlyArray<ReadonlyArray<Cell>>, extra: Partial<SheetGrid>): SheetGrid => ({
+const gridWith: {
+  (extra: Partial<SheetGrid>): (rows: ReadonlyArray<ReadonlyArray<Cell>>) => SheetGrid
+  (rows: ReadonlyArray<ReadonlyArray<Cell>>, extra: Partial<SheetGrid>): SheetGrid
+} = dual(2, (rows: ReadonlyArray<ReadonlyArray<Cell>>, extra: Partial<SheetGrid>): SheetGrid => ({
   rows: A.map(rows, (cells, i): GridRow => ({ rowNumber: i + 1, cells, hidden: false })),
   merges: [],
   hiddenColumns: [],
   ...extra
-})
+}))
 /** A sheet of `rows` and nothing else: no merges, no hidden column. */
 const grid = (rows: ReadonlyArray<ReadonlyArray<Cell>>): SheetGrid => gridWith(rows, {})
-const sheet = (name: string, g: SheetGrid) => ({ name, visibility: "visible" as const, grid: g })
+interface SheetFixture {
+  readonly name: string
+  readonly visibility: "visible"
+  readonly grid: SheetGrid
+}
+
+const sheet: {
+  (name: string): (g: SheetGrid) => SheetFixture
+  (g: SheetGrid, name: string): SheetFixture
+} = dual(2, (g: SheetGrid, name: string): SheetFixture => ({
+  name,
+  visibility: "visible" as const,
+  grid: g
+}))
 const items = grid([
   [t("SKU"), t("Qty")],
   [t("BRK-040"), n(12)],
@@ -71,7 +88,7 @@ describe("describeWorkbook", () => {
     Effect.gen(function* () {
       const table = yield* describeWorkbook({
         fileName: "stock.xlsx",
-        sheets: [sheet("Sheet1", grid([])), sheet("Items", items)],
+        sheets: [sheet(grid([]), "Sheet1"), sheet(items, "Items")],
         sheet: O.none(),
         notes: []
       })
@@ -91,7 +108,7 @@ describe("describeWorkbook", () => {
       const notes = grid(A.makeBy(5, (i) => [t(`Note ${i}`)]))
       const table = yield* describeWorkbook({
         fileName: "stock.xlsx",
-        sheets: [sheet("Read me", notes), sheet("Items", items)],
+        sheets: [sheet(notes, "Read me"), sheet(items, "Items")],
         sheet: O.none(),
         notes: []
       })
@@ -116,7 +133,7 @@ describe("describeWorkbook", () => {
       )
       const table = yield* describeWorkbook({
         fileName: "x.xlsx",
-        sheets: [sheet("S", g)],
+        sheets: [sheet(g, "S")],
         sheet: O.none(),
         notes: []
       })
@@ -133,7 +150,7 @@ describe("describeWorkbook", () => {
     Effect.gen(function* () {
       const table = yield* describeWorkbook({
         fileName: "skus.xlsx",
-        sheets: [sheet("S", grid([[t("SKU")], [t("BRK-040")], [t("FW-M8")]]))],
+        sheets: [sheet(grid([[t("SKU")], [t("BRK-040")], [t("FW-M8")]]), "S")],
         sheet: O.none(),
         notes: []
       })

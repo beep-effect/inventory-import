@@ -228,8 +228,12 @@ const counts = { created: 155, updated: 0, already: 0, notImported: 45 }
 const confirm = (input: { readonly seen: number; readonly planAt: number }) =>
   ConfirmImport.Command.make({ importId: id, shown: "155", plan: "155", ...counts, ...input })
 // A confirm recorded as change `change`, by Ana with the sample's counts, unless `more` says otherwise.
-const confirmedAs = (change: number, more: Partial<typeof counts & { readonly by: string }>) =>
+const confirmedAs: {
+  (more: Partial<typeof counts & { readonly by: string }>): (change: number) => ImportConfirmed.Event
+  (change: number, more: Partial<typeof counts & { readonly by: string }>): ImportConfirmed.Event
+} = dual(2, (change: number, more: Partial<typeof counts & { readonly by: string }>): ImportConfirmed.Event =>
   ImportConfirmed.Event.make({ change, ...counts, by: "ana", ...more })
+)
 const confirmed = (change: number) => confirmedAs(change, {})
 const level = (input: {
   readonly change: number
@@ -309,7 +313,10 @@ const groupStart: { readonly organizationId: string; readonly importId: string; 
   importId: id,
   step: "g1"
 }
-const groupDecidedIn = (change: number, where: Partial<typeof groupStart>) => {
+const groupDecidedIn: {
+  (where: Partial<typeof groupStart>): (change: number) => GroupDecided.Event
+  (change: number, where: Partial<typeof groupStart>): GroupDecided.Event
+} = dual(2, (change: number, where: Partial<typeof groupStart>): GroupDecided.Event => {
   const given = { ...groupStart, ...where }
   return GroupDecided.Event.make({
     importId: ImportId.make(given.importId),
@@ -324,7 +331,7 @@ const groupDecidedIn = (change: number, where: Partial<typeof groupStart>) => {
     label: "2 fixes accepted",
     under: 0
   })
-}
+})
 const groupDecided = (change: number) => groupDecidedIn(change, {})
 const groupCounted = (change: number) =>
   GroupCounted.Event.make({ change, step: "g1", rows: 2, label: "2 fixes accepted", by: "ana", top: change })
