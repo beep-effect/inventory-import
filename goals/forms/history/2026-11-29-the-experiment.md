@@ -1,11 +1,16 @@
 ---
-status: open
-started: 2026-11-29
-template: screen
-libraries: @tanstack/react-form
+type: History
+title: "The experiment: effect-tanstack-react-form"
+description: The note of the scratchpad experiment the form layer came from, its rounds and what each found, kept when the experiment graduated at step 2.
+from: goals/forms
 ---
 
 # effect-tanstack-react-form
+
+The note of `scratchpad/experiments/effect-tanstack-react-form`, moved here word for word when the experiment graduated
+(step 2, [notes](2026-11-29-step-2-form-package.md)). `Form.ts` is now `packages/foundation/ui-system/form/src/Form.ts`
+and `Form.screen.tsx` is `packages/foundation/ui-system/form/src/FormHook.component.tsx`; every other file it names
+is in history at f9cc7787 (`git show f9cc7787:scratchpad/experiments/effect-tanstack-react-form/<file>`).
 
 What is the smallest layer that joins `@tanstack/react-form` to Effect 4 (Schema, an Effect for the submit, atoms)
 so that a form here is declared from one schema, and what of Lucas Barake's `make-form-options.ts` (Effect 3) does

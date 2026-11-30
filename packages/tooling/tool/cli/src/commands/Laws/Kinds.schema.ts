@@ -486,6 +486,13 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["web", "client", "app"],
     importedBy: screens
   }),
+  // One file is one form, made with `@inventory/form`, so a form is found by its name and its parity test stands
+  // beside it (decision 37).
+  form: Kind.make({
+    declares: "one form: the schema of its fields, the rules across them, its submit",
+    heldBy: ["web"],
+    importedBy: screens
+  }),
   // The kinds of the packages outside a context (decisions 26 to 31). No package of a context holds one, so
   // `boundaries` asks no import of them.
   service: Kind.make({

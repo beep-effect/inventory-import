@@ -22,6 +22,7 @@ import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -152,7 +153,10 @@ const retrying = <A, E>(effect: Effect.Effect<A, E>) =>
 export const uploadState = keptOfMember((): UploadState => UploadState.cases.Idle.make({}))
 
 /** Says where the upload stands, in the registry it was started from (the tab's one). */
-const set = (registry: AtomRegistry.AtomRegistry, next: UploadState) => {
+const set: {
+  (next: UploadState): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, next: UploadState): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, next: UploadState): void => {
   registry.set(uploadState, next)
   if (UploadState.isAnyOf(["Preparing", "Cancelling"])(next)) {
     registry.update(
@@ -162,7 +166,7 @@ const set = (registry: AtomRegistry.AtomRegistry, next: UploadState) => {
   }
   // While the rows are saving, fetch the review's code, so it is ready when the import is.
   if (UploadState.guards.Saving(next)) prefetchChunk(() => import("./ReviewStep.screen.tsx"))
-}
+})
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
 export type UploadEnd = Data.TaggedEnum<{
@@ -238,8 +242,8 @@ const crashedSentence = (fileName: string) => `"${fileName}" could not be read. 
 
 /** The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker. */
 const reader = (request: ReadRequest) =>
-  Stream.callback<ReadMessage>((queue) =>
-    Effect.gen(function* () {
+  Stream.callback<ReadMessage>(
+    Effect.fnUntraced(function* (queue): Effect.fn.Return<Worker, never, Scope.Scope> {
       const wire = yield* S.encodeEffect(ReadRequest)(request).pipe(Effect.orDie)
       return yield* Effect.acquireRelease(
         Effect.sync(() => {

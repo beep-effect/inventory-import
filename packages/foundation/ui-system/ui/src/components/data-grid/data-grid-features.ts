@@ -13,7 +13,7 @@
 // Local change: `Result`, for the same.
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -108,6 +108,8 @@ import {
   stringifyUnknown,
   swapItems
 } from "@inventory/ui/components/data-grid/data-grid-utils"
+
+export type GridActionResult = Promise<void>
 
 type DataGridInstance = Table<DataGridFeatures, RowData>
 type DataGridColumnInstance = Column<DataGridFeatures, RowData>
@@ -259,9 +261,9 @@ interface Table_DataGridClipboard {
   getPasteDialog: () => PasteDialogState
   setPasteDialog: (updater: Updater<PasteDialogState>) => void
   resetPasteDialog: (defaultState?: boolean) => void
-  copySelectedCells: () => Promise<void>
-  cutSelectedCells: () => Promise<void>
-  pasteCells: (options?: PasteCellsOptions) => Promise<void>
+  copySelectedCells: () => GridActionResult
+  cutSelectedCells: () => GridActionResult
+  pasteCells: (options?: PasteCellsOptions) => GridActionResult
 }
 
 interface TableState_DataGridSearch {
@@ -553,14 +555,20 @@ const dataGridColumnOrderingFeature: TableFeature = {
   }
 }
 
-function getMoveTarget(column: DataGridColumnInstance, step: number) {
+const getMoveTarget: {
+  (step: number): (column: DataGridColumnInstance) => DataGridColumnInstance | null
+  (column: DataGridColumnInstance, step: number): DataGridColumnInstance | null
+} = dual(2, (column: DataGridColumnInstance, step: number): DataGridColumnInstance | null => {
   if (!column.getCanOrder()) return null
   const position = column.getIsPinned() || "center"
   const target = column.table.getPinnedVisibleLeafColumns(position)[column.getIndex(position) + step]
   return target?.getCanOrder() ? target : null
-}
+})
 
-function moveColumn(column: DataGridColumnInstance, step: number) {
+const moveColumn: {
+  (step: number): (column: DataGridColumnInstance) => void
+  (column: DataGridColumnInstance, step: number): void
+} = dual(2, (column: DataGridColumnInstance, step: number): void => {
   const target = getMoveTarget(column, step)
   if (!target) return
   const { table } = column
@@ -582,7 +590,7 @@ function moveColumn(column: DataGridColumnInstance, step: number) {
       target.id
     )
   )
-}
+})
 
 const DEFAULT_BATCH_UPDATE_DELAY = 500
 const DEFAULT_MAX_HISTORY = 100
@@ -649,7 +657,7 @@ const dataGridDataFeature: TableFeature = {
       },
       table_updateCells: {
         fn: (updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[], options?: UpdateCellsOptions) =>
-          updateCells(instance, updates, options)
+          updateCells(instance, updates, options ?? {})
       },
       table_commitCellUpdates: {
         fn: () => commitCellUpdates(instance, getCellUpdateStore(instance))
@@ -671,7 +679,7 @@ const dataGridDataFeature: TableFeature = {
       },
       table_addRows: {
         fn: (rows: RowData[], options?: AddRowsOptions) =>
-          runWithReason(instance, "add-rows", () => addRows(instance, rows, options))
+          runWithReason(instance, "add-rows", () => addRows(instance, rows, options ?? {}))
       },
       table_deleteRows: {
         fn: (rowIds: string[]) => runWithReason(instance, "delete-rows", () => deleteRows(instance, rowIds))
@@ -720,7 +728,10 @@ const dataGridDataFeature: TableFeature = {
   }
 }
 
-function subscribeCell(table: DataGridInstance, rowId: string, columnId: string, listener: () => void) {
+const subscribeCell: {
+  (rowId: string, columnId: string, listener: () => void): (table: DataGridInstance) => () => void
+  (table: DataGridInstance, rowId: string, columnId: string, listener: () => void): () => void
+} = dual(4, (table: DataGridInstance, rowId: string, columnId: string, listener: () => void): (() => void) => {
   const store = getCellUpdateStore(table)
   const { listeners } = store
 
@@ -762,11 +773,14 @@ function subscribeCell(table: DataGridInstance, rowId: string, columnId: string,
     MutableHashMap.remove(rowListeners, columnId)
     if (MutableHashMap.isEmpty(rowListeners)) MutableHashMap.remove(listeners, rowId)
   }
-}
+})
 
 // Local change: the entry of `map` at `key`, made by `make` and set there when it has none, for upstream's `get`
 // followed by a `set` when it found nothing.
-function entryOf<K, V>(map: MutableHashMap.MutableHashMap<K, V>, key: K, make: () => V): V {
+const entryOf: {
+  <K, V>(key: K, make: () => V): (map: MutableHashMap.MutableHashMap<K, V>) => V
+  <K, V>(map: MutableHashMap.MutableHashMap<K, V>, key: K, make: () => V): V
+} = dual(3, <K, V>(map: MutableHashMap.MutableHashMap<K, V>, key: K, make: () => V): V => {
   return O.match(MutableHashMap.get(map, key), {
     onNone: () => {
       const made = make()
@@ -775,7 +789,7 @@ function entryOf<K, V>(map: MutableHashMap.MutableHashMap<K, V>, key: K, make: (
     },
     onSome: identity
   })
-}
+})
 
 const cellUpdateStores = new WeakMap<object, CellUpdateStore>()
 
@@ -824,58 +838,63 @@ function getDependentColumnIds(table: DataGridInstance) {
   return columnIds
 }
 
-function applyRowValues(
-  table: DataGridInstance,
-  store: CellUpdateStore,
-  rows: MutableHashMap.MutableHashMap<string, RowValues>
-) {
-  const coreRowsById = table.getCoreRowModel().rowsById
-  const shownRowsById = table.getRowModel().rowsById
-  let dependentColumnIds: string[] | undefined
+const applyRowValues: {
+  (store: CellUpdateStore, rows: MutableHashMap.MutableHashMap<string, RowValues>): (table: DataGridInstance) => void
+  (table: DataGridInstance, store: CellUpdateStore, rows: MutableHashMap.MutableHashMap<string, RowValues>): void
+} = dual(
+  3,
+  (table: DataGridInstance, store: CellUpdateStore, rows: MutableHashMap.MutableHashMap<string, RowValues>): void => {
+    const coreRowsById = table.getCoreRowModel().rowsById
+    const shownRowsById = table.getRowModel().rowsById
+    let dependentColumnIds: string[] | undefined
 
-  for (const [rowId, values] of rows) {
-    const row = coreRowsById[rowId]
-    if (!row) continue
+    for (const [rowId, values] of rows) {
+      const row = coreRowsById[rowId]
+      if (!row) continue
 
-    const current = row.original as RowValues
-    const listening = MutableHashMap.get(store.listeners, rowId)
-    let copy: RowValues | null = null
+      const current = row.original as RowValues
+      const listening = MutableHashMap.get(store.listeners, rowId)
+      let copy: RowValues | null = null
 
-    if (O.isSome(listening)) {
-      const rowListeners = listening.value
-      for (const columnId in values) {
-        const value = values[columnId]
-        if (Object.is(current[columnId], value)) continue
-        copy ??= getRowCopy(store, rowId, current)
-        copy[columnId] = value
-        const cellListeners = MutableHashMap.get(rowListeners, columnId)
-        if (O.isSome(cellListeners)) MutableHashSet.add(store.notify, cellListeners.value)
+      if (O.isSome(listening)) {
+        const rowListeners = listening.value
+        for (const columnId in values) {
+          const value = values[columnId]
+          if (Object.is(current[columnId], value)) continue
+          copy ??= getRowCopy(store, rowId, current)
+          copy[columnId] = value
+          const cellListeners = MutableHashMap.get(rowListeners, columnId)
+          if (O.isSome(cellListeners)) MutableHashSet.add(store.notify, cellListeners.value)
+        }
+        if (!copy) continue
+        dependentColumnIds ??= getDependentColumnIds(table)
+        for (const dependentColumnId of dependentColumnIds) {
+          const cellListeners = MutableHashMap.get(rowListeners, dependentColumnId)
+          if (O.isSome(cellListeners)) MutableHashSet.add(store.notify, cellListeners.value)
+        }
+      } else {
+        copy = Object.assign(getRowCopy(store, rowId, current), values)
       }
-      if (!copy) continue
-      dependentColumnIds ??= getDependentColumnIds(table)
-      for (const dependentColumnId of dependentColumnIds) {
-        const cellListeners = MutableHashMap.get(rowListeners, dependentColumnId)
-        if (O.isSome(cellListeners)) MutableHashSet.add(store.notify, cellListeners.value)
-      }
-    } else {
-      copy = Object.assign(getRowCopy(store, rowId, current), values)
-    }
 
-    const shownRow = shownRowsById[rowId]
-    for (const target of shownRow && shownRow !== row ? [row, shownRow] : [row]) {
-      target.original = copy
-      patchedRows.add(target)
-      if (getHasKeys(target._valuesCache)) {
-        target._valuesCache = makeObjectMap()
-      }
-      if (getHasKeys(target._uniqueValuesCache)) {
-        target._uniqueValuesCache = makeObjectMap()
+      const shownRow = shownRowsById[rowId]
+      for (const target of shownRow && shownRow !== row ? [row, shownRow] : [row]) {
+        target.original = copy
+        patchedRows.add(target)
+        if (getHasKeys(target._valuesCache)) {
+          target._valuesCache = makeObjectMap()
+        }
+        if (getHasKeys(target._uniqueValuesCache)) {
+          target._uniqueValuesCache = makeObjectMap()
+        }
       }
     }
   }
-}
+)
 
-function getRowCopy(store: CellUpdateStore, rowId: string, current: RowValues) {
+const getRowCopy: {
+  (rowId: string, current: RowValues): (store: CellUpdateStore) => RowValues
+  (store: CellUpdateStore, rowId: string, current: RowValues): RowValues
+} = dual(3, (store: CellUpdateStore, rowId: string, current: RowValues): RowValues => {
   const shown = MutableHashMap.get(store.copies, rowId)
   const copy = { ...current }
   MutableHashMap.set(store.copies, rowId, {
@@ -884,25 +903,32 @@ function getRowCopy(store: CellUpdateStore, rowId: string, current: RowValues) {
   })
   MutableHashSet.add(store.pending, rowId)
   return copy
-}
+})
 
 function getHasKeys(object: object) {
   for (const _ in object) return true
   return false
 }
 
-function updateEditableCells(table: DataGridInstance, updates: CellUpdate | CellUpdate[]) {
+const updateEditableCells: {
+  (updates: CellUpdate | CellUpdate[]): (table: DataGridInstance) => void
+  (table: DataGridInstance, updates: CellUpdate | CellUpdate[]): void
+} = dual(2, (table: DataGridInstance, updates: CellUpdate | CellUpdate[]): void => {
   if (table.options.readOnly) return
   const updateArray = Array.isArray(updates) ? updates : [updates]
   runWithReason(table, "edit", () =>
     updateCells(
       table,
-      updateArray.filter(({ columnId }) => getCanEditCell(table, columnId))
+      updateArray.filter(({ columnId }) => getCanEditCell(table, columnId)),
+      {}
     )
   )
-}
+})
 
-function runWithReason<T>(table: DataGridInstance, reason: DataChangeReason, fn: () => T): T {
+const runWithReason: {
+  <T>(reason: DataChangeReason, fn: () => T): (table: DataGridInstance) => T
+  <T>(table: DataGridInstance, reason: DataChangeReason, fn: () => T): T
+} = dual(3, <T>(table: DataGridInstance, reason: DataChangeReason, fn: () => T): T => {
   const store = getCellUpdateStore(table)
   if (store.reason) return fn()
   commitCellUpdates(table, store)
@@ -912,14 +938,17 @@ function runWithReason<T>(table: DataGridInstance, reason: DataChangeReason, fn:
   const outcome = Result.try({ try: fn, catch: (thrown) => ({ thrown }) })
   store.reason = null
   return Result.getOrThrowWith(outcome, ({ thrown }) => thrown)
-}
+})
 
-function commitCellUpdates(table: DataGridInstance, store: CellUpdateStore) {
+const commitCellUpdates: {
+  (store: CellUpdateStore): (table: DataGridInstance) => void
+  (table: DataGridInstance, store: CellUpdateStore): void
+} = dual(2, (table: DataGridInstance, store: CellUpdateStore): void => {
   if (store.commitTimer !== null) {
     clearTimeout(store.commitTimer)
     store.commitTimer = null
   }
-  flushCellUpdates(table, store, true)
+  flushCellUpdates(table, store, { isComplete: true })
   if (MutableHashSet.size(store.pending) === 0) {
     MutableHashMap.clear(store.recordedCells)
     return
@@ -988,34 +1017,42 @@ function commitCellUpdates(table: DataGridInstance, store: CellUpdateStore) {
       editingCellKey: getEditingCellKey(table, recordedChanges)
     })
   }
-}
+})
 
-function flushCellUpdates(table: DataGridInstance, store: CellUpdateStore, isComplete = false) {
-  if (store.isFrameScheduled) {
-    cancelFrame(store.frameHandle)
-    store.isFrameScheduled = false
-  }
-  if (MutableHashMap.size(store.queued) > 0) {
-    const shown = MutableHashMap.empty<string, RowValues>()
-    for (const [rowId, values] of store.queued) {
-      const waiting = MutableHashMap.get(store.deferred, rowId)
-      if (O.isSome(waiting)) Object.assign(waiting.value, values)
-      if (isComplete || MutableHashMap.has(store.listeners, rowId)) {
-        MutableHashMap.set(shown, rowId, O.match(waiting, { onNone: () => values, onSome: identity }))
-        if (O.isSome(waiting)) MutableHashMap.remove(store.deferred, rowId)
-      } else if (O.isNone(waiting)) {
-        MutableHashMap.set(store.deferred, rowId, values)
-      }
+type FlushCellUpdatesOptions = { readonly isComplete?: boolean | undefined }
+
+const flushCellUpdates: {
+  (store: CellUpdateStore, options: FlushCellUpdatesOptions): (table: DataGridInstance) => void
+  (table: DataGridInstance, store: CellUpdateStore, options: FlushCellUpdatesOptions): void
+} = dual(
+  3,
+  (table: DataGridInstance, store: CellUpdateStore, { isComplete = false }: FlushCellUpdatesOptions): void => {
+    if (store.isFrameScheduled) {
+      cancelFrame(store.frameHandle)
+      store.isFrameScheduled = false
     }
-    MutableHashMap.clear(store.queued)
-    applyRowValues(table, store, shown)
+    if (MutableHashMap.size(store.queued) > 0) {
+      const shown = MutableHashMap.empty<string, RowValues>()
+      for (const [rowId, values] of store.queued) {
+        const waiting = MutableHashMap.get(store.deferred, rowId)
+        if (O.isSome(waiting)) Object.assign(waiting.value, values)
+        if (isComplete || MutableHashMap.has(store.listeners, rowId)) {
+          MutableHashMap.set(shown, rowId, O.match(waiting, { onNone: () => values, onSome: identity }))
+          if (O.isSome(waiting)) MutableHashMap.remove(store.deferred, rowId)
+        } else if (O.isNone(waiting)) {
+          MutableHashMap.set(store.deferred, rowId, values)
+        }
+      }
+      MutableHashMap.clear(store.queued)
+      applyRowValues(table, store, shown)
+    }
+    if (isComplete && MutableHashMap.size(store.deferred) > 0) {
+      applyRowValues(table, store, store.deferred)
+      MutableHashMap.clear(store.deferred)
+    }
+    notifyCells(store)
   }
-  if (isComplete && MutableHashMap.size(store.deferred) > 0) {
-    applyRowValues(table, store, store.deferred)
-    MutableHashMap.clear(store.deferred)
-  }
-  notifyCells(store)
-}
+)
 
 function cancelFrame(handle: ReturnType<typeof setTimeout> | number) {
   if (typeof cancelAnimationFrame === "function" && typeof handle === "number") {
@@ -1033,12 +1070,18 @@ function notifyCells(store: CellUpdateStore) {
   }
 }
 
-function getCurrentData(table: DataGridInstance, store: CellUpdateStore) {
+const getCurrentData: {
+  (store: CellUpdateStore): (table: DataGridInstance) => readonly RowData[]
+  (table: DataGridInstance, store: CellUpdateStore): readonly RowData[]
+} = dual(2, (table: DataGridInstance, store: CellUpdateStore): readonly RowData[] => {
   const { data } = table.options
   return store.reported?.from === data ? store.reported.data : data
-}
+})
 
-function getDataIndex(table: DataGridInstance, data: readonly RowData[], rowId: string) {
+const getDataIndex: {
+  (data: readonly RowData[], rowId: string): (table: DataGridInstance) => number
+  (table: DataGridInstance, data: readonly RowData[], rowId: string): number
+} = dual(3, (table: DataGridInstance, data: readonly RowData[], rowId: string): number => {
   if (data === table.options.data) {
     return table.getCoreRowModel().rowsById[rowId]?.index ?? -1
   }
@@ -1053,22 +1096,40 @@ function getDataIndex(table: DataGridInstance, data: readonly RowData[], rowId: 
     rowIndexes.set(data, indexes)
   }
   return O.match(MutableHashMap.get(indexes, rowId), { onNone: () => -1, onSome: identity })
-}
+})
 
-function reportDataChange(
-  table: DataGridInstance,
-  store: CellUpdateStore,
-  nextData: RowData[],
-  details: Omit<DataChangeDetails<RowData>, "reason">
-) {
-  store.reported = { from: table.options.data, data: nextData }
-  table.options.onDataChange?.(nextData, {
-    reason: store.reason ?? "update-cells",
-    ...details
-  })
-}
+const reportDataChange: {
+  (
+    store: CellUpdateStore,
+    nextData: RowData[],
+    details: Omit<DataChangeDetails<RowData>, "reason">
+  ): (table: DataGridInstance) => void
+  (
+    table: DataGridInstance,
+    store: CellUpdateStore,
+    nextData: RowData[],
+    details: Omit<DataChangeDetails<RowData>, "reason">
+  ): void
+} = dual(
+  4,
+  (
+    table: DataGridInstance,
+    store: CellUpdateStore,
+    nextData: RowData[],
+    details: Omit<DataChangeDetails<RowData>, "reason">
+  ): void => {
+    store.reported = { from: table.options.data, data: nextData }
+    table.options.onDataChange?.(nextData, {
+      reason: store.reason ?? "update-cells",
+      ...details
+    })
+  }
+)
 
-function pushHistory(table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry) {
+const pushHistory: {
+  (store: CellUpdateStore, entry: HistoryEntry): (table: DataGridInstance) => void
+  (table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry): void
+} = dual(3, (table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry): void => {
   if (!getIsUndoRedoEnabled(table)) return
   const last = store.undoStack.at(-1)
   const byKey = MutableHashMap.empty<string, CellChange>()
@@ -1110,9 +1171,12 @@ function pushHistory(table: DataGridInstance, store: CellUpdateStore, entry: His
   store.isHistorySealed = false
   store.redoStack = []
   setUndoRedoState(table, store)
-}
+})
 
-function getEditingCellKey(table: DataGridInstance, changes: CellChange[]) {
+const getEditingCellKey: {
+  (changes: CellChange[]): (table: DataGridInstance) => string | undefined
+  (table: DataGridInstance, changes: CellChange[]): string | undefined
+} = dual(2, (table: DataGridInstance, changes: CellChange[]): string | undefined => {
   const editingCell = table.atoms.editingCell.get()
   const [change] = changes
   if (
@@ -1124,7 +1188,7 @@ function getEditingCellKey(table: DataGridInstance, changes: CellChange[]) {
     return undefined
   }
   return getCellKey(change.rowId, change.columnId)
-}
+})
 
 function sealHistory(table: DataGridInstance) {
   getCellUpdateStore(table).isHistorySealed = true
@@ -1139,118 +1203,156 @@ function getIsCellsOnly(step: HistoryEntry) {
   return A.isReadonlyArrayEmpty(step.addedRows) && A.isReadonlyArrayEmpty(step.removedRows)
 }
 
-function setUndoRedoState(table: DataGridInstance, store: CellUpdateStore) {
+const setUndoRedoState: {
+  (store: CellUpdateStore): (table: DataGridInstance) => void
+  (table: DataGridInstance, store: CellUpdateStore): void
+} = dual(2, (table: DataGridInstance, store: CellUpdateStore): void => {
   const canUndo = A.isReadonlyArrayNonEmpty(store.undoStack)
   const canRedo = A.isReadonlyArrayNonEmpty(store.redoStack)
   const current = table.atoms.undoRedo?.get()
   if (current?.canUndo === canUndo && current.canRedo === canRedo) return
   setStateSlice(table, "undoRedo", { canUndo, canRedo })
-}
+})
 
-function getCanEditCell(table: DataGridInstance, columnId: string) {
+const getCanEditCell: {
+  (columnId: string): (table: DataGridInstance) => boolean
+  (table: DataGridInstance, columnId: string): boolean
+} = dual(2, (table: DataGridInstance, columnId: string): boolean => {
   const column = table.getAllFlatColumnsById()[columnId]
   return column ? column.getCanEdit() : !table.options.readOnly && table.options.enableCellEditing !== false
-}
+})
 
-function getEmptyValueForColumn(table: DataGridInstance, columnId: string) {
+const getEmptyValueForColumn: {
+  (columnId: string): (table: DataGridInstance) => unknown
+  (table: DataGridInstance, columnId: string): unknown
+} = dual(2, (table: DataGridInstance, columnId: string): unknown => {
   const column = table.getAllFlatColumnsById()[columnId]
   return getEmptyCellValue(column?.columnDef.meta?.variant)
-}
+})
 
-function addRows(table: DataGridInstance, rows: readonly RowData[], { afterRowId, beforeRowId }: AddRowsOptions = {}) {
-  const store = getCellUpdateStore(table)
-  const data = getCurrentData(table, store)
+const addRows: {
+  (rows: readonly RowData[], options: AddRowsOptions): (table: DataGridInstance) => string[]
+  (table: DataGridInstance, rows: readonly RowData[], options: AddRowsOptions): string[]
+} = dual(
+  3,
+  (table: DataGridInstance, rows: readonly RowData[], { afterRowId, beforeRowId }: AddRowsOptions): string[] => {
+    const store = getCellUpdateStore(table)
+    const data = getCurrentData(table, store)
 
-  let index = data.length
-  const anchorRowId = afterRowId ?? beforeRowId
-  if (anchorRowId !== undefined) {
-    const anchorIndex = getDataIndex(table, data, anchorRowId)
-    if (anchorIndex !== -1) {
-      index = afterRowId === undefined ? anchorIndex : anchorIndex + 1
+    let index = data.length
+    const anchorRowId = afterRowId ?? beforeRowId
+    if (anchorRowId !== undefined) {
+      const anchorIndex = getDataIndex(table, data, anchorRowId)
+      if (anchorIndex !== -1) {
+        index = afterRowId === undefined ? anchorIndex : anchorIndex + 1
+      }
     }
+
+    return applyRowChanges(
+      table,
+      store,
+      rows.map((row, offset) => ({ row, index: index + offset })),
+      [],
+      {}
+    ).map(({ row, index: rowIndex }) => table.getRowId(row, rowIndex))
   }
+)
 
-  return applyRowChanges(
-    table,
-    store,
-    rows.map((row, offset) => ({ row, index: index + offset })),
-    []
-  ).map(({ row, index: rowIndex }) => table.getRowId(row, rowIndex))
-}
+type ApplyRowChangesOptions = { readonly history?: boolean | undefined }
 
-function applyRowChanges(
-  table: DataGridInstance,
-  store: CellUpdateStore,
-  inserts: readonly RowInsert[],
-  removedRowIds: readonly string[],
-  history = true
-) {
-  commitCellUpdates(table, store)
-  const data = getCurrentData(table, store)
+const applyRowChanges: {
+  (
+    store: CellUpdateStore,
+    inserts: readonly RowInsert[],
+    removedRowIds: readonly string[],
+    options: ApplyRowChangesOptions
+  ): (table: DataGridInstance) => IndexedRow[]
+  (
+    table: DataGridInstance,
+    store: CellUpdateStore,
+    inserts: readonly RowInsert[],
+    removedRowIds: readonly string[],
+    options: ApplyRowChangesOptions
+  ): IndexedRow[]
+} = dual(
+  5,
+  (
+    table: DataGridInstance,
+    store: CellUpdateStore,
+    inserts: readonly RowInsert[],
+    removedRowIds: readonly string[],
+    { history = true }: ApplyRowChangesOptions
+  ): IndexedRow[] => {
+    commitCellUpdates(table, store)
+    const data = getCurrentData(table, store)
 
-  const removedRows: IndexedRow[] = []
-  for (const rowId of removedRowIds) {
-    const index = getDataIndex(table, data, rowId)
-    const row = data[index]
-    if (index !== -1 && row !== undefined) removedRows.push({ row, index })
-  }
-  removedRows.sort((a, b) => a.index - b.index)
+    const removedRows: IndexedRow[] = []
+    for (const rowId of removedRowIds) {
+      const index = getDataIndex(table, data, rowId)
+      const row = data[index]
+      if (index !== -1 && row !== undefined) removedRows.push({ row, index })
+    }
+    removedRows.sort((a, b) => a.index - b.index)
 
-  let remaining: RowData[] = [...data]
-  if (A.isReadonlyArrayNonEmpty(removedRows)) {
-    const removedIndexes = MutableHashSet.fromIterable(removedRows.map(({ index }) => index))
-    remaining = data.filter((_, index) => !MutableHashSet.has(removedIndexes, index))
-  }
+    let remaining: RowData[] = [...data]
+    if (A.isReadonlyArrayNonEmpty(removedRows)) {
+      const removedIndexes = MutableHashSet.fromIterable(removedRows.map(({ index }) => index))
+      remaining = data.filter((_, index) => !MutableHashSet.has(removedIndexes, index))
+    }
 
-  const addedRows: IndexedRow[] = inserts
-    .map(({ row, index }) => ({
-      row,
-      index: Math.max(0, index ?? Number.POSITIVE_INFINITY)
-    }))
-    .sort((a, b) => a.index - b.index)
-  const nextData: RowData[] = []
-  let insertAt = 0
-  for (let index = 0; index <= remaining.length; index++) {
-    while (insertAt < addedRows.length) {
+    const addedRows: IndexedRow[] = inserts
+      .map(({ row, index }) => ({
+        row,
+        index: Math.max(0, index ?? Number.POSITIVE_INFINITY)
+      }))
+      .sort((a, b) => a.index - b.index)
+    const nextData: RowData[] = []
+    let insertAt = 0
+    for (let index = 0; index <= remaining.length; index++) {
+      while (insertAt < addedRows.length) {
+        const insert = addedRows[insertAt]
+        if (!insert || insert.index > nextData.length) break
+        insert.index = nextData.length
+        nextData.push(insert.row)
+        insertAt++
+      }
+      if (index < remaining.length) nextData.push(remaining[index] as RowData)
+    }
+    for (; insertAt < addedRows.length; insertAt++) {
       const insert = addedRows[insertAt]
-      if (!insert || insert.index > nextData.length) break
+      if (!insert) continue
       insert.index = nextData.length
       nextData.push(insert.row)
-      insertAt++
     }
-    if (index < remaining.length) nextData.push(remaining[index] as RowData)
-  }
-  for (; insertAt < addedRows.length; insertAt++) {
-    const insert = addedRows[insertAt]
-    if (!insert) continue
-    insert.index = nextData.length
-    nextData.push(insert.row)
-  }
 
-  if (A.isReadonlyArrayEmpty(addedRows) && A.isReadonlyArrayEmpty(removedRows)) return addedRows
-  rowChangeHints.set(nextData, {
-    from: data,
-    removedIndexes: removedRows.map(({ index }) => index),
-    insertedIndexes: addedRows.map(({ index }) => index)
-  })
-  reportDataChange(table, store, nextData, {
-    changes: [],
-    addedRows: addedRows.map(({ row }) => row),
-    removedRows: removedRows.map(({ row }) => row)
-  })
-  if (history) {
-    pushHistory(table, store, {
-      changes: [],
-      addedRows,
-      removedRows,
-      timestamp: Date.now()
+    if (A.isReadonlyArrayEmpty(addedRows) && A.isReadonlyArrayEmpty(removedRows)) return addedRows
+    rowChangeHints.set(nextData, {
+      from: data,
+      removedIndexes: removedRows.map(({ index }) => index),
+      insertedIndexes: addedRows.map(({ index }) => index)
     })
-    store.isHistorySealed = true
+    reportDataChange(table, store, nextData, {
+      changes: [],
+      addedRows: addedRows.map(({ row }) => row),
+      removedRows: removedRows.map(({ row }) => row)
+    })
+    if (history) {
+      pushHistory(table, store, {
+        changes: [],
+        addedRows,
+        removedRows,
+        timestamp: Date.now()
+      })
+      store.isHistorySealed = true
+    }
+    return addedRows
   }
-  return addedRows
-}
+)
 
-function deleteRows(table: DataGridInstance, rowIds: string[]) {
+const deleteRows: {
+  (rowIds: string[]): (table: DataGridInstance) => void
+  (table: DataGridInstance, rowIds: string[]): void
+} = dual(2, (table: DataGridInstance, rowIds: string[]): void => {
   if (A.isReadonlyArrayEmpty(rowIds)) return
 
   const rowIdSet = MutableHashSet.fromIterable(rowIds)
@@ -1283,7 +1385,8 @@ function deleteRows(table: DataGridInstance, rowIds: string[]) {
     table,
     getCellUpdateStore(table),
     [],
-    deletedRows.map((row) => row.id)
+    deletedRows.map((row) => row.id),
+    {}
   )
 
   table.resetEditingCell(true)
@@ -1297,7 +1400,7 @@ function deleteRows(table: DataGridInstance, rowIds: string[]) {
   } else {
     table.resetCellSelection(true)
   }
-}
+})
 
 function undo(table: DataGridInstance) {
   const store = getCellUpdateStore(table)
@@ -1314,9 +1417,12 @@ function undo(table: DataGridInstance) {
   return count
 }
 
-function getIsHistoryStale(table: DataGridInstance, store: CellUpdateStore) {
+const getIsHistoryStale: {
+  (store: CellUpdateStore): (table: DataGridInstance) => boolean
+  (table: DataGridInstance, store: CellUpdateStore): boolean
+} = dual(2, (table: DataGridInstance, store: CellUpdateStore): boolean => {
   return !table.options.getRowId && store.reported !== null && getCurrentData(table, store) !== store.reported.data
-}
+})
 
 function clearHistory(table: DataGridInstance) {
   const store = getCellUpdateStore(table)
@@ -1325,7 +1431,10 @@ function clearHistory(table: DataGridInstance) {
   setUndoRedoState(table, store)
 }
 
-function applyHistoryEntry(table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry, isUndo: boolean) {
+const applyHistoryEntry: {
+  (store: CellUpdateStore, entry: HistoryEntry, isUndo: boolean): (table: DataGridInstance) => number
+  (table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry, isUndo: boolean): number
+} = dual(4, (table: DataGridInstance, store: CellUpdateStore, entry: HistoryEntry, isUndo: boolean): number => {
   const applyCells = () =>
     updateCells(
       table,
@@ -1344,8 +1453,8 @@ function applyHistoryEntry(table: DataGridInstance, store: CellUpdateStore, entr
   }
   const applyRows = () =>
     isUndo
-      ? applyRowChanges(table, store, getMissingRows(entry.removedRows), getRowIds(entry.addedRows), false)
-      : applyRowChanges(table, store, getMissingRows(entry.addedRows), getRowIds(entry.removedRows), false)
+      ? applyRowChanges(table, store, getMissingRows(entry.removedRows), getRowIds(entry.addedRows), { history: false })
+      : applyRowChanges(table, store, getMissingRows(entry.addedRows), getRowIds(entry.removedRows), { history: false })
 
   if (isUndo) {
     applyCells()
@@ -1355,61 +1464,85 @@ function applyHistoryEntry(table: DataGridInstance, store: CellUpdateStore, entr
     applyCells()
   }
   return entry.changes.length + entry.addedRows.length + entry.removedRows.length
-}
+})
 
-function updateCells(
-  table: DataGridInstance,
-  updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[],
-  options?: UpdateCellsOptions
-) {
-  const updateArray = Array.isArray(updates) ? updates : [updates]
-  if (A.isReadonlyArrayEmpty(updateArray)) return
-  const store = getCellUpdateStore(table)
+const updateCells: {
+  (
+    updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[],
+    options: UpdateCellsOptions
+  ): (table: DataGridInstance) => void
+  (
+    table: DataGridInstance,
+    updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[],
+    options: UpdateCellsOptions
+  ): void
+} = dual(
+  3,
+  (
+    table: DataGridInstance,
+    updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[],
+    options: UpdateCellsOptions
+  ): void => {
+    const updateArray = Array.isArray(updates) ? updates : [updates]
+    if (A.isReadonlyArrayEmpty(updateArray)) return
+    const store = getCellUpdateStore(table)
 
-  if (options?.history ?? !options?.batch) {
-    for (const update of updateArray) {
-      const columnIds = entryOf(store.recordedCells, update.rowId, () => MutableHashSet.empty<string>())
-      if ("values" in update) {
-        for (const columnId in update.values) MutableHashSet.add(columnIds, columnId)
-      } else {
-        MutableHashSet.add(columnIds, update.columnId)
+    if (options?.history ?? !options?.batch) {
+      for (const update of updateArray) {
+        const columnIds = entryOf(store.recordedCells, update.rowId, () => MutableHashSet.empty<string>())
+        if ("values" in update) {
+          for (const columnId in update.values) MutableHashSet.add(columnIds, columnId)
+        } else {
+          MutableHashSet.add(columnIds, update.columnId)
+        }
       }
     }
-  }
 
-  if (options?.batch) {
-    mergeUpdates(updateArray, (rowId) => (MutableHashMap.has(store.listeners, rowId) ? store.queued : store.deferred))
-    if (MutableHashMap.size(store.queued) > 0 && !store.isFrameScheduled) {
-      store.isFrameScheduled = true
-      store.frameHandle = requestFrame(() => {
-        store.isFrameScheduled = false
-        flushCellUpdates(table, store)
-      })
+    if (options?.batch) {
+      mergeUpdates(updateArray, (rowId) => (MutableHashMap.has(store.listeners, rowId) ? store.queued : store.deferred))
+      if (MutableHashMap.size(store.queued) > 0 && !store.isFrameScheduled) {
+        store.isFrameScheduled = true
+        store.frameHandle = requestFrame(() => {
+          store.isFrameScheduled = false
+          flushCellUpdates(table, store, {})
+        })
+      }
+      store.commitTimer ??= setTimeout(
+        () => commitCellUpdates(table, store),
+        table.options.batchUpdateDelay ?? DEFAULT_BATCH_UPDATE_DELAY
+      )
+      return
     }
-    store.commitTimer ??= setTimeout(
-      () => commitCellUpdates(table, store),
-      table.options.batchUpdateDelay ?? DEFAULT_BATCH_UPDATE_DELAY
-    )
-    return
-  }
 
-  flushCellUpdates(table, store, true)
-  const rows = MutableHashMap.empty<string, RowValues>()
-  mergeUpdates(updateArray, () => rows)
-  applyRowValues(table, store, rows)
-  commitCellUpdates(table, store)
-}
-
-function mergeUpdates(
-  updates: (CellUpdate | RowUpdate)[],
-  getTarget: (rowId: string) => MutableHashMap.MutableHashMap<string, RowValues>
-) {
-  for (const update of updates) {
-    const values = entryOf(getTarget(update.rowId), update.rowId, (): RowValues => ({}))
-    if ("values" in update) Object.assign(values, update.values)
-    else values[update.columnId] = update.value
+    flushCellUpdates(table, store, { isComplete: true })
+    const rows = MutableHashMap.empty<string, RowValues>()
+    mergeUpdates(updateArray, () => rows)
+    applyRowValues(table, store, rows)
+    commitCellUpdates(table, store)
   }
-}
+)
+
+const mergeUpdates: {
+  (
+    getTarget: (rowId: string) => MutableHashMap.MutableHashMap<string, RowValues>
+  ): (updates: (CellUpdate | RowUpdate)[]) => void
+  (
+    updates: (CellUpdate | RowUpdate)[],
+    getTarget: (rowId: string) => MutableHashMap.MutableHashMap<string, RowValues>
+  ): void
+} = dual(
+  2,
+  (
+    updates: (CellUpdate | RowUpdate)[],
+    getTarget: (rowId: string) => MutableHashMap.MutableHashMap<string, RowValues>
+  ): void => {
+    for (const update of updates) {
+      const values = entryOf(getTarget(update.rowId), update.rowId, (): RowValues => ({}))
+      if ("values" in update) Object.assign(values, update.values)
+      else values[update.columnId] = update.value
+    }
+  }
+)
 
 function requestFrame(callback: () => void) {
   return typeof requestAnimationFrame === "function" ? requestAnimationFrame(callback) : setTimeout(callback, 16)
@@ -1454,10 +1587,10 @@ const dataGridNavigationFeature: TableFeature = {
     assignTableAPIs("dataGridNavigationFeature", table, {
       table_getNavigationTarget: {
         fn: (from: CellPosition, direction: NavigationDirection, options?: NavigateOptions) =>
-          getNavigationTarget(instance, from, direction, options)
+          getNavigationTarget(instance, from, direction, options ?? {})
       },
       table_navigate: {
-        fn: (direction: NavigationDirection, options?: NavigateOptions) => navigate(instance, direction, options)
+        fn: (direction: NavigationDirection, options?: NavigateOptions) => navigate(instance, direction, options ?? {})
       },
       table_scrollToCell: {
         fn: (rowId: string, columnId: string) => instance.options.onCellScroll?.({ rowId, columnId })
@@ -1472,126 +1605,147 @@ const dataGridNavigationFeature: TableFeature = {
   }
 }
 
-function navigate(table: DataGridInstance, direction: NavigationDirection, options: NavigateOptions = {}) {
-  const ranges = table.atoms.cellSelection.get()
-  const activeRange = ranges[ranges.length - 1]
-  if (!activeRange) return null
+const navigate: {
+  (direction: NavigationDirection, options: NavigateOptions): (table: DataGridInstance) => CellPosition | null
+  (table: DataGridInstance, direction: NavigationDirection, options: NavigateOptions): CellPosition | null
+} = dual(
+  3,
+  (table: DataGridInstance, direction: NavigationDirection, options: NavigateOptions): CellPosition | null => {
+    const ranges = table.atoms.cellSelection.get()
+    const activeRange = ranges[ranges.length - 1]
+    if (!activeRange) return null
 
-  if (!options.extend) {
+    if (!options.extend) {
+      const target = getNavigationTarget(
+        table,
+        { rowId: activeRange.anchorRowId, columnId: activeRange.anchorColumnId },
+        direction,
+        options
+      )
+      if (!target) return null
+      table.setFocusedCell(target.rowId, target.columnId)
+      table.setEditingCell(null)
+      return target
+    }
+
     const target = getNavigationTarget(
       table,
-      { rowId: activeRange.anchorRowId, columnId: activeRange.anchorColumnId },
+      { rowId: activeRange.focusRowId, columnId: activeRange.focusColumnId },
       direction,
       options
     )
     if (!target) return null
-    table.setFocusedCell(target.rowId, target.columnId)
-    table.setEditingCell(null)
+    table.setCellSelection([
+      ...ranges.slice(0, -1),
+      {
+        ...activeRange,
+        focusRowId: target.rowId,
+        focusColumnId: target.columnId
+      }
+    ])
     return target
   }
+)
 
-  const target = getNavigationTarget(
-    table,
-    { rowId: activeRange.focusRowId, columnId: activeRange.focusColumnId },
-    direction,
-    options
-  )
-  if (!target) return null
-  table.setCellSelection([
-    ...ranges.slice(0, -1),
-    {
-      ...activeRange,
-      focusRowId: target.rowId,
-      focusColumnId: target.columnId
-    }
-  ])
-  return target
-}
+const getNavigationTarget: {
+  (
+    from: CellPosition,
+    direction: NavigationDirection,
+    options: NavigateOptions
+  ): (table: DataGridInstance) => CellPosition | null
+  (
+    table: DataGridInstance,
+    from: CellPosition,
+    direction: NavigationDirection,
+    options: NavigateOptions
+  ): CellPosition | null
+} = dual(
+  4,
+  (
+    table: DataGridInstance,
+    from: CellPosition,
+    direction: NavigationDirection,
+    options: NavigateOptions
+  ): CellPosition | null => {
+    const rows = table.getRowModel().rows
+    const rowIndex = getRowDisplayIndex(table, from.rowId)
+    if (rowIndex === -1) return null
 
-function getNavigationTarget(
-  table: DataGridInstance,
-  from: CellPosition,
-  direction: NavigationDirection,
-  options: NavigateOptions = {}
-): CellPosition | null {
-  const rows = table.getRowModel().rows
-  const rowIndex = getRowDisplayIndex(table, from.rowId)
-  if (rowIndex === -1) return null
+    const columnIds = table.getVisibleLeafColumns().map((column) => column.id)
+    const dataColumnIds = table
+      .getVisibleLeafColumns()
+      .filter(getIsDataColumn)
+      .map((column) => column.id)
+    const firstDataColumnId = dataColumnIds[0]
+    const lastDataColumnId = dataColumnIds[dataColumnIds.length - 1]
+    const lastRowIndex = rows.length - 1
+    const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE
 
-  const columnIds = table.getVisibleLeafColumns().map((column) => column.id)
-  const dataColumnIds = table
-    .getVisibleLeafColumns()
-    .filter(getIsDataColumn)
-    .map((column) => column.id)
-  const firstDataColumnId = dataColumnIds[0]
-  const lastDataColumnId = dataColumnIds[dataColumnIds.length - 1]
-  const lastRowIndex = rows.length - 1
-  const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE
-
-  // Local change: each direction answers the cell it lands on (null when Tab has nowhere to go), read with the
-  // directions' LiteralKit instead of a `switch` that wrote to two variables.
-  type Landing = { rowIndex: number; columnId: string } | null
-  const at = (nextRow: number, nextColumn: string = from.columnId): Landing => ({
-    rowIndex: nextRow,
-    columnId: nextColumn
-  })
-  const sideways = (toward: "left" | "right"): Landing => {
-    const horizontalIds = options.extend ? dataColumnIds : columnIds
-    const columnIndex = horizontalIds.indexOf(from.columnId)
-    const step = (toward === "right") !== (table.options.dir === "rtl") ? 1 : -1
-    const adjacentColumnId = horizontalIds[columnIndex + step]
-    return at(rowIndex, columnIndex !== -1 && adjacentColumnId ? adjacentColumnId : from.columnId)
-  }
-  const pageSideways = (toward: "pageleft" | "pageright"): Landing => {
-    const columnIndex = dataColumnIds.indexOf(from.columnId)
-    if (columnIndex === -1) return at(rowIndex)
-    const step = toward === "pageright" ? HORIZONTAL_PAGE_SIZE : -HORIZONTAL_PAGE_SIZE
-    return at(
-      rowIndex,
-      dataColumnIds[Math.min(dataColumnIds.length - 1, Math.max(0, columnIndex + step))] ?? from.columnId
-    )
-  }
-  const tabbed = (toward: "tab" | "shift+tab"): Landing => {
-    const dataColumnIdSet = MutableHashSet.fromIterable(dataColumnIds)
-    const target = getTabTargetCell({
-      rowIndex,
-      columnId: from.columnId,
-      columnIds,
-      rowCount: rows.length,
-      isBackward: toward === "shift+tab",
-      getIsColumnTabbable: (columnId) => MutableHashSet.has(dataColumnIdSet, columnId)
+    // Local change: each direction answers the cell it lands on (null when Tab has nowhere to go), read with the
+    // directions' LiteralKit instead of a `switch` that wrote to two variables.
+    type Landing = { rowIndex: number; columnId: string } | null
+    const at = (nextRow: number, nextColumn: string = from.columnId): Landing => ({
+      rowIndex: nextRow,
+      columnId: nextColumn
     })
-    return target ? at(target.rowIndex, target.columnId) : null
+    const sideways = (toward: "left" | "right"): Landing => {
+      const horizontalIds = options.extend ? dataColumnIds : columnIds
+      const columnIndex = horizontalIds.indexOf(from.columnId)
+      const step = (toward === "right") !== (table.options.dir === "rtl") ? 1 : -1
+      const adjacentColumnId = horizontalIds[columnIndex + step]
+      return at(rowIndex, columnIndex !== -1 && adjacentColumnId ? adjacentColumnId : from.columnId)
+    }
+    const pageSideways = (toward: "pageleft" | "pageright"): Landing => {
+      const columnIndex = dataColumnIds.indexOf(from.columnId)
+      if (columnIndex === -1) return at(rowIndex)
+      const step = toward === "pageright" ? HORIZONTAL_PAGE_SIZE : -HORIZONTAL_PAGE_SIZE
+      return at(
+        rowIndex,
+        dataColumnIds[Math.min(dataColumnIds.length - 1, Math.max(0, columnIndex + step))] ?? from.columnId
+      )
+    }
+    const tabbed = (toward: "tab" | "shift+tab"): Landing => {
+      const dataColumnIdSet = MutableHashSet.fromIterable(dataColumnIds)
+      const target = getTabTargetCell({
+        rowIndex,
+        columnId: from.columnId,
+        columnIds,
+        rowCount: rows.length,
+        isBackward: toward === "shift+tab",
+        getIsColumnTabbable: (columnId) => MutableHashSet.has(dataColumnIdSet, columnId)
+      })
+      return target ? at(target.rowIndex, target.columnId) : null
+    }
+
+    const landing = NavigationDirections.match(direction, {
+      up: () => at(Math.max(0, rowIndex - 1)),
+      down: () => at(Math.min(lastRowIndex, rowIndex + 1)),
+      left: sideways,
+      right: sideways,
+      home: () => at(rowIndex, firstDataColumnId ?? from.columnId),
+      end: () => at(rowIndex, lastDataColumnId ?? from.columnId),
+      "ctrl+home": () => at(0, firstDataColumnId ?? from.columnId),
+      "ctrl+end": () => at(lastRowIndex, lastDataColumnId ?? from.columnId),
+      "ctrl+up": () => at(0),
+      "ctrl+down": () => at(lastRowIndex),
+      pageup: () => at(Math.max(0, rowIndex - pageSize)),
+      pagedown: () => at(Math.min(lastRowIndex, rowIndex + pageSize)),
+      pageleft: pageSideways,
+      pageright: pageSideways,
+      tab: tabbed,
+      "shift+tab": tabbed
+    })
+    if (!landing) return null
+    const nextRowIndex = landing.rowIndex
+    const nextColumnId = landing.columnId
+
+    const nextRow = rows[nextRowIndex]
+    if (!nextRow) return null
+    if (nextRow.id === from.rowId && nextColumnId === from.columnId) return null
+
+    return { rowId: nextRow.id, columnId: nextColumnId }
   }
-
-  const landing = NavigationDirections.match(direction, {
-    up: () => at(Math.max(0, rowIndex - 1)),
-    down: () => at(Math.min(lastRowIndex, rowIndex + 1)),
-    left: sideways,
-    right: sideways,
-    home: () => at(rowIndex, firstDataColumnId ?? from.columnId),
-    end: () => at(rowIndex, lastDataColumnId ?? from.columnId),
-    "ctrl+home": () => at(0, firstDataColumnId ?? from.columnId),
-    "ctrl+end": () => at(lastRowIndex, lastDataColumnId ?? from.columnId),
-    "ctrl+up": () => at(0),
-    "ctrl+down": () => at(lastRowIndex),
-    pageup: () => at(Math.max(0, rowIndex - pageSize)),
-    pagedown: () => at(Math.min(lastRowIndex, rowIndex + pageSize)),
-    pageleft: pageSideways,
-    pageright: pageSideways,
-    tab: tabbed,
-    "shift+tab": tabbed
-  })
-  if (!landing) return null
-  const nextRowIndex = landing.rowIndex
-  const nextColumnId = landing.columnId
-
-  const nextRow = rows[nextRowIndex]
-  if (!nextRow) return null
-  if (nextRow.id === from.rowId && nextColumnId === from.columnId) return null
-
-  return { rowId: nextRow.id, columnId: nextColumnId }
-}
+)
 
 const DEFAULT_PASTE_DIALOG: PasteDialogState = {
   open: false,
@@ -1649,13 +1803,16 @@ const dataGridClipboardFeature: TableFeature = {
         fn: () => writeSelectedCells(instance, true)
       },
       table_pasteCells: {
-        fn: (options?: PasteCellsOptions) => pasteCells(instance, options)
+        fn: (options?: PasteCellsOptions) => pasteCells(instance, options ?? {})
       }
     })
   }
 }
 
-async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
+const writeSelectedCells: {
+  (isCut: boolean): (table: DataGridInstance) => GridActionResult
+  (table: DataGridInstance, isCut: boolean): GridActionResult
+} = dual(2, async (table: DataGridInstance, isCut: boolean): GridActionResult => {
   const notify = table.options.onClipboardNotice
   if (isCut && table.options.readOnly) return
 
@@ -1676,9 +1833,18 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
     (error) => (error instanceof Error ? error.message : `Failed to ${isCut ? "cut" : "copy"} to clipboard`)
   )
   if (Result.isFailure(outcome)) notify?.({ variant: "error", message: outcome.failure })
+})
+
+type SelectedCellsPayload<CellGrid = ReturnType<DataGridInstance["getCutCellGrid"]>> = {
+  readonly text: string
+  readonly cellGrid: CellGrid
+  readonly cellCount: number
 }
 
-function serializeSelectedCells(table: DataGridInstance, includeCellGrid: boolean) {
+const serializeSelectedCells: {
+  (includeCellGrid: boolean): (table: DataGridInstance) => SelectedCellsPayload | null
+  (table: DataGridInstance, includeCellGrid: boolean): SelectedCellsPayload | null
+} = dual(2, (table: DataGridInstance, includeCellGrid: boolean): SelectedCellsPayload | null => {
   const bounds = table.getCellSelectionBounds()
   const [bound] = bounds
   if (bounds.length === 1 && bound) {
@@ -1714,46 +1880,59 @@ function serializeSelectedCells(table: DataGridInstance, includeCellGrid: boolea
     .join("\n")
 
   return { text, cellGrid, cellCount: cells.length }
-}
+})
 
-function serializeCellRange(
-  table: DataGridInstance,
-  bound: ReturnType<DataGridInstance["getCellSelectionBounds"]>[number],
-  includeCellGrid: boolean
-) {
-  const columnIndexes = table.getCellSelectionColumnIndexes()
-  const columns = table.getVisibleLeafColumns().filter((column) => {
-    const columnIndex = columnIndexes[column.id]
-    return (
-      getIsDataColumn(column) &&
-      columnIndex !== undefined &&
-      columnIndex >= bound.minColumnIndex &&
-      columnIndex <= bound.maxColumnIndex
-    )
-  })
-  const rows = table.getRowModel().rows.slice(bound.minRowIndex, bound.maxRowIndex + 1)
-  if (A.isReadonlyArrayEmpty(columns) || A.isReadonlyArrayEmpty(rows)) return null
+const serializeCellRange: {
+  (
+    bound: ReturnType<DataGridInstance["getCellSelectionBounds"]>[number],
+    includeCellGrid: boolean
+  ): (table: DataGridInstance) => SelectedCellsPayload<CellPosition[][]> | null
+  (
+    table: DataGridInstance,
+    bound: ReturnType<DataGridInstance["getCellSelectionBounds"]>[number],
+    includeCellGrid: boolean
+  ): SelectedCellsPayload<CellPosition[][]> | null
+} = dual(
+  3,
+  (
+    table: DataGridInstance,
+    bound: ReturnType<DataGridInstance["getCellSelectionBounds"]>[number],
+    includeCellGrid: boolean
+  ): SelectedCellsPayload<CellPosition[][]> | null => {
+    const columnIndexes = table.getCellSelectionColumnIndexes()
+    const columns = table.getVisibleLeafColumns().filter((column) => {
+      const columnIndex = columnIndexes[column.id]
+      return (
+        getIsDataColumn(column) &&
+        columnIndex !== undefined &&
+        columnIndex >= bound.minColumnIndex &&
+        columnIndex <= bound.maxColumnIndex
+      )
+    })
+    const rows = table.getRowModel().rows.slice(bound.minRowIndex, bound.maxRowIndex + 1)
+    if (A.isReadonlyArrayEmpty(columns) || A.isReadonlyArrayEmpty(rows)) return null
 
-  const readValues = columns.map(getColumnValueReader)
-  const variants = columns.map((column) => column.columnDef.meta?.variant)
-  const lines: string[] = []
-  for (const row of rows) {
-    let line = ""
-    for (let index = 0; index < columns.length; index++) {
-      if (index > 0) line += "\t"
-      line += quoteTsvField(serializeCellValue(readValues[index]?.(row), variants[index]))
+    const readValues = columns.map(getColumnValueReader)
+    const variants = columns.map((column) => column.columnDef.meta?.variant)
+    const lines: string[] = []
+    for (const row of rows) {
+      let line = ""
+      for (let index = 0; index < columns.length; index++) {
+        if (index > 0) line += "\t"
+        line += quoteTsvField(serializeCellValue(readValues[index]?.(row), variants[index]))
+      }
+      lines.push(line)
     }
-    lines.push(line)
-  }
 
-  return {
-    text: lines.join("\n"),
-    cellGrid: includeCellGrid
-      ? rows.map((row) => columns.map((column) => ({ rowId: row.id, columnId: column.id })))
-      : [],
-    cellCount: rows.length * columns.length
+    return {
+      text: lines.join("\n"),
+      cellGrid: includeCellGrid
+        ? rows.map((row) => columns.map((column) => ({ rowId: row.id, columnId: column.id })))
+        : [],
+      cellCount: rows.length * columns.length
+    }
   }
-}
+)
 
 function quoteTsvField(field: string) {
   return /[\t\n\r]/.test(field) || field.startsWith('"') ? `"${field.replaceAll('"', '""')}"` : field
@@ -1798,7 +1977,10 @@ function pluralizeCells(count: number) {
   return `${count} cell${count !== 1 ? "s" : ""}`
 }
 
-async function pasteCells(table: DataGridInstance, { expandRows = false }: PasteCellsOptions = {}) {
+const pasteCells: {
+  (options: PasteCellsOptions): (table: DataGridInstance) => GridActionResult
+  (table: DataGridInstance, options: PasteCellsOptions): GridActionResult
+} = dual(2, async (table: DataGridInstance, { expandRows = false }: PasteCellsOptions): GridActionResult => {
   const { readOnly, createRow } = table.options
   const notify = table.options.onClipboardNotice
   if (readOnly) return
@@ -1922,60 +2104,80 @@ async function pasteCells(table: DataGridInstance, { expandRows = false }: Paste
     (error) => (error instanceof Error ? error.message : "Failed to paste. Please try again.")
   )
   if (Result.isFailure(outcome)) notify?.({ variant: "error", message: outcome.failure })
+})
+
+type PasteTarget = {
+  readonly rowIndex: number
+  readonly columnIndex: number
+  readonly values: ReadonlyArray<ReadonlyArray<string>>
+  readonly isFill: boolean
 }
 
-function getPasteTarget(
-  table: DataGridInstance,
-  focusedCell: CellPosition,
-  clipboardRows: string[][],
-  dataColumnIds: string[]
-) {
-  const rows = table.getRowModel().rows
-  const target = {
-    rowIndex: getRowDisplayIndex(table, focusedCell.rowId),
-    columnIndex: dataColumnIds.indexOf(focusedCell.columnId),
-    values: clipboardRows,
-    isFill: false
-  }
+const getPasteTarget: {
+  (
+    focusedCell: CellPosition,
+    clipboardRows: string[][],
+    dataColumnIds: string[]
+  ): (table: DataGridInstance) => PasteTarget
+  (table: DataGridInstance, focusedCell: CellPosition, clipboardRows: string[][], dataColumnIds: string[]): PasteTarget
+} = dual(
+  4,
+  (
+    table: DataGridInstance,
+    focusedCell: CellPosition,
+    clipboardRows: string[][],
+    dataColumnIds: string[]
+  ): PasteTarget => {
+    const rows = table.getRowModel().rows
+    const target = {
+      rowIndex: getRowDisplayIndex(table, focusedCell.rowId),
+      columnIndex: dataColumnIds.indexOf(focusedCell.columnId),
+      values: clipboardRows,
+      isFill: false
+    }
 
-  const singleValue = clipboardRows[0]?.[0]
-  const isSingleValue = clipboardRows.length === 1 && clipboardRows[0]?.length === 1
-  const selectedCells = getSelectedCells(table)
-  if (!isSingleValue || singleValue === undefined || selectedCells.length < 2) {
-    return target
-  }
+    const singleValue = clipboardRows[0]?.[0]
+    const isSingleValue = clipboardRows.length === 1 && clipboardRows[0]?.length === 1
+    const selectedCells = getSelectedCells(table)
+    if (!isSingleValue || singleValue === undefined || selectedCells.length < 2) {
+      return target
+    }
 
-  const rowIndexById = MutableHashMap.fromIterable(rows.map((row, index) => [row.id, index] as const))
-  let minRow = Infinity
-  let maxRow = -Infinity
-  let minColumn = Infinity
-  let maxColumn = -Infinity
-  for (const { rowId, columnId } of selectedCells) {
-    const rowIndex = O.match(MutableHashMap.get(rowIndexById, rowId), { onNone: () => -1, onSome: identity })
-    const columnIndex = dataColumnIds.indexOf(columnId)
-    if (rowIndex === -1 || columnIndex === -1) continue
-    minRow = Math.min(minRow, rowIndex)
-    maxRow = Math.max(maxRow, rowIndex)
-    minColumn = Math.min(minColumn, columnIndex)
-    maxColumn = Math.max(maxColumn, columnIndex)
-  }
-  if (minRow === Infinity) return target
+    const rowIndexById = MutableHashMap.fromIterable(rows.map((row, index) => [row.id, index] as const))
+    let minRow = Infinity
+    let maxRow = -Infinity
+    let minColumn = Infinity
+    let maxColumn = -Infinity
+    for (const { rowId, columnId } of selectedCells) {
+      const rowIndex = O.match(MutableHashMap.get(rowIndexById, rowId), { onNone: () => -1, onSome: identity })
+      const columnIndex = dataColumnIds.indexOf(columnId)
+      if (rowIndex === -1 || columnIndex === -1) continue
+      minRow = Math.min(minRow, rowIndex)
+      maxRow = Math.max(maxRow, rowIndex)
+      minColumn = Math.min(minColumn, columnIndex)
+      maxColumn = Math.max(maxColumn, columnIndex)
+    }
+    if (minRow === Infinity) return target
 
-  return {
-    rowIndex: minRow,
-    columnIndex: minColumn,
-    values: Array.from({ length: maxRow - minRow + 1 }, () =>
-      Array.from({ length: maxColumn - minColumn + 1 }, () => singleValue)
-    ),
-    isFill: true
+    return {
+      rowIndex: minRow,
+      columnIndex: minColumn,
+      values: Array.from({ length: maxRow - minRow + 1 }, () =>
+        Array.from({ length: maxColumn - minColumn + 1 }, () => singleValue)
+      ),
+      isFill: true
+    }
   }
-}
+)
 
-async function waitForRowCount(table: DataGridInstance, rowCount: number) {
+const waitForRowCount: {
+  (rowCount: number): (table: DataGridInstance) => GridActionResult
+  (table: DataGridInstance, rowCount: number): GridActionResult
+} = dual(2, async (table: DataGridInstance, rowCount: number): GridActionResult => {
   for (let attempt = 0; attempt < ROWS_ADD_POLL_ATTEMPTS && table.getRowModel().rows.length < rowCount; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, ROWS_ADD_POLL_INTERVAL_MS))
   }
-}
+})
 
 type SearchRow = ReturnType<DataGridInstance["getRowModel"]>["rows"][number]
 
@@ -2079,7 +2281,7 @@ const dataGridSearchFeature: TableFeature = {
       },
       table_getSearchMatches: {
         fn: (query: string, rows: SearchRow[], columns: SearchColumns) =>
-          getSearchMatches(query, rows, columns, searchTextCache),
+          getSearchMatches(rows, query, columns, searchTextCache),
         memoDeps: () => [
           instance.atoms.searchQuery.get(),
           instance.getRowModel().rows,
@@ -2136,7 +2338,10 @@ const dataGridSearchFeature: TableFeature = {
   }
 }
 
-function warmSearchTextCache(table: DataGridInstance, cache: SearchTextCache) {
+const warmSearchTextCache: {
+  (cache: SearchTextCache): (table: DataGridInstance) => void
+  (table: DataGridInstance, cache: SearchTextCache): void
+} = dual(2, (table: DataGridInstance, cache: SearchTextCache): void => {
   if (typeof requestIdleCallback === "undefined") return
 
   const rows = table.getRowModel().rows
@@ -2159,9 +2364,12 @@ function warmSearchTextCache(table: DataGridInstance, cache: SearchTextCache) {
   }
 
   requestIdleCallback(onIdle)
-}
+})
 
-function getSearchMatches(query: string, rows: SearchRow[], columns: SearchColumns, cache: SearchTextCache) {
+const getSearchMatches: {
+  (query: string, columns: SearchColumns, cache: SearchTextCache): (rows: SearchRow[]) => CellPosition[]
+  (rows: SearchRow[], query: string, columns: SearchColumns, cache: SearchTextCache): CellPosition[]
+} = dual(4, (rows: SearchRow[], query: string, columns: SearchColumns, cache: SearchTextCache): CellPosition[] => {
   const lowerQuery = query.trim().toLowerCase()
   if (!lowerQuery) return []
 
@@ -2259,9 +2467,12 @@ function getSearchMatches(query: string, rows: SearchRow[], columns: SearchColum
     matchesByRowId
   }
   return matches
-}
+})
 
-function getSearchColumnIds(columns: SearchColumns, cache: SearchTextCache) {
+const getSearchColumnIds: {
+  (cache: SearchTextCache): (columns: SearchColumns) => string[]
+  (columns: SearchColumns, cache: SearchTextCache): string[]
+} = dual(2, (columns: SearchColumns, cache: SearchTextCache): string[] => {
   const dataColumnIds = columns.filter(getIsDataColumn).map((column) => column.id)
 
   const columnsKey = dataColumnIds.join("\u0000")
@@ -2272,35 +2483,39 @@ function getSearchColumnIds(columns: SearchColumns, cache: SearchTextCache) {
     cache.result = null
   }
   return dataColumnIds
-}
+})
 
-function getRowSearchTexts(
-  row: SearchRow,
-  readValues: ColumnValueReader[],
-  cache: SearchTextCache,
-  lowerByValue: LowerTexts
-) {
-  const original = row.original
-  const isCacheable = typeof original === "object" && original !== null
-  let texts = isCacheable ? cache.textsByRow.get(original) : undefined
-  if (texts) return texts
+const getRowSearchTexts: {
+  (readValues: ColumnValueReader[], cache: SearchTextCache, lowerByValue: LowerTexts): (row: SearchRow) => string[]
+  (row: SearchRow, readValues: ColumnValueReader[], cache: SearchTextCache, lowerByValue: LowerTexts): string[]
+} = dual(
+  4,
+  (row: SearchRow, readValues: ColumnValueReader[], cache: SearchTextCache, lowerByValue: LowerTexts): string[] => {
+    const original = row.original
+    const isCacheable = typeof original === "object" && original !== null
+    let texts = isCacheable ? cache.textsByRow.get(original) : undefined
+    if (texts) return texts
 
-  texts = readValues.map((readValue) => {
-    const value = readValue(row)
-    if (P.isObjectOrArray(value)) {
-      const known = lowerByValue.objects.get(value)
-      if (known !== undefined) return known
-      const text = stringifyUnknown(value).toLowerCase()
-      lowerByValue.objects.set(value, text)
-      return text
-    }
-    return entryOf(lowerByValue.primitives, value, () => stringifyUnknown(value).toLowerCase())
-  })
-  if (isCacheable) cache.textsByRow.set(original, texts)
-  return texts
-}
+    texts = readValues.map((readValue) => {
+      const value = readValue(row)
+      if (P.isObjectOrArray(value)) {
+        const known = lowerByValue.objects.get(value)
+        if (known !== undefined) return known
+        const text = stringifyUnknown(value).toLowerCase()
+        lowerByValue.objects.set(value, text)
+        return text
+      }
+      return entryOf(lowerByValue.primitives, value, () => stringifyUnknown(value).toLowerCase())
+    })
+    if (isCacheable) cache.textsByRow.set(original, texts)
+    return texts
+  }
+)
 
-function goToSearchMatch(table: DataGridInstance, step: 1 | -1) {
+const goToSearchMatch: {
+  (step: 1 | -1): (table: DataGridInstance) => void
+  (table: DataGridInstance, step: 1 | -1): void
+} = dual(2, (table: DataGridInstance, step: 1 | -1): void => {
   const matches = table.getSearchMatches()
   if (A.isReadonlyArrayEmpty(matches)) return
 
@@ -2310,7 +2525,7 @@ function goToSearchMatch(table: DataGridInstance, step: 1 | -1) {
 
   setStateSlice(table, "searchMatchIndex", index)
   table.setFocusedCell(match.rowId, match.columnId)
-}
+})
 
 const EMPTY_CELL_PRESENCE: CellPresence[] = []
 
