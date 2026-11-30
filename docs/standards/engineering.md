@@ -105,17 +105,20 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **A pull request runs what its change can fail** (`goals/change-classification`). Each job asks
   `bun run beep check profile <job>` and skips its work, green, when the change is documents only or reaches nothing
   the job runs: Markdown under `docs/`, `goals/`, `explorations/` or at the root is a document, unless a package's
-  task names it as an input; any file the command does not know is code. On documents only, `rest` runs the root
-  laws and no package task, and no preview is deployed. A change to the install, a workflow or the rules themselves
+  task names it as an input; any file the command does not know is code. On documents only no package task runs
+  and no preview is deployed; the root laws run on every change, in the `laws` job, which asks no profile. A change to the install, a workflow or the rules themselves
   runs everything, and so does every push to main. A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
   (`bun run beep check replay`).
 - **The check on CI runs two tasks at a time, with one test worker each** (`--concurrency=2`,
   `VITEST_MAX_WORKERS=1` in `.github/workflows/ci.yml`), and `--continue`, so a red run lists everything that is
-  wrong. It is three jobs that start at once, each on a runner of its own under that same rule: the catalog's
-  screens (`web`), the slow tests with the live one and the data grid (`slow`) and everything else (`rest`); the job the rule on
-  main requires waits for the three, and each job keeps turbo's own time for every task with the run
-  (`goals/ci-speed`). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
+  wrong. It is jobs that start at once, each on a runner of its own under that same rule: the catalog's
+  screens (`web`), the slow tests with the live one and the data grid (`slow`), every other package task (`rest`,
+  `bun run beep check packages`) and the root laws (`laws`, `bun run beep check laws`, on every change, documents
+  included); the job the rule on main requires waits for them, and each job keeps turbo's own time for every task
+  with the run (`goals/ci-speed`). The laws are the one exception to two at a time: no law starts a test worker,
+  most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
+  all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a push to main and the nightly leave it unset and run today's
   counts. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's
   stack has written its settings (`packages/infra/src/TurboCache.rules.ts`): a pull request only reads; a push to

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import { syncSentence } from "../src/Sync.schema.ts"
@@ -8,10 +9,19 @@ import { asWritten, named, versionSync } from "../src/commands/VersionSync/Versi
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
 
-const run = (tree: Record<string, string>, files: ReadonlyArray<string> = []) =>
-  cycle({ tree, command: versionSync, sentence: syncSentence, files })
+type RunOptions = { readonly files?: ReadonlyArray<string> }
 
-const workflow = (node: string, checkout: string, bun: ReadonlyArray<string>) =>
+const run: {
+  (options: RunOptions): (tree: Record<string, string>) => ReturnType<typeof cycle>
+  (tree: Record<string, string>, options: RunOptions): ReturnType<typeof cycle>
+} = dual(2, (tree: Record<string, string>, { files = [] }: RunOptions): ReturnType<typeof cycle> =>
+  cycle({ tree, command: versionSync, sentence: syncSentence, files })
+)
+
+const workflow: {
+  (checkout: string, bun: ReadonlyArray<string>): (node: string) => string
+  (node: string, checkout: string, bun: ReadonlyArray<string>): string
+} = dual(3, (node: string, checkout: string, bun: ReadonlyArray<string>): string =>
   lines([
     "jobs:",
     "  check:",
@@ -24,6 +34,7 @@ const workflow = (node: string, checkout: string, bun: ReadonlyArray<string>) =>
     "        with:",
     ...bun
   ])
+)
 
 describe("version-sync", () => {
   it.effect("bun, Node and an action's version follow their one source, in files and in sentences", () =>
@@ -46,7 +57,9 @@ describe("version-sync", () => {
           "goals/setup/PLAN.md": "Measured on Bun 1.4.0 and Node 18 or newer.\n",
           "docs/qa/run.md": "Bun 1.3.9\n"
         },
-        ["package.json", ".github/workflows/deploy.yml", "README.md", "goals/setup/PLAN.md", "docs/qa/run.md"]
+        {
+          files: ["package.json", ".github/workflows/deploy.yml", "README.md", "goals/setup/PLAN.md", "docs/qa/run.md"]
+        }
       )
       expect(result.failed).toBe(true)
       expect(result.before).toEqual([
@@ -123,14 +136,16 @@ describe("version-sync", () => {
             "docs/standards/schema.md":
               "No such schema in 4.1.4; side-effect 4.1.4 and @effect/vitest 4.1.4 are not Effect's, and no effect 1.5 s later.\n"
           },
-          [
-            "packages/kernel/package.json",
-            "packages/cli/src/bin.main.ts",
-            "packages/cli/src/commands/Vendor/VendorSync.task.ts",
-            "CLAUDE.md",
-            "docs/auth.md",
-            "docs/standards/schema.md"
-          ]
+          {
+            files: [
+              "packages/kernel/package.json",
+              "packages/cli/src/bin.main.ts",
+              "packages/cli/src/commands/Vendor/VendorSync.task.ts",
+              "CLAUDE.md",
+              "docs/auth.md",
+              "docs/standards/schema.md"
+            ]
+          }
         )
         expect(result.before).toEqual([
           "err: version-sync FAIL  10 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
@@ -184,7 +199,7 @@ describe("version-sync", () => {
             "packages/b/package.json": json({ name: "@x/b", dependencies: { effect: "4.1.5" } }),
             "README.md": "Effect 4.1.3\n"
           },
-          ["README.md"]
+          { files: ["README.md"] }
         )
         const problem = [
           "err: version-sync FAIL  1 problem needs a person, and no command repairs it",
@@ -218,7 +233,7 @@ describe("version-sync", () => {
               "}"
             ])
           },
-          ["packages/a/package.json"]
+          { files: ["packages/a/package.json"] }
         )
         const problem =
           "err:   packages/a/package.json: line 4: @types/node ^24.19.2 is not for Node 22, which `engines.node` and the workflows name: write the newest 22.x (`bun info @types/node@22 version`), then `bun install`"
@@ -242,9 +257,9 @@ describe("version-sync", () => {
         "package.json": json({ name: "root", workspaces: ["packages/*"], engines: { node: ">=22" } }),
         ".tool-versions": lines([`node ${pin}`])
       })
-      const right = yield* run(tree("22.23.4"), [".tool-versions"])
+      const right = yield* run(tree("22.23.4"), { files: [".tool-versions"] })
       expect(right.before).toEqual(["out: version-sync OK  1 place agrees with what it is derived from"])
-      const wrong = yield* run(tree("24.19.0"), [".tool-versions"])
+      const wrong = yield* run(tree("24.19.0"), { files: [".tool-versions"] })
       const problem =
         "err:   .tool-versions: line 1: Node 24.19.0 is pinned, and `engines.node` names Node 22: pin an exact 22.x.y, or change `engines.node` with it"
       expect(wrong.before).toEqual([
@@ -274,7 +289,7 @@ describe("version-sync", () => {
               'const versionOf = (name: string) => (name === "type-fest" ? "^6.0.1" : "workspace:*")'
             ])
           },
-          ["packages/cli/src/commands/Vendor/VendorSync.task.ts"]
+          { files: ["packages/cli/src/commands/Vendor/VendorSync.task.ts"] }
         )
         expect(result.files).toEqual({
           "packages/cli/src/commands/Vendor/VendorSync.task.ts": lines([
@@ -321,7 +336,7 @@ describe("version-sync", () => {
           "packages/d1/package.json": json({ name: "@x/d1" }),
           "packages/d1/wrangler.test.jsonc": wrangler
         },
-        [".github/workflows/deploy.yml", "packages/d1/wrangler.test.jsonc", "package.json"]
+        { files: [".github/workflows/deploy.yml", "packages/d1/wrangler.test.jsonc", "package.json"] }
       )
       expect(result.before[0]).toMatch(/^out: version-sync OK /)
       expect(result.files[".github/workflows/deploy.yml"]).toBe(workflow)
@@ -338,7 +353,7 @@ describe("version-sync", () => {
           "packages/a/package.json": json({ name: "@x/a", dependencies: { effect: "catalog:" } }),
           "README.md": "Effect 4.1.4\n"
         },
-        ["README.md"]
+        { files: ["README.md"] }
       )
       expect(result.before[1]).toBe(
         "err:   README.md:1  Effect's version, from the `effect` the package.json files state: found 4.1.4, expected 4.3.0"
@@ -365,7 +380,7 @@ describe("version-sync", () => {
               devDependencies: { "@effect/vitest": "4.1.4" }
             })
           },
-          ["package.json", "packages/a/package.json"]
+          { files: ["package.json", "packages/a/package.json"] }
         )
         expect(result.before).toEqual([
           "err: version-sync FAIL  1 place differs from what it is derived from (`bun run version-sync -- --write` writes it)",
@@ -400,7 +415,7 @@ describe("version-sync", () => {
               peerDependencies: { react: "^19.0.0" }
             })
           },
-          ["packages/a/package.json", "packages/b/package.json"]
+          { files: ["packages/a/package.json", "packages/b/package.json"] }
         )
         expect(result.before).toEqual([
           "err: version-sync FAIL  2 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
@@ -446,12 +461,14 @@ describe("version-sync", () => {
           "packages/infra/src/Shop.stack.ts": stack("2026-09-15"),
           "docs/infra.md": "Deployed with Alchemy 2.0.0-beta.80.\n"
         },
-        [
-          "packages/d1/wrangler.d1-test.jsonc",
-          "packages/infra/package.json",
-          "packages/infra/src/Shop.stack.ts",
-          "docs/infra.md"
-        ]
+        {
+          files: [
+            "packages/d1/wrangler.d1-test.jsonc",
+            "packages/infra/package.json",
+            "packages/infra/src/Shop.stack.ts",
+            "docs/infra.md"
+          ]
+        }
       )
       expect(result.before).toEqual([
         "err: version-sync FAIL  4 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
@@ -514,7 +531,7 @@ describe("version-sync", () => {
             "}"
           ])
         },
-        ["package.json", "packages/infra/package.json"]
+        { files: ["package.json", "packages/infra/package.json"] }
       )
       expect(result.before).toEqual([
         "err: version-sync FAIL  2 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
@@ -548,7 +565,7 @@ describe("version-sync", () => {
             "}"
           ])
         },
-        ["tsconfig.base.json", "packages/a/tsconfig.json"]
+        { files: ["tsconfig.base.json", "packages/a/tsconfig.json"] }
       )
       expect(result.files).toEqual({
         "tsconfig.base.json": lines(["{", '  "$schema": "./node_modules/@effect/tsgo/schema.json"', "}"]),
@@ -567,7 +584,7 @@ describe("version-sync", () => {
           "packages/kernel/package.json": json({ name: "@x/kernel", dependencies: { effect: "4.1.5" } }),
           "scratchpad/package.json": scratch
         },
-        ["scratchpad/package.json"]
+        { files: ["scratchpad/package.json"] }
       )
       expect(result.before[0]).toMatch(/^out: version-sync OK /)
       expect(result.files).toEqual({ "scratchpad/package.json": scratch })

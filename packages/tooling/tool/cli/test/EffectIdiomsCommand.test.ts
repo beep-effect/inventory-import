@@ -16,13 +16,16 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { CheckFailed } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { effectIdiomsCommand } from "../src/commands/EffectIdioms/EffectIdioms.command.ts"
+import type { EffectIdiomsError } from "../src/commands/EffectIdioms/EffectIdioms.errors.ts"
 import { EffectNeed } from "../src/commands/EffectIdioms/EffectIdioms.schema.ts"
 import { EFFECT_MODULE_INDEX_DIRECTORY } from "../src/commands/EffectIdioms/EffectIdiomsRender.rules.ts"
 import { consoleMark, printedSince } from "./support/console.ts"
@@ -30,11 +33,15 @@ import { json } from "./support/tree.ts"
 const TestLayer = Layer.merge(TestConsole.layer, NodeServices.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto))
 const runEffectIdioms = Command.runWith(effectIdiomsCommand, { version: "0.0.0" })
 
-const runIn = (root: string, args: ReadonlyArray<string>) =>
+const runIn: {
+  (args: ReadonlyArray<string>): (root: string) => Effect.Effect<void, RunError, RunServices>
+  (root: string, args: ReadonlyArray<string>): Effect.Effect<void, RunError, RunServices>
+} = dual(2, (root: string, args: ReadonlyArray<string>): Effect.Effect<void, RunError, RunServices> =>
   Layer.build(Repo.layer({ cwd: root })).pipe(
     Effect.flatMap((context) => Effect.provideContext(runEffectIdioms(args), context)),
     Effect.scoped
   )
+)
 
 const capture: {
   (reportFailure: boolean): (self: ReturnType<typeof runIn>) => Effect.Effect<string, RunError, RunServices>
@@ -56,10 +63,20 @@ const capture: {
   })
 )
 
-type RunError = Effect.Error<ReturnType<typeof runIn>>
-type RunServices = Effect.Services<ReturnType<typeof runIn>>
-const run = (root: string, args: ReadonlyArray<string>) => capture(runIn(root, args), false)
-const runFailing = (root: string, args: ReadonlyArray<string>) => capture(runIn(root, args), true)
+type RunError = CliError.CliError | RepoError | CheckFailed | EffectIdiomsError
+type RunServices = Command.Environment | Digest.Digest
+const run: {
+  (args: ReadonlyArray<string>): (root: string) => Effect.Effect<string, RunError, RunServices>
+  (root: string, args: ReadonlyArray<string>): Effect.Effect<string, RunError, RunServices>
+} = dual(2, (root: string, args: ReadonlyArray<string>): Effect.Effect<string, RunError, RunServices> =>
+  capture(runIn(root, args), false)
+)
+const runFailing: {
+  (args: ReadonlyArray<string>): (root: string) => Effect.Effect<string, RunError, RunServices>
+  (root: string, args: ReadonlyArray<string>): Effect.Effect<string, RunError, RunServices>
+} = dual(2, (root: string, args: ReadonlyArray<string>): Effect.Effect<string, RunError, RunServices> =>
+  capture(runIn(root, args), true)
+)
 
 const fixtureRepository = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem

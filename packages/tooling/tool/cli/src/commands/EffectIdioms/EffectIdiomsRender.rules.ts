@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import { flow } from "effect/Function"
+import { dual, flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
@@ -65,7 +65,10 @@ const sliceLines = (rows: ReadonlyArray<string>): ReadonlyArray<string> =>
     onNonEmpty: (nonEmpty) => ["| Module | Summary | Repo home |", "| --- | --- | --- |", ...nonEmpty]
   })
 
-const sliceFile = (index: EffectModuleIndex, need: EffectNeed): IdiomIndexFile => {
+const sliceFile: {
+  (need: EffectNeed): (index: EffectModuleIndex) => IdiomIndexFile
+  (index: EffectModuleIndex, need: EffectNeed): IdiomIndexFile
+} = dual(2, (index: EffectModuleIndex, need: EffectNeed): IdiomIndexFile => {
   const rows = A.map(
     A.filter(index.modules, (entry) => A.contains(entry.needs, need)),
     moduleRow
@@ -78,7 +81,7 @@ const sliceFile = (index: EffectModuleIndex, need: EffectNeed): IdiomIndexFile =
       "\n"
     )
   })
-}
+})
 
 const exclusionRow = (excluded: EffectModuleExclusion): string =>
   `| \`${excluded.specifier}\` | ${tableCell(excluded.reason)} |`
@@ -92,7 +95,10 @@ const exclusionLines = (index: EffectModuleIndex): ReadonlyArray<string> =>
 const sliceRow = ([need, file]: readonly [EffectNeed, IdiomIndexFile]): string =>
   `| ${tableCell(EFFECT_NEED_TITLES[need])} | [${file.file}](${file.file}) | ${file.entries} |`
 
-const readmeFile = (index: EffectModuleIndex, slices: ReadonlyArray<IdiomIndexFile>): IdiomIndexFile =>
+const readmeFile: {
+  (slices: ReadonlyArray<IdiomIndexFile>): (index: EffectModuleIndex) => IdiomIndexFile
+  (index: EffectModuleIndex, slices: ReadonlyArray<IdiomIndexFile>): IdiomIndexFile
+} = dual(2, (index: EffectModuleIndex, slices: ReadonlyArray<IdiomIndexFile>): IdiomIndexFile =>
   IdiomIndexFile.make({
     file: "README.md",
     entries: 0,
@@ -120,6 +126,7 @@ const readmeFile = (index: EffectModuleIndex, slices: ReadonlyArray<IdiomIndexFi
       "\n"
     )
   })
+)
 
 /**
  * Render the module index into one slice per need, in need order, then the

@@ -1,12 +1,26 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 
 import { render } from "../src/Report.schema.ts"
 import { screens, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
-const tree = (css: string, vite: string) => ({
+type ScreenTree = {
+  readonly "apps/inventory/package.json": string
+  readonly "apps/inventory/src/web/index.css": string
+  readonly "apps/inventory/vite.config.ts": string
+  readonly "packages/foundation/ui-system/ui/package.json": string
+  readonly "packages/foundation/ui-system/ui/src/Button.tsx": string
+  readonly "packages/kernel/package.json": string
+  readonly "packages/kernel/src/Ids.ts": string
+}
+
+const tree: {
+  (vite: string): (css: string) => ScreenTree
+  (css: string, vite: string): ScreenTree
+} = dual(2, (css: string, vite: string): ScreenTree => ({
   "apps/inventory/package.json": json({
     name: "@x/app",
     dependencies: { "@x/ui": "workspace:*", "@x/kernel": "workspace:*" }
@@ -17,7 +31,7 @@ const tree = (css: string, vite: string) => ({
   "packages/foundation/ui-system/ui/src/Button.tsx": "",
   "packages/kernel/package.json": json({ name: "@x/kernel" }),
   "packages/kernel/src/Ids.ts": ""
-})
+}))
 
 const css = '@source "./";\n@source "../../../../packages/foundation/ui-system/ui/src";\n'
 const vite =

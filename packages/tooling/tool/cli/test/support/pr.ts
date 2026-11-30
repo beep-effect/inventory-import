@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -25,12 +26,16 @@ import { LookupFailed, PullRequest, T3Thread } from "../../src/commands/Pr/Sourc
 /** How a stand-in source answers one lookup: with a value, a failure, or never. */
 export type Answer<A> = { readonly ok: A } | { readonly fails: string } | "hangs"
 
-const answered = <A>(lookup: string, answer: Answer<A>): Effect.Effect<A, LookupFailed> =>
+const answered: {
+  <A>(answer: Answer<A>): (lookup: string) => Effect.Effect<A, LookupFailed>
+  <A>(lookup: string, answer: Answer<A>): Effect.Effect<A, LookupFailed>
+} = dual(2, <A>(lookup: string, answer: Answer<A>): Effect.Effect<A, LookupFailed> =>
   answer === "hangs"
     ? Effect.never
     : "ok" in answer
       ? Effect.succeed(answer.ok)
       : Effect.fail(LookupFailed.make({ lookup, reason: answer.fails }))
+)
 
 /** What each stand-in source answers; a lookup the table does not name finds nothing. */
 export interface SourceTable {

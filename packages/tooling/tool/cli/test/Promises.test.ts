@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -25,7 +26,10 @@ import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** This repository's root, from this file's folder: its typed profile and what it has installed are the law's. */
-const real = (repo: Repo["Service"], path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
+const real: {
+  (path: string): (repo: Repo["Service"]) => string
+  (repo: Repo["Service"], path: string): string
+} = dual(2, (repo: Repo["Service"], path: string): string => repo.resolve(import.meta.dirname, "../../../../..", path))
 
 // A repository the typed half can read: the real profile, the installed tools, and one project over every file;
 // its main holds what `inTree` wrote (an empty ledger unless the tree has one), and `after` is the branch's change.
