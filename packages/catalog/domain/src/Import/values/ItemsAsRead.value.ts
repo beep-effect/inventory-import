@@ -5,7 +5,11 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
@@ -48,21 +52,22 @@ export declare namespace CreatedAsRead {
   }
 }
 
-/**
- * Everything a question to the file's review was answered from, beyond the draft itself (a match's, a save's or a
- * confirm's judgement of a Replace or Keep-stored across a re-match): every SKU key it looked up and the items it found
- * under them, each at its revision; the rows an earlier confirm of the import created; and the import's suggestions.
- * None of them moves the draft's revision (an item is edited on the Items page or stocked by another import, a
- * take-back marks created rows, a request for suggestions stores some), so both stores write the match, the save and
- * the confirm only while all of them are still exactly these: a change in between makes the judgement be worked out
- * again, never written with take-backs judged against something that is no longer there. Not `asked`: the review was
- * not asked, nothing was read, and nothing is checked.
- */
-export class ItemsAsRead extends S.Opaque<ItemsAsRead, { readonly brand: unique symbol }>()(
+class SkippedComparison extends S.Opaque<SkippedComparison, { readonly brand: unique symbol }>()(
   S.Struct({
-    asked: S.Boolean.annotateKey({
-      description: "Whether the file's review was asked; when not, nothing was read and the write checks nothing"
-    }),
+    asked: S.Literal(false),
+    keys: S.Tuple([]),
+    items: S.Tuple([]),
+    created: S.Tuple([]),
+    suggestions: S.Tuple([])
+  }).annotate({
+    identifier: "SkippedComparison",
+    description: "A judgement that read nothing, with empty lists for the store's write format"
+  })
+) {}
+
+class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand: unique symbol }>()(
+  S.Struct({
+    asked: S.Literal(true),
     keys: S.Array(S.String).annotateKey({ description: "Every SKU key the review looked up, as `skuKey` makes them" }),
     items: S.Array(ItemAsRead).annotateKey({
       description: "Every item the organization had under those keys when the review read them"
@@ -74,24 +79,63 @@ export class ItemsAsRead extends S.Opaque<ItemsAsRead, { readonly brand: unique 
       description: "Every suggestion stored for the import when the review read them"
     })
   }).annotate({
-    identifier: "ItemsAsRead",
-    description:
-      "The stored items, created rows and suggestions a judgement of the decisions across a re-match was worked out from"
+    identifier: "PerformedComparison",
+    description: "The read set a judgement used to compare against stored items"
   })
 ) {}
+
+type SkippedInput = Parameters<typeof SkippedComparison.make>[0]
+type PerformedInput = Parameters<typeof PerformedComparison.make>[0]
+
+// Keep the constructor's result in the case it was given, including when a host reuses a performed read.
+const makeComparison: {
+  (input: PerformedInput, options?: S.MakeOptions): PerformedComparison
+  (input: SkippedInput, options?: S.MakeOptions): SkippedComparison
+  (input: SkippedInput | PerformedInput, options?: S.MakeOptions): ItemsAsRead
+  (options: S.MakeOptions): (input: SkippedInput | PerformedInput) => ItemsAsRead
+} = dual(
+  (args) => P.hasProperty(args[0], "asked"),
+  (input: SkippedInput | PerformedInput, options?: S.MakeOptions): ItemsAsRead =>
+    input.asked ? PerformedComparison.make(input, options) : SkippedComparison.make(input, options)
+)
+
+/**
+ * What a judgement read from the file's review for a match, save or confirm. The store checks a performed
+ * comparison against current stock, earlier confirms and suggestions before writing the judgement.
+ */
+export const ItemsAsRead: { readonly make: typeof makeComparison } & S.Union<
+  readonly [typeof SkippedComparison, typeof PerformedComparison]
+> = S.Union([SkippedComparison, PerformedComparison])
+  .annotate({
+    identifier: "ItemsAsRead",
+    description: "Whether the review was asked, and the read set its judgement depends on"
+  })
+  .pipe(withStatics(() => ({ make: makeComparison })))
+/** A skipped or performed comparison. */
+export type ItemsAsRead = typeof ItemsAsRead.Type
 /** `ItemsAsRead` on the wire. */
 export declare namespace ItemsAsRead {
-  export interface Encoded {
-    readonly asked: boolean
+  interface Skipped {
+    readonly asked: false
+    readonly keys: readonly []
+    readonly items: readonly []
+    readonly created: readonly []
+    readonly suggestions: readonly []
+  }
+
+  interface Performed {
+    readonly asked: true
     readonly keys: ReadonlyArray<string>
     readonly items: ReadonlyArray<ItemAsRead.Encoded>
     readonly created: ReadonlyArray<CreatedAsRead.Encoded>
     readonly suggestions: ReadonlyArray<string>
   }
+
+  export type Encoded = Skipped | Performed
 }
 
 /** A judgement that did not ask the file's review: it read nothing, so nothing can overtake it. */
-export const noItemsRead: ItemsAsRead = ItemsAsRead.make({
+export const noItemsRead: ItemsAsRead = SkippedComparison.make({
   asked: false,
   keys: [],
   items: [],

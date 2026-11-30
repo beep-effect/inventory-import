@@ -6,6 +6,7 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -33,8 +34,9 @@ export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symb
     matching: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "The matching of the match that took it back" })
     ),
-    group: S.OptionFromNullOr(Change).pipe(
-      S.annotateKey({ description: "The act on a group whose part it was, by its change; null for the row's own" })
+    group: S.NullOr(Change).pipe(
+      S.annotateKey({ description: "The act on a group whose part it was, by its change; null for the row's own" }),
+      S.decodeTo(Change.pipe(S.toType, S.Option), SchemaTransformation.optionFromNullOr())
     )
   }).annotate({ description: "One part of a decision a match put out of force" })
 ) {}

@@ -37,6 +37,7 @@ import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
 import {
+  Compared,
   columnsAtOf,
   comparisonsChanged,
   outOfForce,
@@ -893,83 +894,98 @@ describe("what a match took back, read from the columns at each matching", () =>
         const { rows: _rows, ...fromTable } = reviewed
         const head = StagedHead.make(fromTable)
         const compare: CompareAtMatch = (asked) =>
-          Effect.succeed({
-            changed: comparisonsChanged({
-              table: reviewed,
-              ...asked,
-              storedItems,
-              createdIds: [],
-              suggestions: [],
-              itemsOf: itemsOfRow
-            }),
-            read: noItemsRead
-          })
+          Effect.succeed(
+            Compared.make({
+              changed: comparisonsChanged({
+                table: reviewed,
+                ...asked,
+                storedItems,
+                createdIds: [],
+                suggestions: [],
+                itemsOf: itemsOfRow
+              }),
+              read: noItemsRead
+            })
+          )
         const property = Effect.fn("property")(function* (steps: ReadonlyArray<Step>): Effect.fn.Return<boolean> {
           const startChoices: ReadonlyArray<MappingChoice> = []
           const startMoves: ReadonlyArray<ColumnMove> = []
           const startDecisions: SavedDecisions = {}
           const startTaken: ReadonlyArray<Taken> = []
           const startOwn: Readonly<Record<string, OwnMade>> = {}
-          let today = {
-            choices: startChoices,
-            moves: startMoves,
-            decisions: startDecisions,
-            revision: 0,
-            takenBack: startTaken
-          }
-          let model = {
-            change: 0,
-            matching: 0,
-            columns: columnsUnder(reviewed, []),
-            columnsAt: matchings(reviewed, []),
-            own: startOwn
-          }
-          for (const step of steps) {
-            if (step.match) {
-              const planned = yield* planMatch({
-                head,
-                choices: today.choices,
-                moves: today.moves,
-                decisions: today.decisions,
-                savedAt: {},
-                choice: { field: step.field, column: step.column < 0 ? O.none() : O.some(step.column) },
-                revision: today.revision,
-                compare
-              })
-              const columns = columnsUnder(reviewed, planned.choices)
-              // The same columns again are no match: the model records nothing.
-              if (!sameColumns(model.columns, columns)) {
-                const change = model.change + 1
-                const matching = model.matching + 1
-                model = {
-                  ...model,
-                  change,
-                  matching,
-                  columns,
-                  columnsAt: [...model.columnsAt, MatchingColumns.make({ matching, change, columns })]
-                }
-              }
-              const matching = model.matching
-              today = {
-                choices: planned.choices,
-                moves: planned.moves,
-                decisions: { ...today.decisions, ...planned.rewrites },
-                revision: planned.at,
-                takenBack: [...today.takenBack, ...A.map(planned.notApplied, (part) => ({ ...part, matching }))]
-              }
-            } else {
-              const rowId = `row-${step.row + 2}`
-              if (R.has(model.own, rowId)) continue
-              const decision = A.get(kinds, step.kind).pipe(O.getOrThrow, decisionFromFlags)
-              const change = model.change + 1
-              model = {
-                ...model,
-                change,
-                own: { ...model.own, [rowId]: { change, madeOn: model.matching, decision } }
-              }
-              today = { ...today, decisions: { ...today.decisions, [rowId]: decision }, revision: today.revision + 1 }
+          const initial = {
+            today: {
+              choices: startChoices,
+              moves: startMoves,
+              decisions: startDecisions,
+              revision: 0,
+              takenBack: startTaken
+            },
+            model: {
+              change: 0,
+              matching: 0,
+              columns: columnsUnder(reviewed, []),
+              columnsAt: matchings(reviewed, []),
+              own: startOwn
             }
           }
+          const { today, model } = yield* Effect.reduce(
+            steps,
+            () => initial,
+            Effect.fnUntraced(function* (state: typeof initial, step: Step): Effect.fn.Return<typeof initial> {
+              const { today, model } = state
+              if (step.match) {
+                const planned = yield* planMatch({
+                  head,
+                  choices: today.choices,
+                  moves: today.moves,
+                  decisions: today.decisions,
+                  savedAt: {},
+                  choice: { field: step.field, column: step.column < 0 ? O.none() : O.some(step.column) },
+                  revision: today.revision,
+                  compare
+                })
+                const columns = columnsUnder(reviewed, planned.choices)
+                const change = model.change + 1
+                const matching = model.matching + 1
+                // The same columns again are no match: the model records nothing.
+                const next = sameColumns(model.columns, columns)
+                  ? model
+                  : {
+                      ...model,
+                      change,
+                      matching,
+                      columns,
+                      columnsAt: [...model.columnsAt, MatchingColumns.make({ matching, change, columns })]
+                    }
+                return {
+                  model: next,
+                  today: {
+                    choices: planned.choices,
+                    moves: planned.moves,
+                    decisions: { ...today.decisions, ...planned.rewrites },
+                    revision: planned.at,
+                    takenBack: [
+                      ...today.takenBack,
+                      ...A.map(planned.notApplied, (part) => ({ ...part, matching: next.matching }))
+                    ]
+                  }
+                }
+              }
+              const rowId = `row-${step.row + 2}`
+              if (R.has(model.own, rowId)) return state
+              const decision = A.get(kinds, step.kind).pipe(O.getOrThrow, decisionFromFlags)
+              const change = model.change + 1
+              return {
+                model: {
+                  ...model,
+                  change,
+                  own: { ...model.own, [rowId]: { change, madeOn: model.matching, decision } }
+                },
+                today: { ...today, decisions: { ...today.decisions, [rowId]: decision }, revision: today.revision + 1 }
+              }
+            })
+          )
           const found = read({ storedItems, columnsAt: model.columnsAt, own: model.own })
           const sorted = (parts: ReadonlyArray<Taken>) => A.sort(A.map(parts, keyOf), Order.String)
           expect(sorted(found.takenBack)).toEqual(sorted(today.takenBack))

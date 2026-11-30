@@ -17,18 +17,22 @@ import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedD
  */
 export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand: unique symbol }>()(
   S.Struct({
-    decisions: SavedDecisions,
-    authors: S.Record(S.String, S.String),
-    deciders: S.Record(S.String, S.String),
-    savedAt: S.Record(S.String, S.Finite),
-    lastSavedBy: S.Record(S.String, S.String).annotateKey({
-      description:
-        "Who last saved each row (member id), even when that save changed nothing. A row stored before this was kept has no entry; never the sender by default."
-    }),
-    lastSavedOn: S.Record(S.String, S.Finite).annotateKey({
-      description:
-        "The draft revision each row's last save was made on, before that save moved it: a later screen is from after it."
-    }),
+    decisions: SavedDecisions.pipe(S.withConstructorDefault(Effect.succeed({}))),
+    authors: S.Record(S.String, S.String).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    deciders: S.Record(S.String, S.String).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    savedAt: S.Record(S.String, S.Finite).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    lastSavedBy: S.Record(S.String, S.String)
+      .annotateKey({
+        description:
+          "Who last saved each row (member id), even when that save changed nothing. A row stored before this was kept has no entry; never the sender by default."
+      })
+      .pipe(S.withConstructorDefault(Effect.succeed({}))),
+    lastSavedOn: S.Record(S.String, S.Finite)
+      .annotateKey({
+        description:
+          "The draft revision each row's last save was made on, before that save moved it: a later screen is from after it."
+      })
+      .pipe(S.withConstructorDefault(Effect.succeed({}))),
     saves: S.Int.pipe(
       S.annotateKey({ description: "How many saves have named a row; none for an import that is not stored." }),
       S.withDecodingDefaultKey(Effect.succeed(0)),
@@ -50,11 +54,4 @@ export declare namespace StoredDecisions {
 }
 
 /** Nothing stored: a draft with no decision, read by nobody. */
-export const noStoredDecisions: StoredDecisions = StoredDecisions.make({
-  decisions: {},
-  authors: {},
-  deciders: {},
-  savedAt: {},
-  lastSavedBy: {},
-  lastSavedOn: {}
-})
+export const noStoredDecisions: StoredDecisions = StoredDecisions.make({})

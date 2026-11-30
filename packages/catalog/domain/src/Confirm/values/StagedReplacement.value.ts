@@ -9,6 +9,7 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
@@ -28,15 +29,19 @@ import { ConfirmReplacement } from "./ConfirmReplacement.value.ts"
 export class StagedReplacement extends S.Opaque<StagedReplacement, { readonly brand: unique symbol }>()(
   S.Struct({
     ...ConfirmReplacement.fields,
-    version: S.OptionFromNullOr(Version).pipe(
-      S.annotateKey({ description: "The Item aggregate's version of the item when the plan was staged; none if none" }),
+    version: S.NullOr(Version).pipe(
+      S.annotateKey({
+        description:
+          "The Item aggregate's version when the plan was staged; null for an item held only by the legacy path"
+      }),
+      S.decodeTo(Version.pipe(S.toType, S.Option), SchemaTransformation.optionFromNullOr()),
       S.withDecodingDefaultTypeKey(Effect.succeedNone)
     )
   }).annotate({ description: "A replacement in the staged plan, with the item's version when it was staged" })
 ) {}
 
 /**
- * The encoded side of `StagedReplacement`: a missing version is `null`.
+ * The encoded side of `StagedReplacement`: an absent version can be omitted or `null`.
  *
  * @category models
  * @since 0.0.0

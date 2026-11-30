@@ -52,6 +52,8 @@ import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catal
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import {
+  ComparisonChanged,
+  ComparisonQuestion,
   columnAt,
   columnsOf,
   comparisonQuestions,
@@ -66,9 +68,12 @@ import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rule
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 
+import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { as, dana, marcus, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
+const WithDoubles = Layer.provideMerge(instrumentedImports, App)
+type InstrumentedNeeds = Effect.Services<typeof importsEndpoints> | InstrumentedImports
 
 const headings = [
   "sku",
@@ -277,13 +282,14 @@ const unitOfRow6 = (view: ImportView) => {
 
 describe("a request's earlier tries, held", () => {
   const replace = decisionFromFlags({ stored: "replace" })
-  const question = {
+  const question = ComparisonQuestion.make({
     rowId: "row-3",
     fields: [{ field: "unitCost" as const, made: 4 }],
     decided: 3,
     then: replace,
     now: replace
-  }
+  })
+
   const { rows: _rows, ...fromTable } = reviewed
   const head = StagedHead.make(fromTable)
   const net = column("Net cost")
@@ -323,13 +329,13 @@ describe("a request's earlier tries, held", () => {
       choices: asked.choices,
       moves: asked.moves,
       questions: [
-        {
+        ComparisonQuestion.make({
           ...question,
           fields: [{ field: "unitCost", made: asked.made }],
           decided: { decided: question.decided, ...asked }.decided
-        }
+        })
       ],
-      changed: [{ rowId: "row-3", field: "unitCost" }]
+      changed: [ComparisonChanged.make({ rowId: "row-3", field: "unitCost" })]
     }).changed
 
   it("hold down a take-back a later try finds while the columns are the same (an item changed in between)", () => {
@@ -571,7 +577,7 @@ describe("each kind of decision judged on its row's revision", () => {
       moves: moved,
       madeOn: { "row-2": 4, "row-3": 4 },
       set: both,
-      changed: [{ rowId: "row-3", field: "unitCost" }]
+      changed: [ComparisonChanged.make({ rowId: "row-3", field: "unitCost" })]
     })
     expect(made.notApplied).toEqual([{ rowId: "row-3", field: "unitCost", kind: "stored" }])
     expect(made.applied).toEqual({ "row-2": both["row-2"], "row-3": decisionFromFlags({}) })
@@ -1513,7 +1519,7 @@ describe("a match worked out again because something changed between two tries",
   ): Effect.fn.Return<
     { readonly imports: Effect.Success<typeof importsEndpoints>; readonly asked: MutableRef.MutableRef<number> },
     never,
-    Effect.Services<typeof importsEndpoints>
+    InstrumentedNeeds
   > {
     const inner = yield* SuggestionStore
     const asked = MutableRef.make(0)
@@ -1536,12 +1542,13 @@ describe("a match worked out again because something changed between two tries",
         }
       )
     })
-    const imports = yield* importsEndpoints.pipe(Effect.provideService(SuggestionStore, stepped))
+    const fixture = yield* InstrumentedImports
+    const imports = fixture.withSuggestionStore(stepped)
     return { imports, asked }
   })
   const replace = flags({ "row-2": { stored: "replace" } })
 
-  layer(App)("a save on another row and an item stocked", (it) => {
+  layer(WithDoubles, { buildPerTest: true })("a save on another row and an item stocked", (it) => {
     it.effect(
       "keep the first try's answer: the item stocked takes nothing back",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -1555,7 +1562,7 @@ describe("a match worked out again because something changed between two tries",
         | ImportNotFound
         | RevisionAhead
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const plain = yield* importsEndpoints
         const first = yield* stage(stocked).pipe(as(marcus))
@@ -1617,91 +1624,94 @@ describe("a match worked out again because something changed between two tries",
     )
   })
 
-  layer(App)("an item stocked, and the same Replace taken back and made again", (it) => {
-    it.effect(
-      "the Replace made again takes the second try's answer: made on the column before, it is taken back",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | AlreadyImported
-        | ColumnNotFound
-        | DraftBusy
-        | ImportNotFound
-        | RevisionAhead
-        | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
-      > {
-        const plain = yield* importsEndpoints
-        const first = yield* stage(stocked).pipe(as(marcus))
-        // Nothing is stocked yet under either row's SKU; stocked, "unit_cost" compares otherwise than "List cost".
-        const view = yield* stage(
-          tableOf(
-            [
-              { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "List cost": "3" },
-              { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "9.00", "List cost": "12.50" }
-            ],
-            "again.csv"
-          )
-        ).pipe(as(marcus))
-        const params = { id: view.id }
-        const both = flags({ "row-2": { stored: "replace" }, "row-3": { stored: "replace" } })
-        yield* plain
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              { over: {}, madeOn: R.map(both, () => view.revision), set: both, clear: [] },
-              { disableChecks: true }
+  layer(WithDoubles, { buildPerTest: true })(
+    "an item stocked, and the same Replace taken back and made again",
+    (it) => {
+      it.effect(
+        "the Replace made again takes the second try's answer: made on the column before, it is taken back",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          | FileProblem
+          | Forbidden
+          | UploadNotFound
+          | AlreadyImported
+          | ColumnNotFound
+          | DraftBusy
+          | ImportNotFound
+          | RevisionAhead
+          | Cause.NoSuchElementError,
+          SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
+        > {
+          const plain = yield* importsEndpoints
+          const first = yield* stage(stocked).pipe(as(marcus))
+          // Nothing is stocked yet under either row's SKU; stocked, "unit_cost" compares otherwise than "List cost".
+          const view = yield* stage(
+            tableOf(
+              [
+                { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "List cost": "3" },
+                { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "9.00", "List cost": "12.50" }
+              ],
+              "again.csv"
             )
-          })
-          .pipe(as(marcus))
-        // Marcus sees the stocked items and presses row 2's Replace again, by way of Keep: the same decision, made again.
-        const pressed = (stored: "keep" | "replace") =>
-          Effect.flatMap(plain.get({ params }).pipe(as(marcus)), (now) =>
-            plain
-              .decide({
-                params,
-                payload: SaveRequest.make(
-                  {
-                    over: {},
-                    madeOn: { "row-2": now.revision },
-                    set: flags({ "row-2": { stored } }),
-                    clear: []
-                  },
-                  { disableChecks: true }
-                )
-              })
-              .pipe(as(marcus))
-          )
-        const { imports, asked } = yield* interrupted(
-          plain
-            .commit({
-              params: { id: first.id },
-              payload: ConfirmRequest.make(
-                { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+          ).pipe(as(marcus))
+          const params = { id: view.id }
+          const both = flags({ "row-2": { stored: "replace" }, "row-3": { stored: "replace" } })
+          yield* plain
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                { over: {}, madeOn: R.map(both, () => view.revision), set: both, clear: [] },
                 { disableChecks: true }
               )
             })
-            .pipe(as(marcus), Effect.andThen(pressed("keep")), Effect.andThen(pressed("replace")), Effect.orDie)
-        )
-        const matched = yield* imports
-          .match({ params, payload: { field: "unitCost", column: O.some(column("List cost")) } })
-          .pipe(as(dana))
-        expect(MutableRef.get(asked)).toBe(3)
-        // Row 3's Replace is the one the first try found standing: the item stocked since takes nothing of it back.
-        expect(decided(matched.decisions, ["row-2", "row-3"])).toEqual([
-          O.some(decisionFromFlags({})),
-          O.some(decisionFromFlags({ stored: "replace" }))
-        ])
-        expect(A.map(matched.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
-          ["unitCost", "stored", ["row-2"]]
-        ])
-      })
-    )
-  })
+            .pipe(as(marcus))
+          // Marcus sees the stocked items and presses row 2's Replace again, by way of Keep: the same decision, made again.
+          const pressed = (stored: "keep" | "replace") =>
+            Effect.flatMap(plain.get({ params }).pipe(as(marcus)), (now) =>
+              plain
+                .decide({
+                  params,
+                  payload: SaveRequest.make(
+                    {
+                      over: {},
+                      madeOn: { "row-2": now.revision },
+                      set: flags({ "row-2": { stored } }),
+                      clear: []
+                    },
+                    { disableChecks: true }
+                  )
+                })
+                .pipe(as(marcus))
+            )
+          const { imports, asked } = yield* interrupted(
+            plain
+              .commit({
+                params: { id: first.id },
+                payload: ConfirmRequest.make(
+                  { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+                  { disableChecks: true }
+                )
+              })
+              .pipe(as(marcus), Effect.andThen(pressed("keep")), Effect.andThen(pressed("replace")), Effect.orDie)
+          )
+          const matched = yield* imports
+            .match({ params, payload: { field: "unitCost", column: O.some(column("List cost")) } })
+            .pipe(as(dana))
+          expect(MutableRef.get(asked)).toBe(3)
+          // Row 3's Replace is the one the first try found standing: the item stocked since takes nothing of it back.
+          expect(decided(matched.decisions, ["row-2", "row-3"])).toEqual([
+            O.some(decisionFromFlags({})),
+            O.some(decisionFromFlags({ stored: "replace" }))
+          ])
+          expect(A.map(matched.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
+            ["unitCost", "stored", ["row-2"]]
+          ])
+        })
+      )
+    }
+  )
 
-  layer(App)("another person's match", (it) => {
+  layer(WithDoubles, { buildPerTest: true })("another person's match", (it) => {
     it.effect(
       "starts the answers afresh: a take-back its column causes is not held down by the first try's",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -1717,7 +1727,7 @@ describe("a match worked out again because something changed between two tries",
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const plain = yield* importsEndpoints
         const first = yield* stage(stocked).pipe(as(marcus))
@@ -1772,7 +1782,7 @@ describe("a match worked out again because something changed between two tries",
 
 describe("a save worked out again because something it read changed, and a column matched before it is read again", () => {
   const replace = flags({ "row-2": { stored: "replace" } })
-  layer(App)("is judged afresh on the columns it then reads", (it) => {
+  layer(WithDoubles, { buildPerTest: true })("is judged afresh on the columns it then reads", (it) => {
     it.effect(
       "a take-back the match causes is not held down by what the first try found",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -1788,7 +1798,7 @@ describe("a save worked out again because something it read changed, and a colum
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const plain = yield* importsEndpoints
         const inner = yield* ImportStore
@@ -1837,7 +1847,8 @@ describe("a save worked out again because something it read changed, and a colum
             }
           )
         })
-        const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, stepped))
+        const fixture = yield* InstrumentedImports
+        const imports = fixture.withImportStore(stepped)
         const saved = yield* imports
           .decide({
             params,

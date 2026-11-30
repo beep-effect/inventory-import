@@ -5,129 +5,265 @@
  * @packageDocumentation
  */
 
-import * as DateTime from "effect/DateTime"
-import * as O from "effect/Option"
+import type * as DateTime from "effect/DateTime"
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
-import type { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
-import type { Draft } from "../Import/values/Draft.value.ts"
+import { Draft } from "../Import/values/Draft.value.ts"
 
-export type MemUpload = {
-  readonly organizationId: OrganizationId
-  readonly actorId: MemberId
-  readonly actorName: string
-  readonly key: string
-  readonly id: ImportId
-  readonly head: StagedHead
-  readonly headJson: string
-  readonly rowCount: number
-  readonly chunkCount: number
-  readonly createdAt: DateTime.Utc
-  readonly chunks: ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>
+export class MemUpload extends S.Opaque<MemUpload, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId,
+    actorId: MemberId,
+    actorName: S.String,
+    key: S.String,
+    id: ImportId,
+    head: StagedHead,
+    headJson: S.String,
+    rowCount: S.Finite,
+    chunkCount: S.Finite,
+    createdAt: S.DateTimeUtc,
+    chunks: S.Array(S.Struct({ seq: S.Finite, rows: S.Array(StagedRow) }))
+  }).annotate({ identifier: "MemUpload", description: "The in-memory upload record." })
+) {}
+/** The in-memory record on the wire. */
+export declare namespace MemUpload {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly actorId: string
+    readonly actorName: string
+    readonly key: string
+    readonly id: string
+    readonly head: StagedHead.Encoded
+    readonly headJson: string
+    readonly rowCount: number
+    readonly chunkCount: number
+    readonly createdAt: DateTime.Utc
+    readonly chunks: ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow.Encoded> }>
+  }
 }
 
-export type MemDecision = {
-  readonly rowId: string
-  readonly json: string
-  readonly decision: RowDecision
-  readonly author: string
-  /** The member who made it: who it is, where a name is not unique. */
-  readonly authorId: string
-  readonly savedAt: number
-  /** The member who last saved it, changed or not, and the draft's revision that save was made on. */
-  readonly lastSavedBy: string
-  readonly lastSavedOn: number
+export class MemDecision extends S.Opaque<MemDecision, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowId: S.String,
+    json: S.String,
+    decision: RowDecision,
+    author: S.String,
+    authorId: S.String,
+    savedAt: S.Finite,
+    lastSavedBy: S.String,
+    lastSavedOn: S.Finite
+  }).annotate({ identifier: "MemDecision", description: "The in-memory decision record." })
+) {}
+/** The in-memory record on the wire. */
+export declare namespace MemDecision {
+  export interface Encoded {
+    readonly rowId: string
+    readonly json: string
+    readonly decision: RowDecision.Encoded
+    readonly author: string
+    readonly authorId: string
+    readonly savedAt: number
+    readonly lastSavedBy: string
+    readonly lastSavedOn: number
+  }
 }
 
 /** What a save leaves for the store to fill in of each decision it names. */
-export type MemSet = Omit<MemDecision, "author" | "authorId" | "savedAt" | "lastSavedBy" | "lastSavedOn">
+export type MemSet = Pick<MemDecision, "rowId" | "json" | "decision">
 
-export type MemDraft = {
-  readonly organizationId: OrganizationId
-  readonly draft: Draft
-  readonly rows: ReadonlyArray<StagedRow>
-  readonly decisions: ReadonlyArray<MemDecision>
-  /** How many saves have named a row of it, changed or not. */
-  readonly saves: number
+export class MemDraft extends S.Opaque<MemDraft, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId,
+    draft: Draft,
+    rows: S.Array(StagedRow),
+    decisions: S.Array(MemDecision),
+    saves: S.Finite
+  }).annotate({ identifier: "MemDraft", description: "The in-memory draft record." })
+) {}
+/** The in-memory record on the wire. */
+export declare namespace MemDraft {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly draft: Draft.Encoded
+    readonly rows: ReadonlyArray<StagedRow.Encoded>
+    readonly decisions: ReadonlyArray<MemDecision.Encoded>
+    readonly saves: number
+  }
 }
 
-export type MemItem = {
-  readonly organizationId: OrganizationId
-  readonly item: StoredItem
-  readonly importId: ImportId
-  readonly confirm: ConfirmId
-  readonly rowNumber: number
-  readonly part: number
-  readonly updatedBy: O.Option<string>
-  readonly updatedAt: O.Option<DateTime.Utc>
+export class MemItem extends S.Opaque<MemItem, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId,
+    item: StoredItem,
+    importId: ImportId,
+    confirm: ConfirmId,
+    rowNumber: S.Finite,
+    part: S.Finite,
+    updatedBy: S.Option(S.String),
+    updatedAt: S.Option(S.DateTimeUtc)
+  }).annotate({ identifier: "MemItem", description: "The in-memory item record." })
+) {}
+/** The in-memory record on the wire. */
+export declare namespace MemItem {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly item: StoredItem.Encoded
+    readonly importId: string
+    readonly confirm: string
+    readonly rowNumber: number
+    readonly part: number
+    readonly updatedBy: O.Option<string>
+    readonly updatedAt: O.Option<DateTime.Utc>
+  }
 }
 
-export type MemConfirm = {
-  readonly organizationId: OrganizationId
-  readonly importId: ImportId
-  readonly id: ConfirmId
-  readonly byName: string
-  readonly at: DateTime.Utc
-  readonly created: number
-  readonly updated: number
-  readonly already: number
-  readonly notImported: number
-  readonly takeBack: O.Option<{ readonly id: string; readonly byName: string; readonly at: DateTime.Utc }>
-  readonly removed: number
-  readonly restored: number
-  readonly kept: number
+export class MemConfirm extends S.Opaque<MemConfirm, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId,
+    importId: ImportId,
+    id: ConfirmId,
+    byName: S.String,
+    at: S.DateTimeUtc,
+    created: S.Natural,
+    updated: S.Natural,
+    already: S.Natural,
+    notImported: S.Natural,
+    takeBack: S.Option(S.Struct({ id: S.String, byName: S.String, at: S.DateTimeUtc })),
+    removed: S.Natural,
+    restored: S.Natural,
+    kept: S.Natural
+  }).annotate({ identifier: "MemConfirm", description: "The in-memory confirm record." })
+) {}
+/** The in-memory record on the wire. */
+export declare namespace MemConfirm {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly importId: string
+    readonly id: string
+    readonly byName: string
+    readonly at: DateTime.Utc
+    readonly created: number
+    readonly updated: number
+    readonly already: number
+    readonly notImported: number
+    readonly takeBack: O.Option<{ readonly id: string; readonly byName: string; readonly at: DateTime.Utc }>
+    readonly removed: number
+    readonly restored: number
+    readonly kept: number
+  }
 }
 
-export type MemOutcome = {
-  readonly organizationId: OrganizationId
-  readonly importId: ImportId
-  readonly rowNumber: number
-  readonly part: number
-  readonly sku: string
-  readonly name: string
-  readonly outcome: OutcomeKind
-  readonly reason: string
-  readonly decidedBy: DecidedBy
+export class MemOutcome extends S.Opaque<MemOutcome, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId,
+    importId: ImportId,
+    rowNumber: S.Finite,
+    part: S.Finite,
+    sku: S.String,
+    name: S.String,
+    outcome: OutcomeKind,
+    reason: S.String,
+    decidedBy: DecidedBy
+  }).annotate({ identifier: "MemOutcome", description: "The in-memory outcome record." })
+) {}
+/** The in-memory record on the wire. */
+export declare namespace MemOutcome {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly importId: string
+    readonly rowNumber: number
+    readonly part: number
+    readonly sku: string
+    readonly name: string
+    readonly outcome: OutcomeKind.Encoded
+    readonly reason: string
+    readonly decidedBy: DecidedBy.Encoded
+  }
 }
 
-export type MemChange = {
-  readonly organizationId: OrganizationId
-  readonly importId: ImportId
-  readonly confirm: ConfirmId
-  readonly rowNumber: number
-  readonly part: number
-  readonly sku: string
-  readonly change: Change
-  readonly decidedByName: O.Option<string>
-  readonly createdAt: DateTime.Utc
+export class MemChange extends S.Opaque<MemChange, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId,
+    importId: ImportId,
+    confirm: ConfirmId,
+    rowNumber: S.Finite,
+    part: S.Finite,
+    sku: S.String,
+    change: Change,
+    decidedByName: S.Option(S.String),
+    createdAt: S.DateTimeUtc
+  }).annotate({ identifier: "MemChange", description: "The in-memory change record." })
+) {}
+/** The in-memory record on the wire. */
+export declare namespace MemChange {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly importId: string
+    readonly confirm: string
+    readonly rowNumber: number
+    readonly part: number
+    readonly sku: string
+    readonly change: Change.Encoded
+    readonly decidedByName: O.Option<string>
+    readonly createdAt: DateTime.Utc
+  }
 }
 
 // The copy of an item a confirm replaced, kept so a take-back can put it back.
-export type MemReplaced = {
-  readonly organizationId: OrganizationId
-  readonly importId: ImportId
-  readonly confirm: ConfirmId
-  readonly itemId: ItemId
-  readonly rowNumber: number
-  readonly part: number
-  readonly before: MemItem
-  readonly revisionAfter: number
-  readonly restored: boolean
+export class MemReplaced extends S.Opaque<MemReplaced, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId,
+    importId: ImportId,
+    confirm: ConfirmId,
+    itemId: ItemId,
+    rowNumber: S.Finite,
+    part: S.Finite,
+    before: MemItem,
+    revisionAfter: S.Finite,
+    restored: S.Boolean
+  }).annotate({ identifier: "MemReplaced", description: "The in-memory replaced record." })
+) {}
+/** The in-memory record on the wire. */
+export declare namespace MemReplaced {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly importId: string
+    readonly confirm: string
+    readonly itemId: string
+    readonly rowNumber: number
+    readonly part: number
+    readonly before: MemItem.Encoded
+    readonly revisionAfter: number
+    readonly restored: boolean
+  }
 }
 
-export type MemSuggestion = {
-  readonly organizationId: OrganizationId
-  readonly importId: ImportId
-  readonly suggestion: Suggestion
+export class MemSuggestion extends S.Opaque<MemSuggestion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId,
+    importId: ImportId,
+    suggestion: Suggestion
+  }).annotate({ identifier: "MemSuggestion", description: "The in-memory suggestion record." })
+) {}
+/** The in-memory record on the wire. */
+export declare namespace MemSuggestion {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly importId: string
+    readonly suggestion: Suggestion.Encoded
+  }
 }
