@@ -27,6 +27,7 @@
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -73,9 +74,12 @@ interface ButtonProps extends React.ComponentProps<"button"> {
 type ListElement = React.ComponentRef<typeof StepperList>
 type TriggerElement = React.ComponentRef<typeof StepperTrigger>
 
-function getId(id: string, variant: "trigger" | "content" | "title" | "description", value: string) {
+const getId: {
+  (variant: "trigger" | "content" | "title" | "description", value: string): (id: string) => string
+  (id: string, variant: "trigger" | "content" | "title" | "description", value: string): string
+} = dual(3, (id: string, variant: "trigger" | "content" | "title" | "description", value: string): string => {
   return `${id}-${variant}-${value}`
-}
+})
 
 type FocusIntent = "first" | "last" | "prev" | "next"
 
@@ -90,30 +94,51 @@ const MAP_KEY_TO_FOCUS_INTENT: Record<string, FocusIntent> = {
   End: "last"
 }
 
-function getDirectionAwareKey(key: string, dir?: Direction) {
+type DirectionOptions = { readonly dir?: Direction | undefined }
+
+const getDirectionAwareKey: {
+  (options: DirectionOptions): (key: string) => string
+  (key: string, options: DirectionOptions): string
+} = dual(2, (key: string, { dir }: DirectionOptions): string => {
   if (dir !== "rtl") return key
   return key === "ArrowLeft" ? "ArrowRight" : key === "ArrowRight" ? "ArrowLeft" : key
-}
+})
 
-function getFocusIntent(event: React.KeyboardEvent<TriggerElement>, dir?: Direction, orientation?: Orientation) {
-  const key = getDirectionAwareKey(event.key, dir)
-  if (orientation === "horizontal" && ["ArrowUp", "ArrowDown"].includes(key)) return undefined
-  if (orientation === "vertical" && ["ArrowLeft", "ArrowRight"].includes(key)) return undefined
-  return MAP_KEY_TO_FOCUS_INTENT[key]
-}
+type FocusIntentOptions = { readonly dir?: Direction | undefined; readonly orientation?: Orientation | undefined }
 
-function focusFirst(candidates: ReadonlyArray<HTMLElement>, preventScroll = false) {
+const getFocusIntent: {
+  (options: FocusIntentOptions): (event: React.KeyboardEvent<TriggerElement>) => FocusIntent | undefined
+  (event: React.KeyboardEvent<TriggerElement>, options: FocusIntentOptions): FocusIntent | undefined
+} = dual(
+  2,
+  (event: React.KeyboardEvent<TriggerElement>, { dir, orientation }: FocusIntentOptions): FocusIntent | undefined => {
+    const key = getDirectionAwareKey(event.key, { dir })
+    if (orientation === "horizontal" && ["ArrowUp", "ArrowDown"].includes(key)) return undefined
+    if (orientation === "vertical" && ["ArrowLeft", "ArrowRight"].includes(key)) return undefined
+    return MAP_KEY_TO_FOCUS_INTENT[key]
+  }
+)
+
+type FocusOptions = { readonly preventScroll?: boolean | undefined }
+
+const focusFirst: {
+  (options: FocusOptions): (candidates: ReadonlyArray<HTMLElement>) => void
+  (candidates: ReadonlyArray<HTMLElement>, options: FocusOptions): void
+} = dual(2, (candidates: ReadonlyArray<HTMLElement>, { preventScroll = false }: FocusOptions): void => {
   const PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement
   for (const candidate of candidates) {
     if (candidate === PREVIOUSLY_FOCUSED_ELEMENT) return
     candidate.focus({ preventScroll })
     if (document.activeElement !== PREVIOUSLY_FOCUSED_ELEMENT) return
   }
-}
+})
 
-function wrapArray<T>(array: T[], startIndex: number) {
+const wrapArray: {
+  (startIndex: number): <T>(array: T[]) => T[]
+  <T>(array: T[], startIndex: number): T[]
+} = dual(2, <T,>(array: T[], startIndex: number): T[] => {
   return array.map<T>((_, index) => array[(startIndex + index) % array.length] as T)
-}
+})
 
 /** Elements by where they stand on the page: the earlier first, an element and itself equal. */
 const byDocumentPosition = Order.make<{ readonly element: HTMLElement }>((a, b) => {
@@ -132,29 +157,48 @@ function byPosition<T extends { readonly element: HTMLElement }>(entries: Iterab
   return A.sort(entries, byDocumentPosition)
 }
 
-function getDataState(
-  value: string | undefined,
-  itemValue: string,
-  stepState: StepState | undefined,
-  steps: ReadonlyArray<StepState>,
-  variant: "item" | "separator" = "item"
-): DataState {
-  const currentIndex = indexOfStep(steps, itemValue)
+type DataStateOptions = { readonly variant?: "item" | "separator" | undefined }
 
-  if (stepState?.completed) return "completed"
+const getDataState: {
+  (
+    value: string | undefined,
+    itemValue: string,
+    stepState: StepState | undefined,
+    options: DataStateOptions
+  ): (steps: ReadonlyArray<StepState>) => DataState
+  (
+    steps: ReadonlyArray<StepState>,
+    value: string | undefined,
+    itemValue: string,
+    stepState: StepState | undefined,
+    options: DataStateOptions
+  ): DataState
+} = dual(
+  5,
+  (
+    steps: ReadonlyArray<StepState>,
+    value: string | undefined,
+    itemValue: string,
+    stepState: StepState | undefined,
+    { variant = "item" }: DataStateOptions
+  ): DataState => {
+    const currentIndex = indexOfStep(steps, itemValue)
 
-  if (value === itemValue) {
-    return variant === "separator" ? "inactive" : "active"
+    if (stepState?.completed) return "completed"
+
+    if (value === itemValue) {
+      return variant === "separator" ? "inactive" : "active"
+    }
+
+    if (value) {
+      const activeIndex = indexOfStep(steps, value)
+
+      if (activeIndex > currentIndex) return "completed"
+    }
+
+    return "inactive"
   }
-
-  if (value) {
-    const activeIndex = indexOfStep(steps, value)
-
-    if (activeIndex > currentIndex) return "completed"
-  }
-
-  return "inactive"
-}
+)
 
 interface StepState {
   value: string
@@ -169,20 +213,29 @@ interface StoreState {
 }
 
 /** The step whose value is `value`, or undefined when there is none. */
-function stepOf(steps: ReadonlyArray<StepState>, value: string) {
+const stepOf: {
+  (value: string): (steps: ReadonlyArray<StepState>) => StepState | undefined
+  (steps: ReadonlyArray<StepState>, value: string): StepState | undefined
+} = dual(2, (steps: ReadonlyArray<StepState>, value: string): StepState | undefined => {
   return steps.find((step) => step.value === value)
-}
+})
 
 /** Where the step whose value is `value` stands, from 0, or -1 when there is none. */
-function indexOfStep(steps: ReadonlyArray<StepState>, value: string) {
+const indexOfStep: {
+  (value: string): (steps: ReadonlyArray<StepState>) => number
+  (steps: ReadonlyArray<StepState>, value: string): number
+} = dual(2, (steps: ReadonlyArray<StepState>, value: string): number => {
   return steps.findIndex((step) => step.value === value)
-}
+})
 
 /**
  * Gives `element` to a caller's ref, and returns what takes it back: the cleanup a callback ref returned, or the ref
  * set to null, as React does for a ref it holds itself.
  */
-function attachRef<T>(ref: React.Ref<T> | undefined, element: T): () => void {
+const attachRef: {
+  <T>(element: T): (ref: React.Ref<T> | undefined) => () => void
+  <T>(ref: React.Ref<T> | undefined, element: T): () => void
+} = dual(2, <T,>(ref: React.Ref<T> | undefined, element: T): (() => void) => {
   if (typeof ref === "function") {
     const cleanup = ref(element)
     return typeof cleanup === "function" ? cleanup : () => ref(null)
@@ -194,7 +247,7 @@ function attachRef<T>(ref: React.Ref<T> | undefined, element: T): () => void {
     }
   }
   return () => undefined
-}
+})
 
 /** A caller's ref, given an element while it is on screen. */
 interface HeldRef<T> {
@@ -656,26 +709,35 @@ function useScope(): StepperScope {
   return React.useContext(ScopeContext)
 }
 
-function rootOf(scope: StepperScope, consumerName: string): RootScope {
+const rootOf: {
+  (consumerName: string): (scope: StepperScope) => RootScope
+  (scope: StepperScope, consumerName: string): RootScope
+} = dual(2, (scope: StepperScope, consumerName: string): RootScope => {
   if (scope.root === null) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
   }
   return scope.root
-}
+})
 
-function listOfScope(scope: StepperScope, consumerName: string): ListInstance {
+const listOfScope: {
+  (consumerName: string): (scope: StepperScope) => ListInstance
+  (scope: StepperScope, consumerName: string): ListInstance
+} = dual(2, (scope: StepperScope, consumerName: string): ListInstance => {
   if (scope.list === null) {
     throw new Error(`\`${consumerName}\` must be used within \`FocusProvider\``)
   }
   return scope.list
-}
+})
 
-function itemOf(scope: StepperScope, consumerName: string): string {
+const itemOf: {
+  (consumerName: string): (scope: StepperScope) => string
+  (scope: StepperScope, consumerName: string): string
+} = dual(2, (scope: StepperScope, consumerName: string): string => {
   if (scope.item === null) {
     throw new Error(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
   }
   return scope.item
-}
+})
 
 /** The current step's value: a part that reads only this is drawn again only when it changes. */
 const valueOf = (state: StoreState): string => state.value
@@ -804,7 +866,7 @@ function StepperList(props: DivProps) {
         const candidateItems = [selectedItem, activeItem, currentItem, ...items].filter(Boolean) as ItemData[]
         focusFirst(
           candidateItems.map((item) => item.element),
-          false
+          { preventScroll: false }
         )
       }
     }
@@ -872,7 +934,7 @@ function StepperItem(props: StepperItemProps) {
   step.draw({ value: itemValue, completed, disabled, userRef: ref })
 
   const stepState = stepOf(steps, itemValue)
-  const dataState = getDataState(value, itemValue, stepState, steps)
+  const dataState = getDataState(steps, value, itemValue, stepState, {})
 
   const ItemPrimitive = asChild ? SlotPrimitive.Slot : "div"
 
@@ -939,7 +1001,7 @@ function StepperTrigger(props: ButtonProps) {
   const isDisabled = disabled || stepState?.disabled || context.disabled
   const isActive = value === itemValue
   const isTabStop = tabStopId === triggerId
-  const dataState = getDataState(value, itemValue, stepState, steps)
+  const dataState = getDataState(steps, value, itemValue, stepState, {})
   trigger.draw({ id: triggerId, value: itemValue, active: isTabStop, disabled: !!isDisabled, userRef: ref })
 
   const onClick = async (event: React.MouseEvent<TriggerElement>) => {
@@ -998,7 +1060,7 @@ function StepperTrigger(props: ButtonProps) {
 
     if (event.target !== event.currentTarget) return
 
-    const focusIntent = getFocusIntent(event, context.dir, orientation)
+    const focusIntent = getFocusIntent(event, { dir: context.dir, orientation })
 
     if (focusIntent !== undefined) {
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
@@ -1036,7 +1098,7 @@ function StepperTrigger(props: ButtonProps) {
         }
       }
 
-      queueMicrotask(() => focusFirst(candidates))
+      queueMicrotask(() => focusFirst(candidates, {}))
     }
   }
 
@@ -1101,7 +1163,7 @@ function StepperIndicator(props: StepperIndicatorProps) {
 
   const stepPosition = indexOfStep(steps, itemValue) + 1
 
-  const dataState = getDataState(value, itemValue, stepState, steps)
+  const dataState = getDataState(steps, value, itemValue, stepState, {})
 
   const IndicatorPrimitive = asChild ? SlotPrimitive.Slot : "div"
 
@@ -1152,7 +1214,7 @@ function StepperSeparator(props: StepperSeparatorProps) {
 
   if (isLastStep && !forceMount) return null
 
-  const dataState = getDataState(value, itemValue, stepOf(steps, itemValue), steps, "separator")
+  const dataState = getDataState(steps, value, itemValue, stepOf(steps, itemValue), { variant: "separator" })
 
   const SeparatorPrimitive = asChild ? SlotPrimitive.Slot : "div"
 
