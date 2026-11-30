@@ -1,7 +1,7 @@
 /**
  * The app's models as the screens reach them (web-02): each model's member Api over a WebSocket on the app's own
- * origin (`/api/model/member`, the site Worker's forwarding route), beside the HTTP client that stays for everything
- * else. The usage model's is the first; no screen reads it at move 2 (Benjamin, 2026-11-26: "No screen yet").
+ * origin at that model's address (`/api/model/<model>/member`, the site Worker's forwarding route: usage's is
+ * `/api/model/usage/member`), beside the HTTP client that stays for everything else. The usage model's is the first; no screen reads it at move 2 (Benjamin, 2026-11-26: "No screen yet").
  *
  * The one thing not to break: what a page sends is its own member's (web-03). Every call names the member the page is
  * for in the page's member header, as `ofThisPage` names every HTTP request, and a call refused `NotSignedIn` does what
@@ -32,6 +32,7 @@ import { modelHttpClient } from "@inventory/client/Http"
 import { memberKey } from "@inventory/client/MemberAtoms"
 import { makeModelAtoms } from "@inventory/client/Model"
 import type { Member } from "@inventory/kernel/Member"
+import { memberPathOf } from "@inventory/model-app/HostedModel"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
@@ -87,12 +88,20 @@ export const usageClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol, 
 /** The usage model's member client at `address`, over its WebSocket protocol. */
 const usageAt = (address: string) => usageClientOver(Domain.protocolWebSocket(address))
 
+/** Where the page reaches the usage model's member Api: `/usage/member` under the forwarding route. */
+const usageMemberPath = memberPathOf("usage")
+
 /** The usage model's member client for the page's calls, which the app's runtime holds (`appRuntime`, Api.runtime.ts). */
-export const UsageClientLive = usageAt(onOwnOrigin("/member"))
+export const UsageClientLive = usageAt(onOwnOrigin(usageMemberPath))
 
 /** A member's live reads: their own address, its last segment the member's id ("Member id in the socket's address"). */
 const liveAddressOf = (member: O.Option<Member>): string =>
-  member.pipe(O.match({ onNone: () => onOwnOrigin("/member"), onSome: (one) => onOwnOrigin(`/member/${one.id}`) }))
+  member.pipe(
+    O.match({
+      onNone: () => onOwnOrigin(usageMemberPath),
+      onSome: (one) => onOwnOrigin(`${usageMemberPath}/${one.id}`)
+    })
+  )
 
 /**
  * The usage model's atoms (`@inventory/client/Model`), for a screen of the usage model: its commands and its

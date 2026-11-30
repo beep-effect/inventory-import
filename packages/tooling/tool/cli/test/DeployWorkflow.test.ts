@@ -3,11 +3,12 @@
  * parsed as YAML, so a line that is commented out is not there and a job is found by its name whatever its name is.
  * It holds what starts the workflow, which job runs on which event, in which environment, with which secrets, and
  * every step of every job in order: each action with its version and what it is given, each command and each guard's
- * whole script word for word, and each step's own condition. A step added, moved, swapped or switched off in any job fails here. The three shell
- * guards in it, and the step that shows a deploy's plan (the refusal of every stage but a preview, staging's "only main's head", and production's "still the
- * release branch's head" after the approval) are run, not only read. What an action does is not read: its name and
- * version are.
- * No runner is started: `release verify-head`'s own tests hold the guard that the release-tag job runs.
+ * whole script word for word, and each step's own condition. A step added, moved, swapped or switched off in any job
+ * fails here. The shell guard in it (the refusal of every stage but a preview) and the step that shows a deploy's plan
+ * are run, not only read. What an action does is not read: its name and version are.
+ * No runner is started: `release verify-head`'s own tests hold the guard that the release-tag job runs, and `Ci.test.ts`
+ * runs the two that are commands, staging's "only main's head" (`ci main-head`) and production's "still the release
+ * branch's head" after the approval (`ci release-head`), on the cases this file ran them on as shell.
  *
  * @packageDocumentation
  */
@@ -134,36 +135,16 @@ exit "$said"
 `
 const planGuard = 'bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"'
 
-// The three shell guards, word for word as the file has them: a line added to one (a second command after its last
-// `fi`, say) fails the step list below, whatever the script still exits with.
+// The shell guard, word for word as the file has it: a line added to it (a second command after its `esac`, say)
+// fails the step list below, whatever the script still exits with.
 const refusePreviewOnly = `case "$STAGE" in
   pr-[1-9]|pr-[1-9][0-9]|pr-[1-9][0-9][0-9]|pr-[1-9][0-9][0-9][0-9]|pr-[1-9][0-9][0-9][0-9][0-9]|pr-[1-9][0-9][0-9][0-9][0-9][0-9]) ;;
   *) echo "Refusing to destroy \\"$STAGE\\": only pr-<number> may be destroyed by a workflow." >&2; exit 1 ;;
 esac
 `
-const onlyMainsHead = `main="$(git ls-remote origin refs/heads/main | awk '$2 == "refs/heads/main" { print $1 }')"
-if [ -z "$main" ]; then
-  echo "git could not say where main is, so nothing is deployed." >&2
-  exit 1
-fi
-if [ "$main" = "$CHECKED" ]; then
-  echo "deploy=true" >> "$GITHUB_OUTPUT"
-else
-  echo "Not deploying $CHECKED: main is at $main now, and that commit's own CI run deploys staging."
-  echo "deploy=false" >> "$GITHUB_OUTPUT"
-fi
-`
-const onlyTheBranchsHead = `head="$(git ls-remote origin "refs/heads/$BRANCH" | awk '$2 == "refs/heads/" ENVIRON["BRANCH"] { print $1 }')"
-tagged="$(git ls-remote origin "refs/tags/$TAG^{}" | awk '$2 == "refs/tags/" ENVIRON["TAG"] "^{}" { print $1 }')"
-if [ -z "$head" ] || [ -z "$tagged" ]; then
-  echo "git could not say where $BRANCH and $TAG are, so nothing is deployed." >&2
-  exit 1
-fi
-if [ "$head" != "$CHECKED" ] || [ "$tagged" != "$CHECKED" ]; then
-  echo "Not deploying $TAG at $CHECKED: $BRANCH is at $head and $TAG at $tagged now. A later release of this line took its place." >&2
-  exit 1
-fi
-`
+// The two guards that are commands (Ci.command.ts), each told the commit CI checked.
+const onlyMainsHead = 'bun run beep ci main-head "$CHECKED"'
+const onlyTheBranchsHead = 'bun run beep ci release-head "$BRANCH" "$TAG" "$CHECKED"'
 
 layer(here)("the deploy workflow", (it) => {
   it.effect(
@@ -286,16 +267,16 @@ layer(here)("the deploy workflow", (it) => {
         ],
         cleanup: ["(Refuse any stage but a preview)", install, "(Destroy the preview)"],
         staging: [
-          "(Deploy only the commit main is at)",
           install,
+          "(Deploy only the commit main is at)",
           "(Show the plan)",
           "(Stop a plan that loses the database)",
           "(Deploy staging)"
         ],
         "release-tag": ["(Fetch the tags as pushed)", install, "(Refuse a release that is not one)"],
         production: [
-          "(Deploy only a release that is still its branch's head)",
           install,
+          "(Deploy only a release that is still its branch's head)",
           "(Show the plan)",
           "(Stop a plan that loses the database)",
           "(Deploy production)"
@@ -379,14 +360,15 @@ layer(here)("the deploy workflow", (it) => {
         install,
         "Destroy the preview"
       ])
-      // Everything after staging's "only main's head" step waits for its answer.
+      // Everything after staging's "only main's head" step waits for its answer. The guard is a command, so the
+      // setup and the install before it always run.
       const staging = R.get(jobs, "staging").pipe(O.getOrThrow).steps
       expect(A.map(staging, (step) => `${step.name ?? step.uses ?? step.run}: ${step.if ?? "always"}`)).toEqual([
         "actions/checkout@v4: always",
+        "actions/setup-node@v4: always",
+        "oven-sh/setup-bun@v2: always",
+        `${install}: always`,
         "Deploy only the commit main is at: always",
-        "actions/setup-node@v4: steps.head.outputs.deploy == 'true'",
-        "oven-sh/setup-bun@v2: steps.head.outputs.deploy == 'true'",
-        `${install}: steps.head.outputs.deploy == 'true'`,
         "Show the plan: steps.head.outputs.deploy == 'true'",
         "Stop a plan that loses the database: steps.head.outputs.deploy == 'true'",
         "Deploy staging: steps.head.outputs.deploy == 'true'"
@@ -466,10 +448,10 @@ layer(here)("the deploy workflow", (it) => {
         ],
         staging: [
           checkout(ciCommit),
+          node(),
+          bun(),
+          runs("", install),
           runs("Deploy only the commit main is at", onlyMainsHead, "always", { CHECKED: ciSha }),
-          node(onHead),
-          bun(onHead),
-          runs("", install, onHead),
           runs("Show the plan", showThePlan("staging"), onHead),
           runs("Stop a plan that loses the database", planGuard, onHead),
           runs("Deploy staging", "bunx alchemy deploy --stage staging --yes", onHead)
@@ -488,14 +470,14 @@ layer(here)("the deploy workflow", (it) => {
         ],
         production: [
           checkout(ciCommit),
+          node(),
+          bun(),
+          runs("", install),
           runs("Deploy only a release that is still its branch's head", onlyTheBranchsHead, "always", {
             BRANCH: ciBranch,
             CHECKED: ciSha,
             TAG: "${{ needs.release-tag.outputs.tag }}"
           }),
-          node(),
-          bun(),
-          runs("", install),
           runs("Show the plan", showThePlan("prod")),
           runs("Stop a plan that loses the database", planGuard),
           runs("Deploy production", "bunx alchemy deploy --stage prod --yes")
@@ -621,7 +603,7 @@ const script: {
   })
 )
 
-layer(here)("the deploy workflow's three shell guards and its plan step, run", (it) => {
+layer(here)("the deploy workflow's shell guard and its plan step, run", (it) => {
   it.effect(
     "the plan step puts what the tool printed in the log and in the file the guard reads, and ends as the tool did",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
@@ -705,121 +687,6 @@ layer(here)("the deploy workflow's three shell guards and its plan step, run", (
         "dev_ben: 1",
         ": 1"
       ])
-    })
-  )
-
-  it.effect(
-    "staging's step says deploy for the commit main is at, not for an older one, and fails when main cannot be read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
-      const step = yield* script("staging", "Deploy only the commit main is at")
-      const seen = yield* inTree(
-        { "a.txt": "a\n" },
-        Effect.gen(function* () {
-          const repo = yield* Repo
-          const git = (...args: ReadonlyArray<string>) =>
-            Effect.map(repo.run("git", args), (ran) => Str.trim(ran.stdout))
-          yield* git("init", "-q", "-b", "main")
-          yield* git("config", "user.name", "Test")
-          yield* git("config", "user.email", "test@example.test")
-          yield* git("config", "commit.gpgsign", "false")
-          yield* git("add", "--all")
-          yield* git("commit", "-q", "-m", "chore: the older commit")
-          const older = yield* git("rev-parse", "HEAD")
-          yield* git("commit", "-q", "--allow-empty", "-m", "chore: main's head")
-          const head = yield* git("rev-parse", "HEAD")
-          yield* git("init", "-q", "--bare", ".git/origin.git")
-          yield* git("remote", "add", "origin", ".git/origin.git")
-          yield* git("push", "-q", "origin", "main")
-          const output = repo.join(repo.root, ".git/output")
-          const asked = Effect.fn("asked")(function* (checked: string): Effect.fn.Return<string, RepoError> {
-            yield* repo.write(output, "")
-            const ran = yield* repo.run("bash", ["-e", "-c", step], {
-              env: { CHECKED: checked, GITHUB_OUTPUT: output }
-            })
-            const said = yield* repo.text(output)
-            return Str.trim(`${ran.code} ${Str.trim(said)}`)
-          })
-          const forHead = yield* asked(head)
-          const forOlder = yield* asked(older)
-          // A branch whose name only ends as main's does, which `git ls-remote` lists first, answers for nothing.
-          yield* git("push", "-q", "origin", `${older}:refs/heads/a/refs/heads/main`)
-          const decoyAtOlder = yield* Effect.all([asked(head), asked(older)], { concurrency: 1 })
-          yield* git("push", "-q", "origin", "--delete", "a/refs/heads/main")
-          yield* git("push", "-q", "origin", "--delete", "main")
-          const unreadable = yield* asked(head)
-          return [forHead, forOlder, ...decoyAtOlder, unreadable]
-        })
-      )
-      expect(seen).toEqual(["0 deploy=true", "0 deploy=false", "0 deploy=true", "0 deploy=false", "1"])
-    })
-  )
-
-  it.effect(
-    "production's step after the approval passes only for a commit that is still its release branch's head and still carries the tag: a release a later one replaced, a tag that moved and a branch it cannot read all fail",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
-      const step = yield* script("production", "Deploy only a release that is still its branch's head")
-      const seen = yield* inTree(
-        { "a.txt": "a\n" },
-        Effect.gen(function* () {
-          const repo = yield* Repo
-          const git = (...args: ReadonlyArray<string>) =>
-            Effect.map(repo.run("git", args), (ran) => Str.trim(ran.stdout))
-          yield* git("init", "-q", "-b", "release/1.0")
-          yield* git("config", "user.name", "Test")
-          yield* git("config", "user.email", "test@example.test")
-          yield* git("config", "commit.gpgsign", "false")
-          yield* git("config", "tag.gpgsign", "false")
-          yield* git("add", "--all")
-          yield* git("commit", "-q", "-m", "chore: release v1.0.0")
-          yield* git("tag", "-a", "v1.0.0", "-m", "v1.0.0")
-          const first = yield* git("rev-parse", "HEAD")
-          yield* git("init", "-q", "--bare", ".git/origin.git")
-          yield* git("remote", "add", "origin", ".git/origin.git")
-          yield* git("push", "-q", "origin", "release/1.0", "v1.0.0")
-          const asked = (checked: string, tag: string, branch = "release/1.0") =>
-            Effect.map(
-              repo.run("bash", ["-e", "-c", step], { env: { BRANCH: branch, CHECKED: checked, TAG: tag } }),
-              (ran) => ran.code
-            )
-          const whileHead = yield* asked(first, "v1.0.0")
-          const noSuchTag = yield* asked(first, "v1.0.9")
-          const noSuchBranch = yield* asked(first, "v1.0.0", "release/9.9")
-          // A later release of the line is pushed while the first waits for its approval.
-          yield* git("commit", "-q", "--allow-empty", "-m", "chore: release v1.0.1")
-          yield* git("tag", "-a", "v1.0.1", "-m", "v1.0.1")
-          const second = yield* git("rev-parse", "HEAD")
-          yield* git("push", "-q", "origin", "release/1.0", "v1.0.1")
-          const replaced = yield* asked(first, "v1.0.0")
-          const later = yield* asked(second, "v1.0.1")
-          // The tag is moved off the commit that was checked.
-          const movedTag = yield* asked(second, "v1.0.0")
-          // A branch whose name only ends as the real one does, at the first release's commit: `git ls-remote`
-          // lists it before the real one, and the first release still may not deploy. This case runs the branch
-          // line's exact match; the one after it stops on the branch too, whatever its tag line reads.
-          yield* git("push", "-q", "origin", `${first}:refs/heads/a/refs/heads/release/1.0`)
-          yield* git("push", "-q", "origin", "v1.0.0:refs/tags/a/refs/tags/v1.0.1")
-          const decoyBranch = yield* asked(first, "v1.0.0")
-          const decoyTag = yield* asked(first, "v1.0.1")
-          const laterStill = yield* asked(second, "v1.0.1")
-          // The tag line's exact match, run: the branch's head is the commit checked, the real v1.0.0 is on the
-          // older commit, and only a tag whose name ends as v1.0.0 does is on the head, listed first.
-          yield* git("push", "-q", "origin", "v1.0.1:refs/tags/a/refs/tags/v1.0.0")
-          const decoyTagAtHead = yield* asked(second, "v1.0.0")
-          return [
-            whileHead,
-            noSuchTag,
-            noSuchBranch,
-            replaced,
-            later,
-            movedTag,
-            decoyBranch,
-            decoyTag,
-            laterStill,
-            decoyTagAtHead
-          ]
-        })
-      )
-      expect(seen).toEqual([0, 1, 1, 1, 0, 1, 1, 1, 0, 1])
     })
   )
 })
