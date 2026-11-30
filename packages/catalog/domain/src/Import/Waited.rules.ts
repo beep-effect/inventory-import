@@ -31,6 +31,7 @@ import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBa
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 
+import { ComparisonChanged } from "./Rematch.rules.ts"
 import { madeOnOf, matchedAfter, sameDecision, withoutStaleDecisions } from "./Rematch.rules.ts"
 
 /** For each row that waited, the decisions the server may hold of it; none for no decision. */
@@ -221,7 +222,7 @@ const asSaved: {
           ...before,
           madeOn: { [row.rowId]: row.made },
           set: { [row.rowId]: decision },
-          changed: A.map(changed, (field) => ({ rowId: row.rowId, field }))
+          changed: A.map(changed, (field) => ComparisonChanged.make({ rowId: row.rowId, field }))
         }).applied,
         row.rowId
       )
@@ -310,7 +311,7 @@ const leftByMatches: {
         moves: input.moves,
         madeOn: { [rowId]: made },
         set: { [rowId]: decision },
-        changed: A.map(changed, (field) => ({ rowId, field }))
+        changed: A.map(changed, (field) => ComparisonChanged.make({ rowId, field }))
       }).applied,
       rowId
     )

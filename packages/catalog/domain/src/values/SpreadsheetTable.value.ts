@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { Column } from "../Reading/values/Column.value.ts"
 import { CsvFormat } from "../Reading/values/CsvFormat.value.ts"
 import { Note } from "../Reading/values/Note.value.ts"
@@ -14,7 +16,7 @@ import { Row } from "../Reading/values/Row.value.ts"
 import { WorkbookFormat } from "../Reading/values/WorkbookFormat.value.ts"
 
 /** The two formats the importer reads. `.xls` (Excel 97-2003) is refused with a way out (`fileProblem.oldExcel`). */
-export const FileKind = S.Literals(["csv", "xlsx"]).annotate({
+export const FileKind = LiteralKit(["csv", "xlsx"]).annotate({
   description: "The file's format, from its contents rather than its name: csv or xlsx."
 })
 /** One of the two `FileKind` names. */

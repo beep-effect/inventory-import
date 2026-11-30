@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
@@ -64,7 +65,15 @@ export const answerByRules = (input: { readonly request: ViewRequest; readonly w
 /** The agent that reads table requests. It changes a person's view only, so it never acts above a viewer. */
 export const viewReader = AgentRun.make({ agent: "Table assistant", maxRole: "viewer" })
 
-const toJson = S.encodeUnknownEffect(S.fromJsonString(S.Unknown))
+class PromptCatalog extends S.Opaque<PromptCatalog, { readonly brand: unique symbol }>()(
+  S.Struct({
+    table: ViewRequest.fields.table,
+    searchable: ViewRequest.fields.searchable,
+    columns: ViewRequest.fields.columns
+  }).annotate({ identifier: "PromptCatalog", description: "The table and columns supplied to the assistant" })
+) {}
+
+const toJson = S.encodeEffect(S.fromJsonString(PromptCatalog))
 
 // What the model is told. The catalog travels as JSON in the prompt; the answer's Schema says the rest.
 const system = A.join(
@@ -103,11 +112,9 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   if (AllowanceAnswer.guards.usedUp(call)) {
     return answerByRules({ request, why: usedUpSentence(call.reason) })
   }
-  const catalog = yield* toJson({
-    table: request.table,
-    searchable: request.searchable,
-    columns: request.columns
-  }).pipe(Effect.orDie)
+  const catalog = yield* toJson(
+    PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })
+  ).pipe(Effect.orDie)
   const asked = yield* answerer
     .ask(
       ModelQuestion.make({
@@ -165,7 +172,9 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
 
 /** What the assistant group's one endpoint does. Any member may ask, because it changes only their own view. */
 export const assistantEndpoints = Effect.gen(function* () {
-  const ports = yield* Effect.context<Answerer | ModelAllowance | AssistantLog | SecureRandom.SecureRandom>()
+  const ports = yield* Effect.context<Answerer | ModelAllowance | AssistantLog | SecureRandom.SecureRandom>().pipe(
+    Effect.map(Context.pick(Answerer, ModelAllowance, AssistantLog, SecureRandom.SecureRandom))
+  )
   const view = Effect.fn("assistant.view")(function* ({
     payload
   }: {
