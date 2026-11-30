@@ -7,14 +7,17 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { AtLeast } from "@alchemy.run/domain/Query"
 import { expectTypeOf } from "vitest"
@@ -42,7 +45,9 @@ describe("the usage model's Apis in process, as one member", () => {
       Effect.Error<TakeCallEffect | AllowanceReadEffect>,
       Scope.Scope
     > {
-      const host = yield* Layer.build(usageInMemory(thursdayMorning))
+      yield* TestClock.setTime(thursdayMorning)
+      const hostLayer = yield* usageInMemory
+      const host = yield* Layer.build(hostLayer)
       const asMember = <ROut, RIn>(client: Layer.Layer<ROut, never, RIn>) =>
         Effect.provide(Layer.provide(client, Layer.succeedContext(host)))
       const takeAs = (actor: typeof ana) =>
@@ -74,7 +79,7 @@ describe("the usage model's Apis in process, as one member", () => {
         AllowanceTodayState.make({ day: 20_783, taken: 1 }),
         AllowanceTodayState.make({ day: 20_783, taken: 40 })
       ])
-    }, Effect.scoped)
+    })
   )
 
   it("cannot reach the model with its session left out: a client without it still needs it", () => {
@@ -94,4 +99,37 @@ describe("the usage model's Apis in process, as one member", () => {
     const asAna = inProcess(UsageMemberApi, ana)
     expectTypeOf<Extract<Layer.Services<typeof asAna>, Half>>().toEqualTypeOf<never>()
   })
+})
+
+const AsAna = Layer.merge(inProcess(UsageServerApi, ana), inProcess(UsageMemberApi, ana)).pipe(
+  Layer.provide(Layer.unwrap(usageInMemory))
+)
+
+type ServerClient = Context.Service.Shape<typeof UsageServerApi.Client>
+type MemberClient = Context.Service.Shape<typeof UsageMemberApi.Client>
+
+layer(AsAna)("the usage model across midnight UTC", (it) => {
+  it.effect(
+    "takes the next call at midnight after the previous day's forty were used",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<ServerClient["TakeCall"]>>
+      | Effect.Error<ReturnType<MemberClient["AllowanceToday"]["get"]>>,
+      Layer.Success<typeof AsAna>
+    > {
+      const midnight = Date.UTC(2026, 10, 27)
+      yield* TestClock.setTime(midnight - 1)
+      const server = yield* UsageServerApi.Client
+      const member = yield* UsageMemberApi.Client
+      const take = server.TakeCall({ organizationId: ana.organizationId, purpose: "view" })
+      yield* Effect.replicateEffect(take, 40, { discard: true })
+      const refused = yield* take.pipe(Effect.result)
+      expect(refused).toEqual(Result.fail(DayUsedUp.make({ day: 20_783 })))
+
+      yield* TestClock.adjust(1)
+      const next = yield* take
+      const allowance = yield* member.AllowanceToday.get(ana.organizationId, { atLeast: [next] })
+      expect(allowance).toEqual({ day: 20_784, taken: 1 })
+    })
+  )
 })

@@ -23,11 +23,11 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { importView, matchColumn, suggestFixes } from "@inventory/catalog-web/Imports"
+import { settle } from "@inventory/client/TestWorld"
 
 import type { SuggestAnswer } from "./support/catalog.ts"
-import { importId, registryWith, viewAt } from "./support/catalog.ts"
+import { importId, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
 
-const settle = Effect.sleep("10 millis")
 const suggestion = Suggestion.cases.name.make({
   id: SuggestionId.make("00000000-0000-4000-8000-000000000003"),
   rowId: RowId.make("row-3"),
@@ -40,11 +40,14 @@ const suggestion = Suggestion.cases.name.make({
 })
 
 describe("an answer put into the import's view", () => {
-  it.live(
+  it.effect(
     "suggestions change only the suggestions of the view held when they arrive",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const answer = Deferred.makeUnsafe<SuggestAnswer>()
-      const registry = registryWith({ imports: { suggest: () => Deferred.await(answer) } })
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: { imports: { suggest: () => Deferred.await(answer) } }
+      })
       const read = importView(importId)
       registry.mount(read)
       registry.mount(suggestFixes)
@@ -72,16 +75,19 @@ describe("an answer put into the import's view", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "an earlier match that answers last does not replace the newer view",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const answers: Array<Deferred.Deferred<ImportView>> = []
-      const registry = registryWith({
-        imports: {
-          match: () => {
-            const answer = Deferred.makeUnsafe<ImportView>()
-            answers.push(answer)
-            return Deferred.await(answer)
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: {
+          imports: {
+            match: () => {
+              const answer = Deferred.makeUnsafe<ImportView>()
+              answers.push(answer)
+              return Deferred.await(answer)
+            }
           }
         }
       })
