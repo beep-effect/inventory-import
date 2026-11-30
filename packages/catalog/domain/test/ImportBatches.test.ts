@@ -1,0 +1,523 @@
+/**
+ * `ImportBatches` on the batches' twin in memory, three ways. On an isolated model of its own (the `Import` aggregate
+ * and `ImportBatches`, unregistered in `Catalog` until the cutover), with the import's events recorded on the memory
+ * host: a confirm is written as writing with no count; once its items are written (`ItemsWritten`), every row's
+ * outcome, the changed values, the counts and one line carrying the member's name and the time the items were written;
+ * a member the record no longer holds reads "A former member"; a take-back writes who and when, and no count. On the
+ * store, handed what the saga reports it did: a row skipped `changedSince` is not imported, one skipped `alreadyThere`
+ * is already there, and the outcomes add up to the file's rows. And through the handler its Layer builds, with every
+ * input handed twice: each is written once. Said plainly: tests of what is written, not a proof; the projection has
+ * no rule the prover reads.
+ *
+ * The one thing not to break: the store is read only through `ImportBatchesMemory`, the state the twin keeps, so a
+ * check here is of what was stored and never of what the handler meant to store.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
+import * as TestClock from "effect/testing/TestClock"
+
+import * as Domain from "@alchemy.run/domain"
+import * as InMemory from "@alchemy.run/domain/InMemory"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { typedChange } from "@inventory/catalog-contract/Import/values/Change.value"
+import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { confirmPlan, plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
+import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
+import { alreadyThere, changedAfterConfirm, formerMember } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
+import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
+import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
+import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+import { BatchCounts, BatchTakeBack, ImportBatch } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+import { SkippedRow, WrittenDone } from "@inventory/catalog-domain/Draft/values/WrittenDone.value"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import {
+  PlannedChange,
+  PlannedReady,
+  PlannedRow,
+  PlannedUpdate
+} from "@inventory/catalog-domain/values/PlannedRow.value"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
+import type { ImportBatchesInput } from "../src/Draft/ImportBatches.projection.ts"
+import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
+import { columnsByHeading } from "./columnTexts.ts"
+import { confirmStock, confirmTable, reviewForConfirm } from "./confirmFixture.ts"
+import { EveryoneStillIn } from "./session.ts"
+
+const org = "org_prairie"
+const importId = ImportId.make("00000000-0000-4000-8000-000000000171")
+const planId = ConfirmId.make("00000000-0000-4000-8000-000000000172")
+
+// The file of four rows: row 2 is created, row 3 replaces the stored bolt, row 4 is already there, and row 5, with no
+// name, is not imported.
+const reviewed = confirmPlan({
+  draft: importId,
+  review: reviewForConfirm({ storedItems: confirmStock, out: false }),
+  authors: {}
+})
+/** The name Dana typed on a row that writes an item: a value the confirm records as changed from the file. */
+const typedOn = (row: { readonly name: string }) =>
+  PlannedChange.make({
+    change: typedChange({ field: "name", from: row.name, to: `${row.name} M8` }),
+    decidedByName: O.some("Dana")
+  })
+const plan = ConfirmPlan.make({
+  ...reviewed,
+  rows: A.map(reviewed.rows, (row): PlannedRow =>
+    PlannedRow.guards.ready(row)
+      ? PlannedReady.make({ ...row, changes: [typedOn(row)] })
+      : PlannedRow.guards.update(row)
+        ? PlannedUpdate.make({ ...row, changes: [typedOn(row)] })
+        : row
+  )
+})
+const staged = StagedConfirmPlan.make({
+  commandId: planId,
+  seen: 0,
+  shown: "screen digest",
+  planAt: 0,
+  digest: "screen digest",
+  plan,
+  replacements: []
+})
+const fileRows = plan.rows.length
+const storedBolt = "AAA-0002"
+
+/** A row of the plan that writes an item. */
+type PlannedItem = ReturnType<typeof plannedItems>[number]
+
+/** The values a confirm records for its rows of status `status`, as the store writes them. */
+const changesOf = ({
+  status,
+  at
+}: {
+  readonly status: "ready" | "update"
+  readonly at: DateTime.Utc
+}): ReadonlyArray<BatchChange> =>
+  A.flatMap(
+    A.filter(plannedItems(plan), (row: PlannedItem): boolean => row.status === status),
+    (row: PlannedItem): ReadonlyArray<BatchChange> =>
+      A.map(row.changes, (entry) =>
+        BatchChange.make({
+          importId,
+          batch: planId,
+          rowNumber: row.rowNumber,
+          part: row.part,
+          sku: row.sku,
+          change: entry.change,
+          decidedByName: entry.decidedByName,
+          at
+        })
+      )
+  )
+
+/** One outcome of the import, as stored. */
+const outcome = (input: {
+  readonly rowNumber: number
+  readonly outcome: BatchOutcome["outcome"]
+  readonly reason: string
+}): BatchOutcome => {
+  const row = O.getOrThrow(A.findFirst(plan.rows, (one) => one.rowNumber === input.rowNumber))
+  return BatchOutcome.make({
+    importId,
+    rowNumber: row.rowNumber,
+    part: row.part,
+    sku: row.sku,
+    name: row.name,
+    outcome: input.outcome,
+    reason: input.reason,
+    decidedBy: PlannedRow.guards.notImported(row) ? row.decidedBy : decidedByNobody
+  })
+}
+
+const batchOf = (state: ImportBatchesState) => HashMap.get(state.batches, planId)
+const outcomesOf = (state: ImportBatchesState) => HashMap.get(state.outcomes, importId)
+
+/** The model `ImportBatches` is tested on until it is registered in `Catalog`: the import and its batches alone. */
+class ImportBatchesModel extends Domain.Model("ImportBatchesModel", {
+  aggregates: [Import],
+  projections: [ImportBatches]
+}) {}
+
+/** A member record that holds nobody: everyone who acted has been removed. */
+const NobodyStillIn = Layer.mock(SessionLookup, {
+  memberNow: () => Effect.succeedNone,
+  verdictOf: () => Effect.die(Invariant.make({ message: "the test reads no session" }))
+})
+
+type Hosted = {
+  /** Records `events` on the import as decided elsewhere, and hands every projection what they deliver. */
+  readonly record: (...events: ReadonlyArray<ImportBatchesInput["event"]>) => Effect.Effect<ImportBatchesState>
+}
+
+/** The isolated model on a memory host on the test clock, the batches and plans in twins, with the plan staged. */
+const hosted = Effect.fnUntraced(function* (
+  sessions: Layer.Layer<SessionLookup>
+): Effect.fn.Return<Hosted, never, Scope.Scope> {
+  const memory = yield* Effect.clockWith((clock) =>
+    Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
+  )
+  const model = yield* Layer.build(
+    ImportBatchesModel.layer(ImportBatchesLive).pipe(
+      Layer.provide(memory.layer),
+      Layer.provide(sessions),
+      Layer.provideMerge(importBatchesMemory),
+      Layer.provideMerge(ConfirmPlanStoreMemory)
+    )
+  ).pipe(Effect.orDie)
+  yield* Context.get(model, ConfirmPlanStore).stage({ organizationId: org, plan: staged })
+  const imports = Context.get(model, Import)
+  const recorded = yield* Ref.make(0)
+  const record: Hosted["record"] = Effect.fnUntraced(function* (
+    ...events: ReadonlyArray<ImportBatchesInput["event"]>
+  ): Effect.fn.Return<ImportBatchesState> {
+    // The instance's version is the count of events recorded so far, which each import must name.
+    const version = yield* Ref.getAndUpdate(recorded, (count) => count + events.length)
+    yield* imports
+      .import(Import.ref(importId), events, { commandId: `recorded-${version}`, expectedVersion: version })
+      .pipe(Effect.orDie)
+    yield* memory.control.drain
+    return yield* Ref.get(Context.get(model, ImportBatchesMemory).ref)
+  })
+  return { record }
+})
+
+const stagedEvent = ImportStaged.Event.make({
+  organizationId: org,
+  fileName: confirmTable.fileName,
+  rows: fileRows,
+  columns: columnsByHeading,
+  by: "ana"
+})
+const confirmedEvent = ImportConfirmed.Event.make({
+  change: 1,
+  plan: planId,
+  created: 1,
+  updated: 1,
+  already: 1,
+  notImported: 1,
+  by: "ana"
+})
+const writtenEvent = ItemsWritten.Event.make({ plan: planId })
+const takenBackEvent = ImportTakenBack.Event.make({
+  change: 2,
+  removed: 1,
+  kept: 0,
+  restored: 1,
+  keptReplaced: 0,
+  by: "ana"
+})
+
+describe("ImportBatches on an isolated model, from the import's own events", () => {
+  it.effect(
+    "a confirm is writing with no count; once its items are written, the plan's numbers stand and the line carries the time they were written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const host = yield* hosted(EveryoneStillIn)
+      yield* host.record(stagedEvent)
+      const writing = yield* host.record(confirmedEvent)
+      // Before ItemsWritten: the batch says who and when, and no count, no outcome, no value and no line.
+      const batch = O.getOrThrow(batchOf(writing))
+      expect(batch.counts).toEqual(O.none())
+      expect(batch.confirmedBy).toBe("ana")
+      expect(batch.confirmedByName).toBe("Member ana")
+      expect(outcomesOf(writing)).toEqual(O.none())
+      expect(writing.changes).toEqual([])
+      expect(writing.lines).toEqual([])
+
+      // The items take a minute to write: the line carries that time, never the confirm's.
+      yield* TestClock.adjust("1 minute")
+      const writtenAt = yield* DateTime.now
+      const written = yield* host.record(writtenEvent)
+      expect(O.getOrThrow(batchOf(written)).counts).toEqual(
+        O.some(BatchCounts.make({ created: 1, updated: 1, already: 1, notImported: 1 }))
+      )
+      const outcomes = O.getOrThrow(outcomesOf(written))
+      // One outcome a row of the file, and the outcomes add up to them.
+      expect(outcomes.length).toBe(fileRows)
+      expect(outcomes).toEqual([
+        outcome({ rowNumber: 2, outcome: "created", reason: "" }),
+        outcome({ rowNumber: 3, outcome: "updated", reason: "" }),
+        outcome({
+          rowNumber: 4,
+          outcome: "already",
+          reason: plan.rows[2]?.status === "already" ? plan.rows[2].reason : ""
+        }),
+        outcome({
+          rowNumber: 5,
+          outcome: "notImported",
+          reason: plan.rows[3]?.status === "notImported" ? plan.rows[3].reason : ""
+        })
+      ])
+      const values = [
+        ...changesOf({ status: "ready", at: writtenAt }),
+        ...changesOf({ status: "update", at: writtenAt })
+      ]
+      expect(A.isReadonlyArrayNonEmpty(values)).toBe(true)
+      expect(written.changes).toEqual(values)
+      // One line, under the name the member record held, with today's words, at the time the items were written.
+      const line = O.getOrThrow(A.head(written.lines))
+      expect(DateTime.Equivalence(line.at, batch.confirmedAt)).toBe(false)
+      expect(written.lines).toEqual([
+        BatchLine.make({
+          id: line.id,
+          organizationId: org,
+          by: "ana",
+          byName: "Member ana",
+          action: "Imported items",
+          detail: `Created 1 items and replaced 1 from ${confirmTable.fileName}`,
+          at: writtenAt
+        })
+      ])
+    })
+  )
+
+  it.effect(
+    "a member the record no longer holds reads A former member on the confirm, its line and the take-back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const host = yield* hosted(NobodyStillIn)
+      yield* host.record(stagedEvent)
+      yield* host.record(confirmedEvent)
+      yield* host.record(writtenEvent)
+      const takenBack = yield* host.record(takenBackEvent)
+      const batch = O.getOrThrow(batchOf(takenBack))
+      expect(batch.confirmedByName).toBe(formerMember)
+      expect(A.map(takenBack.lines, (line) => line.byName)).toEqual([formerMember])
+      expect(O.map(batch.takeBack, (marked) => marked.byName)).toEqual(O.some(formerMember))
+    })
+  )
+
+  it.effect(
+    "a take-back writes who and when, and no count, no line and no outcome until its items are stored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const host = yield* hosted(EveryoneStillIn)
+      yield* host.record(stagedEvent)
+      yield* host.record(confirmedEvent)
+      const written = yield* host.record(writtenEvent)
+      const takenBack = yield* host.record(takenBackEvent)
+      const batch = O.getOrThrow(batchOf(takenBack))
+      const marked = O.getOrThrow(batch.takeBack)
+      expect(marked.by).toBe("ana")
+      expect(marked.byName).toBe("Member ana")
+      expect(marked.counts).toEqual(O.none())
+      // The confirm's own counts, outcomes and line stand as written; the take-back adds none of its own yet.
+      expect(batch.counts).toEqual(O.getOrThrow(batchOf(written)).counts)
+      expect(outcomesOf(takenBack)).toEqual(outcomesOf(written))
+      expect(takenBack.lines).toEqual(written.lines)
+    })
+  )
+})
+
+// -- The store, handed what the saga reports it did ----------------------------------------------------------
+
+const storeAt = DateTime.makeUnsafe(Date.UTC(2026, 10, 30, 12))
+const placeOf = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+/** The id of the plan's row `rowNumber`, as the saga names a row it skipped. */
+const rowOf = (rowNumber: number) => rowId({ rowNumber, part: O.some(0) })
+
+/** The store's twin over the staged plan, the import staged and confirmed, then written with `done`. */
+const writtenWith = Effect.fnUntraced(function* (
+  done: O.Option<WrittenDone>
+): Effect.fn.Return<ImportBatchesState, never, Scope.Scope> {
+  const built = yield* Layer.build(importBatchesMemory.pipe(Layer.provideMerge(ConfirmPlanStoreMemory)))
+  yield* Context.get(built, ConfirmPlanStore).stage({ organizationId: org, plan: staged })
+  const store = Context.get(built, ImportBatchStore)
+  yield* store.staged(
+    BatchStaged.make({ place: placeOf(1), importId, organizationId: org, fileName: confirmTable.fileName })
+  )
+  yield* store.confirmed(
+    BatchConfirmed.make({
+      place: placeOf(2),
+      importId,
+      organizationId: org,
+      plan: planId,
+      by: "ana",
+      byName: "Ana",
+      at: storeAt
+    })
+  )
+  yield* store.written(BatchWritten.make({ place: placeOf(3), importId, plan: planId, at: storeAt, done }))
+  return yield* Ref.get(Context.get(built, ImportBatchesMemory).ref)
+})
+
+describe("ImportBatchStore, from what the saga reports it did", () => {
+  it.effect(
+    "a row skipped changedSince is not imported, naming its SKU; one skipped alreadyThere is already there; the counts are the saga's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const written = yield* writtenWith(
+        O.some(
+          WrittenDone.make({
+            created: 0,
+            updated: 0,
+            skipped: [
+              SkippedRow.make({ row: rowOf(2), why: "alreadyThere" }),
+              SkippedRow.make({ row: rowOf(3), why: "changedSince" })
+            ]
+          })
+        )
+      )
+      const outcomes = O.getOrThrow(outcomesOf(written))
+      expect(A.take(outcomes, 2)).toEqual([
+        outcome({ rowNumber: 2, outcome: "already", reason: alreadyThere }),
+        outcome({ rowNumber: 3, outcome: "notImported", reason: changedAfterConfirm(storedBolt) })
+      ])
+      // The outcomes still add up to the file's rows.
+      expect(outcomes.length).toBe(fileRows)
+      expect(O.getOrThrow(batchOf(written)).counts).toEqual(
+        O.some(BatchCounts.make({ created: 0, updated: 0, already: 2, notImported: 2 }))
+      )
+      // Nothing the confirm wrote, so no value is recorded, and the line says so under the name read at confirm.
+      expect(written.changes).toEqual([])
+      expect(A.map(written.lines, (line) => [line.byName, line.detail])).toEqual([
+        ["Ana", `Created 0 items from ${confirmTable.fileName}`]
+      ])
+    })
+  )
+
+  it.effect(
+    "a report of every row written reads as the plan's own numbers do",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const reported = yield* writtenWith(O.some(WrittenDone.make({ created: 1, updated: 1, skipped: [] })))
+      const byPlan = yield* writtenWith(O.none())
+      expect(reported).toEqual(byPlan)
+      expect(O.getOrThrow(batchOf(reported)).counts).toEqual(
+        O.some(BatchCounts.make({ created: 1, updated: 1, already: 1, notImported: 1 }))
+      )
+      expect(reported.changes).toEqual([
+        ...changesOf({ status: "ready", at: storeAt }),
+        ...changesOf({ status: "update", at: storeAt })
+      ])
+    })
+  )
+})
+
+// -- Through the handler, every input handed twice ------------------------------------------------------------
+
+const importStream = `Import/${importId}`
+const at = DateTime.makeUnsafe(Date.UTC(2026, 10, 30))
+
+/** The input the host hands the handler for the import's event at `seq` in its stream. */
+const ofImport: {
+  (seq: number): (event: ImportBatchesInput["event"]) => ImportBatchesInput
+  (event: ImportBatchesInput["event"], seq: number): ImportBatchesInput
+} = dual(2, (event: ImportBatchesInput["event"], seq: number): ImportBatchesInput => ({
+  key: Import.ref(importId),
+  route: undefined,
+  source: Import.ref(importId),
+  event,
+  envelope: {
+    id: importId,
+    stream: importStream,
+    seq,
+    at,
+    commandId: `command-${seq}`,
+    correlationId: `command-${seq}`
+  },
+  state: undefined,
+  position: seq
+}))
+
+/**
+ * Hands each batch to the handler `ImportBatchesLive` builds over the twins, in order, the plan staged, and answers
+ * what the batches' twin holds. The import is read as confirmed.
+ */
+const handed = Effect.fnUntraced(function* (
+  ...batches: ReadonlyArray<ReadonlyArray<ImportBatchesInput>>
+): Effect.fn.Return<ImportBatchesState, never, Scope.Scope> {
+  const life = ImportState.Open.make({ organizationId: org, rows: fileRows, columns: columnsByHeading })
+  const built = yield* Layer.build(
+    ImportBatchesLive.pipe(
+      Layer.provide(
+        Layer.mock(Import, {
+          get: () => Effect.succeed(life),
+          schedule: () => Effect.die(Invariant.make({ message: "nothing is scheduled here" }))
+        })
+      ),
+      Layer.provide(EveryoneStillIn),
+      Layer.provideMerge(importBatchesMemory),
+      Layer.provideMerge(ConfirmPlanStoreMemory)
+    )
+  )
+  yield* Context.get(built, ConfirmPlanStore).stage({ organizationId: org, plan: staged })
+  const runtime = yield* Layer.build(RuntimeContext.phantom)
+  const projection = Context.get(built, ImportBatches)
+  for (const batch of batches) yield* projection.handle(batch).pipe(Effect.provideContext(runtime))
+  return yield* Ref.get(Context.get(built, ImportBatchesMemory).ref)
+})
+
+describe("ImportBatches, through the handler its Layer builds", () => {
+  const stagedInput = ofImport(stagedEvent, 1)
+  const confirmedInput = ofImport(confirmedEvent, 2)
+  const writtenInput = ofImport(writtenEvent, 3)
+  const tookBackInput = ofImport(takenBackEvent, 4)
+
+  it.effect(
+    "each event handed twice is written once: one batch, one set of outcomes and values, one line, four marks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const once = yield* handed([stagedInput], [confirmedInput], [writtenInput], [tookBackInput])
+      const twice = yield* handed(
+        [stagedInput],
+        [stagedInput],
+        [confirmedInput],
+        [confirmedInput],
+        [writtenInput],
+        [writtenInput],
+        [tookBackInput],
+        [tookBackInput]
+      )
+      expect(twice).toEqual(once)
+      expect(HashMap.size(twice.batches)).toBe(1)
+      expect(O.map(outcomesOf(twice), (rows) => rows.length)).toEqual(O.some(fileRows))
+      expect(twice.lines.length).toBe(1)
+      expect(HashSet.size(twice.marks)).toBe(4)
+      expect(batchOf(twice)).toEqual(
+        O.some(
+          ImportBatch.make({
+            id: planId,
+            importId,
+            organizationId: org,
+            confirmedBy: "ana",
+            confirmedByName: "Member ana",
+            confirmedAt: at,
+            counts: O.some(BatchCounts.make({ created: 1, updated: 1, already: 1, notImported: 1 })),
+            takeBack: O.some(
+              BatchTakeBack.make({ id: "command-4", by: "ana", byName: "Member ana", at, counts: O.none() })
+            )
+          })
+        )
+      )
+    })
+  )
+})
