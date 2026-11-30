@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -58,12 +59,8 @@ describe("an import's result", () => {
       const wire = yield* S.encodeEffect(ImportResult)(result)
       const decoding = new TestSchema.Asserts(ImportResult).decoding()
       const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...wire, fixed: { ...wire.fixed, cells: 1 } }))
-      expect(issue).toBeInstanceOf(SchemaIssue.InvalidType)
-      if (issue instanceof SchemaIssue.InvalidType) {
-        expect(SchemaAST.resolveAt("expected")(issue.ast)).toBe(
-          "a result whose counts are the rows of each outcome, and whose fixed cells are at least its fixed rows"
-        )
-      }
+      assertInstanceOf(issue, SchemaIssue.InvalidType)
+      expect(SchemaAST.resolveIdentifier(issue.ast)).toBe("ImportResult")
       const decoded = yield* decoding.decodeUnknownEffect(wire)
       expect(decoded).toMatchObject({ ...expected, fixed: { rows: 2, cells: 2 } })
       expect(decoded.created + decoded.updated + decoded.already + decoded.notImported + decoded.takenBack).toBe(15)

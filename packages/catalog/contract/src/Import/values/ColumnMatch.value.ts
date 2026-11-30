@@ -46,24 +46,25 @@ class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>
  * How one field is filled, by how that was settled: by a heading (with its column), by a person (with the column
  * they chose, or none on purpose), or not at all. `matchedColumn` answers the column whatever settled it.
  */
-export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading, MatchedByPerson, NotMatched)).pipe(
-  S.annotate({
+export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading, MatchedByPerson, NotMatched))
+  .annotate({
     identifier: "ColumnMatch",
     description: "How one field is filled: from which file column, and how that was settled"
-  }),
-  S.toTaggedUnion("how"),
-  withStatics((Cases) => {
-    type Cases = typeof Cases.Type
-    return {
-      matchedColumn: (match: Cases): O.Option<ColumnPick> =>
-        Cases.match(match, {
-          heading: (byHeading) => O.some(byHeading.column),
-          person: (byPerson) => byPerson.column,
-          none: () => O.none()
-        })
-    }
   })
-)
+  .pipe(
+    S.toTaggedUnion("how"),
+    withStatics((Cases) => {
+      type Cases = typeof Cases.Type
+      return {
+        matchedColumn: (match: Cases): O.Option<ColumnPick> =>
+          Cases.match(match, {
+            heading: (byHeading) => O.some(byHeading.column),
+            person: (byPerson) => byPerson.column,
+            none: () => O.none()
+          })
+      }
+    })
+  )
 /** The decoded value of `ColumnMatch`: how one field is filled. */
 export type ColumnMatch = typeof ColumnMatch.Type
 /** `ColumnMatch` on the wire. */

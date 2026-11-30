@@ -5,9 +5,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertSome } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -129,7 +130,7 @@ const sendWith = (acquire: typeof acquireHandler) =>
           })
           return { status: response.status, json }
         }),
-      ({ dispose }) => dispose.pipe(Effect.catchTag("UploadTestError", (failure) => Effect.die(failure)))
+      ({ dispose }) => dispose
     )
   )
 
@@ -225,6 +226,21 @@ describe("the published upload routes", () => {
       expect(didDispose).toBe(true)
     })
   )
+
+  it.effect(
+    "returns a disposal failure after reading a successful response",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const failure = uploadFailure("dispose handler")("Disposal rejected")
+      const sendBroken = sendWith(
+        Effect.succeed({
+          handle: () => Effect.succeed(new Response("{}")),
+          dispose: Effect.fail(failure)
+        })
+      )
+      const exit = yield* Effect.exit(sendBroken(new Request(uploadUrl)))
+      assertSome(Exit.findErrorOption(exit), failure)
+    })
+  )
 })
 
 describe("a file problem", () => {
@@ -241,6 +257,7 @@ describe("a file problem", () => {
 
   it("gives each kind its heading, using the screen's noun for an empty file", () => {
     expect(fileProblemTitle("empty", "items")).toBe("This file has no items")
+    expect(fileProblemTitle("empty", "invoices")).toBe("This file has no invoices")
     expect(fileProblemTitle("wrongType", "items")).toBe("This file is not a spreadsheet")
     expect(fileProblemTitle("noHeaderRow", "items")).toBe("No column names found")
     expect(fileProblemTitle("tooLarge", "items")).toBe("This file is too large")

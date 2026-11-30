@@ -51,17 +51,18 @@ class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbo
  * active flag beside a discontinued date), so "discontinued and active" cannot be said: an item with a
  * discontinued date is not active. Stored as the two columns it replaces; `stockingOf` reads them.
  */
-export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactive, Discontinued)).pipe(
-  S.annotate({ identifier: "Stocking", description: "Whether the item is in use, and since when it is not stocked" }),
-  S.toTaggedUnion("kind"),
-  withStatics((Cases) => {
-    type Cases = typeof Cases.Type
-    return {
-      discontinuedOn: (stocking: Cases): O.Option<string> =>
-        Cases.guards.discontinued(stocking) ? O.some(stocking.on) : O.none()
-    }
-  })
-)
+export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactive, Discontinued))
+  .annotate({ identifier: "Stocking", description: "Whether the item is in use, and since when it is not stocked" })
+  .pipe(
+    S.toTaggedUnion("kind"),
+    withStatics((Cases) => {
+      type Cases = typeof Cases.Type
+      return {
+        discontinuedOn: (stocking: Cases): O.Option<string> =>
+          Cases.guards.discontinued(stocking) ? O.some(stocking.on) : O.none()
+      }
+    })
+  )
 /** The decoded value of `Stocking`. */
 export type Stocking = typeof Stocking.Type
 /** `Stocking` on the wire. */

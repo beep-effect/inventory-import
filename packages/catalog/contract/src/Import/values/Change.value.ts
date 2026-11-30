@@ -58,7 +58,7 @@ class AcceptedProposal extends S.Opaque<AcceptedProposal, { readonly brand: uniq
   S.Struct({
     how: S.tag("acceptedProposal"),
     ...changed,
-    source: LiteralKit(["rule", "model"]).pipe(
+    source: ChangeSource.pick(["rule", "model"]).pipe(
       S.annotateKey({ description: "Who proposed it: a rule, or a model's suggestion" })
     ),
     basis: proposalBasis,
@@ -78,28 +78,30 @@ class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>
  * or the person typed it. Only a value that came from a proposal has a basis and a confidence; `changeSource` and
  * `changeDecidedBy` answer who was behind it in each case.
  */
-export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue)).pipe(
-  S.annotate({
+export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue))
+  .annotate({
     identifier: "Change",
     description: "One value that differs from the file, and how it came to stand"
-  }),
-  S.toTaggedUnion("how"),
-  withStatics((Cases) => {
-    type Cases = typeof Cases.Type
-    return {
-      changeSource: (change: Cases): ChangeSource =>
-        Cases.match(change, {
-          appliedByRule: (): ChangeSource => "rule",
-          acceptedProposal: (accepted): ChangeSource => accepted.source,
-          typed: (): ChangeSource => "person"
-        }),
-      changeDecidedBy: (change: Cases): "rule" | "person" => (Cases.guards.appliedByRule(change) ? "rule" : "person"),
-      changeBasis: (change: Cases): O.Option<string> => (Cases.guards.typed(change) ? O.none() : O.some(change.basis)),
-      changeConfidence: (change: Cases): O.Option<Confidence> =>
-        Cases.guards.typed(change) ? O.none() : change.confidence
-    }
   })
-)
+  .pipe(
+    S.toTaggedUnion("how"),
+    withStatics((Cases) => {
+      type Cases = typeof Cases.Type
+      return {
+        changeSource: (change: Cases): ChangeSource =>
+          Cases.match(change, {
+            appliedByRule: (): ChangeSource => "rule",
+            acceptedProposal: (accepted): ChangeSource => accepted.source,
+            typed: (): ChangeSource => "person"
+          }),
+        changeDecidedBy: (change: Cases): "rule" | "person" => (Cases.guards.appliedByRule(change) ? "rule" : "person"),
+        changeBasis: (change: Cases): O.Option<string> =>
+          Cases.guards.typed(change) ? O.none() : O.some(change.basis),
+        changeConfidence: (change: Cases): O.Option<Confidence> =>
+          Cases.guards.typed(change) ? O.none() : change.confidence
+      }
+    })
+  )
 /** The decoded value of `Change`: one value that differs from the file, and how it came to stand. */
 export type Change = typeof Change.Type
 /** `Change` on the wire. */

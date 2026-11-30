@@ -31,6 +31,7 @@ import {
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
@@ -53,6 +54,34 @@ const junkField = Arbitrary.schema(
 )
 
 describe("a row's decision", () => {
+  it.effect(
+    "preserves the exact stored-item choice flags",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(RowDecision)
+      for (const [wire, stored] of [
+        [{}, StoredChoice.cases.undecided.make({})],
+        [{ stored: "keep" }, StoredChoice.cases.keep.make({})],
+        [{ stored: "replace" }, StoredChoice.cases.replace.make({})]
+      ] as const) {
+        const decision = decisionOf({ stored })
+        yield* asserts.decoding().succeedEffect(wire, decision)
+        yield* asserts.encoding().succeedEffect(decision, wire)
+      }
+    })
+  )
+
+  it.effect(
+    "keeps the unrelated undo when an acceptance overrides the undo of the same field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* new TestSchema.Asserts(RowDecision)
+        .decoding()
+        .succeedEffect(
+          { accepted: ["unitCost"], reverted: ["unitCost", "uom"] },
+          decisionOf({ accepted: ["unitCost"], reverted: ["uom"] })
+        )
+    })
+  )
+
   it.effect(
     "encodes the keep whether or not the row was left out",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -93,7 +122,7 @@ describe("a row's decision", () => {
     ([flags]) =>
       Effect.gen(function* () {
         const { accepted } = flags
-        const both = { ...flags, reverted: A.dedupe([...flags.reverted, ...accepted]) }
+        const both = RowDecisionFlags.make({ ...flags, reverted: A.dedupe([...flags.reverted, ...accepted]) })
         const sent = yield* S.encodeEffect(RowDecisionFlags)(both)
         const read = yield* S.decodeEffect(RowDecision)(sent)
         expect(read.accepted).toEqual(accepted)
@@ -108,11 +137,14 @@ describe("a row's decision", () => {
     [Arbitrary.schema(RowDecisionFlags), junkField, Arbitrary.schema(S.String.check(S.isMaxLength(100)))],
     ([flags, junk, value]) =>
       Effect.gen(function* () {
-        const withJunk = { ...flags, edits: { ...flags.edits, [junk]: value } }
-        const sent = yield* S.encodeEffect(RowDecisionFlags)(withJunk)
-        const decoded = yield* S.decodeEffect(RowDecision)(sent)
-        expect(decisionFromFlags(withJunk)).toEqual(decoded)
-        expect(R.has(decisionFromFlags(withJunk).edits, junk)).toBe(false)
+        const constructed = decisionFromFlags(
+          RowDecisionFlags.make({ ...flags, edits: { ...flags.edits, [junk]: value } })
+        )
+        const sent = yield* S.encodeEffect(RowDecisionFlags)(flags)
+        const decoded = yield* S.decodeEffect(RowDecision)({ ...sent, edits: { ...sent.edits, [junk]: value } })
+        expect(decoded).toEqual(constructed)
+        expect(R.has(constructed.edits, junk)).toBe(false)
+        expect(R.has(decoded.edits, junk)).toBe(false)
       }),
     runs
   )

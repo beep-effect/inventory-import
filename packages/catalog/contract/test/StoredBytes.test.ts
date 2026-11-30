@@ -1,7 +1,6 @@
 /**
- * What is stored keeps its bytes. Each value below is a column as the local database held it after the messy sample
- * was imported (captured, not written by hand): decoded through today's schema and encoded again, it is the same
- * text, so no stored row needs rewriting.
+ * What is stored keeps its bytes. The fixtures include columns captured after importing the messy sample and a
+ * deliberately unmatched column choice. Decoding and encoding them preserves the original text.
  *
  * @packageDocumentation
  */
@@ -11,6 +10,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -33,6 +33,17 @@ const rowJson =
   '{"rowNumber":2,"cells":[{"text":"Fiberglass Crate"},{"text":""},{"text":"XRR-0266"},{"text":"false"},{"text":"2025-02-26"},{"text":"2024-01-03"},{"text":"3911"},{"text":"fragile"},{"text":"BX"},{"text":"packaging"},{"text":"Fiberglass crate, general purpose"},{"text":"4.58"}]}'
 
 describe("stored JSON", () => {
+  it.effect(
+    "preserves a deliberate unmatch and its saved revision",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const stored = '[{"field":"reorderPoint","column":null,"by":"person","at":12}]'
+      const choice = MappingChoice.make({ field: "reorderPoint", column: O.none(), by: "person", at: 12 })
+      const asserts = new TestSchema.Asserts(MappingChoice.pipe(S.Array, S.fromJsonString))
+      yield* asserts.decoding().succeedEffect(stored, [choice])
+      yield* asserts.encoding().succeedEffect([choice], stored)
+    })
+  )
+
   it.effect("a decision, the column choices, a file's head and a staged row decode and encode to the same bytes", () =>
     Effect.gen(function* () {
       yield* sameBytes('{"accepted":["quantityOnHand"]}', S.fromJsonString(RowDecision))

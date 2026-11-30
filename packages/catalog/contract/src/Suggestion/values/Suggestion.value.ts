@@ -84,13 +84,12 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
  */
 export const Suggestion = SuggestionKind.mapMembers(() =>
   Tuple.make(NameSuggestion, CategorySuggestion, ColumnSuggestion)
-).pipe(
-  S.annotate({
+)
+  .annotate({
     identifier: "Suggestion",
     description: "A stored suggestion for something the fixed rules cannot settle; the person accepts or rejects it"
-  }),
-  S.toTaggedUnion("kind")
-)
+  })
+  .pipe(S.toTaggedUnion("kind"))
 /** The decoded value of `Suggestion`. */
 export type Suggestion = typeof Suggestion.Type
 /** `Suggestion` on the wire. */

@@ -177,7 +177,7 @@ const describesItems = (facets: ItemFacetsShape): boolean =>
   spans(facets.unitCost, facets.total)
 
 // What generated facets are counted from: the items themselves, as the host counts them in SQL.
-const FacetItems = S.Array(
+class FacetItem extends S.Opaque<FacetItem, { readonly brand: unique symbol }>()(
   S.Struct({
     category: Category,
     uom: Uom,
@@ -185,10 +185,12 @@ const FacetItems = S.Array(
     lotTracked: S.Boolean,
     quantityOnHand: quantityEnd,
     unitCost: UnitCost
+  }).annotate({
+    identifier: "FacetItem",
+    description: "The fields of one item used to count facets and set their ranges"
   })
-)
-type FacetItems = typeof FacetItems.Type
-type FacetItem = FacetItems[number]
+) {}
+const FacetItems = S.Array(FacetItem)
 
 /** Each value the items have, with how many have it: a value no item has is not listed. */
 const countsOf: {

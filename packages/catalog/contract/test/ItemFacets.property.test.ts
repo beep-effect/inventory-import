@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -37,8 +38,8 @@ const rangeNames: ReadonlyArray<RangeName> = ["quantityOnHand", "unitCost"]
 
 describe("facet ranges on the wire", () => {
   it.effect(
-    "round-trips null endpoints and distinct numeric endpoints, including zero",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    "round-trips null endpoints and numeric ranges, and rejects fractional quantities",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ItemFacets> {
       const asserts = new TestSchema.Asserts(ItemFacets)
       const blank = { total: 0, category: [], uom: [], isActive: [], lotTracked: [] }
       const noEndpoints = { min: null, max: null }
@@ -62,6 +63,12 @@ describe("facet ranges on the wire", () => {
       }
       yield* asserts.decoding().succeedEffect(wire, decoded)
       yield* asserts.encoding().succeedEffect(decoded, wire)
+      const issue = yield* Effect.flip(
+        asserts.decoding().decodeUnknownEffect({ ...wire, quantityOnHand: { ...wire.quantityOnHand, min: 1.25 } })
+      )
+      expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
+        ["quantityOnHand", "min"]
+      ])
     })
   )
 })
@@ -201,9 +208,9 @@ describe("what the Items filters offer", () => {
     ([facets, pick, cut, quantities, costs]) => {
       // Each list counts the items under two of its values, chosen by the draw, cut where the draw says: every count
       // stays within a stock number's bound, and each range runs from the lower drawn end to the higher.
-      const rangeOver = (ends: ReadonlyArray<number>): Range => ({
-        min: A.head(A.sort(ends, Order.Number)),
-        max: A.last(A.sort(ends, Order.Number))
+      const rangeOver = (ends: readonly [number, number]): Range => ({
+        min: O.some(A.min(ends, Order.Number)),
+        max: O.some(A.max(ends, Order.Number))
       })
       const counted = (total: number): ItemFacets => {
         const split = (values: ReadonlyArray<string>): Listed =>

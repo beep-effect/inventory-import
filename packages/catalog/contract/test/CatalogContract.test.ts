@@ -16,13 +16,19 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as HttpApi from "effect/http-api/HttpApi"
+import * as HttpApiClient from "effect/http-api/HttpApiClient"
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ImportsApi, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -115,6 +121,27 @@ describe("every schema generates only valid values", () => {
 })
 
 describe("the wire", () => {
+  for (const [name, codec] of [
+    ["ImportId", ImportId],
+    ["ItemId", ItemId]
+  ] as const) {
+    it.effect(
+      `${name} accepts a version 4 UUID and refuses other UUID forms`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportId | ItemId> {
+        const decoding = new TestSchema.Asserts(codec).decoding()
+        const v4 = "550e8400-e29b-41d4-a716-446655440000"
+        yield* decoding.succeedEffect(v4, codec.make(v4))
+        for (const refused of [
+          "f81d4fae-7dec-11d0-a765-00a0c91e6bf6",
+          "00000000-0000-0000-0000-000000000000",
+          "ffffffff-ffff-ffff-ffff-ffffffffffff"
+        ]) {
+          yield* Effect.flip(decoding.decodeUnknownEffect(refused))
+        }
+      })
+    )
+  }
+
   it.effect("a cost is a decimal in code and its shortest digits on the wire", () =>
     Effect.gen(function* () {
       const cost = yield* S.decodeEffect(UnitCost)("012.50")
@@ -268,6 +295,22 @@ describe("a stored suggestion", () => {
 })
 
 describe("stored change provenance", () => {
+  it.effect(
+    "refuses person as the source of an accepted proposal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const proposal = {
+        how: "acceptedProposal",
+        field: "uom",
+        from: "bx",
+        to: "BX",
+        basis: "The unit is written as BX."
+      }
+      const decoding = new TestSchema.Asserts(Change.cases.acceptedProposal).decoding()
+      const refused = yield* Effect.isFailure(decoding.decodeUnknownEffect({ ...proposal, source: "person" }))
+      expect(refused).toBe(true)
+    })
+  )
+
   it("records who proposed and who decided, and reads legacy missing evidence", () => {
     const fields = {
       field: "uom",
@@ -303,6 +346,35 @@ describe("stored change provenance", () => {
       Change.cases.acceptedProposal.make({ ...fields, source: "model", basis: "", confidence: O.none() })
     )
   })
+})
+
+describe("the published decide response", () => {
+  it.effect(
+    "defaults an older response and preserves a current conflict with no stored decision",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      HttpApiEndpoint.Errors<typeof ImportsApi.endpoints.decide> | HttpClientError.HttpClientError | S.SchemaError
+    > {
+      const decode = HttpApiClient.decodeResponse(HttpApi.make("decideTest").add(ImportsApi), {
+        group: "imports",
+        endpoint: "decide"
+      })
+      const request = HttpClientRequest.put("/imports/550e8400-e29b-41d4-a716-446655440000/decisions")
+      const older = yield* decode(
+        HttpClientResponse.fromWeb(request, new Response('{"revision":7,"changed":false,"notApplied":[]}'))
+      )
+      expect(older.decidedSince).toEqual([])
+      const current = yield* decode(
+        HttpClientResponse.fromWeb(
+          request,
+          new Response(
+            '{"revision":8,"changed":false,"notApplied":[],"decidedSince":[{"rowId":"row-7","theirs":null}]}'
+          )
+        )
+      )
+      expect(current.decidedSince).toEqual([{ rowId: "row-7", theirs: O.none() }])
+    })
+  )
 })
 
 describe("a decision invalidated by a rematch", () => {

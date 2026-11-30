@@ -88,17 +88,18 @@ class RowTakenBack extends S.Opaque<RowTakenBack, { readonly brand: unique symbo
  */
 export const RowOutcome = OutcomeKind.mapMembers(() =>
   Tuple.make(RowCreated, RowUpdated, RowAlready, RowNotImported, RowTakenBack)
-).pipe(
-  S.annotate({ identifier: "RowOutcome", description: "What the confirms did with one row of the file" }),
-  S.toTaggedUnion("outcome"),
-  withStatics((Cases) => {
-    type Cases = typeof Cases.Type
-    return {
-      outcomeReasonOf: (row: Cases): O.Option<string> =>
-        Cases.guards.already(row) || Cases.guards.notImported(row) ? O.some(row.reason) : O.none()
-    }
-  })
 )
+  .annotate({ identifier: "RowOutcome", description: "What the confirms did with one row of the file" })
+  .pipe(
+    S.toTaggedUnion("outcome"),
+    withStatics((Cases) => {
+      type Cases = typeof Cases.Type
+      return {
+        outcomeReasonOf: (row: Cases): O.Option<string> =>
+          Cases.guards.already(row) || Cases.guards.notImported(row) ? O.some(row.reason) : O.none()
+      }
+    })
+  )
 /** The decoded value of `RowOutcome`: what the confirms did with one row of the file. */
 export type RowOutcome = typeof RowOutcome.Type
 /** `RowOutcome` on the wire. */
