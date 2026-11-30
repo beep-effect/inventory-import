@@ -15,7 +15,7 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
-import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, requireOpenImport } from "../Import.rejection.ts"
+import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, openSeenImport } from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ImportConfirmed from "../events/ImportConfirmed.event.ts"
 import { Digest } from "../values/Digest.value.ts"
@@ -124,9 +124,7 @@ export const decide: {
     before: ImportState.State,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const actor = yield* CurrentActor
-    const s = yield* requireOpenImport({ state: before, actor })
-    if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
+    const { actor, state: s } = yield* openSeenImport(before, cmd)
     if (cmd.planAt !== s.changes) return yield* PlanBehind.make({ last: s.changes })
     if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})
     if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {

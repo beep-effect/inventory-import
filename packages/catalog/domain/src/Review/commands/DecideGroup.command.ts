@@ -24,8 +24,7 @@ import {
   MatchedSince,
   NotOpen,
   NotPermitted,
-  ReviewMovedOn,
-  requireOpenImport
+  ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -36,6 +35,7 @@ import { Rows } from "../../values/Rows.value.ts"
 import { Size } from "../../values/Size.value.ts"
 import { Step } from "../../values/Step.value.ts"
 import type { ReviewRefusal } from "../Review.rejection.ts"
+import { openReview } from "../Review.rejection.ts"
 import { replyToGroup } from "../ReviewReply.rules.ts"
 import { GroupPatches } from "../values/GroupPatches.value.ts"
 import { GroupRows } from "../values/GroupRows.value.ts"
@@ -145,8 +145,7 @@ export const decide: {
     { life: read, group }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const actor = yield* CurrentActor
-    const life = { state: yield* requireOpenImport({ state: read.state, actor }), record: read.record }
+    const { actor, life } = yield* openReview(read)
     if (!GroupState.guards.Untouched(group.state)) return yield* StepTaken.make({})
     if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})
     if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })

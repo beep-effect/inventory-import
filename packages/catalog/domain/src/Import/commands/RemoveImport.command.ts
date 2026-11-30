@@ -14,7 +14,7 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
-import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, requireOpenImport } from "../Import.rejection.ts"
+import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, openSeenImport } from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ImportRemoved from "../events/ImportRemoved.event.ts"
 
@@ -84,9 +84,7 @@ export const decide: {
     before: ImportState.State,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const actor = yield* CurrentActor
-    const s = yield* requireOpenImport({ state: before, actor })
-    if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
+    const { actor, state: s } = yield* openSeenImport(before, cmd)
     if (s.inForce !== 0 || s.standing !== 0) return yield* HasItemsInForce.make({})
     return [ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId })]
   })
