@@ -120,3 +120,25 @@ is not reached from them today. The four `Effect.gen` callbacks in this step's t
 `vendors[0].cost` for RCY-3664, a later line's box after an earlier one's), and a Save that goes through moves
 nothing. Checks: the form package 3 files and 38 tests, catalog web 47 files and 441 tests, access web 2 files and 21
 tests, each type-check and lint clean. Focus in the popovers has not been seen on screen.
+
+## Seen on screen, after the merge of step 3
+
+Headless browser, the dev server of this branch on port 5175, a fresh database, signed in as Dana Whitfield, "Use
+items_messy.csv", Review, the "Cannot import" tab (21), 2026-11-29.
+
+- "Fix dimensions for Zinc-Plated Spring" (row 91): focus opened in Length. "Save dimensions" pressed: focus was in
+  Height, marked, under it "Dimensions cannot be read: the cell is cut off or is not length, width, height and unit."
+- Typed 2 with no click: it landed in Height. Width cleared, Save: focus was in Width, marked, the first marked box.
+- Typed 3 and pressed Enter: the popover closed; Cannot import read 20 and Ready 156.
+- "Fix vendors for Poly Bar Stock" (row 80): a click in Name, then "Save vendors": focus was in Unit cost of vendor 1
+  (`vendors[0].cost`), marked, "Vendor 1 (Keystone Components) has no unit cost."
+- Typed 12.50 with no click, "Add a vendor", K-1 in vendor 2's Vendor SKU, Save: focus was in vendor 2's Name,
+  marked, "Vendor 2 has no name."
+- 2.5 in vendor 1's Lead time, Enter pressed in vendor 2's Vendor SKU: focus went up to vendor 1's Lead time, marked,
+  "Vendor 1 (Keystone Components) has the lead time 2.5, not a whole number of days."; vendor 2's Name kept its
+  sentence.
+- Lead time 14, vendor 2 named Harbor Supply with unit cost 11, Save: the popover closed; Cannot import read 19 and
+  Ready 157.
+
+Seen and not mended: the Vendors popover opened with focus on its Close button, not in a box. Not seen: a cell of
+four vendors (its count problem marks no box), the dark theme, a phone's width.
