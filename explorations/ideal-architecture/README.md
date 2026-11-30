@@ -4,8 +4,8 @@ title: Ideal architecture
 description: What inventory-import becomes as a model-first Turborepo of deep packages, shipped with Alchemy.
 status: graduated
 stage: graduated
-next: its goals carry the work (the table "Goals" below); DECISIONS.md stays the binding architecture log
-goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, ci-cache, shape-rules, idiom-rules, import-organization, change-classification, create-package]
+next: its goals carry the work (the table "Goals" below); infra waits on Benjamin's Cloudflare login and `alchemy state bootstrap`; DECISIONS.md stays the binding architecture log
+goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, shape-rules, idiom-rules, import-organization, change-classification, create-package]
 ---
 
 # Ideal architecture
@@ -41,7 +41,7 @@ Status as of 2026-11-29; each goal's SPEC is the current word.
 | [ui-packages](../../goals/ui-packages/SPEC.md) | step 6, [BRIEF-ui-packages.md](BRIEF-ui-packages.md) | done |
 | [contexts](../../goals/contexts/SPEC.md) | step 7, [BRIEF-contexts.md](BRIEF-contexts.md) | done |
 | [beep-xlsx](../../goals/beep-xlsx/SPEC.md) | step 8, [BRIEF-xlsx.md](BRIEF-xlsx.md) | done |
-| [infra](../../goals/infra/SPEC.md) | step 9, [BRIEF-infra.md](BRIEF-infra.md) | done |
+| [infra](../../goals/infra/SPEC.md) | step 9, [BRIEF-infra.md](BRIEF-infra.md) | active; waits on his Cloudflare login |
 | [atoms](../../goals/atoms/SPEC.md) | [BRIEF-atoms.md](BRIEF-atoms.md), after infra | done |
 | [tooling-cli](../../goals/tooling-cli/SPEC.md) | [BRIEF-tooling-cli.md](BRIEF-tooling-cli.md) | done |
 | [defaults-at-boundaries](../../goals/defaults-at-boundaries/SPEC.md) | decision "the defaults law" (2026-11-23) | done |
@@ -50,7 +50,6 @@ Status as of 2026-11-29; each goal's SPEC is the current word.
 | [person-session](../../goals/person-session/SPEC.md) | step 3 of focus-and-friction, on his answer | active; step 1 is his |
 | [alchemy-uptake](../../goals/alchemy-uptake/SPEC.md) | his request, from [research 05](research/05-alchemy-unused.md) | done |
 | [ci-speed](../../goals/ci-speed/SPEC.md) | his request of 2026-11-26 for an audit | active |
-| [ci-cache](../../goals/ci-cache/SPEC.md) | ci-speed's step 9, moved by his decision of 2026-11-29 | active |
 | [change-classification](../../goals/change-classification/SPEC.md) | his request of 2026-11-29, the decision "change classification, round two" | done |
 | [shape-rules](../../goals/shape-rules/SPEC.md) | his six rules of 2026-11-29 | active |
 | [idiom-rules](../../goals/idiom-rules/SPEC.md) | his three rules of 2026-11-29 | active |
