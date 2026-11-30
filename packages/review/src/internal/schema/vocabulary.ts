@@ -12,6 +12,16 @@ import { $ReviewId } from "../identity.ts"
 
 const $I = $ReviewId.create("ReviewRegion")
 
+const RuleFixMode = LiteralKit(["propose", "apply"]).pipe(
+  $I.annoteSchema("RuleFixMode", { description: "Whether rule fixes arrive as proposals or in force" })
+)
+
+/** Whether rule fixes wait for acceptance or arrive in force. */
+export type RuleFixMode = typeof RuleFixMode.Type
+
+/** The review's two ways of presenting rule fixes. */
+export const ruleFixModes = RuleFixMode.Enum
+
 /** Amber for a choice only the person can make, red for a value that cannot be imported as it is. */
 export const ProblemTone = LiteralKit(["decision", "blocker"]).pipe(
   $I.annoteSchema("ProblemTone", {

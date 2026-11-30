@@ -49,6 +49,15 @@
           {
             "name": "@tanstack/react-query",
             "message": "Server state is an atom: makeApiAtoms(tag).query for a read, .write for a write, optimisticWrite for one the screen shows at once (@inventory/client)."
+          },
+          {
+            // TanStack Form hands out its store's hooks under its own name. TanStack owns a form's state and atoms
+            // bridge it (explorations/ideal-architecture, "forms: TanStack Form replaces react-hook-form"), so the
+            // store is read in one module, the one exception: the form layer's integration module,
+            // packages/foundation/ui-system/form/src/FormHook.component.tsx, which says so on its one import.
+            "name": "@tanstack/react-form",
+            "importNames": ["useSelector", "useStore"],
+            "message": "A form's store is read in one place, @inventory/form's FormHook: draw a box with the form's own fields (form.AppField), and read the form's state in an atom with formState from @inventory/form/Form (goals/forms)."
           }
         ]
       }

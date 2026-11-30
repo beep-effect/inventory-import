@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -174,8 +175,12 @@ const world = (id: ImportId) => {
 }
 
 /** The person changes rows on the screen. */
-const decide = (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: RowChanges) =>
+const decide: {
+  (id: ImportId, changes: RowChanges): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: RowChanges): void
+} = dual(3, (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: RowChanges): void =>
   registry.set(draftEvents(id), DraftEvent.Decided({ changes }))
+)
 
 describe("a saved decision", () => {
   it.live(

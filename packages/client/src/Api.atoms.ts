@@ -34,6 +34,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { NotSentElsewhere } from "./Member.atoms.ts"
 import { asPressed, memberKey } from "./Member.atoms.ts"
+import { pageRuntime } from "./PageRuntime.browser.ts"
 import { isTransient } from "./SayError.rules.ts"
 
 /**
@@ -65,7 +66,7 @@ export const provideApi = <R>(layer: Layer.Layer<R>): readonly [Atom.Atom<unknow
  * One instance for the tab, not one per registry, so code that is not an atom (an upload when it lands, a confirm or a
  * take-back once the server has answered) can say what it changed with `invalidate`.
  */
-const reactivity: Reactivity.Reactivity = Effect.runSync(Reactivity.make)
+const reactivity: Reactivity.Reactivity = pageRuntime().runSync(Reactivity.make)
 
 /** Says that what `keys` name has changed: every read registered under one of them asks again. */
 export const invalidate = (keys: Reactivity.KeysInput): void => reactivity.invalidateUnsafe(keys)
@@ -136,7 +137,7 @@ const freshEnough = Duration.seconds(1)
 
 /** After everything that is running now: a write to an atom is never made from inside another atom's read. */
 export const later = (act: () => void): void => {
-  Effect.runFork(Effect.sync(act).pipe(Effect.delay(Duration.zero)))
+  pageRuntime().runFork(Effect.sync(act).pipe(Effect.delay(Duration.zero)))
 }
 
 /** The registry an atom is read in, for a write that has to hold something in it. */
@@ -176,7 +177,7 @@ const keepFor = (
   done: () => void
 ): Keep => {
   const release = registry.mount(held)
-  const timer = Effect.runFork(
+  const timer = pageRuntime().runFork(
     Effect.sleep(keeping === "page" ? Duration.infinity : keepUnwatched).pipe(
       Effect.andThen(
         Effect.sync(() => {
@@ -188,7 +189,7 @@ const keepFor = (
   )
   return {
     letGo: () => {
-      Effect.runFork(timer.pipe(Fiber.interrupt))
+      pageRuntime().runFork(timer.pipe(Fiber.interrupt))
       release()
     }
   }

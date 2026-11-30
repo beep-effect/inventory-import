@@ -7,7 +7,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -15,18 +15,10 @@ import * as Str from "effect/String"
 
 import type { CsvRecord } from "@beep/csv/CsvTable"
 
-import type {
-  Choice,
-  FixGroup,
-  ProblemKind,
-  ReviewColumn,
-  ReviewWords,
-  RowView,
-  Why
-} from "../../ReviewRegion.schema.ts"
+import type { FixGroup, ProblemKind, ReviewColumn, ReviewWords, RowView } from "../../ReviewRegion.schema.ts"
+import { Choice, ReviewRow, Why } from "../../ReviewRegion.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import { TotalCells } from "../schema/totalCells.ts"
-import { rowName } from "./standing.ts"
 
 /** What the import will carry, by how each row got ready: the lines of the confirm step. */
 export function importSummary(
@@ -99,19 +91,21 @@ export function heldLines(input: {
   readonly words: ReviewWords
 }): ReadonlyArray<CsvRecord> {
   const kinds = kindsOf(input.problemKinds)
-  const lines: Array<CsvRecord> = [["Row", "Reason", ...A.map(input.columns, (column) => column.label)]]
-  for (const view of input.views) {
-    if (view.status === "ready") continue
-    const reason = reasonOf({ view, kinds, words: input.words })
-    lines.push([
-      rowName(view.row),
-      reason,
-      ...A.map(input.columns, (column) =>
-        O.match(TotalCells.text(view.original, column.id), { onNone: () => "", onSome: identity })
-      )
-    ])
-  }
-  return lines
+  const header: CsvRecord = ["Row", "Reason", ...A.map(input.columns, (column) => column.label)]
+  return A.prepend(
+    A.flatMap(input.views, (view): ReadonlyArray<CsvRecord> =>
+      view.status === "ready"
+        ? []
+        : [
+            [
+              ReviewRow.nameOf(view.row),
+              reasonOf({ view, kinds, words: input.words }),
+              ...A.map(input.columns, (column) => TotalCells.textOrEmpty(view.original, column.id))
+            ]
+          ]
+    ),
+    header
+  )
 }
 
 /**
@@ -134,7 +128,7 @@ export const choicesOf = (fix: {
 }): O.Option<ReadonlyArray<string>> =>
   O.map(
     O.liftPredicate(fix, (fix) => !O.exists(fix.confidence, (confidence) => confidence !== "low")),
-    (fix) => [fix.to, ...fix.why.alternatives]
+    Why.choiceValues
   )
 
 /** What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value. */
@@ -153,7 +147,7 @@ export const valueWords = dual<
     value: string
   ) => string
 >(2, (fix, value) => {
-  const at = A.findFirstIndex([fix.to, ...fix.why.alternatives], (candidate) => candidate === value)
+  const at = Why.choicePosition(fix, value)
   return O.match(
     O.flatMap(at, (at) => A.get(fix.why.labels, at)),
     { onNone: () => value, onSome: (label) => label }
@@ -182,7 +176,7 @@ export const columnFor = dual<
     value: string
   ) => string
 >(2, (fix, value) => {
-  const at = A.findFirstIndex([fix.to, ...fix.why.alternatives], (candidate) => candidate === value)
+  const at = Why.choicePosition(fix, value)
   return O.match(
     O.flatMap(at, (at) => A.get(fix.why.targets, at)),
     { onNone: () => fix.column, onSome: (column) => column }
@@ -233,11 +227,7 @@ export const whyWords = (why: { readonly basis: Why["basis"]; readonly detail: W
 export const rowsWord = (n: number): string => `${n} ${n === 1 ? "row" : "rows"}`
 
 /** A choice's words on its button: the label, its note after a comma, and "(suggested)" when the caller suggests it. */
-export const choiceText = (choice: Choice): string =>
-  O.match(choice.note, {
-    onNone: () => `${choice.label}${choice.suggested ? " (suggested)" : ""}`,
-    onSome: (note) => `${choice.label}, ${note}${choice.suggested ? " (suggested)" : ""}`
-  })
+export const choiceText = Choice.buttonText
 
 /** The choice the person picked on a row with `problem.choices`, while the row's value is one of them. */
 export const pickedChoice = (view: RowView): O.Option<Choice> => {
