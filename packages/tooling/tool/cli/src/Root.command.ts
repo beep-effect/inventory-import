@@ -1,7 +1,7 @@
 /**
  * The root command, `beep`: one group per kind of rule, the three commands that keep what is derived in step,
  * `lint fix` (`bun run lint:fix`), `patches`, `decisions` (the list of them, and a frozen log's added entries moved
- * to files), `pr` (a pull request with its provenance footer), `hook` (the checks Claude Code's hooks run around a
+ * to files), `conflicts census` (where merges conflicted, by kind of file), `pr` (a pull request with its provenance footer), `hook` (the checks Claude Code's hooks run around a
  * tool call), `release`, `mutants`, a domain package's mutants, and `infra`, the owner's setup before a first deploy.
  *
  * @packageDocumentation
@@ -11,6 +11,7 @@ import * as Command from "effect/cli/Command"
 
 import { checkCommand } from "./commands/Check/Check.command.ts"
 import { configSyncCommand } from "./commands/ConfigSync/ConfigSync.command.ts"
+import { conflictsCommand } from "./commands/Conflicts/Conflicts.command.ts"
 import { createPackageCommand } from "./commands/CreatePackage/CreatePackage.command.ts"
 import { decisionsCommand } from "./commands/Decisions/Decisions.command.ts"
 import { depsCommand } from "./commands/Deps/Deps.command.ts"
@@ -40,6 +41,7 @@ export const rootCommand = Command.make("beep").pipe(
   Command.withSubcommands([
     checkCommand,
     configSyncCommand,
+    conflictsCommand,
     createPackageCommand,
     decisionsCommand,
     depsCommand,

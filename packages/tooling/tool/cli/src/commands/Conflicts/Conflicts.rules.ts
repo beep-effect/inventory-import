@@ -1,0 +1,154 @@
+/**
+ * The census's rules, pure: the kind of each conflicted file, and the report of a set of replayed merges, by kind of
+ * file, as research 01 (explorations/merge-conflicts) wrote it.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Str from "effect/String"
+
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { ConflictKind, ReplayedMerge } from "./Conflicts.schema.ts"
+
+/** The kinds in the order the report gives them. */
+export const kindsInOrder: ReadonlyArray<ConflictKind> = ["log", "status", "generated", "registry", "source"]
+
+/** What each kind is called in the report. */
+const kindWords = (kind: ConflictKind): string => {
+  switch (kind) {
+    case "log":
+      return "Append-only logs"
+    case "status":
+      return "Status and standing documents"
+    case "generated":
+      return "Generated files"
+    case "registry":
+      return "Root registries"
+    case "source":
+      return "Source and tests"
+  }
+}
+
+const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)), () => file)
+
+/**
+ * The kind of a file a merge conflicted in. A log is a `DECISIONS.md` or `VERDICTS.md`; a status document is
+ * `CLAUDE.md`, a `PLAN.md`, `SPEC.md` or `README.md`, or a page of `docs/`; a generated file is a ledger, a drift test
+ * of written-out Encoded types or a lock of a model; a root registry is the root's `package.json`, a `turbo.json`, the
+ * root's `tsconfig.base.json` or the defaults law's baseline; anything else is source.
+ *
+ * @example kindOf("explorations/ideal-architecture/DECISIONS.md") // "log"
+ * @example kindOf("packages/catalog/domain/ledgers/waits.json") // "generated"
+ */
+export const kindOf = (file: string): ConflictKind => {
+  const base = baseOf(file)
+  if (base === "DECISIONS.md" || base === "VERDICTS.md") return "log"
+  if (
+    file === "CLAUDE.md" ||
+    base === "PLAN.md" ||
+    base === "SPEC.md" ||
+    base === "README.md" ||
+    (Str.startsWith("docs/")(file) && Str.endsWith(".md")(file))
+  )
+    return "status"
+  if (/(^|\/)ledgers\/[^/]+\.json$/.test(file) || base === "Encoded.types.test.ts" || Str.endsWith(".lock.json")(base))
+    return "generated"
+  if (
+    file === "package.json" ||
+    base === "turbo.json" ||
+    file === "tsconfig.base.json" ||
+    file === "defaults-baseline.json"
+  )
+    return "registry"
+  return "source"
+}
+
+/** Whether a merge conflicted in bookkeeping only: at least one file, and none of them source. */
+export const bookkeepingOnly = (merge: ReplayedMerge): boolean =>
+  A.isReadonlyArrayNonEmpty(merge.files) && A.every(merge.files, (file) => kindOf(file) !== "source")
+
+/** How many times each value is in `values`, the most first, then by name. */
+const counted = (values: ReadonlyArray<string>): ReadonlyArray<readonly [string, number]> =>
+  A.sort(
+    A.map(A.dedupe(values), (value) => [value, A.length(A.filter(values, (one) => one === value))] as const),
+    Order.combine(
+      Order.mapInput(Order.flip(Order.Number), ([, count]: readonly [string, number]) => count),
+      Order.mapInput(Order.String, ([value]: readonly [string, number]) => value)
+    )
+  )
+
+/** The words for nothing found, in place of an empty list. */
+const orNone = (said: string): string => (Str.isEmpty(said) ? "none" : said)
+
+const named = (pairs: ReadonlyArray<readonly [string, number]>): string =>
+  A.join(
+    A.map(pairs, ([file, count]) => `${file} (${count})`),
+    ", "
+  )
+
+/**
+ * The census of `merges` (every merge reachable from `at`, newest first) as research 01 reports it: how many conflicted,
+ * on which days most, how many in bookkeeping only, how many in one file and which, and each kind's conflicts (a merge
+ * and a file, counted once each) with its worst files.
+ *
+ * @category rules
+ */
+export const censusLines: {
+  (at: string): (merges: ReadonlyArray<ReplayedMerge>) => ReadonlyArray<Line>
+  (merges: ReadonlyArray<ReplayedMerge>, at: string): ReadonlyArray<Line>
+} = dual(2, (merges: ReadonlyArray<ReplayedMerge>, at: string): ReadonlyArray<Line> => {
+  const conflicted = A.filter(merges, (merge) => A.isReadonlyArrayNonEmpty(merge.files))
+  const days = A.take(counted(A.map(conflicted, (merge) => merge.day)), 3)
+  const single = A.filter(conflicted, (merge) => A.length(merge.files) === 1)
+  const singleWorst = A.take(counted(A.flatMap(single, (merge) => merge.files)), 1)
+  const pairs = A.flatMap(conflicted, (merge) => A.dedupe(merge.files))
+  const kinds = A.map(kindsInOrder, (kind) => {
+    const files = A.filter(pairs, (file) => kindOf(file) === kind)
+    return out(`  ${kindWords(kind)}: ${A.length(files)} conflicts; worst ${orNone(named(A.take(counted(files), 3)))}`)
+  })
+  return [
+    out(
+      `conflicts census at ${at}: ${A.length(conflicted)} of ${A.length(merges)} merges conflicted, the most on ${orNone(named(days))}`
+    ),
+    out(
+      `  ${A.length(A.filter(conflicted, bookkeepingOnly))} of them in logs, plans, generated files and root registries only: no source file`
+    ),
+    out(`  ${A.length(single)} in exactly one file; most often ${orNone(named(singleWorst))}`),
+    out(`  each conflict a merge and a file, ${A.length(pairs)} in all, by kind:`),
+    ...kinds
+  ]
+})
+
+/**
+ * The goal's count (explorations/merge-conflicts, decision "the census is a command"): of the first `limit` merges
+ * after `after`, oldest first, each that conflicted in bookkeeping only, which the goal is done when there is none of.
+ * Fewer merges than `limit` so far is said, and is no failure.
+ *
+ * @category rules
+ */
+export const targetLines = (input: {
+  readonly after: string
+  readonly limit: number
+  readonly merges: ReadonlyArray<ReplayedMerge>
+}): ReadonlyArray<Line> => {
+  const counted = A.take(input.merges, input.limit)
+  const missed = A.filter(counted, bookkeepingOnly)
+  const short = A.length(counted) < input.limit ? `, ${input.limit - A.length(counted)} to come` : ""
+  if (A.isReadonlyArrayEmpty(missed))
+    return [
+      out(
+        `conflicts census OK  none of the ${A.length(counted)} merges after ${input.after} conflicted in bookkeeping only${short}`
+      )
+    ]
+  return [
+    err(
+      `conflicts census FAIL  ${A.length(missed)} of the ${A.length(counted)} merges after ${input.after} conflicted in bookkeeping only${short}: a file two unrelated lanes both edit is left, at:`
+    ),
+    ...A.map(missed, (merge) => err(`  ${merge.commit} (${merge.day}): ${A.join(merge.files, ", ")}`))
+  ]
+}
