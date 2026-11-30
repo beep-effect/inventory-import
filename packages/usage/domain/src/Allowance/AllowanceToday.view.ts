@@ -29,11 +29,12 @@ import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { Allowance } from "./Allowance.aggregate.ts"
 import { AllowanceNotFound } from "./Allowance.rejection.ts"
+import { UtcDay } from "./Allowance.state.ts"
 
 /** The day of the allowance's last call and how many calls it took: no call yet reads day 0 and none taken. */
 export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonly brand: unique symbol }>()(
   S.Struct({
-    day: S.Int.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
+    day: UtcDay.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
     taken: S.Natural.pipe(S.annotateKey({ description: "How many calls that day took" }))
   }).annotate({ description: "The day of an organization's last model call, and how many calls that day took" })
 ) {
@@ -45,7 +46,7 @@ export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonl
 /** `AllowanceTodayState` on the wire. */
 export declare namespace AllowanceTodayState {
   export interface Encoded {
-    readonly day: number
+    readonly day: UtcDay.Encoded
     readonly taken: number
   }
 }

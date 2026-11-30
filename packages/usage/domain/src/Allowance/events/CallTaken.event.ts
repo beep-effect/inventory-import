@@ -28,7 +28,9 @@ export class Event extends Domain.Event(
   "CallTaken",
   {
     organizationId: IdText.pipe(S.annotateKey({ description: "The organization whose allowance the call is from" })),
-    day: S.Int.pipe(S.annotateKey({ description: "The UTC day it counts against, as days since 1970-01-01" })),
+    day: AllowanceState.UtcDay.pipe(
+      S.annotateKey({ description: "The UTC day it counts against, as days since 1970-01-01" })
+    ),
     by: IdText.pipe(S.annotateKey({ description: "The member who asked for the call" })),
     purpose: ModelCallPurpose.pipe(S.annotateKey({ description: "What the call was for" }))
   },

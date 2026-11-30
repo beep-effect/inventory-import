@@ -154,26 +154,6 @@
       ]
     },
     {
-      "key": "takecall-today",
-      "target": "TakeCall",
-      "kind": "field",
-      "file": "src/Allowance/commands/TakeCall.command.ts",
-      "anchors": ["Effect.fn(\"Allowance.TakeCall\")"],
-      "old": "Math.floor(DateTime.toEpochMillis(now) / AllowanceState.dayMs)",
-      "new": "Math.ceil(DateTime.toEpochMillis(now) / AllowanceState.dayMs)",
-      "proof": "test/Allowance.prove.test.ts",
-      "expect": "story",
-      "trialRules": [],
-      "trialStories": [
-        "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
-        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
-        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
-        "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
-      ]
-    },
-    {
       "key": "takecall-rollover",
       "target": "TakeCall",
       "kind": "check",
@@ -472,6 +452,25 @@
       "trialStories": []
     },
     {
+      "key": "evolve-fresh-taken",
+      "target": "evolve",
+      "kind": "field",
+      "file": "src/Allowance/events/CallTaken.event.ts",
+      "anchors": ["export const evolve", "Fresh: () =>"],
+      "until": "\n",
+      "old": "taken: 1",
+      "new": "taken: 0",
+      "proof": "test/Allowance.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["NeverMoreThanFortyInADay", "ANewDayStartsAtOne"],
+      "trialStories": [
+        "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
+        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
+        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
+        "Allowance: a full day still checks the role and organization before its quota"
+      ]
+    },
+    {
       "key": "evolve-newday-taken",
       "target": "evolve",
       "kind": "field",
@@ -618,9 +617,9 @@
     },
     {
       "key": "dayof-floor",
-      "target": "AllowanceLeft",
+      "target": "AllowanceState",
       "kind": "check",
-      "file": "src/Allowance/AllowanceLeft.rules.ts",
+      "file": "src/Allowance/Allowance.state.ts",
       "anchors": ["export const dayOf"],
       "until": "\n",
       "old": "Math.floor(",
@@ -629,13 +628,9 @@
       "expect": "story",
       "trialRules": [],
       "trialStories": [
-        "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
-        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: reads all forty on the day after, though the state still holds the day before's forty",
-        "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
+        "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
       ]
     },
     {

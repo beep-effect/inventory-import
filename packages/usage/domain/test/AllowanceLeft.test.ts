@@ -20,7 +20,8 @@ import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.c
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { dayOf, leftOn } from "../src/Allowance/AllowanceLeft.rules.ts"
+import { dayOf } from "../src/Allowance/Allowance.state.ts"
+import { leftOn } from "../src/Allowance/AllowanceLeft.rules.ts"
 import { AllowanceTodayAnyone, ana } from "./session.ts"
 
 const lastMinute = DateTime.makeUnsafe("2026-11-26T23:59:59.999Z")
@@ -64,7 +65,7 @@ describe("leftOn", () => {
 })
 
 describe("dayOf", () => {
-  // The aggregate works the day out itself (the prover reads its own code); this holds the two to one number.
+  // The command uses the same UTC day calculation when it stamps the event.
   it.effect("names the day the allowance counts a call against, on either side of midnight UTC", () =>
     Story.make(Usage, { layer: AllowanceTodayAnyone })(
       Story.provide(CurrentActor, ana),

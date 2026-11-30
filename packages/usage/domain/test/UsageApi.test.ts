@@ -129,10 +129,11 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
       const seen = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [first] })
       expect(seen).toMatchObject({ taken: 1 })
-      const delivered = yield* Queue.unbounded<unknown>()
-      const watching = yield* member.AllowanceToday.watch("org_prairie", as(vic)).pipe(
+      const snapshots = member.AllowanceToday.watch("org_prairie", as(vic))
+      const delivered = yield* Queue.unbounded<Stream.Success<typeof snapshots>>()
+      const watching = yield* snapshots.pipe(
         Stream.take(3),
-        Stream.runForEach((state) => Queue.offer(delivered, state)),
+        Stream.runForEach((snapshot) => Queue.offer(delivered, snapshot)),
         Effect.forkScoped
       )
       const watchEnded = Fiber.join(watching)
@@ -144,12 +145,12 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       )
       // The watch has delivered the count as it is before the member is removed.
       const before = yield* nextSnapshot
-      expect(before).toMatchObject({ state: seen })
+      expect(before.state).toEqual(seen)
       const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
       const whileAuthorized = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [second] })
       expect(whileAuthorized).toMatchObject({ taken: 2 })
       const update = yield* nextSnapshot
-      expect(update).toMatchObject({ state: whileAuthorized })
+      expect(update.state).toEqual(whileAuthorized)
       yield* roster.remove(vic)
       yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
       const ended = yield* Effect.result(watchEnded)
@@ -190,16 +191,18 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
 })
 
 layer(AllowanceTodayAnyone)("AllowanceToday validator", (it) => {
-  it.effect(
-    "reports an invalid session ID as a tagged invariant defect",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, typeof AllowanceToday.Validator.Identifier> {
+  it.effect.each([
+    { field: "member ID", actor: Actor.make({ ...ana, memberId: "invalid member id" }) },
+    { field: "organization ID", actor: Actor.make({ ...ana, organizationId: "invalid organization id" }) }
+  ])(
+    "reports an invalid session $field as a tagged invariant defect",
+    Effect.fnUntraced(function* ({ actor }): Effect.fn.Return<void, never, typeof AllowanceToday.Validator.Identifier> {
       const validator = yield* AllowanceToday.Validator
-      const actor = Actor.make({ ...ana, memberId: "invalid member id" })
       const validate = flow(
         validator.validate,
         Effect.mapError(() => AllowanceNotFound.make({}))
       )
-      const exit = yield* validate({ mode: "get", key: Allowance.ref(ana.organizationId) }, null).pipe(
+      const exit = yield* validate({ mode: "get", key: Allowance.ref(actor.organizationId) }, null).pipe(
         Effect.provideService(CurrentActor, actor),
         Effect.exit
       )

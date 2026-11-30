@@ -18,7 +18,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
@@ -32,7 +31,6 @@ import * as Verify from "@alchemy.run/domain/Verify"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { Invariant } from "@inventory/kernel/Invariant"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -61,51 +59,76 @@ const RuleKind = LiteralKit([
   "sometimes"
 ]).annotate({ description: "The rule kinds written by Verify" })
 
+/** The kinds of rule a proof covers: an aggregate's invariant and transition, a decision's rule, a relation. */
+const provedKinds = RuleKind.pick(["invariant", "transition", "relation"])
+const isProvedKind = S.is(provedKinds)
+
+const Rules = S.Record(
+  S.String,
+  S.Struct({
+    kind: RuleKind.pipe(S.annotateKey({ description: "The kind of rule Verify recorded" })),
+    source: S.String.pipe(S.annotateKey({ description: "The rule's source as Verify recorded it" }))
+  })
+)
+
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */
 const LockFile = S.fromJsonString(
   S.Struct({
-    version: S.tag(1),
-    rules: S.Record(S.String, S.Record(S.String, S.Struct({ kind: RuleKind, source: S.String })))
+    version: S.tag(1).pipe(S.annotateKey({ description: "The lock format version" })),
+    rules: S.StructWithRest(
+      S.Struct({
+        Usage: Rules.check(
+          S.makeFilter((rules) => R.some(rules, (rule) => isProvedKind(rule.kind)), {
+            identifier: "UsageHasProvedRules",
+            title: "Usage has rules a proof covers",
+            description: "At least one locked usage rule has a kind covered by a proof",
+            message: "the lock names no proved rule"
+          })
+        ).pipe(S.annotateKey({ description: "The rules locked for the Usage model" }))
+      }),
+      [S.Record(S.String, Rules)]
+    ).pipe(S.annotateKey({ description: "The locked rules by model name" }))
   })
 ).annotate({ description: "The lock file Verify keeps beside this test" })
-
-/** The kinds of rule a proof covers: an aggregate's invariant and transition, a decision's rule, a relation. */
-const provedKinds = RuleKind.pick(["invariant", "transition", "relation"])
 
 /** The rules the lock keeps that must stay proved, by the names the report gives them. */
 const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
-  BadArgument | PlatformError | S.SchemaError | Cause.NoSuchElementError,
+  BadArgument | PlatformError | S.SchemaError,
   FileSystem.FileSystem | Path.Path
 > {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = yield* path.fromFileUrl(new URL("./Usage.lock.json", import.meta.url))
   const lock = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(LockFile)))
-  const rules = yield* Effect.fromOption(R.get(lock.rules, Usage.modelName))
-  const proved = A.map(
-    A.filter(R.toEntries(rules), ([, rule]) => S.is(provedKinds)(rule.kind)),
+  return A.map(
+    A.filter(R.toEntries(lock.rules.Usage), ([, rule]) => isProvedKind(rule.kind)),
     ([name]) => name
   )
-  // An empty list would require nothing: a lock with no rule a proof covers is a broken lock, not a pass.
-  return yield* A.isReadonlyArrayNonEmpty(proved)
-    ? Effect.succeed(proved)
-    : Effect.die(Invariant.make({ message: "the lock names no proved rule" }))
 }, Effect.orDie)
 
 layer(NodeServices.layer)("Usage", (it) => {
-  it.effect(
-    "refuses an unknown lock rule kind and a missing or unsupported version",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const decode = S.decodeEffect(LockFile)
-      const unknownKind = yield* Effect.result(
-        decode('{"version":1,"rules":{"Usage":{"Rule":{"kind":"invarant","source":"true"}}}}')
-      )
-      const missing = yield* Effect.result(decode('{"rules":{}}'))
-      const unsupported = yield* Effect.result(decode('{"version":2,"rules":{}}'))
-      expect(Result.isFailure(unknownKind)).toBe(true)
-      expect(Result.isFailure(missing)).toBe(true)
-      expect(Result.isFailure(unsupported)).toBe(true)
+  it.effect.each([
+    {
+      issue: "an unknown rule kind",
+      input: '{"version":1,"rules":{"Usage":{"Rule":{"kind":"invarant","source":"true"}}}}'
+    },
+    { issue: "a missing version", input: '{"rules":{"Usage":{"Rule":{"kind":"invariant","source":"true"}}}}' },
+    {
+      issue: "an unsupported version",
+      input: '{"version":2,"rules":{"Usage":{"Rule":{"kind":"invariant","source":"true"}}}}'
+    },
+    { issue: "a missing Usage entry", input: '{"version":1,"rules":{}}' },
+    { issue: "an empty Usage record", input: '{"version":1,"rules":{"Usage":{}}}' },
+    {
+      issue: "a Usage record with only sometimes rules",
+      input: '{"version":1,"rules":{"Usage":{"Rule":{"kind":"sometimes","source":"true"}}}}'
+    }
+  ])(
+    "refuses a lock with $issue",
+    Effect.fnUntraced(function* ({ input }): Effect.fn.Return<void> {
+      const decoded = yield* Effect.result(S.decodeEffect(LockFile)(input))
+      expect(Result.isFailure(decoded)).toBe(true)
     })
   )
 

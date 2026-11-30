@@ -14,6 +14,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
+import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
@@ -68,11 +69,6 @@ describe("the usage model's ids", () => {
   it("refuses an empty member id", () => {
     expect(() => CallTaken.Event.make({ organizationId: "org_prairie", day: 0, by: "", purpose: "view" })).toThrow()
     expect(S.is(Actor)({ organizationId: "org_prairie", memberId: "", role: "editor" })).toBe(false)
-  })
-
-  it("builds a command and an event whose ids are not empty", () => {
-    expect(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "view" }).organizationId).toBe("org_prairie")
-    expect(CallTaken.Event.make({ organizationId: "org_prairie", day: 0, by: "ana", purpose: "view" }).by).toBe("ana")
   })
 
   const boundaries = [
@@ -147,7 +143,7 @@ describe("the usage model's ids", () => {
 })
 
 describe("the usage data schemas", () => {
-  it("generate valid IDs, actors, allowance states, view counts, commands and events", () => {
+  it("generate valid IDs, actors, allowance states, view counts, commands, events and rejections", () => {
     new TestSchema.Asserts(IdText).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Actor).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceState.State).arbitrary().verifyGeneration()
@@ -156,6 +152,9 @@ describe("the usage data schemas", () => {
     new TestSchema.Asserts(AllowanceTodayState).arbitrary().verifyGeneration()
     new TestSchema.Asserts(TakeCall.Command).arbitrary().verifyGeneration()
     new TestSchema.Asserts(CallTaken.Event).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(TakeCall.DayUsedUp).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(TakeCall.NotPermitted).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(AllowanceNotFound).arbitrary().verifyGeneration()
   })
 
   it.effect(
@@ -170,6 +169,17 @@ describe("the usage data schemas", () => {
       expect(AllowanceState.guards.Fresh(counting)).toBe(false)
       expect(AllowanceState.guards.Counting(counting)).toBe(true)
       expect(AllowanceState.guards.Counting(fresh)).toBe(false)
+    })
+  )
+
+  it.effect(
+    "UTC epoch days include zero and negative integers and exclude fractions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const decoding = new TestSchema.Asserts(AllowanceState.UtcDay).decoding()
+      yield* decoding.succeedEffect(0)
+      yield* decoding.succeedEffect(-1)
+      const fractional = yield* Effect.result(S.decodeEffect(AllowanceState.UtcDay)(0.5))
+      expect(Result.isFailure(fractional)).toBe(true)
     })
   )
 

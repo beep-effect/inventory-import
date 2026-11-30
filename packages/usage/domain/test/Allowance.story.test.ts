@@ -28,7 +28,7 @@ import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.e
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
 import { Counting, Fresh } from "../src/Allowance/Allowance.state.ts"
-import { dayOf } from "../src/Allowance/AllowanceLeft.rules.ts"
+import { dayOf } from "../src/Allowance/Allowance.state.ts"
 import { AllowanceTodayAnyone, ana, hal, vic } from "./session.ts"
 
 const story = Story.make(Usage, { layer: AllowanceTodayAnyone })

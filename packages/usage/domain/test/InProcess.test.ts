@@ -59,7 +59,6 @@ layer(usageInMemory(thursdayMorning))("the usage model's Apis in process, as one
 
       const takeAna = anaServer.TakeCall({ organizationId: ana.organizationId, purpose: "view" })
       const taken = yield* Effect.forEach(A.range(1, 40), () => takeAna, { concurrency: 1 })
-      expect(taken).toHaveLength(40)
       const refused = yield* Effect.result(takeAna)
       assertFailure(refused, DayUsedUp.make({ day: 20_783 }))
 

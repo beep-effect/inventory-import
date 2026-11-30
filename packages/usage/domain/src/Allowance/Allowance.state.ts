@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
@@ -27,6 +28,18 @@ import * as AllowanceState from "./Allowance.state.ts"
  * @since 0.0.0
  */
 export const dayMs = Duration.toMillis(Duration.days(1))
+
+/** The UTC day as a whole number of days since 1970-01-01. */
+export const UtcDay = S.Int
+/** The decoded UTC epoch day. */
+export type UtcDay = typeof UtcDay.Type
+/** The UTC epoch day on the wire. */
+export declare namespace UtcDay {
+  export type Encoded = number
+}
+
+/** The UTC day a time falls on, as whole days since 1970-01-01: the number the allowance counts against. */
+export const dayOf = (at: DateTime.DateTime): UtcDay => Math.floor(DateTime.toEpochMillis(at) / dayMs)
 
 const Status = LiteralKit(["Fresh", "Counting"]).annotate({ description: "Whether a call has been taken" })
 
@@ -61,7 +74,7 @@ export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol
   S.Struct({
     status: S.tag(Status.Enum.Counting),
     organizationId: IdText.pipe(S.annotateKey({ description: "The organization this allowance is" })),
-    day: S.Int.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
+    day: UtcDay.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
     taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day has taken" }))
   }).annotate({ description: "The day of an allowance's last call and how many calls that day has taken" })
 ) {}
@@ -75,7 +88,7 @@ export declare namespace Counting {
   export interface Encoded {
     readonly status: "Counting"
     readonly organizationId: IdText.Encoded
-    readonly day: number
+    readonly day: UtcDay.Encoded
     readonly taken: number
   }
 }

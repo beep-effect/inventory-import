@@ -11,10 +11,11 @@ the view's `validate` from a client).
 
 | Target | File | What is changed |
 | --- | --- | --- |
-| `TakeCall` (23) | `src/Allowance/commands/TakeCall.command.ts` | each check of `decide` (the role, the organization, the order of the two, the day's limit, each half of the day's rollover), the refusals' fields, the day worked out from the clock, each field `CallTaken` keeps (organization, day, who, purpose) on a day's first call and on a later one, and each call made to record nothing |
-| `evolve` (6) | `src/Allowance/events/CallTaken.event.ts` | the same-day test, the count, the day and the organization each case keeps |
+| `TakeCall` (22) | `src/Allowance/commands/TakeCall.command.ts` | each check of `decide` (the role, the organization, the order of the two, the day's limit, each half of the day's rollover), the refusals' fields, each field `CallTaken` keeps (organization, day, who, purpose) on a day's first call and on a later one, and each call made to record nothing |
+| `evolve` (7) | `src/Allowance/events/CallTaken.event.ts` | the same-day test, the first-ever count, and the count, day and organization in the counting branches |
 | `AllowanceToday` (5) | `src/Allowance/AllowanceToday.view.ts` | the view's fold (the same-day test, the count, the day) and its `validate` |
-| `AllowanceLeft` (5) | `src/Allowance/AllowanceLeft.rules.ts` | `dayOf`'s rounding, and `leftOn`'s comparison of days, its floor at zero and its full day |
+| `AllowanceLeft` (4) | `src/Allowance/AllowanceLeft.rules.ts` | `leftOn`'s comparison of days, its floor at zero and its full day |
+| `AllowanceState` (1) | `src/Allowance/Allowance.state.ts` | `dayOf` rounds the clock up instead of down |
 
 How the expectations were recorded, on 2026-11-27, six at a time. The first run of the first 37 exited 1: one did not
 apply (`takecall-next-calltaken-day`, its old text found twice) and three came out `error` with no result
@@ -38,6 +39,13 @@ stored one (`takecall-rollover-backward`, `takecall-next-calltaken-day`) and a n
 organization (`evolve-sameday-organization`, `evolve-newday-organization`). A story cannot show the first two: the
 story's clock does not move back. Every mutant of the view and of `AllowanceLeft` is held by a test only: no proof
 reads either.
+
+Round 3 moved the two clock-rounding mutations into one `dayof-floor` mutant at the shared `dayOf`. The proof
+still passed with the mutation, and the midnight checks in the reader, story and API tests caught it.
+The new `evolve-fresh-taken` mutant changes only the first-ever count to zero. The proof reported violations of
+`NeverMoreThanFortyInADay` and `ANewDayStartsAtOne`, and the first-call story saw an aggregate count of zero
+where it expected one. All 39 mutants matched their recorded expectations. A violated rule caught 17, the proof's
+other assertions caught 6, and tests alone caught 16.
 
 ```sh
 bun run beep mutants packages/usage/domain --sample     # the six of the sample, a few seconds
