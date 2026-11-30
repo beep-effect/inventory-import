@@ -1,21 +1,16 @@
 /**
  * The sign-in page, drawn with the first paint (the app's sign-in gate says why). Better Auth's client is loaded
  * only when a person reaches for the page or presses, so the first page of the app does not carry it
- * (`betterAuthClient`, which fetches it when first run).
+ * (`betterAuthClient`, which fetches it when first run). Its two forms are `SignIn.form.ts`'s: what is typed in the
+ * email and password boxes goes with the person from one form to the other, as it always has.
  *
  * @packageDocumentation
  */
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import { identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -23,46 +18,24 @@ import * as React from "react"
 
 import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
-import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import { NewOrganization } from "@beep/better-auth/ClientSchema"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
+import { noProblems } from "@inventory/form/Form"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
 import { authSentence } from "./internal/authWords.ts"
+import { slugFor } from "./internal/organizationSlug.ts"
 
 /** Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. */
 const preloadAuth = Atom.fn((_: void) => betterAuthClient.preload)
-
-/**
- * The words of an organization's slug, read from its name: lowercase letters and digits joined by hyphens, forty
- * characters at most. A name with no letter or digit reads as "organization", so the plugin always gets a slug.
- */
-const OrganizationSlugStem = S.String.pipe(
-  S.decode(SchemaTransformation.toLowerCase()),
-  S.decodeTo(
-    S.String,
-    SchemaTransformation.transform({
-      decode: (name) => {
-        const stem = pipe(name, Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-|-$/g, ""), Str.slice(0, 40))
-        return Str.isEmpty(stem) ? "organization" : stem
-      },
-      encode: identity
-    })
-  )
-).annotate({ description: "The words of an organization's slug, read from the name the person typed." })
-
-/** A slug the organization plugin requires: the name's words, plus a short suffix so two names can match. */
-const slugFor = (name: string) =>
-  S.decodeEffect(OrganizationSlugStem)(name).pipe(
-    Effect.orDie,
-    Effect.map((stem) => `${stem}-${Str.takeLeft(SecureRandom.uuidV4Unsafe(), 6)}`)
-  )
 
 const roleWord = { admin: "Admin", editor: "Editor", viewer: "Viewer" } as const
 
@@ -70,44 +43,20 @@ const roleWord = { admin: "Admin", editor: "Editor", viewer: "Viewer" } as const
 const membershipsOf = (account: TestAccount) =>
   A.map(account.memberships, (membership) => `${roleWord[membership.role]}, ${membership.organizationName}`)
 
-/** What the person asked for: to sign in to an account, or to make one and its organization. */
-type Attempt = Data.TaggedEnum<{
-  readonly SignIn: { readonly email: string; readonly password: string }
-  readonly SignUp: {
-    readonly name: string
-    readonly email: string
-    readonly password: string
-    readonly organization: string
-  }
-}>
-const Attempt = Data.taggedEnum<Attempt>()
+/** Which of the page's two forms is shown: signing in, or making an account. */
+const shownForm = Atom.make<"sign-in" | "sign-up">("sign-in")
 
 /**
- * Sends one attempt to Better Auth: a sign-in, or a sign-up followed by the new organization. `onSignedIn` runs when
- * Better Auth has done it, never after a refusal.
+ * The test account whose one-click sign-in was pressed last, so its button, and no other, shows that it is working;
+ * none once the form's own button is pressed.
  */
-const submitAttempt = Atom.fn((sent: { readonly attempt: Attempt; readonly onSignedIn: () => void }) =>
-  Attempt.$match(sent.attempt, {
-    SignIn: ({ email, password }) => betterAuthClient.signIn(Credentials.make({ email, password })),
-    SignUp: ({ name, email, password, organization }) =>
-      slugFor(organization).pipe(
-        Effect.tap(() => betterAuthClient.signUp(NewAccount.make({ name, email, password }))),
-        Effect.flatMap((slug) =>
-          betterAuthClient.createOrganization(NewOrganization.make({ name: organization, slug }))
-        )
-      )
-  }).pipe(Effect.tap(() => Effect.sync(sent.onSignedIn)))
-)
+const accountPressed = Atom.make<O.Option<string>>(O.none())
 
-/** The attempt last sent, so the button pressed shows that it is working. */
-const lastAttempt = Atom.make<O.Option<Attempt>>(O.none())
+/** A press of the shown form's button, as TanStack's `handleSubmit` is called: its Promise comes in here, at the edge. */
+type Press = Parameters<typeof Effect.promise>[0]
 
-/** The sign-in form: which form it is, and what is typed in it. */
-const mode = Atom.make<"sign-in" | "sign-up">("sign-in")
-const emailTyped = Atom.make("")
-const passwordTyped = Atom.make("")
-const nameTyped = Atom.make("")
-const organizationTyped = Atom.make("")
+/** The shown form's button, pressed: TanStack checks the boxes, then hands what was typed to the form's own submit. */
+const formPressed = Atom.fn((press: Press) => Effect.promise(press))
 
 /** Making the first organization of an account that has none; `onCreated` runs when Better Auth has made it. */
 const createOrganization = Atom.fn((sent: { readonly name: string; readonly onCreated: () => void }) =>
@@ -134,41 +83,55 @@ const refusalOf = (result: AsyncResult.AsyncResult<void, BetterAuthRefused>): O.
         O.some
       )
 
-/** The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. */
-export function SignIn(props: { readonly features: O.Option<SignInFeatures>; readonly onSignedIn: () => void }) {
-  const id = React.useId()
-  const [current, setMode] = useAtom(mode)
-  const [email, setEmail] = useAtom(emailTyped)
-  const [password, setPassword] = useAtom(passwordTyped)
-  const [name, setName] = useAtom(nameTyped)
-  const [organization, setOrganization] = useAtom(organizationTyped)
-  const result = useAtomValue(submitAttempt)
-  const submit = useAtomSet(submitAttempt)
+/**
+ * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. A good
+ * sign-in or sign-up asks who is signed in again (`SignIn.form.ts`), and the app follows the answer.
+ */
+export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
+  const [current, setShown] = useAtom(shownForm)
+  const signInBoxes = signInForm.useForm({ initial: {} })
+  const signUpBoxes = signUpForm.useForm({ initial: {} })
+  const signingIn = useAtomValue(signInForm.submit, (result) => result.waiting)
+  const signingUp = useAtomValue(signUpForm.submit, (result) => result.waiting)
+  const sendSignIn = useAtomSet(signInForm.submit)
+  const resetSignUp = useAtomSet(signUpForm.submit)
+  const [pressed, setPressed] = useAtom(accountPressed)
+  const press = useAtomSet(formPressed)
   const preload = useAtomSet(preloadAuth)
-  const [last, setLast] = useAtom(lastAttempt)
   const testAccounts = O.flatMap(props.features, (features) => features.testAccounts)
   // Until the features are known nothing is offered that may then be refused.
   const offer = O.match(props.features, { onNone: () => "closed" as const, onSome: (features) => features.signUp })
 
-  const send = (attempt: Attempt) => {
-    setLast(O.some(attempt))
-    submit({ attempt, onSignedIn: props.onSignedIn })
-  }
-  const onSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    send(
-      current === "sign-in"
-        ? Attempt.SignIn({ email, password })
-        : Attempt.SignUp({ name, email, password, organization })
-    )
-  }
   const signUp = current === "sign-up"
-  const pending = result.waiting
-  const pendingEmail = O.map(
-    O.filter(last, () => pending),
-    (attempt) => attempt.email
-  )
-  const refused = refusalOf(result)
+  const pending = signingIn || signingUp
+  const ownPress = (signUp ? signingUp : signingIn) && O.isNone(pressed)
+
+  /**
+   * To the other form, with the email and password typed here; what the other form held of its own (a name, an
+   * organization) is still there. A refusal said here, and an attempt on its way, are let go.
+   */
+  const switchForm = () => {
+    if (signUp) {
+      signInBoxes.setFieldValue("email", signUpBoxes.state.values.email)
+      signInBoxes.setFieldValue("password", signUpBoxes.state.values.password)
+    } else {
+      signUpBoxes.setFieldValue("email", signInBoxes.state.values.email)
+      signUpBoxes.setFieldValue("password", signInBoxes.state.values.password)
+    }
+    sendSignIn(Atom.Reset)
+    resetSignUp(Atom.Reset)
+    signInForm.put(signInBoxes, "onSubmit", noProblems)
+    signUpForm.put(signUpBoxes, "onSubmit", noProblems)
+    setShown(signUp ? "sign-in" : "sign-up")
+  }
+
+  // Offered only where an account can be made: closed, the page is sign-in alone.
+  const switchButton =
+    offer === "closed" ? null : (
+      <Button type="button" variant="ghost" onClick={switchForm}>
+        {signUp ? "I already have an account" : "Create an account"}
+      </Button>
+    )
 
   return (
     <div
@@ -192,87 +155,81 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures>; rea
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={onSubmit}>
-            <FieldGroup>
-              {signUp && (
-                <Field>
-                  <FieldLabel htmlFor={`${id}-name`}>Your name</FieldLabel>
-                  <Input
-                    id={`${id}-name`}
-                    autoComplete="name"
-                    required
-                    maxLength={100}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </Field>
-              )}
-              <Field>
-                <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
-                <Input
-                  id={`${id}-email`}
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
-                <Input
-                  id={`${id}-password`}
-                  type="password"
-                  autoComplete={signUp ? "new-password" : "current-password"}
-                  required
-                  minLength={signUp ? 12 : undefined}
-                  maxLength={128}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-                {signUp && (
-                  <FieldDescription>
-                    At least 12 characters.
-                    {O.exists(props.features, (features) => features.pwnedPasswordCheck)
-                      ? " Checked against passwords from known data breaches; only the start of its hash leaves the app."
-                      : ""}
-                  </FieldDescription>
-                )}
-              </Field>
-              {signUp && (
-                <Field>
-                  <FieldLabel htmlFor={`${id}-organization`}>Organization name</FieldLabel>
-                  <Input
-                    id={`${id}-organization`}
-                    autoComplete="organization"
-                    required
-                    maxLength={100}
-                    value={organization}
-                    onChange={(event) => setOrganization(event.target.value)}
-                  />
-                </Field>
-              )}
-              {O.match(refused, { onNone: () => null, onSome: (message) => <FieldError>{message}</FieldError> })}
-              <Field>
-                <Button type="submit" disabled={pending}>
-                  {pending && O.contains(pendingEmail, email) ? <Spinner /> : null}
-                  {signUp ? "Create account" : "Sign in"}
-                </Button>
-                {/* Offered only where an account can be made: closed, the page is sign-in alone. */}
-                {offer === "closed" ? null : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      submit(Atom.Reset)
-                      setMode(signUp ? "sign-in" : "sign-up")
-                    }}
-                  >
-                    {signUp ? "I already have an account" : "Create an account"}
-                  </Button>
-                )}
-              </Field>
-            </FieldGroup>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault()
+              setPressed(O.none())
+              if (signUp) press(() => signUpBoxes.handleSubmit())
+              else press(() => signInBoxes.handleSubmit())
+            }}
+          >
+            {signUp ? (
+              <signUpBoxes.AppForm>
+                <FieldGroup>
+                  <signUpBoxes.AppField name="name">
+                    {(field) => <field.TextField label="Your name" autoComplete="name" required maxLength={100} />}
+                  </signUpBoxes.AppField>
+                  <signUpBoxes.AppField name="email">
+                    {(field) => <field.TextField label="Email" type="email" autoComplete="email" required />}
+                  </signUpBoxes.AppField>
+                  <signUpBoxes.AppField name="password">
+                    {(field) => (
+                      <field.TextField
+                        label="Password"
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        maxLength={128}
+                        hint={`At least ${shortestPassword} characters.${
+                          O.exists(props.features, (features) => features.pwnedPasswordCheck)
+                            ? " Checked against passwords from known data breaches; only the start of its hash leaves the app."
+                            : ""
+                        }`}
+                      />
+                    )}
+                  </signUpBoxes.AppField>
+                  <signUpBoxes.AppField name="organization">
+                    {(field) => (
+                      <field.TextField label="Organization name" autoComplete="organization" required maxLength={100} />
+                    )}
+                  </signUpBoxes.AppField>
+                  <signUpBoxes.FormProblem />
+                  <Field>
+                    <signUpBoxes.SubmitButton waiting={pending} spinner={ownPress}>
+                      Create account
+                    </signUpBoxes.SubmitButton>
+                    {switchButton}
+                  </Field>
+                </FieldGroup>
+              </signUpBoxes.AppForm>
+            ) : (
+              <signInBoxes.AppForm>
+                <FieldGroup>
+                  <signInBoxes.AppField name="email">
+                    {(field) => <field.TextField label="Email" type="email" autoComplete="email" required />}
+                  </signInBoxes.AppField>
+                  <signInBoxes.AppField name="password">
+                    {(field) => (
+                      <field.TextField
+                        label="Password"
+                        type="password"
+                        autoComplete="current-password"
+                        required
+                        maxLength={128}
+                      />
+                    )}
+                  </signInBoxes.AppField>
+                  <signInBoxes.FormProblem />
+                  <Field>
+                    <signInBoxes.SubmitButton waiting={pending} spinner={ownPress}>
+                      Sign in
+                    </signInBoxes.SubmitButton>
+                    {switchButton}
+                  </Field>
+                </FieldGroup>
+              </signInBoxes.AppForm>
+            )}
           </form>
         </CardContent>
       </Card>
@@ -311,11 +268,17 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures>; rea
                           variant="outline"
                           size="sm"
                           disabled={pending}
-                          onClick={() =>
-                            send(Attempt.SignIn({ email: account.email, password: testAccounts.password }))
-                          }
+                          onClick={() => {
+                            setPressed(O.some(account.email))
+                            // The sign-in form's own sign-in, with this account: a refusal is said under the form
+                            // shown, as it always was.
+                            sendSignIn({
+                              values: { email: account.email, password: testAccounts.password },
+                              form: signUp ? signUpBoxes : signInBoxes
+                            })
+                          }}
                         >
-                          {O.contains(pendingEmail, account.email) ? <Spinner /> : null}
+                          {signingIn && O.contains(pressed, account.email) ? <Spinner /> : null}
                           Sign in<span className="sr-only"> as {account.name}</span>
                         </Button>
                       </ItemActions>
