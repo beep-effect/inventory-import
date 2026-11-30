@@ -69,4 +69,28 @@ All of them are additive and tested in `test/Form.test.ts`, which has 3 new test
 
 ## Seen on screen
 
-Filled in by the orchestrating session.
+Headless browser, the dev server of this branch on port 5175, a fresh database, signed in as Dana Whitfield,
+"Use items_messy.csv", the Review step, "Cannot import" (21), 2026-11-29.
+
+Dimensions, "Fix dimensions for Zinc-Plated Spring" (row 91):
+
+- Opened on Length 31.2, Width 41.4, Height empty, Unit cm, the caret in Length, nothing marked.
+- Save dimensions: under Height, "Dimensions cannot be read: the cell is cut off or is not length, width, height and
+  unit."; the box marked. Nothing was saved.
+- Typed 0 in Height: "Dimensions has a measurement that is not above zero." Typed 2: the sentence and the mark went.
+- Enter in Height: the popover closed; Cannot import read 20 and Ready 156 (from 21 and 155), "Import 156, skip 44".
+
+Vendors, "Fix vendors for Poly Bar Stock" (row 80):
+
+- Opened on Vendor 1, Name "Keystone Components", Vendor SKU "KE-61504", Unit cost and Lead time empty.
+- Save vendors: under Unit cost, "Vendor 1 (Keystone Components) has no unit cost."
+- Typed abc in Unit cost: "Vendor 1 (Keystone Components) has the unit cost abc, not 0 or more with up to 4
+  decimals." Typed 12.50: the sentence went.
+- Typed 2.5 in Lead time: "Vendor 1 (Keystone Components) has the lead time 2.5, not a whole number of days."
+- "Add a vendor" twice: Vendor 2 and Vendor 3 appeared with no mark, and the button was gone at three. "Remove vendor
+  3", "Remove vendor 2": one line left, its lead-time sentence still there.
+- Lead time 14: the sentence went. Preferred chosen, Save vendors: the popover closed; Cannot import read 19 and Ready
+  157, "Import 157, skip 43".
+
+Not seen: how either cell reads in the row afterwards (the row left the "Cannot import" tab), a line with no name,
+"Remove dimensions" and "Remove vendors", undo, the dark theme, a phone's width.
