@@ -7,6 +7,7 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
@@ -25,7 +26,7 @@ import { outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOu
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import { answerOf, invalidate, perKey, press, registryOf } from "@inventory/client/Api"
+import { answerOf, apiNow, invalidate, perKey, press, registryOf } from "@inventory/client/Api"
 import { toastCause } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { whenShort } from "@inventory/ui/Dates"
@@ -110,12 +111,14 @@ const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`
 
 /** An item someone changed, in words: its SKU and name, who changed it and when. */
 function Changed(props: { readonly item: ChangedItem }) {
+  // Read where the line is drawn: the take-back dialog's lines are drawn when it opens, which may be long after the page.
+  const registry = useAtomValue(registryOf)
   return (
     <>
       <Code>{props.item.sku}</Code> {props.item.name}
       {O.match(props.item.changedBy, { onNone: () => ", changed since", onSome: (who) => `, changed by ${who}` })}
       {/* The moment is said when it was stored. */}
-      {O.match(props.item.changedAt, { onNone: () => "", onSome: (at) => ` on ${whenShort(at)}` })}
+      {O.match(props.item.changedAt, { onNone: () => "", onSome: (at) => ` on ${whenShort(at, apiNow(registry))}` })}
     </>
   )
 }
@@ -135,12 +138,13 @@ function ChangedList(props: { readonly items: ReadonlyArray<ChangedItem>; readon
 }
 
 /** One line of the import's history, from what its confirms and take-backs stored. */
-const eventLine: (event: ImportEvent) => string = ImportEvent.match({
-  Confirmed: (event) =>
-    `Imported ${items(event.created)}${event.updated === 0 ? "" : `, updated ${event.updated}`}, ${event.by}, ${whenShort(event.at)}`,
-  TakenBack: (event) =>
-    `Took back ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}, ${event.by}, ${whenShort(event.at)}`
-})
+const eventLine = (now: DateTime.Utc): ((event: ImportEvent) => string) =>
+  ImportEvent.match({
+    Confirmed: (event) =>
+      `Imported ${items(event.created)}${event.updated === 0 ? "" : `, updated ${event.updated}`}, ${event.by}, ${whenShort(event.at, now)}`,
+    TakenBack: (event) =>
+      `Took back ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}, ${event.by}, ${whenShort(event.at, now)}`
+  })
 
 /** The view the person chose on one import's result; none until they choose, and the step opens on its own. */
 const chosenFilter = perKey((_id: ImportId) => Atom.make<O.Option<Filter>>(O.none()))
@@ -217,6 +221,8 @@ export function ResultStep(props: {
   const filter = filterOf({ view, result, chosen })
   const setFilter = (next: Filter) => choose(O.some(next))
   const registry = useAtomValue(registryOf)
+  const now = apiNow(registry)
+  const showEvent = eventLine(now)
   const reopening = useAtomValue(reopenImport).waiting
   const reopen = () =>
     press({
@@ -474,7 +480,7 @@ export function ResultStep(props: {
           {A.map(view.history, (event, index) => (
             <li key={`${event.batchId}:${event._tag}`} className="tabular-nums">
               {index === 0 ? "" : "Then: "}
-              {eventLine(event)}
+              {showEvent(event)}
             </li>
           ))}
         </ol>

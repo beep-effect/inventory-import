@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 // became, who proposed it and who accepted or typed it. The app's Activity page shows it beside the audit trail.
 import * as DateTime from "effect/DateTime"
@@ -20,7 +21,7 @@ import {
 } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import { answerOf } from "@inventory/client/Api"
+import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
 import { Code } from "@inventory/ui/Code"
 import { whenShort } from "@inventory/ui/Dates"
 import type { ListColumn } from "@inventory/ui/ListTable"
@@ -41,6 +42,11 @@ const decidedBy = (record: ChangeRecord): string =>
     : O.match(record.decidedByName, { onNone: () => importWords.notRecorded, onSome: (name) => name })
 /** How sure the proposal's source was, when the value came from a proposal. */
 const confidenceOf = (record: ChangeRecord): O.Option<string> => changeConfidence(record.change)
+
+function DecisionDate({ at }: { readonly at: DateTime.Utc }) {
+  const registry = useAtomValue(registryOf)
+  return whenShort(at, apiNow(registry))
+}
 
 /** The columns of the decisions list. */
 export const importDecisionColumns: ReadonlyArray<ListColumn<ChangeRecord>> = [
@@ -161,7 +167,7 @@ export const importDecisionColumns: ReadonlyArray<ListColumn<ChangeRecord>> = [
     id: "when",
     label: "When",
     width: O.some(124),
-    cell: O.some((change) => whenShort(change.createdAt)),
+    cell: O.some((change) => <DecisionDate at={change.createdAt} />),
     title: O.some((change) => when(change.createdAt)),
     value: O.some((change) => DateTime.formatIso(change.createdAt)),
     searchable: false

@@ -12,7 +12,7 @@
  * time unless the test adjusts between them. Then nothing waits for real:
  *
  *     it.effect("…", Effect.fnUntraced(function* (): Effect.fn.Return<void> {
- *       const registry = yield* registryOnTestClock({ ...registryStart, writesRetried: true, endpoints })
+ *       const registry = yield* registryOnTestClock({ ...registryStart, retryWrites: true, endpoints })
  *       registry.mount(importView(importId))
  *       yield* settle
  *       yield* TestClock.adjust("480 millis") // a write's second try: 400 ms, and a fifth for the jitter
@@ -156,7 +156,7 @@ export const registryStart = {
   idleTTL: O.none<number>(),
   signedIn: O.none<Parameters<typeof provideMember>[0]>(),
   asked: O.none<Parameters<typeof provideWhoIsSignedInAsked>[0]>(),
-  writesRetried: false,
+  retryWrites: false,
   time: O.none<Layer.Layer<never>>()
 }
 
@@ -168,7 +168,7 @@ type RegistryInput = {
   /** True while who is signed in is being asked again, as the app reads it from its session. */
   readonly asked: O.Option<Parameters<typeof provideWhoIsSignedInAsked>[0]>
   /** Writes go through the app's own `callWrite`: a failure that may pass is sent again, as it is in the app. */
-  readonly writesRetried: boolean
+  readonly retryWrites: boolean
   /** The test's clock and scheduler (`testTime`), merged into every runtime; none, the live clock. */
   readonly time: O.Option<Layer.Layer<never>>
 }
@@ -181,7 +181,7 @@ const liveRegistry = (options: {
   const { client, input } = options
   const run: CatalogBinding["call"] = (use) => use(client)
   const callWrite =
-    input.writesRetried === true ? makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient).callWrite : run
+    input.retryWrites === true ? makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient).callWrite : run
   const runtime = ManagedRuntime.make(Layer.empty)
   configureCatalog({
     call: run,
@@ -216,7 +216,7 @@ const timedRegistry = (options: {
   const apiCalls = ManagedRuntime.make(Layer.merge(catalogLayer(client), time))
   const api = makeApi(apiCalls, CatalogClient)
   const runtime = ManagedRuntime.make(time)
-  const callWrite = input.writesRetried === true ? api.callWrite : api.call
+  const callWrite = input.retryWrites === true ? api.callWrite : api.call
   configureCatalog({
     call: api.call,
     callWrite,

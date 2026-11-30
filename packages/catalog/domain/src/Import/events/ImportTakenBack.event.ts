@@ -87,6 +87,7 @@ export const evolve: {
     : ImportState.guards.Imported(s)
       ? ImportState.TakenBack.make({
           organizationId: s.organizationId,
+          planHistory: s.planHistory,
           rows: s.rows,
           confirms: s.confirms,
           matching: s.matching,

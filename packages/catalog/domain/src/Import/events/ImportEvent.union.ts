@@ -10,6 +10,7 @@ import type { Change } from "../../values/Change.value.ts"
 import type { Columns } from "../values/Columns.value.ts"
 import * as ActCounted from "./ActCounted.event.ts"
 import * as ColumnMatched from "./ColumnMatched.event.ts"
+import * as ConfirmPlanFenced from "./ConfirmPlanFenced.event.ts"
 import * as GroupCounted from "./GroupCounted.event.ts"
 import * as ImportConfirmed from "./ImportConfirmed.event.ts"
 import * as ImportRemoved from "./ImportRemoved.event.ts"
@@ -64,6 +65,7 @@ export const ImportEvent = S.Union([
   SuggestionRecorded.Event,
   ImportConfirmed.Event,
   ItemsWritten.Event,
+  ConfirmPlanFenced.Event,
   ImportTakenBack.Event,
   ImportReopened.Event,
   ImportRemoved.Event
@@ -109,6 +111,7 @@ export declare namespace ImportEvent {
         readonly by: string
       }
     | ItemsWritten.Event.Encoded
+    | { readonly _tag: "ConfirmPlanFenced"; readonly plan: string }
     | {
         readonly _tag: "ImportTakenBack"
         readonly change: Change.Encoded
