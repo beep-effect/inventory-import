@@ -18,6 +18,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -200,23 +201,40 @@ const outside: ReadonlyArray<Layer> = [
 const plain: ReadonlyArray<Layer> = [...words, ...outside]
 
 /** A block of a model that a file of its own ending holds alone: a view, a query, a policy. */
-const placed = (
-  kind: string,
-  block: string,
-  importedBy: ReadonlyArray<Importer>,
-  beside: ReadonlyArray<string> = [],
-  exportedBy: ReadonlyArray<Layer> = []
-): Kind =>
-  Kind.make({
-    declares: `one ${block}`,
-    heldBy: ["domain"],
-    importedBy,
-    exportedBy,
-    block: O.some(block),
-    alone: true,
-    holds: [kind],
-    beside
-  })
+const placed: {
+  (
+    block: string,
+    importedBy: ReadonlyArray<Importer>,
+    options: { readonly beside?: ReadonlyArray<string>; readonly exportedBy?: ReadonlyArray<Layer> }
+  ): (kind: string) => Kind
+  (
+    kind: string,
+    block: string,
+    importedBy: ReadonlyArray<Importer>,
+    options: { readonly beside?: ReadonlyArray<string>; readonly exportedBy?: ReadonlyArray<Layer> }
+  ): Kind
+} = dual(
+  4,
+  (
+    kind: string,
+    block: string,
+    importedBy: ReadonlyArray<Importer>,
+    {
+      beside = [],
+      exportedBy = []
+    }: { readonly beside?: ReadonlyArray<string>; readonly exportedBy?: ReadonlyArray<Layer> }
+  ): Kind =>
+    Kind.make({
+      declares: `one ${block}`,
+      heldBy: ["domain"],
+      importedBy,
+      exportedBy,
+      block: O.some(block),
+      alone: true,
+      holds: [kind],
+      beside
+    })
+)
 
 /** What a command's file holds beside it: its events and its rejections. */
 const itsCommands = ["command", "event", "rejection"]
@@ -383,17 +401,17 @@ export const kinds: Readonly<Record<string, Kind>> = {
     alone: true,
     holds: ["middleware"]
   }),
-  api: placed("api", "Domain.Api", everyone, [], ["domain"]),
+  api: placed("api", "Domain.Api", everyone, { beside: [], exportedBy: ["domain"] }),
   // Reads: what a client asks a model.
-  view: placed("view", "Domain.View", everyone, ["event"], ["domain"]),
-  query: placed("query", "Domain.Query", everyone),
-  stream: placed("stream", "Domain.Stream", everyone, ["event"]),
+  view: placed("view", "Domain.View", everyone, { beside: ["event"], exportedBy: ["domain"] }),
+  query: placed("query", "Domain.Query", everyone, {}),
+  stream: placed("stream", "Domain.Stream", everyone, { beside: ["event"] }),
   // What a model does after the fact, and what it calls. Never loaded by a screen.
-  projection: placed("projection", "Domain.Projection", serverSide),
-  policy: placed("policy", "Domain.Policy", serverSide),
-  saga: placed("saga", "Domain.Saga", serverSide, ["rejection"]),
-  rewrite: placed("rewrite", "Domain.Rewrite", serverSide),
-  compaction: placed("compaction", "Domain.Compaction", serverSide),
+  projection: placed("projection", "Domain.Projection", serverSide, {}),
+  policy: placed("policy", "Domain.Policy", serverSide, {}),
+  saga: placed("saga", "Domain.Saga", serverSide, { beside: ["rejection"] }),
+  rewrite: placed("rewrite", "Domain.Rewrite", serverSide, {}),
+  compaction: placed("compaction", "Domain.Compaction", serverSide, {}),
   external: Kind.make({
     declares: "one Domain.ExternalSystem",
     heldBy: words,
