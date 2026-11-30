@@ -149,6 +149,10 @@ pilot tells more than a guess would.
   work through the registry, under their own names, where the kinds table names `<Context>Client` and `<context>Api`.
 - When a function that answers a title and a text (`noticeWords`) takes the name the words convention gives, since
   three tests call it by its name.
+- Whether the page header keeps `PageHeaderContent` around its title and line (as shadcn's `ItemContent`), or the
+  root places its children, as the snippet Benjamin was shown read; and whether `Views` stays a file of its own.
+- How a skeleton beside its component marks itself: `ViewsSkeleton` has a slot of its own, `PageHeaderSkeleton`
+  carries the header's slots.
 - Which files may sit at the root of a package that has module folders: only those whose stem is the context's
   name, as in the domain, or others too.
 - A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named

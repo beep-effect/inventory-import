@@ -29,8 +29,15 @@ import { answerOf, invalidate, perKey, press, registryOf } from "@inventory/clie
 import { toastCause } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { whenShort } from "@inventory/ui/Dates"
-import { PageHeader, Views } from "@inventory/ui/PageHeader"
+import {
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderContent,
+  PageHeaderLine,
+  PageHeaderTitle
+} from "@inventory/ui/PageHeader"
 import { navigate } from "@inventory/ui/Route"
+import { Views } from "@inventory/ui/Views"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -357,19 +364,23 @@ export function ResultStep(props: {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader
-        title={takenBack ? `Took back ${view.fileName}` : `Imported ${view.fileName}`}
-        line={O.match(
-          O.filter(lastTakeBack, () => takenBack),
-          {
-            onSome: (lastTakeBack) =>
-              `${lastTakeBack.by} · ${when(lastTakeBack.at)} · removed ${items(lastTakeBack.removed)}${lastTakeBack.restored > 0 ? ` · restored ${lastTakeBack.restored}` : ""}`,
-            onNone: () =>
-              `${result.importedBy} · ${when(result.importedAt)}${result.fixed.cells === 0 ? "" : ` · ${result.fixed.cells} values fixed for you in ${result.fixed.rows} ${result.fixed.rows === 1 ? "row" : "rows"}`}`
-          }
-        )}
-        actions={
-          takenBack ? (
+      <PageHeader>
+        <PageHeaderContent>
+          <PageHeaderTitle>{takenBack ? `Took back ${view.fileName}` : `Imported ${view.fileName}`}</PageHeaderTitle>
+          <PageHeaderLine>
+            {O.match(
+              O.filter(lastTakeBack, () => takenBack),
+              {
+                onSome: (lastTakeBack) =>
+                  `${lastTakeBack.by} · ${when(lastTakeBack.at)} · removed ${items(lastTakeBack.removed)}${lastTakeBack.restored > 0 ? ` · restored ${lastTakeBack.restored}` : ""}`,
+                onNone: () =>
+                  `${result.importedBy} · ${when(result.importedAt)}${result.fixed.cells === 0 ? "" : ` · ${result.fixed.cells} values fixed for you in ${result.fixed.rows} ${result.fixed.rows === 1 ? "row" : "rows"}`}`
+              }
+            )}
+          </PageHeaderLine>
+        </PageHeaderContent>
+        <PageHeaderActions>
+          {takenBack ? (
             <>
               <Button variant="outline" onClick={() => navigate("/items", { replace: false })}>
                 View items
@@ -391,9 +402,9 @@ export function ResultStep(props: {
               {takeBackButton}
               <Button onClick={() => navigate("/items", { replace: false })}>View items</Button>
             </>
-          )
-        }
-      />
+          )}
+        </PageHeaderActions>
+      </PageHeader>
       {O.match(O.map(leftOver, leftOverLines), {
         onNone: () => null,
         onSome: (lines) => (

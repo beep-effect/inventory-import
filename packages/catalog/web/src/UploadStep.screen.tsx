@@ -27,7 +27,7 @@ import { StoredFile } from "@inventory/review/SavedProgress"
 import { useSavedProgress } from "@inventory/review/SavedProgressHook"
 import { when, whenShort } from "@inventory/ui/Dates"
 import { ListTable } from "@inventory/ui/ListTable"
-import { PageHeader } from "@inventory/ui/PageHeader"
+import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader"
 import { navigate } from "@inventory/ui/Route"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
@@ -466,7 +466,12 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
       className="relative h-full overflow-y-auto"
     >
       <div className="mx-auto flex w-full max-w-2xl flex-col pb-8">
-        <PageHeader title="Import items" line=".csv or .xlsx" />
+        <PageHeader>
+          <PageHeaderContent>
+            <PageHeaderTitle>Import items</PageHeaderTitle>
+            <PageHeaderLine>.csv or .xlsx</PageHeaderLine>
+          </PageHeaderContent>
+        </PageHeader>
         <div className="flex flex-col gap-4 px-4 sm:px-9">
           {openImports.isError ? (
             // Not knowing is not the same as none: without this the screen would look as if no file were waiting.

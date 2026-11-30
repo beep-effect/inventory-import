@@ -20,7 +20,13 @@ import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/
 import { press, registryOf } from "@inventory/client/Api"
 import { toastCause } from "@inventory/client/SayError"
 import { NotSet } from "@inventory/ui/NotSet"
-import { PageHeader } from "@inventory/ui/PageHeader"
+import {
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderContent,
+  PageHeaderLine,
+  PageHeaderTitle
+} from "@inventory/ui/PageHeader"
 import { navigate } from "@inventory/ui/Route"
 import { StatusPill } from "@inventory/ui/StatusPill"
 import { Button } from "@inventory/ui/components/button"
@@ -124,26 +130,26 @@ export function MatchStep(props: {
   const wrongFile = matched === 0 && A.isReadonlyArrayNonEmpty(view.mapping)
   return (
     <div className="flex h-full flex-col">
-      <PageHeader
-        title="Match columns"
-        line={`${view.fileName} · ${matched} of ${view.mapping.length} fields matched`}
-        actions={
-          <>
-            {wrongFile ? (
-              <Button variant="outline" onClick={() => navigate(importAddress(view.id, "upload"), { replace: false })}>
-                Choose another file
-              </Button>
-            ) : null}
-            <Button
-              variant={wrongFile ? "outline" : "default"}
-              disabled={A.isReadonlyArrayNonEmpty(missing)}
-              onClick={() => navigate(importAddress(view.id, "review"), { replace: false })}
-            >
-              Review {view.progress.rows} rows
+      <PageHeader>
+        <PageHeaderContent>
+          <PageHeaderTitle>Match columns</PageHeaderTitle>
+          <PageHeaderLine>{`${view.fileName} · ${matched} of ${view.mapping.length} fields matched`}</PageHeaderLine>
+        </PageHeaderContent>
+        <PageHeaderActions>
+          {wrongFile ? (
+            <Button variant="outline" onClick={() => navigate(importAddress(view.id, "upload"), { replace: false })}>
+              Choose another file
             </Button>
-          </>
-        }
-      />
+          ) : null}
+          <Button
+            variant={wrongFile ? "outline" : "default"}
+            disabled={A.isReadonlyArrayNonEmpty(missing)}
+            onClick={() => navigate(importAddress(view.id, "review"), { replace: false })}
+          >
+            Review {view.progress.rows} rows
+          </Button>
+        </PageHeaderActions>
+      </PageHeader>
       {A.match(missing, {
         onEmpty: () => null,
         onNonEmpty: (missing) => {

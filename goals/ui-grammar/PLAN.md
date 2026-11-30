@@ -22,7 +22,7 @@ A step's own census corrects them.
 | 1. What is stored is pinned | A test for each stored key and stored shape the moves touch: the 14 literals of research 08, the notices' `_tag` values, the theme's bare word | The tests pass on `main` as it is, before any move | done [what is pinned](history/2026-11-30-step-1-what-is-stored.md) |
 | 2. The registry's batch | The holders of the batch decision in `Kinds.schema.ts`, each UI row's sentence of what its file holds; `internal/` of a UI package still unasked until its package's step | `bun run check`; no file renamed | done |
 | 3. Pilot: the notices | `packages/catalog/web/src/Notices/`: the values, the rules, the atoms, `KeptNotices.component.tsx`; the first pattern keys with a `.tsx` target, proven in the type-check, the Vite build and the tests | Seen on screen: a notice after another tab takes up rows, then dismissed. What the pattern key needed is written here | doing [the pilot](history/2026-11-30-step-3-the-notices-pilot.md) |
-| 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | todo |
+| 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | doing [the pilot](history/2026-11-30-step-4-the-page-header-pilot.md) |
 | 5. Benjamin reads the pilot | The two pilot pull requests; the open rulings the pilot met | The grammar stands or is corrected. His | todo |
 | 6. The laws | One law a pull request, each with a ledger of today's failures: what a UI file holds, `internal/` holds `identity.ts`, a screen's one component and a component's names, where an atom is built and `Atom.family`, an atom's names, pattern keys, the module folders a package lists, the four conventions | Each law refuses a new failure in a test; each ledger's count is written here | todo |
 | 7. The shared browser package | `create-package` learns the foundation kind `browser`; the package is made; the DOM and storage helpers, the page runtime and `perKey` move in; the three `browser.ts` copies and the kit's `PageRuntime.ts` go | The app installs one page runtime. Seen on screen: the app loads, a table sorts, a theme change is kept after a reload | todo |
@@ -36,7 +36,8 @@ A step's own census corrects them.
 
 ## Current blocker
 
-None for step 4. Step 3's pull request waits for him to read it; step 5 (he reads the pilot) and each ruling under "Open, Benjamin's" in the SPEC are his.
+Step 5: the pilot's two pull requests (steps 3 and 4, the second built on the first) wait for Benjamin to read them.
+Step 6 starts after his word. Each ruling under "Open, Benjamin's" in the SPEC is his.
 
 ## How the steps merge
 
@@ -82,3 +83,10 @@ him to read them (step 5).
 - Step 3, for step 6: the pattern key's maker writes a `.ts` target and its check compares the target exactly. Before
   the check reads a web package's keys, a kind whose file is `.tsx` (`screen`, `component`) gets a `.tsx` target from
   the maker, with a test; otherwise the law refuses the pilot's own key.
+- Step 4 (2026-11-30): the title and the line share their block through a part, `PageHeaderContent`, as shadcn's
+  `ItemContent` does; the root does not sort its children. `Views` has a file of its own, as Benjamin was shown, not
+  `PageHeaderViews` as the dry run proposed. Both are asked of him with the pilot.
+- Step 4: the house parts take children only, no `className`, so no screen restyles the header.
+- Step 4: the skeleton is drawn from the header's parts, which gave its title block `basis-60`. The shell then holds
+  a place for a page's action only for the person who gets one (an editor on Items, an admin on People), so the
+  skeleton matches each person's header on a phone.
