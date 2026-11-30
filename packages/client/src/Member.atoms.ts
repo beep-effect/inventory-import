@@ -199,7 +199,11 @@ export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.E
     return Effect.sync(stop)
   })
 
-/** A write was not sent: the person changed organization before it was, and it was made for the one they left. */
+/**
+ * A write was not sent: the person changed organization before it was, and it was made for the one they left. A typed
+ * refusal, in the write atoms' failures, never a defect (Benjamin, 2026-11-29, "NotSentElsewhere is a typed refusal,
+ * not a defect"): nothing broke, and the person is told what to do.
+ */
 export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly brand: unique symbol }>()(
   "NotSentElsewhere",
   { reason: S.String }
@@ -225,21 +229,28 @@ export const notSentElsewhere = (): NotSentElsewhere =>
 /**
  * A write as the member who pressed it, or not at all: held while who is signed in is being asked (again), and sent
  * once the answer is that member. An answer that is somebody else leaves the page, and the write is never sent; after
- * the person's own switch of organization it fails, since it was made for the organization they left. Only a request
- * made from an atom knows its registry; any other goes as it is (the review's draft and the upload hold their own).
+ * the person's own switch of organization it fails with `NotSentElsewhere`, since it was made for the organization
+ * they left, and so does a write the server refused for want of a member once the page is another member's (the HTTP
+ * client hands that refusal on after who is signed in is known: `ofThisPage`). Only a request made from an atom knows
+ * its registry; any other goes as it is (the review's draft and the upload hold their own).
  */
-export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<A, E | NotSentElsewhere, R> =>
   Effect.flatMap(
     Effect.serviceOption(AtomRegistry.AtomRegistry),
-    O.match({
-      onNone: () => send,
-      onSome: (registry) => {
-        const pressedAs = registry.get(memberKey)
-        return onceSignedInKnown(registry).pipe(
-          Effect.andThen(() => (registry.get(memberKey) === pressedAs ? send : Effect.die(notSentElsewhere())))
-        )
-      }
-    })
+    (registry): Effect.Effect<A, E | NotSentElsewhere, R> =>
+      O.match(registry, {
+        onNone: () => send,
+        onSome: (registry) => {
+          const pressedAs = registry.get(memberKey)
+          const stillPressedAs = () => registry.get(memberKey) === pressedAs
+          const sent = Effect.andThen(onceSignedInKnown(registry), (): Effect.Effect<A, E | NotSentElsewhere, R> =>
+            stillPressedAs() ? send : Effect.fail(notSentElsewhere())
+          )
+          return Effect.mapError(sent, (refused): E | NotSentElsewhere =>
+            S.is(NotSignedIn)(refused) && !stillPressedAs() ? notSentElsewhere() : refused
+          )
+        }
+      })
   )
 
 /** Done once the page is the given member's again: a read held for them waits here, and no longer than that. */
@@ -270,8 +281,13 @@ export const onceBackAs = ({
  * or nobody: `answeredFor` leaves the page and the call never ends. Sent for nobody: its refusal is the caller's.
  */
 const asPageMember =
-  (elsewhere: (input: { readonly registry: AtomRegistry.AtomRegistry; readonly key: string }) => Effect.Effect<void>) =>
-  <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  <EE>(
+    elsewhere: (input: {
+      readonly registry: AtomRegistry.AtomRegistry
+      readonly key: string
+    }) => Effect.Effect<void, EE>
+  ) =>
+  <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A, E | EE, R> =>
     Effect.flatMap(
       Effect.serviceOption(AtomRegistry.AtomRegistry),
       O.match({
@@ -303,7 +319,7 @@ export const readAsPageMember = asPageMember(onceBackAs)
  * A model command as the page's member sends it (web-03): refused for want of a member, it is sent again as
  * `asPageMember` says; after the person's own switch of organization it is not sent, and says so (`notSentElsewhere`).
  */
-export const sentAsPageMember = asPageMember(() => Effect.die(notSentElsewhere()))
+export const sentAsPageMember = asPageMember(() => Effect.fail(notSentElsewhere()))
 
 /**
  * What must end before the person's own switch of organization is sent, while the session is still the one they are

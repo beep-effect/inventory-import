@@ -45,6 +45,7 @@ import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -63,7 +64,9 @@ const boundChecked = <A, E, R>(query: Pending<A, E, R>): Pending<A, E, R> =>
     const [text, values] = built.statement.compile()
     const longest = A.reduce(values, 0, (most, value) => Math.max(most, bytesOf(value)))
     return values.length > mostBound || longest > longestBound
-      ? Effect.die(`${values.length} values bound, the longest ${longest} bytes, by: ${text}`)
+      ? Effect.die(
+          Invariant.make({ message: `${values.length} values bound, the longest ${longest} bytes, by: ${text}` })
+        )
       : Effect.void
   })
 

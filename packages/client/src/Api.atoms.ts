@@ -30,7 +30,10 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
-import { memberKey } from "./Member.atoms.ts"
+import { Invariant } from "@inventory/kernel/Invariant"
+
+import type { NotSentElsewhere } from "./Member.atoms.ts"
+import { asPressed, memberKey } from "./Member.atoms.ts"
 import { isTransient } from "./SayError.rules.ts"
 
 /**
@@ -45,7 +48,7 @@ export const keepUnwatched = 5 * 60_000
  * does, every API atom fails with a defect naming the omission, which no screen should ever show.
  */
 export const apiRuntime: Atom.AtomRuntime<unknown> = Effect.die(
-  "The app did not provide the API's layer to the atom registry (provideApi)."
+  Invariant.make({ message: "The app did not provide the API's layer to the atom registry (provideApi)." })
 ).pipe(Layer.effectContext, Atom.runtime)
 
 /**
@@ -383,22 +386,24 @@ export interface ApiAtoms<Id, Client> {
   readonly write: <Input>() => {
     (options: {
       readonly reactivityKeys: O.Option<Reactivity.KeysInput>
-    }): <A, E>(self: (client: Client, input: Input) => Effect.Effect<A, E>) => Atom.AtomResultFn<Input, A, E>
+    }): <A, E>(
+      self: (client: Client, input: Input) => Effect.Effect<A, E>
+    ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     <A, E>(
       self: (client: Client, input: Input) => Effect.Effect<A, E>,
       options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-    ): Atom.AtomResultFn<Input, A, E>
+    ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
   }
   /**
    * One program against the API with the write retries, to run on `apiRuntime`: for a write built of several steps
    * (the optimistic write). It requires the client's tag, which the runtime provides.
    */
-  readonly send: <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E, Id>
+  readonly send: <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E | NotSentElsewhere, Id>
   /**
    * One program against the API, sent once and never again: for a write that names nothing a retry could match (a
    * confirm, a take-back), where a second send after a lost answer would be refused as already done.
    */
-  readonly ask: <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E, Id>
+  readonly ask: <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E | NotSentElsewhere, Id>
 }
 
 /**
@@ -659,24 +664,27 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       })
     })
   })
-  function send<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E, Id> {
-    return Effect.flatMap(client, use).pipe(Effect.retry(writeRetry))
+  // Each send of a write goes as the member who pressed it or not at all (`asPressed`), a retry too.
+  function send<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E | NotSentElsewhere, Id> {
+    return Effect.flatMap(client, use).pipe(asPressed, Effect.retry(writeRetry))
   }
   const write = <Input>() =>
     dual<
       (options: {
         readonly reactivityKeys: O.Option<Reactivity.KeysInput>
-      }) => <A, E>(self: (client: Client, input: Input) => Effect.Effect<A, E>) => Atom.AtomResultFn<Input, A, E>,
+      }) => <A, E>(
+        self: (client: Client, input: Input) => Effect.Effect<A, E>
+      ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>,
       <A, E>(
         self: (client: Client, input: Input) => Effect.Effect<A, E>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-      ) => Atom.AtomResultFn<Input, A, E>
+      ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     >(
       2,
       <A, E>(
         self: (client: Client, input: Input) => Effect.Effect<A, E>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-      ): Atom.AtomResultFn<Input, A, E> =>
+      ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere> =>
         apiRuntime.fn<Input>()(
           (input) => {
             const keys = options.reactivityKeys
@@ -689,8 +697,8 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           { concurrent: true }
         )
     )
-  function ask<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E, Id> {
-    return Effect.flatMap(client, use)
+  function ask<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E | NotSentElsewhere, Id> {
+    return asPressed(Effect.flatMap(client, use))
   }
   return { query, write, send, ask }
 }

@@ -106,14 +106,15 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
     })
   )
 
-  it.effect("refuses a page opened for somebody else, whatever the cookie says", () =>
+  it.effect("refuses a page opened for somebody else, whatever the cookie says, and says it was another member", () =>
     Effect.gen(function* () {
       const refused = yield* Effect.flip(
         verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_elena/org_northline" }))
       )
       expect(refused).toEqual(
         NotSignedIn.make({
-          reason: "This page was opened for somebody else than is signed in now. Load the page again."
+          reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+          cause: "another member"
         })
       )
     })

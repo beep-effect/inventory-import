@@ -141,6 +141,59 @@ prefetchChunk(() => import("./ReviewStep.screen.tsx"))
   pages take it from there. `React.lazy` stays where a package cannot: the data-table filters in `packages/ui` and the
   review's `PhoneDrawer` (decision "lazy-screen-missing-chunk").
 
+## A refusal on one line
+
+A 4xx error class declares the level its refusal is logged at (`bun run reporting:check`): Warn for a 409 and a 429,
+Info for the rest. `ErrorReporter.severity` is a key Effect reads off the error
+(`node_modules/effect/src/ErrorReporter.ts`); on an `S.TaggedError` it is a getter.
+
+```ts
+export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique symbol }>($I`LastAdmin`)(
+  "LastAdmin",
+  { reason: Sentence },
+  $I.annoteError<LastAdmin>("LastAdmin", { description: "…", httpApiStatus: 409 })
+) {
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
+```
+
+- A `Domain.Rejection` class takes a field instead, `override readonly [ErrorReporter.severity]?: LogLevel.Severity =
+  "Info"`: a model's Api decodes a rejection to its schema's type, where the key is optional.
+- What a reader of the log needs besides the tag goes in `[ErrorReporter.attributes]`, never row content or a name
+  (`NotSignedIn`'s is `{ "app.not_signed_in.cause": this.cause }`).
+- `[ErrorReporter.ignore]` is not used: a refusal is still a line, at Info.
+- A middleware that annotates the logs with who acted reports inside itself, `httpEffect.pipe(Effect.withErrorReporting,
+  …provideService, …annotateLogs)`, so the line names the actor; the HTTP layer's own report then finds it written.
+
+## A broken invariant
+
+`Effect.die` takes a tagged error, never a text (`bun run die:check`). In the app and its packages that is the kernel's
+`Invariant`; a package the kernel is out of reach of declares its own with a `message` field.
+
+```ts
+import { Invariant } from "@inventory/kernel/Invariant"
+
+return yield* A.head(rows).pipe(
+  O.match({
+    onNone: () => Effect.die(Invariant.make({ message: "The row just written could not be read back" })),
+    onSome: Effect.succeed
+  })
+)
+```
+
+- The field is `message`, so `Cause.pretty` prints it after the tag.
+- If the person is meant to read it, it is not a defect: make it a typed failure with its words in `sayError`.
+
+## A refusal the browser makes itself
+
+`NotSentElsewhere` (a write pressed for the organization the person has left) is a typed failure of the kit's write
+atoms (`asPressed` in `packages/client/src/Member.atoms.ts`, run by `send` and `ask`). The HTTP client cannot fail with
+it (`HttpClient.transform` keeps the client's own failures), so `ofThisPage` hands the 401 on and the atom turns it
+into `NotSentElsewhere` once it knows the page is another member's. A screen that types its write's failures names it:
+`Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere`.
+
 ## Recording a failure outside the failed transaction
 
 A write that dies leaves nothing behind it: the batch is rolled back, and so is any audit line inside it. A line that
