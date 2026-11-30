@@ -149,8 +149,9 @@ const screen: {
 
 describe("the screen and the server apply decisions the same way", () => {
   for (const mode of ["propose", "apply"] as const) {
-    it.effect(`on the messy sample, with rule fixes set to ${mode}`, () =>
-      Effect.gen(function* () {
+    it.effect(
+      `on the messy sample, with rule fixes set to ${mode}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const table = yield* stage(sample("items_messy.csv"))
         const s = screen(table, mode, [])
         const opened = s.agree()
@@ -406,8 +407,9 @@ describe("the screen and the server apply decisions the same way", () => {
 const heading = "sku,name,category,uom,unit_cost"
 
 describe("a row discontinued yet active, on the screen", () => {
-  it.effect("offers both answers, and either one makes the row ready on the screen and on the server alike", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "offers both answers, and either one makes the row ready on the screen and on the server alike",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* stage(sample("items_messy.csv"))
       for (const answer of ["Not active", "No discontinued date"]) {
         const s = screen(table, "apply", [])
@@ -446,8 +448,9 @@ describe("a row discontinued yet active, on the screen", () => {
 })
 
 describe("what the review screen is handed for a pick, for spaces and for a stored item", () => {
-  it.effect("a category no rule reads is a pick among the five, none suggested", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a category no rule reads is a pick among the five, none suggested",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* stage(
         new File([`${heading}\nABC-0001,One,Misc,EA,1.00\nABC-0002,Two,packaging,EA,1.00\n`], "items.csv")
       )
@@ -474,8 +477,9 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
     })
   )
 
-  it.effect("spaces round a SKU are one group per column, named by the fix, each row keeping its own value", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "spaces round a SKU are one group per column, named by the fix, each row keeping its own value",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const table = yield* stage(
         new File([`${heading}\n ABC-0001,One,packaging,EA,1.00\nABC-0002 ,Two,packaging,EA,1.00\n`], "items.csv")
       )
@@ -500,8 +504,9 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
     })
   )
 
-  it.effect("a stored item that differs waits for keep or replace, and either answer reaches the server", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a stored item that differs waits for keep or replace, and either answer reaches the server",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* stage(new File([`${heading}\nABC-0001,One,packaging,EA,2.00\n`], "items.csv"))
       const stored = ItemFields.make({
         sku: "ABC-0001",

@@ -72,8 +72,9 @@ const cleanTable = stage(new File([clean], "items_clean.csv"))
 const messyTable = stage(new File([messy], "items_messy.csv"))
 
 describe("items_clean.csv", () => {
-  it.effect("is 25 ready rows with nothing proposed, and reads the nested cells and the cost from the digits", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is 25 ready rows with nothing proposed, and reads the nested cells and the cost from the digits",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* cleanTable
       const result = reviewOf(table, {}, [])
       expect(result.counts).toMatchObject({ rows: 25, ready: 25, needs: 0, decision: 0, cannot: 0, out: 0, already: 0 })
@@ -114,8 +115,9 @@ describe("items_clean.csv", () => {
 })
 
 describe("items_messy.csv", () => {
-  it.effect("puts every row in one outcome, the outcomes add up to 200, and each kind is where DECISIONS.md says", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "puts every row in one outcome, the outcomes add up to 200, and each kind is where DECISIONS.md says",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* messyTable
       const result = reviewOf(table, {}, [])
       const { counts } = result
@@ -162,8 +164,9 @@ describe("items_messy.csv", () => {
     })
   )
 
-  it.effect("applies only the form-only fixes, lists each one, and a decision of the person takes one back", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "applies only the form-only fixes, lists each one, and a decision of the person takes one back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* messyTable
       const result = reviewOf(table, {}, [])
       expect(result.fixed).toEqual({ rows: 17, cells: 20 })
@@ -210,8 +213,9 @@ describe("items_messy.csv", () => {
     })
   )
 
-  it.effect("turns decisions into ready rows: accepted proposals, a kept row, a typed value", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "turns decisions into ready rows: accepted proposals, a kept row, a typed value",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* messyTable
       const result = reviewOf(
         table,
@@ -250,8 +254,9 @@ describe("items_messy.csv", () => {
 })
 
 describe("a row discontinued yet active", () => {
-  it.effect("is one question with both readings, neither applied, and each pick makes a ready item", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is one question with both readings, neither applied, and each pick makes a ready item",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* messyTable
       for (const line of [45, 164]) {
         const asked = rowOf(reviewOf(table, {}, []), line)
@@ -297,8 +302,9 @@ describe("a row discontinued yet active", () => {
 })
 
 describe("a second import", () => {
-  it.effect("adds nothing for a row that says what is stored, and asks before a stored item changes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "adds nothing for a row that says what is stored, and asks before a stored item changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* cleanTable
       const stored = A.getSomes(A.map(reviewOf(table, {}, []).rows, (row) => row.item))
       const again = reviewOf(table, {}, stored)

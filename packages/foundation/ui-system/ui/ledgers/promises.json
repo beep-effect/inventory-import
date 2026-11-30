@@ -1,0 +1,12 @@
+{
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-cell-variants.tsx": 5,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-context-menu.tsx": 2,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-features.ts": 17,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-paste-dialog.tsx": 1,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts": 6,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid.tsx": 2,
+  "packages/foundation/ui-system/ui/src/components/data-grid/use-data-grid.ts": 6,
+  "packages/foundation/ui-system/ui/src/components/data-table/data-table-toolbar.tsx": 2,
+  "packages/foundation/ui-system/ui/src/components/file-upload.tsx": 7,
+  "packages/foundation/ui-system/ui/src/components/stepper.tsx": 21
+}

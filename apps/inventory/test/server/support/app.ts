@@ -61,7 +61,9 @@ import {
   ItemStoreMemory,
   SuggestionStoreMemory
 } from "@inventory/catalog-domain/Catalog.memory"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
 import { Activity } from "@inventory/kernel/Activity"
@@ -156,18 +158,25 @@ export const noNetwork = standInHttp(unreachable)
 export const SignedOutAuth = BetterAuthTest.signedOut
 
 /**
+ * The catalog's two stores of the model, as their twins in memory: what a test that hosts the models gives them in
+ * place of the D1 stores the Worker and `bun run dev` write.
+ */
+export const CatalogTwins = Layer.merge(draftRowsMemory, itemRowsMemory)
+
+/**
  * The app's models as `bun run dev` runs them: in memory, in this process (`Models.inMemoryOn`), on the session lookup
- * given beside them. The memory host stamps each command with the clock the test app is built on (the test clock in a
+ * given beside them, the catalog's stores as their twins. The memory host stamps each command with the clock the test app is built on (the test clock in a
  * test's layer), not the wall clock `Domain.InMemory` reads, so a test moves the day by moving its clock. Each test app
  * builds its own, so the day's count starts at nothing in every one.
  */
-export const ModelsInMemory = Models.inMemoryOn(
-  Layer.unwrap(
+export const ModelsInMemory = Models.inMemoryOn({
+  platform: Layer.unwrap(
     Effect.clockWith((clock) =>
       Effect.succeed(InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() }).layer)
     )
-  )
-)
+  ),
+  catalogStores: CatalogTwins
+})
 
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
 export const TestApp = makeApp({

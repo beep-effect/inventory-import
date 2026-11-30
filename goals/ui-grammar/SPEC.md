@@ -1,0 +1,192 @@
+---
+type: Goal
+title: One grammar for the UI and client packages
+description: Give the slice web packages, the client, the review region, the kit, the form package and the app's web folder the structure the domain and contract packages have, module folders, a kind on every file that says what the file holds, export names by rule, each held by a law.
+status: active
+from: explorations/module-taxonomy
+---
+
+# One grammar for the UI and client packages
+
+## Objective
+
+A person who knows where a thing is in `packages/catalog/domain/src` finds its counterpart on the UI side by the same
+reasoning: a module folder, a stem, a kind, and exported names that follow from the kind. Every rule is one a law
+reads from a path, an ending, the exported names or the imports, so new code is held to it.
+
+Asked for by Benjamin on 2026-11-29: "What would you suggest we could do to achieve a similar level of consistency
+else where in the repository as we've done with the slice domain & contract packages", and, the same day, "the use of
+the compound component style could help. similar to what the shadcn components do". He then answered five
+rounds of questions by dialog; the answers are the twenty-two files under [Decisions](#decisions).
+
+The packages: `packages/catalog/web`, `packages/access/web`, `packages/client`, `packages/review`,
+`packages/foundation/ui-system/ui` (the kit) and `form`, and `apps/inventory/src/web`.
+
+What was counted on 2026-11-29, before any change. On the domain side seven path rules cover 369 of 371 files and
+the law checks what a file declares. On the UI side the law checks the ending and the layer only, and:
+
+- `internal/`, which no naming rule reads, holds 80 of 301 files (33 of 60 in `packages/catalog/web`, 35 of 45 in
+  `packages/review`), against 14 of 371 on the domain side.
+- `.screen.tsx` names 15 files of six sorts, from a 26-line alert to an 825-line page.
+- 123 of 281 atoms are built outside a `.atoms.ts` file, and 22 of the 24 `.atoms.ts` files export what is not an
+  atom.
+- The export keys are written by hand: `./UploadMachine` opens `Upload.state.ts`, and nine keys of
+  `packages/catalog/web` open a file under `internal/`.
+
+## The grammar
+
+**Levels**, each told from its neighbour by where it lives:
+
+| Level | Where | The test |
+| --- | --- | --- |
+| token | `ui/src/theme.css` | a value of the theme |
+| primitive | `ui/src/components`, `ui/src/hooks` | vendored from a registry, kebab-case, never renamed |
+| component | a house `<Stem>.component.tsx`, in the kit, the review region, a slice or the app | placed by a screen or another component; a slice's may read its slice's atoms, the kit's cannot (`laws boundaries`) |
+| screen | `<Stem>.screen.tsx` in a slice or the app | fills the shell's content area: a page, or a step of a flow |
+| shell | `apps/inventory/src/web/Shell` | the frame around the screens |
+
+**Paths.** A slice's web package, the review region and the app's web folder have module folders, each named for
+one thing the person sees (`Upload/`, `Review/`, `Items/`, `Notices/`) and listed in the package's `package.json`.
+The client, the kit's house files and the form package are flat. Inside a module the layout is the domain's:
+`<Module>/<Stem>.<kind>.ts` and `<Module>/values/<Name>.value.ts`. `internal/` holds `identity.ts` and nothing else.
+Private means absent from the package's `exports`. A test sits in `test/<Module>/`.
+
+**Kinds**, and what a law reads of each:
+
+| Ending | The file holds | Its exported names |
+| --- | --- | --- |
+| `.screen.tsx` | one component, the screen; no other component, no atom built | `<Stem>` |
+| `.component.tsx` | components only, a flat compound | `<Stem>` and names that start with it (`PageHeader`, `PageHeaderTitle`); props as `<Component>Props` |
+| `.atoms.ts` | atoms, write atoms and functions that answer an atom | no suffix; a noun to read, a verb to write, `...Of` for a keyed one (made with `perKey`), `...Scope` for a scoped one |
+| `.runtime.ts` | the atom runtime, a factory of a kit of atoms, an Effect that works through the registry | in a slice `<Context>Client` and `<context>Api` |
+| `.state.ts` (web) | one machine | `State`, `Message`, `Intent`, `initial`, `update`, with the state's own cases; read whole as `<Stem>State` |
+| `.value.ts` | one exported shape, with its helpers and the lists only it uses | the stem |
+| `.rules.ts` | functions that ask for no service; a sentence builder is `...Sentence` | free |
+| `.data.ts` | a table of constants; a table of words is `...Words` | free |
+| `.browser.ts` | a browser API as calls that answer an Option or an Effect | free |
+| `.hook.ts` | `use<X>` functions | `use<X>` |
+| `.form.ts` | one form (decision 37) | unchanged |
+| `.main.ts` | an entry: the spreadsheet reader's worker | none |
+
+No atom is built outside a `.atoms.ts` or a `.runtime.ts` file; a type may be imported and exported anywhere. A prop
+named `on<X>` is a function. A package exports one pattern key for each kind it opens
+(`"./*.screen": "./src/*.screen.tsx"`), so an import reads `@inventory/catalog-web/Items/ItemsPage.screen`.
+
+## Non-goals
+
+- Nothing the person sees or does changes, and no stored data changes.
+- The domain, contract, host, kernel, driver and tooling packages keep their rules, `internal/` included.
+- The 113 vendored files of the kit keep their names, keys and bodies, but for the two changes
+  [the kit's decision](../../explorations/ideal-architecture/decisions/2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay.md)
+  names. The six house-written files inside the vendored folders stay there.
+- The review region's machine (`ReviewState`, `Action`, `act`) keeps its shape.
+- No new kind. beep-effect's `.machine.ts` and `.controller.ts` stay retired (decisions 34a and 34b).
+- The last word of a compound's part is free: no closed list of part names.
+- A `Data.taggedEnum` is not rewritten as a schema here; the schema-first rules own that.
+- A test's own name is not changed, only its folder.
+
+## Constraints
+
+- **What a person has stored survives.** The stored keys are literals in the code (14 were found, at least 5 with no
+  test that pins them), and a shape that decodes differently reads as nothing and is then overwritten. Before a file
+  that builds a key or a stored shape moves, a test pins the key byte for byte and the encoded shape; that test
+  passes unchanged to the end. Identity strings are not renamed to the new folders.
+- Every step leaves the application working. One pull request a step, each from `main`, each seen on screen where a
+  person sees the change, with what was typed and read written in the plan.
+- A package's bulk move starts only when no open pull request touches that package; the slot is asked of the
+  orchestrator. `packages/access/web` goes after step 4 of the forms goal, `packages/catalog/web` after its steps 5
+  and 6.
+- A moved or split file's ledger entries and law exceptions are carried to its new paths in the same commit, the
+  total never growing, and the pull request's body lists each one carried. A new exception or a larger count is
+  asked of Benjamin.
+- Each law starts with a ledger of today's failures that may only shrink.
+- What names a file by a string changes in the same commit as the file: the worker's `new URL(...)`, Vite's
+  `optimizeDeps` and `developmentPages`, a lazily loaded module's specifier, `components.json`.
+- A package is made with `bun run beep create-package`, never by hand.
+- A function that takes the registry becomes a write atom only where a test shows the save still finishes after its
+  component is gone.
+
+## Acceptance
+
+- [ ] A test pins every stored key and stored shape the moves touch, and it passes unchanged on the last pull
+  request (`bun run test`).
+- [ ] The pilot's notices: `packages/catalog/web/src/Notices/` holds the values, the rules, the atoms and
+  `KeptNotices.component.tsx`, read by the app through pattern keys with a `.tsx` target; the type-check, the Vite
+  build and the tests pass (`bun run check`). Seen in the headless browser: a notice after another tab takes up
+  rows, then dismissed.
+- [ ] The pilot's `PageHeader`: a flat compound with its skeleton in the same file. Seen in the headless browser on
+  the People and the Items pages, at desk and at phone width: the title, the line while loading and loaded, the
+  actions under the title on a phone.
+- [ ] Each UI kind's row of `Kinds.schema.ts` states what its file holds, and `bun run beep laws block-files`
+  refuses a file that holds something else. Its ledger is empty.
+- [ ] `git ls-files 'packages/*/web/src/internal' packages/client/src/internal packages/review/src/internal
+  'packages/foundation/ui-system/*/src/internal'` lists `identity.ts` files only.
+- [ ] No `.screen.tsx` declares a second component, and every component a `.component.tsx` exports is named for its
+  stem; the law's ledger is empty.
+- [ ] No atom is built outside a `.atoms.ts` or a `.runtime.ts` file, and `Atom.family` is called only in the
+  foundation package that holds `perKey`; the law's ledger is empty.
+- [ ] Every web `.state.ts` exports `State`, `Message`, `initial` and `update`; the upload's and the item editor's
+  transitions are in `update`, their tests passing.
+- [ ] Every UI package's `exports` are pattern keys, but for the exceptions the law names (the vendored files, the
+  stylesheets, the test helper, the test fixtures); `bun run beep laws exports` passes.
+- [ ] The shared browser package exists, made by `create-package --family foundation --kind browser`; the app
+  installs one page runtime; no `browser.ts` is written twice.
+- [ ] The four conventions hold by law: `<Component>Props`, `on<X>` a function, `test/<Module>/`, `...Words` a table.
+- [ ] `docs/architecture.md`, `docs/ui.md`, `docs/kit.md`, `docs/laws.md`, the standards, `CLAUDE.md`'s UI section
+  and the agent files under `.claude/` say the grammar as it is
+  ([research 08](../../explorations/module-taxonomy/research/08-the-twelve-decisions-against-the-laws.md) lists
+  the lines).
+- [ ] `bun run check:full` passes on the last pull request.
+
+## Open, Benjamin's
+
+Found by the dry run and not asked yet. Each is asked by dialog at the step that meets it, not before, since the
+pilot tells more than a guess would.
+
+- Which kinds each UI layer opens. The app reads screens, components, atoms, the runtime, rules, data and one state
+  file from `packages/catalog/web` today
+  ([research 05](../../explorations/module-taxonomy/research/05-catalog-web-placed.md)).
+- Whether the `app` layer holds `value` and `hook`.
+- Which files may sit at the root of a package that has module folders: only those whose stem is the context's
+  name, as in the domain, or others too.
+- A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named
+  components that a `.data.ts` names, or a `.tsx` form of `data` and `atoms`.
+- Where a tagged error of a UI package lives when what fails with it is no rule.
+- What `update` answers: a record `{ state, intents }`, which keeps the draft a rename, or a tuple.
+- The name of the shared browser package.
+
+Each has its reading and its options in research
+[05](../../explorations/module-taxonomy/research/05-catalog-web-placed.md),
+[06](../../explorations/module-taxonomy/research/06-the-client-access-web-form-and-the-app-placed.md),
+[07](../../explorations/module-taxonomy/research/07-the-review-region-and-the-kit-placed.md) and
+[08](../../explorations/module-taxonomy/research/08-the-twelve-decisions-against-the-laws.md).
+
+## Decisions
+
+In `explorations/module-taxonomy/decisions/`:
+
+- [a house compound component is spelled flat](../../explorations/module-taxonomy/decisions/2026-11-29-a-house-compound-component-is-spelled-flat.md)
+- [a screen fills the content area, the rest are components](../../explorations/module-taxonomy/decisions/2026-11-29-a-screen-fills-the-content-area-the-rest-are-components.md)
+- [a screen file holds one component](../../explorations/module-taxonomy/decisions/2026-11-29-a-screen-file-holds-one-component.md)
+- [a web package has module folders named for what the person sees](../../explorations/module-taxonomy/decisions/2026-11-29-a-web-package-has-module-folders-named-for-what-the-person-sees.md)
+- [the review region and the app get module folders, the client and the kit stay flat](../../explorations/module-taxonomy/decisions/2026-11-29-review-and-the-app-get-module-folders-the-client-and-the-kit-stay-flat.md)
+- [atoms are built only in an atoms file](../../explorations/module-taxonomy/decisions/2026-11-29-atoms-are-built-only-in-an-atoms-file.md)
+  and [the rule refined after the dry run](../../explorations/module-taxonomy/decisions/2026-11-29-the-atoms-rule-refined-after-the-dry-run.md)
+- [how an atom is named](../../explorations/module-taxonomy/decisions/2026-11-29-how-an-atom-is-named.md)
+- [perKey is the one way to key an atom](../../explorations/module-taxonomy/decisions/2026-11-29-perkey-is-the-one-way-to-key-an-atom.md)
+- [a web state file has one shape](../../explorations/module-taxonomy/decisions/2026-11-29-a-web-state-file-has-one-shape.md)
+- [the review region's machine keeps its shape](../../explorations/module-taxonomy/decisions/2026-11-29-the-review-regions-machine-keeps-its-shape.md)
+- [the UI layers' batch of kinds](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-layers-batch-of-kinds.md)
+- [a UI shape is a file for each exported shape](../../explorations/module-taxonomy/decisions/2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape.md)
+- [four smaller conventions join](../../explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md)
+- [the UI grammar is a goal, built pilot first](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-grammar-is-a-goal-built-pilot-first.md)
+
+In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
+
+- [internal/ is no exemption in a UI package](../../explorations/ideal-architecture/decisions/2026-11-29-internal-is-no-exemption-in-a-ui-package.md)
+  and [identity.ts is the one file it holds](../../explorations/ideal-architecture/decisions/2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package.md)
+- [a UI package exports one pattern key per kind](../../explorations/ideal-architecture/decisions/2026-11-29-a-ui-package-exports-one-pattern-key-per-kind.md)
+- [the kit's house files get pattern keys, the vendored files stay](../../explorations/ideal-architecture/decisions/2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay.md)
+- [shared browser code lives in one foundation package](../../explorations/ideal-architecture/decisions/2026-11-29-shared-browser-code-lives-in-one-foundation-package.md)
+  and [create-package offers a foundation kind, browser](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-offers-a-foundation-kind-browser.md)
+- [a moved file's ledger entries follow it and never grow](../../explorations/ideal-architecture/decisions/2026-11-29-a-moved-files-ledger-entries-follow-it-and-never-grow.md)

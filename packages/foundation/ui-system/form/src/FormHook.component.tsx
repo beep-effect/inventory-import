@@ -31,6 +31,7 @@ import { Button } from "@inventory/ui/components/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Spinner } from "@inventory/ui/components/spinner"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
 
@@ -154,6 +155,7 @@ const focusing = <Props extends { readonly formApi: Form.ErrorsHolder }>(onSubmi
  * suggestions away from a box they do not fit). `placeholder` is what an empty box shows ("Not set"). `autoFocus`
  * puts the caret in it as the form opens, and `touch` makes it a tap target of 44 px on a phone, as a panel opened
  * from a row needs (docs/standards/phone.md).
+ * `maxLength` is the input's own too: nothing longer can be typed in, as a server's bound asks (a password of 128).
  */
 export const TextField = (props: {
   readonly label: string
@@ -165,6 +167,7 @@ export const TextField = (props: {
   readonly required?: boolean
   readonly autoFocus?: boolean
   readonly touch?: boolean
+  readonly maxLength?: number
 }) => {
   const field = useFieldContext<string>()
   const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
@@ -182,6 +185,7 @@ export const TextField = (props: {
         placeholder={props.placeholder}
         autoComplete={props.autoComplete}
         required={props.required}
+        maxLength={props.maxLength}
         inputMode={props.inputMode}
         autoFocus={props.autoFocus}
         className={props.touch === true ? "max-md:h-11" : undefined}
@@ -294,34 +298,56 @@ const formSentence = (error: unknown): O.Option<Form.FormSentence> =>
 
 /**
  * What is wrong that no one box holds: a refusal the server gave of the whole form, or a failure, with the reference
- * of one on our side on a line of its own under the sentence, as every alert of the app shows it.
+ * of one on our side on a line of its own under the sentence, as every alert of the app shows it. Given no `title`,
+ * it is the sentence alone, a line under the boxes as a box's own problem is drawn (the sign-in page's, which has
+ * said a refusal so since before its form moved here).
  */
-export const FormProblem = (props: { readonly title: string }) => {
+export const FormProblem = (props: { readonly title?: string }) => {
   const form = useFormContext()
   const said = useSelector(form.store, (state) => A.findFirst(state.errors, formSentence))
   return O.match(said, {
     onNone: () => null,
-    onSome: (problem) => (
-      <Alert variant="destructive">
-        <AlertTitle>{props.title}</AlertTitle>
-        <AlertDescription>
-          {problem.sentence}
-          <ReferenceLine reference={problem.reference} />
-        </AlertDescription>
-      </Alert>
-    )
+    onSome: (problem) =>
+      O.match(O.fromUndefinedOr(props.title), {
+        onNone: () => (
+          <FieldError>
+            {problem.sentence}
+            <ReferenceLine reference={problem.reference} />
+          </FieldError>
+        ),
+        onSome: (title) => (
+          <Alert variant="destructive">
+            <AlertTitle>{title}</AlertTitle>
+            <AlertDescription>
+              {problem.sentence}
+              <ReferenceLine reference={problem.reference} />
+            </AlertDescription>
+          </Alert>
+        )
+      })
   })
 }
 
 /**
  * The form's one filled button. It says what it does, and waits while the form checks what was typed and, given
- * `waiting` (the definition's submit atom's own, `useAtomValue(form.submit).waiting`), while the submit runs.
+ * `waiting` (the definition's submit atom's own, `useAtomValue(form.submit).waiting`), while the submit runs. Given
+ * `spinner`, it draws the kit's spinner before its words: for a button whose wait is the person's own press, where
+ * another press on the screen (a test account's one-click sign-in) can also make it wait.
  */
-const SubmitButton = ({ children, waiting = false }: { readonly children: string; readonly waiting?: boolean }) => {
+export const SubmitButton = ({
+  children,
+  waiting = false,
+  spinner = false
+}: {
+  readonly children: string
+  readonly waiting?: boolean
+  readonly spinner?: boolean
+}) => {
   const form = useFormContext()
   const submitting = useSelector(form.store, (state) => state.isSubmitting)
   return (
     <Button type="submit" disabled={submitting || waiting}>
+      {spinner ? <Spinner /> : null}
       {children}
     </Button>
   )

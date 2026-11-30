@@ -1,0 +1,21 @@
+{
+  "packages/catalog/web/src/Notices.atoms.ts": 3,
+  "packages/catalog/web/src/TableAssistant.screen.tsx": 1,
+  "packages/catalog/web/test/ConfirmDraft.test.ts": 1,
+  "packages/catalog/web/test/DraftRegion.test.ts": 2,
+  "packages/catalog/web/test/ImportPage.test.ts": 2,
+  "packages/catalog/web/test/ImportViewAnswers.test.ts": 1,
+  "packages/catalog/web/test/ItemColumns.test.ts": 4,
+  "packages/catalog/web/test/ItemEditor.test.ts": 12,
+  "packages/catalog/web/test/KeptRows.test.ts": 1,
+  "packages/catalog/web/test/RemoveImport.test.ts": 3,
+  "packages/catalog/web/test/RemoveImportAddress.test.ts": 1,
+  "packages/catalog/web/test/ResultRows.test.ts": 1,
+  "packages/catalog/web/test/ReviewDraft.test.ts": 2,
+  "packages/catalog/web/test/ReviewHistory.test.ts": 1,
+  "packages/catalog/web/test/SessionAsked.test.ts": 1,
+  "packages/catalog/web/test/SessionStandIn.test.ts": 1,
+  "packages/catalog/web/test/TabRows.test.ts": 5,
+  "packages/catalog/web/test/TakenBackWords.test.ts": 1,
+  "packages/catalog/web/test/UploadOwner.test.ts": 1
+}

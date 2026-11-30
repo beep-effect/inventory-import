@@ -53,3 +53,4 @@ checker. A Promise is then written only in a file `promiseEntryPoints` names, ea
 ## Decisions
 
 - [The Promise ledger: one Web Locks edge, a checker-backed typed half, and a goal to empty it](../../explorations/ideal-architecture/decisions/2026-11-29-promise-ledger-and-the-locks-edge.md)
+- [Step 4: the buttons keep today's follow-ups through press, and the platform stand-ins wait for step 8](../../explorations/ideal-architecture/decisions/2026-11-29-promise-ledger-step-4-press-and-the-stand-ins.md)

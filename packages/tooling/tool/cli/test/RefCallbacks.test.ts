@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
@@ -352,8 +353,9 @@ ${A.join(
 `
 
 describe("laws ref-callbacks", () => {
-  it.effect("refuses a module record filled in place, a useRef's .current, a use* only by folder, past the depth", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a module record filled in place, a useRef's .current, a use* only by folder, past the depth",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/List.tsx": cached }, inRepository)
       expect(report.failed).toBe(true)
       expect(refusals(report)).toEqual([
@@ -366,8 +368,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("refuses a module record filled by Object.assign or through another name, and read through one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a module record filled by Object.assign or through another name, and read through one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/List.tsx": aliased }, inRepository)
       expect(report.failed).toBe(true)
       expect(refusals(report)).toEqual([
@@ -378,16 +381,18 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("refuses only the part of a module record a function writes into, never a part beside it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses only the part of a module record a function writes into, never a part beside it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/List.tsx": parts }, inRepository)
       expect(report.failed).toBe(true)
       expect(refusals(report)).toEqual(["err: src/List.tsx:11  ref: a is", "err: src/List.tsx:12  ref: big is"])
     })
   )
 
-  it.effect("refuses a record filled by Object.assign by another name or key, an assigned name, and a ?? default", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a record filled by Object.assign by another name or key, an assigned name, and a ?? default",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/List.tsx": filledOtherwise }, inRepository)
       expect(report.failed).toBe(true)
       expect(refusals(report)).toEqual([
@@ -399,8 +404,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("passes a record copied into a new object and a record read through another name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a record copied into a new object and a record read through another name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/List.tsx": aliasedSteady }, inRepository)
       expect(printed(report)).toEqual([
         "out: refs:check OK  every ref is a DOM ref or a callback that stays the same across draws"
@@ -408,8 +414,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("passes a record nothing fills, a DOM ref, and hooks from the exact modules a package names", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a record nothing fills, a DOM ref, and hooks from the exact modules a package names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ ...hookPackages, "src/List.tsx": exactHooks }, inRepository)
       expect(printed(report)).toEqual([
         "out: refs:check OK  every ref is a DOM ref or a callback that stays the same across draws"
@@ -417,8 +424,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("refuses each form that once passed: deep props, mapped lists, a module let set again, a false hook", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses each form that once passed: deep props, mapped lists, a module let set again, a false hook",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/List.tsx": hidden }, inRepository)
       expect(report.failed).toBe(true)
       expect(refusals(report)).toEqual([
@@ -432,8 +440,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("passes the same shapes when the list, the variable and the prop are steady", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the same shapes when the list, the variable and the prop are steady",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/List.tsx": heldLists }, inRepository)
       expect(printed(report)).toEqual([
         "out: refs:check OK  every ref is a DOM ref or a callback that stays the same across draws"
@@ -441,8 +450,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("passes a DOM ref, a module-level callback, what a hook holds, and a member of each", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a DOM ref, a module-level callback, what a hook holds, and a member of each",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/List.tsx": steady }, inRepository)
       expect(printed(report)).toEqual([
         "out: refs:check OK  every ref is a DOM ref or a callback that stays the same across draws"
@@ -450,8 +460,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("refuses every form a callback is made on each draw in, by where the file binds the name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses every form a callback is made on each draw in, by where the file binds the name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/List.tsx": perDraw }, inRepository)
       expect(report.failed).toBe(true)
       expect(refusals(report)).toEqual([
@@ -478,8 +489,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("follows a ref handed down as a prop to every place that hands it, through a prop handed on", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "follows a ref handed down as a prop to every place that hands it, through a prop handed on",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "src/Row.tsx": row, "src/List.tsx": list, "src/Page.tsx": page }, inRepository)
       expect(report.failed).toBe(true)
       expect(refusals(report)).toEqual([
@@ -491,8 +503,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("fails when git cannot list the screens, instead of reading that as none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails when git cannot list the screens, instead of reading that as none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       // Not made a repository: git answers with an error, not with an empty list.
       const report = yield* inTree(
         { "src/List.tsx": perDraw },
@@ -503,8 +516,9 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("follows a module variable read back in the functions that fill it in bounded time", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "follows a module variable read back in the functions that fill it in bounded time",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const started = yield* Effect.clockWith((clock) => clock.currentTimeMillis)
       const report = yield* inTree({ "src/Lazy.tsx": lazy }, inRepository)
       const ended = yield* Effect.clockWith((clock) => clock.currentTimeMillis)
@@ -514,8 +528,9 @@ describe("laws ref-callbacks", () => {
   )
 
   // Since the kit's batch 4 (goals/atoms, 2026-11-29) the vendored kit is held like our own screens.
-  it.effect("reads the vendored kit too", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads the vendored kit too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { "packages/foundation/ui-system/ui/src/components/list.tsx": perDraw },
         inRepository

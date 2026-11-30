@@ -65,7 +65,6 @@ packages/patches/
     01-one-file-from-path-options/
   test/types-compression/
     01-a-node-handler/
-  mutants/run.py                               runs them (below)
 ```
 
 - **One patch, one defect.** bun takes one patch file for a package, so that file is the folder's files one after
@@ -122,7 +121,8 @@ patch is held to more than its test passing:
   check ignored, a missing field allowed. `bun run --cwd packages/patches mutants` copies the installed package for
   each, makes the change in the copy and runs the test there, where it has to fail. A mutant the test lets through is
   a wrong model the test cannot tell from the right one: add the rule that tells them apart. Run it after any change
-  to such a patch or its test (31 mutants of two patches, about a minute; needs python3). It is not part of `bun run check`.
+  to such a patch or its test (`beep mutants patches`: 47 mutants of four patches' tests, a few minutes; `--only <keys>`
+  runs some, `--list` lists them). It is not part of `bun run check`.
 - **The prover's own second opinion stays on.** A proof ends by running the real code on inputs picked for each path
   and comparing ("Agreed with the real code"). The test checks the expected number of compared paths and requires
   zero uncompared paths and zero differences. This comparison caught a class the prover loaded a second time and

@@ -12,7 +12,7 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import type * as Context from "effect/Context"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -27,7 +27,7 @@ import * as O from "effect/Option"
 import * as Schedule from "effect/Schedule"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -135,13 +135,94 @@ interface Out {
  */
 const freshEnough = Duration.seconds(1)
 
-/** After everything that is running now: a write to an atom is never made from inside another atom's read. */
-export const later = (act: () => void): void => {
-  pageRuntime().runFork(Effect.sync(act).pipe(Effect.delay(Duration.zero)))
-}
+/**
+ * What the API's runtime holds in `registry`, its clock among them: what an Effect started outside an atom runs with,
+ * so it keeps the time the atoms keep (a test's clock, when a test gives the runtime one). Such an Effect runs on the
+ * page's runtime (its loggers, tracer and defect reporter) with these given to it. Read only once the runtime
+ * is there, so nothing here starts building it; until then, Effect's defaults, the wall clock among them.
+ */
+const servicesIn = (registry: AtomRegistry.AtomRegistry): Context.Context<never> =>
+  registry.getNodes().has(apiRuntime) ? AsyncResult.getOrElse(registry.get(apiRuntime), Context.empty) : Context.empty()
 
-/** The registry an atom is read in, for a write that has to hold something in it. */
-const registryOf = Atom.readable((get) => get.registry)
+/**
+ * The time now on the clock of the API's runtime in `registry`: the clock a read stamps its request with. A time taken
+ * outside an atom that is compared with a request's (when the server answered a write, `askAgain`'s `since`) is taken
+ * here, so the two are read from the same clock.
+ */
+export const apiNow = (registry: AtomRegistry.AtomRegistry): DateTime.Utc =>
+  pageRuntime().runSync(DateTime.now.pipe(Effect.provideContext(servicesIn(registry))))
+
+/**
+ * After everything that is running now: a write to an atom is never made from inside another atom's read. One turn of
+ * the scheduler, on the API's runtime; it reads no clock (a sleep of zero on the wall clock is that same turn, and on a
+ * test's clock no turn at all).
+ */
+export const later: {
+  (act: () => void): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, act: () => void): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, act: () => void): void => {
+  pageRuntime().runFork(
+    Effect.yieldNow.pipe(Effect.andThen(Effect.sync(act)), Effect.provideContext(servicesIn(registry)))
+  )
+})
+
+/**
+ * The next microtask, the turn a Promise's callback waited for: after everything that is running now, before the
+ * browser handles another event or paints. What waits on it never runs inside the call that started it.
+ */
+export const nextMicrotask: Effect.Effect<void> = Effect.callback<void>((resume) => {
+  queueMicrotask(() => resume(Effect.void))
+})
+
+/**
+ * What to do once `self` has ended, given how it ended: what `.then(onSuccess, onFailure)` of its Promise did, an
+ * interrupt included. `ended` never runs inside the call that started `self`: it waits for the next microtask
+ * (`nextMicrotask`), as a Promise's callback did, so a stand-in that answers at once, or an answer delivered from
+ * inside an atom registry's subscriber, never sets an atom from inside another atom's write. A throw in `ended` is
+ * logged at Error. The Effect never fails, so a forked fiber ends quietly, as a handled Promise did.
+ *
+ * @example pageRuntime().runFork(call((api) => api.imports.get(input)).pipe(onceEnded((exit) => Exit.match(exit, {...}))))
+ */
+export const onceEnded: {
+  <A, E>(ended: (exit: Exit.Exit<A, E>) => void): <R>(self: Effect.Effect<A, E, R>) => Effect.Effect<void, never, R>
+  <A, E, R>(self: Effect.Effect<A, E, R>, ended: (exit: Exit.Exit<A, E>) => void): Effect.Effect<void, never, R>
+} = dual(
+  2,
+  <A, E, R>(self: Effect.Effect<A, E, R>, ended: (exit: Exit.Exit<A, E>) => void): Effect.Effect<void, never, R> =>
+    self.pipe(
+      Effect.onExit((exit) =>
+        nextMicrotask.pipe(
+          Effect.andThen(Effect.sync(() => ended(exit))),
+          Effect.catchCause((cause) => Effect.logError("A follow-up failed after its work ended", cause))
+        )
+      ),
+      // `ended` was handed how it ended: nothing of it is left to say here.
+      Effect.exit,
+      Effect.asVoid
+    )
+)
+
+/** The registry an atom is read in: a component reads it with `useAtomValue(registryOf)` to press a write (`press`). */
+export const registryOf: Atom.Atom<AtomRegistry.AtomRegistry> = Atom.readable((get) => get.registry)
+
+/**
+ * A press of a write button that has a follow-up of its own (a toast, opening the review, a filter): sets `write` to
+ * `value` at once, in the same click, then hands `ended` how the write's next answer ended, on the page's runtime. It
+ * is atom-react's `useAtomSet(write, { mode: "promiseExit" })` with the Promise left out: the same set, then the same
+ * wait (`AtomRegistry.getResult`, waiting suspended), whose subscription keeps the write alive until it has answered,
+ * so the request outlives the screen. Two quick presses of one write may both read the same run's answer, as they did.
+ */
+export const press = <Arg, A, E>(pressed: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly write: Atom.AtomResultFn<Arg, A, E>
+  readonly value: Arg
+  readonly ended: (exit: Exit.Exit<A, E>) => void
+}): void => {
+  pressed.registry.set(pressed.write, pressed.value)
+  pageRuntime().runFork(
+    AtomRegistry.getResult(pressed.registry, pressed.write, { suspendOnWaiting: true }).pipe(onceEnded(pressed.ended))
+  )
+}
 
 /**
  * One member's read: the request (`asked`), what a screen gave it (`beside`), the two as one answer (`held`, which is
@@ -177,6 +258,7 @@ const keepFor: {
   4,
   (registry: AtomRegistry.AtomRegistry, held: Atom.Atom<unknown>, keeping: Keeping, done: () => void): Keep => {
     const release = registry.mount(held)
+    // On the page's runtime with the API runtime's services, so the five minutes pass on its clock.
     const timer = pageRuntime().runFork(
       Effect.sleep(keeping === "page" ? Duration.infinity : keepUnwatched).pipe(
         Effect.andThen(
@@ -184,7 +266,8 @@ const keepFor: {
             release()
             done()
           })
-        )
+        ),
+        Effect.provideContext(servicesIn(registry))
       )
     )
     return {
@@ -383,16 +466,17 @@ export interface ApiAtoms<Id, Client> {
   }
   /**
    * A write, made by setting the atom to its input. Every press runs on its own (a second press does not interrupt
-   * the first); when it succeeds the reads under `reactivityKeys` are asked again.
+   * the first); when it succeeds the reads under `reactivityKeys` are asked again. The write may read and set atoms
+   * through the registry it runs in (the form it came from closed once the server took it), with no Promise to wait on.
    */
   readonly write: <Input>() => {
     (options: {
       readonly reactivityKeys: O.Option<Reactivity.KeysInput>
     }): <A, E>(
-      self: (client: Client, input: Input) => Effect.Effect<A, E>
+      self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>
     ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     <A, E>(
-      self: (client: Client, input: Input) => Effect.Effect<A, E>,
+      self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>,
       options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
     ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
   }
@@ -475,51 +559,56 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           // upload that landed while the person was elsewhere), it is shown at once and asked again behind, as any
           // answer of that age is.
           const taken = first.value
-          const age = DateTime.distance(taken.at, DateTime.nowUnsafe())
-          later(() => {
-            takenUp(registry, taken)
-            if (keeping !== "page" && Duration.isGreaterThan(age, freshEnough) && registry.getNodes().has(asked)) {
-              onceMore(registry)
-            }
-          })
-          return Effect.succeed(taken.answer)
-        }
-        const mine: Out = { at: DateTime.nowUnsafe() }
-        return Effect.sync(() => registry.set(out, O.some(mine))).pipe(
-          Effect.andThen(Effect.flatMap(client, (c) => self(c, get)).pipe(Effect.retry(readRetry))),
-          Effect.map((answer) => {
-            // The same answer as the one on screen keeps the object on screen, whether the request or a screen gave it.
-            const shown = O.orElse(
-              O.map(registry.get(beside).given, (given) => given.answer),
-              () => heldSuccess(get.self<AsyncResult.AsyncResult<A, E>>())
-            )
-            const landedAt = registry.get(beside)
-            // Something newer was learned while it was out (an answer a screen gave, or a write this answer may not
-            // include): asked once more, and what the screen gave stays on screen until that answer lands, so the
-            // screen never steps back to what the server held when this request left.
-            const again = keeping !== "page" && landedAt.newer !== start.newer
-            later(() => {
-              if (!registry.getNodes().has(asked)) return
-              if (again) return onceMore(registry)
-              // Nothing was given while it was out: an answer given before it left is older than its answer, and is
-              // let go. One given after it landed stays.
-              O.map(landedAt.given, (given) => takenUp(registry, given))
-            })
-            return keepWhenEqual(shown, answer)
-          }),
-          Effect.onExit((exit) =>
-            Effect.sync(() => {
-              if (O.exists(registry.get(out), (now) => now === mine)) registry.set(out, O.none())
-              // The server said no (the import is gone, the role was taken away) or could not be reached: that is
-              // what the screen shows, never an answer a screen gave, which would hide it. Ended to be asked again
-              // is not an answer, and changes nothing.
-              if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
-                const failedAt = registry.get(beside)
-                later(() => O.map(failedAt.given, (given) => takenUp(registry, given)))
+          return Effect.map(DateTime.now, (now) => {
+            const age = DateTime.distance(taken.at, now)
+            later(registry, () => {
+              takenUp(registry, taken)
+              if (keeping !== "page" && Duration.isGreaterThan(age, freshEnough) && registry.getNodes().has(asked)) {
+                onceMore(registry)
               }
             })
+            return taken.answer
+          })
+        }
+        return Effect.flatMap(DateTime.now, (at) => {
+          const mine: Out = { at }
+          return Effect.sync(() => registry.set(out, O.some(mine))).pipe(
+            Effect.andThen(Effect.flatMap(client, (c) => self(c, get)).pipe(Effect.retry(readRetry))),
+            Effect.map((answer) => {
+              // The same answer as the one on screen keeps the object on screen, whether the request or a screen
+              // gave it.
+              const shown = O.orElse(
+                O.map(registry.get(beside).given, (given) => given.answer),
+                () => heldSuccess(get.self<AsyncResult.AsyncResult<A, E>>())
+              )
+              const landedAt = registry.get(beside)
+              // Something newer was learned while it was out (an answer a screen gave, or a write this answer may not
+              // include): asked once more, and what the screen gave stays on screen until that answer lands, so the
+              // screen never steps back to what the server held when this request left.
+              const again = keeping !== "page" && landedAt.newer !== start.newer
+              later(registry, () => {
+                if (!registry.getNodes().has(asked)) return
+                if (again) return onceMore(registry)
+                // Nothing was given while it was out: an answer given before it left is older than its answer, and is
+                // let go. One given after it landed stays.
+                O.map(landedAt.given, (given) => takenUp(registry, given))
+              })
+              return keepWhenEqual(shown, answer)
+            }),
+            Effect.onExit((exit) =>
+              Effect.sync(() => {
+                if (O.exists(registry.get(out), (now) => now === mine)) registry.set(out, O.none())
+                // The server said no (the import is gone, the role was taken away) or could not be reached: that is
+                // what the screen shows, never an answer a screen gave, which would hide it. Ended to be asked again
+                // is not an answer, and changes nothing.
+                if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+                  const failedAt = registry.get(beside)
+                  later(registry, () => O.map(failedAt.given, (given) => takenUp(registry, given)))
+                }
+              })
+            )
           )
-        )
+        })
       })
       // What the screen shows: the answer a screen gave since the request last answered, else the request's. A given
       // answer carries the time it was given, so it grows stale as any answer does. Asking again asks the request.
@@ -626,7 +715,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           const hold: GivenHold = { beside, release }
           registry.update(givenHeld, HashMap.set(member, hold))
         }
-        ctx.set(beside, { newer: ctx.get(beside).newer + 1, given: O.some({ answer, at: DateTime.nowUnsafe() }) })
+        ctx.set(beside, { newer: ctx.get(beside).newer + 1, given: O.some({ answer, at: apiNow(registry) }) })
       },
       (refresh) => refresh(forMember(shown).read)
     )
@@ -667,7 +756,9 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
     })
   })
   // Each send of a write goes as the member who pressed it or not at all (`asPressed`), a retry too.
-  function send<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E | NotSentElsewhere, Id> {
+  function send<A, E, R = never>(
+    use: (client: Client) => Effect.Effect<A, E, R>
+  ): Effect.Effect<A, E | NotSentElsewhere, Id | R> {
     return Effect.flatMap(client, use).pipe(asPressed, Effect.retry(writeRetry))
   }
   const write = <Input>() =>
@@ -675,16 +766,16 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       (options: {
         readonly reactivityKeys: O.Option<Reactivity.KeysInput>
       }) => <A, E>(
-        self: (client: Client, input: Input) => Effect.Effect<A, E>
+        self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>
       ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>,
       <A, E>(
-        self: (client: Client, input: Input) => Effect.Effect<A, E>,
+        self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
       ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     >(
       2,
       <A, E>(
-        self: (client: Client, input: Input) => Effect.Effect<A, E>,
+        self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
       ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere> =>
         apiRuntime.fn<Input>()(

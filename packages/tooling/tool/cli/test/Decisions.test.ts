@@ -36,8 +36,9 @@ const freeze = Effect.fn("test.freeze")(function* (
 const checked = Effect.map(decisions(), render(decisionsSentence))
 
 describe("docs check, the decisions", () => {
-  it.effect("holds a frozen log that is as it was frozen, and a decision file that is whole", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds a frozen log that is as it was frozen, and a decision file that is whole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { [log]: logText, "explorations/a/decisions/2026-11-29-one-thing.md": decision("answered") },
         Effect.andThen(freeze([log]), checked)
@@ -48,8 +49,9 @@ describe("docs check, the decisions", () => {
     })
   )
 
-  it.effect("refuses an entry added to a frozen log, and names the command that moves it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an entry added to a frozen log, and names the command that moves it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { [log]: logText },
         Effect.gen(function* () {
@@ -67,8 +69,9 @@ describe("docs check, the decisions", () => {
     })
   )
 
-  it.effect("refuses a frozen log that is gone, and a log nobody froze", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a frozen log that is gone, and a log nobody froze",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { [frozenPath]: json({ [log]: "0" }), "goals/b/VERDICTS.md": "# Verdicts\n", "DECISIONS.md": "# Decisions\n" },
         checked
@@ -83,27 +86,26 @@ describe("docs check, the decisions", () => {
 
   it.effect(
     "refuses a decision file with a number for a name, a state nobody names, or a date that is not its name's",
-    () =>
-      Effect.gen(function* () {
-        const report = yield* inTree(
-          {
-            "goals/b/decisions/36-a-number.md": decision("answered"),
-            "goals/b/decisions/2026-11-29-decided.md": decision("decided"),
-            "goals/b/decisions/2026-11-28-another-day.md": decision("open"),
-            "goals/b/decisions/2026-11-29-bare.md": "Answer: yes.\n"
-          },
-          checked
-        )
-        expect(A.map(printed(report), (line) => Str.slice(0, 97)(line))).toEqual([
-          "err: docs:check FAIL  goals/b/decisions/2026-11-28-another-day.md has no usable 'date' in its fro",
-          "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'type' in its frontmatte",
-          "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'title' in its frontmatt",
-          "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'date' in its frontmatte",
-          "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'state' in its frontmatt",
-          "err: docs:check FAIL  goals/b/decisions/2026-11-29-decided.md has no usable 'state' in its frontm",
-          "err: docs:check FAIL  goals/b/decisions/36-a-number.md is not named <date>-<slug>.md (2026-11-29-"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          "goals/b/decisions/36-a-number.md": decision("answered"),
+          "goals/b/decisions/2026-11-29-decided.md": decision("decided"),
+          "goals/b/decisions/2026-11-28-another-day.md": decision("open"),
+          "goals/b/decisions/2026-11-29-bare.md": "Answer: yes.\n"
+        },
+        checked
+      )
+      expect(A.map(printed(report), (line) => Str.slice(0, 97)(line))).toEqual([
+        "err: docs:check FAIL  goals/b/decisions/2026-11-28-another-day.md has no usable 'date' in its fro",
+        "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'type' in its frontmatte",
+        "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'title' in its frontmatt",
+        "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'date' in its frontmatte",
+        "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'state' in its frontmatt",
+        "err: docs:check FAIL  goals/b/decisions/2026-11-29-decided.md has no usable 'state' in its frontm",
+        "err: docs:check FAIL  goals/b/decisions/36-a-number.md is not named <date>-<slug>.md (2026-11-29-"
+      ])
+    })
   )
 })
 
@@ -185,8 +187,9 @@ describe("decisions list", () => {
     expect(added.stray).toEqual(O.some("| --- | --- |"))
   })
 
-  it.effect("prints each folder's decisions with date, state and title, and only the packet named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints each folder's decisions with date, state and title, and only the packet named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const tree = {
         "explorations/a/decisions/2026-11-29-one-thing.md": decision("answered"),
         "goals/b/decisions/2026-11-29-other.md": decision("open")
@@ -207,8 +210,9 @@ describe("decisions list", () => {
 })
 
 describe("decisions move", () => {
-  it.effect("moves the entries a branch added into files, word for word, and puts the log back", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "moves the entries a branch added into files, word for word, and puts the log back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
         { [log]: logText },
         Effect.gen(function* () {
@@ -241,8 +245,9 @@ describe("decisions move", () => {
     })
   )
 
-  it.effect("names an entry whose heading has no day with the day it is moved on, read from the clock", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names an entry whose heading has no day with the day it is moved on, read from the clock",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
         { [log]: logText },
         Effect.gen(function* () {
@@ -272,8 +277,9 @@ describe("decisions move", () => {
     })
   )
 
-  it.effect("moves a row a branch added to a table of the root log into a file, and puts the log back", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "moves a row a branch added to a table of the root log into a file, and puts the log back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const root = "DECISIONS.md"
       const head = "# Decisions\n\n## What I chose\n\n| Decision | Options | Who decided |\n| --- | --- | --- |\n"
       const old = `${head}| The plan | Ambitious; Safe | same |\n\n## With another hour\n\nSearch.\n`
@@ -306,8 +312,9 @@ describe("decisions move", () => {
     })
   )
 
-  it.effect("leaves a log whose added row has fewer cells than its table, writes nothing, and says so", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves a log whose added row has fewer cells than its table, writes nothing, and says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const root = "DECISIONS.md"
       const old =
         "# Decisions\n\n| Decision | Options | Who decided |\n| --- | --- | --- |\n| The plan | Safe | same |\n"
@@ -329,8 +336,9 @@ describe("decisions move", () => {
     })
   )
 
-  it.effect("moves an entry added after a last line that had no line break", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "moves an entry added after a last line that had no line break",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const bare = Str.replace(/\n$/, "")(logText)
       const answer = yield* inTree(
         { [log]: bare },
@@ -350,8 +358,9 @@ describe("decisions move", () => {
     })
   )
 
-  it.effect("leaves a log whose old entry was edited, writes nothing, and says so", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves a log whose old entry was edited, writes nothing, and says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
         { [log]: logText },
         Effect.gen(function* () {
@@ -375,8 +384,9 @@ describe("decisions move", () => {
     })
   )
 
-  it.effect("says so when no frozen log differs from its base", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says so when no frozen log differs from its base",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { [log]: logText },
         Effect.gen(function* () {

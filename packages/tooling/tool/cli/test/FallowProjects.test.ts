@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { fallowProjects, fallowProjectsSentence } from "../src/commands/Laws/FallowProjects.check.ts"
@@ -31,27 +32,27 @@ const tree = {
 describe("laws fallow-projects", () => {
   it.effect(
     "passes when every project that compiles files is named, leaving out profiles, references and ignored folders",
-    () =>
-      Effect.gen(function* () {
-        const report = yield* inTree(
-          {
-            ...tree,
-            ".fallowrc.jsonc": fallowrc([
-              "packages/a/tsconfig.json",
-              "packages/a/tsconfig.test.json",
-              "packages/b/tsconfig.json"
-            ])
-          },
-          inRepository
-        )
-        expect(printed(report)).toEqual([
-          "out: fallow-projects:check OK  the 3 TypeScript projects that compile files are each named in typeAware.projects of .fallowrc.jsonc"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...tree,
+          ".fallowrc.jsonc": fallowrc([
+            "packages/a/tsconfig.json",
+            "packages/a/tsconfig.test.json",
+            "packages/b/tsconfig.json"
+          ])
+        },
+        inRepository
+      )
+      expect(printed(report)).toEqual([
+        "out: fallow-projects:check OK  the 3 TypeScript projects that compile files are each named in typeAware.projects of .fallowrc.jsonc"
+      ])
+    })
   )
 
-  it.effect("names a project that compiles files and is not listed, and a listed path that is no such project", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a project that compiles files and is not listed, and a listed path that is no such project",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...tree,
@@ -70,8 +71,9 @@ describe("laws fallow-projects", () => {
     })
   )
 
-  it.effect("refuses an empty list, and reads a project in a folder nothing leaves out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an empty list, and reads a project in a folder nothing leaves out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ ...tree, ".fallowrc.jsonc": "{}\n" }, inRepository)
       expect(report.failed).toBe(true)
       expect(printed(report)).toHaveLength(5)

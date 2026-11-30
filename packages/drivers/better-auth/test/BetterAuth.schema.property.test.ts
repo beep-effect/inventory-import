@@ -26,16 +26,15 @@ import { generatesOnlyValid } from "./support/generatesOnlyValid.ts"
 it.effect.prop(
   "generated driver options have canonical prefixes that round trip",
   [Arbitrary.schema(AuthDriverOptions)],
-  ([options]) =>
-    Effect.gen(function* () {
-      expect(S.is(AuthDriverOptions)(options)).toBe(true)
-      const { basePath } = options
-      expect(Str.isEmpty(basePath) || (Str.startsWith("/")(basePath) && !Str.endsWith("/")(basePath))).toBe(true)
-      const encoded = yield* S.encodeEffect(AuthDriverOptions)(options)
-      expect(encoded.basePath).toBe(basePath)
-      const decoded = yield* S.decodeEffect(AuthDriverOptions)(encoded)
-      expect(decoded).toEqual(options)
-    })
+  Effect.fnUntraced(function* ([options]): Effect.fn.Return<void, S.SchemaError> {
+    expect(S.is(AuthDriverOptions)(options)).toBe(true)
+    const { basePath } = options
+    expect(Str.isEmpty(basePath) || (Str.startsWith("/")(basePath) && !Str.endsWith("/")(basePath))).toBe(true)
+    const encoded = yield* S.encodeEffect(AuthDriverOptions)(options)
+    expect(encoded.basePath).toBe(basePath)
+    const decoded = yield* S.decodeEffect(AuthDriverOptions)(encoded)
+    expect(decoded).toEqual(options)
+  })
 )
 generatesOnlyValid(AuthUserId)("AuthUserId")
 generatesOnlyValid(AuthOrganizationId)("AuthOrganizationId")

@@ -26,9 +26,8 @@ import type * as Path from "effect/Path"
 
 import * as Explore from "@alchemy.run/domain/Explore"
 
+import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-
-import { CatalogApi } from "../src/Catalog.api.ts"
 
 /** How many commands deep every sequence goes, as in `Catalog.verify.test.ts`: an undo takes three to reach. */
 const DEPTH = 3

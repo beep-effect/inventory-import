@@ -9,11 +9,15 @@ import { describe, expectTypeOf, it } from "vitest"
 
 import type * as M0 from "@inventory/access-web/AddPerson"
 import type * as M1 from "@inventory/access-web/Session"
+import type * as M2 from "@inventory/access-web/SignInForm"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
     expectTypeOf<M0.AddPersonForm.Encoded>().toEqualTypeOf<typeof M0.AddPersonForm.Encoded>()
     expectTypeOf<M1.SessionUnreadable.Encoded>().toEqualTypeOf<typeof M1.SessionUnreadable.Encoded>()
     expectTypeOf<M1.SwitchRefused.Encoded>().toEqualTypeOf<typeof M1.SwitchRefused.Encoded>()
+    expectTypeOf<M2.SignInForm.Encoded>().toEqualTypeOf<typeof M2.SignInForm.Encoded>()
+    expectTypeOf<M2.SignInRefused.Encoded>().toEqualTypeOf<typeof M2.SignInRefused.Encoded>()
+    expectTypeOf<M2.SignUpForm.Encoded>().toEqualTypeOf<typeof M2.SignUpForm.Encoded>()
   })
 })

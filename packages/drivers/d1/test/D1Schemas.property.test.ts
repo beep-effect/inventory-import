@@ -47,15 +47,17 @@ describe("every schema generates only valid values", () => {
 describe("stored note fixtures", () => {
   generatesOnlyValid(NoteKey, "NoteKey")
 
-  it.effect("rejects a stored note with an empty body", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects a stored note with an empty body",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Note> {
       const error = yield* S.decodeEffect(Note)({ id: "empty", body: "", tag: "none" }).pipe(Effect.flip)
       expect(error.message).toContain("body")
     })
   )
 
-  it.effect("rejects an empty note identifier and encodes a valid identifier as its original text", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects an empty note identifier and encodes a valid identifier as its original text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expect(S.is(NoteId)("")).toBe(false)
       const id = yield* S.decodeEffect(NoteId)("fixture-id")
       const encoded = yield* S.encodeEffect(NoteId)(id)

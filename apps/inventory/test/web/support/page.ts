@@ -1,15 +1,23 @@
 /**
- * A browser's page for the app's own atoms, in Node: the window, its storage and its locks, and a server that answers
- * who is signed in when the test says. Opened before anything of the app's is imported: the session is asked for as the
- * app starts.
+ * A browser page for the app's atoms in Node, with window and storage stand-ins. The HTTP client answers when the
+ * test says and the lock adapter records the names it grants. Open the page before importing the app, which asks
+ * who is signed in as it starts.
  *
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Str from "effect/String"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import { vi } from "vitest"
+
+import type { LockAsked } from "@inventory/client/Locks"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 /** What a page did and has, for the test to look at and to set. */
@@ -21,7 +29,7 @@ interface Page {
   /** What the browser keeps for every tab, and for this tab. */
   readonly kept: Record<string, string>
   readonly tab: Record<string, string>
-  /** The names of the locks held. */
+  /** The names of the locks granted on this page. */
   readonly locks: ReadonlyArray<string>
   /** The requests that asked who is signed in, oldest first: each is answered when the test says. */
   readonly asked: ReadonlyArray<{ readonly answer: (body: string, status: number) => void; readonly fail: () => void }>
@@ -50,16 +58,60 @@ const storage = (of: Record<string, string>) => ({
   }
 })
 
-/** The page there is now: the browser's `fetch` is one function for good, and each request is that page's. */
+/** Each request is recorded by the page open when the client sends it. */
 const open = MutableRef.make<((request: Page["asked"][number]) => void) | undefined>(undefined)
-globalThis.fetch = () => {
-  const { promise, reject, resolve } = Promise.withResolvers<Response>()
-  MutableRef.get(open)?.({
-    answer: (body, status) => resolve(new Response(body, { status, headers: { "content-type": "application/json" } })),
-    fail: () => reject(new TypeError("the network"))
+vi.mock("effect/http/FetchHttpClient", () => ({
+  RequestInit: class RequestInit extends Context.Service<RequestInit, globalThis.RequestInit>()(
+    "effect/http/FetchHttpClient/RequestInit"
+  ) {},
+  layer: Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make((request) =>
+      Effect.callback<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>((resume) => {
+        MutableRef.get(open)?.({
+          answer: (body, status) =>
+            resume(
+              Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  new Response(body, { status, headers: { "content-type": "application/json" } })
+                )
+              )
+            ),
+          fail: () =>
+            resume(
+              Effect.fail(
+                new HttpClientError.HttpClientError({
+                  reason: new HttpClientError.TransportError({ request, cause: new TypeError("the network") })
+                })
+              )
+            )
+        })
+      })
+    )
+  )
+}))
+
+const locks = MutableRef.make<Array<string>>([])
+
+/** Grant a lock on a later turn, as the browser does. */
+const grant = (asked: LockAsked): Effect.Effect<boolean> =>
+  Effect.suspend(() => {
+    const granted = MutableRef.get(locks)
+    return Effect.andThen(
+      Effect.yieldNow,
+      Effect.sync(() => {
+        granted.push(asked.name)
+        return true
+      })
+    )
   })
-  return promise
-}
+
+vi.mock("@inventory/client/Locks", () => ({
+  holdLock: grant,
+  waitForLock: (asked: LockAsked) => Effect.asVoid(grant(asked)),
+  heldLocks: () => Effect.sync(() => MutableRef.get(locks))
+}))
 
 /** A fresh browser page starts here; its stores belong to that page. */
 export const pageStart = () => ({ at: "/", kept: {}, tab: {} })
@@ -89,6 +141,7 @@ export const openPage = (input: {
   MutableRef.set(open, (request) => {
     asked.push(request)
   })
+  MutableRef.set(locks, locksHeld)
   const location = {
     pathname: "/",
     search: "",
@@ -113,14 +166,6 @@ export const openPage = (input: {
     sessionStorage: storage(page.tab),
     matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })
   })
-  const locks = {
-    request: (name: string, _options: unknown, callback: (lock: unknown) => Promise<unknown>) =>
-      Promise.resolve().then(() => {
-        locksHeld.push(name)
-        return callback({ name })
-      }),
-    query: () => Promise.resolve({ held: A.map(page.locks, (name) => ({ name })) })
-  }
   Object.assign(globalThis, {
     window,
     location,
@@ -130,7 +175,7 @@ export const openPage = (input: {
       querySelector: () => null
     })
   })
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { locks } })
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { locks: {} } })
   return page
 }
 
