@@ -73,11 +73,7 @@ const browser = vi.hoisted(() => {
     window: Object.assign(new EventTarget(), {
       location: { pathname: "/items", search: "" },
       history: { pushState: () => undefined, replaceState: () => undefined }
-    }),
-    fetch: (_address: unknown, init: RequestInit) => {
-      asked.push(O.fromUndefinedOr(init.method))
-      return Promise.resolve(new Response(null, { status: 204 }))
-    }
+    })
   })
   return { readers, asked, said: Array<string>(), described: Array<O.Option<string>>(), lines: Array<string>() }
 })
@@ -101,6 +97,14 @@ vi.mock("sonner", () => ({
   })
 }))
 vi.mock("../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
+// What is asked of the server as the page goes, at the app's own edge to the browser's fetch: each method, answered.
+vi.mock("@inventory/client/Http", () => ({
+  request: (_input: RequestInfo | URL, init?: RequestInit) =>
+    Effect.sync(() => {
+      browser.asked.push(O.fromUndefinedOr(init?.method))
+      return new Response(null, { status: 204 })
+    })
+}))
 
 const settle = Effect.sleep("20 millis")
 const uploadId = importId
