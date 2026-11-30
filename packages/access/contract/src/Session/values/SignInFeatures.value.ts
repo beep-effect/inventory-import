@@ -39,6 +39,8 @@ export declare namespace SignUpOffer {
   export type Encoded = "open" | "invited" | "closed"
 }
 
+const defaultSignUp = Effect.succeed(SignUpOffer.Enum.closed)
+
 /**
  * What the settings turned on that the sign-in page must know before anyone signs in. Everything here is public: the
  * test accounts' one password is in the README, and they exist only in a local database.
@@ -60,8 +62,8 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
         description:
           "SIGN_UP: whether the page offers making an account: open to anyone, to invited emails only, or closed."
       }),
-      S.withConstructorDefault(Effect.succeed("closed" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("closed" as const))
+      S.withConstructorDefault(defaultSignUp),
+      S.withDecodingDefaultTypeKey(defaultSignUp)
     )
   }).pipe(
     $I.annoteSchema("SignInFeatures", {

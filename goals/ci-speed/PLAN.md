@@ -25,8 +25,8 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 9 | The Worker: the team's settings declared in `GitHub.stack.ts`; `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` in both jobs (read on a pull request, write on a push to main through the main-only environment, nothing for a fork); `--force` on the check job's tasks on a push to main; the `actions/cache` steps and the key step out of the proofs job; the workstation's lines in `.env.example` | a pull request whose commit passed `bun run check` locally replays those tasks and the proofs; otherwise 2 to 5 min where `bun.lock` is untouched | steps 5 to 8; "By hand" below | dropped [ci-cache](../ci-cache/SPEC.md) |
 | 10 | One variable for property run counts in `vitest.shared.ts`, in each task's `env`; 500 for `WaitedRows.property` on a pull request, today's counts in the nightly | about 30 s | step 6 | done [notes](history/2026-11-29-status-notes.md) |
 | 11 | Drop `tsc -b` from the app's build if `check` covers it; the CLI's at-scale tests to its slow project; `docs/standards/engineering.md` and CLAUDE.md say what CI now carries; ten runs after, beside the baseline | under a minute together | the rest | done [notes](history/2026-11-29-status-notes.md) |
-| 12 | Run the root laws faster: `check laws` starts about 50 commands one after another, 109 s on a documents-only pull request (#204, run 46305908929), the longest about 9 s | about a minute of `rest` on every pull request, if they run side by side | nothing | todo |
-| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | Benjamin's choice of fix | doing [why, found](#step-13-why-the-proofs-take-twice-as-long) |
+| 12 | Run the root laws faster: `check laws` starts about 50 commands one after another, 109 s on a documents-only pull request (#204, run 46305908929), the longest about 9 s | about a minute of `rest` on every pull request, if they run side by side | nothing | doing [built, not yet seen on CI](#step-12-the-laws-on-a-runner-of-their-own) |
+| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing: Benjamin chose a whole-number `belowSize` ([decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-13-how-the-proofs-get-back-under-the-limit.md)) | doing [why, found](#step-13-why-the-proofs-take-twice-as-long) |
 | 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | todo |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
@@ -301,6 +301,35 @@ Past two workers nothing is gained: the draft file, about 50 s in one worker, is
 job still gives one worker, and the file is not split. Both wait on the job timed on CI over several runs at one
 and at two workers, as the standard asks before a job is given more; if two holds, splitting the file by group is
 what lets a third or fourth worker help.
+
+## Step 12, the laws on a runner of their own
+
+The step's premise did not hold. `check laws` does not run its commands one after another: turbo starts ten at
+once, its default, and nothing among the laws waits on another but `//#patches:installed` and the CLI's `transit`.
+Turbo's own times on CI, from the `turbo-runs-*` artifacts:
+
+| Run | Where the laws ran | Laws | Their time added up | Span |
+| --- | --- | --- | --- | --- |
+| 46332292453 (#250, documents only) | `rest`, alone, ten at once | 49 | 1,249 s | 169 s, ending with `promises:check` (164 s) |
+| 46335827005 (#257) | `rest`, beside the package tasks, two at a time | 51 | 348 s of the job's 965 s | the job's tasks spanned 504 s |
+
+So on a documents-only change the laws are bound by the runner's four cores, not by their order: the 49 took 1,249
+s side by side in 169 s. On the workstation, one after another, they took 314 s of processor time, the type-aware
+`promises:check` (86 s) and `deprecated:check` (40 s) the largest; most of the others take 3 to 5 s each, reading
+every code file on one core. Running them side by side again gains nothing there.
+
+Where they cost the run is a code change: in `rest` they share the job's two slots with the package tasks, a third
+of its task time, and `rest` is 380 to 549 s on the pull requests of 2026-11-29, past the 420 s the run is held to.
+So the laws moved to a job of their own, `laws` ("The root laws"), that runs `bun run beep check laws` on every
+change, documents included, ten at once; `rest` runs `bun run beep check packages`, the package tasks of
+`check:ci` and no root law. The two halves are read from the root's scripts and together are every task `check:ci`
+names (`packages/tooling/tool/cli/test/CheckPackages.test.ts`). The ledgers' base and their second pass moved with
+the laws; "Check, test and build" waits for `laws` as for the others. No law is dropped or run less.
+
+What it should return: `rest` without 348 s of its 965 s, two at a time, is about 170 s shorter, so about 330 s on
+#257's run. The laws alone took 109 to 169 s on the documents-only runs. Not seen on CI yet: the runs after the
+pull request are the measurement. Not done: the `laws` job has no step for the shared cache, as `rest` has; it
+gets one with [ci-cache](../ci-cache/SPEC.md), where the laws that are not ledgers would replay.
 
 ## Step 11, the build's type-check and the CLI's tests at scale
 

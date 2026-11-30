@@ -2,10 +2,10 @@
 type: Decision
 title: "ci-speed step 13: how the review model's proofs get back under 7.5 minutes"
 date: 2026-11-29
-state: open
+state: answered
 ---
 
-Open, for Benjamin. [ci-speed](../../../goals/ci-speed/SPEC.md) asks for the proofs in at most 7.5 minutes with
+Answered 2026-11-29: I chose the first option, the history's length carried as a whole number; the agent recommended the same. [ci-speed](../../../goals/ci-speed/SPEC.md) asks for the proofs in at most 7.5 minutes with
 nothing replayed. They take 526 to 780 s on main since #226, against 301 to 347 s before it. Why is in
 [ci-speed's PLAN](../../../goals/ci-speed/PLAN.md), "Step 13": almost all of `Deciding`'s proof (577 of 589 s) is
 Z3 failing to answer one question, whether a path can be taken when a row's history (`below`) is longer than
