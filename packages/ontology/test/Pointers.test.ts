@@ -35,6 +35,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import type { Curie } from "@beep/identity/Vocab"
 import { Vocabulary } from "@beep/vocabulary/Model"
@@ -52,7 +53,14 @@ import { DisplayName } from "@inventory/kernel/Text"
 import enrolmentFile from "../enrolment.json" with { type: "json" }
 import { enrolled, variants } from "../src/Enrolled.data.ts"
 import type { PointerFinding } from "../src/Pointers.rules.ts"
-import { CollectionEntry, Enrolment, Placement, PointerInput, pointerFindings } from "../src/Pointers.rules.ts"
+import {
+  CollectionEntry,
+  Enrolment,
+  ModelVariant,
+  Placement,
+  PointerInput,
+  pointerFindings
+} from "../src/Pointers.rules.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 import { memberWith, twoNodePath } from "./support/member.ts"
 
@@ -173,9 +181,7 @@ const inspect = Effect.fn("inspect")(function* (
 const gate = (overrides: GateOverrides) => Effect.map(inspect(overrides), named)
 
 /** A class's six variants as Enrolled.data.ts maps them. */
-const sixOf = <C extends Record<"select" | "insert" | "update" | "json" | "jsonCreate" | "jsonUpdate", S.Top>>(
-  model: C
-) => ({
+const sixOf = <C extends Record<ModelVariant, S.Top>>(model: C) => ({
   select: model.select,
   insert: model.insert,
   update: model.update,
@@ -417,13 +423,28 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
+  it.effect(
+    "P2: an enrolled scheme points at a scheme but is no union of literals",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const malformed = S.String.annotate(aboutScheme("inv:MemberRoleScheme"))
+      const found = yield* inspect({ enrolled: { ...enrolled, [role]: malformed } })
+      expect(named(found)).toStrictEqual([["P2", role, ""]])
+      expect(A.map(found, ({ detail }) => detail)).toStrictEqual([
+        "the schema is no union of literals pointing at a scheme"
+      ])
+    })
+  )
+
   it.effect("P10: a class whose createdAt is marked on its select variant only", () =>
     Effect.gen(function* () {
-      const found = yield* gate({
+      const found = yield* inspect({
         enrolled: { ...enrolled, [activity]: Uneven, [auditTrail]: S.Array(Uneven.json) },
         variants: { ...variants, [activity]: sixOf(Uneven) }
       })
-      expect(A.dedupe(found)).toEqual([["P10", activity, "createdAt"]])
+      expect(A.map(found, ({ rule, entry, field, detail }) => [rule, entry, field, detail])).toStrictEqual([
+        ["P10", activity, O.some("createdAt"), "the insert variant's mark differs from the class's"],
+        ["P10", activity, O.some("createdAt"), "the json variant's mark differs from the class's"]
+      ])
     })
   )
 
@@ -510,16 +531,39 @@ describe("gate 5's negatives, one rule each", () => {
       expect(A.map(findings, (finding) => finding.detail)).toEqual([
         `${reference} names no variant of an enrolled class`
       ])
-      const encoded = {
+    })
+  )
+
+  it.effect(
+    "CollectionEntry round-trips a dotted file path and an unknown variant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const encoded: CollectionEntry.Encoded = {
         file: "test/versions/v1.2/AuditTrail.read.ts",
         export: "AuditTrail",
-        as: "collection" as const,
+        as: "collection",
         of: "test/versions/v1.2/Activity.schema.ts#Activity.unknown"
       }
-      const decoded = yield* S.decodeEffect(CollectionEntry)(encoded)
-      expect(decoded.of).toEqual({ entry: "test/versions/v1.2/Activity.schema.ts#Activity", variant: "unknown" })
-      const roundTrip = yield* S.encodeEffect(CollectionEntry)(decoded)
-      expect(roundTrip).toEqual(encoded)
+      const decoded = CollectionEntry.make({
+        ...encoded,
+        of: { entry: "test/versions/v1.2/Activity.schema.ts#Activity", variant: "unknown" }
+      })
+      const asserts = new TestSchema.Asserts(CollectionEntry)
+      yield* asserts.decoding().succeedEffect(encoded, decoded)
+      yield* asserts.encoding().succeedEffect(decoded, encoded)
+    })
+  )
+
+  it.effect(
+    "P12: a fixed tuple element is refused even when its rest is the class's own variant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const tuple = S.TupleWithRest(S.Tuple([Activity.json]), [Activity.json])
+      const found = yield* inspect({ enrolled: { ...enrolled, [auditTrail]: tuple } })
+      expect(named(found)).toStrictEqual([["P12", auditTrail, ""]])
+      expect(A.map(found, ({ detail }) => detail)).toStrictEqual([
+        "the collection is not an array of packages/kernel/src/Activity.schema.ts#Activity.json itself"
+      ])
+      const array = yield* inspect({ enrolled: { ...enrolled, [auditTrail]: S.Array(Activity.json) } })
+      expect(array).toStrictEqual([])
     })
   )
 
@@ -820,6 +864,29 @@ const memberRoleAs = (mark: PathMark<LiftPath<string, string, string>>): GateOve
 const knownAs = `${plantedFile}#KnownAs`
 const partyGrant = `${plantedFile}#PartyGrant`
 const reached = `${plantedFile}#Reached`
+
+it.effect(
+  "P7: a live concept is refused when the fixing relation ranges over another scheme",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const roleWithScope = (concept: "inv:MemberRoleScheme-admin" | "inv:GrantScopeKindScheme-organization") =>
+      memberRoleAs(
+        aboutPath([
+          {
+            property: "inv:grantedTo",
+            reverse: true,
+            node: "inv:Grant",
+            fixed: [{ property: "inv:grantScope", concept }]
+          },
+          { property: "inv:grantsRole" }
+        ])
+      )
+    const found = yield* inspect(roleWithScope("inv:MemberRoleScheme-admin"))
+    expect(named(found)).toStrictEqual([["P7", member, "role"]])
+    expect(A.map(found, ({ detail }) => detail)).toStrictEqual(["inv:grantScope's range is not MemberRoleScheme"])
+    const matching = yield* inspect(roleWithScope("inv:GrantScopeKindScheme-organization"))
+    expect(matching).toStrictEqual([])
+  })
+)
 
 describe("gate 5 on the party slice's constructs", () => {
   it.effect("the real records on step 2's copy: only Activity's action, an attribute the copy withdraws (P14)", () =>

@@ -25,6 +25,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { XsdDatatype } from "@beep/vocabulary/Model"
 import { Deprecation, GistProperty, ParentLink, RangeTarget, Vocabulary } from "@beep/vocabulary/Model"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
@@ -53,18 +54,36 @@ export const term: {
   <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri
 } = dual(2, <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri => `${w3[prefix]}${local}`)
 
+/** Expand an XSD datatype CURIE through the RDF registry. */
+export const datatypeIri = (datatype: XsdDatatype): Iri => `${w3.xsd}${Str.slice(Str.length("xsd:"))(datatype)}`
+
 /**
  * What the writer turns into one file: its two comment lines, every prefix it may use, its subjects in sections, and
  * the order a subject's predicates are written in. A predicate outside that order is refused by the writer.
  */
 export class Projection extends S.Opaque<Projection, { readonly brand: unique symbol }>()(
   S.Struct({
-    header: S.Tuple([S.String, S.String]).pipe(S.annotateKey({ description: "The two comment lines" })),
-    prefixes: S.Record(S.String, Iri).pipe(S.annotateKey({ description: "Namespaces by prefix" })),
-    sections: Triple.pipe(S.Array, S.Array, S.annotateKey({ description: "Triples grouped into ordered sections" })),
-    predicates: S.Array(Iri).pipe(S.annotateKey({ description: "The order of predicates within each subject" }))
+    header: S.Tuple([
+      S.String.annotateKey({ description: "The generation command and its sources" }),
+      S.String.annotateKey({ description: "The ontology name and version" })
+    ]).pipe(S.annotateKey({ description: "The two comment lines" })),
+    prefixes: S.Record(
+      S.String.annotateKey({ description: "The prefix written before the colon" }),
+      Iri.annotateKey({ description: "The namespace abbreviated by the prefix" })
+    ).pipe(S.annotateKey({ description: "Namespaces by prefix" })),
+    sections: S.Array(
+      S.Array(Triple.annotateKey({ description: "One triple in a section" }).pipe(S.Opaque<Triple>())).annotateKey({
+        description: "One section of the file"
+      })
+    ).annotateKey({ description: "Triples grouped into ordered sections" }),
+    predicates: S.Array(Iri.annotateKey({ description: "One predicate in the writing order" })).pipe(
+      S.annotateKey({ description: "The order of predicates within each subject" })
+    )
   }).pipe($I.annoteSchema("Projection", { description: "The ordered statements and declarations of a Turtle file" }))
-) {}
+) {
+  /** Every triple of a projection, section after section. */
+  static readonly triplesOf = (projection: Projection): ReadonlyArray<Triple> => A.flatten(projection.sections)
+}
 /** `Projection` on the wire. */
 export declare namespace Projection {
   export interface Encoded {
@@ -78,7 +97,9 @@ export declare namespace Projection {
 /** What a projection reads: the decoded vocabulary and the prefix its terms are written with. */
 /** Vocabulary and CURIE prefix shared by projections and the record lift. */
 export const projectFields = {
-  vocabulary: Vocabulary,
+  vocabulary: Vocabulary.annotateKey({ description: "The vocabulary whose terms are projected or lifted" }).pipe(
+    S.Opaque<Vocabulary>()
+  ),
   prefix: S.String.pipe(S.annotateKey({ description: "The prefix of the vocabulary's CURIEs" }))
 }
 
@@ -94,16 +115,17 @@ export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: u
   S.Struct(projectFields).pipe(
     $I.annoteSchema("ProjectContext", { description: "Vocabulary and prefix for a projection" })
   )
-) {}
+) {
+  /** The registry namespaces and the context's two vocabulary namespaces, by prefix. */
+  static readonly prefixesOf = (context: ProjectContext): Readonly<Record<string, Iri>> => ({
+    ...w3,
+    gist: context.vocabulary.gist.namespace,
+    [context.prefix]: context.vocabulary.namespace
+  })
+}
 
 /** The language every label and definition is written in (decision 11). */
 const language = "en"
-
-const prefixesOf = (context: ProjectContext): Readonly<Record<string, Iri>> => ({
-  ...w3,
-  gist: context.vocabulary.gist.namespace,
-  [context.prefix]: context.vocabulary.namespace
-})
 
 /** The name the files carry: the last segment of the base IRI. */
 const nameOf = (vocabulary: Vocabulary): string => A.lastNonEmpty(Str.split("/")(vocabulary.base))
@@ -394,7 +416,7 @@ export const owlProjection: {
       ...wordsOf(inv(key), entry),
       ...liveOrRetired(inv(key), entry.deprecation, inv, () => [
         ...domainOf(key, entry.domain),
-        link(inv(key), term("rdfs", "range"), `${w3.xsd}${Str.slice(Str.length("xsd:"))(entry.datatype)}`),
+        link(inv(key), term("rdfs", "range"), datatypeIri(entry.datatype)),
         ...gistParentOf(key, entry.subPropertyOf)
       ])
     ])
@@ -422,7 +444,7 @@ export const owlProjection: {
   )
   return Projection.make({
     header: headerOf(vocabulary, source),
-    prefixes: prefixesOf(context),
+    prefixes: ProjectContext.prefixesOf(context),
     sections: [
       [...documentTriples(document, vocabulary), link(document, term("dcterms", "source"), vocabulary.gist.versionIri)],
       annotations,
@@ -471,7 +493,7 @@ export const skosProjection: {
   )
   return Projection.make({
     header: headerOf(vocabulary, source),
-    prefixes: prefixesOf(context),
+    prefixes: ProjectContext.prefixesOf(context),
     sections: [documentTriples(taxonomyIri(vocabulary), vocabulary), schemes, concepts],
     predicates: skosPredicates
   })
@@ -493,15 +515,8 @@ export const graphProjection: {
   )
   return Projection.make({
     header: headerOf(vocabulary, sources),
-    prefixes: prefixesOf(context),
+    prefixes: ProjectContext.prefixesOf(context),
     sections: [graph],
     predicates: [term("rdf", "type"), ...A.sort(properties, byCodePoint)]
   })
 })
-
-/**
- * Every triple of a projection, section after section: what the writer is given, and what a re-parse must give back.
- *
- * @example triplesOf(owlProjection(context, source)) // the OWL file's triples
- */
-export const triplesOf = (projection: Projection): ReadonlyArray<Triple> => A.flatten(projection.sections)

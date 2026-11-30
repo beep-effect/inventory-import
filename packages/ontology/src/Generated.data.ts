@@ -16,8 +16,7 @@ import * as S from "effect/Schema"
 import { FileKind } from "./Constructs.rules.ts"
 import { Triple } from "./Graph.schema.ts"
 import type { LiftRefused } from "./Lift.rules.ts"
-import type { Projection } from "./Project.rules.ts"
-import { ProjectContext, graphProjection, owlProjection, skosProjection, triplesOf } from "./Project.rules.ts"
+import { ProjectContext, Projection, graphProjection, owlProjection, skosProjection } from "./Project.rules.ts"
 import { threadContext, threadGraph } from "./Thread.rules.ts"
 import type { TurtleRefused } from "./Turtle.rules.ts"
 import type { WriteRefused } from "./Write.rules.ts"
@@ -38,7 +37,9 @@ export class GeneratedFile extends S.Opaque<GeneratedFile, { readonly brand: uni
   S.Struct({
     kind: FileKind.pipe(S.annotateKey({ description: "Which file is generated" })),
     path: S.String.pipe(S.annotateKey({ description: "The destination in the package" })),
-    triples: S.Array(Triple).pipe(S.annotateKey({ description: "The triples the file states" })),
+    triples: S.Array(Triple.annotateKey({ description: "One statement of the file" }).pipe(S.Opaque<Triple>())).pipe(
+      S.annotateKey({ description: "The triples the file states" })
+    ),
     text: S.String.pipe(S.annotateKey({ description: "The exact file contents" }))
   }).pipe($I.annoteSchema("GeneratedFile", { description: "A generated Turtle file and its destination" }))
 ) {}
@@ -63,7 +64,7 @@ const fileOf: {
     projection: Projection
   ): Effect.fn.Return<GeneratedFile, WriteRefused> {
     const text = yield* writeTurtle(projection)
-    return GeneratedFile.make({ kind, path, triples: triplesOf(projection), text })
+    return GeneratedFile.make({ kind, path, triples: Projection.triplesOf(projection), text })
   })
 )
 

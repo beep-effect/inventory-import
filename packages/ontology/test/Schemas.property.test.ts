@@ -12,21 +12,31 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { ConstructFinding, ConstructRule, Difference, FileKind, Reparse } from "../src/Constructs.rules.ts"
+import {
+  ConstructFinding,
+  ConstructInput,
+  ConstructRule,
+  Difference,
+  FileKind,
+  Reparse
+} from "../src/Constructs.rules.ts"
 import { GeneratedFile } from "../src/Generated.data.ts"
 import { Iri, IriNode, LiteralNode, ObjectNode, TextNode, Triple } from "../src/Graph.schema.ts"
-import { LiftRefused } from "../src/Lift.rules.ts"
+import { LiftContext, LiftRefused } from "../src/Lift.rules.ts"
 import {
   CollectionEntry,
   Enrolment,
   EnrolmentEntry,
+  ModelVariant,
   NoTermEntry,
   Placement,
   PointerFinding,
+  PointerInput,
   PointerRule,
   RecordEntry,
   SchemeEntry
 } from "../src/Pointers.rules.ts"
+import { ProjectContext, Projection } from "../src/Project.rules.ts"
 import {
   GateFailed,
   JarFound,
@@ -34,7 +44,9 @@ import {
   JarNotPinned,
   JavaFound,
   JavaNotPinned,
+  RobotCommand,
   RobotLock,
+  RobotRequest,
   RobotResult,
   Run,
   RunRefused,
@@ -42,6 +54,7 @@ import {
 } from "../src/Reason.service.ts"
 import { BlankNode, ParsedNode, ParsedTriple, TurtleRefused } from "../src/Turtle.rules.ts"
 import { BooleanLexical, DateTimeLexical, WriteRefused } from "../src/Write.rules.ts"
+import { Property } from "../src/internal/terms.ts"
 import { NotAsked } from "./support/ask.ts"
 
 const runs = { arbitrary: { runs: 30 } }
@@ -106,4 +119,23 @@ it("NotAsked generates only valid refusals", () => {
 
 it("date-time spelling generates only valid calendar dates", () => {
   new TestSchema.Asserts(DateTimeLexical).arbitrary().verifyGeneration({ runs: 30 })
+})
+
+describe("round-two schema generation", () => {
+  const additional = {
+    ConstructInput,
+    LiftContext,
+    ModelVariant,
+    PointerInput,
+    ProjectContext,
+    Projection,
+    Property,
+    RobotCommand,
+    RobotRequest
+  }
+  for (const [name, schema] of R.toEntries(additional)) {
+    it(name, () => {
+      new TestSchema.Asserts(schema).arbitrary().verifyGeneration({ runs: 30 })
+    })
+  }
 })

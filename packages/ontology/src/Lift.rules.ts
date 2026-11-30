@@ -29,7 +29,6 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
-import * as Str from "effect/String"
 
 import type { XsdDatatype } from "@beep/vocabulary/Model"
 import { RangeTarget } from "@beep/vocabulary/Model"
@@ -40,7 +39,7 @@ import { RdfVocab } from "@beep/vocabulary/Rdf"
 import type { Iri, Triple } from "./Graph.schema.ts"
 import { link, literal } from "./Graph.schema.ts"
 import type { ProjectContext } from "./Project.rules.ts"
-import { projectFields } from "./Project.rules.ts"
+import { datatypeIri, projectFields } from "./Project.rules.ts"
 import { misread } from "./Write.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
 import { Property, classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
@@ -183,9 +182,6 @@ const objectOf: {
     return `${vocabulary.namespace}${scheme}-${notation.value}`
   })
 )
-
-/** A datatype's IRI under the `xsd` namespace of the RDF registry. */
-const datatypeIri = (datatype: XsdDatatype): Iri => `${RdfVocab.xsd.iri}${Str.slice(Str.length("xsd:"))(datatype)}`
 
 /** A literal's text from a field's encoded value: a boolean's `true` or `false` for `xsd:boolean`, else a string. */
 const textOf: {

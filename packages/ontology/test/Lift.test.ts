@@ -55,8 +55,11 @@ import type { LiftRefused } from "../src/Lift.rules.ts"
 import { LiftContext, lift } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
+import { $OntologyId } from "../src/internal/identity.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 import { memberWith, twoNodePath } from "./support/member.ts"
+
+const $I = $OntologyId.create("LiftTest")
 
 const type = `${RdfVocab.rdf.iri}type`
 const xsd = (local: string) => `${RdfVocab.xsd.iri}${local}`
@@ -206,17 +209,13 @@ describe("the lift", () => {
       const encoded = yield* Effect.flatMap(ravi, S.encodeEffect(Member))
       const none = memberWith({ id: MemberId })
       const duplicate = memberWith({ name: DisplayName.pipe(S.annotateKey(aboutClass("inv:Member"))) })
-      class Spaced extends S.Opaque<Spaced, { readonly brand: unique symbol }>()(
-        S.Struct({ ...Member.fields, id: S.String.pipe(S.annotateKey(aboutClass("inv:Member"))) }).pipe(
-          S.annotate(aboutClass("inv:Member"))
-        )
-      ) {}
+      const spaced = memberWith({ id: S.String.pipe(S.annotateKey(aboutClass("inv:Member"))) })
       const unmarked = yield* S.decodeEffect(none)(encoded)
       const overmarked = yield* S.decodeEffect(duplicate)(encoded)
-      const space = yield* S.decodeEffect(Spaced)({ ...encoded, id: "two words" })
+      const space = yield* S.decodeEffect(spaced)({ ...encoded, id: "two words" })
       const missing = yield* Effect.flip(lift(context, none, unmarked)).pipe(Effect.orDie)
       const tooMany = yield* Effect.flip(lift(context, duplicate, overmarked)).pipe(Effect.orDie)
-      const invalid = yield* Effect.flip(lift(context, Spaced, space)).pipe(Effect.orDie)
+      const invalid = yield* Effect.flip(lift(context, spaced, space)).pipe(Effect.orDie)
       expect([missing.field, missing.reason]).toEqual([
         O.none(),
         "0 fields name the record's class; exactly one is its id"
@@ -259,11 +258,9 @@ describe("the lift", () => {
           ])
         )
       )
-      class UnknownRole extends S.Opaque<UnknownRole, { readonly brand: unique symbol }>()(
-        S.Struct({ ...Member.fields, role }).pipe(S.annotate(aboutClass("inv:Member")))
-      ) {}
-      const unknown = yield* S.decodeEffect(UnknownRole)({ ...encoded, role: "synthetic" })
-      const missing = yield* Effect.flip(lift(context, UnknownRole, unknown)).pipe(Effect.orDie)
+      const unknownRole = memberWith({ role })
+      const unknown = yield* S.decodeEffect(unknownRole)({ ...encoded, role: "synthetic" })
+      const missing = yield* Effect.flip(lift(context, unknownRole, unknown)).pipe(Effect.orDie)
       expect([missing.field, missing.reason]).toEqual([
         O.some("role"),
         "the field's value is no notation of MemberRoleScheme"
@@ -849,6 +846,61 @@ const actedValue = S.decodeEffect(actedEntry)({
   id: entryId,
   organizationId: "test_ExampleWorks",
   actorId: "test_RaviWorks"
+})
+
+describe("record links require an ID that fits one IRI segment", () => {
+  it.effect(
+    "refuses a record-owned tenant with a slash in its ID",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+      const context = yield* threadContext
+      const planted = memberWith({
+        id: S.String.annotateKey(aboutClass("inv:Member")),
+        organizationId: S.String.annotateKey(aboutProperty("inv:membershipIn"))
+      })
+      const invalid = yield* S.decodeUnknownEffect(planted)({ ...raviRow, organizationId: "a/b" })
+      const valid = yield* S.decodeUnknownEffect(planted)(raviRow)
+      const refusal = yield* lift(context, planted, invalid).pipe(Effect.flip, Effect.orDie)
+      expect([refusal.field, refusal.reason]).toStrictEqual([O.some("organizationId"), "the field's value is no id"])
+      // The tenant is read before the record ID and before the tenant link is written.
+      const bothInvalid = yield* S.decodeUnknownEffect(planted)({ ...raviRow, organizationId: "a/b", id: "a/b" })
+      const first = yield* lift(context, planted, bothInvalid).pipe(Effect.flip, Effect.orDie)
+      expect([first.field, first.reason]).toStrictEqual([O.some("organizationId"), "the field's value is no id"])
+      const triples = yield* lift(context, planted, valid)
+      expect(triples).toHaveLength(7)
+    })
+  )
+
+  it.effect(
+    "refuses an actor link with a slash in its ID",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+      const context = yield* threadContext
+      class PlantedActor extends S.Opaque<PlantedActor, { readonly brand: unique symbol }>()(
+        S.Struct({
+          ...actedEntry.fields,
+          actorId: S.String.annotateKey(aboutProperty("inv:recordedActor"))
+        }).pipe(
+          $I.annoteSchema("PlantedActor", {
+            ...aboutClass("inv:AuditEntry"),
+            description: "An audit entry whose actor ID codec admits any string"
+          })
+        )
+      ) {}
+      const valid = yield* S.decodeEffect(PlantedActor)({
+        id: entryId,
+        organizationId: "test_ExampleWorks",
+        actorId: "test_RaviWorks"
+      })
+      const invalid = yield* S.decodeEffect(PlantedActor)({ ...valid, actorId: "a/b" })
+      const refusal = yield* lift(context, PlantedActor, invalid).pipe(Effect.flip, Effect.orDie)
+      expect([refusal.field, refusal.reason]).toStrictEqual([O.some("actorId"), "the field's value is no id"])
+      const { inv, data } = yield* names
+      const { entry } = yield* entryNames
+      const triples = yield* lift(context, PlantedActor, valid)
+      expect(triples).toContainEqual(
+        link(entry, inv("recordedActor"), data("test_ExampleWorks", "Member", "test_RaviWorks"))
+      )
+    })
+  )
 })
 
 describe("a class that stores no id (decision 135)", () => {

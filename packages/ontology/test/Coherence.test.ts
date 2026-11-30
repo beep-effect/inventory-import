@@ -441,6 +441,16 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
     return Str.replace(from, to)(coverageReport)
   }
 
+  it("skips table rows with two or four cells", () => {
+    const table = [
+      "## 9. Sutton's slice-1 records, as answered",
+      "| `Company` | `id` |",
+      "| `Company` | `id` | `sourceId` | extra |",
+      "| `Company` | `id` | `sourceId` |"
+    ]
+    expect(coverageRows(A.join(table, "\n"))).toStrictEqual([[["Company"], "`id`", ["id"], "`sourceId`"]])
+  })
+
   it.effect("near miss: every name the table places is a term, and no field it leaves has a property of its name", () =>
     Effect.gen(function* () {
       const decoded = yield* decodeVocabulary(vocabulary)

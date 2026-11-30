@@ -8,24 +8,36 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertExitSuccess, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestConsole from "effect/testing/TestConsole"
+import * as TestSchema from "effect/testing/TestSchema"
 
+import entryIsPerson from "../fixtures/reason/entry-is-person.ttl?raw"
+import entryIsTenant from "../fixtures/reason/entry-is-tenant.ttl?raw"
+import entryNamesMember from "../fixtures/reason/entry-names-member.ttl?raw"
+import personIsTenant from "../fixtures/reason/person-is-tenant.ttl?raw"
 import recordIsOrganization from "../fixtures/reason/record-is-organization.ttl?raw"
 import threadGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
+import lock from "../robot.lock.json" with { type: "json" }
+import { sayEnding } from "../src/Ending.rules.ts"
 import { linesOf } from "../src/Graph.schema.ts"
 import type { MachineShape, RobotCommand } from "../src/Reason.service.ts"
 import {
+  GateFailed,
   JarFound,
   JarNotFetched,
   JarNotPinned,
@@ -45,8 +57,16 @@ import {
 } from "../src/Reason.service.ts"
 import { threadHandWritten } from "../src/Thread.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
+import { runReason } from "../src/commands/Reason.command.ts"
 import { $OntologyId } from "../src/internal/identity.ts"
-import { handWrittenFixtures, ontology, roleless, trading } from "./support/fixtures.ts"
+import {
+  handWrittenFixtures,
+  identity as identityQuestion,
+  ontology,
+  roleless,
+  sameness,
+  trading
+} from "./support/fixtures.ts"
 
 const java17 = JavaFound.make({ where: "/opt/java-17/bin/java", version: O.some("17.0.2") })
 const java27 = JavaFound.make({ where: "java", version: O.some("27.0.1.1") })
@@ -64,18 +84,27 @@ type RobotAnswer = (command: RobotCommand, document: string) => RobotResult
 
 const caseData = (approved: JarFound) => {
   const jarDefault = Effect.succeedSome(approved)
-  return S.Struct({
-    javas: S.Array(JavaFound).pipe(
-      S.annotateKey({ description: "The Java versions offered to the gate" }),
-      S.withConstructorDefault(Effect.succeed([java27, java17]))
-    ),
-    jar: S.Option(JarFound).pipe(S.withConstructorDefault(jarDefault)),
-    fetched: S.Option(JarFound).pipe(S.withConstructorDefault(jarDefault)),
-    fetchFails: S.Option(S.String).pipe(
-      S.annotateKey({ description: "The reason a simulated fetch fails, if any" }),
-      S.withConstructorDefault(Effect.succeedNone)
-    )
-  }).pipe($I.annoteSchema("CaseData", { description: "The fake machine's inputs for one reasoner case" }))
+  class CaseData extends S.Opaque<CaseData, { readonly brand: unique symbol }>()(
+    S.Struct({
+      javas: S.Array(JavaFound).pipe(
+        S.annotateKey({ description: "The Java versions offered to the gate" }),
+        S.withConstructorDefault(Effect.succeed([java27, java17]))
+      ),
+      jar: S.Option(JarFound).pipe(
+        S.annotateKey({ description: "The jar already in the cache, if any" }),
+        S.withConstructorDefault(jarDefault)
+      ),
+      fetched: S.Option(JarFound).pipe(
+        S.annotateKey({ description: "The jar in the cache after a simulated fetch, if any" }),
+        S.withConstructorDefault(jarDefault)
+      ),
+      fetchFails: S.Option(S.String).pipe(
+        S.annotateKey({ description: "The reason a simulated fetch fails, if any" }),
+        S.withConstructorDefault(Effect.succeedNone)
+      )
+    }).pipe($I.annoteSchema("CaseData", { description: "The fake machine's inputs for one reasoner case" }))
+  ) {}
+  return CaseData
 }
 
 type CaseData = S.Schema.Type<ReturnType<typeof caseData>>
@@ -98,6 +127,7 @@ interface FixtureShape {
   readonly pin: RobotLock
   readonly data: Ref.Ref<CaseData>
   readonly answer: Ref.Ref<RobotAnswer>
+  readonly defect: Ref.Ref<O.Option<string>>
   readonly calls: Ref.Ref<ReadonlyArray<string>>
   readonly fetches: Ref.Ref<ReadonlyArray<string>>
 }
@@ -112,16 +142,23 @@ const fixtureLayer = Layer.effect(Fixture)(
     const pin = yield* robotPin
     const data = yield* Ref.make(defaultData(pin).make({}))
     const answer = yield* Ref.make(defaultAnswer)
+    const defect = yield* Ref.make(O.none<string>())
     const calls = yield* Ref.make<ReadonlyArray<string>>([])
     const fetches = yield* Ref.make<ReadonlyArray<string>>([])
-    return Fixture.of({ pin, data, answer, calls, fetches })
+    return Fixture.of({ pin, data, answer, defect, calls, fetches })
   })
 )
 
 const fakeMachine = Layer.effect(Machine)(
   Effect.gen(function* () {
-    const { data, answer, calls, fetches } = yield* Fixture
-    const javas: MachineShape["javas"] = Effect.map(Ref.get(data), (given) => given.javas)
+    const { data, answer, defect, calls, fetches } = yield* Fixture
+    const javas: MachineShape["javas"] = Effect.flatMap(
+      Ref.get(defect),
+      O.match({
+        onNone: () => Effect.map(Ref.get(data), (given) => given.javas),
+        onSome: Effect.die
+      })
+    )
     const jar: MachineShape["jar"] = Effect.map(Effect.zip(Ref.get(fetches), Ref.get(data)), ([made, given]) =>
       A.isReadonlyArrayEmpty(made) ? given.jar : given.fetched
     )
@@ -146,8 +183,21 @@ const fakeMachine = Layer.effect(Machine)(
   })
 ).pipe(Layer.provideMerge(fixtureLayer))
 
+const prepare = Effect.fn("prepare")(function* ({
+  robot,
+  ...asked
+}: Case): Effect.fn.Return<FixtureShape, never, Fixture> {
+  const state = yield* Fixture
+  yield* Ref.set(state.data, defaultData(state.pin).make(asked))
+  yield* Ref.set(state.answer, O.match(O.fromUndefinedOr(robot), { onNone: () => defaultAnswer, onSome: identity }))
+  yield* Ref.set(state.defect, O.none())
+  yield* Ref.set(state.calls, [])
+  yield* Ref.set(state.fetches, [])
+  return state
+})
+
 /** Runs the gate on the machine of one case and records its independent call history. */
-const gate = Effect.fn("gate")(function* ({ robot, ...asked }: Case): Effect.fn.Return<
+const gate = Effect.fn("gate")(function* (asked: Case): Effect.fn.Return<
   {
     readonly result: Result.Result<
       ReadonlyArray<string>,
@@ -160,11 +210,7 @@ const gate = Effect.fn("gate")(function* ({ robot, ...asked }: Case): Effect.fn.
   never,
   Machine | Fixture
 > {
-  const { pin, data, answer, calls, fetches } = yield* Fixture
-  yield* Ref.set(data, defaultData(pin).make(asked))
-  yield* Ref.set(answer, O.match(O.fromUndefinedOr(robot), { onNone: () => defaultAnswer, onSome: identity }))
-  yield* Ref.set(calls, [])
-  yield* Ref.set(fetches, [])
+  const { pin, calls, fetches } = yield* prepare(asked)
   const result = yield* Effect.result(reason())
   return { result, calls: yield* Ref.get(calls), fetches: yield* Ref.get(fetches), pin }
 })
@@ -245,30 +291,31 @@ const unrun = (given: ReadonlyArray<Run>): ReadonlyArray<string> =>
     ([name]) => name
   )
 
+const expectedLines = (pin: RobotLock): ReadonlyArray<string> => [
+  `ROBOT v1.9.11 (sha256 ${pin.sha256}) with HermiT under Java 17.0.2 at /opt/java-17/bin/java`,
+  "ban 1, the near miss: the same person is a member of two tenants: the thread's graph is in the DL profile and consistent",
+  "ban 2, the near miss: an audit entry names a member of the person, in the tenant: fixtures/reason/entry-names-member.ttl is in the DL profile and consistent",
+  "ban 1, refused: a person is a tenant: fixtures/reason/person-is-tenant.ttl is in the DL profile and reported inconsistent",
+  "ban 2, refused: an audit entry is the person it is about: fixtures/reason/entry-is-person.ttl is in the DL profile and reported inconsistent",
+  "ban 2, refused: an audit entry is the organization it is about: fixtures/reason/entry-is-tenant.ttl is in the DL profile and reported inconsistent",
+  "slice 1, step 5's fixture: a node typed only a tenant: explorations/erp-ontology/assets/requirements/cq/bare-type.fixture.ttl is in the DL profile and consistent",
+  "decision 34, the near miss: each tenant's record of an organization is of it, and is not it: explorations/erp-ontology/assets/requirements/cq/CQ-P01.fixture.ttl is in the DL profile and consistent",
+  "slice 1, CQ-P02's fixture: records that state no trading role, and the open reading, which states no flag: explorations/erp-ontology/assets/requirements/cq/CQ-P02.fixture.ttl is in the DL profile and consistent",
+  "slice 1, CQ-P09's fixture: a record held by one tenant, one held by none and one held by two: explorations/erp-ontology/assets/requirements/cq/CQ-P09.fixture.ttl is in the DL profile and consistent",
+  "slice 1, CQ-P04's fixture: a tenant's decisions on its records, each at its date-time: explorations/erp-ontology/assets/requirements/cq/CQ-P04.fixture.ttl is in the DL profile and consistent",
+  "slice 1, CQ-P05's fixture beside CQ-P04's: two records stated the same, the way identity is never stated: explorations/erp-ontology/assets/requirements/cq/CQ-P05.fixture.ttl is in the DL profile and consistent",
+  "slice 1, model-call.ttl: one model call of each purpose: explorations/erp-ontology/assets/requirements/cq/model-call.ttl is in the DL profile and consistent",
+  "slice 1, CQ-P07's fixture: a tenant with an active admin, one whose only admin is revoked, one with no members: explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl is in the DL profile and consistent",
+  "slice 1, CQ-P03's fixture: contacts at two accounts, each for its purpose: explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl is in the DL profile and consistent",
+  "slice 1, sutton-party.ttl: one record of each Sutton type the coverage table places: explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl is in the DL profile and consistent",
+  "decision 34, refused: a tenant's record of an organization is that organization: fixtures/reason/record-is-organization.ttl is in the DL profile and reported inconsistent"
+]
+
 layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect("passes on Java 17 and the approved jar: every run, each named for its ban or its fixture", () =>
     Effect.gen(function* () {
       const run = yield* gate({})
-      assertTrue(Result.isSuccess(run.result), "expected the tested value to be present")
-      expect(run.result.success).toStrictEqual([
-        `ROBOT v1.9.11 (sha256 ${run.pin.sha256}) with HermiT under Java 17.0.2 at /opt/java-17/bin/java`,
-        "ban 1, the near miss: the same person is a member of two tenants: the thread's graph is in the DL profile and consistent",
-        "ban 2, the near miss: an audit entry names a member of the person, in the tenant: fixtures/reason/entry-names-member.ttl is in the DL profile and consistent",
-        "ban 1, refused: a person is a tenant: fixtures/reason/person-is-tenant.ttl is in the DL profile and reported inconsistent",
-        "ban 2, refused: an audit entry is the person it is about: fixtures/reason/entry-is-person.ttl is in the DL profile and reported inconsistent",
-        "ban 2, refused: an audit entry is the organization it is about: fixtures/reason/entry-is-tenant.ttl is in the DL profile and reported inconsistent",
-        "slice 1, step 5's fixture: a node typed only a tenant: explorations/erp-ontology/assets/requirements/cq/bare-type.fixture.ttl is in the DL profile and consistent",
-        "decision 34, the near miss: each tenant's record of an organization is of it, and is not it: explorations/erp-ontology/assets/requirements/cq/CQ-P01.fixture.ttl is in the DL profile and consistent",
-        "slice 1, CQ-P02's fixture: records that state no trading role, and the open reading, which states no flag: explorations/erp-ontology/assets/requirements/cq/CQ-P02.fixture.ttl is in the DL profile and consistent",
-        "slice 1, CQ-P09's fixture: a record held by one tenant, one held by none and one held by two: explorations/erp-ontology/assets/requirements/cq/CQ-P09.fixture.ttl is in the DL profile and consistent",
-        "slice 1, CQ-P04's fixture: a tenant's decisions on its records, each at its date-time: explorations/erp-ontology/assets/requirements/cq/CQ-P04.fixture.ttl is in the DL profile and consistent",
-        "slice 1, CQ-P05's fixture beside CQ-P04's: two records stated the same, the way identity is never stated: explorations/erp-ontology/assets/requirements/cq/CQ-P05.fixture.ttl is in the DL profile and consistent",
-        "slice 1, model-call.ttl: one model call of each purpose: explorations/erp-ontology/assets/requirements/cq/model-call.ttl is in the DL profile and consistent",
-        "slice 1, CQ-P07's fixture: a tenant with an active admin, one whose only admin is revoked, one with no members: explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl is in the DL profile and consistent",
-        "slice 1, CQ-P03's fixture: contacts at two accounts, each for its purpose: explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl is in the DL profile and consistent",
-        "slice 1, sutton-party.ttl: one record of each Sutton type the coverage table places: explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl is in the DL profile and consistent",
-        "decision 34, refused: a tenant's record of an organization is that organization: fixtures/reason/record-is-organization.ttl is in the DL profile and reported inconsistent"
-      ])
+      assertSuccess(run.result, expectedLines(run.pin))
       // Each run is the profile check and then the reasoner, with the pinned Java and no other.
       expect(run.calls).toStrictEqual(
         A.flatMap(runs, () => ["/opt/java-17/bin/java validate-profile", "/opt/java-17/bin/java reason"])
@@ -293,17 +340,124 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   )
 
   it.effect(
-    "round-trips the numeric pin and requires the pinned tool on the wire",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const pin = yield* robotPin
-      const encoded = yield* S.encodeEffect(RobotLock)(pin)
-      expect(encoded.bytes).toBe(82708624)
-      const { tool, ...omitted } = encoded
-      expect(tool).toBe("ROBOT")
+    "RobotLock round-trips the numeric pin and requires the pinned tool on the wire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
+      const pin = RobotLock.make({ ...lock, tool: "ROBOT", bytes: ByteSize.bytes(82708624) })
+      const asserts = new TestSchema.Asserts(RobotLock)
+      yield* asserts.decoding().succeedEffect(lock, pin)
+      yield* asserts.encoding().succeedEffect(pin, { ...lock, tool: "ROBOT", bytes: 82708624 })
+      const { tool: _tool, ...omitted } = lock
       expect(RobotLock.make({ ...omitted, bytes: pin.bytes }).tool).toBe("ROBOT")
-      const decode = S.decodeUnknownOption(RobotLock)
-      expect(decode(omitted)).toEqual(O.none())
-      expect(decode({ ...encoded, tool: "other" })).toEqual(O.none())
+      const decode = S.decodeUnknownEffect(RobotLock)
+      const missing = yield* decode(omitted).pipe(Effect.flip)
+      const other = yield* decode({ ...lock, tool: "other" }).pipe(Effect.flip)
+      expect(missing).toBeInstanceOf(S.SchemaError)
+      expect(other).toBeInstanceOf(S.SchemaError)
+    })
+  )
+
+  it.effect(
+    "JarNotPinned keeps zero and positive byte counts numeric on the wire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, JarNotPinned> {
+      const asserts = new TestSchema.Asserts(JarNotPinned)
+      const diagnostic = { expected: lock.sha256, found: lock.sha256 }
+      for (const bytes of [0, 17]) {
+        const decoded = JarNotPinned.make({ ...diagnostic, bytes: ByteSize.bytes(bytes) })
+        const encoded = { ...decoded, bytes }
+        yield* asserts.decoding().succeedEffect(encoded, decoded)
+        yield* asserts.encoding().succeedEffect(decoded, encoded)
+      }
+      const empty = JarNotPinned.make({ ...diagnostic, bytes: ByteSize.bytes(0) })
+      const failure = yield* S.decodeEffect(JarNotPinned)({ ...empty, bytes: -1 }).pipe(Effect.flip)
+      expect(failure).toBeInstanceOf(S.SchemaError)
+    })
+  )
+
+  it.effect(
+    "pin, observed jar and diagnostic digests reject uppercase, non-hex and short spellings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const diagnostic = JarNotPinned.make({ expected: lock.sha256, found: lock.sha256, bytes: ByteSize.bytes(1) })
+      const encoded = yield* S.encodeEffect(JarNotPinned)(diagnostic)
+      for (const sha256 of [
+        "53CD275C8E4C0DAD1FC2C1C34174876795CD7D6B6926E1444ADCBB0CB3C7AB26",
+        Str.repeat(64)("g"),
+        Str.slice(1)(lock.sha256)
+      ]) {
+        const failures = yield* Effect.all(
+          [
+            S.decodeEffect(RobotLock)({ ...lock, tool: "ROBOT", sha256 }).pipe(Effect.flip, Effect.orDie),
+            S.decodeEffect(JarFound)({ sha256, bytes: 1 }).pipe(Effect.flip, Effect.orDie),
+            S.decodeEffect(JarNotPinned)({ ...encoded, expected: sha256 }).pipe(Effect.flip, Effect.orDie),
+            S.decodeEffect(JarNotPinned)({ ...encoded, found: sha256 }).pipe(Effect.flip, Effect.orDie)
+          ],
+          { concurrency: 1 }
+        )
+        for (const failure of failures) {
+          expect(failure).toBeInstanceOf(S.SchemaError)
+        }
+      }
+    })
+  )
+
+  it.effect(
+    "uses the first of two compatible Java installations for every ROBOT command",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+      const another = JavaFound.make({ where: "/opt/other-17/bin/java", version: O.some("17.0.3") })
+      const run = yield* gate({ javas: [java27, java17, another] })
+      assertSuccess(run.result, expectedLines(run.pin))
+      expect(run.calls).toStrictEqual(
+        A.flatMap(runs, () => ["/opt/java-17/bin/java validate-profile", "/opt/java-17/bin/java reason"])
+      )
+    })
+  )
+
+  it.effect(
+    "prints one success report to stdout",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+      const { pin } = yield* prepare({})
+      const stdout = (yield* TestConsole.logLines).length
+      const stderr = (yield* TestConsole.errorLines).length
+      const exit = yield* Effect.exit(runReason())
+      const logs = yield* TestConsole.logLines
+      const errors = yield* TestConsole.errorLines
+      assertExitSuccess(exit, undefined)
+      expect(A.drop(logs, stdout)).toStrictEqual([
+        A.join(["reason OK  gate 9, the reasoner:", ...expectedLines(pin)], "\n")
+      ])
+      expect(A.drop(errors, stderr)).toStrictEqual([])
+    })
+  )
+
+  it.effect(
+    "reports a typed refusal and a defect once each on stderr",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+      const cases = [
+        {
+          defect: O.none<string>(),
+          expected:
+            "reason FAIL  gate 9, the reasoner:\nJava 17 is not installed, and the pin names it (decision 113). Looked at /opt/none/bin/java: no Java answers there. Install Java 17 or set JAVA_HOME to it."
+        },
+        {
+          defect: O.some("the probe stopped"),
+          expected: "reason FAIL  gate 9, the reasoner stopped:\nthe probe stopped"
+        }
+      ]
+      for (const { defect, expected } of cases) {
+        const state = yield* prepare({ javas: [absent] })
+        yield* Ref.set(state.defect, defect)
+        const stdout = (yield* TestConsole.logLines).length
+        const stderr = (yield* TestConsole.errorLines).length
+        const exit = yield* Effect.exit(runReason())
+        assertTrue(Exit.isFailure(exit), "the command must fail after reporting")
+        expect(exit.cause.reasons).toHaveLength(1)
+        const refusal = Cause.findErrorOption(exit.cause)
+        assertSome(refusal, GateFailed.make({ gate: "reason" }))
+        yield* sayEnding(exit.cause)
+        const logs = yield* TestConsole.logLines
+        const errors = yield* TestConsole.errorLines
+        expect(A.drop(logs, stdout)).toStrictEqual([])
+        expect(A.drop(errors, stderr)).toStrictEqual([expected])
+      }
     })
   )
 
@@ -353,7 +507,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       const other = JarFound.make({ sha256: Str.repeat(64)("0"), bytes: ByteSize.bytes(82708624) })
       const kept = yield* refusalOf({ jar: O.some(other) })
       expect(O.exists(kept.refusal, S.is(JarNotPinned))).toBe(true)
-      expect(kept.sentence).toContain("is not the approved file")
+      expect(kept.sentence).toBe(
+        `The reasoner's jar is not the approved file (decision 112): its sha256 is ${other.sha256} over 82708624 bytes, and the pin names ${kept.pin.sha256}. Delete it and run again to fetch the pinned one.`
+      )
       expect(kept.fetches).toStrictEqual([])
       expect(kept.calls).toStrictEqual([])
       const fetched = yield* refusalOf({ jar: O.none(), fetched: O.some(other) })
@@ -365,6 +521,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
         jar: O.some(JarFound.make({ sha256: kept.pin.sha256, bytes: ByteSize.bytes(1) }))
       })
       expect(O.exists(short.refusal, S.is(JarNotPinned))).toBe(true)
+      expect(short.sentence).toBe(
+        `The reasoner's jar is not the approved file (decision 112): its sha256 is ${kept.pin.sha256} over 1 bytes, and the pin names ${kept.pin.sha256}. Delete it and run again to fetch the pinned one.`
+      )
     })
   )
 
@@ -500,6 +659,24 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       ["fixtures/reason/record-is-organization.ttl", "inconsistent", 3]
     ])
     expect(A.every(runs, (run) => O.exists(A.head(run.files), Str.includes("inv:Tenant a owl:Class")))).toBe(true)
+  })
+
+  it("joins each thread run with its own committed files and CQ-P05 with CQ-P04 first", () => {
+    const thread = [ontology, threadGraph]
+    const expected = {
+      "the thread's graph": thread,
+      "fixtures/reason/entry-names-member.ttl": [...thread, entryNamesMember],
+      "fixtures/reason/person-is-tenant.ttl": [...thread, personIsTenant],
+      "fixtures/reason/entry-is-person.ttl": [...thread, entryIsPerson],
+      "fixtures/reason/entry-is-tenant.ttl": [...thread, entryIsTenant],
+      [inPacket("CQ-P05.fixture.ttl")]: [ontology, identityQuestion.fixture, sameness.fixture]
+    }
+    for (const [name, files] of R.toEntries(expected)) {
+      expect(
+        O.map(named(runs, name), (run) => run.files),
+        name
+      ).toStrictEqual(O.some(files))
+    }
   })
 
   it("decision 34's refusal joins its near miss's files and the refused file after them, both runs there", () => {

@@ -10,8 +10,8 @@ import { Member } from "@inventory/kernel/Member"
 import { aboutClass, aboutPath } from "@inventory/kernel/TermsPointer"
 
 /** Build the test record afresh so a replacement field keeps its own annotations. */
-export const memberWith = (fields: Partial<typeof Member.fields>) =>
-  S.Struct({ ...Member.fields, ...fields }).pipe(S.annotate(aboutClass("inv:Member")))
+export const memberWith = <const Fields extends S.Struct.Fields>(fields: Fields) =>
+  S.Struct(Member.fields).pipe(S.fieldsAssign(fields), S.annotate(aboutClass("inv:Member")))
 
 /** Two well-formed node steps that form a valid route individually, followed by a value step. */
 export const twoNodePath = aboutPath([

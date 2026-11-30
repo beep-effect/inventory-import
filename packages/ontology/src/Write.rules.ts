@@ -17,6 +17,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -55,13 +56,11 @@ export declare namespace WriteRefused {
 const LocalName = S.String.check(S.isPattern(/^[A-Za-z_][A-Za-z0-9_-]*$/)).pipe(
   $I.annoteSchema("LocalName", { description: "A local name that can be written without escaping" })
 )
-const isLocalName = S.is(LocalName)
 
 /** A prefix Turtle reads before the colon. `_` is not one: `_:x` is a blank node. */
 const PrefixName = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9]*$/)).pipe(
   $I.annoteSchema("PrefixName", { description: "A letter followed by letters and digits" })
 )
-const isPrefixName = S.is(PrefixName)
 
 const HeaderLine = S.String.check(
   S.makeFilter((line) => !/[\n\r]/.test(line), {
@@ -70,7 +69,6 @@ const HeaderLine = S.String.check(
     description: "The comment must hold neither a line feed nor a carriage return."
   })
 ).pipe($I.annoteSchema("HeaderLine", { description: "One line of a Turtle file header" }))
-const isHeaderLine = S.is(HeaderLine)
 
 type Rendering = { readonly text: string; readonly prefix: O.Option<string> }
 
@@ -82,7 +80,7 @@ const renderIri: {
   O.match(
     A.findFirst(
       prefixes,
-      ([, namespace]) => Str.startsWith(namespace)(iri) && isLocalName(Str.slice(namespace.length)(iri))
+      ([, namespace]) => Str.startsWith(namespace)(iri) && S.is(LocalName)(Str.slice(namespace.length)(iri))
     ),
     {
       onNone: () => ({ text: `<${iri}>`, prefix: O.none() }),
@@ -113,10 +111,7 @@ export declare namespace BooleanLexical {
  * zone. A day alone is none. The day's fit to its month is {@link dayFits}'s, not this pattern's.
  */
 const dateTimeForm =
-  /^-?(?:[1-9][0-9]{3,}|0[0-9]{3})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?|24:00:00(?:\.0+)?)(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?$/
-
-/** The year's digits, the month and the day of a text {@link dateTimeForm} accepts. */
-const datePart = /^-?([0-9]{4,})-([0-9]{2})-([0-9]{2})T/
+  /^-?([1-9][0-9]{3,}|0[0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?|24:00:00(?:\.0+)?)(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?$/
 
 /** The days of each month of a common year, January first. */
 const monthLengths: ReadonlyArray<number> = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -138,7 +133,7 @@ const isLeapYear = (digits: string): boolean => {
  */
 const dayFits = (value: string): boolean =>
   O.exists(
-    O.flatMap(Str.match(datePart)(value), (parts) => O.all([A.get(parts, 1), A.get(parts, 2), A.get(parts, 3)])),
+    O.flatMap(Str.match(dateTimeForm)(value), (parts) => O.all([A.get(parts, 1), A.get(parts, 2), A.get(parts, 3)])),
     ([year, month, day]) =>
       O.exists(
         A.get(monthLengths, Number(month) - 1),
@@ -161,8 +156,6 @@ export type DateTimeLexical = typeof DateTimeLexical.Type
 export declare namespace DateTimeLexical {
   export type Encoded = string
 }
-const isBooleanLexical = S.is(BooleanLexical)
-const isDateTimeLexical = S.is(DateTimeLexical)
 
 /**
  * Why a literal's text is not one its datatype writes, or none when it is. The writer refuses such a literal, and the
@@ -175,10 +168,10 @@ export const misread: {
   (datatype: Iri): (value: string) => O.Option<string>
   (value: string, datatype: Iri): O.Option<string>
 } = dual(2, (value: string, datatype: Iri): O.Option<string> => {
-  if (datatype === term("xsd", "boolean") && !isBooleanLexical(value)) {
+  if (datatype === term("xsd", "boolean") && !S.is(BooleanLexical)(value)) {
     return O.some(`is no boolean the files write: "${value}" is neither true nor false`)
   }
-  if (datatype === term("xsd", "dateTime") && !isDateTimeLexical(value)) {
+  if (datatype === term("xsd", "dateTime") && !S.is(DateTimeLexical)(value)) {
     return O.some(`is no xsd:dateTime: "${value}"`)
   }
   return O.none()
@@ -199,11 +192,11 @@ export const writeTurtle = Effect.fnUntraced(function* (
     R.toEntries(projection.prefixes),
     Order.mapInput(Order.flip(Order.Number), ([, namespace]: readonly [string, Iri]) => namespace.length)
   )
-  const used: Array<string> = []
+  const used = MutableHashSet.empty<string>()
   const iri = (value: Iri): string => {
     const rendered = renderIri(value, prefixes)
     if (O.isSome(rendered.prefix)) {
-      used.push(rendered.prefix.value)
+      MutableHashSet.add(used, rendered.prefix.value)
     }
     return rendered.text
   }
@@ -222,10 +215,10 @@ export const writeTurtle = Effect.fnUntraced(function* (
       },
       text: (words) => `"${quoted(words.value)}"@${words.language}`
     })
-  if (O.isSome(A.findFirst(projection.header, (line) => !isHeaderLine(line)))) {
+  if (O.isSome(A.findFirst(projection.header, (line) => !S.is(HeaderLine)(line)))) {
     return yield* WriteRefused.make({ reason: "a header line holds a line break" })
   }
-  const badPrefix = A.findFirst(prefixes, ([prefix]) => !isPrefixName(prefix))
+  const badPrefix = A.findFirst(prefixes, ([prefix]) => !S.is(PrefixName)(prefix))
   if (O.isSome(badPrefix)) {
     const [prefix] = badPrefix.value
     return yield* WriteRefused.make({
@@ -277,7 +270,7 @@ export const writeTurtle = Effect.fnUntraced(function* (
   const blocks = A.flatten(sections)
   const declared = A.map(
     A.sort(
-      A.filter(R.toEntries(projection.prefixes), ([prefix]) => A.contains(used, prefix)),
+      A.filter(R.toEntries(projection.prefixes), ([prefix]) => MutableHashSet.has(used, prefix)),
       Order.mapInput(byCodePoint, ([prefix]: readonly [string, Iri]) => prefix)
     ),
     ([prefix, namespace]) => `@prefix ${prefix}: <${namespace}> .`

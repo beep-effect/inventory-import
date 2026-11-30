@@ -181,8 +181,12 @@ export declare namespace ConstructFinding {
 export class ConstructInput extends S.Opaque<ConstructInput, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: FileKind.pipe(S.annotateKey({ description: "Which generated file is inspected" })),
-    vocabulary: Vocabulary,
-    statements: S.Array(ParsedTriple).pipe(S.annotateKey({ description: "Statements of the parsed file" }))
+    vocabulary: Vocabulary.annotateKey({ description: "The vocabulary the statements may name" }).pipe(
+      S.Opaque<Vocabulary>()
+    ),
+    statements: S.Array(
+      ParsedTriple.annotateKey({ description: "One parsed statement" }).pipe(S.Opaque<ParsedTriple>())
+    ).pipe(S.annotateKey({ description: "Statements of the parsed file" }))
   }).pipe($I.annoteSchema("ConstructInput", { description: "The parsed file and vocabulary inspected by gate 3" }))
 ) {}
 /** `ConstructInput` on the wire. */

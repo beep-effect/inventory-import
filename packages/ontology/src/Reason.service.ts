@@ -45,6 +45,13 @@ import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Reason")
 
+const Sha256 = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
+  $I.annoteSchema("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
+)
+const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER))).pipe(
+  $I.annoteSchema("ObservedJarBytes", { description: "The byte count of a jar on the machine" })
+)
+
 /**
  * The pin Benjamin approved (decisions 112 and 113): one release of ROBOT by the address, size and sha256 of its
  * jar, and Java by its major version. `robot.lock.json` is its one copy.
@@ -70,9 +77,7 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
       ),
       S.annotateKey({ description: "The jar's size in bytes" })
     ),
-    sha256: S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
-      S.annotateKey({ description: "The sha256 of the jar's bytes, in lower-case hex" })
-    ),
+    sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the jar's bytes, in lower-case hex" })),
     javaMajor: S.Int.check(S.isGreaterThan(0)).pipe(
       S.annotateKey({ description: "The major version of the Java that runs the jar" })
     )
@@ -119,10 +124,8 @@ export declare namespace JavaFound {
 /** The jar as the machine holds it: the sha256 and the size of its bytes. */
 export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol }>()(
   S.Struct({
-    sha256: S.String.pipe(S.annotateKey({ description: "The sha256 of the bytes on the machine, in hex" })),
-    bytes: S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER))).pipe(
-      S.annotateKey({ description: "How many bytes are there" })
-    )
+    sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the bytes on the machine, in hex" })),
+    bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "How many bytes are there" }))
   }).pipe($I.annoteSchema("JarFound", { description: "The jar as the machine holds it" }))
 ) {}
 /** `JarFound` on the wire. */
@@ -219,9 +222,9 @@ export declare namespace JarNotFetched {
 export class JarNotPinned extends S.TaggedError<JarNotPinned, { readonly brand: unique symbol }>($I`JarNotPinned`)(
   "JarNotPinned",
   {
-    expected: S.String.pipe(S.annotateKey({ description: "The sha256 the pin names" })),
-    found: S.String.pipe(S.annotateKey({ description: "The sha256 of the jar on the machine" })),
-    bytes: S.Int.pipe(S.annotateKey({ description: "The size of the jar on the machine" }))
+    expected: Sha256.pipe(S.annotateKey({ description: "The sha256 the pin names" })),
+    found: Sha256.pipe(S.annotateKey({ description: "The sha256 of the jar on the machine" })),
+    bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "The size of the jar on the machine" }))
   },
   $I.annoteError<JarNotPinned>("JarNotPinned", { description: "The reasoner's jar is not the approved file." })
 ) {}
@@ -529,7 +532,7 @@ const pinnedJar = Effect.fnUntraced(function* (
     return yield* JarNotPinned.make({
       expected: pin.sha256,
       found: held.value.sha256,
-      bytes: ByteSize.toNumberUnsafe(held.value.bytes)
+      bytes: held.value.bytes
     })
   }
   return O.isNone(kept)
@@ -617,7 +620,7 @@ export const refusalSentence = (refusal: unknown): string => {
     return `The reasoner's jar is not on this machine and could not be fetched from ${refusal.url}: ${refusal.reason}`
   }
   if (S.is(JarNotPinned)(refusal)) {
-    return `The reasoner's jar is not the approved file (decision 112): its sha256 is ${refusal.found} over ${refusal.bytes} bytes, and the pin names ${refusal.expected}. Delete it and run again to fetch the pinned one.`
+    return `The reasoner's jar is not the approved file (decision 112): its sha256 is ${refusal.found} over ${ByteSize.toNumberUnsafe(refusal.bytes)} bytes, and the pin names ${refusal.expected}. Delete it and run again to fetch the pinned one.`
   }
   if (S.is(RunRefused)(refusal)) {
     return `${refusal.run}: ${refusal.reason}.\n${refusal.output}`
