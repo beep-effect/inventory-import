@@ -43,7 +43,7 @@ import {
   Standing,
   ledgerAgainst,
   ledgerFiles,
-  ledgersFolder,
+  ledgerShard,
   readLedger,
   standingOf,
   standingWords
@@ -54,7 +54,7 @@ import { WaitKind, readWaits } from "./internal/waitsCode.ts"
 const $I = $RepoCliId.create("commands/Laws/Waits.rules")
 
 /** The ledger's file, from the root. */
-export const waitsLedger = `${ledgersFolder}/waits.json`
+export const waitsLedger = ledgerShard("waits")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/engineering.md"

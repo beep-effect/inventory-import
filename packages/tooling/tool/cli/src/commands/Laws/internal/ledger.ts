@@ -1,10 +1,13 @@
 /**
- * What holds a ban's list of today's files: each file with the number of places in it that break the rule, kept in a
- * JSON file of its own under `packages/tooling/tool/cli/ledgers/`. The number may only fall, and that is held by the
+ * What holds a ban's list of today's files: each file with the number of places in it that break the rule, kept in
+ * parts, one JSON file a package (`<package>/ledgers/<law>.json`, the root's own `ledgers/<law>.json` for a file of no
+ * package), so two lanes in different packages never edit the same ledger file (goals/merge-conflicts, step 4). A file
+ * is listed in its own package's part, and nowhere else. The number may only fall, and that is held by the
  * code, not by a review: a file that gains a place is refused, so no new one goes in under a file already listed; a
  * file that loses one is refused until its number is lowered, so it cannot gain it back later; a file at none comes
  * off; an entry for a file that is not there is refused; and the ledger itself is compared with the same file at its
- * base, so a number that rose or a file added is refused, whatever the same commit wrote.
+ * base, so a number that rose or a file added is refused, whatever the same commit wrote. The base's ledger is every
+ * part it held, wherever it kept them: a base from before the parts held one file in the CLI's folder.
  *
  * The base is where this branch left `main` (the merge base of HEAD and `origin/main`, else `main`). In CI's run for a
  * push, a step of its own runs the laws again with the commit CI names in `LEDGER_BASE` (ci.yml): the last commit
@@ -45,7 +48,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import type { RepoError } from "../../../Cli.errors.ts"
+import { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 
 /** Each listed file, from the root, with the number of places in it that break the rule. */
@@ -105,16 +108,206 @@ export const standingWords: {
   })
 )
 
-/** Where the ledgers are, from the root. */
-export const ledgersFolder = "packages/tooling/tool/cli/ledgers"
+/**
+ * A law's ledger, as each package keeps its part: `ledgers/<law>.json` in the folder of the package whose files it
+ * counts, and at the root for a file of no package (goals/merge-conflicts, step 4; Benjamin, 2026-11-29: "Root
+ * ledgers/<law>.json"). Two lanes in different packages never write the same ledger file. A law names its ledger by
+ * this path, the one every package's part has under its own folder.
+ *
+ * @example ledgerShard("waits") // "ledgers/waits.json"
+ */
+export const ledgerShard = (law: string): string => `ledgers/${law}.json`
+
+/**
+ * The folders of the packages a ledger is kept in, from the files git lists: each folder under `apps/` or `packages/`
+ * that holds a `package.json`, so a vendored package's own `package.json` makes no ledger of its own.
+ */
+export const packageFolders = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.sort(
+    A.flatMap(files, (file) =>
+      (Str.startsWith("apps/")(file) || Str.startsWith("packages/")(file)) && Str.endsWith("/package.json")(file)
+        ? [Str.slice(0, file.length - "/package.json".length)(file)]
+        : []
+    ),
+    Order.String
+  )
+
+/**
+ * The part of the ledger `shard` that lists `file`: the one in the deepest package whose folder holds the file, or
+ * the root's.
+ *
+ * @example shardFor({ shard: "ledgers/waits.json", packages: ["packages/x"] })("packages/x/src/a.ts") // "packages/x/ledgers/waits.json"
+ */
+export const shardFor =
+  (at: { readonly shard: string; readonly packages: ReadonlyArray<string> }) =>
+  (file: string): string =>
+    O.match(A.last(A.filter(at.packages, (folder) => Str.startsWith(`${folder}/`)(file))), {
+      onNone: () => at.shard,
+      onSome: (folder) => `${folder}/${at.shard}`
+    })
+
+/** Whether `file` is a part of the ledger `shard`: the root's, or one at a package's folder. */
+const isShardOf =
+  (at: { readonly shard: string; readonly packages: ReadonlyArray<string> }) =>
+  (file: string): boolean =>
+    file === at.shard ||
+    (Str.endsWith(`/${at.shard}`)(file) &&
+      A.contains(at.packages, Str.slice(0, file.length - at.shard.length - 1)(file)))
+
+/** The parts of one ledger found in a tree: each part's path and text, and the package folders of that tree. */
+export interface LedgerParts {
+  readonly packages: ReadonlyArray<string>
+  readonly parts: ReadonlyArray<{ readonly path: string; readonly text: string }>
+}
+
+/**
+ * The parts of the ledger `shard` under the checkout at `root`, as git would commit them (tracked or new, not
+ * ignored); a sentence when git could not list the files.
+ *
+ * @category rules
+ */
+export const ledgerPartsIn = Effect.fn("ledger.ledgerPartsIn")(function* (at: {
+  readonly root: string
+  readonly shard: string
+}): Effect.fn.Return<Result.Result<LedgerParts, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const listed = yield* repo.run(
+    "git",
+    ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"],
+    { cwd: at.root }
+  )
+  // A tree git does not hold (a copy, a test's folder) is read from its workspaces: the root's part and each one's.
+  const known = listed.code === 0 ? [] : yield* repo.workspaces
+  const workspaces = A.map(known, (workspace) => `${repo.relative(workspace.dir, at.root)}/package.json`)
+  const files =
+    listed.code === 0
+      ? A.filter(Str.split("\0")(listed.stdout), Str.isNonEmpty)
+      : [
+          at.shard,
+          ...workspaces,
+          ...A.map(
+            workspaces,
+            (manifest) => `${Str.slice(0, manifest.length - "package.json".length)(manifest)}${at.shard}`
+          )
+        ]
+  const packages = packageFolders(files)
+  const paths = A.sort(A.filter(files, isShardOf({ shard: at.shard, packages })), Order.String)
+  const parts = yield* Effect.forEach(
+    paths,
+    Effect.fnUntraced(function* (
+      path: string
+    ): Effect.fn.Return<ReadonlyArray<{ readonly path: string; readonly text: string }>, RepoError> {
+      const full = repo.join(at.root, path)
+      // A part git still lists but the working tree has deleted is no part.
+      if (!(yield* repo.exists(full))) return []
+      return [{ path, text: yield* repo.text(full) }]
+    }),
+    { concurrency: 1 }
+  )
+  return Result.succeed<LedgerParts>({ packages, parts: A.flatten(parts) })
+})
+
+/**
+ * The parts of the ledger `shard` at `commit`, each path with its text: the parts of every package there, the one
+ * place a law kept its whole ledger before step 4 among them, so a base from before the move is read whole.
+ */
+const ledgerPartsAt = Effect.fn("ledger.ledgerPartsAt")(function* (at: {
+  readonly commit: string
+  readonly shard: string
+}): Effect.fn.Return<ReadonlyArray<{ readonly path: string; readonly text: string }>, RepoError, Repo> {
+  const repo = yield* Repo
+  const tree = yield* repo.run("git", ["ls-tree", "-r", "-z", "--name-only", at.commit])
+  const files = A.filter(Str.split("\0")(tree.stdout), Str.isNonEmpty)
+  const paths = A.filter(files, isShardOf({ shard: at.shard, packages: packageFolders(files) }))
+  return yield* Effect.forEach(
+    paths,
+    (path) => Effect.map(repo.run("git", ["show", `${at.commit}:${path}`]), (shown) => ({ path, text: shown.stdout })),
+    { concurrency: 1 }
+  )
+})
+
+/**
+ * One ledger from its parts: each part decoded by `decode`, and each file listed in the part of its own package. A
+ * sentence names the first part that is not a ledger (`what` says what one holds) or the first file listed in another
+ * package's part.
+ *
+ * @category rules
+ */
+export const joinParts =
+  <V>(read: { readonly decode: (text: string) => O.Option<Readonly<Record<string, V>>>; readonly what: string }) =>
+  (at: { readonly shard: string } & LedgerParts): Result.Result<Readonly<Record<string, V>>, string> => {
+    let joined: Readonly<Record<string, V>> = {}
+    for (const part of at.parts) {
+      const decoded = read.decode(part.text)
+      if (O.isNone(decoded)) return Result.fail(`${part.path} is not a ledger: ${read.what}`)
+      for (const [file, value] of R.toEntries(decoded.value)) {
+        const own = shardFor(at)(file)
+        if (own !== part.path)
+          return Result.fail(`${file}  is in ${part.path} but is a file of another package: move its line to ${own}`)
+        joined = { ...joined, [file]: value }
+      }
+    }
+    return Result.succeed(joined)
+  }
 
 /** A ledger as its JSON file holds it: each file with a number of places, one at least. */
 const LedgerJson = S.fromJsonString(S.Record(S.String, S.Int.check(S.isGreaterThanOrEqualTo(1))))
 
+/** What one part of a ledger holds, in words. */
+const ledgerWhat = "an object of files, each with a number of places, one at least"
+
+/** Decodes one part of a ledger. */
+const decodeLedger = (text: string): O.Option<Ledger> => S.decodeOption(LedgerJson)(text)
+
+/** A part of a ledger as it is written: two spaces, its files in name order. */
+const LedgerText = S.fromJsonString(S.Record(S.String, S.Int), { space: 2 })
+
 /**
- * Reads the ledger at `path` under another checkout's `root` (an edit hook reads the ledger of the checkout the file
- * is in, which need not be the one the command runs from): the ledger, or a sentence that says why it could not be
- * read.
+ * Writes the ledger `shard` as each package's part: a file in the part of its own package, in name order, a file at
+ * no place left out, and a part left with no file removed. What it says is each part it wrote or removed.
+ *
+ * @category rules
+ */
+export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
+  readonly shard: string
+  readonly ledger: Ledger
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const found = yield* ledgerPartsIn({ root: repo.root, shard: at.shard })
+  if (Result.isFailure(found)) return yield* RepoError.make({ path: at.shard, message: found.failure })
+  const partOf = shardFor({ shard: at.shard, packages: found.success.packages })
+  const files = A.filter(ledgerFiles(at.ledger), (file) => O.exists(R.get(at.ledger, file), (n) => n > 0))
+  const wanted = A.dedupe(A.map(files, partOf))
+  const written = yield* Effect.forEach(
+    wanted,
+    Effect.fnUntraced(function* (part: string): Effect.fn.Return<string, RepoError> {
+      const entries = A.map(
+        A.filter(files, (file) => partOf(file) === part),
+        (file): [string, number] => [file, O.getOrElse(R.get(at.ledger, file), () => 0)]
+      )
+      const text = yield* S.encodeEffect(LedgerText)(R.fromEntries(entries)).pipe(
+        Effect.mapError((cause) => RepoError.make({ path: part, message: cause.message }))
+      )
+      const full = repo.join(repo.root, part)
+      const now = yield* repo.exists(full)
+      if (now && (yield* repo.text(full)) === `${text}\n`) return ""
+      yield* repo.write(full, `${text}\n`)
+      return part
+    }),
+    { concurrency: 1 }
+  )
+  const emptied = A.filter(found.success.parts, (part) => !A.contains(wanted, part.path))
+  yield* Effect.forEach(emptied, (part) => repo.remove(repo.join(repo.root, part.path)), { concurrency: 1 })
+  return A.appendAll(
+    A.filter(written, Str.isNonEmpty),
+    A.map(emptied, (part) => part.path)
+  )
+})
+
+/**
+ * Reads the ledger `path` (`ledgerShard`: every package's part of it) under another checkout's `root` (an edit hook
+ * reads the ledger of the checkout the file is in, which need not be the one the command runs from): the ledger, or a
+ * sentence that says why it could not be read. A ledger with no part lists no file.
  *
  * @category rules
  */
@@ -122,16 +315,10 @@ export const readLedgerIn = Effect.fn("ledger.readLedgerIn")(function* (at: {
   readonly root: string
   readonly path: string
 }): Effect.fn.Return<Result.Result<Ledger, string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const path = at.path
-  const full = repo.join(at.root, path)
-  if (!(yield* repo.exists(full))) return Result.fail(`${path} is not there: a ban's ledger is a file of its own`)
-  const text = yield* repo.text(full)
-  return O.match(S.decodeOption(LedgerJson)(text), {
-    onNone: () =>
-      Result.fail(`${path} is not a ledger: an object of files, each with a number of places, one at least`),
-    onSome: (ledger) => Result.succeed<Ledger>(ledger)
-  })
+  const found = yield* ledgerPartsIn({ root: at.root, shard: at.path })
+  return Result.flatMap(found, (parts) =>
+    joinParts({ decode: decodeLedger, what: ledgerWhat })({ shard: at.path, ...parts })
+  )
 })
 
 /**
@@ -338,9 +525,32 @@ export const atBase: {
 )
 
 /**
- * What the ledger at `path`, as it is now (`now`), says against the files there are and against the same ledger at
- * the branch's base, each as one sentence: an entry for a file that is not there, a file the base does not list, a
- * number above the base's, and why the base could not be read.
+ * The ledger `shard` as it stood at `commit`, every part joined and decoded by `decode`, wherever each part was then
+ * (before step 4 a law's whole ledger was one part, in the CLI's folder): none when no part was there, a sentence
+ * when a part was not a ledger.
+ *
+ * @category rules
+ */
+export const joinedAt = <V>(decode: (text: string) => O.Option<Readonly<Record<string, V>>>) =>
+  Effect.fn("ledger.joinedAt")(function* (at: {
+    readonly commit: string
+    readonly shard: string
+  }): Effect.fn.Return<Result.Result<O.Option<Readonly<Record<string, V>>>, string>, RepoError, Repo> {
+    const parts = yield* ledgerPartsAt(at)
+    if (A.isReadonlyArrayEmpty(parts)) return Result.succeed(O.none())
+    let joined: Readonly<Record<string, V>> = {}
+    for (const part of parts) {
+      const decoded = decode(part.text)
+      if (O.isNone(decoded)) return Result.fail(`${part.path} on main is not a ledger, so nothing could be compared`)
+      joined = { ...joined, ...decoded.value }
+    }
+    return Result.succeed(O.some(joined))
+  })
+
+/**
+ * What the ledger `path` (`ledgerShard`), as it is now (`now`), says against the files there are and against the
+ * same ledger at the branch's base, each as one sentence naming the part a file is listed in: an entry for a file
+ * that is not there, a file the base does not list, a number above the base's, and why the base could not be read.
  *
  * @category rules
  */
@@ -349,6 +559,12 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   readonly now: Ledger
   readonly files: ReadonlyArray<string>
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const here = yield* ledgerPartsIn({ root: repo.root, shard: input.path })
+  const partOf = shardFor({
+    shard: input.path,
+    packages: Result.match(here, { onFailure: () => [], onSuccess: (parts) => parts.packages })
+  })
   const base = yield* atBase(input.path, input.files)
   // A line whose file git sees moved to one the law reads goes with it: the moved file is held to it by its old name.
   const movedTo = R.fromEntries(
@@ -361,34 +577,37 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     (file) =>
       O.match(R.get(movedTo, file), {
         onNone: () =>
-          `${file}  is in ${input.path} but the law reads no file at that path (deleted, ignored or out of its reach): take its line off, so a new file at its path inherits nothing`,
+          `${file}  is in ${partOf(file)} but the law reads no file at that path (deleted, ignored or out of its reach): take its line off, so a new file at its path inherits nothing`,
         // A line already written at the new name keeps the number: the old one only goes.
         onSome: (to) =>
           R.has(input.now, to)
-            ? `${file}  is in ${input.path} but was moved to ${to}, which has a line of its own: take this one off`
-            : `${file}  is in ${input.path} but was moved to ${to}: move its line to ${to}, or take it off if ${to} breaks the rule no more`
+            ? `${file}  is in ${partOf(file)} but was moved to ${to}, which has a line of its own: take this one off`
+            : `${file}  is in ${partOf(file)} but was moved to ${to}: move its line to ${to}, or take it off if ${to} breaks the rule no more`
       })
   )
   if (atBaseIs.Refused(base)) return A.append(missing, base.problem)
   // A base with no such ledger yet: the first one comes in whole, and nothing is compared.
-  if (atBaseIs.NoBase(base) || O.isNone(base.text)) return missing
-  const before = S.decodeOption(LedgerJson)(base.text.value)
-  if (O.isNone(before)) return A.append(missing, `${input.path} on main is not a ledger, so nothing could be compared`)
+  if (atBaseIs.NoBase(base)) return missing
+  const joined = yield* joinedAt(decodeLedger)({ commit: base.commit, shard: input.path })
+  if (Result.isFailure(joined)) return A.append(missing, joined.failure)
+  if (O.isNone(joined.success)) return missing
+  const before = joined.success.value
   const moved = A.flatMap(ledgerFiles(input.now), (file) => {
     const now = O.getOrElse(R.get(input.now, file), () => 0)
     // A file renamed since then is held at what main held it under its old name.
     const was = O.getOrElse(R.get(base.renamed, file), () => file)
-    return O.match(R.get(before.value, was), {
+    return O.match(R.get(before, was), {
       onNone: () => [
         O.match(R.get(base.retaken, file), {
-          onNone: () => `${file}  is in ${input.path} but not on main: a ledger only loses files. Fix the file instead`,
+          onNone: () =>
+            `${file}  is in ${partOf(file)} but not on main: a ledger only loses files. Fix the file instead`,
           onSome: (old) =>
-            `${file}  is in ${input.path} but not on main: it was moved from ${old}, and a file is at ${old} again, which keeps what main held there, so this one starts from nothing. Fix the file instead`
+            `${file}  is in ${partOf(file)} but not on main: it was moved from ${old}, and a file is at ${old} again, which keeps what main held there, so this one starts from nothing. Fix the file instead`
         })
       ],
       onSome: (held) =>
         now > held
-          ? [`${file}  is held at ${now} in ${input.path}, above the ${held} main holds it to: a number only falls`]
+          ? [`${file}  is held at ${now} in ${partOf(file)}, above the ${held} main holds it to: a number only falls`]
           : []
     })
   })
