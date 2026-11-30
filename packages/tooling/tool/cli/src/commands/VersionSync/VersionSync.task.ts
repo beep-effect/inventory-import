@@ -237,7 +237,10 @@ export const named = (names: ReadonlyArray<string>): RegExp =>
  * Two numbers after a name written small ("no effect 1.5 s later") are a figure, not a version: after such a name
  * only a whole version is read.
  */
-const aFigure = (whole: string, found: string): boolean => /^[a-z]/.test(whole) && /^\d+\.\d+$/.test(found)
+const aFigure: {
+  (found: string): (whole: string) => boolean
+  (whole: string, found: string): boolean
+} = dual(2, (whole: string, found: string): boolean => /^[a-z]/.test(whole) && /^\d+\.\d+$/.test(found))
 
 /**
  * A version as precisely as a sentence states it: "4.1" stays two numbers, anything longer is the whole version.

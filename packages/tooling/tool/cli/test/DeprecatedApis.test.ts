@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -29,11 +30,54 @@ const clean = "out: deprecated:check OK  no deprecated API is used (.agents/ and
 const refused = "err: deprecated:check FAIL  a deprecated API is used. Move to what its note names:"
 const profile = ".oxlintrc.deprecated-apis.jsonc"
 
-/** A comment that turns rules off, put together here so this file holds none itself: the law reads it too. */
-const off = (tool: "oxlint" | "eslint", scope: "" | "-next-line" | "-line", rules = "") =>
-  Str.trim(`${tool}-disable${scope} ${rules}`)
+type OffOptions = { readonly rules?: string }
 
-const project = (include: ReadonlyArray<string>, types: ReadonlyArray<string> = []) =>
+/** A comment that turns rules off, put together here so this file holds none itself: the law reads it too. */
+const off: {
+  (
+    scope: "" | "-next-line" | "-line",
+    options: OffOptions
+  ): (
+    tool: "oxlint" | "eslint"
+  ) =>
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}`
+  (
+    tool: "oxlint" | "eslint",
+    scope: "" | "-next-line" | "-line",
+    options: OffOptions
+  ):
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}`
+} = dual(
+  3,
+  (
+    tool: "oxlint" | "eslint",
+    scope: "" | "-next-line" | "-line",
+    { rules = "" }: OffOptions
+  ):
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}` => Str.trim(`${tool}-disable${scope} ${rules}`)
+)
+
+type ProjectOptions = { readonly types?: ReadonlyArray<string> }
+
+const project: {
+  (options: ProjectOptions): (include: ReadonlyArray<string>) => string
+  (include: ReadonlyArray<string>, options: ProjectOptions): string
+} = dual(2, (include: ReadonlyArray<string>, { types = [] }: ProjectOptions): string =>
   json({
     compilerOptions: {
       noEmit: true,
@@ -48,6 +92,7 @@ const project = (include: ReadonlyArray<string>, types: ReadonlyArray<string> = 
     },
     include
   })
+)
 
 /** A package that exports one deprecated thing of each kind, each beside what replaces it. */
 const library = `
@@ -77,14 +122,17 @@ export type NewCard = string
 const packages: Tree = {
   ".gitignore": "node_modules\ndist\n",
   "packages/lib/package.json": json({ name: "@x/lib", type: "module", exports: { "./Lib": "./src/Lib.tsx" } }),
-  "packages/lib/tsconfig.json": project(["src"]),
+  "packages/lib/tsconfig.json": project(["src"], {}),
   "packages/lib/src/Lib.tsx": library,
   "packages/use/package.json": json({ name: "@x/use", type: "module" }),
-  "packages/use/tsconfig.json": project(["src"])
+  "packages/use/tsconfig.json": project(["src"], {})
 }
 
 /** This repository's root, from this file's folder: its profile and what it has installed are what the law is run with. */
-const real = (repo: RepoShape, path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
+const real: {
+  (path: string): (repo: RepoShape) => string
+  (repo: RepoShape, path: string): string
+} = dual(2, (repo: RepoShape, path: string): string => repo.resolve(import.meta.dirname, "../../../../..", path))
 
 const inRepository = Effect.fn("inRepository")(function* (untracked: Tree): Effect.fn.Return<Report, RepoError, Repo> {
   const repo = yield* Repo
@@ -121,12 +169,18 @@ const inRepository = Effect.fn("inRepository")(function* (untracked: Tree): Effe
   return render(deprecatedApisSentence)(found)
 })
 
+type SaidOptions = { readonly untracked?: Tree }
+
 /** What the law prints on the packages, with these files committed beside them and those written after the commit. */
-const said = (files: Tree, untracked: Tree = {}) =>
+const said: {
+  (options: SaidOptions): (files: Tree) => Effect.Effect<ReadonlyArray<string>, RepoError, never>
+  (files: Tree, options: SaidOptions): Effect.Effect<ReadonlyArray<string>, RepoError, never>
+} = dual(2, (files: Tree, { untracked = {} }: SaidOptions): Effect.Effect<ReadonlyArray<string>, RepoError, never> =>
   Effect.map(inTree({ ...packages, ...files }, inRepository(untracked)), printed)
+)
 
 /** What the law prints on one file of the package that uses the library. */
-const saidOf = (source: string) => said({ "packages/use/src/Use.tsx": source })
+const saidOf = (source: string) => said({ "packages/use/src/Use.tsx": source }, {})
 
 // A run starts git, oxlint and two type-aware engines: well under a second each, on an idle machine.
 const patience = 60_000
@@ -136,9 +190,10 @@ describe("laws deprecated-apis", () => {
     "passes what replaces each, and refuses the deprecated use beside it, in a project that has Node's types",
     () =>
       Effect.gen(function* () {
-        const lines = yield* said({
-          "packages/use/tsconfig.json": project(["src"], ["node"]),
-          "packages/use/src/Use.tsx": `import * as Graph from "effect/Graph"
+        const lines = yield* said(
+          {
+            "packages/use/tsconfig.json": project(["src"], { types: ["node"] }),
+            "packages/use/src/Use.tsx": `import * as Graph from "effect/Graph"
 import { pipe } from "effect/Function"
 import * as Url from "node:url"
 import type { SubmitEvent } from "react"
@@ -154,7 +209,9 @@ export const address = Url.pathToFileURL
 export const parsed = Url.parse
 export const still = old
 `
-        })
+          },
+          {}
+        )
         expect(lines).toEqual([
           refused,
           "err: packages/use/src/Use.tsx:14:27  `parse` is deprecated. Use the WHATWG URL API instead.",
@@ -299,8 +356,8 @@ export const framed = <iframe title="Frame" frameBorder={0} />
               files: [],
               references: [{ path: "./packages/use/tsconfig.test.json" }, { path: "./tsconfig.config.json" }]
             }),
-            "tsconfig.config.json": project(["*.ts", "packages/use/*.ts"], ["node"]),
-            "packages/use/tsconfig.test.json": project(["test"], ["node"]),
+            "tsconfig.config.json": project(["*.ts", "packages/use/*.ts"], { types: ["node"] }),
+            "packages/use/tsconfig.test.json": project(["test"], { types: ["node"] }),
             "packages/use/test/Use.test.ts": `${use}${node}`,
             "packages/use/build.config.ts": use,
             "packages/use/scripts/tsconfig.json": json({
@@ -310,7 +367,7 @@ export const framed = <iframe title="Frame" frameBorder={0} />
             "packages/use/scripts/run.mjs": node,
             "packages/use/src/Usé.ts": use,
             "deploy.run.ts": node,
-            "tools/tsconfig.json": project(["."], ["node"]),
+            "tools/tsconfig.json": project(["."], { types: ["node"] }),
             "tools/seed.ts": node,
             "packages/use/dist/built.js": use,
             ".agents/skills/one/skill.ts": use,
@@ -318,7 +375,7 @@ export const framed = <iframe title="Frame" frameBorder={0} />
             "scratchpad/experiments/idea/Idea.ts": use,
             "scratchpad/vite.config.ts": node
           },
-          { "packages/use/src/New.ts": use }
+          { untracked: { "packages/use/src/New.ts": use } }
         )
         expect(A.sort(lines, Order.String)).toEqual([
           "err: deploy.run.ts:2:26  `parse` is deprecated. Use the WHATWG URL API instead.",
@@ -340,12 +397,15 @@ export const framed = <iframe title="Frame" frameBorder={0} />
     () =>
       Effect.gen(function* () {
         const node = 'import * as Url from "node:url"\nexport const parse = Url.parse\n'
-        const lines = yield* said({
-          "packages/use/src/Use.ts": "export const value = 1\n",
-          "packages/use/test/Use.test.ts": node,
-          "packages/use/scripts/run.mjs": node,
-          "tools/seed.mjs": node
-        })
+        const lines = yield* said(
+          {
+            "packages/use/src/Use.ts": "export const value = 1\n",
+            "packages/use/test/Use.test.ts": node,
+            "packages/use/scripts/run.mjs": node,
+            "tools/seed.mjs": node
+          },
+          {}
+        )
         const unowned = (file: string) =>
           `err: deprecated:check FAIL  ${file} is in no tsconfig, so it is read without its package's types: include it in one the nearest tsconfig.json above it references, or the root's`
         expect(A.sort(lines, Order.String)).toEqual([
@@ -358,16 +418,19 @@ export const framed = <iframe title="Frame" frameBorder={0} />
   )
 
   const loosened = (extra: Readonly<Record<string, unknown>>, rule = "error") =>
-    said({
-      "packages/use/src/Use.ts": `import { old } from "@x/lib/Lib"\nexport const value = old\n`,
-      [profile]: json({
-        plugins: ["typescript"],
-        options: { typeAware: true },
-        categories: { correctness: "off" },
-        rules: { "typescript/no-deprecated": rule },
-        ...extra
-      })
-    })
+    said(
+      {
+        "packages/use/src/Use.ts": `import { old } from "@x/lib/Lib"\nexport const value = old\n`,
+        [profile]: json({
+          plugins: ["typescript"],
+          options: { typeAware: true },
+          categories: { correctness: "off" },
+          rules: { "typescript/no-deprecated": rule },
+          ...extra
+        })
+      },
+      {}
+    )
   const unchecked = Str.takeLeft(170)(
     "err: deprecated:check FAIL  .oxlintrc.deprecated-apis.jsonc must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: "
   )
@@ -400,33 +463,33 @@ export const framed = <iframe title="Frame" frameBorder={0} />
     () =>
       Effect.gen(function* () {
         const lines = yield* saidOf(`import { next, old } from "@x/lib/Lib"
-// ${off("eslint", "-next-line")}
+// ${off("eslint", "-next-line", {})}
 export const bare = old
-// ${off("oxlint", "-next-line", "typescript/no-deprecated -- the old one, for now")}
+// ${off("oxlint", "-next-line", { rules: "typescript/no-deprecated -- the old one, for now" })}
 export const named = old
-export const sameLine = old // ${off("oxlint", "-line", "no-console, @typescript-eslint/no-deprecated")}
-/* ${off("eslint", "")} */
-// ${off("oxlint", "-next-line", "no-console")}
+export const sameLine = old // ${off("oxlint", "-line", { rules: "no-console, @typescript-eslint/no-deprecated" })}
+/* ${off("eslint", "", {})} */
+// ${off("oxlint", "-next-line", { rules: "no-console" })}
 export const other = next
-/* ${off("eslint", "", "no-console,")}
+/* ${off("eslint", "", { rules: "no-console," })}
    typescript/no-deprecated */
-// ${off("oxlint", "-next-line", "no-deprecated--glued")}
+// ${off("oxlint", "-next-line", { rules: "no-deprecated--glued" })}
 export const glued = old
 /*
- ${off("oxlint", "", "no-console -- typescript/no-deprecated is only named in the reason")} */
-/* ${off("oxlint", "", "no-console")} */ export const after = "typescript/no-deprecated"
-// ${off("oxlint", "-next-line", "typescript/no-deprecated-thing")}
+ ${off("oxlint", "", { rules: "no-console -- typescript/no-deprecated is only named in the reason" })} */
+/* ${off("oxlint", "", { rules: "no-console" })} */ export const after = "typescript/no-deprecated"
+// ${off("oxlint", "-next-line", { rules: "typescript/no-deprecated-thing" })}
 export const another = next
 `)
         const silenced = (line: number, written: string) =>
           `err: deprecated:check FAIL  packages/use/src/Use.tsx:${line} turns the rule off (${written}): no comment does. Move to what the note names`
         expect(lines).toEqual([
-          silenced(2, off("eslint", "-next-line")),
-          silenced(4, off("oxlint", "-next-line")),
-          silenced(6, off("oxlint", "-line")),
-          silenced(7, off("eslint", "")),
-          silenced(10, off("eslint", "")),
-          silenced(12, off("oxlint", "-next-line"))
+          silenced(2, off("eslint", "-next-line", {})),
+          silenced(4, off("oxlint", "-next-line", {})),
+          silenced(6, off("oxlint", "-line", {})),
+          silenced(7, off("eslint", "", {})),
+          silenced(10, off("eslint", "", {})),
+          silenced(12, off("oxlint", "-next-line", {}))
         ])
       }),
     patience
@@ -440,14 +503,17 @@ export const another = next
       Effect.gen(function* () {
         const lines = yield* saidOf(`import { next } from "@x/lib/Lib"
 export const header = \`
-// ${off("eslint", "-next-line")}
+// ${off("eslint", "-next-line", {})}
 \`
-/** Never write // ${off("eslint", "-next-line", "typescript/no-deprecated")} here. */
+/** Never write // ${off("eslint", "-next-line", { rules: "typescript/no-deprecated" })} here. */
 export const value = next
 `)
         const silenced = (line: number, written: string) =>
           `err: deprecated:check FAIL  packages/use/src/Use.tsx:${line} turns the rule off (${written}): no comment does. Move to what the note names`
-        expect(lines).toEqual([silenced(3, off("eslint", "-next-line")), silenced(5, off("eslint", "-next-line"))])
+        expect(lines).toEqual([
+          silenced(3, off("eslint", "-next-line", {})),
+          silenced(5, off("eslint", "-next-line", {}))
+        ])
       }),
     patience
   )
@@ -458,8 +524,9 @@ export const value = next
     "does not see a use that no type carries or a parameter's default",
     () =>
       Effect.gen(function* () {
-        const lines = yield* said({
-          "packages/lib/src/Lib.tsx": `${library}
+        const lines = yield* said(
+          {
+            "packages/lib/src/Lib.tsx": `${library}
 export const bound = next
 export const untyped: any = { old: 1 }
 export interface Inline { /** @deprecated use label */ readonly text?: string }
@@ -468,7 +535,7 @@ export const draw = (
   text?: string
 ) => null
 `,
-          "packages/use/src/Use.tsx": `import * as Lib from "@x/lib/Lib"
+            "packages/use/src/Use.tsx": `import * as Lib from "@x/lib/Lib"
 import { type CardProps, draw, type Inline, old, untyped } from "@x/lib/Lib"
 export const unknown = untyped.old
 export const reflected = Reflect.get(Lib, "old")
@@ -486,7 +553,9 @@ export const spread: CardProps = { ...card }
 export * from "@x/lib/Lib"
 export const seen = old
 `
-        })
+          },
+          {}
+        )
         expect(lines).toEqual([refused, "err: packages/use/src/Use.tsx:17:21  `old` is deprecated. use next"])
       }),
     patience

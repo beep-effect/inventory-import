@@ -3,7 +3,7 @@ import { assertDefined, assertFailure, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -23,26 +23,39 @@ import {
   TurboTask
 } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence, checkSummary } from "../src/commands/Check/CheckSummary.task.ts"
+import { consoleMark, linesSince } from "./support/console.ts"
 import { inTree } from "./support/tree.ts"
 
-const task = (taskId: string, exitCode: number, directory = "", logFile = `.turbo/${taskId}.log`) =>
-  TurboTask.make({
-    taskId,
-    directory,
-    logFile: O.some(logFile),
-    execution: TurboExecution.makeOption({ exitCode })
-  })
+type TaskOptions = { readonly directory?: string; readonly logFile?: string }
+
+const task: {
+  (exitCode: number, options: TaskOptions): (taskId: string) => TurboTask
+  (taskId: string, exitCode: number, options: TaskOptions): TurboTask
+} = dual(
+  3,
+  (taskId: string, exitCode: number, { directory = "", logFile = `.turbo/${taskId}.log` }: TaskOptions): TurboTask =>
+    TurboTask.make({
+      taskId,
+      directory,
+      logFile: O.some(logFile),
+      execution: TurboExecution.makeOption({ exitCode })
+    })
+)
 const companion = (lines: ReadonlyArray<TurboLogLine>) =>
   S.encodeResult(TurboLogLine.pipe(S.Array, S.fromJsonString))(lines).pipe(Result.getOrThrow)
 
 const runJson = S.fromJsonString(TurboRun)
-const record = (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number) =>
+const record: {
+  (failed: number, attempted: number): (tasks: ReadonlyArray<TurboTask>) => string
+  (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number): string
+} = dual(3, (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number): string =>
   S.encodeResult(runJson)(
     TurboRun.make({
       execution: TurboRunExecution.make({ exitCode: failed > 0 ? 1 : 0, attempted, failed }),
       tasks
     })
   ).pipe(Result.getOrThrow)
+)
 
 describe("check summary", () => {
   it.effect(
@@ -52,9 +65,12 @@ describe("check summary", () => {
         {
           ".turbo/runs/001.json": record(
             [
-              task("//#defaults:check", 1),
-              task("//#assertions:check", 1),
-              task("@x/model#check", 2, "packages/model", "packages/model/.turbo/turbo-check.log"),
+              task("//#defaults:check", 1, {}),
+              task("//#assertions:check", 1, {}),
+              task("@x/model#check", 2, {
+                directory: "packages/model",
+                logFile: "packages/model/.turbo/turbo-check.log"
+              }),
               TurboTask.make({
                 taskId: "@x/pass#test",
                 directory: "packages/pass",
@@ -112,7 +128,7 @@ describe("check summary", () => {
   it.effect("caps matched lines at ten and links the overflow, while unfamiliar logs use their last eight lines", () =>
     inTree(
       {
-        ".turbo/runs/002.json": record([task("many", 1), task("odd", 1)], 2, 2),
+        ".turbo/runs/002.json": record([task("many", 1, {}), task("odd", 1, {})], 2, 2),
         ".turbo/many.log": A.join(
           A.makeBy(13, (n) => `error ${n}`),
           "\n"
@@ -140,7 +156,7 @@ describe("check summary", () => {
   it.effect("keeps Vitest failure headings and error locations", () =>
     inTree(
       {
-        ".turbo/runs/001.json": record([task("test", 1, "packages/model")], 1, 1),
+        ".turbo/runs/001.json": record([task("test", 1, { directory: "packages/model" })], 1, 1),
         ".turbo/test.log":
           "FAIL test/Words.test.ts > words\nAssertionError: expected true to be false\n ❯ test/Words.test.ts:8:2"
       },
@@ -160,7 +176,7 @@ describe("check summary", () => {
   it.effect("puts the failing test before logged warnings, and a failure printed twice once", () =>
     inTree(
       {
-        ".turbo/runs/001.json": record([task("test:slow", 1, "apps/inventory")], 1, 1),
+        ".turbo/runs/001.json": record([task("test:slow", 1, { directory: "apps/inventory" })], 1, 1),
         ".turbo/test:slow.log": A.join(
           [
             ...A.flatMap(
@@ -346,7 +362,7 @@ describe("check summary", () => {
   it.effect("retains document and configuration refusals with their named paths", () =>
     inTree(
       {
-        ".turbo/runs/001.json": record([task("docs", 1)], 1, 1),
+        ".turbo/runs/001.json": record([task("docs", 1, {})], 1, 1),
         ".turbo/docs.log":
           "docs/guide.md  missing description; add the frontmatter field\n.github/workflows/ci.yml:12:3: invalid mapping"
       },
@@ -364,7 +380,11 @@ describe("check summary", () => {
   it.effect("reads what this run printed, not the log file an earlier run of an uncached task left", () =>
     inTree(
       {
-        ".turbo/runs/001.json": record([task("//#format:check", 1, "", ".turbo/turbo-format.log")], 1, 1),
+        ".turbo/runs/001.json": record(
+          [task("//#format:check", 1, { directory: "", logFile: ".turbo/turbo-format.log" })],
+          1,
+          1
+        ),
         ".turbo/turbo-format.log": "All matched files use the correct format.",
         ".turbo/runs/001.log": companion([
           TurboLogLine.make({ source: "//#format:check", text: "packages/x/src/New.ts (2ms)" }),
@@ -429,7 +449,7 @@ describe("check summary", () => {
   it.effect("retains a formatter's bare file path and its repair instruction", () =>
     inTree(
       {
-        ".turbo/runs/001.json": record([task("format", 1)], 1, 1),
+        ".turbo/runs/001.json": record([task("format", 1, {})], 1, 1),
         ".turbo/format.log":
           'packages/catalog/domain/src/Words.rules.ts (0ms)\nFormat issues found in above 1 files. Run without `--check` to fix.\nerror: script "format:check" exited with code 1'
       },
@@ -448,7 +468,7 @@ describe("check summary", () => {
 
 layer(TestConsole.layer)("failing checks report their own run", (it) => {
   const oldRun = {
-    ".turbo/runs/001.json": record([task("//#older", 1, "", ".turbo/older.log")], 1, 1),
+    ".turbo/runs/001.json": record([task("//#older", 1, { directory: "", logFile: ".turbo/older.log" })], 1, 1),
     ".turbo/older.log": "Error: older diagnostic\n"
   }
   it.effect("prints the fresh failing task and preserves the child exit code", () =>
@@ -461,7 +481,7 @@ layer(TestConsole.layer)("failing checks report their own run", (it) => {
             "-c",
             'printf "%s" "$1" > .turbo/runs/002.json; printf "%s\n" "Error: fresh diagnostic" > .turbo/fresh.log; exit 7',
             "runner",
-            record([task("//#fresh", 7, "", ".turbo/fresh.log")], 1, 1)
+            record([task("//#fresh", 7, { directory: "", logFile: ".turbo/fresh.log" })], 1, 1)
           ])
         )
         assertFailure(result, CheckRunFailed.make({ code: 7 }))
@@ -476,12 +496,14 @@ layer(TestConsole.layer)("failing checks report their own run", (it) => {
     inTree(
       oldRun,
       Effect.gen(function* () {
+        const mark = yield* consoleMark
         const result = yield* Effect.result(checkRun(["sh", "-c", "exit 7"]))
         assertFailure(result, CheckRunFailed.make({ code: 7 }))
-        const lines = yield* TestConsole.errorLines
-        const errors = A.join(A.map(lines, String), "\n")
-        expect(errors).toContain(".turbo/runs (no new record from this run)")
-        expect(errors).not.toContain("Error: older diagnostic")
+        // What the person reads when `bun run check` fails, on standard error only: the heading, then why there is
+        // no summary to give, and nothing of the older run.
+        const noRun = CheckFinding.cases.NoRun.make({ runs: ".turbo/runs (no new record from this run)" })
+        const [logs, errors] = yield* linesSince(mark)
+        expect([logs, errors]).toEqual([[], ["\nCheck failures", checkSentence(noRun).text]])
       })
     )
   )

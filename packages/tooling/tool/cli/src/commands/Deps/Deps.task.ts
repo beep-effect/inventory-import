@@ -683,7 +683,10 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
   })
 }
 
-const plural = (number: number, one: string, many: string) => `${number} ${number === 1 ? one : many}`
+const plural: {
+  (one: string, many: string): (number: number) => string
+  (number: number, one: string, many: string): string
+} = dual(3, (number: number, one: string, many: string): string => `${number} ${number === 1 ? one : many}`)
 
 /**
  * The line each finding prints.

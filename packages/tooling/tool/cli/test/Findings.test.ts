@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -37,28 +38,46 @@ import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.ch
 import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
 import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.task.ts"
 
-type Rows<F extends { readonly _tag: string }> = {
+type Tagged = { readonly _tag: string }
+type FindingCodec<F> = S.Codec<F, unknown> & { readonly guards: Readonly<Record<string, (input: unknown) => boolean>> }
+
+type Rows<F extends Tagged> = {
   readonly [K in F["_tag"]]: readonly [finding: Extract<F, { readonly _tag: K }>, printed: string]
 }
 
-const members = <F extends { readonly _tag: string }>(
-  name: string,
-  schema: S.Codec<F, unknown> & { readonly guards: Readonly<Record<string, (input: unknown) => boolean>> },
-  sentence: (finding: F) => Line | string,
-  rows: Rows<F>
-) =>
-  describe(name, () => {
-    for (const [tag, row] of R.toEntries<string, readonly [F, string]>(rows)) {
-      it(tag, () => {
-        const [finding, printed] = row
-        // The row's key is the member's own case, told by the union's guard for it.
-        expect(O.exists(R.get(schema.guards, tag), (is) => is(finding))).toBe(true)
-        expect(S.is(schema)(finding)).toBe(true)
-        const said = sentence(finding)
-        expect(P.isString(said) ? said : `${said.to}: ${said.text}`).toBe(printed)
-      })
-    }
-  })
+const members: {
+  <F extends Tagged>(
+    schema: FindingCodec<F>,
+    sentence: (finding: F) => Line | string,
+    rows: Rows<F>
+  ): (name: string) => ReturnType<typeof describe>
+  <F extends Tagged>(
+    name: string,
+    schema: FindingCodec<F>,
+    sentence: (finding: F) => Line | string,
+    rows: Rows<F>
+  ): ReturnType<typeof describe>
+} = dual(
+  4,
+  <F extends Tagged>(
+    name: string,
+    schema: FindingCodec<F>,
+    sentence: (finding: F) => Line | string,
+    rows: Rows<F>
+  ): ReturnType<typeof describe> =>
+    describe(name, () => {
+      for (const [tag, row] of R.toEntries<string, readonly [F, string]>(rows)) {
+        it(tag, () => {
+          const [finding, printed] = row
+          // The row's key is the member's own case, told by the union's guard for it.
+          expect(O.exists(R.get(schema.guards, tag), (is) => is(finding))).toBe(true)
+          expect(S.is(schema)(finding)).toBe(true)
+          const said = sentence(finding)
+          expect(P.isString(said) ? said : `${said.to}: ${said.text}`).toBe(printed)
+        })
+      }
+    })
+)
 
 members<DeprecatedApisFinding>("laws deprecated-apis", DeprecatedApisFinding, deprecatedApisSentence, {
   Clean: [
@@ -399,7 +418,10 @@ members<OkfFinding>("docs check", OkfFinding, okfSentence, {
 })
 
 // The statements are put together from two halves, so the rule does not read this file's rows as its own imports.
-const line = (clause: string, source: string) => `import ${clause} from "${source}"`
+const line: {
+  (source: string): (clause: string) => string
+  (clause: string, source: string): string
+} = dual(2, (clause: string, source: string): string => `import ${clause} from "${source}"`)
 const optionLine = line("* as O", "effect/Option")
 
 members<ImportFault>("laws imports, one import", ImportFault, faultSentence, {

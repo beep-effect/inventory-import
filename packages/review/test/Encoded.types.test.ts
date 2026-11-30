@@ -67,6 +67,7 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M5.StoredFile.Encoded>().toEqualTypeOf<typeof M5.StoredFile.Encoded>()
     expectTypeOf<M5.StoredReview.Encoded>().toEqualTypeOf<typeof M5.StoredReview.Encoded>()
     expectTypeOf<M5.StoredStep.Encoded>().toEqualTypeOf<typeof M5.StoredStep.Encoded>()
+    expectTypeOf<M5.UntickedRows.Encoded>().toEqualTypeOf<typeof M5.UntickedRows.Encoded>()
     expectTypeOf<M6.CountStart.Encoded>().toEqualTypeOf<typeof M6.CountStart.Encoded>()
     expectTypeOf<M6.FacetStart.Encoded>().toEqualTypeOf<typeof M6.FacetStart.Encoded>()
     expectTypeOf<M7.Activity.Encoded>().toEqualTypeOf<typeof M7.Activity.Encoded>()

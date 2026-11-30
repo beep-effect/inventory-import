@@ -11,7 +11,7 @@ from: explorations/ideal-architecture
 
 | # | Step | Whose | Status |
 | --- | --- | --- | --- |
-| 1 | Benjamin runs the session with one operations person and pastes the record here | Benjamin's | todo |
+| 1 | Benjamin runs the session with one operations person and pastes the record here ([guide](guide.md)) | Benjamin's | todo |
 | 2 | Each problem in the record becomes a fix with its pull request, or a question put to him | the agent's | todo |
 | 3 | A dated line in the exploration's `DECISIONS.md` ends the hold; this goal's `status` is `done` | the agent's | todo |
 

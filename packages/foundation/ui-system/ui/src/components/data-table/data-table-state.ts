@@ -16,6 +16,7 @@
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -62,7 +63,10 @@ export type ParserUpdate<P extends Record<string, AnyParser>> = {
 
 export type LoaderInput = string | URL | URLSearchParams | Record<string, string | string[] | undefined>
 
-const sameValue = <T>(a: T, b: T) => a === b
+const sameValue: {
+  <T>(b: T): (a: T) => boolean
+  <T>(a: T, b: T): boolean
+} = dual(2, <T>(a: T, b: T): boolean => a === b)
 
 export function createParser<T>(options: {
   parse: (value: string) => T | null
@@ -130,7 +134,10 @@ function toSearchParams(input: LoaderInput) {
   return params
 }
 
-function readValue(parser: AnyParser, params: URLSearchParams, key: string): unknown {
+const readValue: {
+  (parser: AnyParser, key: string): (params: URLSearchParams) => unknown
+  (params: URLSearchParams, parser: AnyParser, key: string): unknown
+} = dual(3, (params: URLSearchParams, parser: AnyParser, key: string): unknown => {
   const parsed =
     parser.type === "multi"
       ? parser.parse(params.getAll(key))
@@ -138,23 +145,33 @@ function readValue(parser: AnyParser, params: URLSearchParams, key: string): unk
         ? parser.parse(params.get(key) ?? "")
         : null
   return parsed ?? ("defaultValue" in parser ? parser.defaultValue : null)
-}
+})
+
+type LoaderOptions<P> = { readonly urlKeys?: Partial<Record<keyof P, string>> }
 
 /** Reads a query string with the same parsers, for a server that filters and sorts. */
-export function createLoader<P extends Record<string, AnyParser>>(
-  parsers: P,
-  options: { urlKeys?: Partial<Record<keyof P, string>> } = {}
-) {
-  return (input: LoaderInput): ParserValues<P> => {
-    const params = toSearchParams(input)
-    const values: Record<string, unknown> = {}
-    for (const key of Object.keys(parsers)) {
-      const parser = parsers[key] as AnyParser
-      values[key] = readValue(parser, params, options.urlKeys?.[key] ?? key)
+export const createLoader: {
+  <P extends Record<string, AnyParser>>(
+    options: LoaderOptions<P>
+  ): <Parsers extends P>(parsers: Parsers) => (input: LoaderInput) => ParserValues<Parsers>
+  <P extends Record<string, AnyParser>>(parsers: P, options: LoaderOptions<P>): (input: LoaderInput) => ParserValues<P>
+} = dual(
+  2,
+  <P extends Record<string, AnyParser>>(
+    parsers: P,
+    options: LoaderOptions<P>
+  ): ((input: LoaderInput) => ParserValues<P>) => {
+    return (input: LoaderInput): ParserValues<P> => {
+      const params = toSearchParams(input)
+      const values: Record<string, unknown> = {}
+      for (const key of Object.keys(parsers)) {
+        const parser = parsers[key] as AnyParser
+        values[key] = readValue(params, parser, options.urlKeys?.[key] ?? key)
+      }
+      return values as ParserValues<P>
     }
-    return values as ParserValues<P>
   }
-}
+)
 
 /** The state as it is kept: the keys that are set, in the order they were first set, with their parsed values. */
 export type TableStateRecord = Readonly<Record<string, unknown>>
@@ -219,52 +236,68 @@ export const boundsDraft = Atom.family((_instance: string) => Atom.make<BoundsDr
 // A value parsed from the address keeps its identity while its text is the same: the last text and value per parser.
 const lastParsed = new WeakMap<AnyParser, { readonly raw: string; readonly value: unknown }>()
 
-function parseKept(parser: AnyParser, texts: readonly string[]): unknown {
+const parseKept: {
+  (texts: readonly string[]): (parser: AnyParser) => unknown
+  (parser: AnyParser, texts: readonly string[]): unknown
+} = dual(2, (parser: AnyParser, texts: readonly string[]): unknown => {
   const raw = stringify(texts)
   const known = lastParsed.get(parser)
   if (known !== undefined && known.raw === raw) return known.value
   const value = parser.type === "multi" ? parser.parse(texts) : parser.parse(texts[0] ?? "")
   lastParsed.set(parser, { raw, value })
   return value
-}
+})
 
 // The state read from one address with one set of parsers, kept while the address is the same object.
 const fromAddress = new WeakMap<URLSearchParams, WeakMap<object, WeakMap<object, TableStateRecord>>>()
 
 /** The keys of `parsers` that are set in the address, in the address's order, with their parsed values. */
-export function tableStateFromAddress(
-  parsers: Record<string, AnyParser>,
-  urlKeys: Partial<Record<string, string>>,
-  params: URLSearchParams
-): TableStateRecord {
-  const byParsers = fromAddress.get(params) ?? new WeakMap<object, WeakMap<object, TableStateRecord>>()
-  fromAddress.set(params, byParsers)
-  const byKeys = byParsers.get(parsers) ?? new WeakMap<object, TableStateRecord>()
-  byParsers.set(parsers, byKeys)
-  const kept = byKeys.get(urlKeys)
-  if (kept !== undefined) return kept
+export const tableStateFromAddress: {
+  (
+    parsers: Record<string, AnyParser>,
+    urlKeys: Partial<Record<string, string>>
+  ): (params: URLSearchParams) => TableStateRecord
+  (
+    params: URLSearchParams,
+    parsers: Record<string, AnyParser>,
+    urlKeys: Partial<Record<string, string>>
+  ): TableStateRecord
+} = dual(
+  3,
+  (
+    params: URLSearchParams,
+    parsers: Record<string, AnyParser>,
+    urlKeys: Partial<Record<string, string>>
+  ): TableStateRecord => {
+    const byParsers = fromAddress.get(params) ?? new WeakMap<object, WeakMap<object, TableStateRecord>>()
+    fromAddress.set(params, byParsers)
+    const byKeys = byParsers.get(parsers) ?? new WeakMap<object, TableStateRecord>()
+    byParsers.set(parsers, byKeys)
+    const kept = byKeys.get(urlKeys)
+    if (kept !== undefined) return kept
 
-  const keyOf = MutableHashMap.empty<string, string>()
-  for (const key of Object.keys(parsers)) MutableHashMap.set(keyOf, urlKeys[key] ?? key, key)
-  const next: Record<string, unknown> = {}
-  for (const name of params.keys()) {
-    const key = O.getOrUndefined(MutableHashMap.get(keyOf, name))
-    if (key === undefined || Object.hasOwn(next, key)) continue
-    const value = parseKept(parsers[key] as AnyParser, params.getAll(name))
-    // Text the parser cannot read is as good as absent: the default stands.
-    if (value !== null) next[key] = value
+    const keyOf = MutableHashMap.empty<string, string>()
+    for (const key of Object.keys(parsers)) MutableHashMap.set(keyOf, urlKeys[key] ?? key, key)
+    const next: Record<string, unknown> = {}
+    for (const name of params.keys()) {
+      const key = O.getOrUndefined(MutableHashMap.get(keyOf, name))
+      if (key === undefined || Object.hasOwn(next, key)) continue
+      const value = parseKept(parsers[key] as AnyParser, params.getAll(name))
+      // Text the parser cannot read is as good as absent: the default stands.
+      if (value !== null) next[key] = value
+    }
+    byKeys.set(urlKeys, next)
+    return next
   }
-  byKeys.set(urlKeys, next)
-  return next
-}
+)
 
 const valuesKept = new WeakMap<TableStateRecord, WeakMap<object, unknown>>()
 
 /** Every key of `parsers`: its value where it is set, its parser's default (or null) where it is not. */
-export function tableStateValues<P extends Record<string, AnyParser>>(
-  parsers: P,
-  state: TableStateRecord
-): ParserValues<P> {
+export const tableStateValues: {
+  <P extends Record<string, AnyParser>>(parsers: P): (state: TableStateRecord) => ParserValues<P>
+  <P extends Record<string, AnyParser>>(state: TableStateRecord, parsers: P): ParserValues<P>
+} = dual(2, <P extends Record<string, AnyParser>>(state: TableStateRecord, parsers: P): ParserValues<P> => {
   const byParsers = valuesKept.get(state) ?? new WeakMap<object, unknown>()
   valuesKept.set(state, byParsers)
   const kept = byParsers.get(parsers)
@@ -276,7 +309,7 @@ export function tableStateValues<P extends Record<string, AnyParser>>(
   }
   byParsers.set(parsers, next)
   return next as ParserValues<P>
-}
+})
 
 const keysKept = new WeakMap<TableStateRecord, string[]>()
 
@@ -289,52 +322,81 @@ export function tableStateKeys(state: TableStateRecord): string[] {
   return keys
 }
 
-function isUnset(parser: AnyParser, value: unknown) {
+const isUnset: {
+  (parser: AnyParser): (value: unknown) => boolean
+  (value: unknown, parser: AnyParser): boolean
+} = dual(2, (value: unknown, parser: AnyParser): boolean => {
   return value === null || value === undefined || ("defaultValue" in parser && parser.eq(value, parser.defaultValue))
-}
+})
 
 /** The state kept here after `update`: `null`, or a parser's default, takes a key out. */
-export function updateTableState<P extends Record<string, AnyParser>>(
-  parsers: P,
-  previous: TableStateRecord,
-  update: ParserUpdate<P>
-): TableStateRecord {
-  const next: Record<string, unknown> = { ...previous }
-  for (const [key, value] of Object.entries(update)) {
-    const parser = parsers[key] as AnyParser | undefined
-    if (parser === undefined) continue
-    if (isUnset(parser, value)) {
-      delete next[key]
-    } else {
-      next[key] = value
+export const updateTableState: {
+  <P extends Record<string, AnyParser>>(
+    parsers: P,
+    update: ParserUpdate<P>
+  ): (previous: TableStateRecord) => TableStateRecord
+  <P extends Record<string, AnyParser>>(
+    previous: TableStateRecord,
+    parsers: P,
+    update: ParserUpdate<P>
+  ): TableStateRecord
+} = dual(
+  3,
+  <P extends Record<string, AnyParser>>(
+    previous: TableStateRecord,
+    parsers: P,
+    update: ParserUpdate<P>
+  ): TableStateRecord => {
+    const next: Record<string, unknown> = { ...previous }
+    for (const [key, value] of Object.entries(update)) {
+      const parser = parsers[key] as AnyParser | undefined
+      if (parser === undefined) continue
+      if (isUnset(value, parser)) {
+        delete next[key]
+      } else {
+        next[key] = value
+      }
     }
+    return next
   }
-  return next
-}
+)
 
 /**
  * Writes `update` into the address under the names `urlKeys` gives, replacing the address in place so a change of
  * page or sort does not pile up in the back button. It reads the address as it is now, not as it was at the last
  * draw: two updates in one tick (the filters, then the page) both land.
  */
-export function writeTableState<P extends Record<string, AnyParser>>(
-  parsers: P,
-  urlKeys: Partial<Record<string, string>>,
-  update: ParserUpdate<P>
-): void {
-  const next = new URLSearchParams(window.location.search)
-  for (const [key, value] of Object.entries(update)) {
-    const parser = parsers[key] as AnyParser | undefined
-    if (parser === undefined) continue
-    const name = urlKeys[key] ?? key
-    next.delete(name)
-    if (isUnset(parser, value)) continue
-    const text = parser.serialize(value) as string | string[]
-    for (const item of Array.isArray(text) ? text : [text]) next.append(name, item)
+export const writeTableState: {
+  <P extends Record<string, AnyParser>>(
+    parsers: P,
+    urlKeys: Partial<Record<string, string>>
+  ): (update: ParserUpdate<P>) => void
+  <P extends Record<string, AnyParser>>(
+    update: ParserUpdate<P>,
+    parsers: P,
+    urlKeys: Partial<Record<string, string>>
+  ): void
+} = dual(
+  3,
+  <P extends Record<string, AnyParser>>(
+    update: ParserUpdate<P>,
+    parsers: P,
+    urlKeys: Partial<Record<string, string>>
+  ): void => {
+    const next = new URLSearchParams(window.location.search)
+    for (const [key, value] of Object.entries(update)) {
+      const parser = parsers[key] as AnyParser | undefined
+      if (parser === undefined) continue
+      const name = urlKeys[key] ?? key
+      next.delete(name)
+      if (isUnset(value, parser)) continue
+      const text = parser.serialize(value) as string | string[]
+      for (const item of Array.isArray(text) ? text : [text]) next.append(name, item)
+    }
+    const query = next.toString()
+    navigate(`${window.location.pathname}${Str.isEmpty(query) ? "" : `?${query}`}`, { replace: true })
   }
-  const query = next.toString()
-  navigate(`${window.location.pathname}${Str.isEmpty(query) ? "" : `?${query}`}`, { replace: true })
-}
+)
 
 /**
  * The table's state, shaped like nuqs's `useQueryStates`: each key reads its parser's default until set, `null`
@@ -356,21 +418,21 @@ export function useTableStates<P extends Record<string, AnyParser>>(
   const { params } = useAtomValue(location)
 
   const stateOf = (keptNow: TableStateRecord, paramsNow: URLSearchParams) =>
-    urlKeys === undefined ? keptNow : tableStateFromAddress(parsers, urlKeys, paramsNow)
+    urlKeys === undefined ? keptNow : tableStateFromAddress(paramsNow, parsers, urlKeys)
   const state = stateOf(kept, params)
 
   const setValues = (update: ParserUpdate<P>) => {
     if (urlKeys !== undefined) {
-      writeTableState(parsers, urlKeys, update)
+      writeTableState(update, parsers, urlKeys)
       return
     }
-    setKept((previous) => updateTableState(parsers, previous, update))
+    setKept((previous) => updateTableState(previous, parsers, update))
   }
 
   const now = () => {
     const current = stateOf(registry.get(local), registry.get(location).params)
-    return { values: tableStateValues(parsers, current), setKeys: tableStateKeys(current) }
+    return { values: tableStateValues(current, parsers), setKeys: tableStateKeys(current) }
   }
 
-  return [tableStateValues(parsers, state), setValues, tableStateKeys(state), now] as const
+  return [tableStateValues(state, parsers), setValues, tableStateKeys(state), now] as const
 }

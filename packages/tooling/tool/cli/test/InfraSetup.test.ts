@@ -24,6 +24,7 @@ import * as Str from "effect/String"
 
 import { beforeEach, vi } from "vitest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
 import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
@@ -60,6 +61,7 @@ import {
 } from "../src/commands/Infra/InfraSetup.task.ts"
 import type { Answer, WorkstationShape } from "../src/commands/Infra/Workstation.service.ts"
 import { Workstation, workstationAnswer } from "../src/commands/Infra/Workstation.service.ts"
+import type { TreeResult } from "./support/tree.ts"
 import { inTree, json } from "./support/tree.ts"
 
 /** `op.env` as the repository has it before the owner fills anything in. */
@@ -172,8 +174,14 @@ const world = (over: Partial<World> = {}): MutableRef.MutableRef<World> =>
     ...over
   })
 
-const answer = (stdout: string, code = 0): Answer =>
+type AnswerOptions = { readonly code?: number }
+
+const answer: {
+  (options: AnswerOptions): (stdout: string) => Answer
+  (stdout: string, options: AnswerOptions): Answer
+} = dual(2, (stdout: string, { code = 0 }: AnswerOptions): Answer =>
   workstationAnswer({ stdout, stderr: code === 0 ? "" : "refused", code })
+)
 
 /** The stand-in workstation: tools that read and change `w`, and a log of everything in order. */
 const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
@@ -199,10 +207,11 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
         }
         if (Str.includes("/workers/subdomain")(asked)) {
           return O.match(w.current.subdomainError, {
-            onNone: () => answer(json({ success: true, errors: [], result: { subdomain: "previews-owner" } })),
+            onNone: () => answer(json({ success: true, errors: [], result: { subdomain: "previews-owner" } }), {}),
             onSome: (code) =>
               answer(
-                json({ success: false, errors: [{ code, message: `error ${code} from Cloudflare` }], result: null })
+                json({ success: false, errors: [{ code, message: `error ${code} from Cloudflare` }], result: null }),
+                {}
               )
           })
         }
@@ -214,9 +223,10 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
                   tokenValid: true,
                   email: "owner@example.test",
                   accounts: w.current.accounts
-                })
+                }),
+                {}
               )
-            : answer(json({ authenticated: false, accounts: [] }))
+            : answer(json({ authenticated: false, accounts: [] }), {})
         }
         if (asked === "cf zones list --name beep-effect.com --status active") {
           if (O.isSome(w.current.zoneFails)) return { stdout: "", stderr: w.current.zoneFails.value, code: 1 }
@@ -231,19 +241,23 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
                 }
               : { id }
           }))
-          return answer(json(zones))
+          return answer(json(zones), {})
         }
         if (Str.endsWith("cf accounts tokens verify")(asked)) {
           if (O.isSome(w.current.verifyRaw)) return w.current.verifyRaw.value
           return answer(
-            json({ id: "0123456789abcdef0123456789abcdef", status: w.current.token.active ? "active" : "disabled" })
+            json({ id: "0123456789abcdef0123456789abcdef", status: w.current.token.active ? "active" : "disabled" }),
+            {}
           )
         }
         if (Str.includes("cf accounts tokens get 0123456789abcdef0123456789abcdef")(asked)) {
           return O.match(w.current.token.allows, {
-            onNone: () => answer("", 1),
+            onNone: () => answer("", { code: 1 }),
             onSome: (names) =>
-              answer(json({ policies: [{ effect: "allow", permission_groups: A.map(names, (name) => ({ name })) }] }))
+              answer(
+                json({ policies: [{ effect: "allow", permission_groups: A.map(names, (name) => ({ name })) }] }),
+                {}
+              )
           })
         }
         const shown = Str.match(/^bunx alchemy profile show --profile (\S+)$/)(asked)
@@ -251,12 +265,12 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
           const name = `${shown.value[1]}`
           const providers = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
           if (!Str.includes("Cloudflare (")(providers))
-            return answer(`- ${name}`, R.has(w.current.profiles, name) ? 0 : 1)
+            return answer(`- ${name}`, { code: R.has(w.current.profiles, name) ? 0 : 1 })
           const account = Str.includes("Cloudflare (stored)")(providers)
             ? O.some(w.current.tokenAccount)
             : R.get(w.current.connects, name)
           // A profile the tool cannot say an account for: its Cloudflare lines carry none.
-          if (O.isNone(account)) return answer(`- ${name}\n  Cloudflare (oauth) — needs a login again`)
+          if (O.isNone(account)) return answer(`- ${name}\n  Cloudflare (oauth) — needs a login again`, {})
           // As the tool prints it: part of a token among the lines, which must reach nothing.
           return answer(
             A.join(
@@ -267,7 +281,8 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
                 `    accountId: ${account.value}`
               ],
               "\n"
-            )
+            ),
+            {}
           )
         }
         // The comparison 1Password fills: 0 the same, 3 they differ, and whatever `opFails` says when 1Password
@@ -275,13 +290,13 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
         const compared = Str.match(/^op-human run --env-file \S+ -- sh -c .*\|\| exit 3 sh (\S+)$/)(asked)
         if (O.isSome(compared)) {
           return O.match(w.current.opFails, {
-            onSome: (code) => answer("", code),
-            onNone: () => answer("", compared.value[1] === w.current.tokenAccount ? 0 : 3)
+            onSome: (code) => answer("", { code }),
+            onNone: () => answer("", { code: compared.value[1] === w.current.tokenAccount ? 0 : 3 })
           })
         }
         if (asked === "bunx alchemy profile list") {
           w.current = { ...w.current, listFailsAfter: w.current.listFailsAfter - 1 }
-          if (w.current.listFailsAfter < 0) return answer("", 1)
+          if (w.current.listFailsAfter < 0) return answer("", { code: 1 })
           return answer(
             A.join(
               [
@@ -292,7 +307,8 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
                 )
               ],
               "\n"
-            )
+            ),
+            {}
           )
         }
         if (Str.startsWith("bunx alchemy profile create ")(asked)) {
@@ -300,17 +316,20 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
             ...w.current,
             profiles: { ...w.current.profiles, [`${A.last(args).pipe(O.getOrElse(() => ""))}`]: "" }
           }
-          return answer("")
+          return answer("", {})
         }
         if (asked === "op-human vault list --format json") {
           if (O.isSome(w.current.vaultsFail)) return { stdout: "", stderr: w.current.vaultsFail.value, code: 1 }
-          return answer(json(w.current.vaults))
+          return answer(json(w.current.vaults), {})
         }
-        if (Str.startsWith("op-human item list ")(asked)) return answer(json(w.current.items))
+        if (Str.startsWith("op-human item list ")(asked)) return answer(json(w.current.items), {})
         if (asked === "gh api user --jq .login") {
-          return O.match(w.current.github, { onNone: () => answer("", 1), onSome: (login) => answer(`${login}\n`) })
+          return O.match(w.current.github, {
+            onNone: () => answer("", { code: 1 }),
+            onSome: (login) => answer(`${login}\n`, {})
+          })
         }
-        return answer("", 1)
+        return answer("", { code: 1 })
       })
   )
   const quiet: WorkstationShape["quiet"] = dual(
@@ -447,46 +466,64 @@ const own = O.some(
   )
 )
 
+type SetupRun = { readonly stopped: O.Option<string>; readonly env: string }
+type RunOptions = {
+  readonly env?: string
+  readonly mine?: O.Option<string>
+  /** Other files of the repository, such as a root `.env`. */
+  readonly beside?: Readonly<Record<string, string>>
+}
+
 /** One run in a repository holding this `op.env`: why it stopped (if it did), and the file afterwards. */
 // A run that sets up the repository's stack has his own file unless the test says otherwise: the stack needs it. A
 // production run alone has the lists' references, which production's stack asks 1Password for.
-const run = (
-  w: MutableRef.MutableRef<World>,
-  given: SetupOptions,
-  env = untouched,
-  mine: O.Option<string> = A.contains(given.sizes, "staging")
-    ? own
-    : A.contains(given.sizes, "production")
-      ? listsOnly
-      : O.none(),
-  // Other files of the repository, such as a root `.env`.
-  beside: Record<string, string> = {}
-) =>
-  inTree(
+const run: {
+  (
+    given: SetupOptions,
+    options: RunOptions
+  ): (w: MutableRef.MutableRef<World>) => TreeResult<SetupRun, RepoError, Workstation | Repo | WorkstationWorld>
+  (
+    w: MutableRef.MutableRef<World>,
+    given: SetupOptions,
+    options: RunOptions
+  ): TreeResult<SetupRun, RepoError, Workstation | Repo | WorkstationWorld>
+} = dual(
+  3,
+  (
+    w: MutableRef.MutableRef<World>,
+    given: SetupOptions,
     {
-      [opEnvFile]: env,
-      ...O.match(mine, { onNone: () => ({}), onSome: (text) => ({ [localEnvFile]: text }) }),
-      ...beside
-    },
-    Effect.gen(function* () {
-      const repo = yield* Repo
-      const { current } = yield* WorkstationWorld
-      const stopped = yield* Effect.acquireUseRelease(
-        Effect.sync(() => {
-          current.current = w.current
-        }),
-        () =>
-          setup(given).pipe(
-            Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
-          ),
-        () =>
+      env = untouched,
+      mine = A.contains(given.sizes, "staging") ? own : A.contains(given.sizes, "production") ? listsOnly : O.none(),
+      beside = {}
+    }: RunOptions
+  ): TreeResult<SetupRun, RepoError, Workstation | Repo | WorkstationWorld> =>
+    inTree(
+      {
+        [opEnvFile]: env,
+        ...O.match(mine, { onNone: () => ({}), onSome: (text) => ({ [localEnvFile]: text }) }),
+        ...beside
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const { current } = yield* WorkstationWorld
+        const stopped = yield* Effect.acquireUseRelease(
           Effect.sync(() => {
-            w.current = current.current
-          })
-      )
-      return { stopped, env: yield* repo.text(repo.join(repo.root, opEnvFile)) }
-    })
-  )
+            current.current = w.current
+          }),
+          () =>
+            setup(given).pipe(
+              Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
+            ),
+          () =>
+            Effect.sync(() => {
+              w.current = current.current
+            })
+        )
+        return { stopped, env: yield* repo.text(repo.join(repo.root, opEnvFile)) }
+      })
+    )
+)
 
 /** A look that changes nothing and is the same in every run: which account a profile deploys into, GitHub's list. */
 const isCheck = (entry: string) =>
@@ -496,8 +533,12 @@ const isCheck = (entry: string) =>
 const started = (w: MutableRef.MutableRef<World>) =>
   A.filter(w.current.log, (entry) => /^(ask|quiet|hand): /.test(entry) && !isCheck(entry))
 const checks = (w: MutableRef.MutableRef<World>) => A.filter(w.current.log, isCheck)
-const at = (w: MutableRef.MutableRef<World>, part: string) =>
+const at: {
+  (part: string): (w: MutableRef.MutableRef<World>) => number
+  (w: MutableRef.MutableRef<World>, part: string): number
+} = dual(2, (w: MutableRef.MutableRef<World>, part: string): number =>
   A.findFirstIndex(w.current.log, Str.includes(part)).pipe(O.getOrElse(() => -1))
+)
 
 const twoAccounts = [
   { id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1", name: "Previews" },
@@ -554,7 +595,7 @@ workstationTests("infra setup: the steps", (it) => {
   it.effect("a dry run says every command and starts no tool, with no terminal either", () =>
     Effect.gen(function* () {
       const w = world({ terminal: false })
-      const result = yield* run(w, options({ sizes: ["test-stage", "staging", "production"], dryRun: true }))
+      const result = yield* run(w, options({ sizes: ["test-stage", "staging", "production"], dryRun: true }), {})
       expect(result.stopped).toEqual(O.none())
       expect(started(w)).toEqual([])
       expect(result.env).toBe(untouched)
@@ -572,7 +613,7 @@ workstationTests("infra setup: the steps", (it) => {
   it.effect("with no terminal, or under CI, a real run stops before its first tool", () =>
     Effect.gen(function* () {
       const w = world({ terminal: false })
-      const result = yield* run(w, options())
+      const result = yield* run(w, options(), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain("run by the repository's owner at a terminal")
       expect(started(w)).toEqual([])
     })
@@ -581,9 +622,9 @@ workstationTests("infra setup: the steps", (it) => {
   it.effect("no size, or a user that is no stage name, stops before anything", () =>
     Effect.gen(function* () {
       const none = world()
-      expect(O.isSome((yield* run(none, options({ sizes: [] }))).stopped)).toBe(true)
+      expect(O.isSome((yield* run(none, options({ sizes: [] }), {})).stopped)).toBe(true)
       const named = world()
-      const result = yield* run(named, options({ user: "Ben Smith" }))
+      const result = yield* run(named, options({ user: "Ben Smith" }), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain("--user")
       expect([...started(none), ...started(named)]).toEqual([])
     })
@@ -594,7 +635,7 @@ workstationTests("infra setup: a test stage", (it) => {
   it.effect("first run: profile made and connected, store asked about, plan shown, then asked, then deployed", () =>
     Effect.gen(function* () {
       const w = world()
-      const result = yield* run(w, options())
+      const result = yield* run(w, options(), {})
       expect(result.stopped).toEqual(O.none())
       expect(started(w)).toEqual([
         "ask: cf auth whoami",
@@ -624,7 +665,7 @@ workstationTests("infra setup: a test stage", (it) => {
   it.effect("run again: a profile that is there and connected is left alone", () =>
     Effect.gen(function* () {
       const w = world({ profiles: { "inventory-preview": "Cloudflare (oauth)" } })
-      yield* run(w, options())
+      yield* run(w, options(), {})
       expect(A.some(started(w), Str.includes("profile create"))).toBe(false)
       expect(A.some(started(w), Str.includes("profile edit"))).toBe(false)
     })
@@ -633,7 +674,7 @@ workstationTests("infra setup: a test stage", (it) => {
   it.effect("a no to the plan deploys nothing", () =>
     Effect.gen(function* () {
       const w = world({ yes: (question) => !Str.startsWith("Deploy ")(question) })
-      const result = yield* run(w, options())
+      const result = yield* run(w, options(), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain("was not deployed")
       expect(A.some(started(w), Str.includes("alchemy plan"))).toBe(true)
       expect(A.some(started(w), Str.includes("alchemy deploy"))).toBe(false)
@@ -643,7 +684,7 @@ workstationTests("infra setup: a test stage", (it) => {
   it.effect("a plan that fails is never asked about and never deployed", () =>
     Effect.gen(function* () {
       const w = world({ exits: (handed) => (Str.includes("alchemy plan")(handed) ? 1 : 0) })
-      const result = yield* run(w, options())
+      const result = yield* run(w, options(), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain("Nothing was deployed")
       expect(A.some(w.current.log, Str.startsWith("confirm: Deploy "))).toBe(false)
       expect(A.some(started(w), Str.includes("alchemy deploy"))).toBe(false)
@@ -653,13 +694,13 @@ workstationTests("infra setup: a test stage", (it) => {
   it.effect("a no to the account, or to the state store, starts nothing in the cloud", () =>
     Effect.gen(function* () {
       const account = world({ yes: (question) => !Str.startsWith("Use the Cloudflare account")(question) })
-      yield* run(account, options())
+      yield* run(account, options(), {})
       expect(started(account)).toEqual([
         "ask: cf auth whoami",
         "ask: cf zones list --name beep-effect.com --status active"
       ])
       const store = world({ yes: (question) => !Str.startsWith("Make sure Alchemy's record")(question) })
-      yield* run(store, options())
+      yield* run(store, options(), {})
       expect(A.some(started(store), Str.includes("state bootstrap"))).toBe(false)
       expect(A.some(started(store), Str.includes("alchemy plan"))).toBe(false)
     })
@@ -668,11 +709,11 @@ workstationTests("infra setup: a test stage", (it) => {
   it.effect("cf not logged in: the login is started, then the accounts are read again", () =>
     Effect.gen(function* () {
       const w = world({ cloudflare: false })
-      const result = yield* run(w, options())
+      const result = yield* run(w, options(), {})
       expect(result.stopped).toEqual(O.none())
       expect(A.take(started(w), 3)).toEqual(["ask: cf auth whoami", "hand: cf auth login", "ask: cf auth whoami"])
       const failed = world({ cloudflare: false, exits: (handed) => (handed === "cf auth login" ? 1 : 0) })
-      yield* run(failed, options())
+      yield* run(failed, options(), {})
       expect(started(failed)).toEqual(["ask: cf auth whoami", "hand: cf auth login"])
     })
   )
@@ -682,7 +723,7 @@ workstationTests("infra setup: the previews' password", (it) => {
   it.effect("no item: 1Password makes one unseen, and only its reference is written", () =>
     Effect.gen(function* () {
       const w = world({ accounts: twoAccounts, profiles: connected })
-      const result = yield* run(w, options({ sizes: ["staging"] }))
+      const result = yield* run(w, options({ sizes: ["staging"] }), {})
       expect(result.stopped).toEqual(O.none())
       expect(A.filter(w.current.log, Str.startsWith("quiet: "))).toEqual([
         `quiet: op-human item create --category password --title ${previewPasswordItem} --vault vaultaaaaaaaaaaaaaaaaaaaa1 --generate-password`
@@ -706,13 +747,13 @@ workstationTests("infra setup: the previews' password", (it) => {
         profiles: connected,
         items: [{ id: "itemaaaaaaaaaaaaaaaaaaaaa7", title: previewPasswordItem, additional_information: secret }]
       })
-      const first = yield* run(there, options({ sizes: ["staging"] }))
+      const first = yield* run(there, options({ sizes: ["staging"] }), {})
       expect(A.some(there.current.log, Str.startsWith("quiet: "))).toBe(false)
       expect(first.env).toContain(
         "PREVIEW_TEST_ACCOUNT_PASSWORD=op://vaultaaaaaaaaaaaaaaaaaaaa1/itemaaaaaaaaaaaaaaaaaaaaa7/password"
       )
       const again = world({ accounts: twoAccounts, profiles: connected })
-      const second = yield* run(again, options({ sizes: ["staging"] }), first.env)
+      const second = yield* run(again, options({ sizes: ["staging"] }), { env: first.env })
       expect(A.some(started(again), (entry) => /op-human (vault|item)/.test(entry))).toBe(false)
       expect(second.env).toBe(first.env)
     })
@@ -726,7 +767,7 @@ workstationTests("infra setup: the previews' password", (it) => {
           { id: "itemaaaaaaaaaaaaaaaaaaaaa2", title: previewPasswordItem, additional_information: "" }
         ]
       })
-      const result = yield* run(w, options({ sizes: ["staging"] }))
+      const result = yield* run(w, options({ sizes: ["staging"] }), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain("2 items titled")
       expect(result.env).toBe(untouched)
       expect(A.some(w.current.log, Str.startsWith("quiet: "))).toBe(false)
@@ -747,7 +788,7 @@ workstationTests("infra setup: the previews' password", (it) => {
         forms,
         (line) => {
           const w = world({ accounts: productionOnly, profiles: connected })
-          return Effect.map(run(w, options({ sizes: ["staging"] }), `# a comment\n\n${line}\n`), (result) => ({
+          return Effect.map(run(w, options({ sizes: ["staging"] }), { env: `# a comment\n\n${line}\n` }), (result) => ({
             w,
             result
           }))
@@ -763,7 +804,7 @@ workstationTests("infra setup: the previews' password", (it) => {
       })
       // A test stage reads nothing from that file, and is still stopped: the file is the same tracked file.
       const test = world()
-      const stopped = yield* run(test, options(), `export A=${secret}\n`)
+      const stopped = yield* run(test, options(), { env: `export A=${secret}\n` })
       expect(O.getOrElse(stopped.stopped, () => "")).toContain("Line 1 is neither")
       expect(test.current.log).toEqual([])
     })
@@ -775,7 +816,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
     Effect.gen(function* () {
       // A test stage and production in one run, with no token of his own for a second account: both roles are cf's.
       const one = world({ profiles: connected })
-      const result = yield* run(one, options({ sizes: ["test-stage", "production"] }))
+      const result = yield* run(one, options({ sizes: ["test-stage", "production"] }), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain("cf sees one account. Production and the previews")
       expect(O.getOrElse(result.stopped, () => "")).toContain("Name the second account's token and id in")
       expect(A.some(started(one), Str.includes("alchemy"))).toBe(false)
@@ -788,7 +829,8 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
           sizes: ["test-stage", "production"],
           previewAccount: O.some("Previews"),
           productionAccount: O.some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1")
-        })
+        }),
+        {}
       )
       expect(O.getOrElse(named.stopped, () => "")).toContain("Both roles were given")
       expect(A.some(started(same), Str.includes("alchemy"))).toBe(false)
@@ -803,7 +845,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         { id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1", name: "Previews" }
       ]
       const w = world({ accounts, profiles: connected, zone: O.some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2") })
-      const result = yield* run(w, options({ sizes: ["test-stage", "production"] }))
+      const result = yield* run(w, options({ sizes: ["test-stage", "production"] }), {})
       expect(result.stopped).toEqual(O.none())
       const asked =
         'confirm: Use "Production" for production and "Previews" for previews, test stages and staging? -> yes'
@@ -819,7 +861,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         zone: O.some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"),
         yes: (question) => !Str.startsWith('Use "Production" for production')(question)
       })
-      const stopped = yield* run(refused, options({ sizes: ["test-stage", "production"] }))
+      const stopped = yield* run(refused, options({ sizes: ["test-stage", "production"] }), {})
       expect(O.getOrElse(stopped.stopped, () => "")).toContain("were not confirmed")
       expect(A.some(started(refused), Str.includes("alchemy"))).toBe(false)
     })
@@ -829,7 +871,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
     Effect.gen(function* () {
       const said = "cf cannot name the account that holds the zone beep-effect.com"
       const w = world({ accounts: twoAccounts, profiles: connected, zone: O.none() })
-      const result = yield* run(w, options({ sizes: ["test-stage", "production"] }))
+      const result = yield* run(w, options({ sizes: ["test-stage", "production"] }), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain(said)
       expect(A.some(w.current.log, Str.startsWith("choose: "))).toBe(false)
       expect(A.some(started(w), Str.includes("alchemy"))).toBe(false)
@@ -840,13 +882,13 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         zone: O.none(),
         tokenAccount: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"
       })
-      const stack = yield* run(wrong, options({ sizes: ["staging"] }))
+      const stack = yield* run(wrong, options({ sizes: ["staging"] }), {})
       expect(O.getOrElse(stack.stopped, () => "")).toContain(said)
       expect(A.some(wrong.current.log, Str.startsWith("confirm: Use the Cloudflare account"))).toBe(false)
       expect(A.some(started(wrong), Str.includes("alchemy"))).toBe(false)
       // A test stage alone needs no production account: with nothing to tell them apart, he is asked.
       const stage = world({ accounts: twoAccounts, zone: O.none() })
-      const went = yield* run(stage, options())
+      const went = yield* run(stage, options(), {})
       expect(went.stopped).toEqual(O.none())
       expect(A.filter(stage.current.log, Str.startsWith("choose: Which Cloudflare account"))).toEqual([
         "choose: Which Cloudflare account is for preview?"
@@ -857,7 +899,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
   it.effect("a zone whose account cf gives no name is still production's, called by its id", () =>
     Effect.gen(function* () {
       const w = world({ accounts: productionOnly, profiles: connected, zoneNamed: false })
-      const result = yield* run(w, options({ sizes: ["production"] }))
+      const result = yield* run(w, options({ sizes: ["production"] }), {})
       expect(result.stopped).toEqual(O.none())
       expect(
         at(w, 'say: Cloudflare: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2" holds the zone beep-effect.com')
@@ -868,7 +910,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
   it.effect("a test stage in the account that holds the zone says it is production's before he says yes", () =>
     Effect.gen(function* () {
       const w = world({ zone: O.some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1") })
-      yield* run(w, options())
+      yield* run(w, options(), {})
       expect(
         at(
           w,
@@ -883,7 +925,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
     () =>
       Effect.gen(function* () {
         const w = world({ accounts: productionOnly, profiles: connected })
-        const result = yield* run(w, options({ sizes: ["staging"] }))
+        const result = yield* run(w, options({ sizes: ["staging"] }), {})
         expect(result.stopped).toEqual(O.none())
         const under = "bunx alchemy"
         // The previews' account id and token are not among what the command gives: the stack asks 1Password.
@@ -924,7 +966,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
           sizes: ["staging"],
           approver: O.some("someone-else")
         }),
-        env
+        { env }
       )
       expect(result.stopped).toEqual(O.none())
       const deploy = w.pipe(
@@ -950,7 +992,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
           `${text}OPENROUTER_API_KEY="op://Vault/Model Key/credential"\nPREVIEW_TEST_ACCOUNT_PASSWORD="op://Vault/Previews/password"\n`
       )
       const w = world({ accounts: productionOnly, profiles: connected })
-      const result = yield* run(w, options({ sizes: ["staging", "production"] }), untouched, mine)
+      const result = yield* run(w, options({ sizes: ["staging", "production"] }), { env: untouched, mine })
       expect(result.stopped).toEqual(O.none())
       // No item is looked for or made, and op.env gets no second reference beside his.
       expect(A.some(started(w), (entry) => /op-human (vault|item)/.test(entry))).toBe(false)
@@ -969,27 +1011,23 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       const shadowed = world({ accounts: productionOnly, profiles: connected })
       const env =
         "OPENROUTER_API_KEY=op://vaultaaaaaaaaaaaaaaaaaaaa1/model/credential\nPREVIEW_TEST_ACCOUNT_PASSWORD=op://vaultaaaaaaaaaaaaaaaaaaaa1/itemaaaaaaaaaaaaaaaaaaaaa1/password\n"
-      yield* run(
-        shadowed,
-        options({ sizes: ["production"] }),
+      yield* run(shadowed, options({ sizes: ["production"] }), {
         env,
-        O.map(listsOnly, (lists) => `${lists}OPENROUTER_API_KEY=\n`)
-      )
+        mine: O.map(listsOnly, (lists) => `${lists}OPENROUTER_API_KEY=\n`)
+      })
       expect(at(shadowed, "say: Model key: packages/infra/env/op.env.local names none")).toBeGreaterThan(-1)
       expect(A.last(started(shadowed)).pipe(O.getOrElse(() => ""))).toContain("DEPLOY_WITHOUT_MODEL_KEY=true")
       // The review's case: the template left uncommented above his real line. The stack takes his line, and so does
       // the command: production is deployed with its key, not told it has none.
       const below = world({ accounts: productionOnly, profiles: connected })
-      yield* run(
-        below,
-        options({ sizes: ["production"] }),
-        untouched,
-        O.map(
+      yield* run(below, options({ sizes: ["production"] }), {
+        env: untouched,
+        mine: O.map(
           listsOnly,
           (lists) =>
             `${lists}OPENROUTER_API_KEY=op://<vault>/<item>/<field>\nOPENROUTER_API_KEY="op://Vault/Model Key/credential"\n`
         )
-      )
+      })
       expect(at(below, "say: Model key: packages/infra/env/op.env.local names a reference")).toBeGreaterThan(-1)
       expect(A.some(below.current.log, Str.includes("DEPLOY_WITHOUT_MODEL_KEY"))).toBe(false)
     })
@@ -1004,21 +1042,21 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
           'PREVIEW_CLOUDFLARE_API_TOKEN="op://Vault/Second Account/ACCOUNT_API_TOKEN"\nPREVIEW_CLOUDFLARE_ACCOUNT_ID="op://Vault/Second Account/ACCOUNT_ID"\n'
         )
         const without = world({ accounts: productionOnly, profiles: connected })
-        const stopped = yield* run(without, options({ sizes: ["staging"] }), untouched, tokenOnly)
+        const stopped = yield* run(without, options({ sizes: ["staging"] }), { env: untouched, mine: tokenOnly })
         const said = O.getOrElse(stopped.stopped, () => "")
         expect(said).toContain('PREVIEW_ACCESS="op://<vault>/<item>/<field>" and SIGN_UP="op://<vault>/<item>/<field>"')
         expect(said).toContain("packages/infra/env/op.env.local")
         expect(started(without)).toEqual([])
         // Production alone needs only its sign-up list.
         const production = world({ accounts: productionOnly, profiles: connected })
-        const alone = yield* run(production, options({ sizes: ["production"] }), untouched, O.none())
+        const alone = yield* run(production, options({ sizes: ["production"] }), { env: untouched, mine: O.none() })
         const words = O.getOrElse(alone.stopped, () => "")
         expect(words).toContain('write SIGN_UP="op://<vault>/<item>/<field>"')
         expect(words).not.toContain("PREVIEW_ACCESS")
         expect(started(production)).toEqual([])
         // With them, the deploy is given no list: production's stack asks 1Password for its own, and the run says so.
         const w = world({ accounts: productionOnly, profiles: connected })
-        const result = yield* run(w, options({ sizes: ["production"] }))
+        const result = yield* run(w, options({ sizes: ["production"] }), {})
         expect(result.stopped).toEqual(O.none())
         const under = "bunx alchemy"
         const given = "given DEPLOY_WITHOUT_MODEL_KEY=true"
@@ -1044,7 +1082,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
           profiles: { "inventory-preview": "Cloudflare (oauth)" },
           connects: { "inventory-preview": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2" }
         })
-        const first = yield* run(earlier, options({ previewAccount: O.some("Previews") }))
+        const first = yield* run(earlier, options({ previewAccount: O.some("Previews") }), {})
         expect(O.getOrElse(first.stopped, () => "")).toContain(
           'Profile "inventory-preview" deploys into the account bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2, not "Previews" (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1), the one named for preview'
         )
@@ -1053,7 +1091,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
           accounts: twoAccounts,
           connects: { "inventory-preview": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2" }
         })
-        const second = yield* run(picked, options({ previewAccount: O.some("Previews") }))
+        const second = yield* run(picked, options({ previewAccount: O.some("Previews") }), {})
         expect(O.getOrElse(second.stopped, () => "")).toContain(
           "deploys into the account bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2, not"
         )
@@ -1062,13 +1100,13 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
           profiles: { "inventory-preview": "Cloudflare (oauth)" },
           connects: { "inventory-preview": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2" }
         })
-        const third = yield* run(byToken, options(), untouched, own)
+        const third = yield* run(byToken, options(), { env: untouched, mine: own })
         expect(O.getOrElse(third.stopped, () => "")).toContain(
           "deploys into the account bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2, which is not the one packages/infra/env/op.env.local names"
         )
         // A profile whose account cannot be read is not used either.
         const unread = world({ profiles: { "inventory-preview": "Cloudflare (oauth)" }, connects: {} })
-        const fourth = yield* run(unread, options())
+        const fourth = yield* run(unread, options(), {})
         expect(O.getOrElse(fourth.stopped, () => "")).toContain(
           'Could not read which Cloudflare account profile "inventory-preview" deploys into'
         )
@@ -1092,7 +1130,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
           "inventory-production": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"
         }
       })
-      const result = yield* run(w, options({ sizes: ["production"] }))
+      const result = yield* run(w, options({ sizes: ["production"] }), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain(
         'Profiles "inventory-preview" and "inventory-production" both deploy into the account bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2'
       )
@@ -1115,7 +1153,8 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
             sizes: ["test-stage", "production"],
             productionAccount: O.some("Previews"),
             previewAccount: O.some("Production")
-          })
+          }),
+          {}
         )
         // The previews' account named is the zone's: he is asked first, and after his yes the swap still stops.
         expect(O.getOrElse(stopped.stopped, () => "")).toContain(
@@ -1129,7 +1168,8 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
             sizes: ["test-stage", "production"],
             productionAccount: O.some("Production"),
             previewAccount: O.some("Previews")
-          })
+          }),
+          {}
         )
         expect(result.stopped).toEqual(O.none())
         expect(
@@ -1154,7 +1194,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         zone: O.some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"),
         yes: (asked) => !Str.includes("so it is production's account")(asked)
       })
-      const stopped = yield* run(named, options({ previewAccount: O.some("Production") }))
+      const stopped = yield* run(named, options({ previewAccount: O.some("Production") }), {})
       expect(at(named, `${question} -> no`)).toBeGreaterThan(-1)
       expect(O.isSome(stopped.stopped)).toBe(true)
       expect(A.some(started(named), Str.includes("alchemy"))).toBe(false)
@@ -1164,7 +1204,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         zone: O.some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"),
         connects: { "inventory-preview": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2" }
       })
-      yield* run(picked, options())
+      yield* run(picked, options(), {})
       expect(at(picked, "choose: Which Cloudflare account is for preview?")).toBeLessThan(
         at(picked, `${question} -> yes`)
       )
@@ -1176,12 +1216,12 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
     () =>
       Effect.gen(function* () {
         const w = world({ yes: (question) => !Str.startsWith("Make sure Alchemy's record")(question) })
-        const result = yield* run(w, options())
+        const result = yield* run(w, options(), {})
         expect(O.getOrElse(result.stopped, () => "")).toContain(
           "Steps 1 to 2 of this run are done and stay as they are; a run again goes on from them."
         )
         const named = world({ accounts: productionOnly, profiles: connected })
-        const production = yield* run(named, options({ sizes: ["production"], user: "Ben Smith" }))
+        const production = yield* run(named, options({ sizes: ["production"], user: "Ben Smith" }), {})
         expect(production.stopped).toEqual(O.none())
       })
   )
@@ -1189,7 +1229,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
   it.effect("a test stage's password is left out of the command's deploy, and he is told how to read it", () =>
     Effect.gen(function* () {
       const w = world()
-      yield* run(w, options())
+      yield* run(w, options(), {})
       expect(
         A.every(
           A.filter(started(w), (entry) => /alchemy (plan|deploy)/.test(entry)),
@@ -1210,7 +1250,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
     () =>
       Effect.gen(function* () {
         const w = world({ accounts: productionOnly, profiles: {} })
-        yield* run(w, options({ sizes: ["staging"] }))
+        yield* run(w, options({ sizes: ["staging"] }), {})
         expect(started(w)).toContain("hand: bunx alchemy profile edit --profile inventory-preview --add 1Password")
       })
   )
@@ -1218,7 +1258,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
   it.effect("no run ever starts a destroy, and `--yes` goes only on a deploy that followed a yes", () =>
     Effect.gen(function* () {
       const w = world({ accounts: productionOnly, profiles: {} })
-      yield* run(w, options({ sizes: ["test-stage", "staging", "production"] }))
+      yield* run(w, options({ sizes: ["test-stage", "staging", "production"] }), {})
       const calls = started(w)
       expect(A.filter(calls, Str.includes("alchemy deploy")).length).toBe(3)
       expect(A.some(calls, (entry) => /destroy|nuke|teardown|state delete/.test(entry))).toBe(false)
@@ -1243,7 +1283,7 @@ workstationTests("infra setup: what is set outside it", (it) => {
       vi.stubEnv("CLOUDFLARE_API_TOKEN", secret)
       vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "")
       const w = world()
-      const result = yield* run(w, options())
+      const result = yield* run(w, options(), {})
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain(
         "Set outside this command: CLOUDFLARE_ACCOUNT_ID (your shell), CLOUDFLARE_API_TOKEN (your shell)."
@@ -1257,8 +1297,12 @@ workstationTests("infra setup: what is set outside it", (it) => {
   it.effect("the same variable in the root .env stops it too, and says that is where it is", () =>
     Effect.gen(function* () {
       const w = world()
-      const result = yield* run(w, options(), untouched, O.none(), {
-        ".env": `# mine\nexport CLOUDFLARE_API_KEY = ${secret}\nOTHER=1\nCLOUDFLARE_EMAIL=\n`
+      const result = yield* run(w, options(), {
+        env: untouched,
+        mine: O.none(),
+        beside: {
+          ".env": `# mine\nexport CLOUDFLARE_API_KEY = ${secret}\nOTHER=1\nCLOUDFLARE_EMAIL=\n`
+        }
       })
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain(
@@ -1275,12 +1319,12 @@ workstationTests("infra setup: what is set outside it", (it) => {
       // The usual name of a personal key, exported for other tools.
       vi.stubEnv("OPENROUTER_API_KEY", secret)
       const stack = world({ accounts: productionOnly, profiles: connected })
-      const first = yield* run(stack, options({ sizes: ["staging", "production"] }))
+      const first = yield* run(stack, options({ sizes: ["staging", "production"] }), {})
       expect(O.getOrElse(first.stopped, () => "")).toContain("OPENROUTER_API_KEY (your shell)")
       expect(tools(stack)).toEqual([])
       // A test stage reads no model key, so nothing it is told differs from what it deploys.
       const stage = world()
-      const second = yield* run(stage, options())
+      const second = yield* run(stage, options(), {})
       expect(second.stopped).toEqual(O.none())
       expect(A.some(stage.current.log, Str.includes(secret))).toBe(false)
       vi.stubEnv("OPENROUTER_API_KEY", undefined)
@@ -1297,7 +1341,7 @@ workstationTests("infra setup: what is set outside it", (it) => {
       Effect.gen(function* () {
         vi.stubEnv("GH_HOST", "github.example.test")
         const stack = world({ accounts: productionOnly, profiles: connected })
-        const first = yield* run(stack, options({ sizes: ["staging"] }))
+        const first = yield* run(stack, options({ sizes: ["staging"] }), {})
         expect(O.getOrElse(first.stopped, () => "")).toContain("GH_HOST (your shell)")
         expect(tools(stack)).toEqual([])
         A.forEach(["GITHUB_BASE_URL", "GITHUB_API_URL", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"], (name) =>
@@ -1313,8 +1357,12 @@ workstationTests("infra setup: what is set outside it", (it) => {
       vi.stubEnv("NODE_ENV", "")
       vi.stubEnv("CLOUDFLARE_API_TOKEN", secret)
       const w = world()
-      const result = yield* run(w, options(), untouched, O.none(), {
-        ".env.local": `CLOUDFLARE_API_TOKEN=${secret}\n`
+      const result = yield* run(w, options(), {
+        env: untouched,
+        mine: O.none(),
+        beside: {
+          ".env.local": `CLOUDFLARE_API_TOKEN=${secret}\n`
+        }
       })
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain("Set outside this command: CLOUDFLARE_API_TOKEN (the root .env.local).")
@@ -1334,7 +1382,7 @@ workstationTests("infra setup: what is set outside it", (it) => {
   it.effect("with none of them set, a run goes on, and the dry run says which names stop one", () =>
     Effect.gen(function* () {
       const w = world({ terminal: false })
-      yield* run(w, options({ sizes: ["production"], dryRun: true }))
+      yield* run(w, options({ sizes: ["production"], dryRun: true }), {})
       expect(A.join(w.current.log, "\n")).toContain(
         "A run stops before its first tool when one of these is set in your shell or named in the root .env"
       )
@@ -1352,7 +1400,7 @@ workstationTests("infra setup: the two accounts told apart", (it) => {
         profiles: connected,
         connects: { "inventory-production": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2" }
       })
-      const result = yield* run(w, options({ sizes: ["production"] }))
+      const result = yield* run(w, options({ sizes: ["production"] }), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain(
         'Could not read which Cloudflare account profile "inventory-preview" deploys into'
       )
@@ -1362,7 +1410,7 @@ workstationTests("infra setup: the two accounts told apart", (it) => {
         accounts: productionOnly,
         profiles: { "inventory-production": "Cloudflare (oauth), GitHub (gh-cli), 1Password (desktop)" }
       })
-      const went = yield* run(alone, options({ sizes: ["production"] }))
+      const went = yield* run(alone, options({ sizes: ["production"] }), {})
       expect(went.stopped).toEqual(O.none())
     })
   )
@@ -1370,11 +1418,11 @@ workstationTests("infra setup: the two accounts told apart", (it) => {
   it.effect("a listing of the profiles that fails stops it: it does not pass as no previews' profile", () =>
     Effect.gen(function* () {
       const healthy = world({ accounts: productionOnly, profiles: connected })
-      yield* run(healthy, options({ sizes: ["production"] }))
+      yield* run(healthy, options({ sizes: ["production"] }), {})
       const listings = A.filter(healthy.current.log, (entry) => entry === "ask: bunx alchemy profile list").length
       // The last listing is the one that tells the two profiles apart.
       const w = world({ accounts: productionOnly, profiles: connected, listFailsAfter: listings - 1 })
-      const result = yield* run(w, options({ sizes: ["production"] }))
+      const result = yield* run(w, options({ sizes: ["production"] }), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain("Could not list the Alchemy profiles")
       expect(A.some(started(w), (entry) => /state bootstrap|alchemy plan|alchemy deploy/.test(entry))).toBe(false)
     })
@@ -1389,18 +1437,18 @@ workstationTests("infra setup: the two accounts told apart", (it) => {
         profiles: productionAlone,
         tokenAccount: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"
       })
-      const stopped = yield* run(same, options({ sizes: ["production"] }), untouched, own)
+      const stopped = yield* run(same, options({ sizes: ["production"] }), { env: untouched, mine: own })
       expect(O.getOrElse(stopped.stopped, () => "")).toContain(
         'Profile "inventory-production" deploys into the account bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2, the one packages/infra/env/op.env.local names for the previews.'
       )
       expect(A.some(started(same), (entry) => /state bootstrap|alchemy plan|alchemy deploy/.test(entry))).toBe(false)
       // His file names another account: production goes on.
       const apart = world({ accounts: productionOnly, profiles: productionAlone })
-      const went = yield* run(apart, options({ sizes: ["production"] }), untouched, own)
+      const went = yield* run(apart, options({ sizes: ["production"] }), { env: untouched, mine: own })
       expect(went.stopped).toEqual(O.none())
       // No file and no previews' profile: nothing to hold it against, and he is told so.
       const none = world({ accounts: productionOnly, profiles: productionAlone })
-      yield* run(none, options({ sizes: ["production"] }))
+      yield* run(none, options({ sizes: ["production"] }), {})
       expect(at(none, "production's account is held against no previews' account here")).toBeGreaterThan(-1)
     })
   )
@@ -1416,7 +1464,7 @@ workstationTests("infra setup: the second account by its token", (it) => {
     () =>
       Effect.gen(function* () {
         const w = world()
-        const result = yield* run(w, options(), untouched, own)
+        const result = yield* run(w, options(), { env: untouched, mine: own })
         expect(result.stopped).toEqual(O.none())
         expect(started(w)).toEqual([
           `ask: ${underOwn} ${asCf} verify`,
@@ -1443,9 +1491,9 @@ workstationTests("infra setup: the second account by its token", (it) => {
   it.effect("every question that makes something names the account it is about, by id, with a login or a token", () =>
     Effect.gen(function* () {
       const byToken = world()
-      yield* run(byToken, options(), untouched, own)
+      yield* run(byToken, options(), { env: untouched, mine: own })
       const byLogin = world()
-      yield* run(byLogin, options())
+      yield* run(byLogin, options(), {})
       A.forEach([byToken, byLogin], (w) => {
         const making = A.filter(w.current.log, (entry) => /^confirm: (Make sure Alchemy's record|Deploy )/.test(entry))
         expect(making.length).toBe(2)
@@ -1457,7 +1505,7 @@ workstationTests("infra setup: the second account by its token", (it) => {
       })
       // All three sizes: production's questions name production's account, the previews' theirs.
       const all = world({ accounts: productionOnly })
-      yield* run(all, options({ sizes: ["test-stage", "staging", "production"] }))
+      yield* run(all, options({ sizes: ["test-stage", "staging", "production"] }), {})
       const asked = A.filter(all.current.log, (entry) => /^confirm: (Make sure Alchemy's record|Deploy )/.test(entry))
       expect(asked.length).toBe(5)
       // The repository's question names both: it makes a token in production's account, and gives previews and
@@ -1484,26 +1532,26 @@ workstationTests("infra setup: the second account by its token", (it) => {
       const question =
         "confirm: The previews' account by your token is bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2. It holds the zone beep-effect.com, so it is production's account: a test stage here shares it. Use it?"
       const no = world({ ...shared, yes: (asked) => !Str.includes("by your token")(asked) })
-      const stopped = yield* run(no, options(), untouched, own)
+      const stopped = yield* run(no, options(), { env: untouched, mine: own })
       expect(at(no, `${question} -> no`)).toBeGreaterThan(-1)
       expect(O.isSome(stopped.stopped)).toBe(true)
       expect(A.some(started(no), (entry) => /state bootstrap|alchemy plan|alchemy deploy/.test(entry))).toBe(false)
       const yes = world(shared)
-      yield* run(yes, options(), untouched, own)
+      yield* run(yes, options(), { env: untouched, mine: own })
       expect(at(yes, `${question} -> yes`)).toBeLessThan(at(yes, "hand: bunx alchemy state bootstrap"))
       // The repository's stack never shares it: it stops, whatever he would answer.
       const strict = world({
         ...shared,
         profiles: { "inventory-production": "Cloudflare (oauth), GitHub (gh-cli), 1Password (desktop)" }
       })
-      const stack = yield* run(strict, options({ sizes: ["staging"] }))
+      const stack = yield* run(strict, options({ sizes: ["staging"] }), {})
       expect(O.getOrElse(stack.stopped, () => "")).toContain(
         'Profile "inventory-preview" deploys into the account bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2, which is production\'s: it holds the zone beep-effect.com'
       )
       expect(A.some(started(strict), (entry) => /state bootstrap|alchemy plan|alchemy deploy/.test(entry))).toBe(false)
       // With cf logged out nothing can say, and he is told so before the first question that makes something.
       const blind = world({ cloudflare: false })
-      yield* run(blind, options(), untouched, own)
+      yield* run(blind, options(), { env: untouched, mine: own })
       expect(
         at(blind, "nothing here could say whether the account aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1 holds the zone")
       ).toBeLessThan(at(blind, "confirm: Make sure Alchemy's record"))
@@ -1514,14 +1562,14 @@ workstationTests("infra setup: the second account by its token", (it) => {
   it.effect("a comparison 1Password did not answer is said as that, not as a wrong account", () =>
     Effect.gen(function* () {
       const locked = world({ opFails: O.some(1) })
-      const first = yield* run(locked, options(), untouched, own)
+      const first = yield* run(locked, options(), { env: untouched, mine: own })
       const said = O.getOrElse(first.stopped, () => "")
       expect(said).toContain('1Password stopped the comparison of profile "inventory-preview"\'s account')
       expect(said).toContain("Either the app was locked or its prompt went unanswered")
       expect(said).toContain("or it refused (check the references in packages/infra/env/op.env.local")
       expect(said).not.toContain("which is not the one")
       const held = world({ opHeld: O.some("tr '[:upper:]'") })
-      const heldOnce = O.getOrElse((yield* run(held, options(), untouched, own)).stopped, () => "")
+      const heldOnce = O.getOrElse((yield* run(held, options(), { env: untouched, mine: own })).stopped, () => "")
       expect(heldOnce).toContain('1Password did not let the comparison of profile "inventory-preview"\'s account')
       expect(heldOnce).toContain("approve its prompt when it asks")
       expect(heldOnce).not.toContain("Check the references")
@@ -1531,7 +1579,7 @@ workstationTests("infra setup: the second account by its token", (it) => {
       })
       // A profile connected by a login, to another account than the id his file names.
       other.current = { ...other.current, profiles: { "inventory-preview": "Cloudflare (oauth)" } }
-      const second = yield* run(other, options(), untouched, own)
+      const second = yield* run(other, options(), { env: untouched, mine: own })
       expect(O.getOrElse(second.stopped, () => "")).toContain(
         "deploys into the account aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1, which is not the one packages/infra/env/op.env.local names"
       )
@@ -1549,12 +1597,12 @@ workstationTests("infra setup: the second account by its token", (it) => {
           token: { active: true, allows: O.some(["Workers Scripts Write", "Account Settings Read"]) },
           yes: (question) => question !== "Go on with this token?"
         })
-        const stopped = yield* run(lacking, options(), untouched, own)
+        const stopped = yield* run(lacking, options(), { env: untouched, mine: own })
         expect(O.getOrElse(stopped.stopped, () => "")).toContain("Stopped at the previews' token")
         expect(at(lacking, "lacks: D1 Write, Secrets Store Write, Workers Tail Read")).toBeGreaterThan(-1)
         expect(A.some(started(lacking), Str.includes("profile edit"))).toBe(false)
         const silent = world({ token: { active: true, allows: O.none() } })
-        const went = yield* run(silent, options(), untouched, own)
+        const went = yield* run(silent, options(), { env: untouched, mine: own })
         expect(went.stopped).toEqual(O.none())
         // cf's own words for why it would not show them, not a guess about the token.
         const notShown =
@@ -1570,19 +1618,20 @@ workstationTests("infra setup: the second account by its token", (it) => {
     () =>
       Effect.gen(function* () {
         const dead = world({ token: { active: false, allows: O.none() } })
-        const first = yield* run(dead, options(), untouched, own)
+        const first = yield* run(dead, options(), { env: untouched, mine: own })
         expect(O.getOrElse(first.stopped, () => "")).toContain('is "disabled", not active')
         expect(A.some(started(dead), Str.includes("profile edit"))).toBe(false)
         const half = world()
-        const second = yield* run(half, options(), untouched, O.some("PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/f\n"))
+        const second = yield* run(half, options(), {
+          env: untouched,
+          mine: O.some("PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/f\n")
+        })
         expect(O.getOrElse(second.stopped, () => "")).toContain("must name both")
         const value = world()
-        const third = yield* run(
-          value,
-          options(),
-          untouched,
-          O.some(`PREVIEW_CLOUDFLARE_API_TOKEN=${secret}\nPREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`)
-        )
+        const third = yield* run(value, options(), {
+          env: untouched,
+          mine: O.some(`PREVIEW_CLOUDFLARE_API_TOKEN=${secret}\nPREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`)
+        })
         expect(O.getOrElse(third.stopped, () => "")).toContain("must name both")
         expect([...started(half), ...started(value)]).toEqual([])
         expect(A.some([...value.current.log, ...A.getSomes([third.stopped])], Str.includes(secret))).toBe(false)
@@ -1594,37 +1643,28 @@ workstationTests("infra setup: the second account by its token", (it) => {
       // The template line he copied is left above his real one; the stack takes the last, and so does a run.
       const template = 'PREVIEW_CLOUDFLARE_API_TOKEN="op://<vault>/<item>/<field>"\n'
       const honest = world()
-      const first = yield* run(
-        honest,
-        options(),
-        untouched,
-        O.map(own, (text) => `${template}${text}`)
-      )
+      const first = yield* run(honest, options(), { env: untouched, mine: O.map(own, (text) => `${template}${text}`) })
       expect(O.getOrElse(first.stopped, () => "")).not.toContain("must name both")
       expect(A.some(started(honest), Str.includes("cf accounts tokens verify"))).toBe(true)
       // A real line above the template one: the stack takes the template, so the run stops.
       const below = world()
-      const second = yield* run(
-        below,
-        options(),
-        untouched,
-        O.map(own, (text) => `${text}${template}`)
-      )
+      const second = yield* run(below, options(), { env: untouched, mine: O.map(own, (text) => `${text}${template}`) })
       expect(O.getOrElse(second.stopped, () => "")).toContain("must name both")
       // Named only in the public op.env: the stack would take them there, and the run says to move them.
       const committedOnly = world()
-      const third = yield* run(committedOnly, options(), `${untouched}${O.getOrElse(own, () => "")}`, O.none())
+      const third = yield* run(committedOnly, options(), {
+        env: `${untouched}${O.getOrElse(own, () => "")}`,
+        mine: O.none()
+      })
       expect(O.getOrElse(third.stopped, () => "")).toContain(
         `${opEnvFile} names PREVIEW_CLOUDFLARE_API_TOKEN and PREVIEW_CLOUDFLARE_ACCOUNT_ID, and the repository's stack would take them from there`
       )
       expect(O.getOrElse(third.stopped, () => "")).toContain("move both lines there")
       const idOnly = world()
-      const fourth = yield* run(
-        idOnly,
-        options(),
-        `${untouched}PREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`,
-        O.some("PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/g\n")
-      )
+      const fourth = yield* run(idOnly, options(), {
+        env: `${untouched}PREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`,
+        mine: O.some("PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/g\n")
+      })
       expect(O.getOrElse(fourth.stopped, () => "")).toContain(
         `${opEnvFile} names PREVIEW_CLOUDFLARE_ACCOUNT_ID, and the repository's stack would take it from there`
       )
@@ -1636,7 +1676,7 @@ workstationTests("infra setup: the second account by its token", (it) => {
   it.effect("without his own file the repository's stack is not set up: it stops at once and names the two lines", () =>
     Effect.gen(function* () {
       const w = world({ accounts: productionOnly, profiles: connected })
-      const result = yield* run(w, options({ sizes: ["staging"] }), untouched, O.none())
+      const result = yield* run(w, options({ sizes: ["staging"] }), { env: untouched, mine: O.none() })
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain("your own token for the previews' account, and makes none there")
       expect(said).toContain("packages/infra/env/op.env.local")
@@ -1650,7 +1690,7 @@ workstationTests("infra setup: what a run says it will do", (it) => {
   it.effect("a run opens with a map: what its size reaches, then every step by the title its heading carries", () =>
     Effect.gen(function* () {
       const w = world({ accounts: productionOnly, profiles: connected })
-      const result = yield* run(w, options({ sizes: ["staging"] }))
+      const result = yield* run(w, options({ sizes: ["staging"] }), {})
       expect(result.stopped).toEqual(O.none())
       const steps = stepsFor(["staging"])
       // --staging says it deploys no stage and reaches both accounts, before any tool is started.
@@ -1681,7 +1721,7 @@ workstationTests("infra setup: the dry run", (it) => {
   it.effect("with his own file, it prints the token's commands; without it, that a run of the stack stops", () =>
     Effect.gen(function* () {
       const withFile = world({ terminal: false })
-      yield* run(withFile, options({ sizes: ["staging"], dryRun: true }))
+      yield* run(withFile, options({ sizes: ["staging"], dryRun: true }), {})
       const said = A.join(withFile.current.log, "\n")
       expect(said).toContain("cf accounts tokens verify'")
       expect(said).toContain("--method stored --set apiToken=env:PREVIEW_CLOUDFLARE_API_TOKEN")
@@ -1689,7 +1729,7 @@ workstationTests("infra setup: the dry run", (it) => {
       expect(said).not.toContain("gh variable get SIGN_UP")
       expect(said).toContain("bunx alchemy profile show --profile inventory-production")
       const without = world({ terminal: false })
-      yield* run(without, options({ sizes: ["staging"], dryRun: true }), untouched, O.none())
+      yield* run(without, options({ sizes: ["staging"], dryRun: true }), { env: untouched, mine: O.none() })
       expect(A.join(without.current.log, "\n")).toContain("As things are, a run stops before step 1")
       expect([...started(withFile), ...checks(withFile), ...started(without)]).toEqual([])
     })
@@ -1698,7 +1738,7 @@ workstationTests("infra setup: the dry run", (it) => {
   it.effect("with no size, it prints the steps of all three sizes and starts nothing", () =>
     Effect.gen(function* () {
       const w = world({ terminal: false })
-      const result = yield* run(w, options({ sizes: [], dryRun: true }))
+      const result = yield* run(w, options({ sizes: [], dryRun: true }), {})
       expect(result.stopped).toEqual(O.none())
       const said = A.join(w.current.log, "\n")
       expect(said).toContain("No size was given, so these are the steps of all three sizes at once.")
@@ -1708,7 +1748,7 @@ workstationTests("infra setup: the dry run", (it) => {
       )
       expect([...started(w), ...checks(w)]).toEqual([])
       // A real run with no size still stops and says how much to set up.
-      const real = yield* run(world(), options({ sizes: [] }))
+      const real = yield* run(world(), options({ sizes: [] }), {})
       expect(O.getOrElse(real.stopped, () => "")).toContain("Say how much to set up")
     })
   )
@@ -1807,7 +1847,7 @@ workstationTests("infra setup: who did not answer", (it) => {
   it.effect("1Password not answering is said as that, with op's words, and nothing is said of the token", () =>
     Effect.gen(function* () {
       const w = world({ opDown: O.some("cf accounts tokens verify") })
-      const result = yield* run(w, options(), untouched, own)
+      const result = yield* run(w, options(), { env: untouched, mine: own })
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain("1Password did not answer, so `cf accounts tokens verify` was never asked")
       expect(said).toContain(opDownSaid)
@@ -1817,13 +1857,13 @@ workstationTests("infra setup: who did not answer", (it) => {
       expect(said).not.toContain("Check PREVIEW_CLOUDFLARE_API_TOKEN")
       expect(A.some(started(w), Str.includes("profile edit"))).toBe(false)
       // The same for the permissions, the subdomain and 1Password's own lists.
-      const get = yield* run(world({ opDown: O.some("tokens get") }), options(), untouched, own)
+      const get = yield* run(world({ opDown: O.some("tokens get") }), options(), { env: untouched, mine: own })
       expect(O.getOrElse(get.stopped, () => "")).toContain("1Password did not answer, so `cf accounts tokens get")
-      const sub = yield* run(world({ opDown: O.some("workers/subdomain") }), options(), untouched, own)
+      const sub = yield* run(world({ opDown: O.some("workers/subdomain") }), options(), { env: untouched, mine: own })
       expect(O.getOrElse(sub.stopped, () => "")).toContain(
         "1Password did not answer, so Cloudflare's workers.dev subdomain question was never asked"
       )
-      const vaults = yield* run(world({ opDown: O.some("vault list") }), options({ sizes: ["staging"] }))
+      const vaults = yield* run(world({ opDown: O.some("vault list") }), options({ sizes: ["staging"] }), {})
       expect(O.getOrElse(vaults.stopped, () => "")).toContain("1Password did not answer, so `op-human vault list`")
     })
   )
@@ -1832,7 +1872,7 @@ workstationTests("infra setup: who did not answer", (it) => {
     Effect.gen(function* () {
       const words = "Authentication error [code: 10001]"
       const refused = world({ verifyRaw: O.some(workstationAnswer({ stdout: "", stderr: words, code: 1 })) })
-      const first = yield* run(refused, options(), untouched, own)
+      const first = yield* run(refused, options(), { env: untouched, mine: own })
       expect(O.getOrElse(first.stopped, () => "")).toContain(`\`cf accounts tokens verify\` failed: ${words}`)
       // A verify that failed decides nothing about the token, and says so.
       expect(O.getOrElse(first.stopped, () => "")).toContain("was not verified")
@@ -1840,7 +1880,7 @@ workstationTests("infra setup: who did not answer", (it) => {
       expect(O.getOrElse(first.stopped, () => "")).not.toContain("did not verify")
       expect(O.getOrElse(first.stopped, () => "")).not.toContain("1Password did not answer")
       const garbled = world({ verifyRaw: O.some(workstationAnswer({ stdout: "not json", stderr: "", code: 0 })) })
-      const second = yield* run(garbled, options(), untouched, own)
+      const second = yield* run(garbled, options(), { env: untouched, mine: own })
       expect(O.getOrElse(second.stopped, () => "")).toContain(
         "`cf accounts tokens verify` answered something this command cannot read"
       )
@@ -1869,7 +1909,7 @@ workstationTests("infra setup: the previews' workers.dev subdomain", (it) => {
   it.effect("an account with none stops the run before the state store, and says where he picks one", () =>
     Effect.gen(function* () {
       const w = world({ subdomainError: O.some(10007) })
-      const result = yield* run(w, options(), untouched, own)
+      const result = yield* run(w, options(), { env: untouched, mine: own })
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain("The previews' account has no workers.dev subdomain yet")
       expect(said).toContain("Workers & Pages")
@@ -1886,13 +1926,13 @@ workstationTests("infra setup: the previews' workers.dev subdomain", (it) => {
 
   it.effect("a token not allowed to ask names the permission; any other error is Cloudflare's own words", () =>
     Effect.gen(function* () {
-      const denied = yield* run(world({ subdomainError: O.some(10000) }), options(), untouched, own)
+      const denied = yield* run(world({ subdomainError: O.some(10000) }), options(), { env: untouched, mine: own })
       expect(O.getOrElse(denied.stopped, () => "")).toContain("Cloudflare answered 10000 (not authorized)")
       expect(O.getOrElse(denied.stopped, () => "")).toContain("Workers Scripts")
-      const other = yield* run(world({ subdomainError: O.some(10013) }), options(), untouched, own)
+      const other = yield* run(world({ subdomainError: O.some(10013) }), options(), { env: untouched, mine: own })
       expect(O.getOrElse(other.stopped, () => "")).toContain("10013: error 10013 from Cloudflare")
       const fine = world()
-      const went = yield* run(fine, options(), untouched, own)
+      const went = yield* run(fine, options(), { env: untouched, mine: own })
       expect(went.stopped).toEqual(O.none())
       expect(at(fine, "workers.dev subdomain, previews-owner.workers.dev")).toBeLessThan(at(fine, "state bootstrap"))
       expect(at(fine, "workers.dev subdomain, previews-owner.workers.dev")).toBeGreaterThan(-1)
@@ -1920,7 +1960,7 @@ workstationTests("infra setup: the previews' workers.dev subdomain", (it) => {
   it.effect("the dry run lists the question", () =>
     Effect.gen(function* () {
       const w = world({ terminal: false })
-      yield* run(w, options({ dryRun: true }), untouched, own)
+      yield* run(w, options({ dryRun: true }), { env: untouched, mine: own })
       expect(A.join(w.current.log, "\n")).toContain("/workers/subdomain")
       expect(A.join(w.current.log, "\n")).toContain("workers.dev subdomain")
       expect([...started(w), ...checks(w)]).toEqual([])
@@ -1932,12 +1972,12 @@ workstationTests("infra setup: failures named for what failed", (it) => {
   it.effect("a zone listing that fails is said in cf's words, not as a zone in no account", () =>
     Effect.gen(function* () {
       const w = world({ zoneFails: O.some("zones: rate limited") })
-      const result = yield* run(w, options({ sizes: ["production"] }))
+      const result = yield* run(w, options({ sizes: ["production"] }), {})
       expect(O.getOrElse(result.stopped, () => "")).toContain(
         "(`cf zones list --name beep-effect.com --status active` failed: zones: rate limited)"
       )
       const byToken = world({ zoneFails: O.some("zones: rate limited") })
-      yield* run(byToken, options(), untouched, own)
+      yield* run(byToken, options(), { env: untouched, mine: own })
       expect(at(byToken, "cf could not say which account holds the zone beep-effect.com (")).toBeGreaterThan(-1)
     })
   )
@@ -1945,14 +1985,14 @@ workstationTests("infra setup: failures named for what failed", (it) => {
   it.effect("a failing 1Password command of its own is said by op's words, with where to look", () =>
     Effect.gen(function* () {
       const w = world({ vaultsFail: O.some("You are not currently signed in. Please run `op signin --help`") })
-      const result = yield* run(w, options({ sizes: ["staging"] }))
+      const result = yield* run(w, options({ sizes: ["staging"] }), {})
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain("1Password did not let `op-human vault list` through: You are not currently signed in")
       expect(said).toContain('"Integrate with 1Password CLI" is on')
       expect(said).not.toContain("did not answer")
       // Words that name neither: both places are said, the vault's hint among them.
       const other = O.getOrElse(
-        (yield* run(world({ vaultsFail: O.some("something odd") }), options({ sizes: ["staging"] }))).stopped,
+        (yield* run(world({ vaultsFail: O.some("something odd") }), options({ sizes: ["staging"] }), {})).stopped,
         () => ""
       )
       expect(other).toContain("1Password stopped `op-human vault list`: something odd")
@@ -2048,7 +2088,7 @@ workstationTests("infra setup: failures named for what failed", (it) => {
   it.effect("a token check 1Password held back sends the person to the app, not to the references", () =>
     Effect.gen(function* () {
       const w = world({ opHeld: O.some("cf accounts tokens verify") })
-      const said = O.getOrElse((yield* run(w, options(), untouched, own)).stopped, () => "")
+      const said = O.getOrElse((yield* run(w, options(), { env: untouched, mine: own })).stopped, () => "")
       expect(said).toContain(`1Password did not let \`cf accounts tokens verify\` through: ${opHeldSaid}`)
       expect(said).toContain("open the 1Password app and unlock it, approve its prompt when it asks")
       expect(said).not.toContain("Check the references")
@@ -2059,22 +2099,22 @@ workstationTests("infra setup: failures named for what failed", (it) => {
   it.effect("1Password answering and refusing a reference is a refusal, not an app that did not answer", () =>
     Effect.gen(function* () {
       const w = world({ opRefuses: O.some("cf accounts tokens verify") })
-      const result = yield* run(w, options(), untouched, own)
+      const result = yield* run(w, options(), { env: untouched, mine: own })
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain(`1Password refused \`cf accounts tokens verify\`: ${opRefusedSaid}`)
       expect(said).toContain("each names a vault, an item and a field that exist")
       expect(said).not.toContain("did not answer")
       expect(said).not.toContain("unlock")
       // The comparison and a new item, refused the same way.
-      const compared = yield* run(world({ opFails: O.some(1) }), options(), untouched, own)
+      const compared = yield* run(world({ opFails: O.some(1) }), options(), { env: untouched, mine: own })
       expect(O.getOrElse(compared.stopped, () => "")).not.toContain("did not answer")
-      const made = yield* run(world({ createFails: O.some(opRefusedSaid) }), options({ sizes: ["staging"] }))
+      const made = yield* run(world({ createFails: O.some(opRefusedSaid) }), options({ sizes: ["staging"] }), {})
       expect(O.getOrElse(made.stopped, () => "")).toContain(
         `1Password refused \`op-human item create\`: ${opRefusedSaid}`
       )
       expect(O.getOrElse(made.stopped, () => "")).toContain('may make items in the vault "Deploys"')
       // An app op did not reach, on the same call, is said as that.
-      const down = yield* run(world({ createFails: O.some(opDownSaid) }), options({ sizes: ["staging"] }))
+      const down = yield* run(world({ createFails: O.some(opDownSaid) }), options({ sizes: ["staging"] }), {})
       expect(O.getOrElse(down.stopped, () => "")).toContain("1Password did not answer, so `op-human item create`")
     })
   )
@@ -2082,7 +2122,7 @@ workstationTests("infra setup: failures named for what failed", (it) => {
   it.effect("by a login, a failed state store names the missing workers.dev subdomain as the likely cause", () =>
     Effect.gen(function* () {
       const w = world({ exits: (line) => (Str.includes("state bootstrap")(line) ? 1 : 0) })
-      const result = yield* run(w, options())
+      const result = yield* run(w, options(), {})
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain("bunx alchemy state bootstrap --profile inventory-preview` failed; what it said is above")
       expect(said).toContain('If it says the current credentials "can\'t access" the account')
@@ -2094,7 +2134,7 @@ workstationTests("infra setup: failures named for what failed", (it) => {
   it.effect("a profile edit under 1Password that fails points at 1Password as well as what is above", () =>
     Effect.gen(function* () {
       const w = world({ exits: (line) => (Str.includes("--method stored")(line) ? 1 : 0) })
-      const result = yield* run(w, options(), untouched, own)
+      const result = yield* run(w, options(), { env: untouched, mine: own })
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain('Connecting profile "inventory-preview" did not finish; what it said is above')
       expect(said).toContain('"Integrate with 1Password CLI"')
@@ -2125,17 +2165,17 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
     Effect.gen(function* () {
       for (const user of ["", "Benjamin", "b.smith"]) {
         const w = world({ terminal: false })
-        const result = yield* run(w, options({ sizes: [], dryRun: true, user }))
+        const result = yield* run(w, options({ sizes: [], dryRun: true, user }), {})
         expect(result.stopped).toEqual(O.none())
         expect(A.join(w.current.log, "\n")).toContain(
           "bunx alchemy plan --stage test_<user> --profile inventory-preview"
         )
       }
       // Asked for a test stage, a name that is none still stops, dry run or not.
-      const sized = yield* run(world(), options({ dryRun: true, user: "Benjamin" }))
+      const sized = yield* run(world(), options({ dryRun: true, user: "Benjamin" }), {})
       expect(O.getOrElse(sized.stopped, () => "")).toContain('"test_Benjamin" is not a stage name')
       const fine = world({ terminal: false })
-      yield* run(fine, options({ sizes: [], dryRun: true }))
+      yield* run(fine, options({ sizes: [], dryRun: true }), {})
       expect(A.join(fine.current.log, "\n")).toContain("--stage test_ben ")
     })
   )
@@ -2143,22 +2183,20 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
   it.effect("token lines the stack would take from op.env are said as a stop before step 1", () =>
     Effect.gen(function* () {
       const w = world({ terminal: false })
-      yield* run(w, options({ dryRun: true }), `${untouched}${O.getOrElse(own, () => "")}`, O.none())
+      yield* run(w, options({ dryRun: true }), { env: `${untouched}${O.getOrElse(own, () => "")}`, mine: O.none() })
       expect(A.join(w.current.log, "\n")).toContain(
         "As things are, a run stops before step 1: packages/infra/env/op.env names PREVIEW_CLOUDFLARE_API_TOKEN and PREVIEW_CLOUDFLARE_ACCOUNT_ID"
       )
       const one = world({ terminal: false })
-      yield* run(
-        one,
-        options({ dryRun: true }),
-        `${untouched}PREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`,
-        O.some("PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/g\n")
-      )
+      yield* run(one, options({ dryRun: true }), {
+        env: `${untouched}PREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`,
+        mine: O.some("PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/g\n")
+      })
       expect(A.join(one.current.log, "\n")).toContain(
         "op.env names PREVIEW_CLOUDFLARE_ACCOUNT_ID, and the repository's stack"
       )
       const placed = world({ terminal: false })
-      yield* run(placed, options({ dryRun: true }), untouched, own)
+      yield* run(placed, options({ dryRun: true }), { env: untouched, mine: own })
       expect(A.join(placed.current.log, "\n")).not.toContain("op.env names")
     })
   )
@@ -2187,10 +2225,10 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
         ["staging without them", options({ sizes: ["staging"] }), untouched, O.none(), "makes none there"]
       ]
       for (const [, given, env, file, words] of cases) {
-        const real = O.getOrElse((yield* run(world(), given, env, file)).stopped, () => "")
+        const real = O.getOrElse((yield* run(world(), given, { env, mine: file })).stopped, () => "")
         expect(real).toContain(words)
         const dry = world({ terminal: false })
-        yield* run(dry, { ...given, dryRun: true }, env, file)
+        yield* run(dry, { ...given, dryRun: true }, { env, mine: file })
         expect(A.filter(dry.current.log, Str.includes("As things are"))).toEqual([
           `say: As things are, a run stops before step 1: ${real}`
         ])
@@ -2198,16 +2236,14 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
       }
       // With one of the two in op.env, staging is not said to be missing what op.env.local names.
       const one = world({ terminal: false })
-      yield* run(
-        one,
-        options({ sizes: ["staging"], dryRun: true }),
-        `${untouched}PREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`,
-        O.some(tokenLine)
-      )
+      yield* run(one, options({ sizes: ["staging"], dryRun: true }), {
+        env: `${untouched}PREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`,
+        mine: O.some(tokenLine)
+      })
       expect(A.join(A.filter(one.current.log, Str.includes("As things are")), "\n")).not.toContain("Write PREVIEW")
       // Files that are fine: no stop is said, by the function or the dry run.
       const fine = world({ terminal: false })
-      yield* run(fine, options({ sizes: ["staging"], dryRun: true }), untouched, own)
+      yield* run(fine, options({ sizes: ["staging"], dryRun: true }), { env: untouched, mine: own })
       expect(A.join(fine.current.log, "\n")).not.toContain("As things are")
       const given = { committed: untouched, own: mine }
       expect(
@@ -2227,7 +2263,7 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
   it.effect("the subdomain line is the argument a run hands op-human, quoted as a shell reads it back", () =>
     Effect.gen(function* () {
       const w = world({ terminal: false })
-      yield* run(w, options({ dryRun: true }), untouched, own)
+      yield* run(w, options({ dryRun: true }), { env: untouched, mine: own })
       const script = A.last(subdomainCall.args).pipe(O.getOrElse(() => ""))
       expect(A.join(w.current.log, "\n")).toContain(`sh -c ${shellQuoted(script)}`)
       expect(shellQuoted("printf 'a' x")).toBe("'printf '\\''a'\\'' x'")

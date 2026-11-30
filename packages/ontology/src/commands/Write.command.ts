@@ -36,13 +36,12 @@ export const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
   const files = yield* generatedFiles()
   yield* Effect.forEach(
     files,
-    (file) =>
-      Effect.gen(function* () {
-        const target = path.join(root, file.path)
-        yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-        yield* fs.writeFileString(target, file.text)
-        yield* Console.log(`wrote packages/ontology/${file.path}: ${file.triples.length} triples`)
-      }),
+    Effect.fnUntraced(function* (file): Effect.fn.Return<void, PlatformError.PlatformError> {
+      const target = path.join(root, file.path)
+      yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+      yield* fs.writeFileString(target, file.text)
+      yield* Console.log(`wrote packages/ontology/${file.path}: ${file.triples.length} triples`)
+    }),
     { concurrency: 1, discard: true }
   )
 })

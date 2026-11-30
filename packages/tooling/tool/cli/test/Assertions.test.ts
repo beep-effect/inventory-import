@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -61,25 +62,33 @@ const ignored = [
   ".claude/**"
 ]
 
+type ConfigOptions = { readonly change?: Readonly<Record<string, unknown>> }
+
 /** The profile, its three lists naming `lists`, with `change` made to it. */
-const config = (lists: ReadonlyArray<ReadonlyArray<string>>, change: Readonly<Record<string, unknown>> = {}) =>
-  `// the ban\n${json({
-    plugins: ["typescript"],
-    categories: { correctness: "off" },
-    rules: {
-      "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
-      "typescript/no-non-null-assertion": "error"
-    },
-    ignorePatterns: ignored,
-    overrides: A.map(lists, (files, at) => ({
-      files,
-      rules:
-        at === 0
-          ? { "typescript/consistent-type-assertions": "off", "typescript/no-non-null-assertion": "off" }
-          : { "typescript/consistent-type-assertions": "off" }
-    })),
-    ...change
-  })}`
+const config: {
+  (options: ConfigOptions): (lists: ReadonlyArray<ReadonlyArray<string>>) => string
+  (lists: ReadonlyArray<ReadonlyArray<string>>, options: ConfigOptions): string
+} = dual(
+  2,
+  (lists: ReadonlyArray<ReadonlyArray<string>>, { change = {} }: ConfigOptions): string =>
+    `// the ban\n${json({
+      plugins: ["typescript"],
+      categories: { correctness: "off" },
+      rules: {
+        "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+        "typescript/no-non-null-assertion": "error"
+      },
+      ignorePatterns: ignored,
+      overrides: A.map(lists, (files, at) => ({
+        files,
+        rules:
+          at === 0
+            ? { "typescript/consistent-type-assertions": "off", "typescript/no-non-null-assertion": "off" }
+            : { "typescript/consistent-type-assertions": "off" }
+      })),
+      ...change
+    })}`
+)
 
 const asserting = "export const a = ({} as { n: number })\n"
 
@@ -91,7 +100,7 @@ const files: Tree = {
   ...R.fromEntries(A.map(A.flatten(lists), (file) => [file, asserting] as const)),
   [unsafeAssertionsLedger]: json({}),
   [ledgerPath]: ledgerOf(A.flatten([first, second])),
-  [assertionsConfig]: config(lists)
+  [assertionsConfig]: config(lists, {})
 }
 
 describe("laws assertions", () => {
@@ -187,7 +196,10 @@ describe("laws assertions", () => {
     Effect.gen(function* () {
       const more = yield* inTree(files, inRepository({ [unsafeAssertFile]: `${asserting}${asserting}` }))
       expect(A.some(more, Str.includes("exactly its one compiler claim"))).toBe(true)
-      const moved = yield* inTree(files, inRepository({ [assertionsConfig]: config([first, second, ["other.ts"]]) }))
+      const moved = yield* inTree(
+        files,
+        inRepository({ [assertionsConfig]: config([first, second, ["other.ts"]], {}) })
+      )
       expect(A.some(moved, Str.includes("not the profile this law holds"))).toBe(true)
     })
   )
@@ -258,7 +270,7 @@ describe("laws assertions", () => {
 
   it.effect("passes the profile whose lists are the ones held, each file holding an assertion", () =>
     Effect.gen(function* () {
-      const said = yield* inTree({ [assertionsConfig]: config(lists), ...files }, inRepository())
+      const said = yield* inTree({ [assertionsConfig]: config(lists, {}), ...files }, inRepository())
       expect(said).toEqual([
         "out: assertions:check OK  the type-assertion ban's lists name 7 files, each still holding one"
       ])
@@ -279,7 +291,7 @@ describe("laws assertions", () => {
           }))
         }
       ]) {
-        const said = yield* inTree({ ...files, [assertionsConfig]: config(lists, change) }, inRepository())
+        const said = yield* inTree({ ...files, [assertionsConfig]: config(lists, { change }) }, inRepository())
         expect(said[1]).toContain(`${assertionsConfig} is not the profile this law holds`)
       }
     })
@@ -292,7 +304,7 @@ describe("laws assertions", () => {
       const moved = yield* inTree(
         files,
         inRepository({
-          [assertionsConfig]: config([[...first, "l0/extra.ts"], A.drop(second, 1), [unsafeAssertFile]]),
+          [assertionsConfig]: config([[...first, "l0/extra.ts"], A.drop(second, 1), [unsafeAssertFile]], {}),
           "l0/extra.ts": asserting,
           "l0/f0.ts": "export const a = 1\n",
           "packages/x/src/b.ts": `// ${disable}\nexport const b = 1\n`

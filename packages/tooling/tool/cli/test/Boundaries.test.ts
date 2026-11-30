@@ -1,18 +1,25 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 
 import { render } from "../src/Report.schema.ts"
 import { boundaries, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
-const pkg = (name: string, beep: Record<string, string>, dependencies: Record<string, string> = {}) =>
+type PkgOptions = { readonly dependencies?: Record<string, string> }
+
+const pkg: {
+  (beep: Record<string, string>, options: PkgOptions): (name: string) => string
+  (name: string, beep: Record<string, string>, options: PkgOptions): string
+} = dual(3, (name: string, beep: Record<string, string>, { dependencies = {} }: PkgOptions): string =>
   json({ name, beep, dependencies })
+)
 
 const base = {
-  "packages/kernel/package.json": pkg("@x/kernel", { family: "kernel" }),
-  "packages/ui/package.json": pkg("@x/ui", { family: "ui-system" }),
-  "packages/tooling/tool/cli/package.json": pkg("@x/cli", { family: "tooling" })
+  "packages/kernel/package.json": pkg("@x/kernel", { family: "kernel" }, {}),
+  "packages/ui/package.json": pkg("@x/ui", { family: "ui-system" }, {}),
+  "packages/tooling/tool/cli/package.json": pkg("@x/cli", { family: "tooling" }, {})
 }
 
 // Put together here, so the rule does not read this file as reaching into apps/ itself.
@@ -24,7 +31,11 @@ describe("laws boundaries", () => {
       const report = yield* inTree(
         {
           ...base,
-          "apps/shop/package.json": pkg("@x/shop", {}, { "@x/ui": "workspace:*", "@x/kernel": "workspace:*" }),
+          "apps/shop/package.json": pkg(
+            "@x/shop",
+            {},
+            { dependencies: { "@x/ui": "workspace:*", "@x/kernel": "workspace:*" } }
+          ),
           "apps/shop/src/main.ts": 'import { a } from "@x/ui/button"\nimport { b } from "@x/kernel"\nexport { a, b }\n'
         },
         Effect.map(boundaries(), render(boundariesSentence))
@@ -38,7 +49,11 @@ describe("laws boundaries", () => {
       const report = yield* inTree(
         {
           ...base,
-          "packages/kernel/package.json": pkg("@x/kernel", { family: "kernel" }, { "@x/ui": "workspace:*" }),
+          "packages/kernel/package.json": pkg(
+            "@x/kernel",
+            { family: "kernel" },
+            { dependencies: { "@x/ui": "workspace:*" } }
+          ),
           "packages/kernel/src/a.ts": `import "@x/ui/button"\n${intoApps}\n`,
           "packages/ui/src/b.ts": 'export const k = import("@x/kernel")\n'
         },
@@ -60,7 +75,7 @@ describe("laws boundaries", () => {
       const report = yield* inTree(
         {
           ...base,
-          "apps/shop/package.json": pkg("@x/shop", {}, { "@x/ui": "workspace:*" }),
+          "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: { "@x/ui": "workspace:*" } }),
           // Into the design system's test fixtures by a path: refused, as the gallery's once were.
           "apps/shop/src/main.ts":
             'import { rows } from "../../../packages/ui/test/fixtures/rows.ts"\nexport { rows }\n',
@@ -89,7 +104,7 @@ describe("laws boundaries", () => {
             workspaces: ["packages/*", "apps/*"],
             dependencies: { tslib: "2.8.1" }
           }),
-          "packages/ui/package.json": pkg("@x/ui", { family: "ui-system" }, { react: "19.0.0" }),
+          "packages/ui/package.json": pkg("@x/ui", { family: "ui-system" }, { dependencies: { react: "19.0.0" } }),
           // Declared, what the root runs every workspace with, a built-in, a path, and words that only look like an
           // import: all pass.
           "packages/ui/src/fine.ts":
@@ -99,7 +114,7 @@ describe("laws boundaries", () => {
           "packages/ui/src/hoisted.tsx":
             'import { useCallbackRef } from "use-callback-ref"\nexport * from "@tanstack/react-store"\n' +
             'export const late = () => import("@base-ui/utils/useForcedRerendering")\n',
-          "apps/shop/package.json": pkg("@x/shop", {}),
+          "apps/shop/package.json": pkg("@x/shop", {}, {}),
           "apps/shop/src/main.ts": 'import { a } from "@/lib/a"\nimport "@dnd-kit/utilities"\nexport { a }\n'
         },
         Effect.map(boundaries(), render(boundariesSentence))
@@ -163,7 +178,7 @@ describe("laws boundaries", () => {
             dependencies: { tslib: "2.8.1" },
             devDependencies: { typescript: "7.0.2", vitest: "5.1.0" }
           }),
-          "packages/ui/package.json": pkg("@x/ui", { family: "ui-system" }, { react: "19.0.0" }),
+          "packages/ui/package.json": pkg("@x/ui", { family: "ui-system" }, { dependencies: { react: "19.0.0" } }),
           // The code: what the root runs everything with passes; its tools, and a package required the old way, not.
           "packages/ui/src/tool.ts":
             'import "tslib"\nimport ts from "typescript"\nimport store = require("@tanstack/store")\n' +
@@ -186,7 +201,7 @@ describe("laws boundaries", () => {
   it.effect("lets nothing depend on the tooling package, not even an app", () =>
     Effect.gen(function* () {
       const report = yield* inTree(
-        { ...base, "apps/shop/package.json": pkg("@x/shop", {}, { "@x/cli": "workspace:*" }) },
+        { ...base, "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: { "@x/cli": "workspace:*" } }) },
         Effect.map(boundaries(), render(boundariesSentence))
       )
       expect(printed(report)).toEqual([
@@ -201,14 +216,14 @@ describe("laws boundaries", () => {
       const report = yield* inTree(
         {
           ...base,
-          "packages/schema/package.json": pkg("@x/schema", { family: "foundation" }),
+          "packages/schema/package.json": pkg("@x/schema", { family: "foundation" }, {}),
           "packages/infra/package.json": pkg(
             "@x/infra",
             { family: "infra" },
-            { "@x/schema": "workspace:*", "@x/kernel": "workspace:*" }
+            { dependencies: { "@x/schema": "workspace:*", "@x/kernel": "workspace:*" } }
           ),
           "packages/infra/src/stack.ts": 'import "@x/schema"\n',
-          "apps/shop/package.json": pkg("@x/shop", {}, { "@x/infra": "workspace:*" }),
+          "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: { "@x/infra": "workspace:*" } }),
           "apps/shop/src/main.ts": 'import "@x/infra/Stage"\n'
         },
         Effect.map(boundaries(), render(boundariesSentence))
@@ -229,7 +244,7 @@ describe("laws boundaries", () => {
         const report = yield* inTree(
           {
             ...base,
-            "packages/infra/package.json": pkg("@x/infra", { family: "infra" }),
+            "packages/infra/package.json": pkg("@x/infra", { family: "infra" }, {}),
             "apps/shop/package.json": json({
               name: "@x/shop",
               beep: {},
@@ -239,7 +254,7 @@ describe("laws boundaries", () => {
             "apps/shop/test/stack.slow.test.ts": 'import "@x/infra/InventoryDev"\n',
             "apps/shop/test/other.test.ts": 'import "@x/infra/Inventory"\nimport "@x/infra"\n',
             "apps/shop/src/main.ts": 'import "@x/infra/InventoryDev"\n',
-            "apps/till/package.json": pkg("@x/till", {}, { "@x/infra": "workspace:*" }),
+            "apps/till/package.json": pkg("@x/till", {}, { dependencies: { "@x/infra": "workspace:*" } }),
             "apps/till/test/stack.slow.test.ts": 'import "@x/infra/InventoryDev"\n',
             "packages/kernel/package.json": json({
               name: "@x/kernel",
@@ -272,16 +287,16 @@ describe("laws boundaries", () => {
           "packages/infra/package.json": pkg(
             "@x/infra",
             { family: "infra" },
-            { "@inventory/model-app": "workspace:*" }
+            { dependencies: { "@inventory/model-app": "workspace:*" } }
           ),
           "packages/infra/src/stack.ts": 'import "@inventory/model-app/Worker"\n',
           "packages/infra/src/other.ts": 'import "@inventory/model-app/Routes"\nimport "@inventory/model-app"\n',
           "packages/infra/test/stack.test.ts": 'import "@inventory/model-app/Worker"\n',
-          "apps/model/package.json": pkg("@inventory/model-app", {}),
+          "apps/model/package.json": pkg("@inventory/model-app", {}, {}),
           "packages/drivers/d1/package.json": pkg(
             "@x/d1",
             { family: "drivers" },
-            { "@inventory/model-app": "workspace:*" }
+            { dependencies: { "@inventory/model-app": "workspace:*" } }
           ),
           "packages/drivers/d1/src/main.ts": 'import "@inventory/model-app/Worker"\n'
         },
@@ -307,10 +322,10 @@ describe("laws boundaries", () => {
           "packages/infra/package.json": pkg(
             "@x/infra",
             { family: "infra" },
-            { "@x/site": "workspace:*", "@inventory/model-app": "workspace:*" }
+            { dependencies: { "@x/site": "workspace:*", "@inventory/model-app": "workspace:*" } }
           ),
           "packages/infra/src/stack.ts": 'import "@x/site/Worker"\nimport "@inventory/model-app/Worker"\n',
-          "apps/model/package.json": pkg("@inventory/model-app", {}),
+          "apps/model/package.json": pkg("@inventory/model-app", {}, {}),
           "apps/site/package.json": json({
             name: "@x/site",
             beep: {},
@@ -348,7 +363,7 @@ describe("laws boundaries", () => {
             peerDependencies: { "@inventory/model-app": "workspace:*" }
           }),
           "packages/infra-peer/src/stack.ts": 'import "@inventory/model-app/Worker"\n',
-          "apps/model/package.json": pkg("@inventory/model-app", {})
+          "apps/model/package.json": pkg("@inventory/model-app", {}, {})
         },
         Effect.map(boundaries(), render(boundariesSentence))
       )
@@ -398,7 +413,7 @@ describe("laws boundaries", () => {
           // The host and the app are who a port is for.
           "packages/shop/host/package.json": context("host", model),
           "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-domain/ItemStore"\nimport "@x/shop-domain/Restock"\n',
-          "apps/till/package.json": pkg("@x/till", {}, model),
+          "apps/till/package.json": pkg("@x/till", {}, { dependencies: model }),
           "apps/till/src/main.ts": 'import "@x/shop-domain/ItemStore"\n'
         },
         Effect.map(boundaries(), render(boundariesSentence))
@@ -529,12 +544,12 @@ describe("laws boundaries", () => {
   // and nothing else of the repository's.
   it.effect("lets the ontology package use the foundation, the kernel and a context's contract, and nothing else", () =>
     Effect.gen(function* () {
-      const contextPkg = (name: string, layer: string) => pkg(name, { family: "context", context: "access", layer })
+      const contextPkg = (name: string, layer: string) => pkg(name, { family: "context", context: "access", layer }, {})
       const ontology = (dependencies: Record<string, string>) =>
-        pkg("@x/ontology", { family: "ontology" }, dependencies)
+        pkg("@x/ontology", { family: "ontology" }, { dependencies })
       const tree = {
         ...base,
-        "packages/schema/package.json": pkg("@x/schema", { family: "foundation" }),
+        "packages/schema/package.json": pkg("@x/schema", { family: "foundation" }, {}),
         "packages/access/contract/package.json": contextPkg("@x/access-contract", "contract"),
         "packages/access/domain/package.json": contextPkg("@x/access-domain", "domain")
       }
@@ -580,7 +595,7 @@ describe("laws boundaries", () => {
     () =>
       Effect.gen(function* () {
         const contextPkg = (name: string, context: string, layer: string, dependencies: Record<string, string> = {}) =>
-          pkg(name, { family: "context", context, layer }, dependencies)
+          pkg(name, { family: "context", context, layer }, { dependencies })
         const tree = {
           ...base,
           "packages/usage/contract/package.json": contextPkg("@x/usage-contract", "usage", "contract"),
@@ -606,7 +621,13 @@ describe("laws boundaries", () => {
             "apps/model/package.json": pkg(
               "@x/model-app",
               {},
-              { "@x/usage-domain": "workspace:*", "@x/catalog-host": "workspace:*", "@x/catalog-domain": "workspace:*" }
+              {
+                dependencies: {
+                  "@x/usage-domain": "workspace:*",
+                  "@x/catalog-host": "workspace:*",
+                  "@x/catalog-domain": "workspace:*"
+                }
+              }
             ),
             "apps/model/src/CallAllowance.ts":
               'import "@x/usage-domain/ServerApi"\nimport "@x/catalog-domain/CallAllowance"\nimport "@x/catalog-host/Host"\n'
@@ -645,14 +666,14 @@ describe("laws boundaries", () => {
       const report = yield* inTree(
         {
           ...base,
-          "packages/ontology/package.json": pkg("@x/ontology", { family: "ontology" }),
+          "packages/ontology/package.json": pkg("@x/ontology", { family: "ontology" }, {}),
           "packages/kernel/package.json": json({
             name: "@x/kernel",
             beep: { family: "kernel" },
             devDependencies: onOntology
           }),
           "packages/kernel/test/a.test.ts": 'import "@x/ontology/Lift"\n',
-          "apps/shop/package.json": pkg("@x/shop", {}, onOntology),
+          "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: onOntology }),
           "apps/shop/src/main.ts": 'import "@x/ontology/Lift"\n'
         },
         Effect.map(boundaries(), render(boundariesSentence))
@@ -675,9 +696,17 @@ describe("laws boundaries", () => {
         {
           ...base,
           // The scratchpad may import anything, and is never read as a workspace.
-          "scratchpad/package.json": pkg("@x/scratchpad", { family: "scratchpad" }, { "@x/kernel": "workspace:*" }),
+          "scratchpad/package.json": pkg(
+            "@x/scratchpad",
+            { family: "scratchpad" },
+            { dependencies: { "@x/kernel": "workspace:*" } }
+          ),
           "scratchpad/experiments/idea/Idea.ts": 'import "@x/ui/button"\nimport "left-pad"\n',
-          "apps/shop/package.json": pkg("@x/shop", { family: "app" }, { "@x/scratchpad": "workspace:*" }),
+          "apps/shop/package.json": pkg(
+            "@x/shop",
+            { family: "app" },
+            { dependencies: { "@x/scratchpad": "workspace:*" } }
+          ),
           "apps/shop/src/main.ts": `import "@x/scratchpad/experiments/idea/Idea"\n${byPath("../../../")}\n`,
           "apps/shop/vite.config.ts": `${byPath("../../")}\n`,
           "apps/shop/scripts/seed.mjs": `${byPath("../../../")}\n`,
@@ -706,7 +735,11 @@ describe("laws boundaries", () => {
         const report = yield* inTree(
           {
             ...base,
-            "scratchpad/package.json": pkg("@x/scratchpad", { family: "scratchpad" }, { "@x/kernel": "workspace:*" }),
+            "scratchpad/package.json": pkg(
+              "@x/scratchpad",
+              { family: "scratchpad" },
+              { dependencies: { "@x/kernel": "workspace:*" } }
+            ),
             "scratchpad/experiments/idea/Idea.ts": 'import "@x/ui/button"\nimport "left-pad"\n'
           },
           Effect.map(boundaries(), render(boundariesSentence))
@@ -730,7 +763,7 @@ describe("laws boundaries", () => {
               devDependencies: { "@x/scratchpad": "workspace:*" },
               imports: { "#exp/*": "./scratchpad/experiments/*" }
             }),
-            "scratchpad/package.json": pkg("@x/scratchpad", { family: "scratchpad" }),
+            "scratchpad/package.json": pkg("@x/scratchpad", { family: "scratchpad" }, {}),
             "alchemy.run.ts": `import ${quote("./scratchpad/experiments/idea/Stack.ts")}\n`,
             "apps/shop/package.json": json({
               name: "@x/shop",
@@ -782,7 +815,7 @@ describe("laws boundaries", () => {
       const report = yield* inTree(
         {
           ...base,
-          "scratchpad/package.json": pkg("@x/scratchpad", { family: "scratchpad" }),
+          "scratchpad/package.json": pkg("@x/scratchpad", { family: "scratchpad" }, {}),
           "packages/ui/src/scratchpad/Note.ts": "export const note = 1\n",
           "packages/ui/src/Use.ts": 'import { note } from "./scratchpad/Note.ts"\nexport { note }\n'
         },

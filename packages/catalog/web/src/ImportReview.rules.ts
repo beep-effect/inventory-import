@@ -55,7 +55,10 @@ export const regionKinds: ReadonlyArray<ProblemKind> = A.map(problemKinds, (kind
 // each row still shows its own old and new value and is given its own.
 const trimLabel = "the value without its spaces"
 
-const toFix = (proposal: Proposal, reason: O.Option<string>): Fix =>
+const toFix: {
+  (reason: O.Option<string>): (proposal: Proposal) => Fix
+  (proposal: Proposal, reason: O.Option<string>): Fix
+} = dual(2, (proposal: Proposal, reason: O.Option<string>): Fix =>
   Fix.make({
     reason,
     column: proposal.field,
@@ -76,6 +79,7 @@ const toFix = (proposal: Proposal, reason: O.Option<string>): Fix =>
       ...(A.isReadonlyArrayEmpty(proposal.targets) ? {} : { targets: proposal.targets })
     }
   })
+)
 
 /**
  * The column the region records "keep the stored item" or "replace it" under. It is no field of an item: the region
@@ -164,7 +168,10 @@ export const leftOutOffer = (kept: string): RegionProblem =>
     rivals: O.some([kept])
   })
 
-const toRegionRow = (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => {
+const toRegionRow: {
+  (decisions: SavedDecisions): (row: ReviewedRow) => ReviewRow
+  (row: ReviewedRow, decisions: SavedDecisions): ReviewRow
+} = dual(2, (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => {
   // One of several items on its line is named with the file's word for it ("8 · Feb") in the region's sentences.
   const where = {
     id: row.id,
@@ -215,7 +222,7 @@ const toRegionRow = (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => 
       () => O.map(row.leftOutFor, leftOutOffer)
     )
   })
-}
+})
 
 /**
  * The rows the person reviews: every item row of the file, the ones whose SKU is already stored as `stored` rows
@@ -307,7 +314,10 @@ const order: ReadonlyArray<Field> = [
 ]
 
 /** Three values of a file column, for the person choosing which column feeds a field. */
-const samplesOf = (table: StagedTable, index: number): ReadonlyArray<string> => {
+const samplesOf: {
+  (index: number): (table: StagedTable) => ReadonlyArray<string>
+  (table: StagedTable, index: number): ReadonlyArray<string>
+} = dual(2, (table: StagedTable, index: number): ReadonlyArray<string> => {
   const seen: Array<string> = []
   for (const row of table.rows) {
     const text = filledAt(row, index)
@@ -315,7 +325,7 @@ const samplesOf = (table: StagedTable, index: number): ReadonlyArray<string> => 
     if (seen.length === 3) break
   }
   return seen
-}
+})
 
 /**
  * Our fields as the region's columns, the name first, each saying which file column fed it. A required field with
@@ -345,37 +355,50 @@ export const regionColumns: {
   ]
 )
 
-const itemColumns = (
-  mapping: ReadonlyArray<ColumnMatch>,
-  unused: ReadonlyArray<UnusedColumn>,
-  table: StagedTable
-): ReadonlyArray<ReviewColumn> =>
-  A.map(order, (field) => {
-    const match = A.findFirst(mapping, (candidate) => candidate.field === field)
-    const column = O.flatMap(match, matchedColumn)
-    const missing =
-      O.isSome(match) && O.isNone(column) && A.contains(requiredFields, field) && A.isReadonlyArrayNonEmpty(unused)
-    return ReviewColumn.make({
-      id: field,
-      label: fieldLabels[field],
-      ...layout[field],
-      match: O.orElse(
-        O.map(column, (column) =>
-          RegionColumnMatch.cases.matched.make({
-            source: column.header,
-            by: "name",
-            samples: column.examples
-          })
-        ),
-        () =>
-          missing
-            ? RegionColumnMatch.cases.unmatched.makeOption({
-                candidates: A.map(unused, (column) => ({
-                  source: column.label,
-                  samples: samplesOf(table, column.index)
-                }))
-              })
-            : O.none()
-      )
+const itemColumns: {
+  (
+    unused: ReadonlyArray<UnusedColumn>,
+    table: StagedTable
+  ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
+  (
+    mapping: ReadonlyArray<ColumnMatch>,
+    unused: ReadonlyArray<UnusedColumn>,
+    table: StagedTable
+  ): ReadonlyArray<ReviewColumn>
+} = dual(
+  3,
+  (
+    mapping: ReadonlyArray<ColumnMatch>,
+    unused: ReadonlyArray<UnusedColumn>,
+    table: StagedTable
+  ): ReadonlyArray<ReviewColumn> =>
+    A.map(order, (field) => {
+      const match = A.findFirst(mapping, (candidate) => candidate.field === field)
+      const column = O.flatMap(match, matchedColumn)
+      const missing =
+        O.isSome(match) && O.isNone(column) && A.contains(requiredFields, field) && A.isReadonlyArrayNonEmpty(unused)
+      return ReviewColumn.make({
+        id: field,
+        label: fieldLabels[field],
+        ...layout[field],
+        match: O.orElse(
+          O.map(column, (column) =>
+            RegionColumnMatch.cases.matched.make({
+              source: column.header,
+              by: "name",
+              samples: column.examples
+            })
+          ),
+          () =>
+            missing
+              ? RegionColumnMatch.cases.unmatched.makeOption({
+                  candidates: A.map(unused, (column) => ({
+                    source: column.label,
+                    samples: samplesOf(table, column.index)
+                  }))
+                })
+              : O.none()
+        )
+      })
     })
-  })
+)

@@ -9,6 +9,7 @@ import { useAtom, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -158,13 +159,23 @@ const makeQueue = (region: Region): Queue => {
 const QueueScope = ScopedAtom.make((region: Region) => Atom.make(makeQueue(region)))
 
 // Decide how an absent cell is drawn only where the screen needs text.
-const cellText = (cells: TotalCells, column: string): string => TotalCells.textOrEmpty(cells, column)
+const cellText: {
+  (column: string): (cells: TotalCells) => string
+  (cells: TotalCells, column: string): string
+} = dual(2, (cells: TotalCells, column: string): string => TotalCells.textOrEmpty(cells, column))
 
-const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string =>
+const nameOf: {
+  (first: O.Option<ReviewColumn>): (view: RowView) => string
+  (view: RowView, first: O.Option<ReviewColumn>): string
+} = dual(2, (view: RowView, first: O.Option<ReviewColumn>): string =>
   O.match(firstCellName(view, first), { onNone: () => `Row ${ReviewRow.nameOf(view.row)}`, onSome: (name) => name })
+)
 
 /** One line of context under the name: the columns the caller marked, with their labels; a code in its own face. */
-const contextOf = (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): React.ReactNode =>
+const contextOf: {
+  (columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): (view: RowView) => React.ReactNode
+  (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): React.ReactNode
+} = dual(3, (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): React.ReactNode =>
   A.map(
     A.take(
       A.filter(
@@ -181,6 +192,7 @@ const contextOf = (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: st
       </React.Fragment>
     )
   )
+)
 
 const first = { "data-first-action": "" }
 
@@ -244,7 +256,9 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
       onSome: (column) => column
     }
   )
-  const n = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId)).length
+  // The ticked rows, as the desk's band takes them: an unticked row is left out of every group answer.
+  const ticked = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId))
+  const n = ticked.length
   const choices = choicesOf(group)
   return (
     <Item variant="outline" className="w-full min-w-0">
@@ -266,7 +280,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
         <div className="flex w-full min-w-0 flex-col gap-2">
           {O.match(choices, {
             onNone: () => (
-              <Button size="touch" {...first} onClick={() => groupActions.accept(group.id)}>
+              <Button size="touch" {...first} disabled={n === 0} onClick={() => groupActions.accept(group.id)}>
                 {group.mixed === true
                   ? `Accept for ${n}`
                   : O.match(group.label, {
@@ -284,6 +298,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
                     size="touch"
                     className="flex-1"
                     {...(at === 0 ? first : {})}
+                    disabled={n === 0}
                     onClick={() => groupActions.choose(group.id, choice)}
                   >
                     {valueWords(group, choice)} for {n}
@@ -296,12 +311,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
             <Button variant="outline" size="touch" onClick={() => props.onSplit(group.id)}>
               Review {n} one by one
             </Button>
-            <Button
-              variant="outline"
-              size="touch"
-
-              onClick={() => groupActions.leaveOut(group.rowIds)}
-            >
+            <Button variant="outline" size="touch" disabled={n === 0} onClick={() => groupActions.leaveOut(ticked)}>
               Leave out {n}
             </Button>
           </div>
@@ -669,7 +679,7 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
   const labels = useAtomValue(queueOf.labels)
   const list = useAtomValue(region.list)
   const columns = useAtomValue(region.input.columns)
-  const excluded = useAtomValue(region.ui).excluded
+  const excluded = useAtomValue(region.excluded)
   const kinds = useAtomValue(region.kinds)
   const words = useAtomValue(region.words)
   const readOnly = useAtomValue(region.input.readOnly)

@@ -27,7 +27,14 @@ import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/inte
 import { helpersNotDual, mutableProperties } from "../src/commands/Laws/internal/shapesCode.ts"
 import { inTree, json, ledgerOf, onMain, printed } from "./support/tree.ts"
 
-const lines = (source: string, offsets: typeof helpersNotDual) => readListed({ file: "a.tsx", source }, offsets).found
+const lines: {
+  (offsets: typeof helpersNotDual): (source: string) => ReadonlyArray<number>
+  (source: string, offsets: typeof helpersNotDual): ReadonlyArray<number>
+} = dual(
+  2,
+  (source: string, offsets: typeof helpersNotDual): ReadonlyArray<number> =>
+    readListed({ file: "a.tsx", source }, offsets).found
+)
 
 const helpers = `import { dual } from "effect/Function"
 export const refusal = (method: string, key: string, cause: unknown) => [method, key, cause]

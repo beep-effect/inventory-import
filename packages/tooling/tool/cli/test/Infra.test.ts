@@ -1,0 +1,113 @@
+/**
+ * `infra setup` and `infra export` as the owner runs them, through their commands: a run that stops prints why on
+ * standard error and fails with `CheckFailed`, which only sets the exit code. Each case here stops before the first
+ * tool, so the workstation is a stand-in that is never reached; what each step says is `InfraSetup.test.ts`'s and
+ * `DatabaseDump.test.ts`'s.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
+import type * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import type * as Path from "effect/Path"
+import * as P from "effect/Predicate"
+import type * as Stdio from "effect/Stdio"
+import type * as Terminal from "effect/Terminal"
+import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { CheckFailed } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { infraExportCommand, infraSetupCommand } from "../src/commands/Infra/Infra.command.ts"
+import type { Choice, WorkstationShape } from "../src/commands/Infra/Workstation.service.ts"
+import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { consoleMark, linesSince } from "./support/console.ts"
+
+const untouched = "The workstation was reached, and none of these runs gets that far"
+
+/** A workstation that is never reached: each case stops before its first tool. */
+const NotReached = Layer.sync(Workstation, () => {
+  const say: WorkstationShape["say"] = () => Effect.die(untouched)
+  const ask: WorkstationShape["ask"] = dual(2, (_self: string, _args: ReadonlyArray<string>) => Effect.die(untouched))
+  const quiet: WorkstationShape["quiet"] = dual(2, (_self: string, _args: ReadonlyArray<string>) =>
+    Effect.die(untouched)
+  )
+  const hand: WorkstationShape["hand"] = dual(
+    (args) => P.isString(args[0]),
+    (_self: string, _args: ReadonlyArray<string>) => Effect.die(untouched)
+  )
+  const confirm: WorkstationShape["confirm"] = () => Effect.die(untouched)
+  const choose: WorkstationShape["choose"] = dual(2, (_self: string, _choices: A.NonEmptyReadonlyArray<Choice>) =>
+    Effect.die(untouched)
+  )
+  return Workstation.of({ say, ask, quiet, hand, confirm, choose })
+})
+
+/** What the commands run with: the stand-in, this repository, Node's services, and the owner's two variables. */
+const services = Layer.mergeAll(
+  NotReached,
+  Repo.layer(),
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ USER: "ben", HOME: "/home/ben" }))
+).pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Digest.layerWebCrypto))
+
+const setupWith = Command.runWith(infraSetupCommand, { version: "0.0.0" })
+const exportWith = Command.runWith(infraExportCommand, { version: "0.0.0" })
+
+layer(services)("infra, as it stops", (it) => {
+  it.effect(
+    "setup with no size says how much to set up, on standard error, and fails with CheckFailed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      | ChildProcessSpawner.ChildProcessSpawner
+      | FileSystem.FileSystem
+      | Path.Path
+      | Repo
+      | Stdio.Stdio
+      | Terminal.Terminal
+      | Workstation
+    > {
+      const mark = yield* consoleMark
+      const result = yield* Effect.result(setupWith([]))
+      assertFailure(result, CheckFailed.make({}))
+      const [logs, errors] = yield* linesSince(mark)
+      expect([logs, errors]).toEqual([
+        [],
+        [
+          "Say how much to set up: `--test-stage` (a test stage and its address), `--staging` (the repository's stack) or `--production`. `--dry-run` prints the steps and starts nothing."
+        ]
+      ])
+    })
+  )
+
+  it.effect(
+    "export of a stage that names none says so, on standard error, and fails with CheckFailed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      | ChildProcessSpawner.ChildProcessSpawner
+      | FileSystem.FileSystem
+      | Path.Path
+      | Stdio.Stdio
+      | Terminal.Terminal
+      | Workstation
+    > {
+      const mark = yield* consoleMark
+      const result = yield* Effect.result(exportWith(["--stage", "Prod!"]))
+      assertFailure(result, CheckFailed.make({}))
+      const [logs, errors] = yield* linesSince(mark)
+      expect([logs, errors]).toEqual([
+        [],
+        ['"Prod!" is no stage\'s name: lower-case letters, digits, - and _. Nothing was started.']
+      ])
+    })
+  )
+})

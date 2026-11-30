@@ -63,7 +63,10 @@ export const sending = (input: Draft): Stepped => {
  * The rows that were out go back under whatever was decided since, with what the server may now hold of each: none of
  * them is live any more.
  */
-const backToUnsent = (draft: Draft, rows: Sides, mayHold: (sent: Side) => Side["seen"]): Draft =>
+const backToUnsent: {
+  (rows: Sides, mayHold: (sent: Side) => Side["seen"]): (draft: Draft) => Draft
+  (draft: Draft, rows: Sides, mayHold: (sent: Side) => Side["seen"]): Draft
+} = dual(3, (draft: Draft, rows: Sides, mayHold: (sent: Side) => Side["seen"]): Draft =>
   editing(noneLive({ ...draft, flight: O.none() }), (book) => {
     for (const [rowId, sent] of R.toEntries(rows)) {
       if (O.isSome(latest(book, rowId))) {
@@ -73,6 +76,7 @@ const backToUnsent = (draft: Draft, rows: Sides, mayHold: (sent: Side) => Side["
       }
     }
   })
+)
 
 /** Back, with a fate not known: the server may hold each of them. */
 export const landingUnknown: {

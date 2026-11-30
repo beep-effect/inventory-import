@@ -20,6 +20,7 @@
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 // Local change: `Result`, for the same.
@@ -320,7 +321,7 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
         />
       ) : (
         <span data-slot="data-grid-cell-content" dir="auto" className="ms-auto tabular-nums">
-          {displayNumber === null ? "" : formatNumberForDisplay(displayNumber, format)}
+          {displayNumber === null ? "" : formatNumberForDisplay(displayNumber, { format })}
         </span>
       )}
     </DataGridCell>
@@ -482,7 +483,7 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
     commandRef.current?.focus()
   }
 
-  const displayLabel = value ? getOptionLabel(options, value) : null
+  const displayLabel = value ? getOptionLabel(value, options) : null
 
   return (
     <DataGridCell<TData> {...props} ref={containerRef} onMouseDown={isEditing ? onEditingCellMouseDown : undefined}>
@@ -622,7 +623,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
     }
   }
 
-  const displayLabels = selectedValues.map((value) => getOptionLabel(options, value)).filter(Boolean)
+  const displayLabels = selectedValues.map((value) => getOptionLabel(value, options)).filter(Boolean)
 
   const selectedValuesSet = MutableHashSet.fromIterable(selectedValues)
 
@@ -652,7 +653,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
           <Command className="bg-transparent p-px **:data-[slot=command-input-wrapper]:min-w-16 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0 **:data-[slot=input-group]:h-auto! **:data-[slot=input-group]:rounded-none! **:data-[slot=input-group]:border-none **:data-[slot=input-group]:bg-transparent **:data-[slot=input-group-addon]:hidden **:data-[slot=input-group]:dark:bg-transparent">
             <div className="flex flex-wrap items-center gap-1 border-b px-3.5 py-2 has-data-[slot=badge]:px-1.75">
               {selectedValues.map((value) => {
-                const label = getOptionLabel(options, value)
+                const label = getOptionLabel(value, options)
 
                 return (
                   <Badge key={value} variant="secondary" className="gap-1 px-1.5 py-px">
@@ -1538,17 +1539,16 @@ function getOverlapOffset(rowHeight: RowHeightValue) {
   return -getRowHeightValue(rowHeight) + CELL_BORDER_WIDTH
 }
 
-function setCellEditing<TData extends RowData>(
-  cell: DataGridCellProps<TData>["cell"],
-  open: boolean,
-  readOnly: boolean
-) {
+const setCellEditing: {
+  (open: boolean, readOnly: boolean): <TData extends RowData>(cell: DataGridCellProps<TData>["cell"]) => void
+  <TData extends RowData>(cell: DataGridCellProps<TData>["cell"], open: boolean, readOnly: boolean): void
+} = dual(3, <TData extends RowData>(cell: DataGridCellProps<TData>["cell"], open: boolean, readOnly: boolean): void => {
   if (open && !readOnly) {
     cell.startEditing()
   } else {
     cell.table.stopEditing()
   }
-}
+})
 
 function getPendingChar<TData extends RowData>(cell: DataGridCellProps<TData>["cell"]) {
   return cell.table.getEditingCell()?.pendingChar ?? null
@@ -1558,11 +1558,17 @@ function onEditingCellMouseDown(event: React.MouseEvent) {
   event.preventDefault()
 }
 
-function getOptionLabel(options: ColumnSelectOption[], value: string) {
+const getOptionLabel: {
+  (options: ColumnSelectOption[]): (value: string) => string
+  (value: string, options: ColumnSelectOption[]): string
+} = dual(2, (value: string, options: ColumnSelectOption[]): string => {
   return options.find((option) => option.value === value)?.label ?? value
-}
+})
 
-function validateFile(file: File, maxFileSize: number, acceptedTypes: string[] | null): string | null {
+const validateFile: {
+  (maxFileSize: number, acceptedTypes: string[] | null): (file: File) => string | null
+  (file: File, maxFileSize: number, acceptedTypes: string[] | null): string | null
+} = dual(3, (file: File, maxFileSize: number, acceptedTypes: string[] | null): string | null => {
   if (maxFileSize && file.size > maxFileSize) {
     return `File size exceeds ${formatFileSize(maxFileSize)}`
   }
@@ -1583,7 +1589,7 @@ function validateFile(file: File, maxFileSize: number, acceptedTypes: string[] |
     }
   }
   return null
-}
+})
 
 function useFileDropTarget(onDropFiles: (files: File[]) => void) {
   const [isDragActive, setIsDragActive] = useAtom(fileDragActive(React.useId()))
