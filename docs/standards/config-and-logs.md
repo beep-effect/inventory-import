@@ -3,7 +3,7 @@ type: Standard
 title: Settings, logs and traces
 description: Settings and secrets come through Effect Config on the server, a missing setting turns its feature off, and logs, failures and spans are useful without leaking anything.
 tags: [effect, cloudflare, security]
-status: draft
+status: stable
 ---
 
 ## Settings
@@ -67,6 +67,7 @@ status: draft
   every failure before it answers ([errors](errors.md)). Check: a test with two bad inputs gets both back.
 - **Teardown is honest**: resources are scoped and their finalizers run where the runtime runs them. A Worker isolate
   can be dropped without a hook, and the code says so where that matters. Check: the comment sits beside the layer.
+  What a request's own scope and a client that leaves are held to is under [Teardown](#teardown).
 
 ## Traces
 

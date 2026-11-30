@@ -18,7 +18,7 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 | 4 | The `.metrics.ts` kind; instruments for model use, row outcomes, uploads and refusals | 1 | done |
 | 5 | The site Worker exports under the model Worker's rule, with the authorization header, flushed under `waitUntil` with a timeout; one rate setting per stage, shared with Cloudflare's sampling | 1; turning it on is Benjamin's (a collector URL) | done |
 | 6 | The per-request scope guarded on every exit, with a law for scopes opened by hand; reads stop when the client leaves and writes finish; one browser runtime under hot reload | a measurement of what a Worker is told when a connection drops | done |
-| 7 | `config-and-logs.md` promoted from draft; the reference's telemetry half; the list of general fixes for create-beep-app and beep-effect | 1 to 6 | todo |
+| 7 | `config-and-logs.md` promoted from draft; the reference's telemetry half; the list of general fixes for create-beep-app and beep-effect | 1 to 6 | done |
 
 ## Acceptance
 
@@ -36,8 +36,8 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 - [x] A request that fails or is interrupted closes its telemetry scope (a test); a search whose client leaves ends
       its span as interrupted, and a Confirm whose client leaves still writes and records its result.
       Checked in tests, where the request's `signal` is aborted by hand; not seen on a deployed Worker.
-- [ ] `config-and-logs.md` is no longer a draft, the reference's telemetry half exists, and the brief's upstream
-      list is written.
+- [x] `config-and-logs.md` is no longer a draft, the reference's telemetry half exists, and the brief's upstream
+      list is written ([UPSTREAM.md](UPSTREAM.md)).
 
 ## Decisions
 
@@ -132,4 +132,32 @@ All in [the packet's decisions](../../explorations/observability/decisions/), on
   cannot be started. It does not prove the guard is on the same scope.
 - **Step 6: the browser's one runtime is `import.meta.hot.dispose` on `appRuntime`.** Not seen on screen: no dev
   server was started for it. The browser exporters' scope stays open for the life of the page, as before.
+- **Step 7: the standard is `stable`**, read against the code: every path and every `bun run` it names exists, and
+  each rule but one has its check (a span on every service call is held by review). The upstream list is
+  `UPSTREAM.md` beside this plan, since the brief is the exploration's and is not rewritten after graduation.
+  Nothing was sent upstream: which rows become pull requests there is Benjamin's.
+
+## Closing note
+
+Closed 2026-11-30, with one acceptance line open ([the decision](../../explorations/observability/decisions/2026-11-30-rich-telemetry-closes-collector-open.md)); the upstream list stays a list ([the decision](../../explorations/observability/decisions/2026-11-30-upstream-list-only.md)).
+
+The seven steps merged as #319, #333, #340, #348, #344, #365 and this one, with #364 between (a span test and the
+hosted upload staging crossed on main).
+
+**What changed.** A Confirm's span says whose it is, which import, and its rows by the five outcome words, adding up
+to the rows in the file; nothing a person typed is on any span or line. Every log line carries its trace and span
+ids, in both Workers. A model call records tokens, cost and whether a fallback answered. Attribute keys, metric
+labels, instruments and hand-opened scopes are each held by a law. A write runs to its end when its client leaves.
+
+**What is left.** One acceptance line is open and stays open: spans, logs and metrics arriving at a collector in a
+test stage. Export is off until a collector URL is set, which is Benjamin's step. That a Worker is told when a
+client disconnects is from Cloudflare's documentation and was not measured on the edge.
+
+**What was learned.**
+
+- An audit's claim about a library's default is checked against the installed source before a step is built on it:
+  research 04 said handlers run uninterruptibly, and the router makes them interruptible.
+- Two pull requests green alone can turn main red together when one moves a write and the other reads its span
+  (#347 and #348). A span a test reads by name is part of the contract of the code that makes it.
+- An in-memory store answers in one turn, so interruption can only be tested on the real one.
 
