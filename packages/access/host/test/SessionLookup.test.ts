@@ -9,18 +9,19 @@
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Headers from "effect/http/Headers"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
+import { AuthEmail, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -28,6 +29,8 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
+import { dana, danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
 
 const membership: {
   (removed: boolean): (member: Member) => MemoryMembership
@@ -41,13 +44,6 @@ const membership: {
   })
 )
 
-const dana = Member.make({
-  id: MemberId.make("mem_dana"),
-  name: "Dana Whitfield",
-  role: "editor",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 const elena = Member.make({
   id: MemberId.make("mem_elena"),
   name: "Elena Sokolova",
@@ -65,24 +61,13 @@ const priya = Member.make({
 })
 
 const twins = accessMemory({
-  accounts: [
-    { userId: UserId.make("usr_mem_dana"), name: "Dana Whitfield", email: AccountEmail.make("dana@example.com") }
-  ],
-  memberships: [membership(dana, false), membership(elena, false), membership(priya, true)]
+  accounts: [danaAccount],
+  memberships: [danaMembership, membership(elena, false), membership(priya, true)]
 })
 
 const lookupOver = (auth: Layer.Layer<BetterAuth>) => SessionLookupLive.pipe(Layer.provide(Layer.merge(twins, auth)))
 
-/** Dana's session, ending at `expiresAt`: seven days on by default, as Better Auth stores a new one. */
-const danaSession = (expiresAt: DateTime.Utc) =>
-  AuthSession.make({
-    userId: AuthUserId.make("usr_mem_dana"),
-    email: AuthEmail.make("dana@example.com"),
-    activeOrganizationId: O.some(AuthOrganizationId.make("org_prairie")),
-    expiresAt
-  })
-
-const danaSignedIn = BetterAuthTest.signedIn(danaSession(DateTime.makeUnsafe("1970-01-08T00:00:00.000Z")))
+const danaSignedIn = BetterAuthTest.signedIn(danaSession(sevenDayExpiry))
 
 const verdictOf = (headers: Headers.Headers) => Effect.flatMap(SessionLookup, (sessions) => sessions.verdictOf(headers))
 
@@ -100,10 +85,10 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
   it.effect(
     "acts as Dana, trusted for one minute from the verdict",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+      yield* TestClock.adjust(Duration.minutes(2))
       const verdict = yield* verdictOf(Headers.empty)
       expect(verdict.member).toEqual(dana)
-      // The test clock starts at the epoch.
-      expect(DateTime.formatIso(verdict.until)).toBe("1970-01-01T00:01:00.000Z")
+      expect(DateTime.formatIso(verdict.until)).toBe("1970-01-01T00:03:00.000Z")
     })
   )
 
@@ -180,11 +165,12 @@ layer(
 })
 
 layer(lookupOver(BetterAuthTest.signedIn(danaSession(DateTime.makeUnsafe("1970-01-01T00:00:20.000Z")))))(
-  "Dana's session ending in twenty seconds",
+  "Dana's session ending before the verdict's minute",
   (it) => {
     it.effect(
       "is trusted until the session ends, not for the whole minute",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+        yield* TestClock.adjust(Duration.seconds(5))
         const verdict = yield* verdictOf(Headers.empty)
         expect(verdict.member).toEqual(dana)
         expect(DateTime.formatIso(verdict.until)).toBe("1970-01-01T00:00:20.000Z")

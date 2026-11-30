@@ -12,23 +12,48 @@
  * @packageDocumentation
  */
 
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { Role } from "@inventory/kernel/Role"
+import { DisplayName } from "@inventory/kernel/Text"
+
+import { $AccessHostId } from "./identity.ts"
+
+const $I = $AccessHostId.create("TestAccounts")
+
 /** The one password of every test account. Written in README.md; it opens nothing outside a local database. */
 export const testAccountPassword = "local-test-password"
 
-/** One membership of a test account: `role` null for a member seeds/organizations.sql holds, linked to the account. */
-type SeededMembership = {
-  readonly memberId: string
-  readonly organizationId: string
-  readonly role: "admin" | "editor" | "viewer" | null
-}
+class SeededMembership extends S.Opaque<SeededMembership, { readonly brand: unique symbol }>()(
+  S.Struct({
+    memberId: MemberId.pipe(S.annotateKey({ description: "The member to link or create" })),
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The member's organization" })),
+    role: Role.pipe(
+      S.annotateKey({ description: "The new member's role, or null to link an existing member" }),
+      S.OptionFromNullOr
+    )
+  }).pipe($I.annoteSchema("SeededMembership", { description: "A membership linked or created by the account seed" }))
+) {}
+
+class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: unique symbol }>()(
+  S.Struct({
+    userId: UserId.pipe(S.annotateKey({ description: "The user the seed creates" })),
+    name: DisplayName.pipe(S.annotateKey({ description: "The account holder's display name" })),
+    email: AccountEmail.pipe(S.annotateKey({ description: "The email the account signs in with" })),
+    memberships: S.Array(SeededMembership).pipe(S.annotateKey({ description: "The organizations the account joins" }))
+  }).pipe($I.annoteSchema("SeededAccount", { description: "A seeded sign-in account and its memberships" }))
+) {}
+
+const SeedList = S.Array(SeededAccount).pipe(
+  $I.annoteSchema("SeedList", { description: "The local test accounts in sign-in order" })
+)
 
 /** The seeded people: user id, name, email and memberships, in the order the sign-in page lists them. */
-export const seededAccounts: ReadonlyArray<{
-  readonly userId: string
-  readonly name: string
-  readonly email: string
-  readonly memberships: ReadonlyArray<SeededMembership>
-}> = [
+export const seededAccounts = S.decodeResult(SeedList)([
   {
     userId: "usr_dana",
     name: "Dana Whitfield",
@@ -62,4 +87,7 @@ export const seededAccounts: ReadonlyArray<{
     email: "tom@sample-supply.test",
     memberships: [{ memberId: "mem_tom", organizationId: "org_northline", role: null }]
   }
-]
+]).pipe(
+  Result.flatMap(S.encodeResult(SeedList)),
+  Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." }))
+)

@@ -107,9 +107,9 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I`Sess
         ): Effect.fn.Return<SessionState> {
           // A stage with its own password for the test accounts never offers them in one click: the page would
           // have to hand that password to whoever opens it.
-          const offered = settings.testAccounts && O.isNone(settings.testAccountPassword)
-          const found = offered ? yield* directory.testAccounts(userIds) : []
-          const accounts = offered ? O.some(found) : O.none()
+          const accounts = yield* settings.testAccounts && O.isNone(settings.testAccountPassword)
+            ? directory.testAccounts(userIds).pipe(Effect.asSome)
+            : Effect.succeedNone
           const features = SignInFeatures.make({
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })

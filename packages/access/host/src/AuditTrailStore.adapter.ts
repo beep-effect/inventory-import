@@ -20,11 +20,15 @@ import { Activity } from "@inventory/kernel/Activity"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { $AccessHostId } from "./internal/identity.ts"
+
+const $I = $AccessHostId.create("AuditTrailStore")
+
 /** How many lines of the audit trail one organization has, as the count query answers it. */
 class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique symbol }>()(
-  S.Struct({ n: S.Int }).annotate({
-    description: "COUNT(*) of an organization's audit lines"
-  })
+  S.Struct({
+    n: S.Natural.pipe(S.annotateKey({ description: "The number of audit lines returned by COUNT(*)" }))
+  }).pipe($I.annoteSchema("ActivityCount", { description: "The total number of audit lines in one organization" }))
 ) {}
 
 /**

@@ -10,9 +10,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { BetterAuthOptions } from "better-auth"
@@ -26,16 +28,32 @@ import { HookRefused, hook } from "@beep/better-auth/Hooks"
 
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
+import type { Role } from "@inventory/kernel/Role"
+
+import { $AccessHostId } from "./identity.ts"
+
+const $I = $AccessHostId.create("AuthOptions")
+
+class InvalidAuthBaseUrl extends S.TaggedError<InvalidAuthBaseUrl, { readonly brand: unique symbol }>()(
+  "InvalidAuthBaseUrl",
+  { message: S.String.pipe(S.annotateKey({ description: "Why the sign-in address was refused" })) },
+  $I.annoteError<InvalidAuthBaseUrl>("InvalidAuthBaseUrl", { description: "The configured sign-in address is invalid" })
+) {}
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so
  * the person who creates an organisation can manage it; editor and viewer hold none, so membership changes need an
  * admin. What an editor may do that a viewer may not is decided by `requireRole` in the handlers, not here.
  */
-export const organizationRoles = { admin: ownerAc, editor: memberAc, viewer: memberAc }
+export const organizationRoles = { admin: ownerAc, editor: memberAc, viewer: memberAc } satisfies Record<
+  Role,
+  typeof ownerAc | typeof memberAc
+>
 
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */
-const sessionSeconds = 60 * 60 * 24 * 7
+const sessionExpiry = Duration.days(7)
+const sessionRenewalAge = Duration.days(1)
+const rateLimitWindow = Duration.minutes(1)
 
 /** What a password found in known breaches is told, in the app's own words. */
 export const pwnedPasswordMessage =
@@ -102,6 +120,7 @@ export const authRules = (input: AuthRulesInput) => {
   const backgroundOptions: Pick<NonNullable<BetterAuthOptions["advanced"]>, "backgroundTasks"> = R.getSomes({
     backgroundTasks: O.map(settings.backgroundTasks, (handler) => ({ handler }))
   })
+  const window = Duration.toSeconds(rateLimitWindow)
   return {
     appName: "Inventory",
     // Unset locally: Better Auth then takes the origin of each request, so any dev or preview port works.
@@ -109,7 +128,13 @@ export const authRules = (input: AuthRulesInput) => {
     basePath: "/api/auth",
     // The configured address is the one trusted origin (the request's own when none is set). A sign-in, a callback or
     // a redirect from or to anywhere else is refused (INVALID_ORIGIN, INVALID_CALLBACK_URL).
-    trustedOrigins: A.map(O.toArray(address), (url) => new URL(url).origin),
+    trustedOrigins: A.map(
+      O.toArray(address),
+      (url) =>
+        S.decodeResult(S.URLFromString)(url).pipe(
+          Result.getOrThrowWith(() => InvalidAuthBaseUrl.make({ message: "BETTER_AUTH_URL is not a valid URL." }))
+        ).origin
+    ),
     // A person cannot rename themselves (or change their picture) through Better Auth's `update-user`: it answers 404.
     // The app never compares names for permissions (identity is the id), and a name that changes under a decision
     // would still mislead whoever reads the activity list. Removing a member, leaving and deleting an organization
@@ -131,8 +156,8 @@ export const authRules = (input: AuthRulesInput) => {
       ...passwordOptions
     },
     session: {
-      expiresIn: sessionSeconds,
-      updateAge: 60 * 60 * 24,
+      expiresIn: Duration.toSeconds(sessionExpiry),
+      updateAge: Duration.toSeconds(sessionRenewalAge),
       // Off: every request reads the session row, so signing out or a revoked session ends at once, in every tab. A
       // cookie cache saves that one D1 read per request and in exchange keeps a revoked session working until the
       // cache expires: `{ enabled: true, maxAge: 60 }` accepts up to a minute of it. That is a production choice to
@@ -144,12 +169,12 @@ export const authRules = (input: AuthRulesInput) => {
       enabled: settings.rateLimit,
       // Workers keep no memory between isolates, so counters live in D1 (the `rateLimit` table).
       storage: "database",
-      window: 60,
+      window,
       max: 100,
       // Paths are relative to basePath: "/sign-in/email", not "/api/auth/sign-in/email".
       customRules: {
-        "/sign-in/email": { window: 60, max: 10 },
-        "/sign-up/email": { window: 60, max: 5 }
+        "/sign-in/email": { window, max: 10 },
+        "/sign-up/email": { window, max: 5 }
       }
     },
     advanced: {
