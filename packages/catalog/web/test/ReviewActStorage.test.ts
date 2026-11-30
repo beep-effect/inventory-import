@@ -17,7 +17,8 @@ import {
   StoredReviewQueue,
   legacyReviewQueueKeys,
   restoreReviewQueue,
-  reviewQueueKey
+  reviewQueueKey,
+  saveReviewQueue
 } from "../src/internal/reviewActStorage.ts"
 
 it.effect(
@@ -27,10 +28,37 @@ it.effect(
     const saved = StoredReviewQueue.pipe(S.fromJsonString)
     const restored = yield* S.decodeEffect(saved)(onDisk)
     expect(O.isSome(restored)).toBe(true)
+    const key = reviewQueueKey({
+      organizationId: "prairie",
+      memberId: "dana",
+      importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),
+      tab: "tab-1"
+    })
+    const writes: Array<readonly [string, string]> = []
+    const removals: Array<string> = []
+    const storage = {
+      write: (key: string, text: string) => {
+        writes.push([key, text])
+        return O.some(undefined)
+      },
+      remove: (key: string) => {
+        removals.push(key)
+        return O.some(undefined)
+      }
+    }
+    const wrote = yield* saveReviewQueue({ key, queue: restored, storage })
     const rewritten = yield* S.encodeEffect(saved)(restored)
-    const reloaded = yield* S.decodeEffect(saved)(rewritten)
+    expect(wrote).toBe(true)
+    expect(writes).toEqual([[key, rewritten]])
+    const reloaded = yield* restoreReviewQueue({
+      key,
+      storage: { ...storage, keys: () => O.some([]), read: () => O.some(rewritten) }
+    })
     expect(reloaded).toEqual(restored)
     expect(rewritten).toContain("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
+    const removed = yield* saveReviewQueue({ key, queue: O.some([]), storage })
+    expect(removed).toBe(true)
+    expect(removals).toEqual([key])
   })
 )
 

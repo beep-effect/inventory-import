@@ -71,3 +71,16 @@ export const restoreReviewQueue = Effect.fn("ReviewQueue.restore")(function* (in
     onSome: S.decodeEffect(QueueText)
   })
 })
+
+/** Persist the exact queue before an act is sent. False means the browser refused to keep it. */
+export const saveReviewQueue = Effect.fn("ReviewQueue.save")(function* (input: {
+  readonly key: string
+  readonly queue: StoredReviewQueue
+  readonly storage: Pick<BrowserStorage, "write" | "remove">
+}): Effect.fn.Return<boolean, S.SchemaError> {
+  if (!O.exists(input.queue, A.isReadonlyArrayNonEmpty)) {
+    return yield* Effect.sync(() => O.isSome(input.storage.remove(input.key)))
+  }
+  const text = yield* S.encodeEffect(QueueText)(input.queue)
+  return yield* Effect.sync(() => O.isSome(input.storage.write(input.key, text)))
+})
