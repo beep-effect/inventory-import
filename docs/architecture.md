@@ -320,8 +320,10 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
                         models on Durable Objects, the usage model first. `src/ModelWorker.main.ts` is the Worker, its one
                         export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under
-                        `/member` to the member's Api and one under `/server` to the server's, and any other to a 404.
-                        `src/Models.ts` puts it together on the platform it is given (Durable Objects in the Worker,
+                        `/<model>/member` to that model's member Api and one under `/<model>/server` to its server's,
+                        for each model of `src/HostedModel.schema.ts` (`usage` today), and any other to a 404. The
+                        site's Worker forwards a page's `/api/model/<model>/member` there (`/api/model/usage/member`).
+                        `src/Models.host.ts` puts it together on the platform it is given (Durable Objects in the Worker,
                         the memory host in its test). It has no public address (`src/Address.data.ts`): the stack binds it
                         to the site's Worker as `MODEL`. Its own spans, logs and metrics go to the stage's collector,
                         by the site's rule (`src/Telemetry.ts`, host-05); its platform states how long receipts are
