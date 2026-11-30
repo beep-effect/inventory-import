@@ -202,6 +202,20 @@ profile, its copied tests included, with no override.
 `deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
+**How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
+places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is
+compared with the same ledger where the branch left main. A file git sees renamed (`git mv`, both paths staged) is
+held at its old name's number, so its line moves to the new path in the same commit. A split, or a move git does not
+see, is carried by hand (Benjamin, 2026-11-29: a moved or split file's entries follow it, and the count never grows):
+each new file's line names the files on main its places came from, in the part of the package the new file is in,
+`"packages/x/src/Left.tsx": { "places": 5, "from": ["packages/x/src/Big.tsx"] }`. Each path in `from` is one main's
+ledger lists; the places of every line that names it, with what it still holds itself, come to no more than main held
+it at, and lines that name a source in common share one total. A file carried on main is a source like any other, so
+a file split again in the next change names the carried one. Once the change merges, `from` has done its work: it may
+be taken off, and it must be in the change that next changes the line's number (the law then says to write the number
+alone), so it never outlasts the line. A line left as main has it keeps its `from` without a word, so no other change
+turns red for it. The pull request's body lists each line carried.
+
 **Where a file sits and how it is read**, two laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):

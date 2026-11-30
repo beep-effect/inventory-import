@@ -30,6 +30,15 @@
  * committed), git sees no move but a new file, beside the old name changed or, when the file there is the base's own,
  * unchanged; and the moved file is refused as any new file is.
  *
+ * A split, or a move git does not see, is carried by hand (Benjamin, 2026-11-29: a moved or split file's entries
+ * follow it, and the count never grows): the new path's line names where its places came from,
+ * `{ "places": 5, "from": ["packages/x/src/Big.tsx"] }`, in the part of the package the new file is in. Each path in
+ * `from` must be one the base's ledger lists, and the places of every line that names it, with what it still holds
+ * itself, come to no more than the base held it at (lines that name several share one total). A chain works the same
+ * way: a carried file on main is a source like any other. A `from` has done its work once main lists its line: it may
+ * be taken off then, and it must be in the change that next changes the line, so it lasts no longer than the line's
+ * number does. A line left as it is on main keeps its `from` without a word, so a merge after it turns nothing red.
+ *
  * @packageDocumentation
  */
 
@@ -41,6 +50,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -51,8 +61,138 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 
+const $I = $RepoCliId.create("commands/Laws/internal/ledger")
+
 /** Each listed file, from the root, with the number of places in it that break the rule. */
 export type Ledger = Readonly<Record<string, number>>
+
+/** A number of places in a ledger: one at least, since a file at none comes off. */
+const Places = S.Int.check(S.isGreaterThanOrEqualTo(1))
+
+/**
+ * The line of a file main's ledger does not list, whose places were carried from files it does: a split, or a move git
+ * does not see as one. `from` names those files, from the root, as main's ledger names them.
+ *
+ * @category schemas
+ */
+export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }>()(
+  S.Struct({
+    places: Places.pipe(S.annotateKey({ description: "The places the file holds now, as a plain line's number" })),
+    from: S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One path main's ledger lists" }))).pipe(
+      S.annotateKey({ description: "The files on main whose places this file holds now" })
+    )
+  }).pipe(
+    $I.annoteSchema("Carried", {
+      description: "A ledger line carried from files main lists, held with them to what main held them at"
+    })
+  )
+) {}
+export declare namespace Carried {
+  export interface Encoded {
+    readonly places: number
+    readonly from: A.NonEmptyReadonlyArray<string>
+  }
+}
+
+/**
+ * One line of a ledger as its part holds it: the file's number of places, or a carried line.
+ *
+ * @category schemas
+ */
+export const LedgerLine = S.Union([Places, Carried]).pipe(
+  $I.annoteSchema("LedgerLine", {
+    description: "A file's number of places, or its places with the files they came from"
+  })
+)
+export type LedgerLine = typeof LedgerLine.Type
+export declare namespace LedgerLine {
+  export type Encoded = number | Carried.Encoded
+}
+
+/** Each listed file, from the root, with its line as written: a number, or a carried line. */
+type LedgerLines = Readonly<Record<string, LedgerLine>>
+
+/** The number of places a line holds the file to. */
+const placesOf = (line: LedgerLine): number => (P.isNumber(line) ? line : line.places)
+
+/**
+ * What the carried lines of a ledger say against the ledger at the base (`before`, by path there), each as one
+ * sentence: a path in `from` the base does not list, and sources whose places come to more than the base held them
+ * at. `carried` is each line the base does not list, with its `from`; `now` is every line's number, so what a source
+ * still holds itself (by its path, or by the path git moved it to: `renamed`, new name to old) is counted too. Lines
+ * that name a source in common share one total.
+ *
+ * @example carriedAgainst({ path: "ledgers/waits.json", now: { "b.ts": 2, "c.ts": 2 }, carried: { "b.ts": ["a.ts"], "c.ts": ["a.ts"] }, before: { "a.ts": 3 }, renamed: {}, partOf: () => "ledgers/waits.json" }) // one sentence: 4 above 3
+ * @category rules
+ */
+const carriedAgainst = (input: {
+  readonly path: string
+  readonly now: Ledger
+  readonly carried: Readonly<Record<string, ReadonlyArray<string>>>
+  readonly before: Ledger
+  readonly renamed: Readonly<Record<string, string>>
+  readonly partOf: (file: string) => string
+}): ReadonlyArray<string> => {
+  const onMain = (source: string): boolean => R.has(input.before, source)
+  const lines = A.sort(R.keys(input.carried), Order.String)
+  const fromOf = (file: string): ReadonlyArray<string> => O.getOrElse(R.get(input.carried, file), A.empty<string>)
+  const unknown = A.flatMap(lines, (file) =>
+    A.map(
+      A.filter(A.dedupe(fromOf(file)), (source) => !onMain(source)),
+      (source) =>
+        `${file}  is in ${input.partOf(file)} with ${source} in its from, but main's ${input.path} does not list ${source}: from names the files main lists that its places came from (the first file of a chain, if ${source} is new in this change too), or fix the file instead`
+    )
+  )
+  // Lines that share a source share one total: each group is the sources reached from one another through a line.
+  let groups: ReadonlyArray<{ readonly sources: ReadonlyArray<string>; readonly lines: ReadonlyArray<string> }> = []
+  for (const file of lines) {
+    const sources = A.filter(A.dedupe(fromOf(file)), onMain)
+    if (A.isReadonlyArrayEmpty(sources)) continue
+    const meets = (group: { readonly sources: ReadonlyArray<string> }) =>
+      A.some(group.sources, (source) => A.contains(sources, source))
+    const joined = A.filter(groups, meets)
+    groups = A.append(
+      A.filter(groups, (group) => !meets(group)),
+      {
+        sources: A.dedupe(
+          A.appendAll(
+            A.flatMap(joined, (group) => group.sources),
+            sources
+          )
+        ),
+        lines: A.append(
+          A.flatMap(joined, (group) => group.lines),
+          file
+        )
+      }
+    )
+  }
+  const count = (file: string): number => O.getOrElse(R.get(input.now, file), () => 0)
+  const over = A.flatMap(groups, (group) => {
+    const held = A.reduce(group.sources, 0, (sum, source) => sum + O.getOrElse(R.get(input.before, source), () => 0))
+    // What each source still holds itself: the line at its path, or at the path git moved it to.
+    const own = A.filter(
+      A.sort(R.keys(input.now), Order.String),
+      (file) =>
+        !R.has(input.carried, file) &&
+        A.contains(
+          group.sources,
+          O.getOrElse(R.get(input.renamed, file), () => file)
+        )
+    )
+    const carried = A.sort(group.lines, Order.String)
+    const total = A.reduce(A.appendAll(carried, own), 0, (sum, file) => sum + count(file))
+    if (total <= held) return []
+    const told = A.join(
+      A.map(A.appendAll(carried, own), (file) => `${file} ${count(file)} in ${input.partOf(file)}`),
+      ", "
+    )
+    return [
+      `${O.getOrElse(A.head(carried), () => "")}  is carried from ${A.join(A.sort(group.sources, Order.String), " and ")}, which main's ${input.path} holds at ${held}, but the lines that hold them now come to ${total} (${told}): a split only moves places. Lower those lines to ${held} in all, or fix the new places`
+    ]
+  })
+  return A.appendAll(unknown, over)
+}
 
 /** How a listed file stands against its number: as it is, gained a place, lost one, or clean. */
 export type Standing = Data.TaggedEnum<{
@@ -250,17 +390,25 @@ export const joinParts =
     return Result.succeed(joined)
   }
 
-/** A ledger as its JSON file holds it: each file with a number of places, one at least. */
-const LedgerJson = S.fromJsonString(S.Record(S.String, S.Int.check(S.isGreaterThanOrEqualTo(1))))
+/** A ledger as its JSON file holds it: each file with its line, a number of places or a carried line. */
+const LedgerJson = S.fromJsonString(S.Record(S.String, LedgerLine))
 
 /** What one part of a ledger holds, in words. */
-const ledgerWhat = "an object of files, each with a number of places, one at least"
+const ledgerWhat =
+  'an object of files, each with a number of places, one at least, or { "places": n, "from": [the files on main they came from] }'
 
-/** Decodes one part of a ledger. */
-const decodeLedger = (text: string): O.Option<Ledger> => S.decodeOption(LedgerJson)(text)
+/** Decodes one part of a ledger, each line as written. */
+const decodeLines = (text: string): O.Option<LedgerLines> => S.decodeOption(LedgerJson)(text)
+
+/** Decodes one part of a ledger: each file's number of places. */
+const decodeLedger = (text: string): O.Option<Ledger> => O.map(decodeLines(text), R.map(placesOf))
+
+/** The carried lines of a ledger: each file with the files its places came from. */
+const carriedOf = (lines: LedgerLines): Readonly<Record<string, Carried["from"]>> =>
+  R.filterMap(lines, (line) => (P.isNumber(line) ? Result.failVoid : Result.succeed(line.from)))
 
 /** A part of a ledger as it is written: two spaces, its files in name order. */
-const LedgerText = S.fromJsonString(S.Record(S.String, S.Int), { space: 2 })
+const LedgerText = S.fromJsonString(S.Record(S.String, LedgerLine), { space: 2 })
 
 /**
  * Writes the ledger `shard` as each package's part: a file in the part of its own package, in name order, a file at
@@ -276,6 +424,11 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
   const found = yield* ledgerPartsIn({ root: repo.root, shard: at.shard })
   if (Result.isFailure(found)) return yield* RepoError.make({ path: at.shard, message: found.failure })
   const partOf = shardFor({ shard: at.shard, packages: found.success.packages })
+  // A carried line keeps its from while it is written again: only its number is the writer's.
+  const carried = Result.match(
+    joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: at.shard, ...found.success }),
+    { onFailure: (): Readonly<Record<string, Carried["from"]>> => ({}), onSuccess: carriedOf }
+  )
   const files = A.filter(ledgerFiles(at.ledger), (file) => O.exists(R.get(at.ledger, file), (n) => n > 0))
   const wanted = A.dedupe(A.map(files, partOf))
   const written = yield* Effect.forEach(
@@ -283,7 +436,13 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
     Effect.fnUntraced(function* (part: string): Effect.fn.Return<string, RepoError> {
       const entries = A.map(
         A.filter(files, (file) => partOf(file) === part),
-        (file): [string, number] => [file, O.getOrElse(R.get(at.ledger, file), () => 0)]
+        (file): [string, LedgerLine] => {
+          const places = O.getOrElse(R.get(at.ledger, file), () => 0)
+          return O.match(R.get(carried, file), {
+            onNone: () => [file, places],
+            onSome: (from) => [file, Carried.make({ places, from })]
+          })
+        }
       )
       const text = yield* S.encodeEffect(LedgerText)(R.fromEntries(entries)).pipe(
         Effect.mapError((cause) => RepoError.make({ path: part, message: cause.message }))
@@ -548,9 +707,29 @@ export const joinedAt = <V>(decode: (text: string) => O.Option<Readonly<Record<s
   })
 
 /**
+ * The lines of the ledger `shard` where HEAD left main (their merge base; HEAD itself on main once it is there): what
+ * tells a carried line that has merged from one still on its way. It is not the comparison's base, which on a push is
+ * the branch's last passing push, where a line carried earlier on the branch is listed already. None when main or the
+ * ledger is not there.
+ */
+const linesOnMain = Effect.fn("ledger.linesOnMain")(function* (
+  shard: string
+): Effect.fn.Return<O.Option<LedgerLines>, RepoError, Repo> {
+  const repo = yield* Repo
+  const main = yield* mainCommit()
+  if (O.isNone(main)) return O.none<LedgerLines>()
+  const merged = yield* repo.run("git", ["merge-base", "HEAD", main.value])
+  if (merged.code !== 0) return O.none<LedgerLines>()
+  const joined = yield* joinedAt(decodeLines)({ commit: Str.trim(merged.stdout), shard })
+  return Result.getOrElse(joined, () => O.none<LedgerLines>())
+})
+
+/**
  * What the ledger `path` (`ledgerShard`), as it is now (`now`), says against the files there are and against the
  * same ledger at the branch's base, each as one sentence naming the part a file is listed in: an entry for a file
- * that is not there, a file the base does not list, a number above the base's, and why the base could not be read.
+ * that is not there, a file the base does not list, a number above the base's, a carried line whose sources the base
+ * does not list or that holds more than they held there (`carriedAgainst`), a `from` kept on a line main lists that
+ * this change has changed, and why the base could not be read.
  *
  * @category rules
  */
@@ -565,6 +744,16 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     shard: input.path,
     packages: Result.match(here, { onFailure: () => [], onSuccess: (parts) => parts.packages })
   })
+  // The carried lines, by the files the caller holds to the ledger: a part that is not a ledger was said by its reader.
+  const carried: Readonly<Record<string, Carried["from"]>> = R.filter(
+    Result.match(
+      Result.flatMap(here, (parts) =>
+        joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: input.path, ...parts })
+      ),
+      { onFailure: (): Readonly<Record<string, Carried["from"]>> => ({}), onSuccess: carriedOf }
+    ),
+    (_, file: string) => R.has(input.now, file)
+  )
   const base = yield* atBase(input.path, input.files)
   // A line whose file git sees moved to one the law reads goes with it: the moved file is held to it by its old name.
   const movedTo = R.fromEntries(
@@ -592,24 +781,66 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   if (Result.isFailure(joined)) return A.append(missing, joined.failure)
   if (O.isNone(joined.success)) return missing
   const before = joined.success.value
+  const wasOf = (file: string): string => O.getOrElse(R.get(base.renamed, file), () => file)
   const moved = A.flatMap(ledgerFiles(input.now), (file) => {
     const now = O.getOrElse(R.get(input.now, file), () => 0)
     // A file renamed since then is held at what main held it under its old name.
-    const was = O.getOrElse(R.get(base.renamed, file), () => file)
+    const was = wasOf(file)
     return O.match(R.get(before, was), {
-      onNone: () => [
-        O.match(R.get(base.retaken, file), {
-          onNone: () =>
-            `${file}  is in ${partOf(file)} but not on main: a ledger only loses files. Fix the file instead`,
-          onSome: (old) =>
-            `${file}  is in ${partOf(file)} but not on main: it was moved from ${old}, and a file is at ${old} again, which keeps what main held there, so this one starts from nothing. Fix the file instead`
-        })
-      ],
+      // A carried line the base does not list is held with its sources, below.
+      onNone: () =>
+        R.has(carried, file)
+          ? []
+          : [
+              O.match(R.get(base.retaken, file), {
+                onNone: () =>
+                  `${file}  is in ${partOf(file)} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": ${now}, "from": [those files] }`,
+                onSome: (old) =>
+                  `${file}  is in ${partOf(file)} but not on main: it was moved from ${old}, and a file is at ${old} again, which keeps what main held there, so this one starts from nothing. Fix the file instead`
+              })
+            ],
       onSome: (held) =>
         now > held
           ? [`${file}  is held at ${now} in ${partOf(file)}, above the ${held} main holds it to: a number only falls`]
           : []
     })
   })
-  return A.appendAll(missing, moved)
+  const carriedHere: Readonly<Record<string, Carried["from"]>> = R.filter(
+    carried,
+    (_, file: string) => !R.has(before, wasOf(file))
+  )
+  const sources = carriedAgainst({
+    path: input.path,
+    now: input.now,
+    carried: carriedHere,
+    before,
+    renamed: base.renamed,
+    partOf
+  })
+  // A from main holds already is spent: it stays while its line is as main has it, and goes when the line changes.
+  const carriedFiles = A.sort(R.keys(carried), Order.String)
+  const onMain = A.isReadonlyArrayEmpty(carriedFiles) ? O.none<LedgerLines>() : yield* linesOnMain(input.path)
+  const spent = A.flatMap(carriedFiles, (file) =>
+    O.match(
+      O.flatMap(onMain, (lines) => R.get(lines, file)),
+      {
+        onNone: () => [],
+        onSome: (there) => {
+          const now = O.getOrElse(R.get(input.now, file), () => 0)
+          const from = O.getOrElse(R.get(carried, file), A.empty<string>)
+          const same =
+            !P.isNumber(there) &&
+            there.places === now &&
+            A.length(there.from) === A.length(from) &&
+            A.every(from, (source) => A.contains(there.from, source))
+          return same
+            ? []
+            : [
+                `${file}  has a from in ${partOf(file)}, but main's ${input.path} lists ${file} already, so its from has done its work: write its number alone ("${file}": ${now})`
+              ]
+        }
+      }
+    )
+  )
+  return A.flatten([missing, moved, sources, spent])
 })
