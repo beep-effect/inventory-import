@@ -65,9 +65,13 @@ export type CreatedAtVariants = readonly [
  * takes no `reference` (it starts as None).
  */
 export type ReferenceVariants = readonly [
-  Holds<Same<(typeof Activity.select.fields.reference)["Type"], (typeof reference.schemas.select)["Type"]>>,
-  Holds<Same<(typeof Activity.select.fields.reference)["Encoded"], (typeof reference.schemas.select)["Encoded"]>>,
-  Holds<Same<(typeof Activity.insert.fields.reference)["Encoded"], (typeof reference.schemas.insert)["Encoded"]>>,
+  Holds<Types.Equals<(typeof Activity.select.fields.reference)["Type"], (typeof reference.schemas.select)["Type"]>>,
+  Holds<
+    Types.Equals<(typeof Activity.select.fields.reference)["Encoded"], (typeof reference.schemas.select)["Encoded"]>
+  >,
+  Holds<
+    Types.Equals<(typeof Activity.insert.fields.reference)["Encoded"], (typeof reference.schemas.insert)["Encoded"]>
+  >,
   Holds<Agree<typeof Activity.json.fields.reference, typeof reference.schemas.json>>,
   Holds<Agree<typeof Activity.jsonCreate.fields.reference, typeof reference.schemas.jsonCreate>>,
   Holds<Agree<typeof Activity.jsonUpdate.fields.reference, typeof reference.schemas.jsonUpdate>>
@@ -75,7 +79,7 @@ export type ReferenceVariants = readonly [
 
 /** `Activity.make` takes a value with no `reference`: the line of anything but a failed attempt leaves it out. */
 export type MakeTakesNoReference = Holds<
-  Same<{} extends Pick<(typeof Activity)["~type.make.in"], "reference"> ? true : false, true>
+  Types.Equals<{} extends Pick<(typeof Activity)["~type.make.in"], "reference"> ? true : false, true>
 >
 
 /** The class itself is the select variant's fields: its own constructor takes the same `id`. */
