@@ -60,6 +60,7 @@ import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
+import { registryOrder, registryOrderSentence } from "./RegistryOrder.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
 import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
@@ -132,6 +133,11 @@ export const fallowProjectsCommand = Command.make("fallow-projects", {}, () =>
 export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(keysSentence))).pipe(
   Command.withDescription("No key-shaped string is in any file git would commit")
 )
+
+/** `laws registry-order`: the root's scripts and turbo.json's tasks are in name order. */
+export const registryOrderCommand = Command.make("registry-order", {}, () =>
+  Effect.flatMap(registryOrder(), emit(registryOrderSentence))
+).pipe(Command.withDescription("The root's package.json scripts and turbo.json's tasks are in name order"))
 
 /** `laws ontology-terms`: the vocabulary's marks are typed helpers' and only the ontology package loads its value. */
 export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
@@ -537,6 +543,7 @@ export const lawsCommand = Command.make("laws").pipe(
     shapesCommand,
     opaqueStructsCommand,
     privatePathsCommand,
+    registryOrderCommand,
     promisesCommand,
     readonlyCommand,
     refCallbacksCommand,

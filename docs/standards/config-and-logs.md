@@ -110,6 +110,13 @@ status: draft
   part of `bun run dev`. With `OTEL_EXPORTER_OTLP_ENDPOINT` set it receives the browser's and the server's traces,
   metrics and logs, the Worker's built per request and sent after the answer; unset, nothing is built or sent. Check:
   `bun run dev` starts with Docker stopped, and a request is no slower with the endpoint unset.
+- **Site Worker exports in a deployed stage.** Staging and production use the same optional collector as the model
+  Worker and Cloudflare. The stack binds the URL and optional authorization as `OTEL_EXPORTER_OTLP_ENDPOINT` and
+  `OTEL_EXPORTER_OTLP_HEADERS`, keeping the header secret. One stage variable, `TELEMETRY_TRACE_SAMPLING_RATE`
+  (0 to 1, default 1), sets the site Worker's OTLP trace rate and Cloudflare's head sampling. The site Worker's
+  OTLP logs and metrics still export at rate zero. Each request schedules its own flush under `waitUntil` after
+  the router answers. The three signals close concurrently, with three seconds per signal and a four-second
+  deadline for waiting on scope closure, after up to two seconds for open spans to end.
 - **Effect DevTools in development, in the browser and in the Worker.** `VITE_EFFECT_DEVTOOLS=true bun run dev` sends
   the browser's spans to the Effect DevTools extension on port 34437; `EFFECT_DEVTOOLS_URL=ws://localhost:34437` in
   `.dev.vars` sends the Worker's, through one client per request finished after the answer, which works inside the
