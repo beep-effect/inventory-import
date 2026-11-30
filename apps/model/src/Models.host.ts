@@ -17,8 +17,10 @@ import * as Layer from "effect/Layer"
 
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
+import type { HostedApis } from "./Model.route.ts"
+import { routeByModel } from "./Model.route.ts"
 import { UsageSession } from "./Session.layer.ts"
-import { UsageHosted, usageWorker } from "./Usage.host.ts"
+import { UsageHosted, usageServed } from "./Usage.host.ts"
 
 /**
  * Every model of the Worker on `platform`, with the Worker's session in front of each, every session and every guarded
@@ -30,6 +32,16 @@ export const modelsOn = <A, E, R, E2, R2>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
 }) => Layer.mergeAll(UsageSession, UsageHosted).pipe(Layer.provide(Layer.merge(host.platform, host.sessions)))
+
+/**
+ * What the Worker answers: its `fetch`, with each model it hosts at that model's two addresses (`Model.route.ts`): the
+ * usage model now, the catalog's joining as one more entry once it is hosted (move 3). Resolved once, when the Worker
+ * starts, on the services `modelsOn` provides.
+ */
+export const modelsWorker = Effect.gen(function* () {
+  const hosted: HostedApis = { usage: yield* usageServed }
+  return { fetch: routeByModel(hosted) }
+})
 
 /**
  * The Worker's answer on its host's `platform` and `sessions`, with its `telemetry` exporter: what
@@ -46,6 +58,6 @@ export const workerOn = <A, E, R, E2, R2, E3, R3>(host: {
 }) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(
     Layer.build,
-    Effect.flatMap((services) => Effect.provideContext(usageWorker, services)),
+    Effect.flatMap((services) => Effect.provideContext(modelsWorker, services)),
     Effect.scoped
   )

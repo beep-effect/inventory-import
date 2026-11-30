@@ -6,7 +6,8 @@
  * break alone, since others imply them: a list's length (each value is listed once), a whole total (the counts are
  * whole and add up to it) and a count's top (the counts add up to the total, which has its own). They stay in the
  * schema for the API's document and for what it generates. The values a list may offer are read from the item's own
- * lists, not from the facets' pattern.
+ * lists, not from the facets' pattern. On the wire, facets read and are sent as the API writes them, and every
+ * facets value generated is sent and read back as itself.
  *
  * @packageDocumentation
  */
@@ -18,6 +19,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
@@ -306,4 +308,39 @@ describe("what the Items filters offer", () => {
     },
     runs
   )
+})
+
+/** Facets of three items as the API sends them: two components and a box, one of them paused, none lot tracked. */
+const sent = {
+  total: 3,
+  category: [
+    { value: "components", count: 2 },
+    { value: "packaging", count: 1 }
+  ],
+  uom: [{ value: "EA", count: 3 }],
+  isActive: [
+    { value: "true", count: 2 },
+    { value: "false", count: 1 }
+  ],
+  lotTracked: [{ value: "false", count: 3 }],
+  quantityOnHand: { min: 0, max: 2455 },
+  unitCost: { min: 0.5, max: 12.5 }
+}
+/** Those facets as the page reads them: each end of a range there. */
+const read: ItemFacets = {
+  ...sent,
+  quantityOnHand: { min: O.some(0), max: O.some(2455) },
+  unitCost: { min: O.some(0.5), max: O.some(12.5) }
+}
+
+const facets = new TestSchema.Asserts(ItemFacets)
+
+describe("what the Items filters offer, on the wire", () => {
+  it.effect("reads the facets the API sends, each end of a range there", () =>
+    facets.decoding().succeedEffect(sent, read)
+  )
+
+  it.effect("is sent as the same facets", () => facets.encoding().succeedEffect(read, sent))
+
+  it.effect("is sent and read back as itself, for every count of items", () => facets.verifyRoundTripEffect())
 })

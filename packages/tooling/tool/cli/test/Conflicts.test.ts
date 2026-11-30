@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Scope from "effect/Scope"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -102,8 +103,9 @@ describe("conflicts census", () => {
     ])
   })
 
-  it.effect("replays each merge of a repository: one conflicted in a plan only, one merged clean", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "replays each merge of a repository: one conflicted in a plan only, one merged clean",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
       const found = yield* inTree(
         { "goals/x/PLAN.md": "| 1 | a | todo |\n", "packages/x/src/a.ts": "export const a = 1\n" },
         Effect.gen(function* () {

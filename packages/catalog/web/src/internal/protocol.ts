@@ -8,6 +8,7 @@
 
 import * as Data from "effect/Data"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -17,10 +18,25 @@ import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSumm
 import type { ChunkNotLoaded } from "@inventory/client/Chunk"
 import type { FileMoved } from "@inventory/client/File"
 
+// What a generated file is drawn from: its name and its text. A browser file has no schema of its own to draw one.
+class DrawnFile extends S.Opaque<DrawnFile, { readonly brand: unique symbol }>()(
+  S.Struct({ name: S.NonEmptyString, text: S.String })
+) {}
+
+// A browser file, passed as it is: the structured clone copies it, and the worker reads it. Only what is generated
+// for it is said here, so it is refused in the same words as before.
+const BrowserFile = S.instanceOf(File, {
+  toCodecArbitrary: () =>
+    S.link<File>()(DrawnFile, {
+      decode: SchemaGetter.transform((drawn: DrawnFile) => new File([drawn.text], drawn.name)),
+      encode: SchemaGetter.forbiddenEncoding
+    })
+})
+
 /** What the page asks the reader: one file, and the sheet the person chose (null the first time). */
 export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique symbol }>()(
   S.Struct({
-    file: S.instanceOf(File).annotateKey({ description: "The browser file chosen by the person" }),
+    file: BrowserFile.annotateKey({ description: "The browser file chosen by the person" }),
     sheet: S.OptionFromNullOr(S.String).annotateKey({
       description: "Chosen sheet, or null on the wire for the first read"
     })

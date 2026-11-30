@@ -1,9 +1,11 @@
 /**
- * THE FORWARDING ROUTE (host-04). A member's page reaches the app's models on this origin, at `/api/model/member`:
- * a call is a POST there (or at a live read's address), and a live read is a WebSocket upgrade at
- * `/api/model/member/<member id>` (Benjamin, 2026-11-26: "Member id in the socket's address"; the library puts the
- * read itself in the query, `?read=`). Each is handed to the usage model's member Api (`Models.usageMember`), and to
- * nothing else: no path here reaches the server Api, which only the site's own code holds (`Models.usageServer`).
+ * THE FORWARDING ROUTE (host-04, host-14). A member's page reaches each of the app's models on this origin at the
+ * model's own address, `/api/model/<model>/member` (`/api/model/usage/member`; "A model's address", Benjamin,
+ * 2026-11-29): a call is a POST there (or at a live read's address), and a live read is a WebSocket upgrade at
+ * `/api/model/<model>/member/<member id>` (Benjamin, 2026-11-26: "Member id in the socket's address"; the library puts
+ * the read itself in the query, `?read=`). Each is handed to the member Api of the model it names (`Models.member`),
+ * and to nothing else: a name the model's Worker does not host (`HostedModel`) is not found, and no path here reaches a
+ * server Api, which only the site's own code holds (`Models.usageServer`).
  *
  * The one thing not to break: the model's Api has no origin check of its own, so this route is the lock. Every
  * request is judged as a write by the cross-site rule before anything is read or forwarded, an upgrade included,
@@ -28,12 +30,16 @@ import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 
 import { Models, modelRoutePrefix } from "./Models.service.ts"
 import { crossSiteReason, logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 
-/** Where a page's calls go, and the start of every live read's address. */
-export const memberRoute = `${modelRoutePrefix}/member`
+/**
+ * Where a page's calls go, and the start of every live read's address, for whichever hosted model `:model` names:
+ * `/api/model/usage/member`.
+ */
+export const memberRoute = `${modelRoutePrefix}/:model/member`
 
 /** True for a WebSocket upgrade: a live read. */
 const isUpgrade = (request: HttpServerRequest.HttpServerRequest): boolean =>
@@ -64,13 +70,19 @@ const pageMemberFor: {
   })
 )
 
+/** What a request's address names: the model, and for a live read the member. */
+interface Addressed {
+  readonly model: O.Option<string>
+  readonly member: O.Option<string>
+}
+
 /**
  * One request to the route, on the models and the session lookup the route was built with: judged, then forwarded or
- * refused. `addressed` is the member a live read's path names.
+ * refused. `addressed` is what its path names: the model, and the member of a live read.
  */
 const forward = (reach: { readonly models: Models["Service"]; readonly sessions: SessionLookup["Service"] }) =>
   Effect.fnUntraced(function* (
-    addressed: O.Option<string>
+    addressed: Addressed
   ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest> {
     const request = yield* HttpServerRequest.HttpServerRequest
     const upgrade = isUpgrade(request)
@@ -80,19 +92,25 @@ const forward = (reach: { readonly models: Models["Service"]; readonly sessions:
       yield* logRefused(source)
       return yield* refusedAsCrossSite
     }
-    if (!upgrade) return yield* reach.models.usageMember({ request, pageMember: O.none() })
+    // Judged first, so a page of another site is not told which models there are.
+    const named: O.Option<HostedModel> = O.flatMap(addressed.model, S.decodeUnknownOption(HostedModel))
+    if (O.isNone(named)) return HttpServerResponse.empty({ status: 404 })
+    const model = named.value
+    if (!upgrade) return yield* reach.models.member({ model, request, pageMember: O.none() })
     // A live read is one member's: its address must name them.
-    const member = O.flatMap(addressed, S.decodeOption(MemberId))
+    const member = O.flatMap(addressed.member, S.decodeOption(MemberId))
     if (O.isNone(member)) return HttpServerResponse.empty({ status: 404 })
     const pageMember = yield* pageMemberFor(member.value, request.headers).pipe(
       Effect.provideService(SessionLookup, reach.sessions)
     )
-    return yield* reach.models.usageMember({ request, pageMember })
+    return yield* reach.models.member({ model, request, pageMember })
   })
 
 /**
- * The route on the app's router: `/api/model/member` for calls, `/api/model/member/:member` for a live read (and the
- * calls of the client a live read is opened on). Built on the models (`Models`) and the one session lookup.
+ * The route on the app's router: `/api/model/:model/member` for calls, `/api/model/:model/member/:member` for a live
+ * read (and the calls of the client a live read is opened on). Built on the models (`Models`) and the one session
+ * lookup. The address usage had before (`/api/model/member`) matches neither, so it is not found, as any path is that
+ * the app does not answer.
  */
 // Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).
 const withRouter = HttpRouter.use
@@ -100,11 +118,19 @@ const withRouter = HttpRouter.use
 export const ModelRoute = withRouter(
   Effect.fn(function* (router): Effect.fn.Return<void, never, Models | SessionLookup> {
     const answer = forward({ models: yield* Models, sessions: yield* SessionLookup })
-    yield* router.add("*", memberRoute, answer(O.none()))
+    const addressedBy = (params: Readonly<Record<string, string | undefined>>): Addressed => ({
+      model: O.fromUndefinedOr(params["model"]),
+      member: O.fromUndefinedOr(params["member"])
+    })
+    yield* router.add(
+      "*",
+      memberRoute,
+      Effect.flatMap(HttpRouter.params, (params) => answer(addressedBy(params)))
+    )
     yield* router.add(
       "*",
       `${memberRoute}/:member`,
-      Effect.flatMap(HttpRouter.params, (params) => answer(O.fromUndefinedOr(params["member"])))
+      Effect.flatMap(HttpRouter.params, (params) => answer(addressedBy(params)))
     )
   })
 )

@@ -62,6 +62,8 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "importUploadChunk",
         "importWriteList",
         "item",
+        "itemRow",
+        "itemRowCopy",
         "member",
         "modelCall",
         "projectionMarker"

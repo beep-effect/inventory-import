@@ -45,7 +45,9 @@ const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, Ses
 /** The groups and commands `beep` mounts, by the name a person types, in order. */
 const mounted = [
   "check",
+  "ci",
   "config-sync",
+  "conflicts",
   "create-package",
   "decisions",
   "deps",
