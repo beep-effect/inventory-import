@@ -32,16 +32,13 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@i
 
 // The date and range filters bring a calendar, a date library and a slider: more code than the rest of a table's
 // page, for buttons few people press. They arrive after the table, each with a stand-in of the same size.
-// Cast back to the generic components: React.lazy keeps the props but not the row type.
-const DataTableDateFilter = React.lazy(() =>
-  import("@inventory/ui/components/data-table/data-table-date-filter").then((module) => ({
-    default: module.DataTableDateFilter
-  }))
+// Local change: pass the filter modules directly to React.lazy. Cast back to the generic components, since
+// React.lazy keeps the props but not the row type.
+const DataTableDateFilter = React.lazy(
+  () => import("@inventory/ui/components/data-table/data-table-date-filter")
 ) as unknown as typeof DateFilter
-const DataTableSliderFilter = React.lazy(() =>
-  import("@inventory/ui/components/data-table/data-table-slider-filter").then((module) => ({
-    default: module.DataTableSliderFilter
-  }))
+const DataTableSliderFilter = React.lazy(
+  () => import("@inventory/ui/components/data-table/data-table-slider-filter")
 ) as unknown as typeof SliderFilter
 
 /** The filter's button as it looks with nothing chosen, until its code arrives. */

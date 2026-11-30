@@ -395,7 +395,9 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         and write a CSV and an Excel workbook as Effect Schema codecs, and beep-effect's kit, vendored:
                         @beep/types (primitive/), @beep/identity, @beep/schema and @beep/utils (modeling/). Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
-                        rules and the makers of the typed helpers; it knows no term of the ERP. `@beep/unsafe-assert` (typing/) holds
+                        rules and the makers of the typed helpers; it knows no term of the ERP. And @beep/observability
+                        (primitive/observability): the registry of span attribute keys and metric labels, the three
+                        span helpers, and the logging and reporting layer both Workers install. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. Never edit
                         the kit: each vendor.json

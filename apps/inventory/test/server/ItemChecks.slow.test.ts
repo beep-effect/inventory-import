@@ -108,44 +108,41 @@ layer(TestDatabase, { timeout: "60 seconds" })("the item table's own checks", (i
   it.effect.prop(
     "an item is held only with a SKU in the contract's form and the key of its own SKU",
     [Arbitrary.schema(SkuText), Arbitrary.schema(KeyChoice), UnitCost.pipe(S.toEncoded, Arbitrary.schema)],
-    ([sku, key, cost]) =>
-      Effect.gen(function* () {
-        const sql = yield* parents
-        const own = skuKey({ sku })
-        const given = key.of === "own" ? own : key.of === "written" ? sku : key.other
-        const written = yield* writeItem({ sku, key: given, cost }, sql)
-        expect(written).toBe(skuPattern.test(sku) && given === own)
-      }).pipe(Effect.ensuring(removeItem)),
+    Effect.fnUntraced(function* ([sku, key, cost]): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+      const sql = yield* parents
+      const own = skuKey({ sku })
+      const given = key.of === "own" ? own : key.of === "written" ? sku : key.other
+      const written = yield* writeItem({ sku, key: given, cost }, sql)
+      expect(written).toBe(skuPattern.test(sku) && given === own)
+    }, Effect.ensuring(removeItem)),
     runs
   )
 
   it.effect.prop(
     "an item is held only with a cost of digits, up to four decimals and twelve whole digits",
     [Arbitrary.schema(ItemFields.fields.sku), Arbitrary.schema(CostText)],
-    ([sku, cost]) =>
-      Effect.gen(function* () {
-        const sql = yield* parents
-        const written = yield* writeItem({ sku, key: skuKey({ sku }), cost }, sql)
-        expect(written).toBe(decimalPattern.test(cost))
-      }).pipe(Effect.ensuring(removeItem)),
+    Effect.fnUntraced(function* ([sku, cost]): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+      const sql = yield* parents
+      const written = yield* writeItem({ sku, key: skuKey({ sku }), cost }, sql)
+      expect(written).toBe(decimalPattern.test(cost))
+    }, Effect.ensuring(removeItem)),
     runs
   )
 
   it.effect.prop(
     "a replace keeps a copy only with a cost the item table could hold",
     [Arbitrary.schema(ItemFields.fields.sku), UnitCost.pipe(S.toEncoded, Arbitrary.schema), Arbitrary.schema(CostText)],
-    ([sku, cost, kept]) =>
-      Effect.gen(function* () {
-        const sql = yield* parents
-        const itemHeld = yield* writeItem({ sku, key: skuKey({ sku }), cost }, sql)
-        expect(itemHeld).toBe(true)
-        const copied = yield* held(sql`INSERT INTO importReplaced (organizationId, importId, batchId, itemId,
+    Effect.fnUntraced(function* ([sku, cost, kept]): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+      const sql = yield* parents
+      const itemHeld = yield* writeItem({ sku, key: skuKey({ sku }), cost }, sql)
+      expect(itemHeld).toBe(true)
+      const copied = yield* held(sql`INSERT INTO importReplaced (organizationId, importId, batchId, itemId,
             sourceRow, name, category, uom, unitCost, quantityOnHand, isActive, lotTracked, tags, vendors, revision,
             revisionAfter)
           VALUES ('org_prairie', 'imp_checks', 'bat_checks', 'itm_checks', 1, 'Checked item', 'supplies', 'EA',
             ${kept}, 0, 1, 0, '[]', '[]', 1, 2)`)
-        expect(copied).toBe(decimalPattern.test(kept))
-      }).pipe(Effect.ensuring(removeItem)),
+      expect(copied).toBe(decimalPattern.test(kept))
+    }, Effect.ensuring(removeItem)),
     runs
   )
 })

@@ -224,7 +224,7 @@ const looksLikeTable = (table: SpreadsheetTable): boolean => {
  * `ChunkNotLoaded` when the reader for its format could not be fetched (a newer version is out). Format comes from the
  * bytes; a misleading extension gets a Note.
  */
-export const readSpreadsheet = Effect.fn("readSpreadsheet")(function* (
+export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   input: ReadSpreadsheetInput
 ): Effect.fn.Return<SpreadsheetTable, FileProblem | FileMoved | ChunkNotLoaded> {
   const { file } = input

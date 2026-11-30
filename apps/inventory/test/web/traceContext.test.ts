@@ -45,8 +45,9 @@ const press = Effect.flatMap(runtime.contextEffect, (context) =>
   )
 )
 
-it.effect("sends no trace context until the exporters are plugged in, and sends it from then on", () =>
-  Effect.gen(function* () {
+it.effect(
+  "sends no trace context until the exporters are plugged in, and sends it from then on",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     yield* press
     sendTraceContext()
     yield* press

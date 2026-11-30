@@ -13,35 +13,8 @@ import * as Str from "effect/String"
 //
 // The browser never reads these. It sees only public `VITE_*` flags (src/web/lib/Api.runtime.ts).
 
-/**
- * How log lines are written (LOG_FORMAT). Valid values: `pretty` (readable, colours where the terminal has them),
- * `json` (one JSON object per line: what Cloudflare Workers Logs indexes), `logfmt` (key=value pairs on one line),
- * `structured` (one object per line, for a console that renders objects). Default: `pretty` in development, `json`
- * in a production build.
- */
-export const LogFormat = S.Literals(["pretty", "json", "logfmt", "structured"]).annotate({
-  description: "How log lines are written: pretty, json, logfmt or structured."
-})
-/** One of the `LogFormat` names. */
-export type LogFormat = typeof LogFormat.Type
-
-/** The setting as it is written in the environment. */
-export declare namespace LogFormat {
-  export type Encoded = "pretty" | "json" | "logfmt" | "structured"
-}
-
-/**
- * The logging settings.
- *
- * - `LOG_LEVEL`: the least severe entry written. Valid values, most to least verbose: `All`, `Trace`, `Debug`,
- *   `Info`, `Warn`, `Error`, `Fatal`, `None` (exactly as written: `Info`, not `info`). Default `Info`.
- * - `LOG_FORMAT`: see `LogFormat`.
- */
-export const logSettings = (defaults: { readonly format: LogFormat }) =>
-  Config.all({
-    level: Config.LogLevel("LOG_LEVEL").pipe(Config.withDefault("Info" as const)),
-    format: Config.schema(LogFormat, "LOG_FORMAT").pipe(Config.withDefault(defaults.format))
-  })
+// The logging settings (`LOG_LEVEL`, `LOG_FORMAT`) are `logSettings` of `@beep/observability/Logging`, which both
+// Workers read.
 
 /** An address setting: unset or blank is none, anything else must be a URL. */
 export const optionalUrl = (name: string) =>
