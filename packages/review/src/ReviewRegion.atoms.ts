@@ -18,6 +18,7 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -47,7 +48,6 @@ import {
 import type { Act, Entry } from "./ReviewRegion.schema.ts"
 import type {
   Counts,
-  FilterId,
   FixGroup,
   Problem,
   ProblemKind,
@@ -58,7 +58,7 @@ import type {
   RowView
 } from "./ReviewRegion.schema.ts"
 import type { RowAction } from "./ReviewRegion.schema.ts"
-import { CellMark } from "./ReviewRegion.schema.ts"
+import { CellMark, FilterId } from "./ReviewRegion.schema.ts"
 import { reviewWords } from "./ReviewWords.data.ts"
 import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
@@ -66,8 +66,29 @@ import { AtomContext } from "./internal/atomContext.adapter.ts"
 import type { Stop, Wanted } from "./internal/atoms/moves.ts"
 import { makeRegionTable } from "./internal/atoms/regionTable.ts"
 import { refCallback } from "./internal/browser.ts"
+import { $ReviewId } from "./internal/identity.ts"
 import type { Layout } from "./internal/parts.tsx"
 import { regionLayout } from "./internal/parts.tsx"
+import type { RuleFixMode } from "./internal/schema/vocabulary.ts"
+import { ruleFixModes } from "./internal/schema/vocabulary.ts"
+
+class PhoneDrawerChunkNotLoaded extends S.TaggedError<PhoneDrawerChunkNotLoaded, { readonly brand: unique symbol }>()(
+  "PhoneDrawerChunkNotLoaded",
+  { cause: S.Defect({ includeStack: true }) }
+) {}
+
+type DrawerLoader = Extract<
+  Parameters<typeof Effect.tryPromise<unknown, PhoneDrawerChunkNotLoaded>>[0],
+  { readonly try: unknown }
+>["try"]
+
+/** Fetches the drawer ahead of time and logs a failed speculative load. */
+export const preloadPhoneDrawer = Effect.fn("review.preloadPhoneDrawer")((load: DrawerLoader) =>
+  Effect.tryPromise({
+    try: load,
+    catch: (cause) => PhoneDrawerChunkNotLoaded.make({ cause })
+  }).pipe(Effect.ignore({ log: "Debug", message: "The phone drawer's code, fetched ahead, did not load" }))
+)
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -98,7 +119,7 @@ export interface RegionInput {
   readonly onAct: Atom.Writable<unknown, Act>
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
   /** "apply" where the rules' fixes arrive in force: one the person undid or turned down stays turned down. */
-  readonly ruleFixes: Atom.Atom<"propose" | "apply">
+  readonly ruleFixes: Atom.Atom<RuleFixMode>
   /** The caller's words over the defaults: every tab, tag and count says these. */
   readonly words: Atom.Atom<Partial<ReviewWords>>
   /** The caller's own answer per row; none where there is no such answer. */
@@ -112,43 +133,49 @@ export interface RegionInput {
 /** Where focus goes once the next draw is on screen: made in `internal/atoms/moves.ts`, handed on from here. */
 export { Wanted } from "./internal/atoms/moves.ts"
 
+const $I = $ReviewId.create("ReviewRegionAtoms")
+
 /** What the region owns and draws besides the decisions: where the person is in the review. */
-export type RegionUi = {
-  readonly picked: O.Option<FilterId>
-  readonly kind: O.Option<string>
-  readonly activityOpen: boolean
-  readonly whyOpen: boolean
-  readonly confirmOpen: boolean
-  readonly search: string
-  /** Rows the person took out of their group's one action, and kinds whose rows they folded or unfolded. */
-  readonly excluded: HashSet.HashSet<string>
-  readonly folded: HashSet.HashSet<string>
-  /** The last thing that happened, for a screen reader. */
-  readonly said: string
-  /** Groups the person chose to go through row by row on a phone: each of their rows is then a decision of its own. */
-  readonly split: HashSet.HashSet<string>
-  readonly facetPicked: Readonly<Record<string, ReadonlyArray<string>>>
-  /** The row height: the browser's remembered choice, read once when the region is made, then what the person picks. */
-}
+class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
+  S.Struct({
+    picked: S.Option(FilterId).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    kind: S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    activityOpen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    whyOpen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    confirmOpen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    search: S.String.pipe(S.withConstructorDefault(Effect.succeed(""))),
+    excluded: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
+    folded: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
+    said: S.String.pipe(S.withConstructorDefault(Effect.succeed(""))),
+    split: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
+    facetPicked: S.Record(S.String, S.Array(S.String)).pipe(S.withConstructorDefault(Effect.sync(() => ({}))))
+  }).pipe(
+    $I.annoteSchema("RegionUi", {
+      description: "The tab, panels, search and other controls owned by one review region"
+    })
+  )
+) {}
+
+/** A single choice in a facet, with the original spellings it matches. */
+class FacetOption extends S.Opaque<FacetOption, { readonly brand: unique symbol }>()(
+  S.Struct({ key: S.String, label: S.String, values: S.Array(S.String), n: S.Natural }).pipe(
+    $I.annoteSchema("FacetOption", { description: "One facet key with its display spelling and matching row count" })
+  )
+) {}
 
 /** One facet column's choices: spellings that read the same are one choice, with the rows it has in the view on screen. */
 export interface Facet {
   readonly column: ReviewColumn
-  readonly options: ReadonlyArray<{
-    readonly key: string
-    readonly label: string
-    readonly values: ReadonlyArray<string>
-    readonly n: number
-  }>
+  readonly options: ReadonlyArray<FacetOption>
   readonly picked: ReadonlyArray<string>
 }
 
 /** What the region opened on: the first view with something in it, and how much there was to decide. */
-export interface Opened {
-  readonly filter: FilterId
-  readonly needs: number
-  readonly decisions: number
-}
+class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
+  S.Struct({ filter: FilterId, needs: S.Natural, decisions: S.Natural }).pipe(
+    $I.annoteSchema("Opened", { description: "The initial tab and its decision counts when the first rows arrived" })
+  )
+) {}
 
 /** Where focus is going: the move wanted once the list has changed, and the row "Next problem" last went to. */
 export interface Nav {
@@ -162,7 +189,7 @@ const col = createColumnHelper<DataTableFeatures, RowView>()
 const defsOf = (columns: ReadonlyArray<ReviewColumn>) =>
   col.columns(
     A.map(columns, (column, index) =>
-      col.accessor((view) => O.match(TotalCells.text(view.cells, column.id), { onNone: () => "", onSome: identity }), {
+      col.accessor((view) => TotalCells.textOrEmpty(view.cells, column.id), {
         id: column.id,
         header: column.label,
         enableHiding: index !== 0,
@@ -282,19 +309,21 @@ const facetsOf = (
     }
     const options = pipe(
       A.fromIterable(found),
-      A.map(([key, entry]) => ({
-        key,
-        label: A.reduce(
-          A.sort(
-            R.toEntries(entry.spellings),
-            Order.mapInput(Order.flip(Order.Number), ([, count]) => count)
-          ),
+      A.map(([key, entry]) =>
+        FacetOption.make({
           key,
-          (label, [spelling], at) => (at === 0 ? spelling : label)
-        ),
-        values: [...entry.values],
-        n: entry.n
-      })),
+          label: A.reduce(
+            A.sort(
+              R.toEntries(entry.spellings),
+              Order.mapInput(Order.flip(Order.Number), ([, count]) => count)
+            ),
+            key,
+            (label, [spelling], at) => (at === 0 ? spelling : label)
+          ),
+          values: [...entry.values],
+          n: entry.n
+        })
+      ),
       A.sort(
         Order.mapInput(
           (a: string, b: string) => Str.localeCompare(b, [], { sensitivity: "base" })(a),
@@ -317,24 +346,12 @@ const makeRegion: {
 } = dual(2, (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region => {
   const { problemKinds } = input
   const fixable = Atom.map(problemKinds, fixableBy)
-  const rejects = Atom.map(input.ruleFixes, (how) => how === "apply")
+  const rejects = Atom.map(input.ruleFixes, (how) => how === ruleFixModes.apply)
   const kinds = Atom.map(problemKinds, (now) => HashMap.fromIterable(A.map(now, (entry) => [entry.id, entry] as const)))
   const words = Atom.map(input.words, reviewWords)
   const id = input.id
 
-  const ui = Atom.make<RegionUi>({
-    picked: O.none(),
-    kind: O.none(),
-    activityOpen: false,
-    whyOpen: false,
-    confirmOpen: false,
-    search: "",
-    excluded: HashSet.empty(),
-    folded: HashSet.empty(),
-    said: "",
-    split: HashSet.empty(),
-    facetPicked: {}
-  })
+  const ui = Atom.make(RegionUi.make({}))
   // One part of what the region owns each, so what is worked out from one is not worked out again for another.
   const picked = Atom.map(ui, (now) => now.picked)
   const kind = Atom.map(ui, (now) => now.kind)
@@ -360,7 +377,7 @@ const makeRegion: {
     if (O.isSome(before)) return before
     if (A.isReadonlyArrayEmpty(get(input.rows))) return O.none()
     const now = get(counts)
-    return O.some({
+    return Opened.makeOption({
       filter: now.needs > 0 ? "needs" : now.blocked > 0 ? "cannot" : "all",
       needs: now.needs,
       decisions: get(left)
@@ -462,11 +479,7 @@ const makeRegion: {
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
     // One that does not load is logged at Debug: nothing is lost, the drawer's own React.lazy meets it when opened.
     if (layout === "narrow") {
-      Effect.runFork(
-        Effect.promise(() => import("./internal/PhoneDrawer.tsx")).pipe(
-          Effect.ignoreCause({ log: "Debug", message: "The phone drawer's code, fetched ahead, did not load" })
-        )
-      )
+      Effect.runFork(preloadPhoneDrawer(() => import("./internal/PhoneDrawer.tsx")))
     }
     return layout === "narrow" || get(filter) !== "needs" || A.isReadonlyArrayEmpty(get(work))
       ? O.none()
@@ -527,9 +540,10 @@ const makeRegion: {
     change: (update) =>
       registry.update(ui, (before) => {
         const patch = update(before)
-        const now: Readonly<Record<string, unknown>> = before
-        const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(now[key], value))
-        return same ? before : { ...before, ...patch }
+        const now = { ...before }
+        const fields: Readonly<Record<string, unknown>> = now
+        const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(fields[key], value))
+        return same ? before : { ...now, ...patch }
       }),
     saveNotImported: (fileName) => {
       const held = {

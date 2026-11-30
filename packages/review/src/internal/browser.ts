@@ -5,8 +5,32 @@
  */
 
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
+
+import { $ReviewId } from "./identity.ts"
+
+const $I = $ReviewId.create("browser")
+const encodeJsonString = S.encodeResult(S.fromJsonString(S.String))
+const LegacyWord = S.String.check(S.isPattern(/^(?!null$|true$|false$)[a-z]+$/))
+const StorageText = S.String.pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform((text) =>
+      S.is(LegacyWord)(text)
+        ? Result.match(encodeJsonString(text), { onFailure: () => text, onSuccess: identity })
+        : text
+    ),
+    encode: SchemaGetter.passthrough()
+  }),
+  $I.annoteSchema("StorageText", {
+    description: "Browser storage text with legacy bare words normalized to JSON strings"
+  })
+)
+const normalizeStorageText = S.decodeResult(StorageText)
 
 /** IndexedDB is absent in server rendering and some test platforms. */
 export const fileDatabase = (): O.Option<IDBFactory> => O.fromUndefinedOr(globalThis.indexedDB)
@@ -26,7 +50,9 @@ export const storedJson = (key: string) => (storage: Storage) =>
   Effect.try({
     try: () => {
       const text = storage.getItem(key)
-      return text === null ? undefined : /^(?!null$|true$|false$)[a-z]+$/.test(text) ? `"${text}"` : text
+      return text === null
+        ? undefined
+        : Result.match(normalizeStorageText(text), { onFailure: () => text, onSuccess: identity })
     },
     catch: (cause) => refusal({ method: "get", key, cause })
   })

@@ -64,7 +64,7 @@ Now `done`. It said:
 
 ## 8
 
-Now `doing`. It said:
+Now `done` (it read `doing` from the one-word change until the correction below). It said:
 
 > partly, in two lanes: 88 places cleared, 81 exempt in eleven files that read bytes and markup (decided 2026-11-26),
 > 17 left in the two codecs and the xlsx schema files (sheet and column names compared without case; a codec's own
@@ -72,7 +72,7 @@ Now `doing`. It said:
 
 ## 9
 
-Now `doing`. It said:
+Now `done` (it read `doing` from the one-word change until the correction below). It said:
 
 > partly, in four lanes (the fourth made a row's cells total; 110 places left, see the evidence below): the region's
 > optional data are Options from `ReviewRow` to the last step of each screen (321 of 474 source places), the tests
@@ -83,7 +83,7 @@ Now `doing`. It said:
 
 ## 10
 
-Now `doing`. It said:
+Now `done` (it read `doing` from the one-word change until the correction below). It said:
 
 > partly, in three lanes: every caller states its reactivity keys, `keep`, toast lead and `sayError` fields; the
 > browser's reads are in `client/src/Storage.browser.ts` and `ui/src/internal/browser.ts` (exempt for absence). Left:
@@ -110,7 +110,7 @@ Now `done`. It said:
 
 ## 13
 
-Now `doing`. It said:
+Now `done` (it read `doing` from the one-word change until the correction below). It said:
 
 > partly: tests 95 to 4 (a first round that read `.valueOrUndefined` was refused and redone; the law now counts it),
 > source 51 to 18. Left: the OpenAPI document's JSON (`api/v1/Document.ts`), `SameOrigin`'s header reads, and gallery
@@ -132,3 +132,12 @@ Now `done`. It said:
 > example a new feature copies (CLAUDE.md, "Adding a feature") was run through the law: `Item.read.ts`,
 > `ItemQuery.command.ts`, `Items.handler.ts`, `ItemStore.adapter.ts` and `ItemEditor.screen.tsx` hold no counted
 > place; `ItemsPage.screen.tsx` holds one, the page count the vendored table hook wants before the first read
+
+## Correction, 2026-11-29
+
+Rows 8, 9, 10 and 13 became `doing` when their "partly" cells became one word, but [the close-out
+goal](../../defaults-closeout/PLAN.md) had already finished them (pull requests 17 to 22, closed by 25). On `main` at
+`4f0fa4f2`, `bun run beep laws defaults` over each row's files reads 0 fallback, 0 absence, 0 unwrap and 0 normalise:
+csv 22 files, xlsx 27, vocabulary 10, review 60, client 33, ui 42 (the kit's `components` and `hooks` left out) and
+`apps/inventory` 106. Every entry of the law's `exemptions` in those packages carries Benjamin's dated word, and
+no new one was added. The cells now read `done`.

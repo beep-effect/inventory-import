@@ -541,13 +541,13 @@ const start = (input: {
         (prefix, id) => ({ prefix, id })
       ),
       ({ id, prefix }) => {
-        void request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, {
-          method: "DELETE",
-          keepalive: true
-        }).catch((cause: unknown) => {
-          // The page is leaving: nothing can be said. The server deletes what arrived within the hour.
-          catalogRuntime().runFork(Effect.logDebug("The upload could not be deleted on leaving the page", cause))
-        })
+        // Run at once, so the request is sent before the page goes; `keepalive` lets it outlive the page.
+        catalogRuntime().runFork(
+          request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).pipe(
+            // The page is leaving: nothing can be said. The server deletes what arrived within the hour.
+            Effect.catch((cause) => Effect.logDebug("The upload could not be deleted on leaving the page", cause))
+          )
+        )
       }
     )
   }
