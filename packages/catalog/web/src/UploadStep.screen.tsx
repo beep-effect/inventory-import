@@ -9,7 +9,10 @@ import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
@@ -427,11 +430,19 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
         O.some(`The sample ${sample.name} could not be loaded. Download it with the link beside it and choose it.`)
       )
     }
-    return request(sample.href)
-      .then((response) =>
-        response.ok ? response.blob().then((blob) => send(new File([blob], sample.name))) : unloaded()
+    catalogRuntime().runFork(
+      request(sample.href).pipe(
+        Effect.flatMap((response) =>
+          response.ok
+            ? Effect.map(
+                HttpClientResponse.fromWeb(HttpClientRequest.get(sample.href), response).arrayBuffer,
+                (bytes) => send(new File([bytes], sample.name))
+              )
+            : Effect.sync(unloaded)
+        ),
+        Effect.catch(() => Effect.sync(unloaded))
       )
-      .catch(unloaded)
+    )
   }
 
   const fileInput = () => inputInPicker(picker)
@@ -601,7 +612,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
                     variant="outline"
                     size="sm"
                     disabled={!props.canImport || busy}
-                    onClick={() => void takeSample(sample)}
+                    onClick={() => takeSample(sample)}
                   >
                     Use {sample.name}
                   </Button>

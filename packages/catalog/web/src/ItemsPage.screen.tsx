@@ -36,6 +36,7 @@ import { Code } from "@inventory/ui/Code"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 import { NotSet } from "@inventory/ui/NotSet"
 import { PageHeader } from "@inventory/ui/PageHeader"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { navigate } from "@inventory/ui/Route"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
 import { TableSearch } from "@inventory/ui/TableSearch"
@@ -746,6 +747,7 @@ export function ItemsPage() {
             <AlertTitle>The items could not be loaded</AlertTitle>
             <AlertDescription>
               {sayError(page.error.value, { fields: {} }).sentence}
+              <ReferenceLine reference={sayError(page.error.value, { fields: {} }).reference} />
               <Button variant="outline" size="sm" onClick={askPageAgain}>
                 Try again
               </Button>
