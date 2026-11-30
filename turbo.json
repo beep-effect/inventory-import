@@ -425,11 +425,9 @@
       ],
       "outputs": []
     },
-    // No Promise is written (`beep laws promises`), but in the files its lists name: every code file git would commit
-    // is an input, as for the try law, with the law's own source, and what its typed half reads besides: its profile,
-    // every tsconfig and every package.json, so a cached answer is never replayed over a changed one.
+    // The Promise law (`beep laws promises`) reads code by name and by type.
+    // Its inputs include the typed profile, every tsconfig and every package.json.
     "//#promises:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
         ".oxlintrc.promises.jsonc",
