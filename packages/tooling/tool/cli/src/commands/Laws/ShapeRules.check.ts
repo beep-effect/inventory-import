@@ -86,11 +86,6 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     reason: "the layer builds the Session RpcMiddleware, whose value is a function with no members"
   },
   {
-    file: "apps/model/test/support/binding.ts",
-    places: 1,
-    reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
-  },
-  {
     file: "apps/inventory/src/server/SameOrigin.layer.ts",
     places: 1,
     reason: "the layer builds the SameOrigin HTTP middleware, whose value is a function with no members"

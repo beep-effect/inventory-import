@@ -26,7 +26,7 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 10 | One variable for property run counts in `vitest.shared.ts`, in each task's `env`; 500 for `WaitedRows.property` on a pull request, today's counts in the nightly | about 30 s | step 6 | done [notes](history/2026-11-29-status-notes.md) |
 | 11 | Drop `tsc -b` from the app's build if `check` covers it; the CLI's at-scale tests to its slow project; `docs/standards/engineering.md` and CLAUDE.md say what CI now carries; ten runs after, beside the baseline | under a minute together | the rest | done [notes](history/2026-11-29-status-notes.md) |
 | 12 | Run the root laws faster: `check laws` starts about 50 commands one after another, 109 s on a documents-only pull request (#204, run 46305908929), the longest about 9 s | about a minute of `rest` on every pull request, if they run side by side | nothing | done ["Step 12"](#step-12-the-laws-on-a-runner-of-their-own) |
-| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing: Benjamin chose a whole-number `belowSize` ([decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-13-how-the-proofs-get-back-under-the-limit.md)) | doing [why, found](#step-13-why-the-proofs-take-twice-as-long) |
+| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing: Benjamin chose a whole-number `belowSize` ([decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-13-how-the-proofs-get-back-under-the-limit.md)) | doing [implemented, hosted timing pending](#the-fix-belowsize) |
 | 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | done ["Step 14"](#step-14-the-two-boxes) |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
@@ -714,9 +714,28 @@ Ruled out: the `redoes` copy's own branch (`...(O.isSome(redoes) ? ... : {})`): 
 paths and 631 s. A history bound of 1,000 in place of 1,000,000, tried as an experiment only: Z3 ran out of its
 2 GiB memory and the run stopped.
 
-What each fix would change is in the open decision
+What each fix would change is in the decision
 [how the proofs get back under the limit](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-13-how-the-proofs-get-back-under-the-limit.md);
-the step waits on Benjamin's answer.
+Benjamin chose to carry the history's length as a whole number.
+
+### The fix, `belowSize`
+
+Both row events set `belowSize` from the text they write. The decision event and `AndWhatWasBelowStaysBelow` use the
+number to decide when to cut the history. The row codec computes the length when a stored snapshot lacks the field.
+
+Local solver traces for `Deciding`, each with 1,373 questions and 237 paths:
+
+| Build | Proof | Unanswered | Time spent on unanswered questions |
+| --- | ---: | ---: | ---: |
+| Before step 13 | 589 s | 12 | 577 s |
+| `belowSize` with the length relation as a starting invariant | 628 s | 12 | 607 s |
+| `belowSize` without the starting invariant | 19 s | 0 | 0 s |
+
+The starting invariant makes the numeric comparison depend on the string's length again. The row's
+`ARowKeepsTheSizeOfBelow` transition checks the relation on the state an event leaves. `Deciding` and `Undoing`
+prove that transition. The eight domain proofs passed together in 18.88 s locally with the transition in place.
+The pull request's hosted proofs job must finish in under 450 s with no replay. The same job took 669 s on #289's run
+(46346616658).
 
 ## Choices made along the way
 
