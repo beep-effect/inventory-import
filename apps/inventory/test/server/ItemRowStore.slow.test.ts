@@ -1,0 +1,341 @@
+/**
+ * The ItemRows port on fresh local D1, held to its memory twin: one table of cases, each run over both, and what
+ * each organization holds afterwards read from each and compared.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
+import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+
+import { TestDatabase } from "./support/app.ts"
+
+const prairie = "org_prairie"
+const northline = "org_northline"
+const organizations = [prairie, northline] as const
+const firstImport = ImportId.make("00000000-0000-4000-8000-000000000001")
+const secondImport = ImportId.make("00000000-0000-4000-8000-000000000002")
+const thirdImport = ImportId.make("00000000-0000-4000-8000-000000000003")
+const asFirst = '{"sku":"BLT-0042","name":"Steel Bolt","unitCost":"3"}'
+const asSecond = '{"sku":"BLT-0042","name":"Steel Bolt M8","unitCost":"3.25"}'
+const asThird = '{"sku":"BLT-0042","name":"Steel Bolt M8 zinc","unitCost":"3.40"}'
+
+/** What one organization holds of the case's items: rows by item, copies in the order written, marks sorted. */
+type Held = {
+  readonly rows: ReadonlyArray<ItemRow>
+  readonly copies: ReadonlyArray<ReplacedCopy>
+  readonly marks: ReadonlyArray<string>
+}
+
+const byItem = Order.mapInput(Order.String, (row: ItemRow): string => row.item)
+
+/** One item of one organization, under a SKU no other case uses, and the writes its events make. */
+const itemOf = (of: { readonly organizationId: string; readonly sku: string }) => {
+  const item = `${of.organizationId}/${of.sku}`
+  const at = (seq: number) => WritePlace.make({ stream: `Item/${item}`, seq })
+  const created = (seq: number) =>
+    ItemRowWrite.cases.Created.make({
+      place: at(seq),
+      row: ItemRow.make({
+        item,
+        organizationId: of.organizationId,
+        createdBy: "mem_dana",
+        importId: firstImport,
+        confirm: "confirm-1",
+        row: 2,
+        part: 0,
+        fields: asFirst,
+        version: "v1"
+      })
+    })
+  const replaced = (r: {
+    readonly seq: number
+    readonly importId: ImportId
+    readonly was: string
+    readonly wasVersion: string
+    readonly fields: string
+    readonly version: string
+  }) =>
+    ItemRowWrite.cases.Replaced.make({
+      place: at(r.seq),
+      fields: r.fields,
+      version: r.version,
+      copy: ReplacedCopy.make({
+        item,
+        importId: r.importId,
+        confirm: `confirm-of-${r.importId}`,
+        by: "mem_marcus",
+        fields: r.was,
+        version: r.wasVersion,
+        replacedBy: r.version,
+        restored: false
+      })
+    })
+  const restored = (r: {
+    readonly seq: number
+    readonly importId: ImportId
+    readonly fields: string
+    readonly version: string
+  }) =>
+    ItemRowWrite.cases.Restored.make({
+      place: at(r.seq),
+      item,
+      importId: r.importId,
+      fields: r.fields,
+      version: r.version
+    })
+  const removed = (seq: number) => ItemRowWrite.cases.Removed.make({ place: at(seq), item })
+  const secondOverFirst = { importId: secondImport, was: asFirst, wasVersion: "v1", fields: asSecond, version: "v2" }
+  return { item, created, replaced, restored, removed, secondOverFirst }
+}
+
+type Case = {
+  readonly name: string
+  /** The calls of `write`, in order, each one item's writes; `skus` makes every SKU of the case its own. */
+  readonly calls: (sku: (name: string) => string) => ReadonlyArray<ReadonlyArray<ItemRowWrite>>
+  /** What is checked beyond the twin's answer, on the D1 store's holdings by organization. */
+  readonly holds?: (held: { readonly prairie: Held; readonly northline: Held }) => void
+}
+
+const nothing: Held = { rows: [], copies: [], marks: [] }
+
+const cases: ReadonlyArray<Case> = [
+  {
+    name: "an empty call writes nothing, and nothing is read",
+    calls: () => [[]],
+    holds: (held) => expect(held).toEqual({ prairie: nothing, northline: nothing })
+  },
+  {
+    name: "a create handed twice, in one call and in two, writes one row and one mark",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      return [[bolt.created(1), bolt.created(1)], [bolt.created(1)]]
+    },
+    holds: (held) => {
+      expect([held.prairie.rows.length, held.prairie.marks.length]).toEqual([1, 1])
+      expect(held.northline).toEqual(nothing)
+    }
+  },
+  {
+    name: "a replace handed twice keeps one copy holding what was there, and a create handed again writes nothing over it",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      const replace = bolt.replaced({ seq: 2, ...bolt.secondOverFirst })
+      return [[bolt.created(1)], [replace], [bolt.created(1), replace]]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.rows, (row) => row.version)).toEqual(["v2"])
+      expect(A.map(held.prairie.copies, (copy) => [copy.fields, copy.version, copy.replacedBy])).toEqual([
+        [asFirst, "v1", "v2"]
+      ])
+    }
+  },
+  {
+    name: "a replace then a restore, the whole batch handed twice, leaves the row as before and the copy restored",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      const batch = [
+        bolt.created(1),
+        bolt.replaced({ seq: 2, ...bolt.secondOverFirst }),
+        bolt.restored({ seq: 3, importId: secondImport, fields: asFirst, version: "v1" })
+      ]
+      return [batch, batch]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.rows, (row) => [row.fields, row.version])).toEqual([[asFirst, "v1"]])
+      expect(A.map(held.prairie.copies, (copy) => copy.restored)).toEqual([true])
+      expect(held.prairie.marks.length).toBe(3)
+    }
+  },
+  {
+    name: "a restore after a later replace leaves the earlier copy unrestored",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      return [
+        [
+          bolt.created(1),
+          bolt.replaced({ seq: 2, ...bolt.secondOverFirst }),
+          bolt.replaced({
+            seq: 3,
+            importId: thirdImport,
+            was: asSecond,
+            wasVersion: "v2",
+            fields: asThird,
+            version: "v3"
+          }),
+          bolt.restored({ seq: 4, importId: secondImport, fields: asFirst, version: "v1" })
+        ]
+      ]
+    },
+    holds: (held) => expect(A.map(held.prairie.copies, (copy) => copy.restored)).toEqual([false, false])
+  },
+  {
+    name: "a removal deletes the row and, handed again after a later create, deletes nothing more",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      return [[bolt.created(1)], [bolt.removed(2)], [bolt.created(3)], [bolt.removed(2)]]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.rows, (row) => row.item)).toHaveLength(1)
+      expect(held.prairie.marks.length).toBe(3)
+    }
+  },
+  {
+    name: "another organization's item under the same SKU, import and versions is neither changed nor restored",
+    calls: (sku) => {
+      const same = sku("BLT")
+      const ours = itemOf({ organizationId: prairie, sku: same })
+      const theirs = itemOf({ organizationId: northline, sku: same })
+      return [
+        [theirs.created(1), theirs.replaced({ seq: 2, ...theirs.secondOverFirst })],
+        [ours.created(1), ours.replaced({ seq: 2, ...ours.secondOverFirst })],
+        [ours.restored({ seq: 3, importId: secondImport, fields: asFirst, version: "v1" })]
+      ]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.copies, (copy) => copy.restored)).toEqual([true])
+      expect(A.map(held.northline.copies, (copy) => copy.restored)).toEqual([false])
+      expect(A.map(held.northline.rows, (row) => row.version)).toEqual(["v2"])
+    }
+  }
+]
+
+class StoredCopy extends S.Opaque<StoredCopy, { readonly brand: unique symbol }>()(
+  S.Struct({ ...ReplacedCopy.fields, restored: S.Literals([0, 1]) }).annotate({
+    description: "A copy as itemRowCopy stores it: restored as 0 or 1"
+  })
+) {}
+
+class StoredMark extends S.Opaque<StoredMark, { readonly brand: unique symbol }>()(
+  S.Struct({ stream: S.String, seq: S.Int }).annotate({ description: "An ItemRows marker's place" })
+) {}
+
+const rowDatabase = ItemRowStoreD1.pipe(Layer.provideMerge(TestDatabase))
+
+/** What the D1 store holds of `items` for one organization. */
+const heldOnD1 = Effect.fn("ItemRowStoreTest.heldOnD1")(function* (of: {
+  readonly organizationId: string
+  readonly items: ReadonlyArray<string>
+}): Effect.fn.Return<Held, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  const { organizationId, items } = of
+  if (A.isReadonlyArrayEmpty(items)) return nothing
+  const rows = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: ItemRow,
+    execute: () => sql`SELECT item, organizationId, createdBy, importId, confirm, sourceRow AS row,
+        sourcePart AS part, fields, version
+      FROM itemRow WHERE organizationId = ${organizationId} AND item IN ${sql.in(items)} ORDER BY item`
+  })(undefined)
+  const copies = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: StoredCopy,
+    execute: () => sql`SELECT item, importId, confirm, replacedById AS "by", fields, version, replacedBy, restored
+      FROM itemRowCopy WHERE organizationId = ${organizationId} AND item IN ${sql.in(items)} ORDER BY rowid`
+  })(undefined)
+  const marks = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: StoredMark,
+    execute: () => sql`SELECT stream, seq FROM projectionMarker
+      WHERE organizationId = ${organizationId} AND projection = 'ItemRows' AND importId IN ${sql.in(items)}`
+  })(undefined)
+  return {
+    rows,
+    copies: A.map(copies, (copy) => ReplacedCopy.make({ ...copy, restored: copy.restored === 1 })),
+    marks: A.sort(
+      A.map(marks, (mark) => `${mark.stream}:${mark.seq}`),
+      Order.String
+    )
+  }
+})
+
+/** What the twin holds of `items` for one organization, read the same way. */
+const heldInMemory = Effect.fn("ItemRowStoreTest.heldInMemory")(function* (of: {
+  readonly ref: Context.Service.Shape<typeof ItemRowsMemory>["ref"]
+  readonly organizationId: string
+  readonly items: ReadonlyArray<string>
+}): Effect.fn.Return<Held> {
+  const state = yield* Ref.get(of.ref)
+  const ours = A.filter(of.items, Str.startsWith(`${of.organizationId}/`))
+  const has = (item: string) => A.contains(ours, item)
+  return {
+    rows: A.sort(
+      A.filter(A.fromIterable(state.rows.pipe(HashMap.values)), (row) => has(row.item)),
+      byItem
+    ),
+    copies: A.filter(state.copies, (copy) => has(copy.item)),
+    marks: A.sort(
+      A.filter(A.fromIterable(state.marks), (mark) => A.some(ours, (item) => Str.startsWith(`Item/${item}:`)(mark))),
+      Order.String
+    )
+  }
+})
+
+layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
+  for (const testCase of cases) {
+    it.effect(
+      testCase.name,
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        SqlError.SqlError | S.SchemaError,
+        Layer.Success<typeof rowDatabase> | Scope.Scope
+      > {
+        const d1 = yield* ItemRowStore
+        const memory = yield* Layer.build(itemRowsMemory)
+        const twin = Context.get(memory, ItemRowStore)
+        const { ref } = Context.get(memory, ItemRowsMemory)
+        const run = yield* Effect.sync(() => Str.slice(0, 8)(SecureRandom.uuidV4Unsafe()))
+        const calls = testCase.calls((name) => `${name}-${run}`)
+        for (const call of calls) {
+          yield* twin.write(call)
+          yield* d1.write(call)
+        }
+        const items = A.dedupe(
+          A.flatMap(calls, (call) =>
+            A.map(call, (w) =>
+              ItemRowWrite.match(w, {
+                Created: (c) => c.row.item,
+                Replaced: (r) => r.copy.item,
+                Restored: (r) => r.item,
+                Removed: (r) => r.item
+              })
+            )
+          )
+        )
+        const held = { prairie: nothing, northline: nothing }
+        for (const organizationId of organizations) {
+          const actual = yield* heldOnD1({
+            organizationId,
+            items: A.filter(items, Str.startsWith(`${organizationId}/`))
+          })
+          const expected = yield* heldInMemory({ ref, organizationId, items })
+          expect(actual).toEqual(expected)
+          held[organizationId === prairie ? "prairie" : "northline"] = actual
+        }
+        testCase.holds?.(held)
+      })
+    )
+  }
+})

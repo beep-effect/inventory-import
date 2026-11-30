@@ -25,7 +25,20 @@ Not a step, and Benjamin's: merging the pull requests.
 
 ## Current blocker
 
-None. The pull request is the orchestrator's: it owns the branch, pushes it and opens it.
+None.
+
+## Closing note
+
+2026-11-29. `bun run beep create-package <name> --family <family>` is on `main`, in pull request 260 (`75746408`),
+after the goal's packet in pull request 228. Every acceptance line in SPEC.md is checked, with the real run written
+up below.
+
+What changed. A package is made by the command, never by copying a sibling: its files are a plan read from data, its
+registration is the root's lists, `config-sync` and the install, and a refused run writes nothing. The standard is
+`docs/standards/new-packages.md`.
+
+What was learned. The laws accept an empty shell of every family and layer, so no template works around one; a
+domain's `prove` and `verify` scripts wait for its first proof, since vitest fails on a project with no file.
 
 ## The real run (step 5, 2026-11-29)
 

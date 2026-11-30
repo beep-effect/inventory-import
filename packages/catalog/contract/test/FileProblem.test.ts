@@ -123,8 +123,8 @@ const sendWith = (acquire: typeof acquireHandler) => (request: Request) =>
     ({ handle }) =>
       Effect.gen(function* () {
         const response = yield* handle(request)
-        const json = yield* Effect.tryPromise({
-          try: (): Promise<unknown> => response.json(),
+        const json: unknown = yield* Effect.tryPromise({
+          try: () => response.json(),
           catch: uploadFailure("read JSON body")
         })
         return { status: response.status, json }

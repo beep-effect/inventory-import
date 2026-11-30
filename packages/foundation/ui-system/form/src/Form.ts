@@ -37,10 +37,38 @@ import { $FormId } from "./internal/identity.ts"
 
 const $I = $FormId.create("Form")
 
+/**
+ * What is said of a form as a whole: the sentence, and the reference of a failure on our side, the id a person quotes
+ * (`docs/standards/errors.md`), drawn on a line of its own under it. A refusal has none.
+ */
+export class FormSentence extends S.Opaque<FormSentence, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sentence: S.String.pipe($I.annoteKey("FormSentence.sentence", { description: "What happened, and what to do" })),
+    reference: S.Option(S.String).pipe(
+      $I.annoteKey("FormSentence.reference", { description: "The reference of a failure on our side, if any" })
+    )
+  }).pipe(
+    $I.annoteSchema("FormSentence", {
+      description: "A sentence said of a whole form, with the reference of a failure on our side"
+    })
+  )
+) {}
+
+/** `FormSentence` as it is encoded. */
+export declare namespace FormSentence {
+  export interface Encoded {
+    readonly sentence: string
+    readonly reference: O.Option<string>
+  }
+}
+
+/** A sentence of the form with no reference: a refusal, or what a schema said of no box. */
+export const plainSentence = (sentence: string): FormSentence => FormSentence.make({ sentence, reference: O.none() })
+
 /** What is wrong with a form: a sentence for the form as a whole, and one for each box, by the box's path. */
 export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol }>()(
   S.Struct({
-    form: S.Option(S.String).pipe(
+    form: S.Option(FormSentence).pipe(
       $I.annoteKey("Problems.form", { description: "What is wrong that no one box holds" })
     ),
     fields: S.Record(S.String, S.String).pipe(
@@ -56,7 +84,7 @@ export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol
 /** `Problems` as it is encoded. */
 export declare namespace Problems {
   export interface Encoded {
-    readonly form: O.Option<string>
+    readonly form: O.Option<FormSentence.Encoded>
     readonly fields: { readonly [x: string]: string }
   }
 }
@@ -64,8 +92,9 @@ export declare namespace Problems {
 /** A form with nothing wrong. */
 export const noProblems: Problems = Problems.make({ form: O.none(), fields: {} })
 
-/** A sentence about the form as a whole, and no box. */
-export const saidOfForm = (sentence: string): Problems => Problems.make({ form: O.some(sentence), fields: {} })
+/** A sentence about the form as a whole, with no reference, and no box. */
+export const saidOfForm = (sentence: string): Problems =>
+  Problems.make({ form: O.some(plainSentence(sentence)), fields: {} })
 
 /** Whether anything is wrong. */
 export const hasProblems = (problems: Problems): boolean => O.isSome(problems.form) || !R.isEmptyRecord(problems.fields)
@@ -91,7 +120,10 @@ export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
   A.reduce(issues, noProblems, (problems, issue) => {
     const path = boxPath(O.match(O.fromNullishOr(issue.path), { onNone: A.empty, onSome: identity }))
     return Str.isEmpty(path)
-      ? Problems.make({ form: O.orElse(problems.form, () => O.some(issue.message)), fields: problems.fields })
+      ? Problems.make({
+          form: O.orElse(problems.form, () => O.some(plainSentence(issue.message))),
+          fields: problems.fields
+        })
       : R.has(problems.fields, path)
         ? problems
         : Problems.make({ form: problems.form, fields: R.set(problems.fields, path, issue.message) })
@@ -100,11 +132,13 @@ export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
 const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
 
 /**
- * What the layer cannot know and is handed once, by the package that owns the words: the sentence for any failure
- * (`sayError` in the app), and the issues a failure carries when the server refused the request box by box.
+ * What the layer cannot know and is handed once, by the package that owns the words: the sentence for a failed
+ * submit, from the cause it failed with (`sayCause` in the app, which says a defect of a write as one that may have
+ * gone through), with the reference of a failure on our side, none when the cause holds nothing to say; and the
+ * issues a failure carries when the server refused the request box by box.
  */
 export interface Words {
-  readonly say: (error: unknown) => string
+  readonly say: (cause: Cause.Cause<unknown>) => O.Option<FormSentence.Encoded>
   readonly issues: (error: unknown) => O.Option<ReadonlyArray<PathIssue>>
 }
 
@@ -279,24 +313,36 @@ const define =
       )
 
     /**
+     * The app's sentence for a cause, said of the form with its reference; nothing when the app has nothing to say of
+     * it.
+     */
+    const saidOfCause = (cause: Cause.Cause<E | Unreadable>): Problems =>
+      O.match(words.say(cause), {
+        onNone: () => noProblems,
+        onSome: (said) =>
+          Problems.make({
+            form: O.some(FormSentence.make({ sentence: said.sentence, reference: said.reference })),
+            fields: {}
+          })
+      })
+
+    /**
      * A failed submit as `Problems`: what could not be read, else the server's own issues by path, else the fields
-     * the definition mapped the failure's tag to, else the app's sentence for it, said of the form. A defect is said
-     * in the app's words too, and an interrupt says nothing: the person cancelled or left.
+     * the definition mapped the failure's tag to, else the app's sentence for its cause, said of the form. A defect
+     * is said in the app's words too, handed the cause it came in, and an interrupt says nothing: the person
+     * cancelled or left.
      */
     const refusal = (cause: Cause.Cause<E | Unreadable>): Problems =>
       Cause.hasInterruptsOnly(cause)
         ? noProblems
         : O.match(Cause.findErrorOption(cause), {
-            onNone: () =>
-              saidOfForm(
-                words.say(Result.match(Cause.findDefect(cause), { onFailure: identity, onSuccess: identity }))
-              ),
+            onNone: () => saidOfCause(cause),
             onSome: (error) =>
               S.is(Unreadable)(error)
                 ? error.problems
                 : O.match(
                     O.orElse(O.map(words.issues(error), problemsOf), () => mapped(error)),
-                    { onNone: () => saidOfForm(words.say(error)), onSome: identity }
+                    { onNone: () => saidOfCause(cause), onSome: identity }
                   )
           })
 
@@ -417,7 +463,9 @@ const shownOn: {
   const onScreen = (_: string, path: string): boolean => P.hasProperty(form.fieldInfo, path)
   const strays = R.values(R.filter(problems.fields, (sentence, path) => !onScreen(sentence, path)))
   return Problems.make({
-    form: O.orElse(problems.form, () => (A.isReadonlyArrayNonEmpty(strays) ? O.some(A.join(strays, " ")) : O.none())),
+    form: O.orElse(problems.form, () =>
+      A.isReadonlyArrayNonEmpty(strays) ? O.some(plainSentence(A.join(strays, " "))) : O.none()
+    ),
     fields: R.filter(problems.fields, onScreen)
   })
 })

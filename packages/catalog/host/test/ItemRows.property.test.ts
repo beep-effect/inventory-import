@@ -2,7 +2,8 @@
  * The items a confirm writes travel to D1 as JSON a statement reads with json_each, and the unique index on
  * (organizationId, skuKey) is what makes a second load of the same file add nothing. So every item written carries the
  * key its SKU is compared by, every piece bound is a JSON array of exactly the items it was cut from, and a list is cut
- * by the bytes its JSON really has, never past what D1 takes in one value.
+ * by the bytes its JSON really has, never past what D1 takes in one value. The key is worked out on every write and
+ * dropped on every read, so an item comes back whole and with no key of its own.
  *
  * @packageDocumentation
  */
@@ -11,13 +12,17 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { ItemInsert, ItemsPiece } from "@inventory/catalog-host/ImportRows"
 import { jsonPieces, pieceBytes } from "@inventory/catalog-host/Pieces"
 
@@ -77,6 +82,76 @@ const jsonBytes = (long: Pick<LongText, "size" | "char">): number => 2 + long.si
 /** The bytes of a piece's JSON: its brackets, its values, and a comma between each two. */
 const pieceSize = (values: ReadonlyArray<Pick<LongText, "size" | "char">>): number =>
   2 + A.reduce(values, 0, (sum, long) => sum + jsonBytes(long)) + Math.max(0, values.length - 1)
+
+/**
+ * An item as a confirm writes it: a replace's row, so its id is "", and the key its SKU is unique by. A SKU an item
+ * holds is already its own key (`skuPattern`), so the key written is the SKU.
+ */
+const written: ItemInsert.Encoded = {
+  sku: "AAT-7076",
+  name: "Brass Washer M6",
+  description: "Brass washer m6 for general use.",
+  category: "components",
+  uom: "BX",
+  unitCost: "12.5",
+  quantityOnHand: 2455,
+  reorderPoint: null,
+  stocking: { kind: "active" },
+  lotTracked: false,
+  tags: ["rohs"],
+  firstReceivedOn: null,
+  dimensions: { length: 69, width: 27.3, height: 45.4, unit: "cm" },
+  vendors: [],
+  id: "",
+  rowNumber: 12,
+  part: 0,
+  skuKey: "AAT-7076"
+}
+
+/** That item as the codec reads it: no `skuKey`, which is worked out again on every write. */
+const item = ItemInsert.make({
+  sku: "AAT-7076",
+  name: "Brass Washer M6",
+  description: O.some("Brass washer m6 for general use."),
+  category: "components",
+  uom: "BX",
+  unitCost: BigDecimal.fromStringUnsafe("12.5"),
+  quantityOnHand: 2455,
+  reorderPoint: O.none(),
+  stocking: { kind: "active" },
+  lotTracked: false,
+  tags: ["rohs"],
+  firstReceivedOn: O.none(),
+  dimensions: O.some(Dimensions.make({ length: 69, width: 27.3, height: 45.4, unit: "cm" })),
+  vendors: [],
+  id: "",
+  rowNumber: 12,
+  part: 0
+})
+
+const items = new TestSchema.Asserts(ItemInsert)
+// Two items are the same when their values are, field by field, as the codec's own equivalence says: a cost by its
+// value, never by the fields a decimal happens to keep inside it.
+const sameItem = S.toEquivalence(ItemInsert)
+
+describe("an item as a confirm writes it", () => {
+  it.effect("is written with every field and the key of its SKU", () => items.encoding().succeedEffect(item, written))
+
+  it.effect(
+    "reads back without its key, whatever key was written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const read = yield* S.decodeEffect(ItemInsert)(written)
+      assertTrue(sameItem(read, item), "the written item reads back as the item")
+      const readOtherKey = yield* S.decodeEffect(ItemInsert)({ ...written, skuKey: "aat 7076" })
+      assertTrue(sameItem(readOtherKey, item), "an item written with another key reads back as the item")
+      expect(A.map([read, readOtherKey], P.hasProperty("skuKey"))).toEqual([false, false])
+    })
+  )
+
+  it.effect("is written and read back as itself, for every item a confirm can write", () =>
+    items.verifyRoundTripEffect()
+  )
+})
 
 describe("the items a confirm writes", () => {
   it.effect.prop(

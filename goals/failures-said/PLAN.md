@@ -45,3 +45,29 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 ## Decisions
 
 All in [the packet's decisions](../../explorations/observability/decisions/), one file each.
+
+## Closing note
+
+Closed 2026-11-29. The seven steps merged as #244, #251, #265 and #268, with two follow-ups: #285 (the upload names
+its page's member) and #286 (a stale page says so and reloads on a press).
+
+**What changed.** A failure on our side reads its sentence with a reference on its own line, and that reference
+finds the log line. An interrupt says nothing and logs nothing. A 4xx is one line without a stack. A defect in the
+browser opens its own trace. `Cause.squash`, `Effect.die("...")` and an effect run outside the page's runtime are
+each refused by a law. The rules are in `docs/standards/errors.md`, and the skill's reference is
+`observability-here.md`.
+
+**What was learned.**
+
+- A law that lands while other pull requests are in review turns main red on their merge (`runs:check` met
+  `Early.browser.ts`; `fn-return:check` met nine catalog tests). Run the new law over every open branch before it
+  merges.
+- A test that asserts a console line holds the old behaviour in place: #270's test of a logged line was written
+  against what step 5 removed.
+- The full check under a load average near 160 times out tests that start the CLI binary (30 s each); the same
+  tests pass alone in under a minute.
+
+**Found and left, each in its pull request's body.** A write that answers 500 is sent three times (`writeRetry`).
+The dialog's alert keeps its "Not added" title over the "on our side" sentence. The server logs a defect twice.
+`RequestMetrics` does not count a defect's 500. Surfaces that take one string show no reference. The stale-page
+alert covers the breadcrumb's last word. The DELETE sent on `pagehide` names no member.

@@ -123,15 +123,7 @@ describe("an import's result", () => {
     runs
   )
 
-  it.effect.prop(
-    "reads back from the wire as it was sent",
-    [Arbitrary.schema(ImportResult)],
-    ([result]) =>
-      Effect.gen(function* () {
-        const wire = yield* S.encodeEffect(ImportResult)(result)
-        const back = yield* S.decodeEffect(ImportResult)(wire)
-        expect(back).toEqual(result)
-      }),
-    runs
+  it.effect("reads back from the wire as it was sent", () =>
+    new TestSchema.Asserts(ImportResult).verifyRoundTripEffect(runs.arbitrary)
   )
 })

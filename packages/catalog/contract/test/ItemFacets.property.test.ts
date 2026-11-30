@@ -6,7 +6,8 @@
  * break alone, since others imply them: a list's length (each value is listed once), a whole total (the counts are
  * whole and add up to it) and a count's top (the counts add up to the total, which has its own). They stay in the
  * schema for the API's document and for what it generates. The values a list may offer are read from the item's own
- * lists, not from the facets' pattern.
+ * lists, not from the facets' pattern. On the wire, facets read and are sent as the API writes them, and every
+ * facets value generated is sent and read back as itself.
  *
  * @packageDocumentation
  */
@@ -35,43 +36,6 @@ type ListName = "category" | "uom" | "isActive" | "lotTracked"
 type RangeName = "quantityOnHand" | "unitCost"
 const listNames: ReadonlyArray<ListName> = ["category", "uom", "isActive", "lotTracked"]
 const rangeNames: ReadonlyArray<RangeName> = ["quantityOnHand", "unitCost"]
-
-describe("facet ranges on the wire", () => {
-  it.effect(
-    "round-trips null endpoints and numeric ranges, and rejects fractional quantities",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, ItemFacets> {
-      const asserts = new TestSchema.Asserts(ItemFacets)
-      const blank = { total: 0, category: [], uom: [], isActive: [], lotTracked: [] }
-      const noEndpoints = { min: null, max: null }
-      const emptyWire = { ...blank, quantityOnHand: noEndpoints, unitCost: noEndpoints }
-      const empty = { ...blank, quantityOnHand: noRange, unitCost: noRange }
-      yield* asserts.decoding().succeedEffect(emptyWire, empty)
-      yield* asserts.encoding().succeedEffect(empty, emptyWire)
-
-      const lists = {
-        total: 2,
-        category: [{ value: "components", count: 2 }],
-        uom: [{ value: "BX", count: 2 }],
-        isActive: [{ value: "true", count: 2 }],
-        lotTracked: [{ value: "false", count: 2 }]
-      }
-      const wire = { ...lists, quantityOnHand: { min: 0, max: 17 }, unitCost: { min: 1.25, max: 12.3456 } }
-      const decoded = {
-        ...lists,
-        quantityOnHand: { min: O.some(0), max: O.some(17) },
-        unitCost: { min: O.some(1.25), max: O.some(12.3456) }
-      }
-      yield* asserts.decoding().succeedEffect(wire, decoded)
-      yield* asserts.encoding().succeedEffect(decoded, wire)
-      const issue = yield* Effect.flip(
-        asserts.decoding().decodeUnknownEffect({ ...wire, quantityOnHand: { ...wire.quantityOnHand, min: 1.25 } })
-      )
-      expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
-        ["quantityOnHand", "min"]
-      ])
-    })
-  )
-})
 
 const accepted = S.is(ItemFacets)
 // A value that is no category, no unit and no switch: what a list must never offer.
@@ -343,5 +307,64 @@ describe("what the Items filters offer", () => {
       }
     },
     runs
+  )
+})
+
+/** Facets of three items as the API sends them: two components and a box, one of them paused, none lot tracked. */
+const sent = {
+  total: 3,
+  category: [
+    { value: "components", count: 2 },
+    { value: "packaging", count: 1 }
+  ],
+  uom: [{ value: "EA", count: 3 }],
+  isActive: [
+    { value: "true", count: 2 },
+    { value: "false", count: 1 }
+  ],
+  lotTracked: [{ value: "false", count: 3 }],
+  quantityOnHand: { min: 0, max: 2455 },
+  unitCost: { min: 0.5, max: 12.5 }
+}
+/** Those facets as the page reads them: each end of a range there. */
+const read: ItemFacets = {
+  ...sent,
+  quantityOnHand: { min: O.some(0), max: O.some(2455) },
+  unitCost: { min: O.some(0.5), max: O.some(12.5) }
+}
+
+const facets = new TestSchema.Asserts(ItemFacets)
+
+describe("what the Items filters offer, on the wire", () => {
+  it.effect("reads the facets the API sends, each end of a range there", () =>
+    facets.decoding().succeedEffect(sent, read)
+  )
+
+  it.effect("is sent as the same facets", () => facets.encoding().succeedEffect(read, sent))
+
+  it.effect("is sent and read back as itself, for every count of items", () => facets.verifyRoundTripEffect())
+
+  it.effect(
+    "reads and sends facets of no items with each end of a range left empty",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const none = { total: 0, category: [], uom: [], isActive: [], lotTracked: [] }
+      const noEnds = { min: null, max: null }
+      const noneSent = { ...none, quantityOnHand: noEnds, unitCost: noEnds }
+      const noneRead: ItemFacets = { ...none, quantityOnHand: noRange, unitCost: noRange }
+      yield* facets.decoding().succeedEffect(noneSent, noneRead)
+      yield* facets.encoding().succeedEffect(noneRead, noneSent)
+    })
+  )
+
+  it.effect(
+    "refuses a quantity range with a fractional end, naming the end",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ItemFacets> {
+      const issue = yield* Effect.flip(
+        facets.decoding().decodeUnknownEffect({ ...sent, quantityOnHand: { ...sent.quantityOnHand, min: 1.25 } })
+      )
+      expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
+        ["quantityOnHand", "min"]
+      ])
+    })
   )
 })

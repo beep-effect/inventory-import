@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -36,9 +37,6 @@ import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 const runs = { arbitrary: { runs: 200 } }
-// A save always carries what its rows waited over, and each decision in it is drawn under the decision's own checks,
-// which throw some draws away: more of them are allowed than for a schema with no such list.
-const drawnWithWaits = { arbitrary: { runs: 200, maxDiscards: 20_000 } }
 
 const isField = (name: string): boolean => A.contains(fields, name)
 
@@ -279,9 +277,36 @@ describe("the decisions of a draft", () => {
         expect(respelled(key)).toBe(key)
       }
     },
-    drawnWithWaits
+    runs
   )
 
+  // Each is generated valid, then given a row it also sets to clear, or a row it already clears to clear again.
+  for (const [name, schema] of [
+    ["a save", SaveRequest],
+    ["a change of decisions", DecisionDelta],
+    ["a confirm", ConfirmRequest]
+  ] as const) {
+    it.prop(
+      `${name} that clears a row it also sets, or clears one twice, is refused`,
+      [Arbitrary.schema(schema)],
+      ([request]) => {
+        expect(S.is(schema)(request)).toBe(true)
+        const set = A.head(R.keys(request.set))
+        if (A.isReadonlyArrayNonEmpty(R.keys(request.set))) {
+          assertTrue(O.isSome(set), "expected the tested value to be present")
+          expect(S.is(schema)({ ...request, clear: [...request.clear, set.value] })).toBe(false)
+        }
+        const cleared = A.head(request.clear)
+        if (A.isReadonlyArrayNonEmpty(request.clear)) {
+          assertTrue(O.isSome(cleared), "expected the tested value to be present")
+          expect(S.is(schema)({ ...request, clear: [...request.clear, cleared.value] })).toBe(false)
+        }
+      },
+      runs
+    )
+  }
+
+  // Each is written out by hand, so the row a refusal names and the words it says are checked too.
   const setId = RowId.make("row-7")
   const clearId = RowId.make("row-8")
   const decision = decisionOf({ accepted: ["uom"] })
@@ -321,4 +346,9 @@ describe("the decisions of a draft", () => {
       })
     )
   }
+})
+
+// A save is generated whole: each decision of a row that waited is drawn as one a person can make, never thrown away.
+describe("a save", () => {
+  it.effect("is sent and read back as itself", () => new TestSchema.Asserts(SaveRequest).verifyRoundTripEffect())
 })

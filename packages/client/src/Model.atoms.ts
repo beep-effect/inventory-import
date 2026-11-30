@@ -466,7 +466,7 @@ export const makeModelAtoms: {
           ).pipe(
             Effect.tap(() =>
               Effect.sync(() =>
-                later(() =>
+                later(registry, () =>
                   registry.update(answered, HashSet.union(HashSet.fromIterable(A.map(waits, (one) => one.id))))
                 )
               )
@@ -543,7 +543,7 @@ export const makeModelAtoms: {
         const done = A.filter(mine, settled)
         if (A.isReadonlyArrayNonEmpty(done)) {
           const registry = get.registry
-          later(() =>
+          later(registry, () =>
             takeOff(
               registry,
               key,
