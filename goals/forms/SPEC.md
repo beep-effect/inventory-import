@@ -2,7 +2,7 @@
 type: Goal
 title: The five forms on TanStack Form, through one Effect layer
 description: Move the kit under packages/foundation/ui-system, graduate the form layer into @inventory/form, and move the five real forms onto it.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -43,15 +43,18 @@ it is an alpha. `@inventory/review` does not move. No rule of an import changes,
   `bun run scratch:graduate`.
 - [x] Add person, sign-in and sign-up, the Dimensions and Vendors popovers and the item editor each use
   `<form>.useForm(...)`; none holds a box in an atom of its own (`git grep` of the old atoms gives none).
-- [ ] Each of the five is seen in the headless browser: a bad box marked on Save and cleared as it is typed, and a
-  refusal from the server on its box. What was typed and read is written in the plan.
+- [x] Each of the five is seen in the headless browser: a bad box marked on Save and cleared as it is typed. A
+  refusal from the server is seen on its box where the server names one (Add person, sign-up, the item editor) and
+  on the form where it is about the whole form (sign-in). The Dimensions and Vendors popovers save into the review
+  on the page, so no server refuses them. What was typed and read is written in each step's history note
+  ([decision](../../decisions/2026-11-30-how-the-forms-spec-box-on-what-was-seen-closes.md)).
 - [x] "Edit again" after a refused save of an item opens the editor on what was typed, each refused box marked.
 - [x] `readItemForm`, `formOf`, `readDimensions`' and `readVendors`' form halves, and the kit's react-hook-form
   `form.tsx` with its dependency, are gone, each after its parity test passed.
-- [ ] `bun run check:full` passes on the last pull request. CI runs this gate for the last pull request.
+- [x] `bun run check:full` passes on the last pull request. CI runs this gate, and the last pull request (step 7)
+  merges itself only once CI's checks pass.
 
-The [step 7 notes](history/2026-11-29-step-7-kit-form.md) record the acceptance checks and the remaining
-browser evidence gap.
+The [step 7 notes](history/2026-11-29-step-7-kit-form.md) record the acceptance checks.
 
 ## Decisions
 

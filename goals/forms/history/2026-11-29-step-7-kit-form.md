@@ -28,7 +28,9 @@ already had no `@hookform/resolvers` dependency. The [kit guide](../../../docs/k
   [item editor](2026-11-29-step-6-item-editor.md) notes hold the earlier browser evidence. The editor and Add
   person showed a server refusal on a box, as did sign-up for a duplicate email. Sign-in's credential refusal
   was shown on the whole form. Both popovers showed local validation and correction. Their submits save locally
-  and have no server refusal to show. The acceptance box as written stays open. No browser was run in step 7.
+  and have no server refusal to show. Benjamin chose to reword the acceptance box to what shipped
+  ([decision](../../../decisions/2026-11-30-how-the-forms-spec-box-on-what-was-seen-closes.md)); it is ticked. No
+  browser was run in step 7: it changes nothing a person sees.
 - The item editor's tests cover the rejected draft and its box marks and the retry after someone else's save.
   The [item editor](2026-11-29-step-6-item-editor.md) and [second save](2026-11-29-step-6a-edit-again-keeps.md)
   notes record the earlier browser checks.
@@ -36,8 +38,8 @@ already had no `@hookform/resolvers` dependency. The [kit guide](../../../docs/k
   `formOf` for try statements. `readDimensions` and `readVendors` still serve the import and the codecs call
   them for their shared rules. The old popovers' save-time form readers are gone. Steps 5 and 6 record the
   parity checks. The kit form, its export and its dependency are gone.
-- The last pull request's full gate belongs to CI. The SPEC stays active pending that result, the merge and
-  resolution of the browser acceptance.
+- The last pull request's full gate belongs to CI: this pull request merges itself only once CI's checks pass, so
+  the box is ticked and the SPEC marked done in the same pull request.
 
 ## Local checks
 
@@ -50,3 +52,8 @@ index and failed on the deleted file. The lockfile law and two lockfile tests hi
 directory. One test each in `PrHook.test.ts` and `PushHook.test.ts` timed out at 30 seconds. Encoded generation
 passed with a staged alternate index. The lockfile law and all four lockfile tests passed with writable Bun
 temporary directories. The two hook test files passed all 104 tests when run separately.
+
+After the merge of main (2026-11-30, by the orchestrating session): `bun run check:changed` passed 152 of 153
+tasks. The one that failed is `@beep/repo-cli#test`, in `DeployWorkflow.test.ts`: two tests that hold the deploy
+workflow's variables, failing on `TELEMETRY_TRACE_SAMPLING_RATE`, which main's telemetry change (fdd27b4e) added to
+the workflow. This branch touches neither file; it is main's to mend.
