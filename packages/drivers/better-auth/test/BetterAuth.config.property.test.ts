@@ -4,10 +4,8 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
-import { assertSuccess } from "@effect/vitest/utils"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
+import { describe, it } from "@effect/vitest"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 
@@ -17,21 +15,21 @@ generatesOnlyValid(BetterAuthSettings)("BetterAuthSettings")
 generatesOnlyValid(PublicUrl)("PublicUrl")
 
 describe("the public auth origin", () => {
-  const decode = S.decodeUnknownResult(PublicUrl)
+  const origins = new TestSchema.Asserts(PublicUrl)
 
-  it.each(["http://app.example", "https://app.example"])("accepts the bare origin %s", (address) => {
-    const url = new URL(address)
-    assertSuccess(decode(url), url)
-  })
+  it.effect.each(["http://app.example", "https://app.example"])("accepts the bare origin %s", (address) =>
+    origins.decoding().succeedEffect(new URL(address))
+  )
 
-  it.each([
-    ["protocol", "ftp://app.example"],
-    ["username", "https://someone@app.example"],
-    ["password", "https://:password@app.example"],
-    ["path", "https://app.example/accounts"],
-    ["query", "https://app.example?view=accounts"],
-    ["fragment", "https://app.example#accounts"]
-  ])("rejects a URL with a forbidden %s", (_, address) => {
-    expect(Result.isFailure(decode(new URL(address)))).toBe(true)
-  })
+  // The words are this repository's own, and the refusal says them alone, with no value after them.
+  it.effect.each([
+    { part: "protocol", address: "ftp://app.example" },
+    { part: "username", address: "https://someone@app.example" },
+    { part: "password", address: "https://:password@app.example" },
+    { part: "path", address: "https://app.example/accounts" },
+    { part: "query", address: "https://app.example?view=accounts" },
+    { part: "fragment", address: "https://app.example#accounts" }
+  ])("rejects a URL with a forbidden $part, in the origin's own words", ({ address }) =>
+    origins.decoding().failEffect(new URL(address), "Expected an http or https origin, such as https://app.example.com")
+  )
 })

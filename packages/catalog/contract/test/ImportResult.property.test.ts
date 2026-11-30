@@ -8,9 +8,9 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
@@ -75,15 +75,7 @@ describe("an import's result", () => {
     runs
   )
 
-  it.effect.prop(
-    "reads back from the wire as it was sent",
-    [Arbitrary.schema(ImportResult)],
-    ([result]) =>
-      Effect.gen(function* () {
-        const wire = yield* S.encodeEffect(ImportResult)(result)
-        const back = yield* S.decodeEffect(ImportResult)(wire)
-        expect(back).toEqual(result)
-      }),
-    runs
+  it.effect("reads back from the wire as it was sent", () =>
+    new TestSchema.Asserts(ImportResult).verifyRoundTripEffect(runs.arbitrary)
   )
 })

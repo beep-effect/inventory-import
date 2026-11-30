@@ -7,7 +7,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -290,8 +289,12 @@ describe("review counts", () => {
 })
 
 describe("stored forms round-trip", () => {
+  it.effect("a decision through its flags", () =>
+    new TestSchema.Asserts(ReviewDecisionFromFlags).verifyRoundTripEffect(runs.arbitrary)
+  )
+
   it.effect.prop(
-    "a decision through its flags",
+    "a decision is written as flags the stored form accepts, and written again as the same flags",
     [Arbitrary.schema(ReviewDecision)],
     ([decision]) =>
       Effect.gen(function* () {
@@ -299,11 +302,20 @@ describe("stored forms round-trip", () => {
         expect(S.is(S.toEncoded(DecisionFlags))(flags)).toBe(true)
         expect(toFlags(decision)).toEqual(flags)
         const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(flags)
-        expect(back).toEqual(decision)
         const again = yield* S.encodeEffect(ReviewDecisionFromFlags)(back)
         expect(again).toEqual(flags)
       }),
     runs
+  )
+
+  // A group act's two texts, each read back as it was written, in order: the n-th patch still goes with the n-th list
+  // of rows.
+  it.effect("a group act's patches through their text", () =>
+    new TestSchema.Asserts(GroupPatches).verifyRoundTripEffect(runs.arbitrary)
+  )
+
+  it.effect("a group act's rows through their text", () =>
+    new TestSchema.Asserts(GroupRows).verifyRoundTripEffect(runs.arbitrary)
   )
 
   it.effect("preserves a reverted column in saved review JSON", () =>
@@ -325,23 +337,19 @@ describe("stored forms round-trip", () => {
     })
   )
 
-  // A file's size as the browser gives it is a safe integer; the decoded ByteSize admits more, which the stored
-  // number cannot hold, so the round trip is asked of sizes a File can have.
-  const fileSized = Arbitrary.filter(Arbitrary.schema(SavedProgress), (progress) =>
-    O.match(progress.file, {
-      onNone: () => true,
-      onSome: (file) => O.isSome(ByteSize.toNumber(file.size))
-    })
+  // Every saved progress generated has a size a File can have: the stored size is drawn as a safe integer.
+  it.effect("saved progress through its JSON text", () =>
+    new TestSchema.Asserts(S.fromJsonString(SavedProgress)).verifyRoundTripEffect(runs.arbitrary)
   )
+
   it.effect.prop(
-    "saved progress through its JSON text",
-    [fileSized],
+    "saved progress written again as the same JSON text",
+    [Arbitrary.schema(SavedProgress)],
     ([progress]) =>
       Effect.gen(function* () {
         const codec = S.fromJsonString(SavedProgress)
         const text = yield* S.encodeEffect(codec)(progress)
         const back = yield* S.decodeEffect(codec)(text)
-        expect(back).toEqual(progress)
         const again = yield* S.encodeEffect(codec)(back)
         expect(again).toBe(text)
       }),

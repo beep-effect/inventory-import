@@ -7,7 +7,6 @@
   "packages/catalog/web/src/ReviewStep.screen.tsx": 3,
   "packages/catalog/web/src/TableAssistant.screen.tsx": 2,
   "packages/catalog/web/src/Upload.atoms.ts": 11,
-  "packages/catalog/web/src/UploadStep.screen.tsx": 2,
   "packages/catalog/web/test/ImportPage.test.ts": 2,
   "packages/catalog/web/test/RemoveImport.test.ts": 1,
   "packages/catalog/web/test/RemoveImportAddress.test.ts": 1,

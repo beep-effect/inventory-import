@@ -1,6 +1,5 @@
 {
   "packages/catalog/web/src/Notices.atoms.ts": 3,
-  "packages/catalog/web/src/ReviewDraft.atoms.ts": 1,
   "packages/catalog/web/src/TableAssistant.screen.tsx": 1,
   "packages/catalog/web/test/ConfirmDraft.test.ts": 1,
   "packages/catalog/web/test/DraftRegion.test.ts": 2,

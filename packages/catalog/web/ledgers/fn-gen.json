@@ -1,6 +1,5 @@
 {
   "packages/catalog/web/test/CatalogUnbound.test.ts": 2,
-  "packages/catalog/web/test/ChunkCrossing.test.ts": 2,
   "packages/catalog/web/test/ConfirmDraft.test.ts": 5,
   "packages/catalog/web/test/DraftRegion.test.ts": 3,
   "packages/catalog/web/test/DraftServer.test.ts": 5,

@@ -1,0 +1,334 @@
+/**
+ * The `ci` steps' programs: what each step of a workflow ran as inline shell or script, now one command each, run from
+ * the repository's root as the step was. Each reads what the step's `env:` gives it through `effect/Config`, asks git,
+ * gh or fallow through the repository's tools, decides with `Ci.rules.ts` and hands its results to the runner.
+ *
+ * The one thing not to break: each prints what its step printed, on the same stream, and ends as it did. A step that
+ * stopped the job (exit 1) fails with `CheckFailed` after its sentence is printed, so nothing is printed twice.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { CheckFailed, RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import {
+  baseCandidates,
+  ghWarning,
+  issueToComment,
+  ledgerBase,
+  ledgerBaseOutput,
+  ledgerBaseSentence,
+  mainHead,
+  mainHeadOutput,
+  mainHeadSaid,
+  nightlyBody,
+  nightlyLabel,
+  nightlyTitle,
+  pinEnv,
+  pinOutput,
+  pinRefused,
+  plainPin,
+  releaseHead,
+  releaseHeadRefusal,
+  runAddress,
+  securityMarkdown,
+  sharedCache,
+  sharedCacheEnv,
+  sharedCacheSentence,
+  stickyComment
+} from "./Ci.rules.ts"
+import { BaseCandidate, CacheSettings, RobotPin, SecurityReport } from "./Ci.schema.ts"
+import { CiGitHub, commentEdit, issueRef, labelQuery, newComment, newIssue } from "./CiGitHub.service.ts"
+import { Runner } from "./Runner.service.ts"
+
+/** A committed ledger part, either at the root or in a workspace. */
+const ledgerPart = /^(?:(?:apps|packages)\/.+\/)?ledgers\/([^/]+\.json)$/
+
+/** The law names with at least one ledger part in a committed tree. */
+const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.dedupe(
+    A.flatMap(files, (file) => {
+      const name = ledgerPart.exec(file)?.[1]
+      return name === undefined ? [] : [name]
+    })
+  )
+
+/** The paths in a commit, with a failed git lookup treated as a missing tree. */
+const treeFiles = (commit: string) =>
+  Repo.use((repo) => repo.run("git", ["ls-tree", "-r", "-z", "--name-only", commit])).pipe(
+    Effect.map((answer) => (answer.code === 0 ? A.filter(Str.split("\0")(answer.stdout), Str.isNonEmpty) : []))
+  )
+
+/** The defaults law's baseline, which a base must hold beside the ledgers. */
+const defaultsBaseline = "defaults-baseline.json"
+
+/** The ontology's pin, from the root. */
+const pinFile = "packages/ontology/robot.lock.json"
+
+/** A setting the step's `env:` may leave out, as the shell read an unset variable: "". */
+const setting = (name: string) => Config.String(name).pipe(Config.withDefault(""))
+
+/** A setting only GitHub's runner gives; on a workstation the step says which is missing. */
+const runnerSetting = (name: string) =>
+  Config.String(name).pipe(
+    Effect.mapError(() =>
+      RepoError.make({ path: name, message: `${name} is not set: this step reads it from GitHub Actions' runner` })
+    )
+  )
+
+/** What a tool said on standard error, shown as the shell showed it. */
+const showStderr = (stderr: string) =>
+  Str.isNonEmpty(Str.trim(stderr)) ? Console.error(Str.trimEnd(stderr)) : Effect.void
+
+/** Whether `git` with these arguments, run from the root, exits 0. */
+const gitSays = Effect.fn("Ci.gitSays")(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<boolean, never, Repo> {
+  const repo = yield* Repo
+  return yield* repo.run("git", args).pipe(
+    Effect.map((answer) => answer.code === 0),
+    Effect.orElseSucceed(() => false)
+  )
+})
+
+/** Whether a commit holds the defaults baseline and at least one part of each law's ledger. */
+const holdsAll = Effect.fn("Ci.holdsAll")(function* (input: {
+  readonly commit: string
+  readonly laws: ReadonlyArray<string>
+}): Effect.fn.Return<boolean, never, Repo> {
+  const files = yield* treeFiles(input.commit).pipe(Effect.orElseSucceed(() => []))
+  const names = ledgerNames(files)
+  return A.contains(files, defaultsBaseline) && A.every(input.laws, (law) => A.contains(names, law))
+})
+
+/** What git answers of one candidate: whether it holds the ledgers, whether HEAD holds it, and where they meet. */
+const askedOf = Effect.fn("Ci.askedOf")(function* (input: {
+  readonly commit: string
+  readonly laws: ReadonlyArray<string>
+}): Effect.fn.Return<BaseCandidate, never, Repo> {
+  const repo = yield* Repo
+  const holds = yield* holdsAll(input)
+  if (!holds) return BaseCandidate.make({ commit: input.commit, holds, ancestor: false })
+  const ancestor = yield* gitSays(["merge-base", "--is-ancestor", input.commit, "HEAD"])
+  const met = yield* repo.run("git", ["merge-base", input.commit, "HEAD"]).pipe(
+    Effect.map((answer) => (answer.code === 0 ? O.some(Str.trim(answer.stdout)) : O.none<string>())),
+    Effect.orElseSucceed(() => O.none<string>())
+  )
+  const joined = O.isSome(met) && (yield* holdsAll({ commit: met.value, laws: input.laws })) ? met : O.none<string>()
+  return BaseCandidate.make({ commit: input.commit, holds, ancestor, joined })
+})
+
+/**
+ * `ci ledger-base`: the commit the bans' ledgers are compared with on a push, handed to the runner as `ledger_base`.
+ * A `gh` that fails is warned about, never fatal.
+ *
+ * @category programs
+ */
+export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn.Return<
+  void,
+  RepoError,
+  Repo | Runner | CiGitHub
+> {
+  const runner = yield* Runner
+  const github = yield* CiGitHub
+  const branch = yield* setting("GITHUB_REF_NAME").pipe(Effect.orElseSucceed(() => ""))
+  const before = yield* setting("BEFORE").pipe(Effect.orElseSucceed(() => ""))
+  const passed = yield* github
+    .passingPushHead(branch)
+    .pipe(
+      Effect.catch((error) =>
+        Effect.andThen(
+          Effect.andThen(Console.error(error.message), Console.log(ghWarning)),
+          Effect.succeed(O.none<string>())
+        )
+      )
+    )
+  const files = yield* treeFiles("HEAD")
+  const laws = ledgerNames(files)
+  const candidates = yield* Effect.forEach(
+    baseCandidates({ branch, passed, before }),
+    (commit) => askedOf({ commit, laws }),
+    { concurrency: 1 }
+  )
+  const base = ledgerBase(candidates)
+  yield* runner.output(ledgerBaseOutput(base))
+  yield* Console.log(ledgerBaseSentence(base))
+})
+
+/**
+ * `ci shared-cache`: turbo's four variables for the job's later steps, when every setting is given.
+ *
+ * @category programs
+ */
+export const sharedCacheStep = Effect.fn("Ci.sharedCache")(function* (): Effect.fn.Return<void, RepoError, Runner> {
+  const runner = yield* Runner
+  const settings = yield* Effect.all(
+    {
+      api: setting("API"),
+      team: setting("TEAM"),
+      token: Config.Redacted("TOKEN").pipe(Config.withDefault(Redacted.make(""))),
+      mode: setting("MODE")
+    },
+    { concurrency: 1 }
+  ).pipe(
+    Effect.mapError((cause) =>
+      RepoError.make({ path: "TOKEN", message: `The shared cache's settings: ${cause.message}` })
+    )
+  )
+  const shared = sharedCache(CacheSettings.make(settings))
+  if (O.isSome(shared)) {
+    const lines = sharedCacheEnv(shared.value)
+    yield* runner.env(lines)
+  }
+  yield* shared.pipe(sharedCacheSentence, Console.log)
+})
+
+/**
+ * `ci robot-pin`: the reasoner's cache folder for the job, and the pin's Java version, hash and folder for the steps
+ * that set up Java and keep the jar. A value of the pin that is not plain stops the job.
+ *
+ * @category programs
+ */
+export const robotPinStep = Effect.fn("Ci.robotPin")(function* (): Effect.fn.Return<
+  void,
+  RepoError | CheckFailed,
+  Repo | Runner
+> {
+  const repo = yield* Repo
+  const runner = yield* Runner
+  const temp = yield* setting("RUNNER_TEMP").pipe(Effect.orElseSucceed(() => ""))
+  yield* runner.env(pinEnv(temp))
+  const pin = yield* repo.json(RobotPin)(repo.join(repo.root, pinFile))
+  const plain = plainPin(pin)
+  if (Result.isFailure(plain)) {
+    yield* Console.error(pinRefused(plain.failure))
+    return yield* CheckFailed.make({})
+  }
+  yield* runner.output(pinOutput(plain.success, temp))
+})
+
+/** What `git ls-remote origin <ref>` lists, from the root; what git said on standard error is shown. */
+const lsRemote = Effect.fn("Ci.lsRemote")(function* (ref: string): Effect.fn.Return<string, never, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo
+    .run("git", ["ls-remote", "origin", ref])
+    .pipe(Effect.catch((error) => Effect.as(Console.error(error.message), { stdout: "", stderr: "" })))
+  yield* showStderr(answer.stderr)
+  return answer.stdout
+})
+
+/**
+ * `ci main-head <commit>`: whether staging deploys the commit CI checked, only while main is at it, handed to the
+ * runner as `deploy`. When git cannot say where main is, the job stops.
+ *
+ * @category programs
+ */
+export const mainHeadStep = Effect.fn("Ci.mainHead")(function* (
+  checked: string
+): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
+  const runner = yield* Runner
+  const said = yield* lsRemote("refs/heads/main")
+  const head = mainHead({ said, checked })
+  const line = mainHeadSaid(head)
+  if (O.isSome(line)) yield* line.value.to === "out" ? Console.log(line.value.text) : Console.error(line.value.text)
+  if (O.isSome(line) && line.value.to === "err") return yield* CheckFailed.make({})
+  yield* runner.output(mainHeadOutput(head))
+})
+
+/**
+ * `ci release-head <branch> <tag> <commit>`: after production's approval, whether the commit CI checked is still the
+ * head of its release branch and still carries its tag. Anything else stops the job.
+ *
+ * @category programs
+ */
+export const releaseHeadStep = Effect.fn("Ci.releaseHead")(function* (release: {
+  readonly branch: string
+  readonly tag: string
+  readonly checked: string
+}): Effect.fn.Return<void, CheckFailed, Repo> {
+  const branchSaid = yield* lsRemote(`refs/heads/${release.branch}`)
+  const tagSaid = yield* lsRemote(`refs/tags/${release.tag}^{}`)
+  const refusal = releaseHeadRefusal(releaseHead({ ...release, branchSaid, tagSaid }))
+  if (O.isSome(refusal)) {
+    yield* Console.error(refusal.value)
+    return yield* CheckFailed.make({})
+  }
+})
+
+/**
+ * `ci security <base> [<pr>]`: fallow's security candidates on the lines changed since `base`, as Markdown in the
+ * run's summary and, given a pull request, in its sticky comment, written over the one before.
+ *
+ * @category programs
+ */
+export const securityStep = Effect.fn("Ci.security")(function* (input: {
+  readonly base: string
+  readonly pr: O.Option<number>
+}): Effect.fn.Return<void, RepoError, Repo | Runner | CiGitHub> {
+  const repo = yield* Repo
+  const runner = yield* Runner
+  const github = yield* CiGitHub
+  // What fallow exits with is not read: the comment is advisory, as `|| true` made it.
+  const ran = yield* repo.run("bunx", [
+    "fallow",
+    "security",
+    "--changed-since",
+    input.base,
+    "--format",
+    "json",
+    "--quiet"
+  ])
+  yield* showStderr(ran.stderr)
+  const report = yield* S.decodeEffect(S.fromJsonString(SecurityReport))(ran.stdout).pipe(
+    Effect.mapError((cause) =>
+      RepoError.make({ path: "fallow", message: `fallow's security report could not be read: ${cause.message}` })
+    )
+  )
+  const markdown = securityMarkdown(report)
+  yield* runner.summary(markdown)
+  if (O.isNone(input.pr)) return
+  const pr = input.pr.value
+  const repository = yield* runnerSetting("GITHUB_REPOSITORY")
+  const comments = yield* github.comments(issueRef({ repository, number: pr }))
+  yield* O.match(stickyComment(comments), {
+    onSome: (comment) => github.editComment(commentEdit({ repository, id: comment.id, body: markdown })),
+    onNone: () => github.addComment(newComment({ repository, number: pr, body: markdown }))
+  })
+})
+
+/**
+ * `ci nightly-failed <sentence>`: a nightly job failed, so its sentence and the run's address go on the open issue
+ * labelled `proofs-nightly`, or open one when none is open. Pull requests in the list are passed over.
+ *
+ * @category programs
+ */
+export const nightlyFailedStep = Effect.fn("Ci.nightlyFailed")(function* (
+  sentence: string
+): Effect.fn.Return<void, RepoError, CiGitHub> {
+  const github = yield* CiGitHub
+  const run = yield* Effect.all(
+    {
+      server: runnerSetting("GITHUB_SERVER_URL"),
+      repository: runnerSetting("GITHUB_REPOSITORY"),
+      runId: runnerSetting("GITHUB_RUN_ID")
+    },
+    { concurrency: 1 }
+  )
+  const body = nightlyBody(sentence, runAddress(run))
+  const open = yield* github.openWithLabel(labelQuery({ repository: run.repository, label: nightlyLabel }))
+  yield* O.match(issueToComment(open), {
+    onSome: (issue) => github.addComment(newComment({ repository: run.repository, number: issue.number, body })),
+    onNone: () =>
+      github.openIssue(newIssue({ repository: run.repository, title: nightlyTitle, body, label: nightlyLabel }))
+  })
+})

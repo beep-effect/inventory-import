@@ -16,7 +16,7 @@
   "packages/tooling/tool/cli/test/DatabaseDump.test.ts": 11,
   "packages/tooling/tool/cli/test/Decisions.test.ts": 12,
   "packages/tooling/tool/cli/test/Defaults.test.ts": 28,
-  "packages/tooling/tool/cli/test/DeployWorkflow.test.ts": 13,
+  "packages/tooling/tool/cli/test/DeployWorkflow.test.ts": 11,
   "packages/tooling/tool/cli/test/DeprecatedApis.test.ts": 14,
   "packages/tooling/tool/cli/test/Deps.test.ts": 10,
   "packages/tooling/tool/cli/test/DepsLockfile.test.ts": 2,

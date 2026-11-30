@@ -32,3 +32,13 @@ Built on the branch `merge-conflicts/step-4-ledgers-per-package`, on Benjamin's 
   Both were put back.
 - **Not covered**: `defaults-baseline.json` at the root is the defaults law's own baseline, not one of the CLI's
   ledgers, and stays where it is.
+
+## After merging main at `a567efc6`
+
+Main had removed the dual ledger and ported CI's baseline selection to `beep ci ledger-base`. The command
+now finds each law by its ledger name across committed parts. Its fixture checks a baseline from before
+the move when HEAD has both a package part and a root part.
+
+The joined entries match main's ledger entries exactly. The counts after the merge are 195 for assertions,
+0 for diagnostics, 50 for fast-refresh, 1,876 for fn-gen, 137 for promises, 1,137 for readonly, 6 for
+scripts, 4 for unsafe assertions and 58 for waits.
