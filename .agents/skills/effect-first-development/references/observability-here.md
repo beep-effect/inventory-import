@@ -402,3 +402,32 @@ effect.pipe(
   production build (`providerText` in `packages/drivers/openrouter/src/OpenRouter.config.ts`).
 - The line is an event on its span, so a test reads it from a recording tracer's `span.events`
   (`apps/inventory/test/server/RichSpans.slow.test.ts`).
+
+## A number as a metric
+
+An instrument is declared once, in a `.metrics.ts` file beside what records it, and written through `Meter.put`,
+whose labels are the allowed subset (`MetricLabel` of `@beep/observability/Keys`). The skill's `*.instruments.ts`
+example is `.metrics.ts` here.
+
+```ts
+// packages/catalog/domain/src/Import/Import.metrics.ts
+import * as Metric from "effect/Metric"
+
+export const importRows = Metric.counter("import_rows", {
+  description: "Rows of confirmed imports, by the outcome each had at Confirm",
+  incremental: true
+})
+
+// where the number is known
+import * as Meter from "@beep/observability/Meter"
+
+yield* Meter.put(importRows, { "import.row.outcome": "ready" }, counts.ready)
+```
+
+- A label is a word from a bounded set: an outcome, an error's name, a model, a route group. Never an organization,
+  an import or a member: those go on the span. A label the subset lacks is added to `MetricLabel` first.
+- `bun run metrics:check` refuses `Metric.counter`, `Metric.histogram` and the other makers outside a `.metrics.ts`
+  file, and `Metric.withAttributes` outside `Meter.rules.ts`.
+- A test reads a count before and after with `Meter.read(instrument, labels)`; a fresh `Metric.MetricRegistry` is a
+  native `Map`, which this repository refuses.
+- Count where the outcome is stored, not where it is asked for: a Confirm that wrote nothing counts no row.

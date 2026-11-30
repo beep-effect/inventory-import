@@ -32,6 +32,8 @@ import {
   dieSentence,
   loggers,
   loggersSentence,
+  metrics,
+  metricsSentence,
   reporting,
   reportingSentence,
   runs,
@@ -416,6 +418,15 @@ export const spanKeysCommand = Command.make("span-keys", { files }, (flags) =>
 ).pipe(Command.withDescription("No span attribute written by hand: the span helpers take the registry's keys alone"))
 
 /**
+ * `laws metrics [file...]`: a metric is declared in a `.metrics.ts` file and labelled through
+ * `@beep/observability/Meter`, whose labels are the allowed subset (goals/rich-telemetry, step 4). Given files it
+ * reads only those.
+ */
+export const metricsCommand = Command.make("metrics", { files }, (flags) =>
+  Effect.flatMap(metrics(flags.files), emit(metricsSentence))
+).pipe(Command.withDescription("No metric made outside a .metrics.ts file, and none labelled past the allowed subset"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -532,6 +543,7 @@ export const lawsCommand = Command.make("laws").pipe(
     runsCommand,
     loggersCommand,
     spanKeysCommand,
+    metricsCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

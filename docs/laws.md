@@ -142,7 +142,9 @@ profile, its copied tests included, with no override.
   stays an event on its span (`loggers:check`); and a span attribute is written through the helpers of
   `@beep/observability/Span`, whose keys are the registry's, never by `Effect.annotateCurrentSpan`,
   `Effect.annotateSpans` or an `attributes` in a span's options (`span-keys:check`; the helpers' own package is where
-  those calls live). None has a
+  those calls live); and a metric is made in a `.metrics.ts` file and labelled through `Meter.put` of
+  `@beep/observability/Meter`, whose labels are the allowed subset, never by `Metric.withAttributes`
+  (`metrics:check`). None has a
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).

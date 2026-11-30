@@ -21,6 +21,7 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
+import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
 
 import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -87,6 +88,7 @@ import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
+import { importRows } from "./Import.metrics.ts"
 import { ImportStore, draftTries } from "./ImportStore.port.ts"
 import type { CompareAtMatch, Compared, ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
 import {
@@ -213,6 +215,20 @@ const rowCounts = (counts: Review["counts"]): SpanAttributes => ({
   "import.rows.left_out": counts.out,
   "import.rows.already_there": counts.already
 })
+
+/** A confirmed review's rows on the metric, one count for each of the five outcome words. */
+const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
+  Effect.forEach(
+    [
+      ["ready", counts.ready],
+      ["needs_a_decision", counts.decision],
+      ["cannot_import", counts.cannot],
+      ["left_out", counts.out],
+      ["already_there", counts.already]
+    ] as const,
+    ([outcome, rows]) => Meter.put(importRows, { "import.row.outcome": outcome }, rows),
+    { discard: true, concurrency: 1 }
+  )
 
 /** What a save sends: the rows it decides and clears, the revision each was made on, and the rows that waited. */
 type SaveAsked = Pick<SaveRequest, "madeOn" | "set" | "clear"> & { readonly over: Over }
@@ -929,7 +945,8 @@ export const importsEndpoints = Effect.gen(function* () {
           })
         )
         return yield* Confirmed.match(done, {
-          confirmed: () => Effect.succeed(draft),
+          // Counted once the store has written, by the five words: a retry that wrote nothing counts nothing.
+          confirmed: () => Effect.as(countRows(current.counts), draft),
           closed: () => Effect.fail(closed(draft)),
           moved: (now) => Effect.fail(moved(now.revision)),
           // Only what the judgement read beside the import changed: the draft is still the one the screen showed.

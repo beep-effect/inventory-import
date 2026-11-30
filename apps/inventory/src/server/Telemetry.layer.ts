@@ -26,7 +26,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
-import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -54,27 +53,17 @@ import * as OtlpTracer from "effect/observability/OtlpTracer"
 import { relay } from "alchemy/TelemetryRelay"
 
 import { logSettings, loggers } from "@beep/observability/Logging"
+import * as Meter from "@beep/observability/Meter"
 
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { Collector } from "./RequestTelemetry.service.ts"
 import { telemetrySettings } from "./Settings.config.ts"
+import { httpDuration, httpRequests } from "./Telemetry.metrics.ts"
 
 /** Where the browser posts its telemetry: `${otlpPrefix}/v1/traces`, `/v1/logs`, `/v1/metrics`. */
 export const otlpPrefix = "/api/otlp"
-
-/** API requests the Worker answered, by method, route group and status class (`2xx`). */
-export const httpRequests = Metric.counter("http_requests", {
-  description: "API requests answered, by method, route group and status class",
-  incremental: true
-})
-
-/** How long the Worker took to answer an API request, in milliseconds. */
-export const httpDuration = Metric.histogram("http_duration_ms", {
-  description: "Time to answer an API request, in milliseconds",
-  boundaries: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]
-})
 
 /**
  * The part of a path that says which part of the API was asked, without ids: "/api/v1/activity/batches/42/take-back"
@@ -172,13 +161,13 @@ export const RequestMetrics = HttpRouter.middleware(
     const started = yield* Clock.currentTimeMillis
     const response = yield* httpEffect
     const finished = yield* Clock.currentTimeMillis
-    const attributes = {
-      "http.method": request.method,
+    const labels = {
+      "http.request.method": request.method,
       "http.route": routeOf(request.url),
-      "http.status_class": `${Math.floor(response.status / 100)}xx`
+      "http.response.status_class": `${Math.floor(response.status / 100)}xx`
     }
-    yield* Metric.update(Metric.withAttributes(httpRequests, attributes), 1)
-    yield* Metric.update(Metric.withAttributes(httpDuration, attributes), Number(finished - started))
+    yield* Meter.put(httpRequests, labels, 1)
+    yield* Meter.put(httpDuration, labels, Number(finished - started))
     return response
   }),
   { global: true }

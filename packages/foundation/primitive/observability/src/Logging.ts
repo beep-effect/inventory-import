@@ -25,6 +25,8 @@ import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
+import * as Meter from "./Meter.rules.ts"
+import { refusals } from "./Refusals.metrics.ts"
 import { $ObservabilityId } from "./internal/identity.ts"
 
 const $I = $ObservabilityId.create("Logging")
@@ -205,7 +207,9 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
           Effect.annotateLogs({ ...attributes, ...referenceOf(fiber.context), "error.kind": "defect" })
         )
       : Effect.logWithLevel(severity)(refusedLine(shortName(error.name), requestOf(fiber.context))).pipe(
-          Effect.annotateLogs({ ...attributes, "error.kind": "failure", "error.type": error.name })
+          Effect.annotateLogs({ ...attributes, "error.kind": "failure", "error.type": error.name }),
+          // Counted as it is said, by the same short name the line carries.
+          Effect.andThen(Meter.put(refusals, { "error.type": shortName(error.name) }, 1))
         )
     Effect.runSyncExitWith(fiber.context)(line)
   })

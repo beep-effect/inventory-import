@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -16,6 +17,7 @@ import type * as SqlError from "effect/sql/SqlError"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -31,6 +33,7 @@ import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-domain/
 import type { Member } from "@inventory/kernel/Member"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import { uploadPieceChars, uploadPieceDuration } from "../Upload.metrics.ts"
 import type { ImportReads } from "./importReads.ts"
 import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
 
@@ -165,12 +168,16 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
     ): Effect.fn.Return<Result.Result<void, FileProblem>, S.SchemaError | D1Error> {
       const json = yield* S.encodeEffect(RowsJson)(rows)
       yield* Span.note({ "upload.chars": json.length })
+      yield* Meter.put(uploadPieceChars, {}, json.length)
       if (json.length > maxChunkChars) {
         return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "cells" }))
       }
+      const started = yield* Clock.currentTimeMillis
       yield* run(
         insertChunk({ org: actor.organizationId, actor: actor.id, id: upload.id, seq, rowCount: rows.length, rows })
       )
+      const stored = yield* Clock.currentTimeMillis
+      yield* Meter.put(uploadPieceDuration, {}, stored - started)
       return Result.succeed(undefined)
     }, chunkSpan)
   )
