@@ -53,12 +53,13 @@ import * as OtlpTracer from "effect/observability/OtlpTracer"
 
 import { relay } from "alchemy/TelemetryRelay"
 
+import { logSettings, loggers } from "@beep/observability/Logging"
+
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
-import { loggers } from "./Observability.layer.ts"
 import { Collector } from "./RequestTelemetry.service.ts"
-import { logSettings, telemetrySettings } from "./Settings.config.ts"
+import { telemetrySettings } from "./Settings.config.ts"
 
 /** Where the browser posts its telemetry: `${otlpPrefix}/v1/traces`, `/v1/logs`, `/v1/metrics`. */
 export const otlpPrefix = "/api/otlp"
@@ -136,7 +137,12 @@ export const collector = (build: { readonly production: boolean }) =>
         const exporters = Layer.mergeAll(
           Layer.effect(Tracer.Tracer, OtlpTracer.make({ url: url("traces"), resource, exportInterval: later })),
           Layer.effectDiscard(OtlpMetrics.make({ url: url("metrics"), resource, exportInterval: later })),
-          Logger.layer([loggers[log.format], OtlpLogger.make({ url: url("logs"), resource, exportInterval: later })])
+          // `Logger.layer` replaces the loggers, so the tracer's is listed: a line stays an event on its span.
+          Logger.layer([
+            loggers[log.format],
+            Logger.tracerLogger,
+            OtlpLogger.make({ url: url("logs"), resource, exportInterval: later })
+          ])
         ).pipe(
           Layer.provideMerge(OtlpExporter.layerFlusher),
           Layer.provide(OtlpSerialization.layerJson),

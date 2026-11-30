@@ -534,7 +534,7 @@ const changedComparisons = (
  * @category rules
  * @since 0.0.0
  */
-export const columnsAtOf = Effect.fn("columnsAtOf")(function* (
+export const columnsAtOf = Effect.fn("Rematch.columnsAtOf")(function* (
   events: ReadonlyArray<ImportEvent>
 ): Effect.fn.Return<ColumnsAt, S.SchemaError> {
   const said = A.flatMap(events, (event) =>

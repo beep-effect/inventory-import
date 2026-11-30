@@ -50,7 +50,7 @@ export class AgentRun extends S.Opaque<AgentRun, { readonly brand: unique symbol
   /** The agent's name and role cap carried by both spans and logs. */
   static readonly annotations = (run: AgentRun) => ({
     "agent.name": run.agent,
-    "agent.maxRole": run.maxRole
+    "agent.max_role": run.maxRole
   })
 }
 

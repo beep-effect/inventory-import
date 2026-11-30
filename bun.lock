@@ -28,6 +28,7 @@
         "@beep/better-auth": "workspace:*",
         "@beep/csv": "workspace:*",
         "@beep/d1": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
         "@dnd-kit/core": "catalog:",
@@ -117,6 +118,7 @@
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
         "@beep/better-auth": "workspace:*",
         "@beep/d1": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "@inventory/access-domain": "workspace:*",
@@ -176,6 +178,7 @@
         "@beep/better-auth": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "@inventory/access-contract": "workspace:*",
         "@inventory/access-domain": "workspace:*",
@@ -240,6 +243,7 @@
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
         "@beep/csv": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
@@ -259,6 +263,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/d1": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
@@ -339,6 +344,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "better-auth": "catalog:",
         "effect": "catalog:",
@@ -355,6 +361,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "@effect/sql-d1": "catalog:",
@@ -382,6 +389,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@effect/ai-openrouter": "4.1.7",
         "effect": "catalog:",
@@ -481,6 +489,20 @@
         "@types/node": "catalog:",
         "vitest": "catalog:",
         "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+      },
+    },
+    "packages/foundation/primitive/observability": {
+      "name": "@beep/observability",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
       },
     },
     "packages/foundation/primitive/types": {
@@ -601,6 +623,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/vocabulary": "workspace:*",
         "effect": "catalog:",
@@ -875,6 +898,8 @@
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
 
     "@beep/infra": ["@beep/infra@workspace:packages/infra"],
+
+    "@beep/observability": ["@beep/observability@workspace:packages/foundation/primitive/observability"],
 
     "@beep/openrouter": ["@beep/openrouter@workspace:packages/drivers/openrouter"],
 

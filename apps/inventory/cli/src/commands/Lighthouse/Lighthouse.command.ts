@@ -45,7 +45,7 @@ const answers = (url: string) =>
  *
  * @category commands
  */
-export const lighthouse = Effect.fn("lighthouse")(function* (input: {
+export const lighthouse = Effect.fn("lighthouse.run")(function* (input: {
   readonly path: string
 }): Effect.fn.Return<
   void,

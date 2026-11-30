@@ -5,7 +5,8 @@
  * @packageDocumentation
  */
 
-import type * as O from "effect/Option"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -94,7 +95,7 @@ export declare namespace NewOrganization {
 }
 
 /**
- * The part of the client's answer this driver reads: no error, or the error's HTTP status and Better Auth's sentence.
+ * The part of the client's answer this driver reads: no error, or the error's HTTP status, code and sentence.
  * Whatever else is in it (the session, the user, the organization) is ignored: who is signed in is asked of the app.
  *
  * @category schemas
@@ -104,6 +105,12 @@ export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: uniqu
     error: S.OptionFromNullOr(
       S.Struct({
         status: S.Int.pipe(S.annotateKey({ description: "The HTTP status of the refusal (429: too many attempts)" })),
+        code: S.UndefinedOr(S.String).pipe(
+          S.annotateKey({ description: "Better Auth's error code, when it gives one" }),
+          S.optionalKey,
+          S.decodeTo(S.Option(S.String), SchemaTransformation.optionFromOptional<string>()),
+          S.catchDecoding(() => Effect.succeedSome(O.none<string>()))
+        ),
         message: S.UndefinedOr(S.String).pipe(
           S.annotateKey({ description: "Better Auth's sentence for the person, when it has one" }),
           S.optionalKey,
@@ -121,14 +128,18 @@ export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: uniqu
  */
 export declare namespace ClientAnswer {
   export interface Encoded {
-    readonly error: { readonly status: number; readonly message?: string | undefined } | null
+    readonly error: {
+      readonly status: number
+      readonly code?: string | undefined
+      readonly message?: string | undefined
+    } | null
   }
 }
 
 /**
  * Better Auth did not do what the browser asked. `status` is the refusal's HTTP status, none when no answer came (the
  * network, or an answer that could not be read); `sentence` is Better Auth's own, already written for the
- * person ("Invalid email or password"), when it gave one. A screen words it; this driver holds no words.
+ * person ("Invalid email or password"), when it gave one. `code` is Better Auth's machine-readable reason, when given.
  *
  * @category errors
  */
@@ -138,6 +149,11 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
   "BetterAuthRefused",
   {
     status: S.Option(S.Int).pipe(S.annotateKey({ description: "The refusal's HTTP status. None: no answer came" })),
+    code: S.String.pipe(
+      S.annotateKey({ description: "Better Auth's error code, if any" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     sentence: S.Option(S.String).pipe(S.annotateKey({ description: "Better Auth's sentence for the person, if any" }))
   },
   $I.annoteError<BetterAuthRefused>("BetterAuthRefused", {
@@ -154,6 +170,7 @@ export declare namespace BetterAuthRefused {
   export interface Encoded {
     readonly _tag: "BetterAuthRefused"
     readonly status: O.Option<number>
+    readonly code?: string
     readonly sentence: O.Option<string>
   }
 }

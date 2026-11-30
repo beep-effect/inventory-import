@@ -34,8 +34,10 @@ import {
 import {
   causeStrings,
   globalRuns,
+  handWrittenAttributes,
   isBrowserCode,
   levelFor,
+  replacedLoggers,
   squashes,
   stringDies,
   swallows,
@@ -291,4 +293,56 @@ describe("the failure laws over a repository", () => {
       expect(A.join([...said.squash, ...said.string], "\n")).not.toContain("c.test.ts")
     })
   )
+})
+
+/** The lines the loggers law refuses in one file. */
+const replaced = (input: { readonly file: string; readonly source: string }) => readListed(input, replacedLoggers).found
+
+describe("laws loggers", () => {
+  const source = `${header}import * as Logger from "effect/Logger"
+export const a = Logger.layer([Logger.consoleJson])
+export const b = Logger.layer([Logger.consoleJson], { mergeWithExisting: false })
+export const c = Logger.layer([Logger.consoleJson, Logger.tracerLogger])
+export const d = Logger.layer([Logger.consoleJson], { mergeWithExisting: true })
+`
+
+  it("refuses a Logger.layer on the server that drops the tracer's logger", () => {
+    expect(replaced({ file: "apps/inventory/src/server/a.ts", source })).toEqual([7, 8])
+    expect(replaced({ file: "apps/model/src/a.ts", source })).toEqual([7, 8])
+    expect(replaced({ file: "packages/foundation/primitive/observability/src/a.ts", source })).toEqual([7, 8])
+  })
+
+  it("passes the browser, which plugs its exporters in later, and a test", () => {
+    expect(replaced({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([])
+    expect(replaced({ file: "packages/client/src/a.ts", source })).toEqual([])
+    expect(replaced({ file: "apps/inventory/test/server/a.test.ts", source })).toEqual([])
+  })
+})
+
+/** The lines the span-keys law refuses in one file. */
+const byHand = (input: { readonly file: string; readonly source: string }) =>
+  readListed(input, handWrittenAttributes).found
+
+describe("laws span-keys", () => {
+  const source = `${header}import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Span from "@beep/observability/Span"
+export const a = Effect.annotateCurrentSpan("import.id", "x")
+export const b = Effect.void.pipe(Effect.annotateSpans({ "actor.id": "x" }))
+export const c = Effect.void.pipe(Effect.withSpan("A.b", { attributes: { anything: 1 } }))
+export const d = Effect.fn("A.b", { attributes: { anything: 1 } })(function* () {})
+export const e = Layer.span("A.b", { attributes: { anything: 1 } })
+export const f = Effect.void.pipe(Span.before({ "import.id": "x" }), Effect.withSpan("A.b", { kind: "client" }))
+export const g = Effect.void.pipe(Effect.annotateLogs({ anything: 1 }))
+`
+
+  it("refuses an attribute written by Effect's own annotators or in a span's options", () => {
+    expect(byHand({ file: "packages/catalog/host/src/a.ts", source })).toEqual([9, 10, 11, 12, 13])
+    expect(byHand({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([9, 10, 11, 12, 13])
+  })
+
+  it("passes the helpers' own package, where those calls live, and a test", () => {
+    expect(byHand({ file: "packages/foundation/primitive/observability/src/Span.rules.ts", source })).toEqual([])
+    expect(byHand({ file: "packages/catalog/host/test/a.test.ts", source })).toEqual([])
+  })
 })

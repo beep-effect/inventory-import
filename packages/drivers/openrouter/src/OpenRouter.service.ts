@@ -25,6 +25,8 @@ import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 
+import * as Span from "@beep/observability/Span"
+
 import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
 import type { ModelUnavailable } from "./OpenRouter.errors.ts"
 import type { ModelPrompt, ModelStatus } from "./OpenRouter.schema.ts"
@@ -103,13 +105,30 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
             strictJsonSchema: true
           }).pipe(Layer.provide(OpenRouterClient.layer({ apiKey: access.apiKey })))
         )
+        // What the span says, in OpenTelemetry's names: the model asked, then the one that answered, whether it was a
+        // fallback, and what the whole call used (each attempt's own span beneath holds its own). Never the prompt
+        // or the provider's error text: both can quote a row.
+        const answerSpan = <A, E, R>(effect: Effect.Effect<ModelAnswer<A>, E, R>) =>
+          effect.pipe(
+            Span.before({ "gen_ai.request.model": access.model }),
+            Span.after(({ answered }) => ({
+              "gen_ai.response.model": answered.model,
+              "app.ai.fallback": answered.fallback,
+              "gen_ai.usage.input_tokens": answered.usage.inputTokens,
+              "gen_ai.usage.output_tokens": answered.usage.outputTokens,
+              ...O.match(answered.usage.costMicroUsd, {
+                onNone: () => ({}),
+                onSome: (cost) => ({ "app.ai.cost_micro_usd": cost })
+              })
+            })),
+            Span.outcome()
+          )
         const generateObject: OpenRouterShape["generateObject"] = dual(
           2,
           Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
             self: ModelPrompt,
             schema: Sc
           ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
-            yield* Effect.annotateCurrentSpan("ai.model", access.model)
             return yield* ask({
               models,
               model: access.model,
@@ -120,7 +139,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
               withConfig: withMaxTokens,
               sanitizeDetail
             })
-          })
+          }, answerSpan)
         )
         return OpenRouter.of({ status, generateObject })
       })

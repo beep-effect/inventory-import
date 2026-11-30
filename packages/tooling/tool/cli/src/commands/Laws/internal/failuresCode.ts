@@ -112,6 +112,101 @@ const listIn: {
   return A.isArray(value) ? value : []
 })
 
+/** True for `Logger.tracerLogger`, the logger that keeps each line as an event on its span. */
+const isTracerLogger = (value: unknown): boolean => {
+  const node = bare(value)
+  return isMemberNamed(node, ["tracerLogger"]) && isNode(node) && isNamed(bare(node["object"]), ["Logger"])
+}
+
+/** True for an options object that says `mergeWithExisting: true`, so the loggers already there are kept. */
+const mergesWithExisting = (value: unknown): boolean => {
+  const node = bare(value)
+  return (
+    isNode(node) &&
+    node.type === "ObjectExpression" &&
+    A.some(listIn(node, "properties"), (property) => {
+      if (!isNode(property) || !isNamed(property["key"], ["mergeWithExisting"])) return false
+      const written = bare(property["value"])
+      return isNode(written) && written.type === "Literal" && written["value"] === true
+    })
+  )
+}
+
+/**
+ * The offset of each `Logger.layer([...])` outside the browser and outside a test that replaces the loggers and
+ * drops the tracer's: one whose list does not name `Logger.tracerLogger` and whose options do not say
+ * `mergeWithExisting: true`. The browser's two are its own design (it plugs its exporters in later).
+ *
+ * @example replacedLoggers(program, { file: "apps/inventory/src/server/a.ts", source, comments }) // [offset of `Logger.layer`]
+ */
+export const replacedLoggers: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || isBrowserCode(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    if (!isMemberNamed(callee, ["layer"]) || !isNode(callee) || !isNamed(bare(callee["object"]), ["Logger"])) return []
+    const [list, options] = listIn(node, "arguments")
+    const listed = bare(list)
+    const keepsTracer =
+      isNode(listed) && listed.type === "ArrayExpression" && A.some(listIn(listed, "elements"), isTracerLogger)
+    return keepsTracer || mergesWithExisting(options) ? [] : [node.start]
+  })
+})
+
+/** Where the span helpers live: the one place that calls Effect's own annotators, under the registry's types. */
+const spanHelpers = /^packages\/foundation\/primitive\/observability\/src\//
+
+/** Effect's calls that write attributes on a span from a plain record, which no registry holds to its keys. */
+const spanAnnotators: ReadonlyArray<string> = ["annotateCurrentSpan", "annotateSpans"]
+
+/** Effect's calls that open a span and take its options, where `attributes` can be written by hand. */
+const spanOpeners: ReadonlyArray<string> = [
+  "fn",
+  "withSpan",
+  "withSpanScoped",
+  "makeSpan",
+  "makeSpanScoped",
+  "useSpan",
+  "span"
+]
+
+/** True for an object literal with a key `attributes`: a span's options that write attributes by hand. */
+const namesAttributes = (value: unknown): boolean => {
+  const node = bare(value)
+  return (
+    isNode(node) &&
+    node.type === "ObjectExpression" &&
+    A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], ["attributes"]))
+  )
+}
+
+/**
+ * The offset of each span attribute written by hand, outside a test and outside the span helpers' own package: an
+ * `Effect.annotateCurrentSpan` or `Effect.annotateSpans`, and an `attributes` among the options of `Effect.fn`,
+ * `Effect.withSpan` and the other calls that open a span (on `Effect` or `Layer`). The helpers of
+ * `@beep/observability/Span` take the registry's keys alone, so the type then holds the keys.
+ *
+ * @example handWrittenAttributes(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Effect.annotateCurrentSpan`]
+ */
+export const handWrittenAttributes: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || spanHelpers.test(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    if (!isNode(callee) || callee.type !== "MemberExpression") return []
+    const owner = bare(callee["object"])
+    if (isMemberNamed(callee, spanAnnotators) && isNamed(owner, ["Effect"])) return [node.start]
+    const opens = isMemberNamed(callee, spanOpeners) && isNamed(owner, ["Effect", "Layer"])
+    return opens && A.some(listIn(node, "arguments"), namesAttributes) ? [node.start] : []
+  })
+})
+
 /**
  * The offset of each cause made text by `String(…)` or in a template, in a file that is not a test.
  *
