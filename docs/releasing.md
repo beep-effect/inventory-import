@@ -146,8 +146,10 @@ A patch never goes the other way: nothing lands on a release branch first.
   `main`. `test/DeployWorkflow.test.ts` in the same package parses the file and holds every job's event,
   environment and secrets, and every step of every job in order: each action by name and version with what it is
   given, each command word for word, each step's own condition, and what each step and each job is told (every variable by
-  name, with what is written for it). The three shell guards are held as whole scripts, and run: main's and the
-  release branch's with a branch on the remote whose name only ends as the real one does, and production's also
+  name, with what is written for it). The shell guard that refuses every stage but a preview is held as a whole
+  script, and run. Staging's "only main's head" and production's "still the release branch's head" are commands
+  (`bun run beep ci main-head` and `ci release-head`, after the install); `test/Ci.test.ts` runs them: main's and
+  the release branch's with a branch on the remote whose name only ends as the real one does, and production's also
   with the branch's head as the commit checked and only a tag whose name ends as the release's does on it. What an
   action does inside is not read. The workflow files are inputs of that test in `turbo.json`, and so are the two
   sources of the model's Worker it reads (`apps/model/src/ModelWorker.main.ts`, `apps/model/src/BackfillWait.data.ts`), so a
