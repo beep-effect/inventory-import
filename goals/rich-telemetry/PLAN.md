@@ -16,7 +16,7 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 | 2 | The fifteen spans of research 05 carry ids, counts by the five outcome words, sizes and `app.outcome`; outlier and duplicated names fixed; search and filter parameters redacted; a law holds keys to the registry | 1 | done |
 | 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | todo |
 | 4 | The `.metrics.ts` kind; instruments for model use, row outcomes, uploads and refusals | 1 | todo |
-| 5 | The site Worker exports under the model Worker's rule, with the authorization header, flushed under `waitUntil` with a timeout; one rate setting per stage, shared with Cloudflare's sampling | 1; turning it on is Benjamin's (a collector URL) | todo |
+| 5 | The site Worker exports under the model Worker's rule, with the authorization header, flushed under `waitUntil` with a timeout; one rate setting per stage, shared with Cloudflare's sampling | 1; turning it on is Benjamin's (a collector URL) | done |
 | 6 | The per-request scope guarded on every exit, with a law for scopes opened by hand; reads stop when the client leaves and writes finish; one browser runtime under hot reload | a measurement of what a Worker is told when a connection drops | todo |
 | 7 | `config-and-logs.md` promoted from draft; the reference's telemetry half; the list of general fixes for create-beep-app and beep-effect | 1 to 6 | todo |
 

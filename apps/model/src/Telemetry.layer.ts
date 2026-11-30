@@ -6,7 +6,8 @@
  *
  * Which stages, and where to: the same rule and the same collector as Cloudflare's own traces and logs of the site
  * (Benjamin, 2026-11-26, "Same rule, same collector"): staging and production when their environment names a
- * collector, nothing on a preview, a test stage or a personal one. The stack reads that rule (`telemetryFor`,
+ * collector, nothing on a preview, a test stage or a personal one. The site Worker's OTLP exporter uses the same
+ * collector selection. The stack reads that rule (`telemetryFor`,
  * `packages/infra/src/StagePlan.rules.ts`) and hands this Worker the collector's base address and its header, never
  * the variables' names, as it hands its bindings (`Bindings.rules.ts`). With none, no exporter is bound and nothing waits on
  * a collector.

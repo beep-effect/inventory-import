@@ -322,6 +322,18 @@ app.pipe(Layer.provideMerge(Logging.layer({ production: true }))) // json unless
 - A level is a setting, never a logger: `References.MinimumLogLevel`. `Effect.logDebug` writes nothing at the
   default, `Info`.
 
+## Exporting from the site Worker
+
+The deployment stack uses `telemetryFor` for the site Worker, the model Worker and Cloudflare's destinations.
+Staging and production export when their environment names a collector. The site Worker's own exporters and its
+browser relay send the optional authorization header, held in a secret binding. The stage's
+`TELEMETRY_TRACE_SAMPLING_RATE` sets both the site Worker's OTLP trace rate and Cloudflare's head sampling.
+
+Build exporters per request. Once the router has answered, schedule the scope's closure under `waitUntil`. Wait
+for open spans for up to two seconds, close exporters in parallel with their three-second shutdown timeout and
+wait for scope closure for at most four seconds. `Scope.close` is uninterruptible, so the outer deadline times
+the join of the closing fiber. Use `TestClock` against a stalled collector when changing these deadlines.
+
 ## Attributes on a span
 
 A key comes from the registry and is written through a span helper, three of them in the trailing-transform position
