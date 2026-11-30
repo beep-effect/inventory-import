@@ -22,6 +22,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -45,6 +46,7 @@ import {
   JarNotPinned,
   JavaFound,
   JavaNotPinned,
+  JavaVersion,
   Machine,
   RobotLock,
   RobotResult,
@@ -70,8 +72,14 @@ import {
   trading
 } from "./support/fixtures.ts"
 
-const java17 = JavaFound.make({ where: "/opt/java-17/bin/java", version: O.some("17.0.2") })
-const java27 = JavaFound.make({ where: "java", version: O.some("27.0.1.1") })
+const java17 = JavaFound.make({
+  where: "/opt/java-17/bin/java",
+  version: JavaVersion.makeOption({ text: "17.0.2", major: O.some(17) })
+})
+const java27 = JavaFound.make({
+  where: "java",
+  version: JavaVersion.makeOption({ text: "27.0.1.1", major: O.some(27) })
+})
 const absent = JavaFound.make({ where: "/opt/none/bin/java", version: O.none() })
 
 /** What ROBOT prints for an inconsistency (v1.9.11, tried by hand), and its exit code. */
@@ -346,6 +354,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
       const pin = RobotLock.make({ ...lock, tool: "ROBOT", bytes: ByteSize.bytes(82708624) })
       const asserts = new TestSchema.Asserts(RobotLock)
+      expect(RobotLock.pipe(S.toEncoded, S.toJsonSchemaDocument).schema).toMatchObject({
+        properties: { bytes: { allOf: [{ description: "The jar's size in bytes" }] } }
+      })
       yield* asserts.decoding().succeedEffect(lock, pin)
       yield* asserts.encoding().succeedEffect(pin, { ...lock, tool: "ROBOT", bytes: 82708624 })
       const { tool: _tool, ...omitted } = lock
@@ -377,9 +388,11 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "keeps the pin-decode error and fallback sentence together",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
       const failure = yield* S.decodeUnknownEffect(RobotLock)({ ...lock, javaMajor: "seventeen" }).pipe(Effect.flip)
-      expect(refusalSentence(failure)).toBe(
-        'robot.lock.json is not a pin, or the gate stopped for a reason of its own: SchemaError(Expected number\n  at ["javaMajor"])'
-      )
+      expect(S.isSchemaError(failure)).toBe(true)
+      const { issues } = SchemaIssue.makeFormatterStandardSchemaV1()(failure.issue)
+      expect(A.map(issues, (issue) => issue.path)).toStrictEqual([["javaMajor"]])
+      const prefix = "robot.lock.json is not a pin, or the gate stopped for a reason of its own: "
+      expect(refusalSentence(failure)).toBe(prefix + String(failure))
     })
   )
 
@@ -429,7 +442,10 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect(
     "uses the first of two compatible Java installations for every ROBOT command",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
-      const another = JavaFound.make({ where: "/opt/other-17/bin/java", version: O.some("17.0.3") })
+      const another = JavaFound.make({
+        where: "/opt/other-17/bin/java",
+        version: JavaVersion.makeOption({ text: "17.0.3", major: O.some(17) })
+      })
       const run = yield* gate({ javas: [java27, java17, another] })
       assertSuccess(run.result, expectedLines(run.pin))
       expect(run.calls).toStrictEqual(
@@ -491,11 +507,29 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     })
   )
 
-  it("requires the ontology document in every decoded run", () => {
-    expect(S.decodeUnknownOption(Run)({ name: "empty", ban: "fixture", files: [], must: "consistent" })).toEqual(
-      O.none()
-    )
-  })
+  it.effect(
+    "round-trips a run with one file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const encoded = { name: "one", ban: "fixture", files: ["<s> <p> <o> ."], must: "consistent" } as const
+      const run = Run.make(encoded)
+      const asserts = new TestSchema.Asserts(Run)
+      yield* asserts.decoding().succeedEffect(encoded, run)
+      yield* asserts.encoding().succeedEffect(run, encoded)
+    })
+  )
+
+  it.effect(
+    "refuses an empty files list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Run> {
+      const failure = yield* S.decodeUnknownEffect(Run)({
+        name: "empty",
+        ban: "fixture",
+        files: [],
+        must: "consistent"
+      }).pipe(Effect.flip)
+      expect(failure).toBeInstanceOf(S.SchemaError)
+    })
+  )
 
   it.effect("refusal 1: no Java is installed", () =>
     Effect.gen(function* () {
@@ -510,10 +544,23 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect("refusal 2: Java is installed and is not 17", () =>
     Effect.gen(function* () {
       const run = yield* refusalOf({
-        javas: [java27, JavaFound.make({ where: "/opt/java-8/bin/java", version: O.some("1.8.0_292") }), absent]
+        javas: [
+          java27,
+          JavaFound.make({
+            where: "/opt/java-8/bin/java",
+            version: JavaVersion.makeOption({ text: "1.8.0_292", major: O.some(8) })
+          }),
+          JavaFound.make({
+            where: "/opt/unknown/bin/java",
+            version: JavaVersion.makeOption({ text: "unreadable", major: O.none() })
+          }),
+          absent
+        ]
       })
       expect(O.exists(run.refusal, S.is(JavaNotPinned))).toBe(true)
-      expect(run.sentence).toContain("java: 27.0.1.1; /opt/java-8/bin/java: 1.8.0_292")
+      expect(run.sentence).toBe(
+        "Java 17 is not installed, and the pin names it (decision 113). Looked at java: 27.0.1.1; /opt/java-8/bin/java: 1.8.0_292; /opt/unknown/bin/java: unreadable; /opt/none/bin/java: no Java answers there. Install Java 17 or set JAVA_HOME to it."
+      )
       expect(run.calls).toStrictEqual([])
       expect(run.fetches).toStrictEqual([])
     })
@@ -658,13 +705,28 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   )
 
   it("reads Java's major version from its version text, the old form too", () => {
-    expect(A.map(["17.0.2", "17", "27.0.1.1", "1.8.0_292", "11.0.20+8", "x", ""], majorOf)).toStrictEqual([
+    const versions = [
+      "17.0.2",
+      "17",
+      "27.0.1.1",
+      "1.8.0_292",
+      "11.0.20+8",
+      "x",
+      "",
+      "0",
+      String(Number.MAX_SAFE_INTEGER),
+      String(Number.MAX_SAFE_INTEGER + 1)
+    ]
+    expect(A.map(versions, majorOf)).toStrictEqual([
       O.some(17),
       O.some(17),
       O.some(27),
       O.some(8),
       O.some(11),
       O.none(),
+      O.none(),
+      O.none(),
+      O.some(Number.MAX_SAFE_INTEGER),
       O.none()
     ])
   })

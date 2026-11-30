@@ -16,10 +16,11 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual, identity, pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -71,13 +72,13 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
       S.annotateKey({ description: "Where the jar is fetched from: the release's own asset" })
     ),
     bytes: S.Int.check(S.isGreaterThan(0)).pipe(
+      S.annotateKey({ description: "The jar's size in bytes" }),
       S.decodeTo(
         S.ByteSizeFromNumber.check(
           S.isGreaterThanBigInt(0n),
           S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER))
         )
-      ),
-      S.annotateKey({ description: "The jar's size in bytes" })
+      )
     ),
     sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the jar's bytes, in lower-case hex" })),
     javaMajor: JavaMajor.pipe(S.annotateKey({ description: "The major version of the Java that runs the jar" }))
@@ -104,11 +105,51 @@ export declare namespace RobotLock {
  */
 export const robotPin = S.decodeUnknownEffect(RobotLock)(lock)
 
+/**
+ * The major version a Java's version text names: `17.0.2` is 17, and the old form `1.8.0_292` is 8.
+ *
+ * @example majorOf("17.0.21.1") // O.some(17)
+ */
+export const majorOf = (version: string): O.Option<number> =>
+  pipe(
+    // The old form names its major after "1.": tried first, so `1.8.0_292` is 8 and a plain `17.0.2` is 17.
+    O.orElse(Str.match(/^1\.(\d+)/)(version), () => Str.match(/^(\d+)/)(version)),
+    O.flatMap(A.get(1)),
+    O.map(Number),
+    O.filter(S.is(JavaMajor))
+  )
+
+/** The version a Java probe reports and the major it names, when readable. */
+export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "The original version text" })),
+    major: S.Option(JavaMajor).pipe(S.annotateKey({ description: "The major version, when readable" }))
+  }).pipe($I.annoteSchema("JavaVersion", { description: "The version text and its parsed Java major" }))
+) {}
+
+/** `JavaVersion` before the version text codec is applied. */
+export declare namespace JavaVersion {
+  export interface Encoded {
+    readonly text: string
+    readonly major: O.Option<number>
+  }
+}
+
+const JavaVersionFromString = S.String.pipe(
+  S.decodeTo(
+    JavaVersion,
+    SchemaTransformation.transform({
+      decode: (text) => ({ text, major: majorOf(text) }),
+      encode: (version) => version.text
+    })
+  )
+)
+
 /** One place the machine may keep a Java, and the version found there: none when no Java answers there. */
 export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symbol }>()(
   S.Struct({
     where: S.String.pipe(S.annotateKey({ description: "The path of the java looked at" })),
-    version: S.Option(S.String).pipe(
+    version: S.Option(JavaVersionFromString).pipe(
       S.annotateKey({ description: "The version it says it is; none when nothing answers there" })
     )
   }).pipe($I.annoteSchema("JavaFound", { description: "One place a Java may be, and the version found there" }))
@@ -478,20 +519,6 @@ export const runs: ReadonlyArray<Run> = [
   })
 ]
 
-/**
- * The major version a Java's version text names: `17.0.2` is 17, and the old form `1.8.0_292` is 8.
- *
- * @example majorOf("17.0.21.1") // O.some(17)
- */
-export const majorOf = (version: string): O.Option<number> =>
-  pipe(
-    // The old form names its major after "1.": tried first, so `1.8.0_292` is 8 and a plain `17.0.2` is 17.
-    O.orElse(Str.match(/^1\.(\d+)/)(version), () => Str.match(/^(\d+)/)(version)),
-    O.flatMap(A.get(1)),
-    O.map(Number),
-    O.filter((major) => Number.isSafeInteger(major) && major > 0)
-  )
-
 /** The first Java of the pinned major version, with the version it said it is, or the refusal naming every place
  * looked at. */
 const pinnedJava = Effect.fnUntraced(function* (
@@ -501,8 +528,8 @@ const pinnedJava = Effect.fnUntraced(function* (
   const found = yield* machine.javas
   const pinned = A.findFirst(found, (java) =>
     O.map(
-      O.filter(java.version, (version) => O.contains(majorOf(version), pin.javaMajor)),
-      (version) => ({ where: java.where, version })
+      O.filter(java.version, (version) => O.contains(version.major, pin.javaMajor)),
+      (version) => ({ where: java.where, version: version.text })
     )
   )
   if (O.isNone(pinned)) {
@@ -510,7 +537,8 @@ const pinnedJava = Effect.fnUntraced(function* (
       major: pin.javaMajor,
       found: A.map(
         found,
-        (java) => `${java.where}: ${O.match(java.version, { onNone: () => "no Java answers there", onSome: identity })}`
+        (java) =>
+          `${java.where}: ${O.match(java.version, { onNone: () => "no Java answers there", onSome: (version) => version.text })}`
       )
     })
   }

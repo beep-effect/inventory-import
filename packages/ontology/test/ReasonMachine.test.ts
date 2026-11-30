@@ -19,6 +19,7 @@ import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
@@ -43,6 +44,7 @@ import {
   JarFound,
   JarNotFetched,
   JavaFound,
+  JavaVersion,
   Machine,
   RobotRequest,
   RobotResult,
@@ -81,8 +83,23 @@ const ProcessMode = LiteralKit(["hang", "succeed", "fail", "missing"]).pipe(
 )
 type ProcessMode = typeof ProcessMode.Type
 
+const Operation = S.TaggedUnion({
+  Mkdir: {
+    path: S.String,
+    options: S.UndefinedOr(S.Struct({ recursive: S.optional(S.Boolean), mode: S.optional(S.Finite) }))
+  },
+  Directory: { path: S.String },
+  Read: { path: S.String },
+  Report: { path: S.String, released: S.Int },
+  Document: { path: S.String, text: S.String },
+  Write: { path: S.String, bytes: S.Uint8Array },
+  Rename: { from: S.String, to: S.String },
+  Spawn: { command: S.String, args: S.Array(S.Union([S.String, S.Redacted(S.String)])), cwd: S.UndefinedOr(S.String) }
+}).pipe($I.annoteSchema("Operation", { description: "An operation recorded by the fake filesystem or subprocess" }))
+type Operation = typeof Operation.Type
+
 interface FixtureShape {
-  readonly operations: Ref.Ref<ReadonlyArray<ReadonlyArray<unknown>>>
+  readonly operations: Ref.Ref<ReadonlyArray<Operation>>
   readonly status: Ref.Ref<number>
   readonly signals: Ref.Ref<ReadonlyArray<AbortSignal>>
   readonly failWrite: Ref.Ref<boolean>
@@ -98,7 +115,7 @@ interface FixtureShape {
 class Fixture extends Context.Service<Fixture, FixtureShape>()($I`Fixture`) {}
 
 const fixture = Effect.gen(function* () {
-  const operations: FixtureShape["operations"] = yield* Ref.make<ReadonlyArray<ReadonlyArray<unknown>>>([])
+  const operations: FixtureShape["operations"] = yield* Ref.make<ReadonlyArray<Operation>>([])
   const status: FixtureShape["status"] = yield* Ref.make(200)
   const signals: FixtureShape["signals"] = yield* Ref.make<ReadonlyArray<AbortSignal>>([])
   const failWrite: FixtureShape["failWrite"] = yield* Ref.make(false)
@@ -147,13 +164,15 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
     const state = yield* Fixture
     return FileSystem.makeNoop({
       makeDirectory: (path, options) =>
-        Ref.update(state.operations, A.append(["mkdir", path, options])).pipe(
+        Ref.update(state.operations, A.append(Operation.cases.Mkdir.make({ path, options }))).pipe(
           Effect.andThen(Ref.set(state.cacheReady, path === cacheFolder && options?.recursive === true))
         ),
       readDirectory: (directory) =>
-        Ref.update(state.operations, A.append(["directory", directory])).pipe(Effect.as(["zulu-17", "adoptium-21"])),
+        Ref.update(state.operations, A.append(Operation.cases.Directory.make({ path: directory }))).pipe(
+          Effect.as(["zulu-17", "adoptium-21"])
+        ),
       readFile: (path) =>
-        Ref.update(state.operations, A.append(["read", path])).pipe(
+        Ref.update(state.operations, A.append(Operation.cases.Read.make({ path }))).pipe(
           Effect.andThen(Ref.get(state.jarPublished)),
           Effect.flatMap((published) =>
             path === cacheJar && published ? Effect.succeed(bytes) : Effect.fail(badWrite)
@@ -161,24 +180,34 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
         ),
       readFileString: (path) =>
         Ref.get(state.released).pipe(
-          Effect.flatMap((released) => Ref.update(state.operations, A.append(["report", path, released]))),
+          Effect.flatMap((released) =>
+            Ref.update(state.operations, A.append(Operation.cases.Report.make({ path, released })))
+          ),
           Effect.andThen(path === reportPath ? Effect.succeed(profileReport) : Effect.fail(badWrite))
         ),
       makeTempDirectoryScoped: () => Effect.succeed("/fake/work"),
-      writeFileString: (path, document) => Ref.update(state.operations, A.append(["document", path, document])),
+      writeFileString: (path, document) =>
+        Ref.update(state.operations, A.append(Operation.cases.Document.make({ path, text: document }))),
       writeFile: (path, contents) =>
-        Ref.update(state.operations, A.append(["write", path, contents])).pipe(
+        Ref.update(state.operations, A.append(Operation.cases.Write.make({ path, bytes: contents }))).pipe(
           Effect.andThen(Effect.zip(Ref.get(state.cacheReady), Ref.get(state.failWrite))),
           Effect.flatMap(([ready, fail]) =>
             ready && !fail && path === `${cacheJar}.part` ? Effect.void : Effect.fail(badWrite)
           )
         ),
       rename: (from, to) =>
-        Ref.update(state.operations, A.append(["rename", from, to])).pipe(
+        Ref.update(state.operations, A.append(Operation.cases.Rename.make({ from, to }))).pipe(
           Effect.andThen(Ref.set(state.jarPublished, from === `${cacheJar}.part` && to === cacheJar))
         )
     })
   })
+)
+
+const probeVersion = Match.type<string>().pipe(
+  Match.when("java", () => "21.0.1"),
+  Match.when("/usr/lib/jvm/adoptium-21/bin/java", () => "unreadable"),
+  Match.when("/usr/lib/jvm/zulu-17/bin/java", () => "1.8.0_292"),
+  Match.orElse(() => "17.0.2")
 )
 
 const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
@@ -193,7 +222,12 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
         Scope.Scope
       > {
         if (ChildProcess.isStandardCommand(command)) {
-          yield* Ref.update(state.operations, A.append(["spawn", command.command, command.args, command.options.cwd]))
+          yield* Ref.update(
+            state.operations,
+            A.append(
+              Operation.cases.Spawn.make({ command: command.command, args: command.args, cwd: command.options.cwd })
+            )
+          )
         }
         yield* Deferred.succeed(state.spawning, undefined)
         const mode = yield* Ref.get(state.process)
@@ -211,17 +245,14 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
           fail: () => exited(7),
           missing: () => Effect.fail(badSpawn)
         })
+        const version = ChildProcess.isStandardCommand(command) ? probeVersion(command.command) : "17.0.2"
         const handle = ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(1),
           ...outcome,
           kill: () => Effect.void,
           stdin: Sink.drain,
           stdout: output("stdout"),
-          stderr: output(
-            ChildProcess.isStandardCommand(command) && command.command === "java"
-              ? 'version "21.0.1"'
-              : 'version "17.0.2"'
-          ),
+          stderr: output(`version "${version}"`),
           all: Stream.empty,
           getInputFd: () => Sink.drain,
           getOutputFd: () => Stream.empty,
@@ -268,7 +299,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       expect(result).toEqual(RobotResult.make({ code: 1, output: `${profileReport}\nstopped after 5m` }))
       expect(released).toBe(1)
       const operations = yield* Ref.get(state.operations)
-      expect(A.last(operations)).toEqual(O.some(["report", reportPath, 1]))
+      expect(A.last(operations)).toEqual(Operation.cases.Report.makeOption({ path: reportPath, released: 1 }))
     })
   )
 
@@ -284,11 +315,10 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       const reason = yield* machine.robot(request)
       const operations = yield* Ref.get(state.operations)
       expect(operations).toStrictEqual([
-        ["document", "/fake/work/run.ttl", request.document],
-        [
-          "spawn",
-          "/fake/java",
-          [
+        Operation.cases.Document.make({ path: "/fake/work/run.ttl", text: request.document }),
+        Operation.cases.Spawn.make({
+          command: "/fake/java",
+          args: [
             "-jar",
             cacheJar,
             "validate-profile",
@@ -299,17 +329,16 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
             "--output",
             reportPath
           ],
-          "/fake/work"
-        ],
-        ["report", reportPath, 1],
-        ["document", "/fake/work/run.ttl", request.document],
-        [
-          "spawn",
-          "/fake/java",
-          ["-jar", cacheJar, "reason", "--input", "/fake/work/run.ttl", "--reasoner", "hermit"],
-          "/fake/work"
-        ],
-        ["report", reportPath, 2]
+          cwd: "/fake/work"
+        }),
+        Operation.cases.Report.make({ path: reportPath, released: 1 }),
+        Operation.cases.Document.make({ path: "/fake/work/run.ttl", text: request.document }),
+        Operation.cases.Spawn.make({
+          command: "/fake/java",
+          args: ["-jar", cacheJar, "reason", "--input", "/fake/work/run.ttl", "--reasoner", "hermit"],
+          cwd: "/fake/work"
+        }),
+        Operation.cases.Report.make({ path: reportPath, released: 2 })
       ])
       const expected = RobotResult.make({ code: 0, output: 'stdout\nversion "17.0.2"\nthe profile report' })
       expect(profile).toStrictEqual(expected)
@@ -329,17 +358,26 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       const operations = yield* Ref.get(state.operations)
       const cwd = path.resolve(".")
       expect(found).toStrictEqual([
-        JavaFound.make({ where: "/fake/java-home/bin/java", version: O.some("17.0.2") }),
-        JavaFound.make({ where: "java", version: O.some("21.0.1") }),
-        JavaFound.make({ where: "/usr/lib/jvm/adoptium-21/bin/java", version: O.some("17.0.2") }),
-        JavaFound.make({ where: "/usr/lib/jvm/zulu-17/bin/java", version: O.some("17.0.2") })
+        JavaFound.make({
+          where: "/fake/java-home/bin/java",
+          version: JavaVersion.makeOption({ text: "17.0.2", major: O.some(17) })
+        }),
+        JavaFound.make({ where: "java", version: JavaVersion.makeOption({ text: "21.0.1", major: O.some(21) }) }),
+        JavaFound.make({
+          where: "/usr/lib/jvm/adoptium-21/bin/java",
+          version: JavaVersion.makeOption({ text: "unreadable", major: O.none() })
+        }),
+        JavaFound.make({
+          where: "/usr/lib/jvm/zulu-17/bin/java",
+          version: JavaVersion.makeOption({ text: "1.8.0_292", major: O.some(8) })
+        })
       ])
       expect(operations).toStrictEqual([
-        ["directory", "/usr/lib/jvm"],
-        ["spawn", "/fake/java-home/bin/java", ["-version"], cwd],
-        ["spawn", "java", ["-version"], cwd],
-        ["spawn", "/usr/lib/jvm/adoptium-21/bin/java", ["-version"], cwd],
-        ["spawn", "/usr/lib/jvm/zulu-17/bin/java", ["-version"], cwd]
+        Operation.cases.Directory.make({ path: "/usr/lib/jvm" }),
+        Operation.cases.Spawn.make({ command: "/fake/java-home/bin/java", args: ["-version"], cwd }),
+        Operation.cases.Spawn.make({ command: "java", args: ["-version"], cwd }),
+        Operation.cases.Spawn.make({ command: "/usr/lib/jvm/adoptium-21/bin/java", args: ["-version"], cwd }),
+        Operation.cases.Spawn.make({ command: "/usr/lib/jvm/zulu-17/bin/java", args: ["-version"], cwd })
       ])
     })
   )
@@ -371,7 +409,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* Ref.set(state.jarPublished, true)
       const jar = yield* machine.jar
       const operations = yield* Ref.get(state.operations)
-      expect(operations).toStrictEqual([["read", cacheJar]])
+      expect(operations).toStrictEqual([Operation.cases.Read.make({ path: cacheJar })])
       expect(jar).toStrictEqual(
         O.some(
           JarFound.make({
@@ -417,8 +455,8 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       const failed = yield* Ref.get(state.operations)
       expect(refused).toEqual(JarNotFetched.make({ url: pin.url, reason: Formatter.format(badWrite) }))
       expect(failed).toEqual([
-        ["mkdir", cacheFolder, { recursive: true }],
-        ["write", staged, bytes]
+        Operation.cases.Mkdir.make({ path: cacheFolder, options: { recursive: true } }),
+        Operation.cases.Write.make({ path: staged, bytes })
       ])
 
       yield* Ref.set(state.operations, [])
@@ -426,9 +464,9 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* machine.fetch(pin.url)
       const published = yield* Ref.get(state.operations)
       expect(published).toEqual([
-        ["mkdir", cacheFolder, { recursive: true }],
-        ["write", staged, bytes],
-        ["rename", staged, final]
+        Operation.cases.Mkdir.make({ path: cacheFolder, options: { recursive: true } }),
+        Operation.cases.Write.make({ path: staged, bytes }),
+        Operation.cases.Rename.make({ from: staged, to: final })
       ])
     })
   )
@@ -444,10 +482,10 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* machine.fetch(pin.url)
       const operations = yield* Ref.get(state.operations)
       expect(operations).toStrictEqual([
-        ["read", cacheJar],
-        ["mkdir", cacheFolder, { recursive: true }],
-        ["write", `${cacheJar}.part`, bytes],
-        ["rename", `${cacheJar}.part`, cacheJar]
+        Operation.cases.Read.make({ path: cacheJar }),
+        Operation.cases.Mkdir.make({ path: cacheFolder, options: { recursive: true } }),
+        Operation.cases.Write.make({ path: `${cacheJar}.part`, bytes }),
+        Operation.cases.Rename.make({ from: `${cacheJar}.part`, to: cacheJar })
       ])
     })
   )

@@ -748,6 +748,26 @@ describe("a path that ends in an attribute (decisions 155 and 161)", () => {
     })
   )
 
+  it.effect(
+    "refuses an attribute-only path and writes the same literal with a direct mark",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+      const { inv } = yield* names
+      const { entry, head } = yield* entryNames
+      const action = "Imported items"
+      const path = S.String.pipe(S.annotateKey(aboutPath([{ property: "inv:action" }])))
+      const direct = S.String.pipe(S.annotateKey(aboutProperty("inv:action")))
+      const refusal = yield* Effect.flip(liftEntry({ action: path }, { action })).pipe(Effect.orDie)
+      const written = yield* liftEntry({ action: direct }, { action })
+      expect(refusal).toStrictEqual(
+        LiftRefused.make({
+          field: O.some("action"),
+          reason: "action takes a literal, which the lift writes for a field's own property only"
+        })
+      )
+      expect(linesOf(written)).toStrictEqual(linesOf([...head, literal(entry, inv("action"), action, xsd("string"))]))
+    })
+  )
+
   it.effect("near miss: a field filling the node step's relation takes the literal on its object, untyped", () =>
     Effect.gen(function* () {
       const { inv, data } = yield* names

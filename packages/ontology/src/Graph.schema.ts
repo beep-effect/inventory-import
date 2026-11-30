@@ -82,8 +82,8 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
     kind: S.tag("text"),
     value: S.String.check(S.isMaxLength(4000)).pipe(S.annotateKey({ description: "The words as written" })),
     language: S.String.pipe(
-      S.decodeTo(S.String.check(S.isPattern(/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/)), SchemaTransformation.toLowerCase()),
-      S.annotateKey({ description: "The language tag in lower case, such as en: decoding lowers one written EN" })
+      S.annotateKey({ description: "The language tag in lower case, such as en: decoding lowers one written EN" }),
+      S.decodeTo(S.String.check(S.isPattern(/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/)), SchemaTransformation.toLowerCase())
     )
   }).pipe($I.annoteSchema("TextNode", { description: "An object that is words in one language" }))
 ) {}

@@ -12,6 +12,7 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
 
 import { FileKind } from "./Constructs.rules.ts"
 import { Triple } from "./Graph.schema.ts"
@@ -32,39 +33,71 @@ const vocabularySource = "packages/kernel/src/Terms.vocab.ts"
 const graphSources =
   "packages/ontology/fixtures/cq/CQ-P06.fixture.ttl and packages/ontology/fixtures/cq/CQ-P06.members.json"
 
-/** One generated file: which of the three it is, its path in this package, its triples and its text. */
-export class GeneratedFile extends S.Opaque<GeneratedFile, { readonly brand: unique symbol }>()(
+const destinations = {
+  owl: "generated/inventory.owl.ttl",
+  skos: "generated/inventory.skos.ttl",
+  graph: "generated/fixtures/CQ-P06.graph.ttl"
+} as const
+
+const fileContents = {
+  triples: S.Array(Triple.annotateKey({ description: "One statement of the file" }).pipe(S.Opaque<Triple>())).pipe(
+    S.annotateKey({ description: "The triples the file states" })
+  ),
+  text: S.String.pipe(S.annotateKey({ description: "The exact file contents" }))
+}
+
+class OwlFile extends S.Opaque<OwlFile, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: FileKind.pipe(S.annotateKey({ description: "Which file is generated" })),
-    path: S.String.pipe(S.annotateKey({ description: "The destination in the package" })),
-    triples: S.Array(Triple.annotateKey({ description: "One statement of the file" }).pipe(S.Opaque<Triple>())).pipe(
-      S.annotateKey({ description: "The triples the file states" })
-    ),
-    text: S.String.pipe(S.annotateKey({ description: "The exact file contents" }))
-  }).pipe($I.annoteSchema("GeneratedFile", { description: "A generated Turtle file and its destination" }))
+    kind: S.tag("owl"),
+    path: S.tag(destinations.owl).pipe(S.annotateKey({ description: "The destination in the package" })),
+    ...fileContents
+  }).pipe($I.annoteSchema("OwlFile", { description: "The generated OWL ontology" }))
 ) {}
+
+class SkosFile extends S.Opaque<SkosFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("skos"),
+    path: S.tag(destinations.skos).pipe(S.annotateKey({ description: "The destination in the package" })),
+    ...fileContents
+  }).pipe($I.annoteSchema("SkosFile", { description: "The generated SKOS taxonomy" }))
+) {}
+
+class GraphFile extends S.Opaque<GraphFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("graph"),
+    path: S.tag(destinations.graph).pipe(S.annotateKey({ description: "The destination in the package" })),
+    ...fileContents
+  }).pipe($I.annoteSchema("GraphFile", { description: "The generated competency-question graph" }))
+) {}
+
+/** One generated file: which of the three it is, its path in this package, its triples and its text. */
+export const GeneratedFile = FileKind.mapMembers(() => Tuple.make(OwlFile, SkosFile, GraphFile)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("GeneratedFile", { description: "A generated Turtle file and its destination" })
+)
+
+/** A generated Turtle file. */
+export type GeneratedFile = typeof GeneratedFile.Type
 /** `GeneratedFile` on the wire. */
 export declare namespace GeneratedFile {
-  export interface Encoded {
-    readonly kind: FileKind.Encoded
-    readonly path: string
-    readonly triples: ReadonlyArray<Triple.Encoded>
-    readonly text: string
-  }
+  export type Encoded = {
+    readonly [Kind in FileKind]: {
+      readonly kind: Kind
+      readonly path: (typeof destinations)[Kind]
+      readonly triples: ReadonlyArray<Triple.Encoded>
+      readonly text: string
+    }
+  }[FileKind]
 }
 
 const fileOf: {
-  (path: string, projection: Projection): (kind: FileKind) => Effect.Effect<GeneratedFile, WriteRefused>
-  (kind: FileKind, path: string, projection: Projection): Effect.Effect<GeneratedFile, WriteRefused>
+  (projection: Projection): (kind: FileKind) => Effect.Effect<GeneratedFile, WriteRefused>
+  (kind: FileKind, projection: Projection): Effect.Effect<GeneratedFile, WriteRefused>
 } = dual(
-  3,
-  Effect.fnUntraced(function* (
-    kind: FileKind,
-    path: string,
-    projection: Projection
-  ): Effect.fn.Return<GeneratedFile, WriteRefused> {
+  2,
+  Effect.fnUntraced(function* (kind: FileKind, projection: Projection): Effect.fn.Return<GeneratedFile, WriteRefused> {
     const text = yield* writeTurtle(projection)
-    return GeneratedFile.make({ kind, path, triples: Projection.triplesOf(projection), text })
+    return GeneratedFile.cases[kind].make({ triples: Projection.triplesOf(projection), text })
   })
 )
 
@@ -79,12 +112,8 @@ export const generatedFiles = Effect.fnUntraced(function* (): Effect.fn.Return<
 > {
   const context = yield* Effect.map(threadContext, ProjectContext.make)
   const graph = yield* threadGraph()
-  const owl = yield* fileOf("owl", "generated/inventory.owl.ttl", owlProjection(context, vocabularySource))
-  const skos = yield* fileOf("skos", "generated/inventory.skos.ttl", skosProjection(context, vocabularySource))
-  const fixture = yield* fileOf(
-    "graph",
-    "generated/fixtures/CQ-P06.graph.ttl",
-    graphProjection(context, graphSources, graph)
-  )
+  const owl = yield* fileOf("owl", owlProjection(context, vocabularySource))
+  const skos = yield* fileOf("skos", skosProjection(context, vocabularySource))
+  const fixture = yield* fileOf("graph", graphProjection(context, graphSources, graph))
   return [owl, skos, fixture] as const
 })

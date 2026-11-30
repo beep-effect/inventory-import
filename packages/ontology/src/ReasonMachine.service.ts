@@ -89,14 +89,14 @@ const machine = Effect.gen(function* () {
 
   /** What `java -version` says there, or none when nothing answers. It prints to the error stream. */
   const versionAt = (where: string) =>
-    Effect.map(run(where, ["-version"], here), (asked) =>
-      JavaFound.make({
+    Effect.flatMap(run(where, ["-version"], here), (asked) =>
+      S.decodeEffect(JavaFound)({
         where,
         version:
           ProcessResult.guards.Exited(asked) && asked.code === 0
             ? O.flatMap(Str.match(/version "([^"]+)"/)(asked.stderr), A.get(1))
             : O.none<string>()
-      })
+      }).pipe(Effect.orDie)
     )
 
   const javas: MachineShape["javas"] = Effect.gen(function* () {

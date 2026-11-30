@@ -102,6 +102,7 @@ const encodeCollectionReference = ({ entry, variant }: Pick<CollectionTarget, "e
   `${entry}.${variant}`
 
 const CollectionReference = S.String.check(S.isPattern(/^[^#]+#[A-Z][A-Za-z0-9]{0,63}\.[a-zA-Z]{1,32}$/)).pipe(
+  S.annotateKey({ description: "The element, as file#Export.variant" }),
   S.decodeTo(
     CollectionTarget,
     SchemaTransformation.transform({
@@ -120,7 +121,7 @@ export class CollectionEntry extends S.Opaque<CollectionEntry, { readonly brand:
   S.Struct({
     ...entryFields,
     as: S.tag("collection"),
-    of: CollectionReference.pipe(S.annotateKey({ description: "The element, as file#Export.variant" }))
+    of: CollectionReference
   }).pipe($I.annoteSchema("CollectionEntry", { description: "An enrolled array of one record's variant" }))
 ) {}
 /** `CollectionEntry` on the wire. */
@@ -1026,11 +1027,8 @@ export const pointerFindings: {
           })
       })
     })
-    const records = A.getSomes(
-      A.map(A.filter(input.enrolment, EnrolmentEntry.guards.record), (entry) =>
-        R.get(enrolled, EnrolmentEntry.keyOf(entry))
-      )
-    )
+    const recordKeys = A.map(A.filter(input.enrolment, EnrolmentEntry.isAnyOf(["record"])), EnrolmentEntry.keyOf)
+    const records = A.getSomes(A.map(recordKeys, (key) => R.get(enrolled, key)))
     const used = A.flatMap(records, (schema) => propertiesNamed(schema, context))
     // A retired property is left out of P11: P14 refuses every mark that would name it (V14).
     const properties = A.filter(
@@ -1045,7 +1043,6 @@ export const pointerFindings: {
       ([key]) =>
         finding("vocabulary", "P11", O.some(key), "no mark of an enrolled record names it, and it states no evidence")
     )
-    const recordKeys = A.map(A.filter(input.enrolment, EnrolmentEntry.guards.record), EnrolmentEntry.keyOf)
     const strayRows = A.map(
       A.filter(input.placements, (row) => !A.contains(recordKeys, row.entry)),
       (row) => finding(row.entry, "P13", O.some(row.field), "the table names an entry that is not an enrolled record")

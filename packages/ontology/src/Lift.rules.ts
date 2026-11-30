@@ -39,7 +39,7 @@ import { RdfVocab } from "@beep/vocabulary/Rdf"
 import type { Iri, Triple } from "./Graph.schema.ts"
 import { link, literal } from "./Graph.schema.ts"
 import type { ProjectContext } from "./Project.rules.ts"
-import { datatypeIri, projectFields } from "./Project.rules.ts"
+import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
 import { misread } from "./Write.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
 import { Property, classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
@@ -179,7 +179,7 @@ const objectOf: {
     if (!fits) {
       return yield* refused(at, `${property.key}'s range does not admit the concept ${scheme}-${notation.value}`)
     }
-    return `${vocabulary.namespace}${scheme}-${notation.value}`
+    return conceptIri(vocabulary, scheme, notation.value)
   })
 )
 

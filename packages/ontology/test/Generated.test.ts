@@ -64,7 +64,7 @@ import {
   firstDifference,
   reparse
 } from "../src/Constructs.rules.ts"
-import { generatedFiles } from "../src/Generated.data.ts"
+import { GeneratedFile, generatedFiles } from "../src/Generated.data.ts"
 import { Iri, IriNode, ObjectNode, TextNode, Triple, byCodePoint, link, literal, text } from "../src/Graph.schema.ts"
 import type { LiftRefused } from "../src/Lift.rules.ts"
 import {
@@ -105,13 +105,35 @@ const source = "packages/kernel/src/Terms.vocab.ts"
 /** A finding as its rule and what it refuses, so a changed sentence does not fail the gate's test. */
 const named = (findings: ReadonlyArray<ConstructFinding>) => A.map(findings, (found) => [found.rule, found.about])
 
+/** Gate 3 on one Turtle text, read as the `kind` file of `vocabulary`. */
+const refusedIn: {
+  (
+    text: string,
+    vocabulary: Vocabulary
+  ): (kind: FileKind) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+  (
+    kind: FileKind,
+    text: string,
+    vocabulary: Vocabulary
+  ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+} = dual(
+  3,
+  Effect.fn("refusedIn")(function* (
+    kind: FileKind,
+    text: string,
+    vocabulary: Vocabulary
+  ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
+    const statements = yield* parseTurtle(vocabulary.base, text)
+    return named(constructFindings(ConstructInput.make({ kind, vocabulary, statements })))
+  })
+)
+
 /** Gate 3 on a hand-written text, given as the OWL file. */
 const refusedAsOwl = Effect.fn("refusedAsOwl")(function* (
   text: string
 ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError | TurtleRefused> {
   const { vocabulary } = yield* threadContext
-  const statements = yield* parseTurtle(vocabulary.base, text)
-  return named(constructFindings(ConstructInput.make({ kind: "owl", vocabulary, statements })))
+  return yield* refusedIn("owl", text, vocabulary)
 })
 
 const $I = $OntologyId.create("GeneratedTest")
@@ -255,11 +277,32 @@ describe("gate 1, byte-compare", () => {
     })
   )
 
-  it("a text with a line more, or without its final newline, differs at that line", () => {
-    expect(O.map(firstDifference("a\nb\n", "a\nb\nc\n"), (found) => found.line)).toStrictEqual(O.some(3))
+  it("reports which side has an extra line and the text on both sides", () => {
+    expect(firstDifference("a\nb", "a\nb\nc")).toStrictEqual(
+      Difference.makeOption({ line: 3, projected: "", committed: "c" })
+    )
+    expect(firstDifference("a\nb\nc", "a\nb")).toStrictEqual(
+      Difference.makeOption({ line: 3, projected: "c", committed: "" })
+    )
+  })
+
+  it("detects a missing final newline", () => {
     expect(O.map(firstDifference("a\nb\n", "a\nb"), (found) => found.line)).toStrictEqual(O.some(3))
     expect(firstDifference("a\nb\n", "a\nb\n")).toStrictEqual(O.none())
   })
+
+  it.effect(
+    "refuses an OWL file with the SKOS destination",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, GeneratedFile> {
+      const failure = yield* S.decodeUnknownEffect(GeneratedFile)({
+        kind: "owl",
+        path: skosPath,
+        triples: [],
+        text: ""
+      }).pipe(Effect.flip)
+      expect(failure).toBeInstanceOf(S.SchemaError)
+    })
+  )
 })
 
 describe("gate 2, re-parse", () => {
@@ -412,14 +455,28 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
   )
 
   it.effect(
+    "requires a local class to be declared in the vocabulary",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
+      const { vocabulary } = yield* threadContext
+      const { namespace } = vocabulary
+      const declaration = (subject: Iri) => `<${subject}> ${at("rdf", "type")} ${at("owl", "Class")} .`
+      const missing = `${namespace}AbsentLocalClass`
+      const unknown = yield* refusedIn("owl", declaration(missing), vocabulary)
+      const member = yield* refusedIn("owl", declaration(`${namespace}Member`), vocabulary)
+      expect(unknown).toStrictEqual([["namespace", missing]])
+      expect(member).toStrictEqual([])
+    })
+  )
+
+  it.effect(
     "Gate 3 refuses a foreign datatype on a definition of a known vocabulary term",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary } = yield* threadContext
       const datatype = "https://example.org/ontology/custom"
       const statement = (iri: Iri): string =>
         `<${vocabulary.namespace}Member> <${term("skos", "definition")}> "A member"^^<${iri}> .`
-      const foreign = yield* refusedAsOwl(statement(datatype))
-      const standard = yield* refusedAsOwl(statement(term("xsd", "string")))
+      const foreign = yield* refusedIn("owl", statement(datatype), vocabulary)
+      const standard = yield* refusedIn("owl", statement(term("xsd", "string")), vocabulary)
       expect(foreign).toStrictEqual([["namespace", datatype]])
       expect(standard).toStrictEqual([])
     })
@@ -473,27 +530,8 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     () =>
       Effect.gen(function* () {
         const { vocabulary } = yield* threadContext
-        const refusedObject: {
-          (
-            predicate: string,
-            object: string
-          ): (subject: string) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
-          (
-            subject: string,
-            predicate: string,
-            object: string
-          ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
-        } = dual(
-          3,
-          Effect.fn("refusedObject")(function* (
-            subject: string,
-            predicate: string,
-            object: string
-          ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
-            const statements = yield* parseTurtle(vocabulary.base, `<${subject}> <${predicate}> <${object}> .\n`)
-            return named(constructFindings(ConstructInput.make({ kind: "owl", vocabulary, statements })))
-          })
-        )
+        const refusedObject = (subject: string, predicate: string, object: string) =>
+          refusedIn("owl", `<${subject}> <${predicate}> <${object}> .\n`, vocabulary)
         const sameness = `${RdfVocab.owl.iri}${"sameAs"}`
         const restricted = `${RdfVocab.owl.iri}${"Restriction"}`
         const underSameness = yield* refusedObject(
@@ -520,15 +558,8 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
   it.effect("the source of the OWL file is gist's version and no other host", () =>
     Effect.gen(function* () {
       const { vocabulary } = yield* threadContext
-      const sourced = Effect.fn("sourced")(function* (
-        object: string
-      ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
-        const statements = yield* parseTurtle(
-          vocabulary.base,
-          `<${vocabulary.base}/ontology> <${RdfVocab.dcterms.iri}source> <${object}> .\n`
-        )
-        return named(constructFindings(ConstructInput.make({ kind: "owl", vocabulary, statements })))
-      })
+      const sourced = (object: string) =>
+        refusedIn("owl", `<${vocabulary.base}/ontology> <${RdfVocab.dcterms.iri}source> <${object}> .\n`, vocabulary)
       const other = "https://acme.example/gist"
       const fromGist = yield* sourced(vocabulary.gist.versionIri)
       const fromElsewhere = yield* sourced(other)
@@ -607,6 +638,13 @@ describe("the writer", () => {
 
   it("an IRI holds no control character, and a language tag is lower case", () => {
     const iri = S.decodeUnknownOption(Iri)
+    expect(S.toJsonSchemaDocument(S.toEncoded(TextNode), { referencePolicy: () => undefined }).schema).toMatchObject({
+      properties: {
+        language: {
+          allOf: [{ description: "The language tag in lower case, such as en: decoding lowers one written EN" }]
+        }
+      }
+    })
     const words = S.decodeUnknownOption(TextNode)
     expect(O.isNone(iri("https://example.org/a\u0001b"))).toBe(true)
     expect(O.isSome(iri("https://example.org/a-b"))).toBe(true)
@@ -736,6 +774,32 @@ describe("the projector, for the party slice's constructs", () => {
       ])
       // A category with no parent, on the exception list, states none.
       expect(parentsOf("Party")).toStrictEqual([])
+    })
+  )
+
+  it.effect(
+    "writes only the numeric core of document and retirement versions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WriteRefused> {
+      const before = yield* constructsContext
+      const { Workspace } = constructsVocabulary.classes
+      const withMetadata = yield* S.decodeEffect(
+        Vocabulary,
+        strict
+      )({
+        ...constructsVocabulary,
+        version: `${constructsVocabulary.version}-rc.1+build.2`,
+        classes: {
+          ...constructsVocabulary.classes,
+          Workspace: {
+            ...Workspace,
+            deprecation: { ...Workspace.deprecation, since: `${Workspace.deprecation.since}-rc.1+build.2` }
+          }
+        }
+      })
+      const after = ProjectContext.make({ ...before, vocabulary: withMetadata })
+      const core = yield* writeTurtle(owlProjection(before, source))
+      const withVersionMetadata = yield* writeTurtle(owlProjection(after, source))
+      expect(withVersionMetadata).toBe(core)
     })
   )
 
@@ -1104,7 +1168,8 @@ describe("the projector, for the party slice's constructs", () => {
           "2026-02-29T00:00:00Z",
           "1900-02-29T00:00:00Z",
           "-10100-02-29T00:00:00Z",
-          "+12000-02-29T00:00:00Z"
+          "+12000-02-29T00:00:00Z",
+          "2024-02-29T12:03:04+14:01"
         )
         const refused = yield* Effect.forEach(pastEnd, (value) => refusal("recordedAt", value, "dateTime"), {
           concurrency: 1
@@ -1119,7 +1184,8 @@ describe("the projector, for the party slice's constructs", () => {
           "-12000-02-29T00:00:00Z",
           "12000-02-29T00:00:00Z",
           "2024-02-29T12:03:04.25",
-          "2024-02-29T24:00:00.00"
+          "2024-02-29T24:00:00.00",
+          "2024-02-29T12:03:04+14:00"
         )
         const written = yield* writeTurtle(
           graphProjection(
@@ -1136,29 +1202,6 @@ describe("the projector, for the party slice's constructs", () => {
 })
 
 describe("gate 3, for the party slice's constructs", () => {
-  /** Gate 3 on one Turtle text, read as the `kind` file of `vocabulary`. */
-  const refusedIn: {
-    (
-      text: string,
-      vocabulary: Vocabulary
-    ): (kind: FileKind) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
-    (
-      kind: FileKind,
-      text: string,
-      vocabulary: Vocabulary
-    ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
-  } = dual(
-    3,
-    Effect.fn("refusedIn")(function* (
-      kind: FileKind,
-      text: string,
-      vocabulary: Vocabulary
-    ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
-      const statements = yield* parseTurtle(vocabulary.base, text)
-      return named(constructFindings(ConstructInput.make({ kind, vocabulary, statements })))
-    })
-  )
-
   it.effect("planted: a retirement's three predicates are refused in the graph file, whose list lacks them", () =>
     Effect.gen(function* () {
       const { vocabulary: copy } = yield* constructsContext

@@ -561,6 +561,11 @@ describe("gate 5's negatives, one rule each", () => {
         ...encoded,
         of: { entry: "test/versions/v1.2/Activity.schema.ts#Activity", variant: "unknown" }
       })
+      expect(
+        S.toJsonSchemaDocument(S.toEncoded(CollectionEntry), { referencePolicy: () => undefined }).schema
+      ).toMatchObject({
+        properties: { of: { allOf: [{ description: "The element, as file#Export.variant" }] } }
+      })
       const asserts = new TestSchema.Asserts(CollectionEntry)
       yield* asserts.decoding().succeedEffect(encoded, decoded)
       yield* asserts.encoding().succeedEffect(decoded, encoded)
