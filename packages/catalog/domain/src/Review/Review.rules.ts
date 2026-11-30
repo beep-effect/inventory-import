@@ -943,6 +943,29 @@ export const firstDecisions = (input: {
 }
 
 /**
+ * Counts what needed a decision at staging, before any member's choices or comparisons to stored items.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const needsAtStart = ({
+  table,
+  itemsOf
+}: {
+  readonly table: StagedTable
+  readonly itemsOf: ItemsOfRow
+}): number =>
+  review({
+    table,
+    choices: [],
+    decisions: firstDecisions({ table, choices: [], mode: ruleFixes, itemsOf }),
+    storedItems: [],
+    createdIds: [],
+    suggestions: [],
+    itemsOf
+  }).counts.needs
+
+/**
  * Carries a draft over a change of columns: a lossless fix that did not exist before is held
  * back the same way the first draft holds them, and what the person already decided is kept as it is.
  */

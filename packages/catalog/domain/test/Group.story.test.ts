@@ -78,6 +78,7 @@ const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana"
 const carl: Actor = Actor.make({ organizationId: "org_prairie", memberId: "carl", role: "editor", agent: O.none() })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
+  fileName: "items.csv",
   rows: 50_000,
   columns: columnsByHeading,
   by: "ana"
