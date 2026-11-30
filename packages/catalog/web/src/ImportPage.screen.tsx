@@ -7,6 +7,7 @@
 
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -18,6 +19,7 @@ import * as ReactDOM from "react-dom"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { perKey } from "@inventory/client/Api"
+import { loadChunk } from "@inventory/client/Chunk"
 import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"
 import { member } from "@inventory/client/MemberAtoms"
 import { isTransient, sayError } from "@inventory/client/SayError"
@@ -40,6 +42,7 @@ import {
 } from "@inventory/ui/components/stepper"
 
 import { followRemoval, importTable, importView, importViewShown } from "./Imports.atoms.ts"
+import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { UploadStep } from "./UploadStep.screen.tsx"
 import { SheetButton } from "./internal/SheetButton.tsx"
 import { parameter } from "./internal/browser.ts"
@@ -49,12 +52,15 @@ import { importAddress, importInAddress } from "./internal/route.ts"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
 // is on its way the person sees a skeleton of that step, in its own boxes.
-const MatchStep = React.lazy(() => import("./MatchStep.screen.tsx").then((module) => ({ default: module.MatchStep })))
-const ReviewStep = React.lazy(() =>
-  import("./ReviewStep.screen.tsx").then((module) => ({ default: module.ReviewStep }))
+// A step whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (lazyScreen).
+const MatchStep = lazyScreen(
+  loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((module) => module.MatchStep))
 )
-const ResultStep = React.lazy(() =>
-  import("./ResultStep.screen.tsx").then((module) => ({ default: module.ResultStep }))
+const ReviewStep = lazyScreen(
+  loadChunk(() => import("./ReviewStep.screen.tsx")).pipe(Effect.map((module) => module.ReviewStep))
+)
+const ResultStep = lazyScreen(
+  loadChunk(() => import("./ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
 )
 
 const steps = [

@@ -15,6 +15,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -97,17 +98,23 @@ const isRelative = (specifier: string): boolean =>
   specifier === "." || Str.startsWith("./")(specifier) || Str.startsWith("../")(specifier)
 
 /** The path from folder `from` to `to`, starting `./` or `../`. */
-const relativeTo = (from: string, to: string): string => {
+const relativeTo: {
+  (to: string): (from: string) => string
+  (from: string, to: string): string
+} = dual(2, (from: string, to: string): string => {
   const a = A.filter(Str.split("/")(from), Str.isNonEmpty)
   const b = Str.split("/")(to)
   const shared = A.takeWhile(A.zip(a, A.dropRight(b, 1)), ([x, y]) => x === y).length
   const climbs = A.map(A.drop(a, shared), () => "..")
   const rest = A.join(A.appendAll(climbs, A.drop(b, shared)), "/")
   return A.isReadonlyArrayEmpty(climbs) ? `./${rest}` : rest
-}
+})
 
 /** The file a relative specifier names, from the files there are: as written, then with a code ending or an index. */
-const fileOf = (layout: Layout, from: string, specifier: string): O.Option<string> => {
+const fileOf: {
+  (layout: Layout, from: string): (specifier: string) => O.Option<string>
+  (specifier: string, layout: Layout, from: string): O.Option<string>
+} = dual(3, (specifier: string, layout: Layout, from: string): O.Option<string> => {
   const joined = normalize(`${dirOf(from)}/${Str.replace(/\?.*$/, "")(specifier)}`)
   const stem = Str.replace(/\.(m?js|jsx)$/, "")(joined)
   const candidates = A.flatten([
@@ -116,16 +123,20 @@ const fileOf = (layout: Layout, from: string, specifier: string): O.Option<strin
     A.map(codeEndings, (ending) => `${joined}/index${ending}`)
   ])
   return A.findFirst(candidates, (candidate) => HashSet.has(layout.files, candidate))
-}
+})
 
 /** The package a file belongs to: the deepest whose folder holds it. */
-const ownerOf = (layout: Layout, file: string): O.Option<Owner> =>
+const ownerOf: {
+  (layout: Layout): (file: string) => O.Option<Owner>
+  (file: string, layout: Layout): O.Option<Owner>
+} = dual(2, (file: string, layout: Layout): O.Option<Owner> =>
   A.head(
     A.sort(
       A.filter(layout.packages, (owner) => Str.startsWith(`${owner.dir}/`)(file)),
       (a: Owner, b: Owner) => (a.dir.length > b.dir.length ? -1 : a.dir.length < b.dir.length ? 1 : 0)
     )
   )
+)
 
 /** The path an export's target gives, when it names one: a string, or the first string among its conditions. */
 const targetPath = (target: unknown): O.Option<string> =>
@@ -135,7 +146,10 @@ const targetPath = (target: unknown): O.Option<string> =>
  * The name a consumer imports one file of a package by, when the package exports it: an exact key first, then a
  * pattern, the shortest name first, and only a name that resolves back to the same file.
  */
-const exportedAs = (owner: Owner, file: string): O.Option<string> => {
+const exportedAs: {
+  (file: string): (owner: Owner) => O.Option<string>
+  (owner: Owner, file: string): O.Option<string>
+} = dual(2, (owner: Owner, file: string): O.Option<string> => {
   const names = A.flatMap(R.toEntries(owner.exports), ([key, target]): ReadonlyArray<readonly [number, string]> => {
     if (key === "./package.json") return []
     return O.match(targetPath(target), {
@@ -175,7 +189,7 @@ const exportedAs = (owner: Owner, file: string): O.Option<string> => {
     ),
     ([, key]) => (key === "." ? owner.name : `${owner.name}${Str.slice(1)(key)}`)
   )
-}
+})
 
 /**
  * The name a consumer imports a package's file by, when the package exports it (IM-4).
@@ -186,7 +200,10 @@ export const exportName = (input: { readonly owner: Owner; readonly file: string
   exportedAs(input.owner, input.file)
 
 /** The file a package's own name resolves to, through its `exports`. */
-const fileOfName = (owner: Owner, specifier: string): O.Option<string> =>
+const fileOfName: {
+  (specifier: string): (owner: Owner) => O.Option<string>
+  (owner: Owner, specifier: string): O.Option<string>
+} = dual(2, (owner: Owner, specifier: string): O.Option<string> =>
   O.map(
     O.flatMap(
       resolveExport({ exports: owner.exports, subpath: `.${Str.slice(owner.name.length)(specifier)}` }),
@@ -194,25 +211,38 @@ const fileOfName = (owner: Owner, specifier: string): O.Option<string> =>
     ),
     (written) => normalize(`${owner.dir}/${written}`)
   )
+)
 
-const isOwnName = (owner: Owner, specifier: string): boolean =>
-  specifier === owner.name || Str.startsWith(`${owner.name}/`)(specifier)
+const isOwnName: {
+  (specifier: string): (owner: Owner) => boolean
+  (owner: Owner, specifier: string): boolean
+} = dual(
+  2,
+  (owner: Owner, specifier: string): boolean => specifier === owner.name || Str.startsWith(`${owner.name}/`)(specifier)
+)
 
 type PathFault = O.Option<readonly [ImportFault, string]>
 
 /** IM-4: a package's test into its own src, at a file the package exports, by the name it exports it under. */
-const testFault = (layout: Layout, owner: Owner, file: string, specifier: string): PathFault =>
+const testFault: {
+  (layout: Layout, owner: Owner, specifier: string): (file: string) => PathFault
+  (file: string, layout: Layout, owner: Owner, specifier: string): PathFault
+} = dual(4, (file: string, layout: Layout, owner: Owner, specifier: string): PathFault =>
   Str.startsWith(`${owner.dir}/test/`)(file) && isRelative(specifier)
-    ? O.flatMap(O.filter(fileOf(layout, file, specifier), Str.startsWith(`${owner.dir}/src/`)), (target) =>
+    ? O.flatMap(O.filter(fileOf(specifier, layout, file), Str.startsWith(`${owner.dir}/src/`)), (target) =>
         O.map(
           exportedAs(owner, target),
           (name) => [ImportFault.cases.TestRelative.make({ source: specifier, write: name }), name] as const
         )
       )
     : O.none()
+)
 
 /** IM-5: a package's src by the package's own name, outside the shadcn components' aliased folders. */
-const ownNameFault = (layout: Layout, owner: Owner, file: string, specifier: string): PathFault => {
+const ownNameFault: {
+  (owner: Owner, file: string, specifier: string): (layout: Layout) => PathFault
+  (layout: Layout, owner: Owner, file: string, specifier: string): PathFault
+} = dual(4, (layout: Layout, owner: Owner, file: string, specifier: string): PathFault => {
   if (!Str.startsWith(`${owner.dir}/src/`)(file) || !isOwnName(owner, specifier)) return O.none()
   if (A.some(layout.aliased, (folder) => Str.startsWith(folder)(file))) return O.none()
   const write = O.getOrElse(
@@ -220,28 +250,38 @@ const ownNameFault = (layout: Layout, owner: Owner, file: string, specifier: str
     () => ""
   )
   return O.some([ImportFault.cases.OwnName.make({ source: specifier, write }), write] as const)
-}
+})
 
 /** The file an import of the app's web code reaches inside that code, by `@/` or by a relative path. */
-const webTarget = (layout: Layout, file: string, specifier: string): O.Option<string> =>
+const webTarget: {
+  (file: string, specifier: string): (layout: Layout) => O.Option<string>
+  (layout: Layout, file: string, specifier: string): O.Option<string>
+} = dual(3, (layout: Layout, file: string, specifier: string): O.Option<string> =>
   O.filter(
     Str.startsWith("@/")(specifier)
-      ? fileOf(layout, `${layout.web}/x`, `./${Str.slice(2)(specifier)}`)
+      ? fileOf(`./${Str.slice(2)(specifier)}`, layout, `${layout.web}/x`)
       : isRelative(specifier)
-        ? fileOf(layout, file, specifier)
+        ? fileOf(specifier, layout, file)
         : O.none(),
     Str.startsWith(`${layout.web}/`)
   )
+)
 
 /** What IM-8 writes for an import of `found`: `./` with the extension beside, else `@/` without it. */
-const webWrite = (layout: Layout, file: string, specifier: string, found: string): string => {
+const webWrite: {
+  (file: string, specifier: string, found: string): (layout: Layout) => string
+  (layout: Layout, file: string, specifier: string, found: string): string
+} = dual(4, (layout: Layout, file: string, specifier: string, found: string): string => {
   if (dirOf(found) === dirOf(file)) return `./${Str.slice(dirOf(found).length + 1)(found)}`
   const leaves = Str.startsWith("../")(specifier) || Str.startsWith("@/")(specifier)
   return leaves ? `@/${Str.replace(/\.(m?ts|tsx)$/, "")(Str.slice(layout.web.length + 1)(found))}` : specifier
-}
+})
 
 /** IM-8: the app's web code, `@/` without the extension when an import leaves its folder, `./` with it beside. */
-const appFault = (layout: Layout, file: string, specifier: string): PathFault => {
+const appFault: {
+  (file: string, specifier: string): (layout: Layout) => PathFault
+  (layout: Layout, file: string, specifier: string): PathFault
+} = dual(3, (layout: Layout, file: string, specifier: string): PathFault => {
   if (!Str.startsWith(`${layout.web}/`)(file)) return O.none()
   return O.flatMap(webTarget(layout, file, specifier), (found): PathFault => {
     const write = webWrite(layout, file, specifier, found)
@@ -249,22 +289,26 @@ const appFault = (layout: Layout, file: string, specifier: string): PathFault =>
       ? O.none()
       : O.some([ImportFault.cases.AppPath.make({ source: specifier, write }), write] as const)
   })
-}
+})
 
 /**
  * The specifier one import should name instead, by IM-4, IM-5 or IM-8, as a fault and its replacement. An app's files
  * are reached by their paths: what it exports is for other apps' tests and builds, so IM-4 and IM-5 read packages only.
  */
-const pathFault = (layout: Layout, file: string, specifier: string): PathFault =>
-  O.match(ownerOf(layout, file), {
+const pathFault: {
+  (file: string, specifier: string): (layout: Layout) => PathFault
+  (layout: Layout, file: string, specifier: string): PathFault
+} = dual(3, (layout: Layout, file: string, specifier: string): PathFault =>
+  O.match(ownerOf(file, layout), {
     onNone: () => O.none(),
     onSome: (owner) =>
       Str.startsWith("packages/")(owner.dir)
-        ? O.orElse(testFault(layout, owner, file, specifier), () =>
+        ? O.orElse(testFault(file, layout, owner, specifier), () =>
             O.orElse(ownNameFault(layout, owner, file, specifier), () => appFault(layout, file, specifier))
           )
         : appFault(layout, file, specifier)
   })
+)
 
 /** The string node each import, re-export or `import(…)` of the file names its module by. */
 const specifierNodes = (program: Node): ReadonlyArray<Node> => {
@@ -283,8 +327,13 @@ const specifierNodes = (program: Node): ReadonlyArray<Node> => {
 
 const valueOf = (literal: Node): string => (P.isString(literal["value"]) ? literal["value"] : "")
 
-const reactLine = (name: string, source: string, type: boolean): string =>
-  `import ${type ? "type " : ""}* as ${name} from "${source}"`
+const reactLine: {
+  (source: string, type: boolean): (name: string) => string
+  (name: string, source: string, type: boolean): string
+} = dual(
+  3,
+  (name: string, source: string, type: boolean): string => `import ${type ? "type " : ""}* as ${name} from "${source}"`
+)
 
 /** The React imports of a file that are not whole under the module's name. */
 const reactFaults = (program: Node): ReadonlyArray<Hit> =>
@@ -364,129 +413,177 @@ interface Edit {
 type Seen = "clash" | "shadowed" | "reference" | "none"
 
 /** A picked name met under a parent: its own name in a property is none, a declaration of it is shadowed. */
-const renamedAs = (node: Node, above: Node): Seen => {
+const renamedAs: {
+  (above: Node): (node: Node) => Seen
+  (node: Node, above: Node): Seen
+} = dual(2, (node: Node, above: Node): Seen => {
   if (isName(node, above)) return "none"
   return declares(node, above) || above.type === "ExportSpecifier" ? "shadowed" : "reference"
-}
+})
 
 /** A name an import binds: a clash when it is a module's name and the import is not one the repair rewrites. */
-const importedAs = (
-  scope: { readonly declarations: ReadonlyArray<Node>; readonly used: ReadonlyArray<string> },
-  name: string,
-  specifier: Node
-): Seen =>
-  A.contains(scope.used, name) && !A.some(scope.declarations, (one) => A.contains(nodes(one["specifiers"]), specifier))
-    ? "clash"
-    : "none"
+const importedAs: {
+  (
+    name: string,
+    specifier: Node
+  ): (scope: { readonly declarations: ReadonlyArray<Node>; readonly used: ReadonlyArray<string> }) => Seen
+  (
+    scope: { readonly declarations: ReadonlyArray<Node>; readonly used: ReadonlyArray<string> },
+    name: string,
+    specifier: Node
+  ): Seen
+} = dual(
+  3,
+  (
+    scope: { readonly declarations: ReadonlyArray<Node>; readonly used: ReadonlyArray<string> },
+    name: string,
+    specifier: Node
+  ): Seen =>
+    A.contains(scope.used, name) &&
+    !A.some(scope.declarations, (one) => A.contains(nodes(one["specifiers"]), specifier))
+      ? "clash"
+      : "none"
+)
 
-const seenAs = (
-  scope: {
-    readonly declarations: ReadonlyArray<Node>
-    readonly used: ReadonlyArray<string>
-    readonly renames: Readonly<Record<string, string>>
-  },
-  node: Node,
-  above: Node | undefined
-): Seen => {
-  const name = nameOf(node)
-  if (above === undefined) return R.has(scope.renames, name) ? "reference" : "none"
-  if (typeIs(above, ["ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier"])) {
-    return importedAs(scope, name, above)
+const seenAs: {
+  (
+    scope: {
+      readonly declarations: ReadonlyArray<Node>
+      readonly used: ReadonlyArray<string>
+      readonly renames: Readonly<Record<string, string>>
+    },
+    above: Node | undefined
+  ): (node: Node) => Seen
+  (
+    node: Node,
+    scope: {
+      readonly declarations: ReadonlyArray<Node>
+      readonly used: ReadonlyArray<string>
+      readonly renames: Readonly<Record<string, string>>
+    },
+    above: Node | undefined
+  ): Seen
+} = dual(
+  3,
+  (
+    node: Node,
+    scope: {
+      readonly declarations: ReadonlyArray<Node>
+      readonly used: ReadonlyArray<string>
+      readonly renames: Readonly<Record<string, string>>
+    },
+    above: Node | undefined
+  ): Seen => {
+    const name = nameOf(node)
+    if (above === undefined) return R.has(scope.renames, name) ? "reference" : "none"
+    if (typeIs(above, ["ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier"])) {
+      return importedAs(scope, name, above)
+    }
+    if (A.contains(scope.used, name) && declares(node, above)) return "clash"
+    return R.has(scope.renames, name) ? renamedAs(node, above) : "none"
   }
-  if (A.contains(scope.used, name) && declares(node, above)) return "clash"
-  return R.has(scope.renames, name) ? renamedAs(node, above) : "none"
-}
+)
 
 /** Each React import made whole, and each name it brought written through the module's name. */
-const reactEdits = (
-  program: Node,
-  source: string
-): { readonly edits: ReadonlyArray<Edit>; readonly left: ReadonlyArray<RepairLeft> } => {
-  const declarations = A.filter(
-    nodes(program["body"]),
-    (node) => node.type === "ImportDeclaration" && O.exists(sourceOf(node), (from) => R.has(reactNames, from))
-  )
-  const wrong = A.filter(declarations, (declaration) => {
-    const from = O.getOrElse(sourceOf(declaration), () => "")
-    return A.some(
-      specifiersOf(declaration),
-      (specifier) => specifier.kind !== "namespace" || specifier.local !== reactNames[from]
+const reactEdits: {
+  (source: string): (program: Node) => { readonly edits: ReadonlyArray<Edit>; readonly left: ReadonlyArray<RepairLeft> }
+  (program: Node, source: string): { readonly edits: ReadonlyArray<Edit>; readonly left: ReadonlyArray<RepairLeft> }
+} = dual(
+  2,
+  (
+    program: Node,
+    source: string
+  ): { readonly edits: ReadonlyArray<Edit>; readonly left: ReadonlyArray<RepairLeft> } => {
+    const declarations = A.filter(
+      nodes(program["body"]),
+      (node) => node.type === "ImportDeclaration" && O.exists(sourceOf(node), (from) => R.has(reactNames, from))
     )
-  })
-  if (A.isReadonlyArrayEmpty(wrong)) return { edits: [], left: [] }
-  // A comment inside an import (an exception to a lint, with its reason) has no place to go: a person moves it.
-  const commented = A.some(wrong, (declaration) =>
-    /\/\/|\/\*/.test(Str.replace(/"[^"]*"/g, "")(Str.slice(declaration.start, declaration.end)(source)))
-  )
-  if (commented) return { edits: [], left: [RepairLeft.cases.Commented.make({})] }
-  // What every name a React import binds becomes.
-  const renames = R.fromEntries(
-    A.flatMap(wrong, (declaration) => {
+    const wrong = A.filter(declarations, (declaration) => {
       const from = O.getOrElse(sourceOf(declaration), () => "")
-      const name = reactNames[from] ?? ""
-      return A.flatMap(specifiersOf(declaration), (specifier) =>
-        specifier.kind === "named"
-          ? [[specifier.local, `${name}.${specifier.imported}`] as const]
-          : specifier.local !== name
-            ? [[specifier.local, name] as const]
-            : []
+      return A.some(
+        specifiersOf(declaration),
+        (specifier) => specifier.kind !== "namespace" || specifier.local !== reactNames[from]
       )
     })
-  )
-  // A module's name must be free: bound by nothing but its own imports.
-  const used = A.dedupe(A.map(wrong, (declaration) => reactNames[O.getOrElse(sourceOf(declaration), () => "")] ?? ""))
-  let seen: ReadonlyArray<{ readonly node: Node; readonly parent: O.Option<Node>; readonly as: Seen }> = []
-  walk(program, O.none(), (node, parent) => {
-    if (!typeIs(node, ["Identifier", "JSXIdentifier"])) return
-    seen = A.append(seen, { node, parent, as: seenAs({ declarations, used, renames }, node, O.getOrUndefined(parent)) })
-  })
-  const clash = A.some(seen, (one) => one.as === "clash")
-  const shadowed = A.map(
-    A.filter(seen, (one) => one.as === "shadowed"),
-    (one) => nameOf(one.node)
-  )
-  const references = A.filter(seen, (one) => one.as === "reference")
-  if (clash) return { edits: [], left: [RepairLeft.cases.SharedName.make({})] }
-  if (A.isReadonlyArrayNonEmpty(shadowed)) {
-    return {
-      edits: [],
-      left: A.map(A.dedupe(shadowed), (name) =>
-        RepairLeft.cases.DeclaredAgain.make({ name, to: renames[name] ?? name })
-      )
-    }
-  }
-  // One whole import per module, where its first import was, a type import only when every import of it is one.
-  const bySource = A.dedupe(A.map(declarations, (declaration) => O.getOrElse(sourceOf(declaration), () => "")))
-  const importEdits = A.flatMap(bySource, (from): ReadonlyArray<Edit> => {
-    const all = A.filter(declarations, (declaration) => O.contains(sourceOf(declaration), from))
-    if (!A.some(all, (declaration) => A.contains(wrong, declaration))) return []
-    const type = A.every(all, (declaration) => A.every(specifiersOf(declaration), (specifier) => specifier.type))
-    return A.map(all, (declaration, index): Edit => {
-      if (index === 0) {
-        const original = Str.slice(declaration.start, declaration.end)(source)
-        const semicolon = Str.endsWith(";")(Str.trimEnd(original)) ? ";" : ""
-        return {
-          start: declaration.start,
-          end: declaration.end,
-          replacement: reactLine(reactNames[from] ?? "", from, type) + semicolon
-        }
+    if (A.isReadonlyArrayEmpty(wrong)) return { edits: [], left: [] }
+    // A comment inside an import (an exception to a lint, with its reason) has no place to go: a person moves it.
+    const commented = A.some(wrong, (declaration) =>
+      /\/\/|\/\*/.test(Str.replace(/"[^"]*"/g, "")(Str.slice(declaration.start, declaration.end)(source)))
+    )
+    if (commented) return { edits: [], left: [RepairLeft.cases.Commented.make({})] }
+    // What every name a React import binds becomes.
+    const renames = R.fromEntries(
+      A.flatMap(wrong, (declaration) => {
+        const from = O.getOrElse(sourceOf(declaration), () => "")
+        const name = reactNames[from] ?? ""
+        return A.flatMap(specifiersOf(declaration), (specifier) =>
+          specifier.kind === "named"
+            ? [[specifier.local, `${name}.${specifier.imported}`] as const]
+            : specifier.local !== name
+              ? [[specifier.local, name] as const]
+              : []
+        )
+      })
+    )
+    // A module's name must be free: bound by nothing but its own imports.
+    const used = A.dedupe(A.map(wrong, (declaration) => reactNames[O.getOrElse(sourceOf(declaration), () => "")] ?? ""))
+    let seen: ReadonlyArray<{ readonly node: Node; readonly parent: O.Option<Node>; readonly as: Seen }> = []
+    walk(program, O.none(), (node, parent) => {
+      if (!typeIs(node, ["Identifier", "JSXIdentifier"])) return
+      seen = A.append(seen, {
+        node,
+        parent,
+        as: seenAs(node, { declarations, used, renames }, O.getOrUndefined(parent))
+      })
+    })
+    const clash = A.some(seen, (one) => one.as === "clash")
+    const shadowed = A.map(
+      A.filter(seen, (one) => one.as === "shadowed"),
+      (one) => nameOf(one.node)
+    )
+    const references = A.filter(seen, (one) => one.as === "reference")
+    if (clash) return { edits: [], left: [RepairLeft.cases.SharedName.make({})] }
+    if (A.isReadonlyArrayNonEmpty(shadowed)) {
+      return {
+        edits: [],
+        left: A.map(A.dedupe(shadowed), (name) =>
+          RepairLeft.cases.DeclaredAgain.make({ name, to: renames[name] ?? name })
+        )
       }
-      const end = source[declaration.end] === "\n" ? declaration.end + 1 : declaration.end
-      return { start: declaration.start, end, replacement: "" }
-    })
-  })
-  // A shorthand property's key and value are one identifier in the text, met twice.
-  const referenceEdits = A.map(
-    A.dedupeWith(references, (a, b) => a.node.start === b.node.start),
-    ({ node, parent }): Edit => {
-      const name = nameOf(node)
-      const next = renames[name] ?? name
-      const shorthand = O.exists(parent, (above) => above.type === "Property" && above["shorthand"] === true)
-      return { start: node.start, end: node.end, replacement: shorthand ? `${name}: ${next}` : next }
     }
-  )
-  return { edits: A.appendAll(importEdits, referenceEdits), left: [] }
-}
+    // One whole import per module, where its first import was, a type import only when every import of it is one.
+    const bySource = A.dedupe(A.map(declarations, (declaration) => O.getOrElse(sourceOf(declaration), () => "")))
+    const importEdits = A.flatMap(bySource, (from): ReadonlyArray<Edit> => {
+      const all = A.filter(declarations, (declaration) => O.contains(sourceOf(declaration), from))
+      if (!A.some(all, (declaration) => A.contains(wrong, declaration))) return []
+      const type = A.every(all, (declaration) => A.every(specifiersOf(declaration), (specifier) => specifier.type))
+      return A.map(all, (declaration, index): Edit => {
+        if (index === 0) {
+          const original = Str.slice(declaration.start, declaration.end)(source)
+          const semicolon = Str.endsWith(";")(Str.trimEnd(original)) ? ";" : ""
+          return {
+            start: declaration.start,
+            end: declaration.end,
+            replacement: reactLine(reactNames[from] ?? "", from, type) + semicolon
+          }
+        }
+        const end = source[declaration.end] === "\n" ? declaration.end + 1 : declaration.end
+        return { start: declaration.start, end, replacement: "" }
+      })
+    })
+    // A shorthand property's key and value are one identifier in the text, met twice.
+    const referenceEdits = A.map(
+      A.dedupeWith(references, (a, b) => a.node.start === b.node.start),
+      ({ node, parent }): Edit => {
+        const name = nameOf(node)
+        const next = renames[name] ?? name
+        const shorthand = O.exists(parent, (above) => above.type === "Property" && above["shorthand"] === true)
+        return { start: node.start, end: node.end, replacement: shorthand ? `${name}: ${next}` : next }
+      }
+    )
+    return { edits: A.appendAll(importEdits, referenceEdits), left: [] }
+  }
+)
 
 /**
  * One file written the house way: each path IM-4, IM-5 or IM-8 refuses replaced by the one it gives, and each React

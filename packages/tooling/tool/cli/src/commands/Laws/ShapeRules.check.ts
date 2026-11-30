@@ -18,6 +18,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
@@ -118,11 +119,14 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
 ]
 
 /** A patch test's aggregate, which the patch's own test reads as source. */
-const patchTest = (path: string, places: number): ListedException => ({
+const patchTest: {
+  (places: number): (path: string) => ListedException
+  (path: string, places: number): ListedException
+} = dual(2, (path: string, places: number): ListedException => ({
   file: `packages/patches/test/alchemy-domain/${path}`,
   places,
   reason: "the patch's test reads this file as source and proves what a plain struct does"
-})
+}))
 
 /**
  * R6's exceptions: a struct that cannot be an Opaque class without changing what the code does. Adding one is
