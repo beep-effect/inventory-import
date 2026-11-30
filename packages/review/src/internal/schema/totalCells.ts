@@ -29,6 +29,11 @@ const completedSources = new WeakMap<
   { readonly columns: ReadonlyArray<{ readonly id: string }>; readonly cells: Completed }
 >()
 
+const text: {
+  (column: string): (cells: Completed) => O.Option<string>
+  (cells: Completed, column: string): O.Option<string>
+} = dual(2, (cells: Completed, column: string): O.Option<string> => R.get<string, string>(cells, column))
+
 /** A region row's text, already completed for its columns; its raw constructor is private. */
 export const TotalCells = Object.assign(
   S.declare<Completed>((value): value is Completed => P.isObject(value) && completed.has(value), {
@@ -40,7 +45,10 @@ export const TotalCells = Object.assign(
   }).pipe($I.annoteSchema("TotalCells", { description: "A row's text completed for every region column" })),
   {
     /** Reads owned text, including empty declared cells; an unknown column has no value. */
-    text: (cells: Completed, column: string): O.Option<string> => R.get<string, string>(cells, column)
+    text,
+    /** Reads owned text, using an empty string when the column is absent. */
+    textOrEmpty: (cells: Completed, column: string): string =>
+      O.match(text(cells, column), { onNone: () => "", onSome: identity })
   }
 )
 
@@ -48,9 +56,7 @@ export const TotalCells = Object.assign(
 export const originText: {
   (column: string): (cells: TotalCells) => string
   (cells: TotalCells, column: string): string
-} = dual(2, (cells: TotalCells, column: string): string =>
-  O.match(TotalCells.text(cells, column), { onNone: () => "", onSome: identity })
-)
+} = dual(2, TotalCells.textOrEmpty)
 
 /** Complete row text; a sparse record cannot be assigned to this type. */
 export type TotalCells = Completed

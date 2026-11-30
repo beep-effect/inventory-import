@@ -26,7 +26,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/component
 import { OtherAnswer } from "../ReviewDraft.rules.ts"
 import {
   askFor,
-  choiceText,
   choicesOf,
   columnFor,
   leftOutByPerson,
@@ -38,16 +37,8 @@ import {
   weakGuess
 } from "../ReviewDraft.rules.ts"
 import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
-import type {
-  Fix,
-  FixGroup,
-  Problem,
-  ProblemKind,
-  ReviewRegionProps,
-  ReviewWords,
-  RowView
-} from "../ReviewRegion.schema.ts"
-import { CellMark } from "../ReviewRegion.schema.ts"
+import type { Fix, FixGroup, ProblemKind, ReviewRegionProps, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
+import { CellMark, Choice, Problem, ReviewRow, firstCellName, proposedMark } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
@@ -56,15 +47,13 @@ import { CellValue, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody,
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
-const isCellMarkProposed = CellMark.guards.proposed
 
 const nameOf: {
   (first: O.Option<ReviewColumn>): (view: RowView) => string
   (view: RowView, first: O.Option<ReviewColumn>): string
-} = dual(2, (view: RowView, first: O.Option<ReviewColumn>): string => {
-  const name = O.match(first, { onNone: () => "", onSome: (column) => cellText(view.cells, column.id) })
-  return Str.isEmpty(name) ? `row ${rowName(view.row)}` : name
-})
+} = dual(2, (view: RowView, first: O.Option<ReviewColumn>): string =>
+  O.match(firstCellName(view, first), { onNone: () => `row ${ReviewRow.nameOf(view.row)}`, onSome: (name) => name })
+)
 
 /** Two rows that cannot both be imported, side by side: the cells where they differ, and which one to keep. */
 function Compare(props: {
@@ -151,8 +140,7 @@ export const Row = React.memo(function Row(props: {
   const kind = O.flatMap(shownProblem, (problem) => HashMap.get(props.kinds, problem.kind))
   const out = view.status === "out"
   const subject = O.flatMap(shownProblem, (problem) => problem.column)
-  const proposed = O.flatMap(subject, (column) => R.get(view.marks, column))
-  const fix = O.map(O.filter(proposed, isCellMarkProposed), (mark) => mark.fix)
+  const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
   const choices = O.flatMap(fix, choicesOf)
   // One status mark per row: the tag. Only a required cell with nothing in it is also tinted, because an empty cell
   // has no ink to point at; a bad value is red text, a proposal is its own mark.
@@ -473,7 +461,7 @@ export const Row = React.memo(function Row(props: {
     if (O.isSome(picks) && O.isSome(subject)) {
       // A pick with no default: every choice is the same outline button, in the caller's order; a suggestion says so
       // in words and is not chosen for the person.
-      const only = O.filter(A.head(picks.value), () => picks.value.length === 1)
+      const only = Problem.singleChoice(problem.value)
       main = O.some(
         O.match(only, {
           onSome: (only) => (
@@ -486,24 +474,22 @@ export const Row = React.memo(function Row(props: {
                   {...firstAction}
                   onClick={() => actions.edit(view.row.id, subject.value, only.value)}
                 >
-                  <span className="truncate">{choiceText(only)}</span>
+                  <span className="truncate">{Choice.buttonText(only)}</span>
                   <span className="sr-only"> for {name}</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{choiceText(only)}</TooltipContent>
+              <TooltipContent>{Choice.buttonText(only)}</TooltipContent>
             </Tooltip>
           ),
           onNone: () => (
             <Overlay
-              title={O.match(problem.value.ask, { onNone: () => "Choose", onSome: (ask) => ask })}
+              title={Problem.pickPrompt(problem.value)}
               about={`The choices for ${name}; none is chosen for you`}
               align="end"
               className="w-80"
               trigger={
                 <Button variant="outline" size="xs" className="min-w-32 shrink" {...firstAction}>
-                  <span className="truncate">
-                    {O.match(problem.value.ask, { onNone: () => "Choose", onSome: (ask) => ask })}
-                  </span>
+                  <span className="truncate">{Problem.pickPrompt(problem.value)}</span>
                   <span className="sr-only"> for {name}</span>
                 </Button>
               }
@@ -525,7 +511,7 @@ export const Row = React.memo(function Row(props: {
                         }}
                       >
                         {/* A suggestion's reason can be long: it wraps inside its button, never past the panel. */}
-                        <span className="py-1.5 whitespace-normal">{choiceText(pick)}</span>
+                        <span className="py-1.5 whitespace-normal">{Choice.buttonText(pick)}</span>
                       </Button>
                     ))}
                   </span>

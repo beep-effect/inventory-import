@@ -4,15 +4,19 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $ReviewId } from "./internal/identity.ts"
 import { keptRuntime } from "./internal/keptStore.ts"
 
+const $I = $ReviewId.create("Density")
+
 /** 36 px rows, or 44 px with more air between them. */
-export const Density = S.Literals(["compact", "comfortable"]).annotate({
-  description: "The table's row height: compact (36 px) or comfortable (44 px)"
-})
+export const Density = LiteralKit(["compact", "comfortable"]).pipe(
+  $I.annoteSchema("Density", { description: "The table's row height: compact (36 px) or comfortable (44 px)" })
+)
 /** The decoded value of `Density`. */
 export type Density = typeof Density.Type
 /** `Density` as it is stored. */

@@ -1,20 +1,26 @@
-import * as A from "effect/Array"
-import { dual, identity, pipe } from "effect/Function"
 /**
  * Made-up jobs for the same fabrication shop, for the gallery's "Records with a parent" state and its tests: each job
  * (the parent record) lists the material it needs, one line each. Development only: nothing in the app imports this.
  * 24 jobs and 132 lines; 9 lines need the person, on 8 jobs, across three kinds:
  * a unit to pick with no default (`choices`, one suggested), a quantity with a decimal comma (one `label`ed group
  * whose rows end in different values), and a SKU that is not on the item list (type one, or leave the job out).
+ *
+ * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { RowDecision, SavedDecisions } from "@inventory/review/ReviewTypes"
 import { Choice, Fix, Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
 
+import { $ReviewId } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
 
 export const lineKinds: ReadonlyArray<ProblemKind> = [
@@ -118,12 +124,7 @@ const making = [
   "Barrow frame"
 ] as const
 
-export type Job = {
-  readonly code: string
-  readonly making: string
-  readonly due: string
-  readonly lines: ReadonlyArray<Line>
-}
+const $I = $ReviewId.create("jobsFixture")
 
 /** One line of the file: a material a job needs. `problem` when the person has to answer for it. */
 class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
@@ -134,10 +135,36 @@ class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
     sku: S.String.annotateKey({ description: "Stock code" }),
     qty: S.String.annotateKey({ description: "Quantity as written" }),
     unit: S.String.annotateKey({ description: "Unit as written" }),
-    problem: S.OptionFromOptionalKey(Problem).annotateKey({ description: "Question on this line" })
-  })
+    problem: S.suspend(() => Problem).pipe(
+      S.annotateKey({ description: "Question on this line" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe($I.annoteSchema("Line", { description: "One material line in the jobs fixture" }))
 ) {}
 export type { Line }
+
+/** A job and the material lines it needs. */
+export class Job extends S.Opaque<Job, { readonly brand: unique symbol }>()(
+  S.Struct({ code: S.String, making: S.String, due: S.String, lines: S.Array(Line) }).pipe(
+    $I.annoteSchema("Job", { description: "One job in the fabrication fixture" })
+  )
+) {}
+export declare namespace Job {
+  export interface Encoded {
+    readonly code: string
+    readonly making: string
+    readonly due: string
+    readonly lines: ReadonlyArray<{
+      readonly line: number
+      readonly job: string
+      readonly material: string
+      readonly sku: string
+      readonly qty: string
+      readonly unit: string
+      readonly problem?: Problem.Encoded
+    }>
+  }
+}
 
 // Which line of which job carries a question, by job index and line index: spread through the file.
 const questions: ReadonlyArray<readonly [job: number, line: number, kind: "unit" | "comma" | "stock"]> = [
@@ -180,25 +207,15 @@ const jobPlans = A.map(making, (what, index) => ({
 
 /** The file as the page reads it: 24 jobs, 4 to 7 lines each, the same every time. */
 export function makeJobs(): ReadonlyArray<Job> {
-  let line = 2
-  const jobs = A.map(jobPlans, ({ what, due, lines: planned }, index) => {
-    const lines: Array<Line> = []
-    for (const source of planned) {
-      lines.push(
-        Line.make({
-          line,
-          job: source.job,
-          material: source.material,
-          sku: source.sku,
-          qty: source.qty,
-          unit: source.unit,
-          problem: O.none()
-        })
-      )
-      line += 1
-    }
-    return { code: `J-${2041 + index}`, making: what, due, lines }
-  })
+  const [, jobs] = A.mapAccum(jobPlans, 2, (start, { what, due, lines: planned }, index) => [
+    start + planned.length,
+    Job.make({
+      code: `J-${2041 + index}`,
+      making: what,
+      due,
+      lines: A.map(planned, (source, at) => Line.make({ line: start + at, ...source, problem: O.none() }))
+    })
+  ])
   // The questions, then the suggestion for a unit: what the other lines with that SKU say.
   let comma = 0
   let stranger = 0
@@ -209,19 +226,19 @@ export function makeJobs(): ReadonlyArray<Job> {
       const lines = [...job.lines]
       if (kind === "unit") {
         const bar = cycle(materials, (jobAt + lineAt) % 4)
-        lines[lineAt] = {
+        lines[lineAt] = Line.make({
           ...target,
           material: bar.name,
           sku: bar.sku,
           unit: "length",
           problem: Problem.makeOption({ kind: "unit", column: O.some("unit"), ask: O.some("Pick a unit") })
-        }
+        })
       }
       if (kind === "comma") {
         const [qty, material] = cycle(commas, comma)
         comma += 1
         const to = Str.replace(",", ".")(qty)
-        lines[lineAt] = {
+        lines[lineAt] = Line.make({
           ...target,
           material: material.name,
           sku: material.sku,
@@ -246,32 +263,36 @@ export function makeJobs(): ReadonlyArray<Job> {
               })
             )
           })
-        }
+        })
       }
       if (kind === "stock") {
         const material = cycle(strangers, stranger)
         stranger += 1
-        lines[lineAt] = {
+        lines[lineAt] = Line.make({
           ...target,
           material: material.name,
           sku: material.sku,
           unit: material.unit,
           problem: Problem.makeOption({ kind: "stock", column: O.some("sku"), ask: O.some("Type a SKU") })
-        }
+        })
       }
-      job.lines = lines
+      jobs[jobAt] = Job.make({ ...job, lines })
     })
   }
   const all = A.flatMap(jobs, (job) => job.lines)
-  for (const job of jobs) {
-    job.lines = A.map(job.lines, (entry) => ({
-      ...entry,
-      problem: O.map(entry.problem, (problem) =>
-        problem.kind === "unit" ? { ...problem, choices: O.some(unitChoices(entry, all)) } : problem
+  return A.map(jobs, (job) =>
+    Job.make({
+      ...job,
+      lines: A.map(job.lines, (entry) =>
+        Line.make({
+          ...entry,
+          problem: O.map(entry.problem, (problem) =>
+            problem.kind === "unit" ? Problem.make({ ...problem, choices: O.some(unitChoices(entry, all)) }) : problem
+          )
+        })
       )
-    }))
-  }
-  return jobs
+    })
+  )
 }
 
 /** m or pcs, with the unit the file's other lines for this SKU use as the suggestion, and how many say so. */
@@ -369,14 +390,28 @@ const answerOf: {
   })
 )
 
-export type JobReview = {
-  readonly job: Job
-  readonly status: "ready" | "waiting" | "out"
-  /** One sentence: what the job waits on, or why it is ready. */
-  readonly reason: string
-  /** Lines that will be imported with it. */
-  readonly importing: number
-  readonly waiting: number
+const JobStatus = LiteralKit(["ready", "waiting", "out"]).pipe(
+  $I.annoteSchema("JobStatus", { description: "Where a job stands after reviewing its lines" })
+)
+
+/** What will happen to a job when the person imports the file. */
+export class JobReview extends S.Opaque<JobReview, { readonly brand: unique symbol }>()(
+  S.Struct({
+    job: Job,
+    status: JobStatus,
+    reason: S.String,
+    importing: S.Natural,
+    waiting: S.Natural
+  }).pipe($I.annoteSchema("JobReview", { description: "A job's status, reason and line counts" }))
+) {}
+export declare namespace JobReview {
+  export interface Encoded {
+    readonly job: Job.Encoded
+    readonly status: "ready" | "waiting" | "out"
+    readonly reason: string
+    readonly importing: number
+    readonly waiting: number
+  }
 }
 
 const lines = (n: number) => `${n} ${n === 1 ? "line" : "lines"}`
@@ -389,13 +424,13 @@ export function reviewJobs(input: {
 }): ReadonlyArray<JobReview> {
   return A.map(input.jobs, (job) => {
     if (A.contains(input.leftOut, job.code)) {
-      return {
+      return JobReview.make({
         job,
         status: "out",
         reason: "You left this job out: none of its lines will be imported.",
         importing: 0,
         waiting: 0
-      }
+      })
     }
     const answers = A.map(job.lines, (entry) => ({
       entry,
@@ -434,19 +469,19 @@ export function reviewJobs(input: {
         })
       )
       const reason = `${A.join(what, "; ")}.`
-      return {
+      return JobReview.make({
         job,
         status: "waiting",
         reason,
         importing,
         waiting: open.length
-      }
+      })
     }
     const answered = A.filter(answers, (item) => O.isSome(item.entry.problem) && item.answer === "answered").length
     const reason =
       answered === 0 && out === 0
         ? `All ${lines(job.lines.length)} match an item on your list, in the unit it is stocked in.`
         : `${lines(importing)} will be imported${answered > 0 ? `, ${answered} answered by you` : ""}${out > 0 ? `; ${lines(out)} left out by you` : ""}.`
-    return { job, status: "ready", reason, importing, waiting: 0 }
+    return JobReview.make({ job, status: "ready", reason, importing, waiting: 0 })
   })
 }

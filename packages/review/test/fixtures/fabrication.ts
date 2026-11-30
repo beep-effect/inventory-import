@@ -25,6 +25,7 @@ import {
 } from "@inventory/review/ReviewTypes"
 
 import { ReviewText } from "../../src/internal/ReviewText.rules.ts"
+import { $ReviewId } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
 
 export const problemKinds: ReadonlyArray<ProblemKind> = [
@@ -474,7 +475,10 @@ const block = 178
 const rankOf = (position: number): number => (position * 7) % block
 
 /** What a row of the block is: clean, or the one kind of mess it carries. */
-const Role = LiteralKit(["each", "length", "cost", "copyA", "copyB", "below", "name", "kg", "pcs", "clean"])
+const $I = $ReviewId.create("fabricationFixture")
+const Role = LiteralKit(["each", "length", "cost", "copyA", "copyB", "below", "name", "kg", "pcs", "clean"]).pipe(
+  $I.annoteSchema("Role", { description: "The row roles used to assign examples of clean stock, fixes, and problems" })
+)
 type Role = typeof Role.Type
 
 const roleOf = (rank: number): Role => {
@@ -655,12 +659,13 @@ export function makeRows(input: {
   }
   // The guess for "length" is made from the file, not from a sentence: which unit the other rows of the same
   // categories use decides what is suggested, and the count is the basis shown to the person.
-  const guessed = A.filter(rows, (row) =>
+  const guessesLength = (row: ReviewRow): boolean =>
     O.exists(
       O.flatMap(row.problem, (problem) => problem.fix),
       (fix) => O.contains(fix.group, "unit:length")
     )
-  )
+  const guessed = A.filter(rows, guessesLength)
+  let withEvidence = rows
   if (A.isReadonlyArrayNonEmpty(guessed)) {
     const categories = A.dedupe(A.map(guessed, (row) => row.cells.category))
     const tally = { m: 0, pcs: 0 }
@@ -687,19 +692,15 @@ export function makeRows(input: {
         alternatives: [other]
       }
     })
-    for (const [index, row] of rows.entries()) {
-      if (
-        O.exists(
-          O.flatMap(row.problem, (problem) => problem.fix),
-          (fix) => O.contains(fix.group, "unit:length")
-        )
-      )
-        rows[index] = { ...row, problem: O.map(row.problem, (problem) => ({ ...problem, fix: O.some(fix) })) }
-    }
+    withEvidence = A.map(rows, (row) =>
+      guessesLength(row)
+        ? { ...row, problem: O.map(row.problem, (problem) => ({ ...problem, fix: O.some(fix) })) }
+        : row
+    )
   }
   // The later row of each pair repeats the earlier row's SKU: that is what makes them copies.
-  const byId = MutableHashMap.fromIterable(A.map(rows, (row) => [row.id, row] as const))
-  return A.map(rows, (row) => {
+  const byId = MutableHashMap.fromIterable(A.map(withEvidence, (row) => [row.id, row] as const))
+  return A.map(withEvidence, (row) => {
     const rival = O.flatMap(
       O.flatMap(row.problem, (problem) => problem.rivals),
       A.head

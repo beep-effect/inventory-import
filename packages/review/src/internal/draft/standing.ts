@@ -14,33 +14,22 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { ReviewDecision, RowPlace, isKept, isLeftOut, leftOut } from "../../ReviewDecision.schema.ts"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ReviewDecision, isKept, isLeftOut, leftOut, remembersKeep } from "../../ReviewDecision.schema.ts"
 import type {
   CellMark,
   Decided,
   Fix,
   ProblemKind,
   ReviewColumn,
-  ReviewRow,
   ReviewState,
   RowDecision,
   RowView
 } from "../../ReviewRegion.schema.ts"
-import { Problem } from "../../ReviewRegion.schema.ts"
+import { Problem, ReviewRow, appliedMark, fixSourceOrUnknown } from "../../ReviewRegion.schema.ts"
+import { $ReviewId } from "../identity.ts"
 import { originText, totalCells } from "../schema/totalCells.ts"
-
-/**
- * How a sentence names a row after "row": its label when the caller gave one ("8 · Feb", one of several records on
- * line 8), otherwise its line.
- *
- * @example rowName({ id: "row-8.2", line: 8, label: "8 · Feb", cells: {} }) // "8 · Feb"
- */
-export const rowName = (row: Pick<ReviewRow, "line" | "label">): string =>
-  O.match(row.label, { onNone: () => String(row.line), onSome: (label) => label })
-
-/** Kept over its rivals, now or before it was left out: what today's rows read as the `kept` flag. */
-const keptFlag = (decision: RowDecision): boolean =>
-  isKept(decision.place) || (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept)
 
 /** True when the person left the row out. */
 const leftOutRow = (decision: O.Option<RowDecision>): boolean => O.isSome(decision) && isLeftOut(decision.value.place)
@@ -49,7 +38,7 @@ const leftOutRow = (decision: O.Option<RowDecision>): boolean => O.isSome(decisi
 export const leaveOut = (decision: O.Option<RowDecision>): RowDecision =>
   O.match(decision, {
     onNone: () => ReviewDecision.make({ place: leftOut(false) }),
-    onSome: (decision) => ReviewDecision.make({ ...decision, place: leftOut(keptFlag(decision)) })
+    onSome: (decision) => ReviewDecision.make({ ...decision, place: leftOut(remembersKeep(decision.place)) })
   })
 
 export type Recheck = (input: {
@@ -70,10 +59,6 @@ export const fixableBy = (kinds: ReadonlyArray<ProblemKind>): Fixable => {
   )
   return A.isReadonlyArrayEmpty(not) ? allFixable : (kind) => !A.contains(not, kind)
 }
-
-/** Whether the person has said anything about this row. Proposals and group actions leave such rows alone. */
-export const decidedByPerson = (decision: O.Option<RowDecision>): boolean =>
-  O.exists(decision, (d) => isLeftOut(d.place) || keptFlag(d) || A.isReadonlyArrayNonEmpty(R.keys(d.edits)))
 
 // ---------------------------------------------------------------------------------------------------------------
 // How a row stands
@@ -102,9 +87,6 @@ const viewUntouched: {
   )
 )
 
-const sourceOf = (fix: Fix): "rule" | "model" | "unknown" =>
-  O.match(fix.by, { onNone: () => "unknown", onSome: (by) => by })
-
 /** A problem with its proposal taken off: what is left once the person rejected it. */
 const withoutFix = (problem: Problem): Problem => ({ ...problem, fix: O.none() })
 
@@ -117,7 +99,11 @@ const noEdits: Readonly<Record<string, string>> = {}
  * value in the column they shared), kept over the others, decided on purpose some other way (a typed value), or
  * undecided, which is also a rival whose only decisions are accepted or undone fixes.
  */
-type Standing = "gone" | "kept" | "decided" | "undecided"
+const $I = $ReviewId.create("Standing")
+const Standing = LiteralKit(["gone", "kept", "decided", "undecided"]).pipe(
+  $I.annoteSchema("Standing", { description: "Whether a rival still contends for the same key" })
+)
+type Standing = typeof Standing.Type
 
 /** The rivals of a row as `build` reads them: where each stands, and how a sentence names it. */
 type Rivals = {
@@ -138,7 +124,7 @@ type Rivals = {
 
 /** No rival has a decision: every one is undecided, and none is ever named. */
 const undecidedRivals: Rivals = {
-  standing: () => "undecided",
+  standing: () => Standing.Enum.undecided,
   name: identity,
   keeperOf: () => O.none(),
   keeps: () => false
@@ -228,16 +214,10 @@ const build: {
           })
         )
       else {
-        if (A.contains(accepted, fix.column)) took = true
+        const acceptedHere = A.contains(accepted, fix.column)
+        if (acceptedHere) took = true
         else auto = true
-        marks[fix.column] = {
-          state: "applied" as const,
-          from: originText(original, fix.column),
-          to: fix.to,
-          by: sourceOf(fix),
-          fix: O.some(fix),
-          accepted: A.contains(accepted, fix.column)
-        }
+        marks[fix.column] = appliedMark(fix, originText(original, fix.column), acceptedHere)
         cells[fix.column] = fix.to
       }
     }
@@ -248,20 +228,13 @@ const build: {
     let keeper: O.Option<string> = O.none()
     // What such a row still offers: the problem it shared with the kept row, that row its one rival.
     let rival: O.Option<Problem> = O.none()
-    const own = decidedByPerson(decision)
+    const own = ReviewDecision.protectsRival(decision)
     for (const candidate of open) {
       const column = candidate.column
       if (O.exists(column, (column) => R.has(edits, column))) continue
       if (O.isSome(candidate.fix) && A.contains(accepted, candidate.fix.value.column)) {
         const fix = candidate.fix.value
-        marks[fix.column] = {
-          state: "applied" as const,
-          from: originText(original, fix.column),
-          to: fix.to,
-          by: sourceOf(fix),
-          fix: O.some(fix),
-          accepted: true
-        }
+        marks[fix.column] = appliedMark(fix, originText(original, fix.column), true)
         cells[fix.column] = fix.to
         took = true
         continue
@@ -269,7 +242,7 @@ const build: {
       if (O.isSome(candidate.rivals)) {
         const named = candidate.rivals.value
         const standings = A.map(named, (rival) => [rival, rivals.standing(rival, column)] as const)
-        const keptRival = A.findFirst(standings, ([, standing]) => standing === "kept")
+        const keptRival = A.findFirst(standings, ([, standing]) => Standing.is.kept(standing))
         // The caller's rule already left the row out: the rival it names is the kept row, whatever is known of it here.
         const keptFor = O.orElse(
           O.map(keptRival, ([id]) => id),
@@ -283,11 +256,14 @@ const build: {
         }
         // Once a row is kept, its undecided rivals are left out for it: only a rival kept or decided on purpose still
         // contends, and then both rows wait.
-        const kept = O.isSome(keptRival) || (O.isSome(decision) && keptFlag(decision.value))
+        const kept = O.isSome(keptRival) || (O.isSome(decision) && remembersKeep(decision.value.place))
         // The question names only the rivals that still contend: a rival gone, or left out by this keep, is no longer
         // a row to compare with or to keep over.
         const contending = A.map(
-          A.filter(standings, ([, standing]) => !(standing === "gone" || (kept && standing === "undecided"))),
+          A.filter(
+            standings,
+            ([, standing]) => !(Standing.is.gone(standing) || (kept && Standing.is.undecided(standing)))
+          ),
           ([id]) => id
         )
         if (A.isReadonlyArrayEmpty(contending)) continue
@@ -331,7 +307,7 @@ const build: {
         state: "proposed" as const,
         from: originText(complete, fix.column),
         to: fix.to,
-        by: sourceOf(fix),
+        by: fixSourceOrUnknown(fix),
         fix
       }
     }
@@ -369,7 +345,7 @@ const build: {
     }
     const decided: O.Option<Decided> = typed
       ? O.some("edited")
-      : O.isSome(decision) && keptFlag(decision.value) && rivals.keeps(row.id)
+      : O.isSome(decision) && remembersKeep(decision.value.place) && rivals.keeps(row.id)
         ? O.some("kept")
         : took
           ? O.some("accepted")
@@ -434,10 +410,14 @@ export function viewRows(input: {
   // displayed problem names nobody is still found. Empty, and no row indexed, while nothing is kept.
   const standing: Rivals["standing"] = (rowId, column) => {
     const decision = decisionOf(rowId)
-    if (O.isNone(decision)) return "undecided"
-    if (isLeftOut(decision.value.place)) return "gone"
-    if (O.exists(column, (column) => R.has(decision.value.edits, column))) return "gone"
-    return isKept(decision.value.place) ? "kept" : decidedByPerson(decision) ? "decided" : "undecided"
+    if (O.isNone(decision)) return Standing.Enum.undecided
+    if (isLeftOut(decision.value.place)) return Standing.Enum.gone
+    if (O.exists(column, (column) => R.has(decision.value.edits, column))) return Standing.Enum.gone
+    return isKept(decision.value.place)
+      ? Standing.Enum.kept
+      : ReviewDecision.protectsRival(decision)
+        ? Standing.Enum.decided
+        : Standing.Enum.undecided
   }
   const keptOver = MutableHashMap.empty<string, string>()
   // The kept rows a row is left out for now: by this rule, or by the caller's (it names the kept row first).
@@ -452,7 +432,7 @@ export function viewRows(input: {
       if (O.exists(problem.value.column, (column) => R.has(decision.edits, column))) continue
       for (const rival of problem.value.rivals.value) {
         if (!MutableHashMap.has(keptOver, rival)) MutableHashMap.set(keptOver, rival, rowId)
-        if (standing(rival, problem.value.column) === "undecided") MutableHashSet.add(keeping, rowId)
+        if (Standing.is.undecided(standing(rival, problem.value.column))) MutableHashSet.add(keeping, rowId)
       }
     }
     if (anyKept)
@@ -469,7 +449,7 @@ export function viewRows(input: {
     keeperOf: (rowId) => MutableHashMap.get(keptOver, rowId),
     standing,
     keeps: (rowId) => MutableHashSet.has(keeping, rowId),
-    name: (rowId) => O.match(MutableHashMap.get(indexed(), rowId), { onNone: () => rowId, onSome: rowName })
+    name: (rowId) => O.match(MutableHashMap.get(indexed(), rowId), { onNone: () => rowId, onSome: ReviewRow.nameOf })
   }
   return A.map(input.rows, (row) => {
     const decision = none ? noDecision : decisionOf(row.id)
