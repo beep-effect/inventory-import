@@ -112,6 +112,50 @@ const listIn: {
   return A.isArray(value) ? value : []
 })
 
+/** True for `Logger.tracerLogger`, the logger that keeps each line as an event on its span. */
+const isTracerLogger = (value: unknown): boolean => {
+  const node = bare(value)
+  return isMemberNamed(node, ["tracerLogger"]) && isNode(node) && isNamed(bare(node["object"]), ["Logger"])
+}
+
+/** True for an options object that says `mergeWithExisting: true`, so the loggers already there are kept. */
+const mergesWithExisting = (value: unknown): boolean => {
+  const node = bare(value)
+  return (
+    isNode(node) &&
+    node.type === "ObjectExpression" &&
+    A.some(listIn(node, "properties"), (property) => {
+      if (!isNode(property) || !isNamed(property["key"], ["mergeWithExisting"])) return false
+      const written = bare(property["value"])
+      return isNode(written) && written.type === "Literal" && written["value"] === true
+    })
+  )
+}
+
+/**
+ * The offset of each `Logger.layer([...])` outside the browser and outside a test that replaces the loggers and
+ * drops the tracer's: one whose list does not name `Logger.tracerLogger` and whose options do not say
+ * `mergeWithExisting: true`. The browser's two are its own design (it plugs its exporters in later).
+ *
+ * @example replacedLoggers(program, { file: "apps/inventory/src/server/a.ts", source, comments }) // [offset of `Logger.layer`]
+ */
+export const replacedLoggers: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || isBrowserCode(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    if (!isMemberNamed(callee, ["layer"]) || !isNode(callee) || !isNamed(bare(callee["object"]), ["Logger"])) return []
+    const [list, options] = listIn(node, "arguments")
+    const listed = bare(list)
+    const keepsTracer =
+      isNode(listed) && listed.type === "ArrayExpression" && A.some(listIn(listed, "elements"), isTracerLogger)
+    return keepsTracer || mergesWithExisting(options) ? [] : [node.start]
+  })
+})
+
 /**
  * The offset of each cause made text by `String(…)` or in a template, in a file that is not a test.
  *

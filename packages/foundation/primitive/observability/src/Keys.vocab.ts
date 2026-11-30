@@ -1,0 +1,215 @@
+/**
+ * The one registry of what a span, a log line and a metric of ours may say: every attribute key, the values a key
+ * may hold, the keys allowed as metric labels, and the four words for how work ended.
+ * The one thing a reader must not break: no key here names row content, search text, a name, an email or a secret.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $ObservabilityId } from "./internal/identity.ts"
+
+const $I = $ObservabilityId.create("Keys")
+
+/**
+ * Every attribute key a span of ours may carry (Benjamin, 2026-11-29, "span vocabulary"): OpenTelemetry's name where
+ * one exists (`db.*`, `gen_ai.*`, `http.*`, `error.type`), and `import.`, `upload.`, `items.`, `auth.` and `app.`
+ * otherwise. Row counts use the five outcome words the screens count by: `import.rows.ready`, `.needs_a_decision`,
+ * `.cannot_import`, `.left_out` and `.already_there`. A key holds an id, a count, a size or a word from a fixed set,
+ * never what a person typed or loaded.
+ *
+ * @category schemas
+ */
+export const SpanKey = LiteralKit([
+  // Who: ids and the role, never a name or an email.
+  "organization.id",
+  "actor.id",
+  "actor.role",
+  // An import: its ids, how it ended, and its rows by outcome.
+  "import.id",
+  "import.revision",
+  "import.result",
+  "import.rows",
+  "import.rows.ready",
+  "import.rows.needs_a_decision",
+  "import.rows.cannot_import",
+  "import.rows.left_out",
+  "import.rows.already_there",
+  "import.rows.created",
+  "import.rows.updated",
+  "import.row.outcome",
+  "import.take_back.confirms",
+  "import.review.rows",
+  "import.review.decision",
+  "import.review.fixed_cells",
+  // An upload: sizes only.
+  "upload.seq",
+  "upload.rows",
+  "upload.chunks",
+  "upload.chars",
+  "upload.bytes",
+  // How the work ended.
+  "app.outcome",
+  "app.retry.left",
+  "error.type",
+  // The database.
+  "db.operation.batch.size",
+  "db.query.summary",
+  "db.response.returned_rows",
+  // A model call.
+  "gen_ai.request.model",
+  "gen_ai.response.model",
+  "gen_ai.usage.input_tokens",
+  "gen_ai.usage.output_tokens",
+  "app.ai.purpose",
+  "app.ai.prompt",
+  "app.ai.answered_by",
+  "app.ai.fallback",
+  "app.ai.cost_micro_usd",
+  // The Items list: counts of filters and words, never the words.
+  "items.filters",
+  "items.sorts",
+  "items.page",
+  "items.per_page",
+  "items.total",
+  "items.search.words",
+  "items.search.close",
+  // Sign-in and HTTP.
+  "auth.endpoint",
+  "auth.signed_in",
+  "http.request.method",
+  "http.response.status_code",
+  "http.route"
+]).pipe(
+  $I.annoteSchema("SpanKey", {
+    description: "An attribute key a span may carry: an id, a count, a size or a word from a fixed set, never content",
+    examples: ["import.rows.ready"]
+  })
+)
+
+/**
+ * One of the registry's keys.
+ *
+ * @category models
+ */
+export type SpanKey = typeof SpanKey.Type
+
+/**
+ * `SpanKey` as it is written: the same word.
+ *
+ * @category models
+ */
+export declare namespace SpanKey {
+  export type Encoded = SpanKey
+}
+
+/**
+ * An attribute value OTLP keeps typed: a string, a finite number or a boolean.
+ *
+ * @category schemas
+ */
+export const SpanValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
+  $I.annoteSchema("SpanValue", { description: "An attribute value: a string, a finite number or a boolean" })
+)
+
+/**
+ * A string, a finite number or a boolean.
+ *
+ * @category models
+ */
+export type SpanValue = typeof SpanValue.Type
+
+/**
+ * `SpanValue` as it is written: the same value.
+ *
+ * @category models
+ */
+export declare namespace SpanValue {
+  export type Encoded = string | number | boolean
+}
+
+/**
+ * The attributes one call may write: any of the registry's keys, each with a typed value. A key outside the
+ * registry is a type error.
+ *
+ * @category models
+ */
+export type SpanAttributes = { readonly [K in SpanKey]?: SpanValue }
+
+/**
+ * The keys a metric may be labelled by (Benjamin, 2026-11-29, "metrics, four groups"): each a bounded set of words,
+ * so the series in an isolate stay few. An organization, an import or a member id is on a span and never here: a
+ * test holds that every label is one of `SpanKey` and that none ends `.id`.
+ *
+ * @category schemas
+ */
+export const MetricLabel = LiteralKit([
+  "app.outcome",
+  "error.type",
+  "app.ai.purpose",
+  "app.ai.fallback",
+  "gen_ai.request.model",
+  "import.result",
+  "import.row.outcome",
+  "http.route"
+]).pipe(
+  $I.annoteSchema("MetricLabel", {
+    description: "A span key that may label a metric: a bounded set of words, never an id",
+    examples: ["app.outcome"]
+  })
+)
+
+/**
+ * One of the keys a metric may be labelled by.
+ *
+ * @category models
+ */
+export type MetricLabel = typeof MetricLabel.Type
+
+/**
+ * `MetricLabel` as it is written: the same word.
+ *
+ * @category models
+ */
+export declare namespace MetricLabel {
+  export type Encoded = MetricLabel
+}
+
+/**
+ * The labels one metric may carry: any of the allowed keys, each a word.
+ *
+ * @category models
+ */
+export type MetricLabels = { readonly [K in MetricLabel]?: string }
+
+/**
+ * How a span's work ended, in one word (Benjamin, 2026-11-29, "outcome attribute"): `ok`; `refused`, a typed failure
+ * or an answer the caller counts as one; `defect`, a bug on our side; `interrupted`, the caller left.
+ *
+ * @category schemas
+ */
+export const Outcome = LiteralKit(["ok", "refused", "defect", "interrupted"]).pipe(
+  $I.annoteSchema("Outcome", {
+    description: "How a span's work ended: ok, refused, defect or interrupted",
+    examples: ["refused"]
+  })
+)
+
+/**
+ * One of the four endings.
+ *
+ * @category models
+ */
+export type Outcome = typeof Outcome.Type
+
+/**
+ * `Outcome` as it is written: the same word.
+ *
+ * @category models
+ */
+export declare namespace Outcome {
+  export type Encoded = "ok" | "refused" | "defect" | "interrupted"
+}

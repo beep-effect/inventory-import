@@ -36,6 +36,7 @@ import {
   globalRuns,
   isBrowserCode,
   levelFor,
+  replacedLoggers,
   squashes,
   stringDies,
   swallows,
@@ -291,4 +292,28 @@ describe("the failure laws over a repository", () => {
       expect(A.join([...said.squash, ...said.string], "\n")).not.toContain("c.test.ts")
     })
   )
+})
+
+/** The lines the loggers law refuses in one file. */
+const replaced = (input: { readonly file: string; readonly source: string }) => readListed(input, replacedLoggers).found
+
+describe("laws loggers", () => {
+  const source = `${header}import * as Logger from "effect/Logger"
+export const a = Logger.layer([Logger.consoleJson])
+export const b = Logger.layer([Logger.consoleJson], { mergeWithExisting: false })
+export const c = Logger.layer([Logger.consoleJson, Logger.tracerLogger])
+export const d = Logger.layer([Logger.consoleJson], { mergeWithExisting: true })
+`
+
+  it("refuses a Logger.layer on the server that drops the tracer's logger", () => {
+    expect(replaced({ file: "apps/inventory/src/server/a.ts", source })).toEqual([7, 8])
+    expect(replaced({ file: "apps/model/src/a.ts", source })).toEqual([7, 8])
+    expect(replaced({ file: "packages/foundation/primitive/observability/src/a.ts", source })).toEqual([7, 8])
+  })
+
+  it("passes the browser, which plugs its exporters in later, and a test", () => {
+    expect(replaced({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([])
+    expect(replaced({ file: "packages/client/src/a.ts", source })).toEqual([])
+    expect(replaced({ file: "apps/inventory/test/server/a.test.ts", source })).toEqual([])
+  })
 })

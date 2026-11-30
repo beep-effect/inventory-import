@@ -12,7 +12,7 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | `packages/foundation/observability`: the key registry, the metric label subset, `Span.before`, `Span.after`, `Span.outcome`, and the logging and reporter layer both Workers install (trace and span ids on every line, `tracerLogger` kept) | the goal `failures-said` | todo |
+| 1 | `packages/foundation/observability`: the key registry, the metric label subset, `Span.before`, `Span.after`, `Span.outcome`, and the logging and reporter layer both Workers install (trace and span ids on every line, `tracerLogger` kept) | the goal `failures-said` | done |
 | 2 | The fifteen spans of research 05 carry ids, counts by the five outcome words, sizes and `app.outcome`; outlier and duplicated names fixed; search and filter parameters redacted; a law holds keys to the registry | 1 | todo |
 | 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | todo |
 | 4 | The `.metrics.ts` kind; instruments for model use, row outcomes, uploads and refusals | 1 | todo |
@@ -25,8 +25,8 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 - [ ] A Confirm of the sample file, seen in DevTools or the test tracer, has a span with the organization id, the
       import id, the five row counts adding up to the rows in the file, and `app.outcome`.
 - [ ] A search for a word leaves that word in no span attribute and no log line (a test reads the exported spans).
-- [ ] Every log line of a request carries its trace id and span id, in both Workers (a test for each).
-- [ ] The model Worker honours `LOG_LEVEL` and `LOG_FORMAT` and reports a defect through the shared layer.
+- [x] Every log line of a request carries its trace id and span id, in both Workers (a test for each).
+- [x] The model Worker honours `LOG_LEVEL` and `LOG_FORMAT` and reports a defect through the shared layer.
 - [ ] `bun run check` fails on an attribute key outside the registry, on a metric label outside its subset, and on
       a metric declared outside a `.metrics.ts` file.
 - [ ] A model answer records tokens, cost and whether it was a fallback; a Confirm records its row outcomes (tests
@@ -41,3 +41,19 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 ## Decisions
 
 All in [the packet's decisions](../../explorations/observability/decisions/), one file each.
+
+## Choices made along the way
+
+- **Step 1: the package is `packages/foundation/primitive/observability`**, not `packages/foundation/observability`
+  as the decision names it: `bun run beep create-package` makes a foundation package under one of four kinds, and
+  `primitive` is the one that fits. Its name is `@beep/observability`.
+- **Step 1: the layer's file is `Logging.ts`, with no ending.** A library may not hold a `.layer.ts` or a
+  `.config.ts` (`Kinds.schema.ts`), and a library's file with no ending is held, named for its module.
+- **Step 1: the pretty format writes the ids as a last part of the message**, since Effect's pretty logger takes no
+  extra field; the other three formats write `trace_id` and `span_id` as fields.
+- **Step 1: the law is `loggers:check`** (research 05's `logger-merge`): outside the browser, a `Logger.layer` lists
+  `Logger.tracerLogger` or merges. It found one place, the per-request exporter's loggers, now fixed. The browser's
+  two are left out: it plugs its exporters in later, by design.
+- **Step 1: the metric label subset is held by a test, not by type**: `LiteralKit` takes a literal tuple, which a
+  `satisfies ReadonlyArray<SpanKey>` widens.
+
