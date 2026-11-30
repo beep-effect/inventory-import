@@ -12,19 +12,19 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { ItemInsert, ItemsPiece } from "@inventory/catalog-host/ImportRows"
 import { jsonPieces, pieceBytes } from "@inventory/catalog-host/Pieces"
-
-import { decodedCost } from "./support/cost.ts"
 
 const runs = { arbitrary: { runs: 200 } }
 
@@ -87,7 +87,7 @@ const pieceSize = (values: ReadonlyArray<Pick<LongText, "size" | "char">>): numb
  * An item as a confirm writes it: a replace's row, so its id is "", and the key its SKU is unique by. A SKU an item
  * holds is already its own key (`skuPattern`), so the key written is the SKU.
  */
-const written = {
+const written: ItemInsert.Encoded = {
   sku: "AAT-7076",
   name: "Brass Washer M6",
   description: "Brass washer m6 for general use.",
@@ -109,26 +109,41 @@ const written = {
 }
 
 /** That item as the codec reads it: no `skuKey`, which is worked out again on every write. */
-const item = ItemInsert.make(
-  {
-    ...Struct.omit(written, ["skuKey"]),
-    description: O.some("Brass washer m6 for general use."),
-    unitCost: decodedCost("12.5"),
-    reorderPoint: O.none(),
-    firstReceivedOn: O.none(),
-    dimensions: O.some({ length: 69, width: 27.3, height: 45.4, unit: "cm" })
-  },
-)
+const item = ItemInsert.make({
+  sku: "AAT-7076",
+  name: "Brass Washer M6",
+  description: O.some("Brass washer m6 for general use."),
+  category: "components",
+  uom: "BX",
+  unitCost: BigDecimal.fromStringUnsafe("12.5"),
+  quantityOnHand: 2455,
+  reorderPoint: O.none(),
+  stocking: { kind: "active" },
+  lotTracked: false,
+  tags: ["rohs"],
+  firstReceivedOn: O.none(),
+  dimensions: O.some(Dimensions.make({ length: 69, width: 27.3, height: 45.4, unit: "cm" })),
+  vendors: [],
+  id: "",
+  rowNumber: 12,
+  part: 0
+})
 
 const items = new TestSchema.Asserts(ItemInsert)
+// Two items are the same when their values are, field by field, as the codec's own equivalence says: a cost by its
+// value, never by the fields a decimal happens to keep inside it.
+const sameItem = S.toEquivalence(ItemInsert)
 
 describe("an item as a confirm writes it", () => {
   it.effect("is written with every field and the key of its SKU", () => items.encoding().succeedEffect(item, written))
 
   it.effect("reads back without its key, whatever key was written", () =>
     Effect.gen(function* () {
-      yield* items.decoding().succeedEffect(written, item)
-      yield* items.decoding().succeedEffect({ ...written, skuKey: "aat 7076" }, item)
+      const read = yield* S.decodeEffect(ItemInsert)(written)
+      assertTrue(sameItem(read, item), "the written item reads back as the item")
+      const readOtherKey = yield* S.decodeEffect(ItemInsert)({ ...written, skuKey: "aat 7076" })
+      assertTrue(sameItem(readOtherKey, item), "an item written with another key reads back as the item")
+      expect(A.map([read, readOtherKey], P.hasProperty("skuKey"))).toEqual([false, false])
     })
   )
 

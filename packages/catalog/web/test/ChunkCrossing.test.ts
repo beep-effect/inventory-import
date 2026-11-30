@@ -57,14 +57,37 @@ describe("a chunk of rows crossing from the reader to the page", () => {
   )
 })
 
-// The request crosses the other way: encoded by the page, cloned, decoded by the worker. Generated whole, a file
-// included, so the sheet's "none" is shown to cross as null and back for every request.
+// The request crosses the other way: encoded by the page, cloned, decoded by the worker. Its sheet is written as null
+// the first time and as the sheet's name once chosen, never as an Option, which the copy would turn into a plain
+// object; and each request reads back after the copy as the one the page sent.
 describe("a read request crossing from the page to the reader", () => {
   const requests = new TestSchema.Asserts(ReadRequest)
+  const file = new File(["sku,name\nBLT-0042,Bolt\n"], "items.csv")
+  const firstRead = ReadRequest.make({ file, sheet: O.none() })
+  const chosenSheet = ReadRequest.make({ file, sheet: O.some("Stock") })
 
   it("generates only requests it accepts", () => {
     requests.arbitrary().verifyGeneration()
   })
+
+  it.effect("is written with a null sheet the first time, and with the sheet's name once one is chosen", () =>
+    Effect.gen(function* () {
+      yield* requests.encoding().succeedEffect(firstRead, { file, sheet: null })
+      yield* requests.encoding().succeedEffect(chosenSheet, { file, sheet: "Stock" })
+    })
+  )
+
+  it.effect.each([
+    { read: "the first read", request: firstRead },
+    { read: "a chosen sheet", request: chosenSheet }
+  ])("reads back after the copy as the request the page sent, for $read", ({ request }) =>
+    Effect.gen(function* () {
+      const wire = yield* S.encodeEffect(ReadRequest)(request)
+      const crossed = yield* S.decodeEffect(ReadRequest)(structuredClone(wire))
+      deepStrictEqual(crossed.sheet, request.sheet)
+      deepStrictEqual([crossed.file.name, crossed.file.size], [request.file.name, request.file.size])
+    })
+  )
 
   it.effect("is encoded by the page and decoded by the worker back to itself", () => requests.verifyRoundTripEffect())
 })

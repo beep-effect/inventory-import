@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -21,7 +22,7 @@ import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 
-import { digits } from "./support/cost.ts"
+import { cost, digits } from "./support/cost.ts"
 import { stage, textFile } from "./support/files.ts"
 
 const head =
@@ -142,22 +143,34 @@ describe("reasons", () => {
 })
 
 describe("a unit cost", () => {
-  it.effect("is a decimal in code and its shortest digits on the wire, and refuses what is not a cost", () =>
+  const costs = new TestSchema.Asserts(UnitCost)
+  // Two costs are the same when their values are, as the codec's own equivalence says: never by the fields a decimal
+  // happens to keep inside it.
+  const sameCost = S.toEquivalence(UnitCost)
+
+  it.effect.each([
+    { text: "12.50", shortest: "12.5" },
+    { text: "012.5", shortest: "12.5" },
+    { text: "0.0100", shortest: "0.01" },
+    { text: "7", shortest: "7" }
+  ])("reads $text as the decimal it says, and writes it as $shortest", ({ text, shortest }) =>
     Effect.gen(function* () {
-      const written = yield* Effect.forEach(
-        ["12.50", "012.5", "0.0100", "7"],
-        (text) => Effect.flatMap(S.decodeEffect(UnitCost)(text), S.encodeEffect(UnitCost)),
-        { concurrency: 1 }
-      )
-      expect(written).toEqual(["12.5", "12.5", "0.01", "7"])
-      const refused = yield* Effect.forEach(
-        ["-1", "1.23456", "", "1e3", "35,82", "1234567890123"],
-        (text) => Effect.isFailure(S.decodeEffect(UnitCost)(text)),
-        { concurrency: 1 }
-      )
-      expect(refused).toEqual([true, true, true, true, true, true])
+      const read = yield* S.decodeEffect(UnitCost)(text)
+      assertTrue(sameCost(read, cost(text)), `${text} reads as ${digits(read)}`)
+      yield* costs.encoding().succeedEffect(cost(text), shortest)
     })
   )
+
+  it.effect("writes every cost and reads it back as the same decimal", () => costs.verifyRoundTripEffect())
+
+  it.effect.each([
+    { refused: "a negative cost", text: "-1" },
+    { refused: "five decimals", text: "1.23456" },
+    { refused: "an empty cell", text: "" },
+    { refused: "an exponent", text: "1e3" },
+    { refused: "a decimal comma", text: "35,82" },
+    { refused: "thirteen whole digits", text: "1234567890123" }
+  ])("refuses $refused ($text)", ({ text }) => S.decodeEffect(UnitCost)(text).pipe(Effect.flip))
 })
 
 describe("an edit of one item", () => {

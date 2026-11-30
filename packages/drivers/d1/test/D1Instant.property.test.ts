@@ -35,8 +35,10 @@ describe("a moment as D1 stores it", () => {
     "refuses to read %s, or to bind it",
     (text) =>
       Effect.gen(function* () {
-        expect(S.isSchemaError(yield* Effect.flip(read(text)))).toBe(true)
-        expect(S.isSchemaError(yield* Effect.flip(bound(DateTime.makeUnsafe(text))))).toBe(true)
+        const unread = yield* Effect.flip(read(text))
+        const unbound = yield* DateTime.makeUnsafe(text).pipe(bound, Effect.flip)
+        expect(S.isSchemaError(unread)).toBe(true)
+        expect(S.isSchemaError(unbound)).toBe(true)
       })
   )
 

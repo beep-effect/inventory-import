@@ -23,10 +23,66 @@ branch from `main`.
 | 3 | The catalog's screens on TestClock | TC-10 first. Source: TC-27, TC-29, TC-30. Then TC-11, TC-12, TC-13, and the new test TC-16. | todo |
 | 4 | The app and the rest; the retries out | TC-1, TC-2, TC-3, TC-14, TC-15; the new tests TC-17 to TC-21; `packages/foundation/ui-system/ui/src/Dates.ts:35`, its one read of `DateTime.nowUnsafe` now (D-14 named two, at `:32` and `:47`; now class C), with `packages/foundation/ui-system/ui/test/Dates.test.ts:20`, whose vi fake `Date` stands in for that read of ours, no library's, and moves to `TestClock` with it; a comment naming the library in `packages/foundation/ui-system/ui/test/TableSearch.test.ts:10` and `packages/foundation/ui-system/ui/test/TableAddress.test.ts:49`, `:136` (below); `OutcomeRows.property.test.ts:421` in processor time. **Benjamin's:** the list of exceptions, each with its reason (below). Then the ledger empty; `realTime` and `vitest.retries.ts` deleted. | todo |
 | 5 | Printed output at the seams | `consoleMark` and `printedSince` to `test/support/`. TO-3, TO-4, TO-5, TO-6, TO-11, TO-12, TO-13. TO-1, TO-2. TO-15. TO-7 to TO-10. TO-14. | todo |
-| 6 | The codecs | TS-30, TS-31, then TS-32 to TS-35 (TS-33 by cases, not the round trip; TS-34 is one case, the half-millionth tie). TS-37 to TS-40. The round trips TS-2, TS-8, TS-9, TS-10, TS-12, TS-13, TS-20 (fixed delimiter), TS-28. TS-1: each refused text a failure named per input. Our own words: TS-7, TS-23. | todo |
+| 6 | The codecs | TS-30, TS-31, then TS-32 to TS-35 (TS-33 by cases, not the round trip; TS-34 is one case, the half-millionth tie). TS-37 to TS-40. The round trips TS-2, TS-8, TS-9, TS-10, TS-12, TS-13, TS-20 (fixed delimiter), TS-28. TS-1: each refused text a failure named per input. Our own words: TS-7, TS-23. Row by row [below](#pull-request-6-row-by-row). | doing |
 
 Pull request 2 needs 1 merged (the ledger). 3 needs 2 (TC-28 moves with TC-25). 4 needs 2 and 3 (the ledger empties
 there). 5 and 6 need only 1, for the standards, and may run beside the others.
+
+## Pull request 6, row by row
+
+Each new test was seen to fail once, with its expectation or its codec broken, before it was left passing.
+
+- TS-30 `ItemRow`, done: the captured row decoded to the value it holds and encoded back to the same columns, a
+  generated round trip, and five refusals, each its own test (`packages/catalog/host/test/Rows.test.ts`). A decoded
+  value is compared by the codec's own equivalence, so a cost by its value (here, in TS-31 and in TS-1), never by
+  the normal form a `BigDecimal` keeps inside it.
+- TS-31 `ItemInsert`, done: encoded with the key of its SKU, decoded without it whatever key was written, and a
+  generated round trip (`packages/catalog/host/test/ItemRows.property.test.ts`).
+- TS-32 `ItemFacets`, done: one wire value decoded and encoded, and a generated round trip
+  (`ItemFacets.property.test.ts`).
+- TS-33 `ItemQueryParams`, done by cases: decoded, with and without a search, encoded, a filter with no `filterId`
+  written without one, and eight refusals, each its own test (`CatalogContract.test.ts`). No round trip, as the row
+  says.
+- TS-34 `ProviderCostUsd`, done: the half-millionth tie reads as one millionth (`OpenRouterSchemas.property.test.ts`).
+- TS-35 the three keys, done: eight refusals and four keys read as themselves (`CatalogContract.test.ts`).
+- TS-37, done: `StoredFile.size` draws its generated sizes as safe integers, an annotation only (what it accepts is
+  `ByteSizeFromNumber`'s, on every side); the filtered generator is gone (`ReviewDecision.property.test.ts`).
+- TS-38, done: `ConfirmWrite` decodes to a declaration whose generator gives each created row an id; the tests draw
+  a write whole (`Confirm.test.ts`).
+- TS-39, done: `RowDecision` decodes to a declaration whose generator draws the undone fields from those not
+  accepted; `SaveRequest` round-trips at the defaults and no test raises `maxDiscards`
+  (`Decision.property.test.ts`).
+- TS-40, done: `ReadRequest`'s file has a generator built from a name and a text, and the request is pinned on the
+  wire (a null sheet the first time, the sheet's name once chosen) and read back after a structured clone
+  (`ChunkCrossing.test.ts`).
+
+The source schemas these rows change, each for what it generates, none for what it accepts. Each was checked by
+sending it what it refused before and comparing the words (`SchemaIssue.defaultFormatter`, or the error's text):
+
+- `StoredFile.size` (`packages/review/src/SavedProgress.schema.ts`): `ByteSizeFromNumber` with a `toCodecArbitrary`
+  on its `ByteSize`. `make`, `S.is`, encoding and decoding accept and refuse as before. Covered by the round trip
+  "saved progress through its JSON text" (`packages/review/test/ReviewDecision.property.test.ts`), which fails
+  without it.
+- `ConfirmWrite` (`packages/catalog/domain/src/Import/values/ConfirmWrite.value.ts`): its fields, then a declaration
+  of them that carries the generator, then the same check as before, "One id for each row the plan creates", in the
+  same words, on `make` and on decoding. One change a caller can see: `ConfirmWrite.fields` is gone, as it is no
+  longer a struct; only `Confirm.test.ts` read it. Covered by `packages/catalog/domain/test/Confirm.test.ts`.
+- `RowDecision` (`packages/catalog/contract/src/Import/values/RowDecision.value.ts`): its decoded side is a declaration
+  over its parts that decodes with the parts' own schema and compares as they do. A refused decision gives the same
+  words, at the same place, decoded or encoded. Covered by `packages/catalog/contract/test/Decision.property.test.ts`.
+- `ReadRequest.file` (`packages/catalog/web/src/internal/protocol.ts`): `S.instanceOf(File)` with a
+  `toCodecArbitrary`; a file that is not one is refused in the same words. Covered by
+  `packages/catalog/web/test/ChunkCrossing.test.ts`.
+- TS-2, TS-8, TS-9, TS-10, TS-12, TS-13 (both copies), TS-20 (a fixed delimiter), TS-28, done: each hand-written
+  round trip is `verifyRoundTripEffect`; TS-12 keeps its check of the flags written again, TS-9 its endpoints and
+  refusals, TS-20 its one-table test of the default codec.
+- TS-1, done: four costs decoded and encoded, a generated round trip, and six refusals, each its own test
+  (`packages/catalog/web/test/ReviewRules.test.ts`). `Cost`'s own words are not asserted: no input reaches them
+  through `UnitCost` (a text is refused by its pattern first, and a decimal that is no cost is refused on encode as
+  "Expected UnitCost").
+- TS-7, done: two refusals in our own words, on the number of pieces, and a generated round trip
+  (`Staged.property.test.ts`).
+- TS-23, done: six refusals in our own words (`BetterAuth.config.property.test.ts`).
 
 ## The law's exceptions (pull request 4, Benjamin's)
 
