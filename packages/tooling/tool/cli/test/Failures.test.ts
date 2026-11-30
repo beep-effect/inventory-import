@@ -20,6 +20,9 @@ import {
   reporting,
   reportingSentence,
   reportingSpec,
+  runs,
+  runsSentence,
+  runsSpec,
   squash,
   squashSentence,
   squashSpec,
@@ -29,6 +32,8 @@ import {
 } from "../src/commands/Laws/Failures.check.ts"
 import {
   causeStrings,
+  globalRuns,
+  isBrowserCode,
   levelFor,
   squashes,
   stringDies,
@@ -82,7 +87,7 @@ export const a = String(cause)
 export const b = String(failure.cause)
 export const c = \`could not be read: \${cause}\`
 `
-    expect(stringed("packages/x/src/a.ts", source)).toEqual([8, 9, 10])
+    expect(stringed("packages/x/src/a.ts", source)).toEqual([7, 8, 9])
   })
 
   it("passes Formatter.format, String of another name, and a test", () => {
@@ -203,6 +208,47 @@ export const c = Other.die("not Effect's")
   })
 })
 
+/** The lines the runs law refuses in one file. */
+const ran = (input: { readonly file: string; readonly source: string }) => readListed(input, globalRuns).found
+
+describe("laws runs", () => {
+  const source = `${header}import * as Effect from "effect/Effect"
+export const a = Effect.runFork(Effect.void)
+export const b = Effect.runSync(Effect.succeed(1))
+export const c = Effect.runPromise(Effect.void)
+`
+
+  it("refuses an Effect.run* on the default runtime in browser code", () => {
+    expect(ran({ file: "packages/client/src/a.ts", source })).toEqual([7, 8, 9])
+    expect(ran({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([7, 8, 9])
+    expect(ran({ file: "packages/catalog/web/src/a.ts", source })).toEqual([7, 8, 9])
+    expect(ran({ file: "packages/review/src/a.ts", source })).toEqual([7, 8, 9])
+    expect(ran({ file: "packages/foundation/ui-system/ui/src/a.ts", source })).toEqual([7, 8, 9])
+  })
+
+  it("passes the server, the tooling, a test, a runtime's own run and a run on named services", () => {
+    expect(ran({ file: "apps/inventory/src/server/a.ts", source })).toEqual([])
+    expect(ran({ file: "packages/catalog/host/src/a.ts", source })).toEqual([])
+    expect(ran({ file: "packages/tooling/tool/cli/src/a.ts", source })).toEqual([])
+    expect(ran({ file: "packages/client/test/a.test.ts", source })).toEqual([])
+    const onARuntime = `${header}import * as Effect from "effect/Effect"
+declare const pageRuntime: () => { readonly runFork: (effect: unknown) => unknown }
+declare const services: never
+export const a = pageRuntime().runFork(Effect.void)
+export const b = Effect.runForkWith(services)(Effect.void)
+export const c = Effect.runPromiseWith(services)(Effect.void)
+`
+    expect(ran({ file: "packages/client/src/a.ts", source: onARuntime })).toEqual([])
+  })
+
+  it("knows browser code by its folder", () => {
+    expect(isBrowserCode("apps/inventory/src/web/web.main.tsx")).toBe(true)
+    expect(isBrowserCode("packages/access/web/src/Session.atoms.ts")).toBe(true)
+    expect(isBrowserCode("packages/access/host/src/Session.adapter.ts")).toBe(false)
+    expect(isBrowserCode("packages/kernel/src/Ids.id.ts")).toBe(false)
+  })
+})
+
 describe("the failure laws over a repository", () => {
   it.effect("with no ledger, refuses every place and names the line with what to write", () =>
     Effect.gen(function* () {
@@ -213,6 +259,7 @@ describe("the failure laws over a repository", () => {
           "packages/x/src/b.ts": `${header}export const b = (cause: unknown) => String(cause)\n`,
           "packages/x/src/e.ts": `${header}import * as S from "effect/Schema"\nexport class Gone extends S.TaggedError<Gone>()("Gone", {}, { httpApiStatus: 404 }) {}\n`,
           "packages/x/test/f.test.ts": `import * as Effect from "effect/Effect"\nexport const f = Effect.die('the test called it')\n`,
+          "packages/client/src/g.ts": `${header}import * as Effect from "effect/Effect"\nexport const g = Effect.runFork(Effect.void)\n`,
           "packages/x/test/c.test.ts": `import * as Cause from "effect/Cause"\nexport const c = (cause: Cause.Cause<1>) => String(Cause.squash(cause))\n`
         },
         Effect.gen(function* () {
@@ -222,9 +269,11 @@ describe("the failure laws over a repository", () => {
           const swallowedHere = yield* swallow([])
           const reportedHere = yield* reporting([])
           const diedHere = yield* die([])
+          const ranHere = yield* runs([])
           return {
             reporting: printed(render(reportingSentence)(reportedHere)),
             die: printed(render(dieSentence)(diedHere)),
+            runs: printed(render(runsSentence)(ranHere)),
             swallow: printed(render(swallowSentence)(swallowedHere)),
             squash: printed(render(squashSentence)(squashedHere)),
             string: printed(render(causeStringSentence)(stringedHere))
@@ -236,6 +285,7 @@ describe("the failure laws over a repository", () => {
       expect(said.swallow).toContain(`err: packages/x/src/d.ts:7  ${swallowSpec.instead}`)
       expect(said.reporting).toContain(`err: packages/x/src/e.ts:7  ${reportingSpec.instead}`)
       expect(said.die).toContain(`err: packages/x/test/f.test.ts:2  ${dieSpec.instead}`)
+      expect(said.runs).toContain(`err: packages/client/src/g.ts:7  ${runsSpec.instead}`)
       expect(A.join([...said.squash, ...said.string], "\n")).not.toContain("c.test.ts")
     })
   )

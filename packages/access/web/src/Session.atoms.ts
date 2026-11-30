@@ -45,6 +45,7 @@ import {
   memberOfAnswer,
   settledBeforeOwnSwitch
 } from "@inventory/client/MemberAtoms"
+import { pageRuntime } from "@inventory/client/PageRuntime"
 import { failureOf } from "@inventory/client/SayError"
 import { sharedStorage, tabStorage } from "@inventory/client/Storage"
 import type { Member } from "@inventory/kernel/Member"
@@ -55,7 +56,7 @@ import { $AccessWebId } from "./internal/identity.ts"
 const $I = $AccessWebId.create("Session")
 
 /** The session's reader, asked for as this module loads, beside the first session request. */
-const decoder = Effect.runFork(
+const decoder = pageRuntime().runFork(
   Effect.tryPromise({ try: () => import("./internal/Session.decode.ts"), catch: (cause) => sessionFailure(cause) })
 )
 

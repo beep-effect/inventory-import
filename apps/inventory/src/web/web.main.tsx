@@ -13,7 +13,9 @@ import * as ReactDOMClient from "react-dom/client"
 
 import { modelSentences } from "@inventory/catalog-web/AnsweredByWords"
 import { prefetchChunk } from "@inventory/client/Chunk"
+import { installPageRuntime } from "@inventory/client/PageRuntime"
 import { installFailureReporting, installTroubleSentences } from "@inventory/client/SayError"
+import { installPageRuntime as installUiRuntime } from "@inventory/ui/PageRuntime"
 
 import { appRuntime } from "@/lib/Api.runtime"
 import { failureReporting } from "@/lib/Failures.browser"
@@ -31,6 +33,11 @@ if (import.meta.env.DEV) {
 
 // A model failure is said in the contract's sentences, by kind.
 installTroubleSentences(modelSentences)
+
+// Work that is not an atom's (a timer, a chunk fetched ahead, a file handed over) runs on the page's one runtime, in
+// the web packages and in the UI packages alike: each family reaches it through its own holder.
+installPageRuntime(appRuntime)
+installUiRuntime(appRuntime)
 
 // A failure that is said is logged on the page's runtime, and a defect is reported under a trace of its own.
 installFailureReporting(failureReporting)
