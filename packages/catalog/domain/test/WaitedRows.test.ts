@@ -61,7 +61,7 @@ import { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
-import { as, dana, elena, marcus, priya, stage, stagedTableOf } from "./support.ts"
+import { as, confirmPress, dana, elena, marcus, priya, stage, stagedTableOf, takeBackPress } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 const WithDoubles = Layer.provideMerge(instrumentedImports, App)
@@ -106,7 +106,7 @@ const seeded = Effect.gen(function* () {
     .commit({
       params: { id: first.id },
       payload: ConfirmRequest.make(
-        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -649,14 +649,13 @@ const stockSack = Effect.gen(function* () {
     .commit({
       params,
       payload: ConfirmRequest.make(
-        { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { ...confirmPress(), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
     .pipe(as(marcus))
-  const done = yield* imports.get({ params }).pipe(as(marcus))
   return {
-    takeBack: imports.takeBack({ params, payload: { confirms: done.takeBack.confirms } }).pipe(as(marcus))
+    takeBack: imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))
   }
 })
 
@@ -1145,7 +1144,7 @@ describe("a row that waited across a match, and the items since", () => {
         .commit({
           params,
           payload: ConfirmRequest.make(
-            { revision: before.revision, madeOn: {}, set: {}, clear: [] },
+            { ...confirmPress(), revision: before.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -1191,7 +1190,7 @@ describe("a row that waited across a match, and the items since", () => {
         .commit({
           params: { id: stocked.id },
           payload: ConfirmRequest.make(
-            { revision: stocked.revision, madeOn: {}, set: {}, clear: [] },
+            { ...confirmPress(), revision: stocked.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -1477,7 +1476,7 @@ describe("what lands between a save's comparison and its write", () => {
           .commit({
             params,
             payload: ConfirmRequest.make(
-              { revision: view.revision, madeOn: {}, set: {}, clear: [] },
+              { ...confirmPress(), revision: view.revision, madeOn: {}, set: {}, clear: [] },
               { disableChecks: true }
             )
           })
@@ -1642,7 +1641,7 @@ describe("what lands between a save's comparison and its write", () => {
           .commit({
             params,
             payload: ConfirmRequest.make(
-              { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+              { ...confirmPress(), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
               { disableChecks: true }
             )
           })
@@ -1650,8 +1649,7 @@ describe("what lands between a save's comparison and its write", () => {
         const open = yield* plain.reopen({ params }).pipe(as(marcus))
         yield* danaSaves({ on: open.revision, set: { "row-2": mine } })
         yield* matched("unitCost", "Net cost")
-        const confirms = (yield* plain.get({ params }).pipe(as(marcus))).takeBack.confirms
-        const takeBack = Effect.orDie(plain.takeBack({ params, payload: { confirms } }).pipe(as(marcus)))
+        const takeBack = Effect.orDie(plain.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus)))
         const { imports, tries } = yield* windowed(takeBack, 1)
         const saved = yield* people(imports, params.id).danaSaves({
           on: open.revision,
@@ -1706,7 +1704,7 @@ describe("what a save with rows that waited costs", () => {
             .commit({
               params: { id: stocking.id },
               payload: ConfirmRequest.make(
-                { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+                { ...confirmPress(), revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
                 { disableChecks: true }
               )
             })

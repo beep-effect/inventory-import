@@ -23,13 +23,16 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 const runs = { arbitrary: { runs: 100 } }
 
+/** What a confirm sends besides its decisions: its press's id and what its screen named (`ImportView.press`). */
+const press = { commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10", seen: 0, shown: "" }
+
 const save = S.decodeUnknownOption(SaveRequest)
 const confirm = S.decodeUnknownOption(ConfirmRequest)
 
 /** What a save, and a confirm, that says this of its rows is read as saying; none where it is refused. */
 const read = (madeOn: Readonly<Record<string, number>>) => [
   O.map(save({ madeOn, set: {}, clear: [] }), (request) => request.madeOn),
-  O.map(confirm({ revision: 1, madeOn, set: {}, clear: [] }), (request) => request.madeOn)
+  O.map(confirm({ ...press, revision: 1, madeOn, set: {}, clear: [] }), (request) => request.madeOn)
 ]
 const both = <A>(one: A) => [one, one]
 
@@ -68,7 +71,7 @@ describe("the revisions a save's or a confirm's decisions were made on", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue | SaveRequest | ConfirmRequest> {
         const decoding = new TestSchema.Asserts(schema).decoding()
         const madeOn = { "row-7": Number.MAX_SAFE_INTEGER }
-        const wire = { revision: 1, madeOn, set: {}, clear: [] }
+        const wire = { ...press, revision: 1, madeOn, set: {}, clear: [] }
         const valid = yield* decoding.decodeUnknownEffect(wire)
         expect(valid.madeOn).toEqual(madeOn)
 

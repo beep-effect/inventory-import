@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -21,6 +22,7 @@ import { toast } from "sonner"
 
 import type { ImportView, OpenImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
@@ -172,9 +174,16 @@ export const removeImport = Atom.family((id: ImportId) =>
   optimisticWrite({
     // The address may still name it (its own Upload step): the page leaves it first, or it would go on asking for
     // an import that is gone.
-    send: (_view: ImportView) =>
+    // The press's own id, made once and sent again with any retry, and the import's last change as the card's view
+    // named it.
+    send: (view: ImportView) =>
       Effect.sync(() => leaveIfNamed(id)).pipe(
-        Effect.andThen(catalogApi.send((api) => api.imports.remove({ params: { id } }))),
+        Effect.andThen(
+          Effect.sync(() =>
+            RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: pressOf(view.press).seen })
+          )
+        ),
+        Effect.flatMap((payload) => catalogApi.send((api) => api.imports.remove({ params: { id }, payload }))),
         Effect.catchTag("ImportNotFound", () => Effect.void)
       ),
     changes: [
@@ -261,9 +270,10 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
   Effect.fnUntraced(function* (
     view: ImportView
   ): Effect.fn.Return<ImportView, ImportEndpointError<"takeBack">, AtomRegistry.AtomRegistry | CatalogClient> {
-    const done = yield* catalogApi.ask((api) =>
-      api.imports.takeBack({ params: { id: view.id }, payload: { confirms: view.takeBack.confirms } })
-    )
+    // The press's own id, made once and sent again with any retry, and the import's last change as the Result step
+    // read it.
+    const payload = TakeBackRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: pressOf(view.press).seen })
+    const done = yield* catalogApi.ask((api) => api.imports.takeBack({ params: { id: view.id }, payload }))
     const registry = yield* AtomRegistry.AtomRegistry
     registry.set(importView(view.id), done)
     invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
