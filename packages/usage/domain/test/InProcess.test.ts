@@ -69,7 +69,11 @@ describe("the usage model's Apis in process, as one member", () => {
       const first = yield* takeAs(hal)
       const harbor = yield* readAs(hal, [first])
       const prairie = yield* readAs(ana, A.takeRight(taken, 1))
-      expect([untouched, harbor, prairie]).toEqual([null, AllowanceTodayState.make({ day: 20_783, taken: 1 }), AllowanceTodayState.make({ day: 20_783, taken: 40 })])
+      expect([untouched, harbor, prairie]).toEqual([
+        null,
+        AllowanceTodayState.make({ day: 20_783, taken: 1 }),
+        AllowanceTodayState.make({ day: 20_783, taken: 40 })
+      ])
     }, Effect.scoped)
   )
 
