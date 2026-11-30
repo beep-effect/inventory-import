@@ -31,6 +31,7 @@ import { Category, categories } from "@inventory/catalog-contract/values/Categor
 import type { ItemForm, ItemFormProblems } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { readItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { invalidate } from "@inventory/client/Api"
+import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
 import { failureOf, sayError } from "@inventory/client/SayError"
@@ -249,7 +250,7 @@ const sendEdit = (id: StoredItem["id"]) =>
     save: ItemSave
   ): Effect.fn.Return<
     StoredItem,
-    Effect.Error<ReturnType<Client["items"]["edit"]>>,
+    Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere,
     AtomRegistry.AtomRegistry | CatalogClient
   > {
     const registry = yield* AtomRegistry.AtomRegistry

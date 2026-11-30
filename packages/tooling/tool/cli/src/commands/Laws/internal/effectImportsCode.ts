@@ -32,12 +32,18 @@ import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
 
 /** The string under one key. */
-const text = (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString)
+const text: {
+  (key: string): (node: Node) => O.Option<string>
+  (node: Node, key: string): O.Option<string>
+} = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 /** Every node under one, each with its parent, the node first. */
-const walk = (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
+const walk: {
+  (parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): (node: Node) => void
+  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void
+} = dual(3, (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
   visit(node, parent)
   for (const next of children(node)) walk(next, O.some(node), visit)
-}
+})
 
 /** The specifier an import, a re-export or a dynamic import names, when it is a string. */
 export const sourceOf = (node: Node): O.Option<string> =>
@@ -89,10 +95,24 @@ const boundNames = (program: Node): ReadonlyArray<string> => {
 }
 
 /** The program and the comments of one file. */
-const parse = (path: string, source: string) => {
-  const parsed = parseSync(path, source)
-  return { program: O.liftPredicate<unknown, Node>(parsed.program, isNode), comments: parsed.comments }
-}
+const parse: {
+  (
+    source: string
+  ): (path: string) => { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
+  (
+    path: string,
+    source: string
+  ): { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] }
+} = dual(
+  2,
+  (
+    path: string,
+    source: string
+  ): { readonly program: O.Option<Node>; readonly comments: ReturnType<typeof parseSync>["comments"] } => {
+    const parsed = parseSync(path, source)
+    return { program: O.liftPredicate<unknown, Node>(parsed.program, isNode), comments: parsed.comments }
+  }
+)
 
 /** What is wrong with the Effect imports of one source file, and with the examples in its comments. */
 export const judgeCode =
@@ -154,50 +174,65 @@ export const judgeCode =
     return A.flatten([fromBody, dynamic, inComments])
   }
 
-const is = (parent: Node, key: string, node: Node): boolean => parent[key] === node
+const is: {
+  (key: string, node: Node): (parent: Node) => boolean
+  (parent: Node, key: string, node: Node): boolean
+} = dual(3, (parent: Node, key: string, node: Node): boolean => parent[key] === node)
 
 /** Positions where an identifier is a property's name, not a reference to a binding. */
-const isName = (node: Node, parent: Node): boolean =>
-  (parent.type === "MemberExpression" && is(parent, "property", node) && parent["computed"] !== true) ||
-  (parent.type === "TSQualifiedName" && is(parent, "right", node)) ||
-  (parent.type === "JSXMemberExpression" && is(parent, "property", node)) ||
-  (parent.type === "JSXAttribute" && is(parent, "name", node)) ||
-  (typeIs(parent, [
-    "Property",
-    "MethodDefinition",
-    "PropertyDefinition",
-    "AccessorProperty",
-    "TSPropertySignature",
-    "TSMethodSignature",
-    "TSEnumMember"
-  ]) &&
-    is(parent, "key", node) &&
-    parent["computed"] !== true &&
-    parent["shorthand"] !== true) ||
-  (typeIs(parent, ["LabeledStatement", "BreakStatement", "ContinueStatement"]) && is(parent, "label", node)) ||
-  typeIs(parent, ["ImportSpecifier", "ImportNamespaceSpecifier", "ImportDefaultSpecifier"]) ||
-  (parent.type === "TSModuleDeclaration" && is(parent, "id", node))
+const isName: {
+  (parent: Node): (node: Node) => boolean
+  (node: Node, parent: Node): boolean
+} = dual(
+  2,
+  (node: Node, parent: Node): boolean =>
+    (parent.type === "MemberExpression" && is(parent, "property", node) && parent["computed"] !== true) ||
+    (parent.type === "TSQualifiedName" && is(parent, "right", node)) ||
+    (parent.type === "JSXMemberExpression" && is(parent, "property", node)) ||
+    (parent.type === "JSXAttribute" && is(parent, "name", node)) ||
+    (typeIs(parent, [
+      "Property",
+      "MethodDefinition",
+      "PropertyDefinition",
+      "AccessorProperty",
+      "TSPropertySignature",
+      "TSMethodSignature",
+      "TSEnumMember"
+    ]) &&
+      is(parent, "key", node) &&
+      parent["computed"] !== true &&
+      parent["shorthand"] !== true) ||
+    (typeIs(parent, ["LabeledStatement", "BreakStatement", "ContinueStatement"]) && is(parent, "label", node)) ||
+    typeIs(parent, ["ImportSpecifier", "ImportNamespaceSpecifier", "ImportDefaultSpecifier"]) ||
+    (parent.type === "TSModuleDeclaration" && is(parent, "id", node))
+)
 
 /** Positions where an identifier declares a new binding, which would shadow an import of the same name. */
-const declares = (node: Node, parent: Node): boolean =>
-  (parent.type === "VariableDeclarator" && is(parent, "id", node)) ||
-  (typeIs(parent, [
-    "FunctionDeclaration",
-    "FunctionExpression",
-    "ClassDeclaration",
-    "ClassExpression",
-    "TSTypeAliasDeclaration",
-    "TSInterfaceDeclaration",
-    "TSEnumDeclaration"
-  ]) &&
-    is(parent, "id", node)) ||
-  (parent.type === "TSTypeParameter" && is(parent, "name", node)) ||
-  (typeIs(parent, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]) &&
-    A.contains(nodes(parent["params"]), node)) ||
-  (parent.type === "CatchClause" && is(parent, "param", node)) ||
-  parent.type === "ArrayPattern" ||
-  parent.type === "RestElement" ||
-  (parent.type === "AssignmentPattern" && is(parent, "left", node))
+const declares: {
+  (parent: Node): (node: Node) => boolean
+  (node: Node, parent: Node): boolean
+} = dual(
+  2,
+  (node: Node, parent: Node): boolean =>
+    (parent.type === "VariableDeclarator" && is(parent, "id", node)) ||
+    (typeIs(parent, [
+      "FunctionDeclaration",
+      "FunctionExpression",
+      "ClassDeclaration",
+      "ClassExpression",
+      "TSTypeAliasDeclaration",
+      "TSInterfaceDeclaration",
+      "TSEnumDeclaration"
+    ]) &&
+      is(parent, "id", node)) ||
+    (parent.type === "TSTypeParameter" && is(parent, "name", node)) ||
+    (typeIs(parent, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]) &&
+      A.contains(nodes(parent["params"]), node)) ||
+    (parent.type === "CatchClause" && is(parent, "param", node)) ||
+    parent.type === "ArrayPattern" ||
+    parent.type === "RestElement" ||
+    (parent.type === "AssignmentPattern" && is(parent, "left", node))
+)
 
 interface Use extends Specifier {
   readonly path: string
@@ -399,40 +434,28 @@ export const childOf: {
  *
  * @category tree
  */
-export const walkTree: {
-  (parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): (node: Node) => void
-  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void
-} = dual(3, walk)
+export const walkTree = walk
 
 /**
  * The program and the comments of one file.
  *
  * @category tree
  */
-export const parseFile: {
-  (source: string): (path: string) => ReturnType<typeof parse>
-  (path: string, source: string): ReturnType<typeof parse>
-} = dual(2, parse)
+export const parseFile = parse
 
 /**
  * Whether an identifier is a property's name at its place, not a reference to a binding.
  *
  * @category tree
  */
-export const isPropertyName: {
-  (parent: Node): (node: Node) => boolean
-  (node: Node, parent: Node): boolean
-} = dual(2, isName)
+export const isPropertyName = isName
 
 /**
  * Whether an identifier declares a new binding at its place, which would shadow an import of the same name.
  *
  * @category tree
  */
-export const isDeclaration: {
-  (parent: Node): (node: Node) => boolean
-  (node: Node, parent: Node): boolean
-} = dual(2, declares)
+export const isDeclaration = declares
 
 /**
  * `source` with `edits` written in, the latest first so each place is read before the text moves; none when two

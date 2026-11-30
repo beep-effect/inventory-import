@@ -34,6 +34,7 @@ import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domai
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { ReadProgress } from "./read.ts"
 
@@ -169,7 +170,7 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
       index: number
     ): Effect.fn.Return<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, FileProblem> {
       const sheet = yield* O.match(A.get(outline.sheets, index), {
-        onNone: () => Effect.die("sheet index out of range"),
+        onNone: () => Effect.die(Invariant.make({ message: "sheet index out of range" })),
         onSome: Effect.succeed
       })
       const total = sheet.count.rows

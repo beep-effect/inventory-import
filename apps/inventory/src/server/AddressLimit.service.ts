@@ -31,7 +31,8 @@ export const windowSeconds = 60
 
 /** The counter failed: the binding threw. Caught where the count is taken, and never reaches a caller of `take`. */
 export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand: unique symbol }>()("CounterFailed", {
-  cause: S.Defect()
+  // Server-side only: logged, never in a response, so its stack is kept.
+  cause: S.Defect({ includeStack: true })
 }) {}
 
 /** The encoded form of `CounterFailed`. */

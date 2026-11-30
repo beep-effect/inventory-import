@@ -749,3 +749,99 @@ No defect found in the risks named for this change (order, two things taken as o
 the same name and size; the grid's paste, search (Ctrl+F, next/previous) and row deletion (the gallery turns off
 paste and search and offers no row delete); the dark theme, a narrow window and the step 6 measures; viewer and second
 organization; comparison with main.
+
+## 2026-11-29: failures-said step 3, missing code chunks and a moved file (commit 34ef5f90, branch failures-said/crash-records)
+
+Dev server http://localhost:5174 (started by the main agent), own headless browser (`playwright-qa`), 1440 × 900
+unless said, signed in as Dana Whitfield, Admin, Example Works (test). Failures were forced with Playwright routes
+that abort the request; nothing stored was edited by hand.
+
+**What I did and read**
+
+| Step | What I did | What I read | Against the expectation |
+| --- | --- | --- | --- |
+| 1 Items chunk | Fresh load of `/`, route aborting `**/catalog/web/src/ItemsPage.screen.tsx*`, clicked Items | In the page, role alert: "A newer version is out" / "Reload to carry on." / button "Reload". A marker set on `window` was still there 8 s later: the page did not reload by itself. | Pass |
+| 1 rest of app | With the alert up, clicked Import, pressed "Use items_messy.csv" | Review opened: "200 rows read · 20 values fixed for you", Needs a decision 24, Cannot import 21, Ready 155, All 200, "Import 155, skip 45" | Pass |
+| 1 recover | Clicked Items again (still blocked: same alert), removed the route, pressed Reload | Page reloaded (marker gone), Items: "0 items", "No items yet. Import a file to create them." | Pass |
+| 2 reader worker | Fresh load, route aborting `**/reader.worker*`, "Use items_messy.csv" | Alert at 0.5 s, still at 10 s: "A newer version is out" / "Reload to carry on." / Reload. Above it a new card: "items_messy.csv" / "Stopped before it was saved. Continue reads it again from this browser." / "Start again" / filled "Continue". Pressing that Continue: nothing changed, alert stays. Route off, Reload, then Continue on the card: the review opened (200 rows). | Pass, with finding 1 |
+| 2 csv reader | Fresh load, route aborting `**/spreadsheet/csv.ts*`, "Use items_messy.csv" | Same alert and the same "Stopped before it was saved" card | Pass, with finding 1 |
+| 2 console | Read the console after each | Items: one browser line "Failed to load resource: net::ERR_FAILED" plus one app record "WARN (#56): A screen's code did not load: the page is older than the server ChunkNotLoaded" with cause "TypeError: Failed to fetch dynamically imported module: …/ItemsPage.screen.tsx". Worker: one record per attempt (two: the click and the Continue), "WARN (#55): The reader's code did not load: the page is older than the server", cause "Error: The reader's code did not load"; no browser network line. csv: one record, same title, cause "TypeError: Failed to fetch dynamically imported module: …/spreadsheet/csv.ts". | One record each: pass; worker cause: finding 2 |
+| 3 moved file | Try 1: `.scratch/qa/moved-small.csv` (header and 4 rows of the sample) set on the file input while a loop changed its modified time every 10 ms for 20 s. Try 2: chose `moved-try2.csv` while the worker was blocked (card "Stopped before it was saved"), deleted the file from disk, removed the route, pressed Continue on the card without reloading. | Both reached the review: "4 rows read", Ready 4, "Import 4 items". The browser read a copy, not the file on disk. | Not reproduced |
+| 4 normal path | No routes, fresh load, "Use items_messy.csv"; then Items, Activity, People | Review as in step 1 (24 + 21 + 155 = 200; 24 + 21 = 45 skipped). Items: "0 items". Activity: "Decisions 0", "Events 4", "Imports 0", four rows "Uploaded a file", e.g. "items_messy.csv: 200 rows staged, nothing imported yet". People: "Example Works (test) · 3 people" (Dana Whitfield (you), Marcus Oyelaran, Priya Raman). | Pass |
+| 5 console | Whole session | Besides the forced failures above: `[vite]` debug lines, the React DevTools note and the React Grab banner only. No other error or warning. The normal path logged nothing. | Pass |
+| extra | Items blocked at 390 × 844; keyboard | Alert readable, no element past the right edge (`[]`). Reload reached in 4 Tabs from the top, focus ring visible (green outline). The card's borders touch both window edges at 390. | Pass, finding 4 |
+
+Step 6 measures were not run: this pass looked at failure states, not the review screen's layout.
+
+**Findings, most harmful first**
+
+| # | Finding | Steps | Expected | What happened |
+| --- | --- | --- | --- | --- |
+| 1 | When the reader's code is missing, the page offers two next steps that disagree, and the prominent one is a dead end | Fresh load, abort `**/reader.worker*` (or `**/spreadsheet/csv.ts*`), Import, "Use items_messy.csv" | One message saying what to do: Reload, placed where the upload is | Top of the page: card "Stopped before it was saved. Continue reads it again from this browser." with the filled "Continue" button. The alert "A newer version is out / Reload to carry on." with an outline "Reload" sits at the foot of the page, under the sample links (y ≈ 630 to 735 at 1440 × 900). Pressing the filled Continue repeats the failure: nothing on screen changes and a second log record is written. |
+| 2 | The log record for a missing reader worker does not say what failed | As 1 with `**/reader.worker*`, read the console | A cause naming the file or the browser's error, as the csv and Items records do | Cause is "Error: The reader's code did not load", the title again; no URL, no browser error, and the browser printed no network line for the worker either. |
+| 3 | The log states a guess as fact | Any of the three forced failures | The record says the code did not load and gives the cause | Each record reads "…did not load: the page is older than the server", though here no new version existed (a network abort). Someone reading the log after a network fault is pointed at deploys. Also printed at console level LOG (text "WARN"), so a warnings-and-errors console filter hides it. |
+| 4 | At 390 the alert has no side gutter | Items blocked, 390 × 844 | 16 px gutter (phone.md) | The alert card's left and right borders sit on the window edges (0 and 390). |
+
+**Not tested**: a real moved or changed file (not reproduced in the headless browser: Playwright hands the page a
+copy, so changing or deleting the file on disk did not affect the read; the words "The file was not read" / "The file
+was moved or changed, choose it again." were not seen on screen); a production build (`bun run preview`) with real
+hashed chunks; the reader crashing (as opposed to not loading); the dark theme (emulating a dark colour scheme did not
+switch the app's theme; the toggle was not pressed); viewer and second organization; the step 6 measures; Confirm and
+the result step. The browser tool wrote its console log to the primary clone's `.scratch/playwright-qa/`
+(git-ignored).
+
+## 2026-11-29: failures-said step 3, re-check of findings 1, 3 and 4 (34ef5f90 plus uncommitted edits, hot-reloaded)
+
+Same server, own headless browser, fresh page loads, Dana Whitfield, Admin.
+
+| Finding | What I did | What I read | Result |
+| --- | --- | --- | --- |
+| 1 | 1440 × 900, aborted `**/reader.worker*`, pressed "Use items_messy.csv" | Under "Import items / .csv or .xlsx", the alert "A newer version is out" / "Reload to carry on." / "Reload" at x 548 to 1148, y 130 to 237. No "Stopped before it was saved" card (count 0). Buttons visible in the page: "Toggle Sidebar", the step markers 1 to 4, the theme toggle (icon), "Reload" (outline), "Choose file" (outline), "Use items_messy.csv" (outline), "Use items_clean.csv" (outline); no filled button. Then removed the block and pressed Reload: the card "items_messy.csv / Stopped before it was saved. Continue reads it again from this browser." with "Start again" and "Continue" came back at the top; Continue opened the review ("200 rows read · 20 values fixed for you", Needs a decision 24, Cannot import 21, Ready 155, All 200). | Pass |
+| 3 | Read the console after the worker failure and two Items failures | "WARN (#58): The reader's code did not load ChunkNotLoaded", "WARN (#47): A screen's code did not load ChunkNotLoaded" (twice). "older than" appears 0 times in the log. | Pass |
+| 4 | Aborted `**/catalog/web/src/ItemsPage.screen.tsx*`, clicked Items at 390 × 844 and at 1440 × 900 | 390: alert x 16 to 374, 16 px on each side, nothing past the right edge. 1440: alert x 292 to 1404 (36 px from the main area's left edge and from the window's right), y 84 to 191, one line of title, one of sentence, Reload beneath; reads as a quiet card at the top of an empty page. | Pass |
+
+Also seen: while the reader alert shows, the list of earlier saved imports (five, each with "Remove" and "Continue")
+is hidden too, though those open from the server without the reader. Finding 2 is unchanged: the worker record's cause
+is still "Error: The reader's code did not load".
+
+## 2026-11-29: failures-said step 4, refusal lines and the cause of NotSignedIn (commit 9c6bb03d, branch failures-said/reporting-declared)
+
+Dev server http://localhost:5174, own headless browser (playwright-qa), 1440-wide default window. Server log read from
+`.scratch-dev.log`. Each refusal also writes the ordinary `Sent HTTP response` access line every request writes.
+
+- **409**: as Dana (Admin), People, set "Role of Dana Whitfield" to "Editor: can import". Toast: "That did not work /
+  Dana Whitfield's role was not changed. Dana Whitfield is the only admin of Example Works (test). Make someone else an
+  admin first." The select went back to Admin. Log: `WARN ... Refused POST /api/v1/people/mem_dana/role: LastAdmin`,
+  `actor.id: mem_dana`, `actor.role: admin`, `organization.id: org_prairie`, `error.kind: failure`,
+  `error.type: @beep/inventory/access/contract/People/People/LastAdmin`. No stack, no reason, no name.
+- **403**: Priya (Viewer) sees no write control on People or Import ("Importing needs an editor"), so the request was
+  sent by `fetch` from her page: `POST /api/v1/people/mem_marcus/role {"role":"editor"}` (Marcus's current role) gave
+  403. Log: `INFO ... Refused POST /api/v1/people/mem_marcus/role: Forbidden`, `actor.id: mem_priya`, `actor.role:
+  viewer`, `organization.id: org_prairie`, `error.type: @beep/inventory/kernel/AccessError/Forbidden`. No stack.
+- **"another member"**: switching account in the user menu of a second tab makes the first tab follow at once (storage
+  event), so the case is reached only by signing in with `fetch('/api/auth/sign-in/email')` from tab 2. Two tries
+  (tab 1 showed Priya, pressed Items; then showed Dana, pressed Activity): the server logged `Refused GET
+  /api/v1/items/page: NotSignedIn`, `app.not_signed_in.cause: another member` (and items/facets, imports/changes,
+  activity), then the tab reloaded itself to `/` within about 60 ms as the cookie's member. "We could not tell who you
+  are" was not seen on screen (a MutationObserver on toasts and alerts caught nothing).
+- **"no session"**: `fetch('/api/auth/sign-out')` from tab 2, then Items in tab 1: `app.not_signed_in.cause: no
+  session` logged twice; the tab reloaded and development signed in as Dana by itself. No words seen.
+- **Upload from a stale page**: tab 1 showed Dana (Admin), the cookie was Priya's; "Use items_clean.csv" sent `POST
+  /api/v1/imports/uploads` with no `x-page-member` header; the server judged it as Priya: `Refused POST
+  /api/v1/imports/uploads: Forbidden`, `actor.id: mem_priya`. Toast under Dana's name: "The file was not saved / You
+  are a viewer in Example Works (test). This needs the editor role: ask an admin there."
+- **Sample**: as Dana, "Use items_messy.csv" reached Review: "200 rows read · 20 values fixed for you"; Needs a decision
+  24, Cannot import 21, Ready 155, All 200 (24 + 21 + 155 = 200); button "Import 155, skip 45". Items "0 items",
+  Activity one line "Uploaded a file ... 200 rows staged, nothing imported yet", People 3 people. No console error or
+  warning as Dana. As Priya's page, Items logged `WARN useDataTable: the config has no matching column for "edit"`.
+
+| # | Finding | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | The upload request carries no `x-page-member`, so it is judged as whoever the cookie names | Tab 1 Dana, tab 2 signs in as Priya by fetch, tab 1 presses "Use items_clean.csv" | 401 "another member" | 403 as Priya; with an editor's cookie the file would be saved as that editor from Dana's screen (inferred, not tried) |
+| 2 | The new "another member" and "no session" sentences never reach the screen | as above, press Items or Activity | Toast "We could not tell who you are" | Silent reload to `/` as the other member; the press (Items, Activity) is lost |
+| 3 | The 403 toast names a viewer while the sidebar shows Dana, Admin | finding 1 | Words that match who the page is for | "You are a viewer in Example Works (test)" under "Dana Whitfield, Admin" |
+| 4 | Console warning on Items for a viewer | Items as Priya | No warning | `useDataTable: the config has no matching column for "edit"` |
+
+Not tested: step 6 measurements, dark theme, narrow window, keyboard, Confirm and the result, second organization.
+My MutationObserver's `QA-SEEN` console lines were forwarded into `.scratch-dev.log` by Vite; they are mine, not the
+app's. Screenshot: `.scratch/shots/failures-said-4-C-review.png` (Review at 1440).

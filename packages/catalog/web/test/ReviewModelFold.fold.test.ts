@@ -486,6 +486,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
       life,
       ImportStaged.Event.make({
         organizationId: input.first.organizationId,
+        fileName: "items.csv",
         rows: input.rows,
         columns: "by heading",
         by: input.first.memberId

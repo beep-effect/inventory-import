@@ -33,6 +33,7 @@ import { vi } from "vitest"
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
 import type { Query } from "@inventory/client/Api"
+import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -529,7 +530,7 @@ interface BrowserWithServer {
     readonly named: ReadonlyArray<string>
   }
   readonly rows: Query<string, never>
-  readonly save: Atom.AtomResultFn<void, string, never>
+  readonly save: Atom.AtomResultFn<void, string, NotSentElsewhere>
   readonly drawn: () => string
   readonly marcusSignsInElsewhere: (said: boolean) => void
   readonly api: typeof import("@inventory/client/Api")

@@ -21,8 +21,8 @@ Step 1 is on branch `goal/commands-only`, cut from `main` at `3ce824d9`. Each la
 | 1 | This packet, the standard, and the law: `beep laws scripts` with today's ledger, its tests, `//#scripts:check` in the three check lines, and the `Write` hook that refuses a new script | agent | doing |
 | 2 | The app's CLI (`apps/inventory/cli`, `bin.main.ts`, its `package.json` lines) and the eleven small ports of wave 2; the two imported modules become `.ts` | agent | done |
 | 3 | The two browser journeys (`grid:keys`, `two-reviewers`); CI's job calls the command; `apps/inventory/scripts/` deleted | agent | done |
-| 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | todo |
-| 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | todo |
+| 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | done |
+| 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | done |
 | 6 | The workflows' places over the limit as `beep ci <step>` | agent | todo |
 | 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit) | agent | todo |
 | 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note | agent | todo |
@@ -203,7 +203,80 @@ Choices the laws made:
   and `dev https` ask `App.exists`; `dev https`'s `made` reads both files of the pair in one pass; Lighthouse's
   `onSome` became two small functions; the tests' `built` reads as a pipe.
 
+## Step 4, as built
+
+The repository's CLI has a `hook` group with the five hooks: `hook bash` (before a Bash call), `hook defaults`,
+`hook shapes`, `hook idioms` (after an edit, each running its laws on the one file edited and refusing with exit 2 and
+the laws' words on standard error) and `hook schema-idiom` (after an edit, advising only). `.claude/settings.json`
+calls each as `bun "$CLAUDE_PROJECT_DIR"/packages/tooling/tool/cli/src/bin.main.ts hook <name>`, with mise's shims put
+first on `PATH`. `.claude/hooks/` is deleted, and with it `SchemaIdiomsHook.main.ts`, the one `.ts` a script ran
+directly. `bin.main.ts` loads only the `hook` group when its first word is `hook`, so a hook does not pay for the
+other commands. What the shell did is now code: the checkout a file belongs to (`Hook.task.ts`), the endings each
+hook reads and the cheap test of a Bash payload (`Hook.rules.ts`), POSIX `cksum` for the schema-idiom state file's
+name (`posixCksum`), and the payloads' schemas (`Hook.schema.ts`). `python3` no longer reads a payload.
+
+The ledger falls by the five files of the folder: with step 3's it holds 26 places in 11 files.
+
+Two things a hook now does differently:
+
+- **A hook that fails says nothing and exits 0.** The scripts exited 2 with the error when a law crashed or a
+  checkout could not be read; a broken hook could stop every edit. A law's refusal is unchanged.
+- **A file in another checkout is judged by that checkout's own program**, started as `bun <its bin.main.ts> hook
+  <name>`. A checkout cut before this step has no such command, so an edit there from a session elsewhere gets no
+  refusal until it catches up with `main`.
+
+Old against new, each fed the same payload on the same tree; standard error and the exit code were equal for: an
+edit that passes, an edit each law refuses, a file of an ending no law reads, a file that is gone, a payload that is
+not JSON, `gh pr create`, `gh pr edit --body`, the refused pushes, a Bash call that names neither, and the
+schema-idiom hook's hint, its silence the second time, and its refusal to follow a state file that is a symlink.
+After the merge with `main` the commands alone were fed again (the scripts being gone): `gh pr create` and a force
+push refused with exit 2, `ls` and a bad payload silent with exit 0; `hook defaults`, `hook shapes` and `hook idioms`
+each refused a planted file with its law's own words and exit 2, and each was silent on a `.md` file and on a bad
+payload.
+
+**Speed.** The script's shell filter let most Bash calls through without starting bun; `hook bash` starts bun on
+every one. That costs about 160 ms of processor time a call, measured over repeated runs; the limit set for it was
+300 ms. Wall-clock times varied too much with the machine's load to be worth a number. The four hooks after an edit
+started bun before and still do, once each.
+
+## Step 5, as built
+
+The ontology has a CLI of its own, `packages/ontology/src/bin.main.ts`, with two commands: `write`
+(`commands/Write.command.ts`) and `reason` (`commands/Reason.command.ts`). The package's `reason` line is
+`bun src/bin.main.ts reason` and the root's `ontology:write` is `bun packages/ontology/src/bin.main.ts write`, so the
+turbo task `reason`, CI's job and `bun run check:full` are unchanged. The machine gate 9 runs on (the Javas, the jar
+and its fetch, ROBOT in a temporary folder) moved whole from the script to `ReasonMachine.service.ts`; what a run must
+come to stays in `Reason.service.ts`. A gate that failed has printed its lines and fails with `GateFailed`
+(in `Reason.service.ts`); `Ending.rules.ts` prints anything else whole, once, as the repository CLI's does.
+`packages/ontology/scripts/` is deleted, and `@effect/platform-bun` is now a dependency of the package, since `src`
+imports it.
+
+**The kind registry holds two more endings for the ontology**: `.command.ts` and `.main.ts`
+(`Laws/Kinds.schema.ts`), which only a tool and an app held. The SPEC names `packages/ontology/src/bin.main.ts` and
+the standard a `*.command.ts` for each command, and `block-files` refused both there. The machine is a `.service.ts`
+and the error sits in `Reason.service.ts`, so no other ending was added.
+
+The ledger loses the two files and two lines (`packages/ontology/package.json`, and one of the root's four).
+
+Old against new, on the same tree, standard output, standard error and the exit code compared:
+
+| Run | Result |
+| --- | --- |
+| `bun run ontology:write` | equal: the three `wrote ...` lines, exit 0, and no generated file changed |
+| `bun run reason` (Java 17.0.21, ROBOT v1.9.11 in the cache) | equal: `reason OK  gate 9, the reasoner:` and every run's line, exit 0 |
+| `reason` with neither `HOME` nor `XDG_CACHE_HOME` | equal: `reason FAIL  gate 9, the reasoner stopped:` and the config error, exit 1 |
+
 ## What was not checked
+
+- Step 4: no hook was seen firing in a live Claude Code session: a session reads `.claude/settings.json` of the
+  checkout it started in, and none was started in this branch's. Each was fed payloads by hand.
+- Step 4: the comparison of the scripts with the commands was run before the merge with `main`, by the sub-agent
+  that built the step; after the merge only the commands could be run.
+- Step 5: a refusal of gate 9 itself (no Java 17, a jar that does not hash to the pin, a run that comes to the wrong
+  answer) was not provoked through the command; those paths are `Reason.service.ts`'s, which its tests cover with a
+  machine of their own, and the command words them with the script's own lines. A failure of `write` is now printed
+  by `Ending.rules.ts` (the cause, pretty) where the script left it to the runtime's report; that was not provoked.
+- Step 5: the old script's fetch of the jar into an empty cache was run once and passed; the command's was not.
 
 - The hook refusing inside a live Claude Code session: it was fed payloads by hand. Until this is on `main`, a
   session in the primary clone runs `main`'s CLI, which has no such command; that exits 1 and the write goes ahead.

@@ -2,7 +2,7 @@
 type: Goal
 title: Change classification
 description: A pull request runs only the checks its kind of change can fail. One that changes only documents runs the root laws and nothing else, and a code change skips the jobs it cannot reach through the dependency graph. Main still runs everything.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 

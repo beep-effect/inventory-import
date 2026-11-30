@@ -16,6 +16,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -48,9 +49,13 @@ const $I = $RepoCliId.create("commands/Laws/internal/tagsCode")
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter }))
 /** `read()` as one read inside another of the file being read, at `node`. */
-const counted = <A>(node: Node, fallback: A, read: () => A): A => reading.current.within(node.start, fallback, read)
+const counted: {
+  <A>(fallback: A, read: () => A): (node: Node) => A
+  <A>(node: Node, fallback: A, read: () => A): A
+} = dual(3, <A>(node: Node, fallback: A, read: () => A): A => reading.current.within(node.start, fallback, read))
 /** Counts `count` steps of the file being read. */
-const tick = (count = 1, at?: number): boolean => reading.current.tick(count, at)
+const tick = ({ count = 1, at }: { readonly count?: number; readonly at?: number }): boolean =>
+  reading.current.tick(count, at)
 
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
@@ -69,7 +74,10 @@ const literalKey = (node: Node): O.Option<string> =>
     : stringOf(node)
 
 /** The name a property or a member is written with: `_tag` in `x._tag`, `x["_tag"]`, `{ _tag: "A" }`, `{ "_tag": "A" }`. */
-const keyOf = (holder: Node, key: string): O.Option<string> =>
+const keyOf: {
+  (key: string): (holder: Node) => O.Option<string>
+  (holder: Node, key: string): O.Option<string>
+} = dual(2, (holder: Node, key: string): O.Option<string> =>
   O.flatMap(child(holder, key), (written) =>
     holder["computed"] === true
       ? literalKey(written)
@@ -77,10 +85,17 @@ const keyOf = (holder: Node, key: string): O.Option<string> =>
         ? O.some(nameOf(written))
         : literalKey(written)
   )
+)
 
-const isTagKey = (holder: Node, key: string): boolean => O.exists(keyOf(holder, key), (name) => name === "_tag")
+const isTagKey: {
+  (key: string): (holder: Node) => boolean
+  (holder: Node, key: string): boolean
+} = dual(2, (holder: Node, key: string): boolean => O.exists(keyOf(holder, key), (name) => name === "_tag"))
 /** True for `isTagged` as a key: `P.isTagged`, `P["isTagged"]`, `{ isTagged }`. */
-const isTaggedKey = (holder: Node, key: string): boolean => O.exists(keyOf(holder, key), (name) => name === "isTagged")
+const isTaggedKey: {
+  (key: string): (holder: Node) => boolean
+  (holder: Node, key: string): boolean
+} = dual(2, (holder: Node, key: string): boolean => O.exists(keyOf(holder, key), (name) => name === "isTagged"))
 
 const wrappers = [
   "ChainExpression",
@@ -94,7 +109,7 @@ const wrappers = [
 /** The value under the wrappers that do not change it: brackets, `?.`, a non-null mark, a type assertion. A step each. */
 const unwrapped = (node: Node): Node => {
   let inner = node
-  while (A.contains(wrappers, inner.type) && tick()) {
+  while (A.contains(wrappers, inner.type) && tick({})) {
     const next = child(inner, "expression")
     if (O.isNone(next)) return inner
     inner = next.value
@@ -134,13 +149,17 @@ type Held = "tag" | "reader" | "sentence" | "isTagged" | "neither" | Fields
 const anyPlace = "…"
 
 const isFields = (held: Held): held is Fields => P.isObject(held)
-const fieldOf = (held: Held, key: string): Held =>
+const fieldOf: {
+  (key: string): (held: Held) => Held
+  (held: Held, key: string): Held
+} = dual(2, (held: Held, key: string): Held =>
   isFields(held)
     ? O.getOrElse(
         O.orElse(R.get(held.fields, key), () => R.get(held.fields, anyPlace)),
         (): Held => "neither"
       )
     : "neither"
+)
 /** True for a tag, or a list or a record with one somewhere in it. */
 const holdsTag = (held: Held): boolean => held === "tag" || (isFields(held) && held.tag)
 /** True for a sentence that names a tag, or a list or a record with one somewhere in it. */
@@ -195,7 +214,10 @@ interface Judged {
   readonly held?: Held
 }
 
-const envOf = (pass: Pass, names: Names, at: number, start: Env | undefined): Env => ({
+const envOf: {
+  (pass: Pass, at: number, start: Env | undefined): (names: Names) => Env
+  (names: Names, pass: Pass, at: number, start: Env | undefined): Env
+} = dual(4, (names: Names, pass: Pass, at: number, start: Env | undefined): Env => ({
   pass,
   names,
   at,
@@ -203,25 +225,35 @@ const envOf = (pass: Pass, names: Names, at: number, start: Env | undefined): En
   judged: new WeakMap(),
   inside: new WeakMap(),
   declared: new WeakMap()
-})
+}))
 
 /** What was judged of an expression in one place, empty when nothing has been. */
-const judgedOf = (node: Node, env: Env): Judged => {
+const judgedOf: {
+  (env: Env): (node: Node) => Judged
+  (node: Node, env: Env): Judged
+} = dual(2, (node: Node, env: Env): Judged => {
   const known = env.judged.get(node)
   if (known !== undefined) return known
   const fresh: Judged = {}
   env.judged.set(node, fresh)
   return fresh
-}
+})
 
 /**
  * The names a pattern binds out of a value that holds `held`: a `_tag` taken out (`{ _tag }`, `{ _tag: kind }`) is a
  * tag; a place taken out of a list or a record (`const [t] = [x._tag]`, `const { k } = { k: x._tag }`) holds what
  * that place holds; anything taken out of a list of tags is a tag.
  */
-const namesIn = (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]> =>
+const namesIn: {
+  (held: Held): (pattern: Node) => ReadonlyArray<readonly [string, Held]>
+  (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]>
+} = dual(2, (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]> =>
   counted(pattern, [], () => namesInNow(pattern, held))
-const namesInNow = (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]> => {
+)
+const namesInNow: {
+  (held: Held): (pattern: Node) => ReadonlyArray<readonly [string, Held]>
+  (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]>
+} = dual(2, (pattern: Node, held: Held): ReadonlyArray<readonly [string, Held]> => {
   if (pattern.type === "Identifier") return [[nameOf(pattern), held]]
   if (pattern.type === "AssignmentPattern") {
     return O.match(child(pattern, "left"), { onNone: () => [], onSome: (left) => namesIn(left, held) })
@@ -258,12 +290,15 @@ const namesInNow = (pattern: Node, held: Held): ReadonlyArray<readonly [string, 
     )
   }
   return O.match(child(pattern, "parameter"), { onNone: () => [], onSome: (inner) => namesIn(inner, held) })
-}
+})
 
 /** What a name holds in one place: what the innermost function that binds it there last gave it. */
-const heldBy = (env: Env, name: string): Held => {
+const heldBy: {
+  (name: string): (env: Env) => Held
+  (env: Env, name: string): Held
+} = dual(2, (env: Env, name: string): Held => {
   let here: Env | undefined = env
-  while (here !== undefined && tick()) {
+  while (here !== undefined && tick({})) {
     const at = here.at
     const bound = O.flatMap(MutableHashMap.get(here.names.bound, name), (all) =>
       A.findLast(all, (each) => each.from <= at)
@@ -275,10 +310,13 @@ const heldBy = (env: Env, name: string): Held => {
     here = here.names.outer
   }
   return "neither"
-}
+})
 
 /** Every node under `body`, not looking inside the functions written in it, that `keep` holds. */
-const ownNodes = (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
+const ownNodes: {
+  (keep: (node: Node) => boolean): (body: Node) => ReadonlyArray<Node>
+  (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node>
+} = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
   const found: Array<Node> = []
   const left = A.reverse(children(body))
   for (let node = left.pop(); node !== undefined; node = left.pop()) {
@@ -286,7 +324,7 @@ const ownNodes = (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node
     if (!isFunction(node)) for (const next of A.reverse(children(node))) left.push(next)
   }
   return found
-}
+})
 
 /** The next link of a chain: what a member is read from, what is called, the left of a sum, the rest of a choice. */
 const nextLink = (node: Node): Node | undefined => {
@@ -307,18 +345,24 @@ const nextLink = (node: Node): Node | undefined => {
  * The links under one, deepest first, whose answer is not known yet: judged in that order, each finds the answer of
  * the one under it, so a chain of thousands is followed by a loop and never by a call inside a call.
  */
-const linksUnder = (node: Node, env: Env, asked: "carries" | "names"): ReadonlyArray<Node> => {
+const linksUnder: {
+  (env: Env, asked: "carries" | "names"): (node: Node) => ReadonlyArray<Node>
+  (node: Node, env: Env, asked: "carries" | "names"): ReadonlyArray<Node>
+} = dual(3, (node: Node, env: Env, asked: "carries" | "names"): ReadonlyArray<Node> => {
   const links: Array<Node> = []
   let next = nextLink(node)
-  while (next !== undefined && tick() && !isFunction(next) && env.judged.get(next)?.[asked] === undefined) {
+  while (next !== undefined && tick({}) && !isFunction(next) && env.judged.get(next)?.[asked] === undefined) {
     links.push(next)
     next = nextLink(next)
   }
   return A.reverse(links)
-}
+})
 
 /** What a member read out of a list or a record holds: `o.k`, `o["k"]`, `t[0]`. */
-const memberHeld = (member: Node, env: Env): Held =>
+const memberHeld: {
+  (env: Env): (member: Node) => Held
+  (member: Node, env: Env): Held
+} = dual(2, (member: Node, env: Env): Held =>
   O.match(keyOf(member, "property"), {
     onNone: (): Held => "neither",
     onSome: (key) =>
@@ -327,6 +371,7 @@ const memberHeld = (member: Node, env: Env): Held =>
         onSome: (object) => fieldOf(heldOf(object, env), key)
       })
   })
+)
 
 /**
  * True for a value a tag flows into: `x._tag`, a name it was read into, a place of a list or a record it was put in,
@@ -335,7 +380,10 @@ const memberHeld = (member: Node, env: Env): Held =>
  * "")`, `[x._tag].join("")`: with no words between them a joined tag is the tag, with words it is still compared as
  * one), and what `yield*` or `await` takes out of any of these.
  */
-const carriesTag = (value: Node, env: Env): boolean =>
+const carriesTag: {
+  (env: Env): (value: Node) => boolean
+  (value: Node, env: Env): boolean
+} = dual(2, (value: Node, env: Env): boolean =>
   counted(value, false, () => {
     const node = unwrapped(value)
     const judged = judgedOf(node, env)
@@ -347,13 +395,20 @@ const carriesTag = (value: Node, env: Env): boolean =>
     }
     return judged.carries
   })
+)
 
-const carriesIn = (node: Node, key: string, env: Env): boolean => {
+const carriesIn: {
+  (key: string, env: Env): (node: Node) => boolean
+  (node: Node, key: string, env: Env): boolean
+} = dual(3, (node: Node, key: string, env: Env): boolean => {
   const inner = child(node, key)
   return O.isSome(inner) && carriesTag(inner.value, env)
-}
+})
 
-const carriesNow = (node: Node, env: Env): boolean => {
+const carriesNow: {
+  (env: Env): (node: Node) => boolean
+  (node: Node, env: Env): boolean
+} = dual(2, (node: Node, env: Env): boolean => {
   if (isTagRead(node)) return true
   if (isJoin(node)) return A.some(joinedLists(node), (list) => holdsTag(heldOf(list, env)))
   if (node.type === "Identifier") return heldBy(env, nameOf(node)) === "tag"
@@ -376,7 +431,7 @@ const carriesNow = (node: Node, env: Env): boolean => {
   if (O.isNone(callee)) return false
   if (callee.value.type === "MemberExpression" && carriesIn(callee.value, "object", env)) return true
   return readsTagOut(callee.value, env) || A.some(nodes(node["arguments"]), (argument) => readsTagOut(argument, env))
-}
+})
 
 /** True for a template with no words of its own: `${x._tag}`, `${a}${b}`. */
 const isBareTemplate = (template: Node): boolean =>
@@ -388,8 +443,12 @@ const isBareTemplate = (template: Node): boolean =>
   )
 
 /** True for a template one of whose parts a tag flows into. */
-const templateHoldsTag = (template: Node, env: Env): boolean =>
+const templateHoldsTag: {
+  (env: Env): (template: Node) => boolean
+  (template: Node, env: Env): boolean
+} = dual(2, (template: Node, env: Env): boolean =>
   A.some(nodes(template["expressions"]), (inner) => carriesTag(inner, env))
+)
 
 /** The name a call is made by: `join` in `A.join(…)`, `names.join(…)`, `names["join"](…)` and `join(…)`. */
 const calledAs = (callee: Node): string =>
@@ -417,7 +476,10 @@ const joinedLists = (join: Node): ReadonlyArray<Node> =>
  * one was put in, and a choice of these. Handed on (a message, a key) it passes; compared, or handed to an
  * expectation, it tells a case. Tags joined are the tag itself (`carriesTag`).
  */
-const namesTag = (value: Node, env: Env): boolean =>
+const namesTag: {
+  (env: Env): (value: Node) => boolean
+  (value: Node, env: Env): boolean
+} = dual(2, (value: Node, env: Env): boolean =>
   counted(value, false, () => {
     const node = unwrapped(value)
     const judged = judgedOf(node, env)
@@ -429,8 +491,12 @@ const namesTag = (value: Node, env: Env): boolean =>
     }
     return judged.names
   })
+)
 
-const namesNow = (node: Node, env: Env): boolean => {
+const namesNow: {
+  (env: Env): (node: Node) => boolean
+  (node: Node, env: Env): boolean
+} = dual(2, (node: Node, env: Env): boolean => {
   if (node.type === "TemplateLiteral") return templateHoldsTag(node, env)
   if (node.type === "Identifier") return heldBy(env, nameOf(node)) === "sentence"
   if (node.type === "MemberExpression") return memberHeld(node, env) === "sentence"
@@ -439,24 +505,33 @@ const namesNow = (node: Node, env: Env): boolean => {
   if (node.type === "ConditionalExpression") return any("consequent") || any("alternate")
   if (node.type === "BinaryExpression") return node["operator"] === "+" && (any("left") || any("right"))
   return isJoin(node) && A.some(joinedLists(node), (list) => holdsSentence(heldOf(list, env)))
-}
+})
 
 /**
  * True for a value that holds a tag: the tag itself (read, joined, flowed into a name), or a list or a record with one
  * somewhere in it (`[x._tag]`, `{ k: x._tag }`, `[...tags]`). Each check treats it as the tag.
  */
-const holdsTagIn = (value: Node, env: Env): boolean => holdsTag(heldOf(value, env))
+const holdsTagIn: {
+  (env: Env): (value: Node) => boolean
+  (value: Node, env: Env): boolean
+} = dual(2, (value: Node, env: Env): boolean => holdsTag(heldOf(value, env)))
 
 /** True for a function that hands a tag back, written in place or named: `(error) => error._tag`, `tagOf`, `k.of`. */
-const readsTagOut = (value: Node, env: Env): boolean => {
+const readsTagOut: {
+  (env: Env): (value: Node) => boolean
+  (value: Node, env: Env): boolean
+} = dual(2, (value: Node, env: Env): boolean => {
   const node = unwrapped(value)
   if (node.type === "Identifier") return heldBy(env, nameOf(node)) === "reader"
   if (node.type === "MemberExpression") return memberHeld(node, env) === "reader"
   return typeIs(node, ["ArrowFunctionExpression", "FunctionExpression"]) && returnsTag(node, env)
-}
+})
 
 /** What one place of a list or a record holds, as written: `x._tag`, a function that hands one back, a sentence. */
-const heldOf = (value: Node, env: Env): Held =>
+const heldOf: {
+  (env: Env): (value: Node) => Held
+  (value: Node, env: Env): Held
+} = dual(2, (value: Node, env: Env): Held =>
   counted(value, "neither", () => {
     const node = unwrapped(value)
     const judged = judgedOf(node, env)
@@ -467,8 +542,12 @@ const heldOf = (value: Node, env: Env): Held =>
     }
     return judged.held
   })
+)
 
-const heldNow = (node: Node, env: Env): Held => {
+const heldNow: {
+  (env: Env): (node: Node) => Held
+  (node: Node, env: Env): Held
+} = dual(2, (node: Node, env: Env): Held => {
   if (carriesTag(node, env)) return "tag"
   if (readsTagOut(node, env)) return "reader"
   if (namesTag(node, env)) return "sentence"
@@ -514,25 +593,29 @@ const heldNow = (node: Node, env: Env): Held => {
           })
       })
     })
-    tick(entries.length)
+    tick({ count: entries.length })
     return fieldsOf(entries)
   }
   return "neither"
-}
+})
 
 /** True for a function whose answer a tag flows into, read among its own names over the ones it is written in. */
-const returnsTag = (fn: Node, outer: Env): boolean =>
+const returnsTag: {
+  (outer: Env): (fn: Node) => boolean
+  (fn: Node, outer: Env): boolean
+} = dual(2, (fn: Node, outer: Env): boolean =>
   counted(fn, false, () => {
     const body = child(fn, "body")
     if (O.isNone(body)) return false
     const inner = insideOf(fn, outer)
     return body.value.type === "BlockStatement"
       ? A.some(
-          ownNodes(body.value, (node) => tick() && node.type === "ReturnStatement"),
+          ownNodes(body.value, (node) => tick({}) && node.type === "ReturnStatement"),
           (returned) => O.exists(child(returned, "argument"), (answer) => carriesTag(answer, inner))
         )
       : carriesTag(body.value, inner)
   })
+)
 
 /**
  * How deep judgements that follow names, or reads of any kind, go inside one another before a declared function met
@@ -548,7 +631,10 @@ const asideNesting = maxNesting / 2
  * that is being read already (it calls itself, directly or through another) is taken for not handing a tag back; when
  * it does, the file is read again with that known (`Pass.again`), so at most once more for each such function.
  */
-const declaredReads = (declaration: Node, start: Env): boolean => {
+const declaredReads: {
+  (start: Env): (declaration: Node) => boolean
+  (declaration: Node, start: Env): boolean
+} = dual(2, (declaration: Node, start: Env): boolean => {
   const pass = start.pass
   if (pass.readers.has(declaration)) return true
   const known = start.declared.get(declaration)
@@ -559,7 +645,7 @@ const declaredReads = (declaration: Node, start: Env): boolean => {
     pass.aside.current = [...pass.aside.current, { declaration, env: start }]
     return false
   }
-  if (!tick()) return false
+  if (!tick({})) return false
   start.declared.set(declaration, "being read")
   const reads = reading.current.following(declaration.start, false, () => returnsTag(declaration, start))
   start.declared.set(declaration, reads)
@@ -568,10 +654,13 @@ const declaredReads = (declaration: Node, start: Env): boolean => {
     pass.again.current = true
   }
   return reads
-}
+})
 
 /** What one declaration binds, read where it is written (the outer names, and what was bound before it). */
-const declared = (declaration: Node, env: Env): ReadonlyArray<readonly [string, Held]> =>
+const declared: {
+  (env: Env): (declaration: Node) => ReadonlyArray<readonly [string, Held]>
+  (declaration: Node, env: Env): ReadonlyArray<readonly [string, Held]>
+} = dual(2, (declaration: Node, env: Env): ReadonlyArray<readonly [string, Held]> =>
   A.flatMap(nodes(declaration["declarations"]), (declarator) =>
     O.match(child(declarator, "id"), {
       onNone: () => [],
@@ -582,13 +671,17 @@ const declared = (declaration: Node, env: Env): ReadonlyArray<readonly [string, 
         )
     })
   )
+)
 
 /**
  * What an assignment puts in the names it sets (`t = x._tag`, `t += x._tag`, `t ??= x._tag`, `[t] = [x._tag]`,
  * `({ k: t } = { k: x._tag })`): what the value holds, when it holds anything. A later assignment of a plain value
  * does not take it back: the tag was in the name once.
  */
-const assigned = (assignment: Node, env: Env): ReadonlyArray<readonly [string, Held]> =>
+const assigned: {
+  (env: Env): (assignment: Node) => ReadonlyArray<readonly [string, Held]>
+  (assignment: Node, env: Env): ReadonlyArray<readonly [string, Held]>
+} = dual(2, (assignment: Node, env: Env): ReadonlyArray<readonly [string, Held]> =>
   O.match(O.map(child(assignment, "left"), unwrapped), {
     onNone: () => [],
     onSome: (left) => {
@@ -600,12 +693,16 @@ const assigned = (assignment: Node, env: Env): ReadonlyArray<readonly [string, H
       return A.filter(namesIn(left, held), ([, each]) => each !== "neither")
     }
   })
+)
 
 /**
  * What a loop over a list binds (`for (const t of A.map(xs, (e) => e._tag))`, `for (t of tags)`): a tag, when the
  * list holds one anywhere.
  */
-const iterated = (loop: Node, env: Env): ReadonlyArray<readonly [string, Held]> => {
+const iterated: {
+  (env: Env): (loop: Node) => ReadonlyArray<readonly [string, Held]>
+  (loop: Node, env: Env): ReadonlyArray<readonly [string, Held]>
+} = dual(2, (loop: Node, env: Env): ReadonlyArray<readonly [string, Held]> => {
   const held: Held = O.exists(child(loop, "right"), (list) => holdsTagIn(list, env)) ? "tag" : "neither"
   return O.match(child(loop, "left"), {
     onNone: () => [],
@@ -616,25 +713,31 @@ const iterated = (loop: Node, env: Env): ReadonlyArray<readonly [string, Held]> 
           )
         : namesIn(unwrapped(left), held)
   })
-}
+})
 
 /** What a function binds, as at its end (`namesOf`), read once for each place the function is read in. */
-const insideOf = (fn: Node, outer: Env): Env => {
+const insideOf: {
+  (outer: Env): (fn: Node) => Env
+  (fn: Node, outer: Env): Env
+} = dual(2, (fn: Node, outer: Env): Env => {
   const known = outer.inside.get(fn)
   if (known !== undefined) return known
   const inside = namesOf(fn, outer.pass, outer)
   outer.inside.set(fn, inside)
   return inside
-}
+})
 
 /**
  * What a function (or the file's top level, `holder` the program) binds, as at its end: its parameters, its function
  * declarations (hoisted), then its declarations and assignments in the order written, each read among those before it.
  */
-const namesOf = (holder: Node, pass: Pass, outer: Env | undefined): Env => {
+const namesOf: {
+  (pass: Pass, outer: Env | undefined): (holder: Node) => Env
+  (holder: Node, pass: Pass, outer: Env | undefined): Env
+} = dual(3, (holder: Node, pass: Pass, outer: Env | undefined): Env => {
   const names: Names = { outer, bound: MutableHashMap.empty() }
   const bind = (name: string, bound: Bound): void => {
-    tick()
+    tick({})
     const all = O.getOrUndefined(MutableHashMap.get(names.bound, name))
     if (all === undefined) MutableHashMap.set(names.bound, name, [bound])
     else MutableHashMap.set(names.bound, name, [...all, bound])
@@ -647,7 +750,7 @@ const namesOf = (holder: Node, pass: Pass, outer: Env | undefined): Env => {
     onNone: (): ReadonlyArray<Node> => [],
     onSome: (inside) =>
       ownNodes(inside, (node) => {
-        tick()
+        tick({})
         return typeIs(node, ["VariableDeclaration", "FunctionDeclaration", "AssignmentExpression", "ForOfStatement"])
       })
   })
@@ -661,7 +764,7 @@ const namesOf = (holder: Node, pass: Pass, outer: Env | undefined): Env => {
       for (const left of O.toArray(child(node, "left"))) loopHeads.add(left)
     }
   }
-  const start = envOf(pass, names, 0, undefined)
+  const start = envOf(names, pass, 0, undefined)
   let env = start
   for (const node of found) {
     if (node.type === "FunctionDeclaration" || loopHeads.has(node)) continue
@@ -674,10 +777,10 @@ const namesOf = (holder: Node, pass: Pass, outer: Env | undefined): Env => {
     if (!A.isReadonlyArrayNonEmpty(given)) continue
     const from = env.at + 1
     for (const [name, held] of given) bind(name, { from, held })
-    env = envOf(pass, names, from, start)
+    env = envOf(names, pass, from, start)
   }
   return env
-}
+})
 
 /**
  * Says of each callee whether it is an expectation or one of its matchers: `expect(…)`, `expect(…).toBe(…)`,
@@ -690,7 +793,7 @@ const expectations = (): ((callee: Node) => boolean) => {
     let answer: boolean | undefined
     let node = unwrapped(callee)
     while (answer === undefined) {
-      if (!tick()) return false
+      if (!tick({})) return false
       answer = known.get(node)
       if (answer !== undefined) break
       path.push(node)
@@ -773,7 +876,10 @@ export const readTags = (input: { readonly file: string; readonly source: string
 }
 
 /** One pass over a file: every node, each judged among the names of the function it is written in. */
-const placesIn = (program: Node, pass: Pass, lineAt: (offset: number) => number): ReadonlyArray<ByHand> => {
+const placesIn: {
+  (pass: Pass, lineAt: (offset: number) => number): (program: Node) => ReadonlyArray<ByHand>
+  (program: Node, pass: Pass, lineAt: (offset: number) => number): ReadonlyArray<ByHand>
+} = dual(3, (program: Node, pass: Pass, lineAt: (offset: number) => number): ReadonlyArray<ByHand> => {
   const found: Array<ByHand> = []
   const isExpectation = expectations()
   const left: Array<{ readonly node: Node; readonly outer: Env }> = []
@@ -781,7 +887,7 @@ const placesIn = (program: Node, pass: Pass, lineAt: (offset: number) => number)
     for (const next of A.reverse(children(node))) left.push({ node: next, outer })
   }
   within(program, namesOf(program, pass, undefined))
-  for (let at = left.pop(); at !== undefined && tick(1, at.node.start); at = left.pop()) {
+  for (let at = left.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = left.pop()) {
     const { node } = at
     const here = isFunction(node) ? insideOf(node, at.outer) : at.outer
     // A value that holds a tag is the tag in every check: read, joined, flowed into a name, or kept in a list or a
@@ -851,4 +957,4 @@ const placesIn = (program: Node, pass: Pass, lineAt: (offset: number) => number)
     within(node, here)
   }
   return found
-}
+})

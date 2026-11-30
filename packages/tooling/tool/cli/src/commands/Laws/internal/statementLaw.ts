@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -79,23 +80,35 @@ export interface StatementLaw<Finding, Form> {
 }
 
 /** What one file gives `law`: each comment that would turn it off, then each statement, or where it stopped. */
-const findingsIn = <Finding, Form>(
-  law: StatementLaw<Finding, Form>,
-  read: { readonly file: string; readonly source: string }
-): ReadonlyArray<Finding> => {
-  const { file, source } = read
-  const comments = A.map(silencings({ text: source, silences: law.silences }), ({ directive, line }) =>
-    law.make.silenced({ place: `${file}:${line}`, directive })
-  )
-  const statements = law.read(read)
-  // A file the law did not read is refused once, where it stopped, in words that say why.
-  const said = O.match(statements.unread, {
-    onNone: (): ReadonlyArray<Finding> => A.flatMap(statements.found, (statement) => law.found({ file, statement })),
-    onSome: ({ line, unread }): ReadonlyArray<Finding> =>
-      A.of(law.make.unread({ place: `${file}:${line}`, why: unreadSentence(unread) }))
-  })
-  return A.appendAll(comments, said)
-}
+const findingsIn: {
+  (read: {
+    readonly file: string
+    readonly source: string
+  }): <Finding, Form>(law: StatementLaw<Finding, Form>) => ReadonlyArray<Finding>
+  <Finding, Form>(
+    law: StatementLaw<Finding, Form>,
+    read: { readonly file: string; readonly source: string }
+  ): ReadonlyArray<Finding>
+} = dual(
+  2,
+  <Finding, Form>(
+    law: StatementLaw<Finding, Form>,
+    read: { readonly file: string; readonly source: string }
+  ): ReadonlyArray<Finding> => {
+    const { file, source } = read
+    const comments = A.map(silencings({ text: source, silences: law.silences }), ({ directive, line }) =>
+      law.make.silenced({ place: `${file}:${line}`, directive })
+    )
+    const statements = law.read(read)
+    // A file the law did not read is refused once, where it stopped, in words that say why.
+    const said = O.match(statements.unread, {
+      onNone: (): ReadonlyArray<Finding> => A.flatMap(statements.found, (statement) => law.found({ file, statement })),
+      onSome: ({ line, unread }): ReadonlyArray<Finding> =>
+        A.of(law.make.unread({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+    })
+    return A.appendAll(comments, said)
+  }
+)
 
 /**
  * The run of `law` over every code file git would commit, from the repository's root, but what it leaves out: a

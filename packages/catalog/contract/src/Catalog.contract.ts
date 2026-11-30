@@ -6,6 +6,8 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
+import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
@@ -324,7 +326,12 @@ export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: 
       "The item id in the address matches no item of the caller's organization: it was never there, or it was taken back",
     httpApiStatus: 404
   }
-) {}
+) {
+  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+}
 /** `ItemNotFound` on the wire. */
 export declare namespace ItemNotFound {
   export interface Encoded {
@@ -345,7 +352,12 @@ export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: un
       "The edit was made on an older revision of the item and says something else than what is stored now: someone changed it in between",
     httpApiStatus: 409
   }
-) {}
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
 /** `ItemChanged` on the wire. */
 export declare namespace ItemChanged {
   export interface Encoded {

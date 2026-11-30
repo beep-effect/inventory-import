@@ -11,13 +11,14 @@ import * as S from "effect/Schema"
 import { TakenBack } from "../../Import/values/TakenBack.value.ts"
 import { DecisionRow } from "./DecisionRow.value.ts"
 import { DraftPlace } from "./DraftPlace.value.ts"
+import { DraftStart } from "./DraftStart.value.ts"
 
 /**
  * **Details**
  *
  * What `DraftRows` has written of one import, as `ImportReview` reads it: every row that holds a decision, as it reads
- * now, the parts its matches took back, and its place. An import nothing was written for yet reads as staged: no row,
- * nothing taken back, change 0, open.
+ * now, the parts its matches took back, its place and its recorded start. An import nothing was written for has no
+ * start, rows or take-backs, and its place defaults to change 0, open.
  *
  * **Gotchas**
  *
@@ -32,9 +33,10 @@ export class DraftRead extends S.Opaque<DraftRead, { readonly brand: unique symb
       S.annotateKey({ description: "Every row that holds a decision, as it reads" })
     ),
     takenBack: S.Array(TakenBack).pipe(S.annotateKey({ description: "The parts the import's matches took back" })),
-    place: DraftPlace
+    place: DraftPlace,
+    start: DraftStart.pipe(S.OptionFromOptionalKey)
   }).annotate({
-    description: "What is written of one import's review: its rows, what its matches took back, its place"
+    description: "The draft's start, its rows, what its matches took back and its place"
   })
 ) {}
 /**
@@ -48,5 +50,6 @@ export declare namespace DraftRead {
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
     readonly takenBack: ReadonlyArray<TakenBack.Encoded>
     readonly place: DraftPlace.Encoded
+    readonly start?: DraftStart.Encoded
   }
 }
