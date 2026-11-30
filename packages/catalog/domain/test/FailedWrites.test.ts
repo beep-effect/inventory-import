@@ -10,6 +10,7 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -38,6 +39,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
@@ -171,7 +173,7 @@ const brokenOf = <A, E>(exit: Exit.Exit<A, E>) =>
   )
 
 describe("a confirm or take-back that dies on our side", () => {
-  layer(App)("over the twins", (it) => {
+  layer(App, { buildPerTest: true })("over the twins", (it) => {
     it.effect(
       "a confirm that dies leaves 'Import failed, nothing was written', stores nothing, and still dies as it did",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -294,7 +296,14 @@ describe("a confirm or take-back that dies on our side", () => {
             payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
           })
           .pipe(as(marcus))
-        const storedBefore = yield* items.list().pipe(as(marcus))
+        assertTrue(O.isSome(confirmed.result))
+        expect(confirmed.result.value.created).toBe(3)
+        const created = A.map(A.filter(confirmed.result.value.rows, RowOutcome.guards.created), (row) => row.sku)
+        expect(created).toEqual(["AAA-0001", "AAA-0002", "AAA-0003"])
+        const allBefore = yield* items.list().pipe(as(marcus))
+        const storedBefore = A.filter(allBefore, (item) => A.contains(created, item.sku))
+        const itemIds = A.map(storedBefore, (item) => item.id)
+        expect(A.dedupe(itemIds)).toHaveLength(3)
         const before = yield* failedLines
         yield* breaking({ takeBack: "before" })
         const exit = yield* imports
@@ -307,7 +316,8 @@ describe("a confirm or take-back that dies on our side", () => {
           ["Take-back failed, nothing was changed", "back.csv", "Marcus Oyelaran"]
         ])
         expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
-        const storedAfter = yield* items.list().pipe(as(marcus))
+        const allAfter = yield* items.list().pipe(as(marcus))
+        const storedAfter = A.filter(allAfter, (item) => A.contains(itemIds, item.id))
         const still = yield* imports.get({ params }).pipe(as(marcus))
         expect([storedAfter, still.status]).toEqual([storedBefore, "imported"])
       })

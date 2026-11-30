@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -89,7 +90,7 @@ import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
-import { ImportStore, draftTries } from "./ImportStore.port.ts"
+import { ComparedAt, ImportStore, draftTries } from "./ImportStore.port.ts"
 import type { CompareAtMatch, ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
 import { Compared } from "./Rematch.rules.ts"
 import {
@@ -236,7 +237,15 @@ const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
 type SaveAsked = Pick<SaveRequest, "madeOn" | "set" | "clear"> & { readonly over: Over }
 
 /** How many tries a save has left, what overtook the earlier ones, and what they answered. */
-type SaveTries = { readonly left: number; readonly overtaken: Overtaken; readonly held: O.Option<HeldTries> }
+class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>()(
+  "DraftContention",
+  {}
+) {}
+
+const contentionRetry = {
+  schedule: Schedule.recurs(draftTries - 1),
+  while: S.is(DraftContention)
+}
 
 // The reference of a failure on our side: the request's trace id, read from the span this runs in (Effect makes one
 // for every request, exported or not). None where there is no span, or its id is not a trace id: none is made up.
@@ -771,29 +780,23 @@ export const importsEndpoints = Effect.gen(function* () {
   // save, a match or a confirm in between makes it be compared again. A save with no such row has none of that. Each is
   // a person's press, so a few tries settle it; a save overtaken on every one of `draftTries` is answered as busy, in
   // words that say what kept changing, with nothing written. `latest` is the latest revision the request names.
-  const saveChecked: {
-    (
-      id: ImportId,
-      payload: SaveAsked,
-      latest: number,
-      tries: SaveTries
-    ): (actor: Member) => Effect.Effect<Saved, AlreadyImported | ImportNotFound | RevisionAhead | DraftBusy>
-    (
-      actor: Member,
-      id: ImportId,
-      payload: SaveAsked,
-      latest: number,
-      tries: SaveTries
-    ): Effect.Effect<Saved, AlreadyImported | ImportNotFound | RevisionAhead | DraftBusy>
-  } = dual(
-    5,
-    Effect.fn("imports.saveChecked")(function* (
-      actor: Member,
-      id: ImportId,
-      payload: SaveAsked,
-      latest: number,
-      tries: SaveTries
-    ): Effect.fn.Return<Saved, AlreadyImported | ImportNotFound | RevisionAhead | DraftBusy> {
+  const saveChecked = Effect.fn("imports.saveChecked")(function* ({
+    actor,
+    id,
+    payload,
+    latest
+  }: {
+    readonly actor: Member
+    readonly id: ImportId
+    readonly payload: SaveAsked
+    readonly latest: number
+  }): Effect.fn.Return<Saved, AlreadyImported | ImportNotFound | RevisionAhead | DraftBusy> {
+    let overtaken: Overtaken = { draft: false, items: false }
+    let earlier: O.Option<HeldTries> = O.none()
+    const attempt = Effect.gen(function* (): Effect.fn.Return<
+      Saved,
+      AlreadyImported | ImportNotFound | RevisionAhead | DraftContention
+    > {
       const draft = yield* find(actor, id)
       if (latest > draft.revision) return yield* ahead(draft)
       const waiting = !R.isEmptyRecord(payload.over)
@@ -804,7 +807,7 @@ export const importsEndpoints = Effect.gen(function* () {
       // What the matches recorded they took back, as stored with the draft read: the rows that waited are judged by it.
       const takenBack = waiting ? yield* imports.takenBack(draft) : []
       // A decision made before a column it rests on was matched again is not applied; the rest of the row's decision is.
-      const { applied, notApplied, decidedSince, read, held } = yield* judged(actor, draft, payload, tries.held, {
+      const { applied, notApplied, decidedSince, read, held } = yield* judged(actor, draft, payload, earlier, {
         over: payload.over,
         clear: payload.clear,
         stored,
@@ -824,12 +827,15 @@ export const importsEndpoints = Effect.gen(function* () {
           { disableChecks: true }
         ),
         read,
-        waiting ? O.some({ revision: draft.revision, saves: stored.saves }) : O.none()
+        waiting
+          ? O.some(ComparedAt.make({ revision: draft.revision, saves: stored.saves }, { disableChecks: true }))
+          : O.none()
       )
-      const again = (overtaken: Overtaken) =>
-        tries.left <= 1
-          ? Effect.fail(busy(overtaken))
-          : saveChecked(actor, id, payload, latest, { left: tries.left - 1, overtaken, held })
+      const contended = (reason: keyof Overtaken) => {
+        earlier = held
+        overtaken = { ...overtaken, [reason]: true }
+        return Effect.fail(DraftContention.make({}))
+      }
       return yield* Decided.match(done, {
         saved: (saved) =>
           Effect.succeed({
@@ -839,12 +845,16 @@ export const importsEndpoints = Effect.gen(function* () {
             decidedSince
           }),
         closed: () => Effect.fail(closed(draft)),
-        rematched: () => again({ ...tries.overtaken, draft: true }),
-        moved: () => again({ ...tries.overtaken, draft: true }),
-        itemsChanged: () => again({ ...tries.overtaken, items: true })
+        rematched: () => contended("draft"),
+        moved: () => contended("draft"),
+        itemsChanged: () => contended("items")
       })
     })
-  )
+    return yield* attempt.pipe(
+      Effect.retry(contentionRetry),
+      Effect.catchTag("DraftContention", () => Effect.fail(busy(overtaken)))
+    )
+  })
 
   // A confirm judged against the draft at the revision it names and what its judgement read, and written only while
   // both are still so (the store checks them in the confirm's own batch). A draft moved on is the person's to look at
@@ -853,45 +863,27 @@ export const importsEndpoints = Effect.gen(function* () {
   // comes only from a column matched again after the decision, never from an item stocked or edited in between), at
   // most `draftTries` times (then busy, in words that say the items kept changing; nothing written). `earlier` is
   // what the earlier tries answered. Answers the draft the confirm closed.
-  const confirmChecked: {
-    (
-      id: ImportId,
-      payload: ConfirmRequest,
-      triesLeft: number,
-      earlier: O.Option<HeldTries>,
-      tried: Ref.Ref<ReadonlyArray<ConfirmId>>
-    ): (
-      actor: Member
-    ) => Effect.Effect<
-      Draft,
-      AlreadyImported | ImportNotFound | RevisionAhead | DraftMoved | AcceptsTakenBack | DraftBusy
-    >
-    (
-      actor: Member,
-      id: ImportId,
-      payload: ConfirmRequest,
-      triesLeft: number,
-      earlier: O.Option<HeldTries>,
-      tried: Ref.Ref<ReadonlyArray<ConfirmId>>
-    ): Effect.Effect<
-      Draft,
-      AlreadyImported | ImportNotFound | RevisionAhead | DraftMoved | AcceptsTakenBack | DraftBusy
-    >
-  } = dual(
-    6,
-    // Its span says the import, the revision confirmed on and the tries left; the body adds the rows by outcome. A
-    // refusal reads `refused` with its tag (`DraftMoved`, `AlreadyImported`), and each retry is a child span.
-    Effect.fn("imports.confirmChecked")(
+  const confirmChecked = Effect.fnUntraced(function* ({
+    actor,
+    id,
+    payload,
+    tried
+  }: {
+    readonly actor: Member
+    readonly id: ImportId
+    readonly payload: ConfirmRequest
+    readonly tried: Ref.Ref<ReadonlyArray<ConfirmId>>
+  }): Effect.fn.Return<
+    Draft,
+    AlreadyImported | ImportNotFound | RevisionAhead | DraftMoved | AcceptsTakenBack | DraftBusy
+  > {
+    let earlier: O.Option<HeldTries> = O.none()
+    const attempt = Effect.fn("imports.confirmChecked")(
       function* (
-        actor: Member,
-        id: ImportId,
-        payload: ConfirmRequest,
-        triesLeft: number,
-        earlier: O.Option<HeldTries>,
-        tried: Ref.Ref<ReadonlyArray<ConfirmId>>
+        _triesLeft: number
       ): Effect.fn.Return<
         Draft,
-        AlreadyImported | ImportNotFound | RevisionAhead | DraftMoved | AcceptsTakenBack | DraftBusy
+        AlreadyImported | ImportNotFound | RevisionAhead | DraftMoved | AcceptsTakenBack | DraftContention
       > {
         const draft = yield* find(actor, id)
         if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
@@ -953,25 +945,24 @@ export const importsEndpoints = Effect.gen(function* () {
           closed: () => Effect.fail(closed(draft)),
           moved: (now) => Effect.fail(moved(now.revision)),
           // Only what the judgement read beside the import changed: the draft is still the one the screen showed.
-          itemsChanged: () =>
-            triesLeft <= 1
-              ? Effect.fail(busy({ draft: false, items: true }))
-              : confirmChecked(actor, id, payload, triesLeft - 1, held, tried)
+          itemsChanged: () => {
+            earlier = held
+            return Effect.fail(DraftContention.make({}))
+          }
         })
       },
-      <A, E, R>(
-        effect: Effect.Effect<A, E, R>,
-        _actor: Member,
-        id: ImportId,
-        payload: ConfirmRequest,
-        triesLeft: number
-      ) =>
+      (effect, triesLeft) =>
         effect.pipe(
           Span.before({ "import.id": id, "import.revision": payload.revision, "app.retry.left": triesLeft }),
           Span.outcome()
         )
     )
-  )
+    return yield* Ref.get(tried).pipe(
+      Effect.flatMap((ids) => attempt(draftTries - ids.length)),
+      Effect.retry(contentionRetry),
+      Effect.catchTag("DraftContention", () => Effect.fail(busy({ draft: false, items: true })))
+    )
+  })
 
   const gone = () =>
     UploadNotFound.make({
@@ -1269,10 +1260,11 @@ export const importsEndpoints = Effect.gen(function* () {
     const { set, clear } = payload
     const over = overOfSave(payload)
     const madeOn = madeOnRead({ madeOn: payload.madeOn, set, over })
-    return yield* saveChecked(actor, params.id, { madeOn, over, set, clear }, latestNamed(madeOn, stagedRevision), {
-      left: draftTries,
-      overtaken: { draft: false, items: false },
-      held: O.none()
+    return yield* saveChecked({
+      actor,
+      id: params.id,
+      payload: { madeOn, over, set, clear },
+      latest: latestNamed(madeOn, stagedRevision)
     })
   })
   const commit = Effect.fn("imports.commit")(function* ({
@@ -1289,7 +1281,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const actor = yield* requireRole("editor")
     const tried = yield* Ref.make<ReadonlyArray<ConfirmId>>([])
     return yield* Effect.gen(function* () {
-      const draft = yield* confirmChecked(actor, params.id, payload, draftTries, O.none(), tried)
+      const draft = yield* confirmChecked({ actor, id: params.id, payload, tried })
       const after = yield* find(actor, draft.id)
       return yield* viewOf(actor, after)
     }).pipe(

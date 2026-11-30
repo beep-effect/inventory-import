@@ -20,9 +20,7 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { Digest } from "../Import/values/Digest.value.ts"
-import type { ReviewedRow } from "../Review/Review.rules.ts"
-import { RowOutcome } from "../Review/Review.rules.ts"
-import { RowStatus } from "../values/RowStatus.value.ts"
+import { ReviewedRow, RowOutcome } from "../Review/Review.rules.ts"
 import { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 
 /** One reviewed row and its stored comparison, as captured for the digest. */
@@ -74,9 +72,9 @@ export const confirmPicture = (input: {
         sku: row.values.sku,
         name: row.values.name,
         update: row.update,
-        item: RowStatus.is.ready(row.status) ? row.item : O.none(),
+        item: row.item,
         compared:
-          row.update || RowStatus.is.already(row.status)
+          row.update || ReviewedRow.guards.already(row)
             ? O.map(
                 O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
                 (item) =>

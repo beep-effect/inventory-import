@@ -49,7 +49,7 @@ import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import type { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ComparedAt, ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { decisionsMoved } from "@inventory/catalog-domain/Import/values/Decided.value"
@@ -1594,7 +1594,7 @@ describe("what lands between a save's comparison and its write", () => {
         const found = yield* store.find(view.id, dana.organizationId)
         const draft = O.getOrThrow(found)
         const held = yield* store.decisions(view.id, dana.organizationId)
-        const at = O.some({ revision: view.revision, saves: held.saves })
+        const at = O.some(ComparedAt.make({ revision: view.revision, saves: held.saves }))
         const refused = yield* store.decide(
           draft,
           dana,
@@ -2372,7 +2372,7 @@ describe("a row that waited, and who last saved what is stored", () => {
         dana,
         DecisionDelta.make({ set: flags({ "row-2": { out: true } }), clear: [] }, { disableChecks: true }),
         noItemsRead,
-        O.some({ revision: draft.revision, saves: held.saves })
+        O.some(ComparedAt.make({ revision: draft.revision, saves: held.saves }))
       )
       expect(refused).toEqual(decisionsMoved)
     })

@@ -27,9 +27,8 @@ import {
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionBy, SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import type { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { Category, categories } from "@inventory/catalog-contract/values/Category.value"
+import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 
 import { isCategory } from "../Review/CellReading.rules.ts"
 import { cellValue, filledAt, isBlank, nameFromDescription, wordsIn } from "../Review/CellRules.rules.ts"
@@ -67,13 +66,51 @@ const open: {
   )
 )
 
+/** The questions and allowed categories sent to the suggestion model. */
+export class SuggestDigest extends S.Opaque<SuggestDigest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowsWithoutName: S.Array(S.Struct({ rowNumber: S.Int, sku: S.String, description: S.String, category: S.String })),
+    rowsWithoutCategory: S.Array(
+      S.Struct({ rowNumber: S.Int, written: S.String, name: S.String, description: S.String })
+    ),
+    categories: S.Array(Category),
+    fieldsWithoutColumn: S.Array(S.Struct({ field: Field, label: S.String })),
+    unusedHeadings: S.Array(S.Struct({ heading: S.String, filled: S.Natural, examples: S.Array(S.String) }))
+  }).annotate({ identifier: "SuggestDigest", description: "Open questions about one import, sent to the model." })
+) {}
+
+/** The digest sent in the model prompt. */
+export declare namespace SuggestDigest {
+  export interface Encoded {
+    readonly rowsWithoutName: ReadonlyArray<{
+      readonly rowNumber: number
+      readonly sku: string
+      readonly description: string
+      readonly category: string
+    }>
+    readonly rowsWithoutCategory: ReadonlyArray<{
+      readonly rowNumber: number
+      readonly written: string
+      readonly name: string
+      readonly description: string
+    }>
+    readonly categories: ReadonlyArray<Category.Encoded>
+    readonly fieldsWithoutColumn: ReadonlyArray<{ readonly field: Field.Encoded; readonly label: string }>
+    readonly unusedHeadings: ReadonlyArray<{
+      readonly heading: string
+      readonly filled: number
+      readonly examples: ReadonlyArray<string>
+    }>
+  }
+}
+
 /**
  * What a model is sent instead of the file: the few rows it must answer for, each with only the cells that bear on
  * the answer, the list a category must come from, and the fields and headings left without a match. Rows that
  * already have a suggestion, are left out or are settled are not in it, so asking twice asks nothing twice. A row
  * with no name and no description is not in it either: there is nothing to suggest a name from.
  */
-export const digest = (source: SuggestSource) => {
+export const digest = (source: SuggestSource): SuggestDigest => {
   const rows = source.review.rows
   const nameless = A.filter(
     rows,
@@ -86,7 +123,7 @@ export const digest = (source: SuggestSource) => {
       O.isNone(matchedColumn(match))
       && !A.some(source.suggestions, (s) => Suggestion.guards.column(s) && s.field === match.field)
   )
-  return {
+  return SuggestDigest.make({
     rowsWithoutName: A.map(A.take(nameless, suggestCap), (row) => ({
       rowNumber: row.rowNumber,
       sku: Str.slice(0, 40)(cellValue(row.file.sku)),
@@ -113,10 +150,8 @@ export const digest = (source: SuggestSource) => {
             3
           )
         }))
-  }
+  })
 }
-/** What `digest` returns: what a model is sent about one import. */
-export type SuggestDigest = ReturnType<typeof digest>
 
 /** How many questions a digest holds: with none, nobody is asked. */
 export const questions = (input: SuggestDigest): number =>

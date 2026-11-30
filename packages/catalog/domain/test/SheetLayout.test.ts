@@ -106,6 +106,45 @@ describe("describeWorkbook", () => {
   )
 
   it.effect(
+    "reads the largest hidden sheet when no visible sheet has data",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+      const smaller = grid([
+        [t("SKU"), t("Qty")],
+        [t("SMALL"), n(1)]
+      ])
+      const table = yield* describeWorkbook({
+        fileName: "hidden.xlsx",
+        sheets: [
+          sheet(grid([]), "Visible"),
+          { ...sheet(smaller, "Small"), visibility: "hidden" },
+          { ...sheet(items, "Stock"), visibility: "hidden" }
+        ],
+        sheet: O.none(),
+        notes: []
+      })
+      assertTrue(S.is(WorkbookFormat)(table.format))
+      expect(table.format.chosen).toEqual({
+        name: "Stock",
+        position: 3,
+        sheetCount: 3,
+        reason: "onlyHiddenSheetsHaveData",
+        explanation: "Only hidden sheets have data; this one has the most."
+      })
+      expect(A.map(table.rows, (row) => ({ rowNumber: row.rowNumber, cells: row.cells }))).toEqual([
+        { rowNumber: 2, cells: [t("BRK-040"), n(12)] },
+        { rowNumber: 3, cells: [t("FW-M8"), n(3)] }
+      ])
+      expect(A.filter(table.notes, (note) => note.kind === "hiddenSheets")).toMatchObject([
+        {
+          level: "warning",
+          message:
+            'A hidden sheet holds data that was not read: "Small" (hidden, 2 rows). Choose it if it holds what you meant to import.'
+        }
+      ])
+    })
+  )
+
+  it.effect(
     "prefers a wide table over a longer one-column notes sheet",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
       const notes = grid(A.makeBy(5, (i) => [t(`Note ${i}`)]))

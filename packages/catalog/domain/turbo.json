@@ -70,7 +70,7 @@
       // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. Both are in the hash, so a run under one is
       // never replayed as a run under another.
       "env": ["CI", "UPDATE_VERIFY_LOCK"],
-      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit"],
+      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit", "@inventory/catalog-contract#transit"],
       "inputs": [
         "package.json",
         "turbo.json",

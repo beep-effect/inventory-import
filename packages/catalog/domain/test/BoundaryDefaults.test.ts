@@ -1,19 +1,26 @@
 import { expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
+import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+import { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
 import { StoredDecisions, noStoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
 import { readCount, withPreferred } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
+import { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { DateField } from "@inventory/catalog-domain/Review/values/DateField.value"
+import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
 import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
+import { RowKey } from "../src/values/RowKey.id.ts"
 import { unstocked } from "./confirmFixture.ts"
 
 it.effect(
@@ -51,13 +58,21 @@ it.prop("StoredDecisions generates only valid values", [Arbitrary.schema(StoredD
   expect(S.is(StoredDecisions)(value)).toBe(true)
 })
 
-it("constructs empty saved decisions and keeps the six maps required on the wire", () => {
-  const wire = { decisions: {}, authors: {}, deciders: {}, savedAt: {}, lastSavedBy: {}, lastSavedOn: {} }
-  expect(StoredDecisions.make({})).toEqual({ ...wire, saves: 0 })
+const decisionsWire = { decisions: {}, authors: {}, deciders: {}, savedAt: {}, lastSavedBy: {}, lastSavedOn: {} }
+it.effect("constructs empty saved decisions and decodes all six maps", () => {
+  expect(StoredDecisions.make({})).toEqual({ ...decisionsWire, saves: 0 })
   expect(noStoredDecisions).toEqual(StoredDecisions.make({}))
-  expect(S.decodeOption(StoredDecisions)(wire)).toEqual(O.some(noStoredDecisions))
-  expect(S.decodeUnknownOption(StoredDecisions)({ saves: 0 })).toEqual(O.none())
+  return new TestSchema.Asserts(StoredDecisions).decoding().succeedEffect(decisionsWire, noStoredDecisions)
 })
+
+it.effect.each(R.keys(decisionsWire))("refuses saved decisions without %s", (missing) =>
+  S.decodeUnknownEffect(StoredDecisions)(R.remove(decisionsWire, missing)).pipe(
+    Effect.flip,
+    Effect.map((error) => {
+      expect(error).toBeInstanceOf(S.SchemaError)
+    })
+  )
+)
 
 it.effect(
   "encodes ordinary counts without a Redo marker and round-trips a named Redo",
@@ -67,6 +82,7 @@ it.effect(
     const written = yield* S.encodeEffect(DraftFact)(ordinary)
     expect(written).toMatchObject({ change: 2, group: false })
     expect(written).not.toHaveProperty("redoes")
+    yield* new TestSchema.Asserts(DraftFact).decoding().succeedEffect(written, ordinary)
     const redo = DraftFact.cases.Counted.make({ change: 3, group: true, redoes: O.some(1) })
     const encoded = yield* S.encodeEffect(DraftFact)(redo)
     const decoded = yield* S.decodeEffect(DraftFact)(encoded)
@@ -95,8 +111,8 @@ it.each([
 it("accepts zero and positive review counts and generates no negatives", () => {
   const counts = { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 1, fixedRows: 0, fixedCells: 0, rows: 1 }
   const read = S.decodeUnknownOption(ReviewProgress)
-  expect(O.isSome(read(counts))).toBe(true)
-  expect(read({ ...counts, ready: -1 })).toEqual(O.none())
+  assertSome(read(counts), ReviewProgress.make(counts))
+  assertNone(read({ ...counts, ready: -1 }))
   new TestSchema.Asserts(ReviewProgress).arbitrary().verifyGeneration({ runs: 30 })
 })
 
@@ -111,3 +127,93 @@ it("requires ready rows to carry an item and forbids item or replacement data on
   expect(valid({ ...cannot, update: true })).toBe(false)
   expect(valid({ ...cannot, status: "ready" })).toBe(false)
 })
+
+it.effect(
+  "describes the nullable undo input and keeps both historical encodings",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const entry = DecisionStep.cases.Group.make({
+      step: "step-1",
+      label: "Keep",
+      change: 2,
+      inForce: true,
+      undone: false,
+      undoneAt: 0,
+      redo: false,
+      group: 2
+    })
+    const empty = DecisionHistory.make({ by: "ana", entry, under: O.none() })
+    const under = UndoLevel.make({ row: RowKey.make("row-2"), next: noLevel, below: "" })
+    const populated = DecisionHistory.make({ ...empty, under: O.some(under) })
+    const wire = { by: "ana", entry }
+    const codec = new TestSchema.Asserts(DecisionHistory)
+    const doc = S.toJsonSchemaDocument(DecisionHistory)
+    expect(doc.schema).toMatchObject({
+      properties: { under: { allOf: [{ description: "The undo input for the current decision on a row" }] } }
+    })
+    yield* codec.decoding().succeedEffect({ ...wire, under: null }, empty)
+    yield* codec.encoding().succeedEffect(empty, { ...wire, under: null })
+    yield* codec.decoding().succeedEffect({ ...wire, under }, populated)
+    yield* codec.encoding().succeedEffect(populated, { ...wire, under })
+  })
+)
+
+it.effect(
+  "review counts only decode as nonnegative whole rows and cells",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const counts = Review.fields.counts
+    const fixed = Review.fields.fixed
+    const reviewCounts = new TestSchema.Asserts(counts).decoding()
+    const fixedCounts = new TestSchema.Asserts(fixed).decoding()
+    const zero = { rows: 0, fileRows: 0, ready: 0, needs: 0, decision: 0, cannot: 0, out: 0, already: 0, updates: 0 }
+    yield* reviewCounts.succeedEffect(zero)
+    yield* reviewCounts.succeedEffect({ ...zero, rows: 2, fileRows: 2, ready: 2 })
+    yield* fixedCounts.succeedEffect({ rows: 0, cells: 0 })
+    yield* fixedCounts.succeedEffect({ rows: 2, cells: 3 })
+    const negativeRows = yield* S.decodeEffect(counts)({ ...zero, rows: -1 }).pipe(Effect.flip, Effect.orDie)
+    const fractionalRows = yield* S.decodeEffect(counts)({ ...zero, rows: 0.5 }).pipe(Effect.flip, Effect.orDie)
+    const negativeCells = yield* S.decodeEffect(fixed)({ rows: 1, cells: -1 }).pipe(Effect.flip, Effect.orDie)
+    const fractionalCells = yield* S.decodeEffect(fixed)({ rows: 1, cells: 0.5 }).pipe(Effect.flip, Effect.orDie)
+    expect([negativeRows, fractionalRows, negativeCells, fractionalCells]).toEqual([
+      expect.any(S.SchemaError),
+      expect.any(S.SchemaError),
+      expect.any(S.SchemaError),
+      expect.any(S.SchemaError)
+    ])
+  })
+)
+
+it.effect(
+  "proposal and problem defaults fill constructor fields while keeping those fields required on the wire",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const proposal = {
+      field: "name",
+      kind: "missing",
+      to: "Copper Plate",
+      by: "rule",
+      suggestionId: O.none(),
+      lossless: false,
+      confidence: "low",
+      basis: "Description",
+      group: ""
+    } as const
+    const problem = {
+      kind: "missing",
+      tone: "blocker",
+      field: O.some("name" as const),
+      message: "Name is empty.",
+      ask: O.none()
+    } as const
+    const options = { choices: [], note: O.none(), proposal: O.none(), rivals: [] }
+    const arrays = { alternatives: [], labels: [], targets: [] }
+    expect(Proposal.make(proposal)).toEqual({ ...proposal, ...arrays })
+    expect(Problem.make(problem)).toEqual({ ...problem, ...options })
+    const proposalError = yield* S.decodeUnknownEffect(Proposal)(proposal).pipe(Effect.flip, Effect.orDie)
+    const problemError = yield* S.decodeUnknownEffect(Problem)(problem).pipe(Effect.flip, Effect.orDie)
+    expect(proposalError).toBeInstanceOf(S.SchemaError)
+    expect(problemError).toBeInstanceOf(S.SchemaError)
+    yield* new TestSchema.Asserts(Proposal)
+      .decoding()
+      .succeedEffect({ ...proposal, ...arrays }, Proposal.make(proposal))
+    yield* new TestSchema.Asserts(Problem).decoding().succeedEffect({ ...problem, ...options }, Problem.make(problem))
+  })
+)

@@ -29,15 +29,11 @@ import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
-import type {
-  ColumnNotFound,
-  DraftBusy,
-  ImportKept,
-  UploadNotFound
-} from "@inventory/catalog-contract/Import/Import.rejection"
+import type { DraftBusy, ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
   AcceptsTakenBack,
   AlreadyImported,
+  ColumnNotFound,
   DraftMoved,
   ImportNotFound,
   RevisionAhead
@@ -519,7 +515,88 @@ describe("an import, over the twins", () => {
   })
 })
 
+layer(App, { buildPerTest: true })("matching a column", (it) => {
+  it.effect(
+    "refuses a missing column without moving the draft or recording a match",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | Forbidden | UploadNotFound | ImportView | ImportNotFound | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+    > {
+      const imports = yield* importsEndpoints
+      const before = yield* stage(tableOf({ fileName: "match.csv", lines: fiveLines })).pipe(as(marcus))
+      const params = { id: before.id }
+      const matches = yield* said("Matched a column")
+      const refused = yield* imports
+        .match({ params, payload: { field: "unitCost", column: O.some(99) } })
+        .pipe(as(marcus), Effect.flip)
+      expect(refused).toEqual(ColumnNotFound.make({ reason: "match.csv has no column at that position." }))
+      const after = yield* imports.get({ params }).pipe(as(marcus))
+      expect([after.revision, after.mapping, after.choices]).toEqual([before.revision, before.mapping, before.choices])
+      const afterMatches = yield* said("Matched a column")
+      expect(afterMatches).toEqual(matches)
+    })
+  )
+})
+
 describe("suggestions, over the twins", () => {
+  layer(
+    withCrypto(
+      catalogMemoryWith({
+        answerer: Answerer.scripted({
+          model: "twin/model",
+          answers: [
+            ScriptedAnswer.cases.answer.make({
+              value: { names: [{ rowNumber: 5, name: "Copper Sheet" }], categories: [], columns: [] }
+            })
+          ]
+        }),
+        calls: 1
+      })
+    )
+  )("with one model call", (it) => {
+    it.effect(
+      "stores one model proposal and its provenance and leaves the same proposal on a second request",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ImportNotFound
+        | SuggestOutcome
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints
+        const view = yield* stage(tableOf({ fileName: "model.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        const ask = imports.suggest({ params }).pipe(as(marcus))
+        const first = yield* ask
+        expect(first.answeredBy).toEqual(
+          AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        )
+        expect(first.lines).toEqual(["Suggested 1 name"])
+        expect(first.made).toMatchObject([
+          {
+            rowId: "row-5",
+            kind: "name",
+            to: "Copper Sheet",
+            by: { kind: "model", model: "twin/model" }
+          }
+        ])
+        const second = yield* ask
+        expect(second.made).toEqual([])
+        expect(second.suggestions).toEqual(first.made)
+        const after = yield* imports.get({ params }).pipe(as(marcus))
+        expect(after.suggestions).toEqual(first.made)
+        expect(after.progress.ready).toBe(view.progress.ready)
+        const activity = yield* said("Asked for suggestions")
+        expect(activity).toHaveLength(1)
+      })
+    )
+  })
+
   layer(App)("with no model", (it) => {
     it.effect(
       "the rules suggest a name from the description, once, with one audit line, and change no row",

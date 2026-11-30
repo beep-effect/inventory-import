@@ -14,6 +14,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -28,13 +29,22 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
-import { chunkProblem, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+import {
+  abandonedAfterMinutes,
+  chunkProblem,
+  savedRows,
+  uploadChunks
+} from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 
 import { as, dana, elena, marcus, stagedTableOf } from "./support.ts"
 
 describe("pieces", () => {
+  it("counts acknowledged rows while other pieces are still in flight", () => {
+    expect(savedRows({ chunkSizes: [500, 500, 200], acknowledged: [2, 0, 2, 9] })).toBe(700)
+  })
+
   const rows = A.makeBy(1_201, (i) =>
     StagedRow.make({
       rowNumber: i + 2,
@@ -232,6 +242,68 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
         .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       yield* imports.finishUpload(request).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       expect((yield* imports.table(request).pipe(as(marcus))).rows).toEqual(originalRows)
+    })
+  )
+})
+
+layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: true })("pending uploads", (it) => {
+  it.effect(
+    "refuses an undeclared piece and still finishes with the declared piece",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | Forbidden | UploadNotFound | ImportNotFound,
+      Effect.Services<typeof importsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const start = yield* imports
+        .beginUpload({
+          payload: { key: UploadKey.make("one-piece"), head: UploadHead.make(uploadHead), rowCount: 1, chunkCount: 1 }
+        })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const request = { params: { id: start.id } }
+      const refused = yield* imports
+        .putChunk({ ...request, payload: UploadChunk.make({ ...originalPiece, seq: 1 }) })
+        .pipe(as(marcus))
+      expect(refused).toEqual(Result.fail(fileProblem.incomplete({ fileName: uploadHead.fileName, how: "unsent" })))
+      yield* imports
+        .putChunk({ ...request, payload: originalPiece })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      yield* imports.finishUpload(request).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      expect((yield* imports.table(request).pipe(as(marcus))).rows).toEqual(originalRows)
+    })
+  )
+
+  it.effect(
+    "keeps a pending upload at the cutoff and expires it after the cutoff only in its own organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>,
+      Effect.Services<typeof importsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const begin = (member: Member, key: string) =>
+        imports
+          .beginUpload({
+            payload: { key: UploadKey.make(key), head: UploadHead.make(uploadHead), rowCount: 1, chunkCount: 1 }
+          })
+          .pipe(as(member), Effect.flatMap(Effect.fromResult))
+      const first = yield* begin(marcus, "first-pending")
+      const other = yield* begin(elena, "other-pending")
+      const put = (member: Member, id: typeof first.id) =>
+        imports.putChunk({ params: { id }, payload: originalPiece }).pipe(as(member))
+      yield* TestClock.adjust(`${abandonedAfterMinutes} minutes`)
+      yield* begin(marcus, "cutoff-pending")
+      const atCutoff = yield* put(marcus, first.id).pipe(Effect.flatMap(Effect.fromResult))
+      expect(atCutoff).toEqual({ seq: 0, rows: 1 })
+      yield* TestClock.adjust("1 millis")
+      yield* begin(marcus, "past-cutoff-pending")
+      const expired = yield* put(marcus, first.id).pipe(Effect.flip)
+      expect(expired).toBeInstanceOf(UploadNotFound)
+      const stillPending = yield* put(elena, other.id).pipe(Effect.flatMap(Effect.fromResult))
+      expect(stillPending).toEqual({ seq: 0, rows: 1 })
     })
   )
 })

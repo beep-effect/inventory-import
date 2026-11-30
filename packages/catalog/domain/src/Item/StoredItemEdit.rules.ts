@@ -10,7 +10,7 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { Stocking, discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 const sameStocking = S.toEquivalence(Stocking)
@@ -25,7 +25,6 @@ const sameStock: {
     && item.quantityOnHand === edit.quantityOnHand
     && Eq.equals(item.reorderPoint, edit.reorderPoint)
     && sameStocking(item.stocking, edit.stocking)
-    && Eq.equals(discontinuedOn(item.stocking), discontinuedOn(edit.stocking))
     && item.lotTracked === edit.lotTracked
     && Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
 )

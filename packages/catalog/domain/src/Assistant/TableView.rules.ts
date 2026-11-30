@@ -169,8 +169,8 @@ const flagNamed: {
   const rest = Str.replace(/^(?:the )?(?:not |non-|non )?(?:the )?/, "")(words)
   // A noun after the name is the rows themselves ("preferred ones", "preferred links"): the name is what is left.
   const names = A.dedupe([rest, Str.replace(/\s+\w+$/, "")(rest), Str.replace(/s$/, "")(rest)])
-  for (const name of names) {
-    if (Str.isEmpty(name)) continue
+  return A.findFirst(names, (name) => {
+    if (Str.isEmpty(name)) return O.none()
     const flag = A.findFirst(
       columns,
       (column) => column.type === "boolean" && A.contains(column.operators, "eq") && headedBy(column, name)
@@ -202,8 +202,8 @@ const flagNamed: {
         })
       )
     }
-  }
-  return O.none()
+    return O.none()
+  })
 })
 
 const descending = /\s+(descending|desc|reversed|in reverse|high to low|largest first|z to a|newest first)$/

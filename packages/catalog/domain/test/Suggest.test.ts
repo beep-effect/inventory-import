@@ -7,21 +7,32 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { matchedByHeading } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { digest, guard, offersSuggestions, questions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import {
+  SuggestDigest,
+  digest,
+  guard,
+  offersSuggestions,
+  questions
+} from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 
 import type { Line } from "./support.ts"
@@ -123,3 +134,57 @@ it("keeps a valid name beside an empty trimmed name and an overlong name", () =>
     `It is ${maxNameLength + 1} characters long. A name has at most ${maxNameLength}.`
   ])
 })
+
+it.effect(
+  "checks both asked categories and unused headings before accepting a mixed answer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const lines = A.map(fiveLines, (line, index) => (index === 0 ? { ...line, category: "Other" } : line))
+    const table = renamed(tableOf({ fileName: "questions.csv", lines }), "quantity_on_hand", "Stock now")
+    const earlier = Suggestion.cases.category.make({
+      id: SuggestionId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+      rowId: RowId.make("row-2"),
+      rowNumber: 2,
+      from: "Other",
+      to: "components",
+      by: suggestedByRule,
+      confidence: "low",
+      basis: "Earlier suggestion"
+    })
+    const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+    const source = { table, review: current, suggestions: [earlier] }
+    const answer = yield* S.decodeEffect(SuggestAnswer)({
+      names: [],
+      categories: [
+        { rowNumber: 6, category: "components" },
+        { rowNumber: 2, category: "packaging" }
+      ],
+      columns: [
+        { field: "quantityOnHand", heading: "Stock now" },
+        { field: "tags", heading: "sku" }
+      ]
+    })
+    const checked = guard({ source, answer, by: suggestedByRule })
+    expect(checked.suggestions).toMatchObject([
+      { kind: "category", rowNumber: 6, to: "components" },
+      { kind: "column", field: "quantityOnHand", heading: "Stock now" }
+    ])
+    expect(checked.refused).toEqual([
+      { what: 'Category "packaging" for row 2', why: "It is not a row whose category is off the list." },
+      { what: 'Column "sku" for tags', why: "That heading is not in the file, or a field already reads it." }
+    ])
+
+    const asked = digest(source)
+    const wire: SuggestDigest.Encoded = {
+      rowsWithoutName: [
+        { rowNumber: 5, sku: "AAA-0004", description: "Copper plate for general use.", category: "raw-materials" }
+      ],
+      rowsWithoutCategory: [{ rowNumber: 6, written: "Misc", name: "Brass Hook", description: "" }],
+      categories: ["raw-materials", "components", "finished-goods", "packaging", "supplies"],
+      fieldsWithoutColumn: asked.fieldsWithoutColumn,
+      unusedHeadings: [{ heading: "Stock now", filled: 5, examples: ["10", "200", "40"] }]
+    }
+    expect(wire.fieldsWithoutColumn).toContainEqual({ field: "quantityOnHand", label: "Quantity on hand" })
+    const expected = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(wire)
+    yield* new TestSchema.Asserts(S.fromJsonString(SuggestDigest)).encoding().succeedEffect(asked, expected)
+  })
+)

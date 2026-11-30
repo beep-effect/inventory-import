@@ -14,6 +14,9 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
@@ -32,11 +35,28 @@ export interface ModelAnswered<A> {
   readonly answeredBy: AnsweredBy.Model
 }
 
+const ScriptedAnswerKind = LiteralKit(["answer", "trouble"]).annotate({
+  identifier: "ScriptedAnswerKind",
+  description: "Whether the model twin gives an answer or reports trouble."
+})
+
+class ScriptedValue extends S.Opaque<ScriptedValue, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(ScriptedAnswerKind.Enum.answer), value: S.Unknown }).annotate({
+    identifier: "ScriptedValue",
+    description: "A model twin's answer before the question's schema decodes it."
+  })
+) {}
+
+class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(ScriptedAnswerKind.Enum.trouble),
+    trouble: AiTrouble,
+    retryable: S.Boolean
+  }).annotate({ identifier: "ScriptedTrouble", description: "The trouble reported by the model twin." })
+) {}
+
 /** What a twin answers one question with: a value (decoded through the question's schema), or a trouble. */
-export const ScriptedAnswer = S.Union([
-  S.Struct({ kind: S.tag("answer"), value: S.Unknown }),
-  S.Struct({ kind: S.tag("trouble"), trouble: AiTrouble, retryable: S.Boolean })
-]).pipe(
+export const ScriptedAnswer = ScriptedAnswerKind.mapMembers(() => Tuple.make(ScriptedValue, ScriptedTrouble)).pipe(
   S.annotate({ identifier: "ScriptedAnswer", description: "An answer or a model trouble supplied to the model twin." }),
   S.toTaggedUnion("kind")
 )

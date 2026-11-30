@@ -28,8 +28,8 @@ import type { Member } from "@inventory/kernel/Member"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import { removedLine, reopenedLine } from "../Draft/ImportActivity.rules.ts"
-import type { ComparedAt, ImportStoreShape } from "../Import/ImportStore.port.ts"
-import { draftTries } from "../Import/ImportStore.port.ts"
+import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
+import { ComparedAt, draftTries } from "../Import/ImportStore.port.ts"
 import type { CompareAtMatch } from "../Import/Rematch.rules.ts"
 import {
   planMatch,
@@ -123,7 +123,10 @@ export const memoryDrafts = ({
         if (found.value.draft.choicesJson !== draft.choicesJson) return [decisionsRematched, state]
         // Its rows that waited were compared at another revision than the draft is at, or another save has named a row
         // since (one that changed nothing moves no revision): nothing is saved.
-        const now = { revision: found.value.draft.revision, saves: found.value.saves }
+        const now = ComparedAt.make(
+          { revision: found.value.draft.revision, saves: found.value.saves },
+          { disableChecks: true }
+        )
         if (O.exists(expected, (at) => at.revision !== now.revision || at.saves !== now.saves)) {
           return [decisionsMoved, state]
         }

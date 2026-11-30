@@ -29,6 +29,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
 
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
@@ -413,55 +414,54 @@ export const writesOf = (input: {
   readonly compared: DraftCompared
   readonly batch: ReadonlyArray<DraftRowsInput>
 }): ReadonlyArray<DraftWrite> => {
-  let facts = input.stored
-  let organizationId = input.organizationId
-  const writes: Array<DraftWrite> = []
-  for (const one of input.batch) {
-    const before = placeOf(facts)
-    const added = factsOf(one, facts)
-    facts = [...facts, ...added]
-    const after = placeOf(facts)
-    const known = knownOf(facts)
-    const found = foundOf(known, input.compared)
-    const rows = A.map(touchedBy(one, known), (row) => ({
-      row,
-      written: O.zipWith(R.get(found.reads, row), shapedBy(known, row), (decision, shaped) =>
-        DecisionRow.make({ row: RowKey.make(row), decision, holds: shaped.holds, by: shaped.by })
-      )
-    }))
-    const passed = A.filter(
-      matchedOf(facts),
-      (match) => match.matching >= 1 && match.change > before && match.change <= after
-    )
-    const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
-    const event = one.event
-    const { table } = input.compared
-    const removes = eventGuards.ImportRemoved(event)
-    const activity = eventGuards.ImportReopened(event)
-      ? O.some(
-          DraftActivity.make({
-            by: event.by,
-            ...reopenedLine({
-              fileName: table.fileName,
-              takenBack: standingAt(facts, event.change - 1) === "takenBack"
-            })
-          })
+  const [, writes] = A.mapAccum(
+    input.batch,
+    { facts: input.stored, organizationId: input.organizationId },
+    (prior, one) => {
+      const before = placeOf(prior.facts)
+      const added = factsOf(one, prior.facts)
+      const facts = [...prior.facts, ...added]
+      const after = placeOf(facts)
+      const known = knownOf(facts)
+      const found = foundOf(known, input.compared)
+      const rows = A.map(touchedBy(one, known), (row) => ({
+        row,
+        written: O.zipWith(R.get(found.reads, row), shapedBy(known, row), (decision, shaped) =>
+          DecisionRow.make({ row: RowKey.make(row), decision, holds: shaped.holds, by: shaped.by })
         )
-      : removes
+      }))
+      const passed = A.filter(
+        matchedOf(facts),
+        (match) => match.matching >= 1 && match.change > before && match.change <= after
+      )
+      const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
+      const event = one.event
+      const { table } = input.compared
+      const removes = eventGuards.ImportRemoved(event)
+      const activity = eventGuards.ImportReopened(event)
         ? O.some(
             DraftActivity.make({
               by: event.by,
-              ...removedLine({
+              ...reopenedLine({
                 fileName: table.fileName,
-                rowCount: table.rows.length,
-                imported: A.some(stoodOf(facts), (fact) => fact.change < event.change && fact.standing === "imported")
+                takenBack: standingAt(facts, event.change - 1) === "takenBack"
               })
             })
           )
-        : O.none()
-    if (eventGuards.ImportStaged(event)) organizationId = O.some(event.organizationId)
-    writes.push(
-      DraftWrite.make({
+        : removes
+          ? O.some(
+              DraftActivity.make({
+                by: event.by,
+                ...removedLine({
+                  fileName: table.fileName,
+                  rowCount: table.rows.length,
+                  imported: A.some(stoodOf(facts), (fact) => fact.change < event.change && fact.standing === "imported")
+                })
+              })
+            )
+          : O.none()
+      const organizationId = eventGuards.ImportStaged(event) ? O.some(event.organizationId) : prior.organizationId
+      const write = DraftWrite.make({
         importId: one.key.id,
         start: eventGuards.ImportStaged(event)
           ? O.some(
@@ -507,8 +507,9 @@ export const writesOf = (input: {
         takenBack: A.flatten(named),
         at: DraftPlace.make({ change: after, standing: standingAt(facts, after) })
       })
-    )
-  }
+      return Tuple.make({ facts, organizationId }, write)
+    }
+  )
   return writes
 }
 

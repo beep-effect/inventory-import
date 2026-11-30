@@ -36,7 +36,7 @@ import { AllowanceAnswer, taken } from "../Answer/values/AllowanceAnswer.value.t
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { SuggestSource } from "./Suggest.rules.ts"
-import { answerByRules, digest, guard, questions, suggestLines } from "./Suggest.rules.ts"
+import { SuggestDigest, answerByRules, digest, guard, questions, suggestLines } from "./Suggest.rules.ts"
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
@@ -55,7 +55,7 @@ export const usedUpSentence = (words: string): string => `${words}, so the rules
 /** Why nobody was asked when every open row already has a suggestion, or none can have one. */
 export const nothingToAsk = "Nothing was left to suggest, so no model was asked."
 
-const toJson = S.encodeUnknownEffect(S.fromJsonString(S.Unknown))
+const toJson = S.encodeEffect(S.fromJsonString(SuggestDigest))
 
 // What the model is told. It picks and names; it is never asked to count or to rate itself.
 const system = A.join(

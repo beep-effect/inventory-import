@@ -208,6 +208,25 @@ describe("the fixed rules", () => {
     expect(Result.isSuccess(checkCommand({ changes: answer.success, columns: flagged, searchable: false }))).toBe(true)
   })
 
+  it("keeps the earliest matching heading and prefers a boolean for the same heading", () => {
+    const select = column({
+      id: "select",
+      label: "Active links",
+      type: "select",
+      operators: ["inArray"],
+      values: ["Yes", "No"]
+    })
+    const flag = column({ id: "flag", label: "Active", type: "boolean", operators: ["eq"] })
+    const exactFlag = column({ id: "exact", label: "Active links", type: "boolean", operators: ["eq"] })
+    const prompt = "only active links"
+    expect(readByRules({ prompt, columns: [flag, select] })).toEqual(
+      Result.succeed([{ kind: "filter", column: "select", operator: "inArray", values: ["Yes"] }])
+    )
+    expect(readByRules({ prompt, columns: [select, exactFlag] })).toEqual(
+      Result.succeed([{ kind: "filter", column: "exact", operator: "eq", values: ["true"] }])
+    )
+  })
+
   it("read every request the README, the box's hint and its suggestions offer on the Items table", () => {
     const withKilogram: ColumnCatalog = A.map(items, (entry) =>
       entry.id === "unit" ? { ...entry, values: [...entry.values, "Kilogram"] } : entry

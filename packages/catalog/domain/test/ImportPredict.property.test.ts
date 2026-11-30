@@ -248,13 +248,16 @@ const sameAsTheHost = Effect.fnUntraced(function* (
 ): Effect.fn.Return<number, ReadFailed, Scope.Scope> {
   const clients = yield* hosted
   const ana = clients.ana.member
-  let last: O.Option<Sent["commits"]> = O.none()
-  let accepted = 0
-  yield* Effect.forEach(
+  const initial: { readonly last: O.Option<Sent["commits"]>; readonly accepted: number } = {
+    last: O.none(),
+    accepted: 0
+  }
+  const { accepted } = yield* Effect.reduce(
     steps,
-    Effect.fnUntraced(function* (step, index): Effect.fn.Return<void, ReadFailed> {
+    () => initial,
+    Effect.fnUntraced(function* (state, step, index): Effect.fn.Return<typeof initial, ReadFailed> {
       // What Ana's screen holds: the view's state and cursor once it has every write so far.
-      const held = yield* O.match(last, {
+      const held = yield* O.match(state.last, {
         onNone: () => Effect.succeed({ state: Import.definition.initial, cursor: 0 }),
         onSome: (commits) =>
           ana.ImportStatus.snapshot(importId, { atLeast: commits }).pipe(
@@ -275,17 +278,15 @@ const sameAsTheHost = Effect.fnUntraced(function* (
       const sent = yield* Effect.result(act.send(clients[whoOf(step.who)], { commandId, consistency: "strong" }))
       if ("rejection" in prediction) {
         expect(sent).toEqual(Result.fail(prediction.rejection))
-        return
+        return state
       }
       // A prediction the model cannot make here is a failure too: every `decide` of an import runs synchronously.
       expect("events" in prediction ? "Accepted" : prediction).toBe("Accepted")
-      if (!("events" in prediction)) return
+      if (!("events" in prediction)) return state
       const receipt = yield* Result.match(sent, {
         onFailure: (refused) => Effect.die(refused),
         onSuccess: Effect.succeed
       })
-      accepted += 1
-      last = O.some(receipt.commits)
       const recorded = yield* ana.ImportStatus.list(importId, { atLeast: receipt.commits, after: held.cursor })
       expect(A.map(recorded.entries, ({ event }) => event)).toEqual(prediction.events)
       expect(A.map(recorded.entries, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
@@ -293,8 +294,8 @@ const sameAsTheHost = Effect.fnUntraced(function* (
       )
       const after = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
       expect(after).toEqual(prediction.state)
-    }),
-    { concurrency: 1, discard: true }
+      return { last: O.some(receipt.commits), accepted: state.accepted + 1 }
+    })
   )
   return accepted
 })

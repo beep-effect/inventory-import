@@ -13,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -38,7 +39,7 @@ import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedD
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ItemFields, maxNameLength, skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { decimalUnits, unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
@@ -66,7 +67,7 @@ import {
   wasRead,
   wholeNumber
 } from "./CellReading.rules.ts"
-import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, sameValues } from "./CellRules.rules.ts"
+import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, isSku, sameValues } from "./CellRules.rules.ts"
 import { keepSome } from "./Mapping.rules.ts"
 import type { Context, FileRow } from "./internal/context.ts"
 import { makeContext, ofEachField, preferredOf } from "./internal/context.ts"
@@ -163,6 +164,7 @@ export const problemKinds = [
 ] as const
 /** The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API. */
 export type ProblemKindId = (typeof problemKinds)[number]["id"]
+const isItemName = S.is(ItemFields.fields.name)
 const problemKindId = S.Literals(A.map(problemKinds, (kind) => kind.id))
 
 /** A change to one cell that a rule proposes, with who proposes it, how sure it is and the evidence. */
@@ -176,9 +178,9 @@ export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol
     lossless: S.Boolean,
     confidence: Confidence,
     basis: S.String,
-    alternatives: S.Array(S.String),
-    labels: S.Array(S.String),
-    targets: S.Array(Field),
+    alternatives: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    labels: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    targets: S.Array(Field).pipe(S.withConstructorDefault(Effect.succeed([]))),
     group: S.String
   }).annotate({ identifier: "Proposal", description: "The review's Proposal record." })
 ) {}
@@ -231,10 +233,10 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
     field: S.Option(Field),
     message: S.String,
     ask: S.Option(S.String),
-    choices: S.Array(S.String),
-    note: S.Option(S.String),
-    proposal: S.Option(Proposal),
-    rivals: S.Array(S.String)
+    choices: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    note: S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    proposal: S.Option(Proposal).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    rivals: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([])))
   }).annotate({ identifier: "Problem", description: "The review's Problem record." })
 ) {}
 /** The Problem record on the wire. */
@@ -462,17 +464,17 @@ export class Review extends S.Opaque<Review, { readonly brand: unique symbol }>(
     rows: S.Array(ReviewedRow),
     totalRows: S.Array(S.Finite),
     counts: S.Struct({
-      rows: S.Finite,
-      fileRows: S.Finite,
-      ready: S.Finite,
-      needs: S.Finite,
-      decision: S.Finite,
-      cannot: S.Finite,
-      out: S.Finite,
-      already: S.Finite,
-      updates: S.Finite
+      rows: S.Natural,
+      fileRows: S.Natural,
+      ready: S.Natural,
+      needs: S.Natural,
+      decision: S.Natural,
+      cannot: S.Natural,
+      out: S.Natural,
+      already: S.Natural,
+      updates: S.Natural
     }),
-    fixed: S.Struct({ rows: S.Finite, cells: S.Finite }),
+    fixed: S.Struct({ rows: S.Natural, cells: S.Natural }),
     sums: S.Struct({ fileStockValue: S.String, readyStockValue: S.String, readyQuantities: S.Array(UnitTotal) })
   }).annotate({ identifier: "Review", description: "The review's Review record." })
 ) {}
@@ -664,9 +666,7 @@ const problemsOf: {
           message: wrong.message,
           ask: wrong.ask,
           choices: wrong.choices,
-          note: O.none(),
-          proposal: proposed,
-          rivals: []
+          proposal: proposed
         })
       })
     )
@@ -679,11 +679,7 @@ const problemsOf: {
               tone: "blocker",
               field: O.some("sku"),
               message: `SKU ${named(cellValue(values.sku))} is already there: an item your organization has uses it.`,
-              ask: O.some("Type another SKU"),
-              choices: [],
-              note: O.none(),
-              proposal: O.none(),
-              rivals: []
+              ask: O.some("Type another SKU")
             })
           ]
         : []
@@ -708,9 +704,7 @@ const problemsOf: {
               ? `This row is a copy of row ${where}.`
               : `SKU ${named(inCapitals(cellValue(values.sku)))} is also on row ${where} with different values. Keep one row, or leave one out.`,
             ask: O.some("Type another SKU"),
-            choices: [],
             note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
-            proposal: O.none(),
             rivals: ids
           })
         ]
@@ -756,10 +750,9 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
   const dimensions = readDimensions(values.dimensions)
   const vendors = readVendors(values.vendors)
   if (
-    !skuPattern.test(values.sku)
-    || Str.isEmpty(values.name)
+    !isSku(values.sku)
+    || !isItemName(values.name)
     || hasSpacesRound(values.name)
-    || values.name.length > maxNameLength
     || O.isNone(category)
     || O.isNone(uom)
     || O.isNone(cost)
@@ -925,7 +918,7 @@ export const review = (input: {
     const already =
       mine
       || (O.isSome(storedItem)
-        && skuPattern.test(values.sku)
+        && isSku(values.sku)
         && (O.isNone(item) ? !theirs : !differs || StoredChoice.guards.keep(decision.stored)))
     return {
       row,
@@ -974,9 +967,7 @@ export const review = (input: {
             )}). Keep the stored item, or replace it with this row.`,
             ask: O.none(),
             choices: ["keep", "replace"],
-            note: O.some(`${plural(entry.stored.length, "value differs", "values differ")}`),
-            proposal: O.none(),
-            rivals: []
+            note: O.some(`${plural(entry.stored.length, "value differs", "values differ")}`)
           })
         : O.none()
     const all = problemsOf(

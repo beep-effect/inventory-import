@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { maxNameLength, skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
@@ -37,7 +37,8 @@ import {
   isBlank,
   isBooleanField,
   isCountField,
-  isDateField
+  isDateField,
+  isSku
 } from "../CellRules.rules.ts"
 import type { ProblemKindId } from "../Review.rules.ts"
 import type { Context } from "./context.ts"
@@ -84,8 +85,8 @@ export const fault: {
   }
   if (empty) return O.none()
   if (field === "sku") {
-    if (skuPattern.test(text)) return O.none()
-    return hasSpacesRound(text) && skuPattern.test(cellValue(text))
+    if (isSku(text)) return O.none()
+    return hasSpacesRound(text) && isSku(cellValue(text))
       ? O.some({ kind: "spaces", message: `SKU ${said(text)} has spaces around it.`, ask: O.none(), choices: [] })
       : O.some({
           kind: "sku",

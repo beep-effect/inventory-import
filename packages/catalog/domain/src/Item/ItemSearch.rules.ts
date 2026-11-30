@@ -101,10 +101,19 @@ export const WordMatch = S.TaggedUnion({
 export type WordMatch = typeof WordMatch.Type
 /** The comparison on the wire. */
 export declare namespace WordMatch {
-  export type Encoded =
-    | { readonly _tag: "Indexed"; readonly word: string; readonly phrase: string }
-    | { readonly _tag: "Contains"; readonly word: string; readonly patterns: ReadonlyArray<string> }
-    | { readonly _tag: "Close"; readonly word: string; readonly patterns: ReadonlyArray<string> }
+  export type Indexed = Extract<WordMatch, { readonly _tag: "Indexed" }>
+  export namespace Indexed {
+    export type Encoded = { readonly _tag: "Indexed"; readonly word: string; readonly phrase: string }
+  }
+  export type Contains = Extract<WordMatch, { readonly _tag: "Contains" }>
+  export namespace Contains {
+    export type Encoded = { readonly _tag: "Contains"; readonly word: string; readonly patterns: ReadonlyArray<string> }
+  }
+  export type Close = Extract<WordMatch, { readonly _tag: "Close" }>
+  export namespace Close {
+    export type Encoded = { readonly _tag: "Close"; readonly word: string; readonly patterns: ReadonlyArray<string> }
+  }
+  export type Encoded = Indexed.Encoded | Contains.Encoded | Close.Encoded
 }
 
 const { Close, Contains, Indexed } = WordMatch.cases
