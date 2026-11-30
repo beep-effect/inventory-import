@@ -105,20 +105,19 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
  * Every file under `dir`, or none when it is not there. Walked a folder at a time: the file system the harness
  * provides lists nothing with `recursive` (seen: a folder holding a database answered an empty list).
  */
-const filesUnder = (
+const filesUnder = Effect.fnUntraced(function* (
   dir: string
-): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const there = yield* fs.exists(dir)
-    if (!there) return A.empty<string>()
-    const info = yield* fs.stat(dir)
-    if (info.type === "File") return A.of(dir)
-    if (info.type !== "Directory") return A.empty<string>()
-    const names = yield* fs.readDirectory(dir)
-    const nested = yield* Effect.forEach(names, (name) => filesUnder(`${dir}/${name}`), { concurrency: 1 })
-    return A.flatten(nested)
-  })
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const there = yield* fs.exists(dir)
+  if (!there) return A.empty<string>()
+  const info = yield* fs.stat(dir)
+  if (info.type === "File") return A.of(dir)
+  if (info.type !== "Directory") return A.empty<string>()
+  const names = yield* fs.readDirectory(dir)
+  const nested = yield* Effect.forEach(names, (name) => filesUnder(`${dir}/${name}`), { concurrency: 1 })
+  return A.flatten(nested)
+})
 
 // What was under the runtime's folder before this run: only what the run adds is removed after it.
 const before = beforeAll(filesUnder(runtimeData))

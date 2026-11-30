@@ -19,15 +19,18 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import type { Scope } from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
 import * as RpcClient from "effect/rpc/RpcClient"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import { vi } from "vitest"
 
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { openPage, pageStart } from "./support/page.ts"
 
@@ -104,8 +107,13 @@ const receiving: {
     ).pipe(Layer.provide(protocol))
 )
 
-it.live("a model's call and live read carry the page's trace only once its exporters are plugged in", () =>
-  Effect.gen(function* () {
+type AllowanceReadError = Effect.Error<
+  ReturnType<Effect.Success<typeof UsageMemberApi.Client>["AllowanceToday"]["get"]>
+>
+
+it.live(
+  "a model's call and live read carry the page's trace only once its exporters are plugged in",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, ConsistencyTimeout | AllowanceReadError, Scope> {
     openPage({ ...pageStart() })
     vi.resetModules()
     const [models, telemetry, modelApp, lookups, members, ids, memberApi, Domain] = yield* Effect.all(

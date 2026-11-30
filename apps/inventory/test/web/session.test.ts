@@ -153,8 +153,9 @@ const loadAs: {
 const here = () => `${window.location.pathname}${window.location.search}`
 
 describe("the page's start", () => {
-  it.live("holds this tab's lock with nobody signed in", () =>
-    Effect.gen(function* () {
+  it.live(
+    "holds this tab's lock with nobody signed in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, nobody)
       expect(t.view().status).toBe("signed-out")
       expect(A.map(t.page.locks, (name) => A.headNonEmpty(Str.split(name, ":")))).toEqual([
@@ -164,8 +165,9 @@ describe("the page's start", () => {
     })
   )
 
-  it.live("asks the session once, and again when who is signed in is asked", () =>
-    Effect.gen(function* () {
+  it.live(
+    "asks the session once, and again when who is signed in is asked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       expect([t.page.asked.length, t.who(), t.asked()]).toEqual([1, "mem_dana/org_prairie", false])
       t.ask()
@@ -176,8 +178,9 @@ describe("the page's start", () => {
 })
 
 describe("who is signed in, asked again", () => {
-  it.live("the same member: they stay signed in and drawn all along, and nothing is left", () =>
-    Effect.gen(function* () {
+  it.live(
+    "the same member: they stay signed in and drawn all along, and nothing is left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       const drawn: Array<string> = []
       const members: Array<string> = []
@@ -194,8 +197,9 @@ describe("who is signed in, asked again", () => {
     })
   )
 
-  it.live("anybody else, another organization, nobody or no organization: the page is left, and never theirs", () =>
-    Effect.gen(function* () {
+  it.live(
+    "anybody else, another organization, nobody or no organization: the page is left, and never theirs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       for (const answer of [
         signedInAs({ who: "marcus", organization: "prairie" }),
         signedInAs({ who: "dana", organization: "northline" }),
@@ -251,8 +255,9 @@ describe("who is signed in, asked again", () => {
     }, Effect.scoped)
   )
 
-  it.live("a page the browser brings back after it was left is loaded again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a page the browser brings back after it was left is loaded again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.ask()
       yield* settle
@@ -263,8 +268,9 @@ describe("who is signed in, asked again", () => {
     })
   )
 
-  it.live("not answered: the member stays, nothing is certain, and it is asked again when the connection is back", () =>
-    Effect.gen(function* () {
+  it.live(
+    "not answered: the member stays, nothing is certain, and it is asked again when the connection is back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.ask()
       yield* settle
@@ -284,8 +290,9 @@ describe("who is signed in, asked again", () => {
     })
   )
 
-  it.live("asked by somebody signing in where nobody was: the page goes on, as theirs", () =>
-    Effect.gen(function* () {
+  it.live(
+    "asked by somebody signing in where nobody was: the page goes on, as theirs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, nobody)
       t.registry.mount(t.session.refreshSession)
       t.registry.set(t.session.refreshSession, undefined)
@@ -299,8 +306,9 @@ describe("who is signed in, asked again", () => {
 })
 
 describe("the person's own switch of organization", () => {
-  it.live("goes on without a page load, as the member there, and nothing is certain from the press until it has", () =>
-    Effect.gen(function* () {
+  it.live(
+    "goes on without a page load, as the member there, and nothing is certain from the press until it has",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.pick("org_northline")
       expect([t.asked(), t.page.asked.length]).toEqual([true, 1])
@@ -311,8 +319,9 @@ describe("the person's own switch of organization", () => {
     })
   )
 
-  it.live("leaves what the address says of the organization behind: an import, a search, a filter", () =>
-    Effect.gen(function* () {
+  it.live(
+    "leaves what the address says of the organization behind: an import, a search, a filter",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       openPage({ ...pageStart() })
       const { addressInAnother } = yield* Effect.promise(
         () => import("../../src/web/components/app/AppSidebar.component.tsx")
@@ -324,8 +333,9 @@ describe("the person's own switch of organization", () => {
     })
   )
 
-  it.live("refused by the server: still the same member, and certain again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "refused by the server: still the same member, and certain again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       MutableRef.set(auth.refuses, true)
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.pick("org_northline")
@@ -335,8 +345,9 @@ describe("the person's own switch of organization", () => {
     })
   )
 
-  it.live("answered by somebody else's session in that organization: the page is left", () =>
-    Effect.gen(function* () {
+  it.live(
+    "answered by somebody else's session in that organization: the page is left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.pick("org_northline")
       yield* settle
@@ -357,8 +368,9 @@ describe("a session found ended", () => {
     return t.page
   })
 
-  it.live("takes its member back to where they were, once, and the sign-in page says they were signed out", () =>
-    Effect.gen(function* () {
+  it.live(
+    "takes its member back to where they were, once, and the sign-in page says they were signed out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const before = yield* ended("/?import=5&step=review")
       const t = yield* loadAs({ ...pageStart(), kept: before.kept, tab: before.tab }, nobody)
       expect(t.session.sessionEnded()).toBe(true)
@@ -371,8 +383,9 @@ describe("a session found ended", () => {
     })
   )
 
-  it.live("takes nobody else there: a search in the address is the person's own", () =>
-    Effect.gen(function* () {
+  it.live(
+    "takes nobody else there: a search in the address is the person's own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const before = yield* ended("/items?search=oak")
       const t = yield* loadAs(
         {
@@ -399,8 +412,9 @@ class SaveServer extends Context.Service<SaveServer, SaveServerShape>()(
 ) {}
 
 describe("a write pressed on the page", () => {
-  it.live("while who is signed in is asked again is never sent as somebody else", () =>
-    Effect.gen(function* () {
+  it.live(
+    "while who is signed in is asked again is never sent as somebody else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const page = openPage({ ...pageStart() })
       vi.resetModules()
       const [root, api, member, http, HttpClient, HttpClientRequest, HttpClientResponse] = yield* Effect.all(
@@ -463,8 +477,9 @@ describe("a write pressed on the page", () => {
 })
 
 describe("what is typed, chosen or open", () => {
-  it.live("is one member's: kept when the same member is asked again, and gone in another organization", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is one member's: kept when the same member is asked again, and gone in another organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       const [addPerson, activity, upload, uploading, assistant, machine] = yield* Effect.all(
         [
@@ -532,8 +547,9 @@ describe("the workspace", () => {
       : O.none()
   })
 
-  it.live("stays drawn, the same one, while who is signed in is asked again and when it could not be read", () =>
-    Effect.gen(function* () {
+  it.live(
+    "stays drawn, the same one, while who is signed in is asked again and when it could not be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* load({ ...pageStart() })
       const first = yield* gate(t)
       expect(first).toEqual(O.none())
@@ -550,8 +566,9 @@ describe("the workspace", () => {
     })
   )
 
-  it.live("is another one, with nothing typed or open in it, in another organization", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is another one, with nothing typed or open in it, in another organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.pick("org_northline")
       yield* settle
@@ -669,8 +686,9 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
 })
 
 describe("somebody else signed in in another tab of the browser", () => {
-  it.live("is asked at once: what Dana presses is never sent as Marcus, and nothing of his is drawn as hers", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is asked at once: what Dana presses is never sent as Marcus, and nothing of his is drawn as hers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* browserWithServer()
       expect(t.drawn()).toBe("rows of mem_dana/org_prairie")
       t.marcusSignsInElsewhere(true)
@@ -690,8 +708,9 @@ describe("somebody else signed in in another tab of the browser", () => {
     })
   )
 
-  it.live("before this tab has heard of it: the server refuses what is named for Dana, and nothing is taken", () =>
-    Effect.gen(function* () {
+  it.live(
+    "before this tab has heard of it: the server refuses what is named for Dana, and nothing is taken",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* browserWithServer()
       t.marcusSignsInElsewhere(false)
       t.registry.set(t.save, undefined)
@@ -710,8 +729,9 @@ describe("somebody else signed in in another tab of the browser", () => {
     })
   )
 
-  it.live("as Dana again (the cookie changed back): what she pressed is sent once more, as her", () =>
-    Effect.gen(function* () {
+  it.live(
+    "as Dana again (the cookie changed back): what she pressed is sent once more, as her",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* browserWithServer()
       t.marcusSignsInElsewhere(false)
       t.registry.set(t.save, undefined)
@@ -723,8 +743,9 @@ describe("somebody else signed in in another tab of the browser", () => {
     })
   )
 
-  it.live("is asked again when this tab is shown, or gains focus, after it was hidden", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is asked again when this tab is shown, or gains focus, after it was hidden",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       window.dispatchEvent(new Event("focus"))
       document.dispatchEvent(new Event("visibilitychange"))
@@ -744,8 +765,9 @@ describe("somebody else signed in in another tab of the browser", () => {
     })
   )
 
-  it.live("is told by this tab at its own switch, and when it finds the session ended", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is told by this tab at its own switch, and when it finds the session ended",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       const said = () => t.page.kept[t.session.changedKey]
       expect(said()).toBeUndefined()
@@ -765,8 +787,9 @@ describe("somebody else signed in in another tab of the browser", () => {
 })
 
 describe("the person's own switch, pressed while who is signed in is already asked", () => {
-  it.live("is hers when that ask answers in the organization she chose: nothing is left, and nothing reloaded", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is hers when that ask answers in the organization she chose: nothing is left, and nothing reloaded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const held = Promise.withResolvers<void>()
       MutableRef.set(auth.hold, O.some(held.promise))
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
@@ -787,8 +810,9 @@ describe("the person's own switch, pressed while who is signed in is already ask
     })
   )
 
-  it.live("answered there for somebody else's account: the page is left", () =>
-    Effect.gen(function* () {
+  it.live(
+    "answered there for somebody else's account: the page is left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const held = Promise.withResolvers<void>()
       MutableRef.set(auth.hold, O.some(held.promise))
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
@@ -804,8 +828,9 @@ describe("the person's own switch, pressed while who is signed in is already ask
     })
   )
 
-  it.live("a write she pressed for the organization she left is said as not sent, in words", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a write she pressed for the organization she left is said as not sent, in words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const held = Promise.withResolvers<void>()
       MutableRef.set(auth.hold, O.some(held.promise))
       const t = yield* browserWithServer()
@@ -838,8 +863,9 @@ describe("the person's own switch, pressed while who is signed in is already ask
 })
 
 describe("a read refused while the person switches organization", () => {
-  it.live("is not taken where she went, and is read again when she is back: never left as being read for good", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is not taken where she went, and is read again when she is back: never left as being read for good",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* browserWithServer()
       const go = Effect.fnUntraced(function* (organization: "prairie" | "northline"): Effect.fn.Return<void, never> {
         t.registry.mount(t.session.switchOrganization)
@@ -863,8 +889,9 @@ describe("a read refused while the person switches organization", () => {
 })
 
 describe("leaving the page", () => {
-  it.live("lets every read the person held go from memory", () =>
-    Effect.gen(function* () {
+  it.live(
+    "lets every read the person held go from memory",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* browserWithServer()
       expect(t.api.heldReadMembers()).toEqual(["mem_dana/org_prairie"])
       t.member.askWhoIsSignedIn(t.registry)
@@ -879,8 +906,9 @@ describe("leaving the page", () => {
 describe("the screen that creates a first organization", () => {
   const otherAccount = `{"status":"no-organization","email":"ada@example.com","organizations":[],"features":{"testAccounts":null,"pwnedPasswordCheck":false,"signUp":"closed"}}`
 
-  it.live("is one account's: another account, or nobody, leaves it, so nothing typed there is theirs", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is one account's: another account, or nobody, leaves it, so nothing typed there is theirs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       for (const answer of [otherAccount, nobody, signedInAs({ who: "marcus", organization: "prairie" })]) {
         const t = yield* loadAs({ ...pageStart() }, inNoOrganization)
         t.ask()

@@ -3,18 +3,23 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import type { SchemaError } from "effect/Schema"
 import * as Tracer from "effect/Tracer"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 
 // Every service call is a span named Service.method, and inside a request each carries the organization's and the
@@ -45,8 +50,13 @@ layer(
     Layer.provideMerge(Recording)
   )
 )("service spans", (it) => {
-  it.effect("are named for the service and method, and carry the tenant and actor ids, not the name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "are named for the service and method, and carry the tenant and actor ids, not the name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      TestApiNeeds<"system" | "activity" | "assistant">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["activity", "assistant", "system"])
       yield* client.activity.recent()
       yield* client.assistant.view({

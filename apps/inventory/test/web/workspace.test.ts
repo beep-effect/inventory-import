@@ -108,25 +108,25 @@ const pages = {
 describe("the workspace", () => {
   it.live(
     "says what became of the member's unsaved decisions above every page, and nothing when there is nothing",
-    () =>
-      Effect.gen(function* () {
-        for (const [at, name] of R.toEntries(pages)) {
-          const t = yield* load(at, { [noticesKey]: removed })
-          const html = yield* t.drawn
-          expect([
-            Str.includes(name)(html),
-            Str.includes("items_messy.csv was removed")(html),
-            Str.includes("Row 12")(html)
-          ]).toEqual([true, true, true])
-        }
-        const t = yield* load("/", {})
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      for (const [at, name] of R.toEntries(pages)) {
+        const t = yield* load(at, { [noticesKey]: removed })
         const html = yield* t.drawn
-        expect([Str.includes("THE IMPORT PAGE")(html), Str.includes("was removed")(html)]).toEqual([true, false])
-      })
+        expect([
+          Str.includes(name)(html),
+          Str.includes("items_messy.csv was removed")(html),
+          Str.includes("Row 12")(html)
+        ]).toEqual([true, true, true])
+      }
+      const t = yield* load("/", {})
+      const html = yield* t.drawn
+      expect([Str.includes("THE IMPORT PAGE")(html), Str.includes("was removed")(html)]).toEqual([true, false])
+    })
   )
 
-  it.live("says when who is signed in could not be checked, and goes on drawing the page", () =>
-    Effect.gen(function* () {
+  it.live(
+    "says when who is signed in could not be checked, and goes on drawing the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const said = "We could not check that you are still signed in"
       const t = yield* load("/items", {})
       const before = yield* t.drawn
@@ -146,8 +146,9 @@ describe("the workspace", () => {
     })
   )
 
-  it.live("keeps the browser's question before the page is left, whatever page is shown", () =>
-    Effect.gen(function* () {
+  it.live(
+    "keeps the browser's question before the page is left, whatever page is shown",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* load("/people", {})
       yield* t.drawn
       expect(A.some(drawing.mounted, (atom) => atom === t.imports.askBeforeLeaving)).toBe(true)
