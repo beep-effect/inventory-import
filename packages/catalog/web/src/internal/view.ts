@@ -123,17 +123,24 @@ const operatorWords: Record<ViewOperator, string> = {
   isNotEmpty: "is set"
 }
 
-const labelOf = (columns: ColumnCatalog, id: string) =>
+const labelOf: {
+  (id: string): (columns: ColumnCatalog) => string
+  (columns: ColumnCatalog, id: string): string
+} = dual(2, (columns: ColumnCatalog, id: string): string =>
   O.match(
     A.findFirst(columns, (column) => column.id === id),
     { onNone: () => id, onSome: (column) => column.label }
   )
+)
 
-const valueWords = (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string> => {
+const valueWords: {
+  (values: ReadonlyArray<string>): (column: O.Option<CatalogColumn>) => O.Option<string>
+  (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string>
+} = dual(2, (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string> => {
   if (O.exists(column, (column) => column.type === "boolean")) return O.some(values[0] === "true" ? "Yes" : "No")
   if (values.length > 1) return O.some(`${A.join(A.dropRight(values, 1), ", ")} or ${values[values.length - 1]}`)
   return A.head(values)
-}
+})
 
 /**
  * The change in the past tense, for the list of applied changes.
@@ -324,12 +331,15 @@ const targets: (change: ViewChange) => ReadonlyArray<string> = ViewChange.match(
           : [change.what]
 })
 
-const touches = (a: string, b: string) => {
+const touches: {
+  (b: string): (a: string) => boolean
+  (a: string, b: string): boolean
+} = dual(2, (a: string, b: string): boolean => {
   if (a === b) return true
   const [kindA, nameA] = Str.split(a, ":")
   const [kindB, nameB] = Str.split(b, ":")
   return kindA === kindB && (nameA === "*" || nameB === "*")
-}
+})
 
 /**
  * Whether a later change set the same part of the view (the order, one column's filter, one column's visibility):

@@ -89,6 +89,8 @@
       "packages/foundation/primitive/types/tsconfig.test.json",
       "packages/foundation/testing/test-throw/tsconfig.json",
       "packages/foundation/typing/unsafe-assert/tsconfig.json",
+      "packages/foundation/ui-system/form/tsconfig.json",
+      "packages/foundation/ui-system/form/tsconfig.test.json",
       "packages/infra/tsconfig.json",
       "packages/infra/tsconfig.test.json",
       "packages/kernel/tsconfig.json",

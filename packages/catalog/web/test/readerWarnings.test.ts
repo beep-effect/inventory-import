@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { readerWarnings, stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
@@ -16,8 +17,14 @@ import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import { built, workbookStart } from "./xlsxCorpus.ts"
 
 const text = (ref: string) => (value: string) => `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`
-const row = (r: number, cells: string) =>
-  `<row r="${r}">${text(`A${r}`)(r === 1 ? "SKU" : `ABC-100${r}`)}${text(`B${r}`)(r === 1 ? "Name" : "Bolt")}${cells}</row>`
+const row: {
+  (cells: string): (r: number) => string
+  (r: number, cells: string): string
+} = dual(
+  2,
+  (r: number, cells: string): string =>
+    `<row r="${r}">${text(`A${r}`)(r === 1 ? "SKU" : `ABC-100${r}`)}${text(`B${r}`)(r === 1 ? "Name" : "Bolt")}${cells}</row>`
+)
 const sheetOf = (rows: string) =>
   `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows}</sheetData></worksheet>`
 const heading = row(1, `${text("C1")("Quantity")}${text("D1")("Bay")}`)

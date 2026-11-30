@@ -9,6 +9,7 @@
 import * as Generated from "@effect/ai-openrouter/Generated"
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
@@ -31,6 +32,7 @@ import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
@@ -78,17 +80,20 @@ const attemptError = (reason: AiError.AiError["reason"]) =>
 const busy = () => attemptError(AiError.RateLimitError.make({}))
 const refused = () => attemptError(AiError.AuthenticationError.make({ kind: "InvalidKey" }))
 
-const captureWarnings = () => {
-  const warnings = MutableRef.make<ReadonlyArray<ReturnType<typeof Logger.formatStructured.log>>>([])
-  const logger = Logger.layer([
-    Logger.make((entry) => {
-      if (entry.logLevel === "Warn") {
-        MutableRef.update(warnings, (all) => [...all, Logger.formatStructured.log(entry)])
-      }
-    })
-  ])
-  return { warnings, logger }
-}
+/** A warning as `Logger.consoleStructured` writes it to the console: one object, its annotations as data. */
+class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique symbol }>()(
+  S.Struct({
+    level: S.Literal("WARN").pipe(S.annotateKey({ description: "The level the structured logger names" })),
+    message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" })),
+    annotations: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The log's annotations, by key" }))
+  }).pipe($I.annoteSchema("LoggedWarning", { description: "A warning the structured logger wrote" }))
+) {}
+
+/** The structured logger in place of the default one, writing to the test's console (`TestConsole`). */
+const structuredLogs = Logger.layer([Logger.consoleStructured])
+
+/** The warnings the test's console holds, each the object the structured logger wrote, in order. */
+const warnings = Effect.map(TestConsole.logLines, A.filter(S.is(LoggedWarning)))
 
 const greet = OpenRouter.pipe(Effect.flatMap((openRouter) => pipe(prompt, openRouter.generateObject(Greeting))))
 const failure = greet.pipe(Effect.flip)
@@ -270,12 +275,11 @@ describe("a scripted model", () => {
   {
     const reason = AiError.AuthenticationError.make({ kind: "InvalidKey", http: {} })
     const run = OpenRouterTest.scripted([attemptError(reason)], { model, fallbackModels: [], policy: fast })
-    const { warnings, logger } = captureWarnings()
-    layer(Layer.merge(run.layer, logger))("an HTTP error without a response or body", (it) => {
+    layer(Layer.merge(run.layer, structuredLogs))("an HTTP error without a response or body", (it) => {
       it.effect("logs only the error tag as its detail", () =>
         Effect.gen(function* () {
           yield* failure
-          const entries = MutableRef.get(warnings)
+          const entries = yield* warnings
           expect(entries).toHaveLength(1)
           expect(entries[0]).toMatchObject({
             message: "Model call failed",
@@ -354,8 +358,7 @@ describe("a scripted model", () => {
       nextDoubleUnsafe: () => 0.25,
       nextIntUnsafe: () => 0
     })
-    const { warnings, logger } = captureWarnings()
-    layer(Layer.mergeAll(run.layer, random, logger))("positive retry backoff", (it) => {
+    layer(Layer.mergeAll(run.layer, random, structuredLogs))("positive retry backoff", (it) => {
       it.effect("doubles the jittered delay between attempts", () =>
         Effect.gen(function* () {
           const fiber = yield* Effect.forkChild(greet)
@@ -369,7 +372,7 @@ describe("a scripted model", () => {
           expect(run.calls()).toBe(3)
           const answer = yield* Fiber.join(fiber)
           expect(answer.value.greeting).toBe("Hello")
-          const entries = MutableRef.get(warnings)
+          const entries = yield* warnings
           const failedAttempt = expect.objectContaining({
             message: "Model call failed",
             annotations: expect.objectContaining({ "ai.model": model })
@@ -632,7 +635,6 @@ describe("over OpenRouter's real client", () => {
     ]
   ] as const) {
     const refusedCalls = MutableRef.make(0)
-    const { warnings, logger } = captureWarnings()
     layer(
       OpenRouterTest.overHttp(
         OpenRouterSettings.make({ ...settings, apiKey: O.some(Redacted.make(key)) }),
@@ -647,14 +649,14 @@ describe("over OpenRouter's real client", () => {
           )
         },
         fast
-      ).pipe(Layer.merge(logger))
+      ).pipe(Layer.merge(structuredLogs))
     )(`HTTP 401 with ${name}`, (it) => {
       it.effect("refuses once and keeps the echoed key out of the structured warning", () =>
         Effect.gen(function* () {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "refused", retryable: false })
           expect(MutableRef.get(refusedCalls)).toBe(1)
-          const entries = MutableRef.get(warnings)
+          const entries = yield* warnings
           expect(entries).toHaveLength(1)
           const [entry] = entries
           assertDefined(entry)

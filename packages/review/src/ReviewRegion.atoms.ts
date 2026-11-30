@@ -28,6 +28,7 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { toast } from "sonner"
 
 import { contentWidth } from "@inventory/ui/ContentWidth"
+import { pageRuntime } from "@inventory/ui/PageRuntime"
 import { saveCsv } from "@inventory/ui/SaveFile"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
@@ -524,7 +525,7 @@ const makeRegion: {
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
     // One that does not load is logged at Debug: nothing is lost, the drawer's own React.lazy meets it when opened.
     if (layout === "narrow") {
-      Effect.runFork(preloadPhoneDrawer(() => import("./internal/PhoneDrawer.tsx")))
+      pageRuntime().runFork(preloadPhoneDrawer(() => import("./internal/PhoneDrawer.tsx")))
     }
     return layout === "narrow" || get(filter) !== "needs" || A.isReadonlyArrayEmpty(get(work))
       ? O.none()
@@ -601,7 +602,7 @@ const makeRegion: {
         words: registry.get(words)
       }
       // The writer brings the CSV reader with it: its own chunk, fetched at the press, as the reader is at the upload.
-      Effect.runFork(
+      pageRuntime().runFork(
         Effect.promise(() => import("./internal/draft/heldCsv.ts")).pipe(
           Effect.flatMap((writer) => Effect.sync(() => saveCsv(fileName, writer.heldCsv(held)))),
           Effect.catchCause(() =>

@@ -26,6 +26,7 @@ import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
 import { sayError } from "@inventory/client/SayError"
 import { isNarrow } from "@inventory/ui/ContentWidth"
 import { contentBelow } from "@inventory/ui/ContentWidth"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { linkTo, location } from "@inventory/ui/Route"
 import { ReviewSkeleton, StepsSkeleton, TablePageSkeleton, UploadSkeleton, someColumns } from "@inventory/ui/Skeletons"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -196,6 +197,7 @@ function SessionNotice() {
           <p className="min-w-0">
             {sayError(error.value, { fields: {} }).sentence} Nothing you decide or save is sent until we can. It is
             checked again by itself every half minute, and at once when the connection comes back.
+            <ReferenceLine reference={sayError(error.value, { fields: {} }).reference} />
           </p>
           <Button variant="outline" size="xs" onClick={ask}>
             Check now

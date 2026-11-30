@@ -47,14 +47,15 @@ const version = Effect.gen(function* () {
   return (yield* S.decodeEffect(Manifest)(text)).version
 }).pipe(Effect.orDie)
 
+/** The command line run with the app's version: the arguments, passed through, and the command they name. */
+const run = Effect.gen(function* () {
+  const args = yield* Stdio.Stdio.use((stdio) => stdio.args)
+  return yield* Command.runWith(rootCommand, { version: yield* version })(passedThrough(args))
+})
+
 // The entry point: the services are built once, for the run, and the command is given what they made.
 Layer.build(services).pipe(
-  Effect.flatMap((context) =>
-    Effect.gen(function* () {
-      const args = yield* Stdio.Stdio.use((stdio) => stdio.args)
-      return yield* Command.runWith(rootCommand, { version: yield* version })(passedThrough(args))
-    }).pipe(Effect.provideContext(context))
-  ),
+  Effect.flatMap((context) => Effect.provideContext(run, context)),
   Effect.scoped,
   Effect.tapErrorTag("CommandFailed", (error) => Console.error(error.message)),
   Effect.tapErrorTag("ToolUnstarted", (error) => Console.error(`${error.tool} could not be started: ${error.reason}`)),

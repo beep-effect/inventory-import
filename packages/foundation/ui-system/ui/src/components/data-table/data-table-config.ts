@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -17,7 +18,7 @@ import {
   getColumnFilters,
   getSortingStateParser
 } from "@inventory/ui/components/data-table/data-table-parsers"
-import type { LoaderInput } from "@inventory/ui/components/data-table/data-table-state"
+import type { LoaderInput, SingleParser } from "@inventory/ui/components/data-table/data-table-state"
 import {
   createLoader,
   createParser,
@@ -146,7 +147,7 @@ export function createDataTableConfig<const TColumns extends DataTableColumnConf
       return {
         page: values.page,
         perPage: values.perPage,
-        sorting: values.sort.flatMap(({ id, desc }) => (getIsOneOf(sortableIds, id) ? [{ id, desc }] : [])),
+        sorting: values.sort.flatMap(({ id, desc }) => (getIsOneOf(id, sortableIds) ? [{ id, desc }] : [])),
         filters: getColumnFilters(filterableIds, values),
         joinOperator: values.joinOperator,
         globalFilter: enableGlobalFilter ? values.search : ""
@@ -161,31 +162,42 @@ export function getIsDataTableConfig(
   return config !== undefined && "stateParsers" in config
 }
 
-export function applyColumnConfig<TData extends RowData>(
-  column: ColumnDef<DataTableFeatures, TData>,
-  configs: DataTableColumnConfigs
-): ColumnDef<DataTableFeatures, TData> {
-  if (getIsGroupColumn(column)) {
+export const applyColumnConfig: {
+  (
+    configs: DataTableColumnConfigs
+  ): <TData extends RowData>(column: ColumnDef<DataTableFeatures, TData>) => ColumnDef<DataTableFeatures, TData>
+  <TData extends RowData>(
+    column: ColumnDef<DataTableFeatures, TData>,
+    configs: DataTableColumnConfigs
+  ): ColumnDef<DataTableFeatures, TData>
+} = dual(
+  2,
+  <TData extends RowData>(
+    column: ColumnDef<DataTableFeatures, TData>,
+    configs: DataTableColumnConfigs
+  ): ColumnDef<DataTableFeatures, TData> => {
+    if (getIsGroupColumn(column)) {
+      return {
+        ...column,
+        columns: column.columns.map((child) => applyColumnConfig(child, configs))
+      }
+    }
+
+    const columnId = getColumnId(column)
+    const config = columnId !== undefined && Object.hasOwn(configs, columnId) ? configs[columnId] : undefined
+    if (!config) {
+      return { ...column, enableColumnFilter: false, enableSorting: false }
+    }
+    const { enableSorting, ...meta } = config
+
     return {
       ...column,
-      columns: column.columns.map((child) => applyColumnConfig(child, configs))
+      enableColumnFilter: config.variant !== undefined,
+      enableSorting: enableSorting !== false,
+      meta: { ...column.meta, ...meta }
     }
   }
-
-  const columnId = getColumnId(column)
-  const config = columnId !== undefined && Object.hasOwn(configs, columnId) ? configs[columnId] : undefined
-  if (!config) {
-    return { ...column, enableColumnFilter: false, enableSorting: false }
-  }
-  const { enableSorting, ...meta } = config
-
-  return {
-    ...column,
-    enableColumnFilter: config.variant !== undefined,
-    enableSorting: enableSorting !== false,
-    meta: { ...column.meta, ...meta }
-  }
-}
+)
 
 export function getColumnConfigs<TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) {
   const configs: DataTableColumnConfigs = {}
@@ -199,25 +211,44 @@ export function getColumnConfigs<TData extends RowData>(columns: readonly Column
   return configs
 }
 
-export function getConfigInputKey<TData extends RowData>(
-  columns: readonly ColumnDef<DataTableFeatures, TData>[],
-  config: DataTableConfigInput = {}
-) {
-  return JSON.stringify({ ...config, columns: getColumnConfigs(columns) })
-}
+export const getConfigInputKey: {
+  (
+    config: DataTableConfigInput
+  ): <TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) => string
+  <TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[], config: DataTableConfigInput): string
+} = dual(
+  2,
+  <TData extends RowData>(
+    columns: readonly ColumnDef<DataTableFeatures, TData>[],
+    config: DataTableConfigInput
+  ): string => {
+    return JSON.stringify({ ...config, columns: getColumnConfigs(columns) })
+  }
+)
 
 export function createConfigFromInputKey(key: string) {
   const options: DataTableConfigOptions<DataTableColumnConfigs> = JSON.parse(key)
   return createDataTableConfig(options)
 }
 
-export function getUnmatchedConfigIds<TData extends RowData>(
-  configs: DataTableColumnConfigs,
-  columns: readonly ColumnDef<DataTableFeatures, TData>[]
-) {
-  const columnIds = HashSet.fromIterable(getLeafColumns(columns).map((column) => getColumnId(column)))
-  return Object.keys(configs).filter((columnId) => !HashSet.has(columnIds, columnId))
-}
+export const getUnmatchedConfigIds: {
+  <TData extends RowData>(
+    columns: readonly ColumnDef<DataTableFeatures, TData>[]
+  ): (configs: DataTableColumnConfigs) => string[]
+  <TData extends RowData>(
+    configs: DataTableColumnConfigs,
+    columns: readonly ColumnDef<DataTableFeatures, TData>[]
+  ): string[]
+} = dual(
+  2,
+  <TData extends RowData>(
+    configs: DataTableColumnConfigs,
+    columns: readonly ColumnDef<DataTableFeatures, TData>[]
+  ): string[] => {
+    const columnIds = HashSet.fromIterable(getLeafColumns(columns).map((column) => getColumnId(column)))
+    return Object.keys(configs).filter((columnId) => !HashSet.has(columnIds, columnId))
+  }
+)
 
 function getFilterVariants<TColumns extends DataTableColumnConfigs>(columns: TColumns) {
   const variants: Record<string, FilterVariant> = {}
@@ -239,9 +270,15 @@ function getKeys<TKey extends string>(record: Record<TKey, unknown>) {
   return Object.keys(record) as TKey[]
 }
 
-function fromKeys<TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue) {
-  return Object.fromEntries(keys.map((key) => [key, getValue(key)])) as Record<TKey, TValue>
-}
+const fromKeys: {
+  <TKey extends string, TValue>(getValue: (key: TKey) => TValue): (keys: readonly TKey[]) => Record<TKey, TValue>
+  <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue): Record<TKey, TValue>
+} = dual(
+  2,
+  <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue): Record<TKey, TValue> => {
+    return Object.fromEntries(keys.map((key) => [key, getValue(key)])) as Record<TKey, TValue>
+  }
+)
 
 interface StateParsersOptions {
   sortableIds: string[]
@@ -261,15 +298,20 @@ function getStateParsers({
   const maxPageSize = Math.max(defaultPageSize, ...pageSizeOptions)
 
   return {
-    page: getIntegerParser(1).withDefault(1),
-    perPage: getIntegerParser(1, maxPageSize).withDefault(defaultPageSize),
+    page: getIntegerParser(1, {}).withDefault(1),
+    perPage: getIntegerParser(1, { max: maxPageSize }).withDefault(defaultPageSize),
     sort: getSortingStateParser(sortableIds).withDefault(defaultSorting),
     joinOperator: parseAsStringEnum([...JOIN_OPERATORS]).withDefault(defaultJoinOperator),
     search: parseAsString.withDefault("")
   } satisfies Record<DataTableKey, unknown>
 }
 
-function getIntegerParser(min: number, max = Number.POSITIVE_INFINITY) {
+type IntegerParserOptions = { readonly max?: number | undefined }
+
+const getIntegerParser: {
+  (options: IntegerParserOptions): (min: number) => SingleParser<number>
+  (min: number, options: IntegerParserOptions): SingleParser<number>
+} = dual(2, (min: number, { max = Number.POSITIVE_INFINITY }: IntegerParserOptions): SingleParser<number> => {
   return createParser({
     parse: (value) => {
       const number = parseAsInteger.parse(value)
@@ -277,15 +319,18 @@ function getIntegerParser(min: number, max = Number.POSITIVE_INFINITY) {
     },
     serialize: String
   })
-}
+})
 
 function getIsDataTableKey(key: string): key is DataTableKey {
-  return getIsOneOf(DATA_TABLE_KEYS, key)
+  return getIsOneOf(key, DATA_TABLE_KEYS)
 }
 
-function getIsOneOf<TValue extends string>(values: readonly TValue[], value: string): value is TValue {
+const getIsOneOf: {
+  <TValue extends string>(values: readonly TValue[]): (value: string) => value is TValue
+  <TValue extends string>(value: string, values: readonly TValue[]): value is TValue
+} = dual(2, <TValue extends string>(value: string, values: readonly TValue[]): value is TValue => {
   return values.some((item) => item === value)
-}
+})
 
 function getLeafColumns<TData extends RowData>(
   columns: readonly ColumnDef<DataTableFeatures, TData>[]

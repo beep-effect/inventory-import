@@ -8,10 +8,8 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -23,24 +21,20 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
-import { TestFetch, inMemoryApp, noNetwork, send, testSettings } from "./support/app.ts"
+import { TestFetch, inMemoryApp, logMark, loggedSince, noNetwork, send, testSettings } from "./support/app.ts"
 
 /**
- * The in-memory app acting as `member`, logging JSON at Info into one test console that the test reads too. The
- * console is the app's own output, so it reaches every request's logger.
+ * The in-memory app acting as `member`, logging JSON at Info. `TestFetch` hands the app the test's console, so the
+ * lines every request's logger writes are read back from `TestConsole`.
  */
 const appAs = (member: Member) =>
-  Layer.unwrap(
-    Effect.map(TestConsole.make, (console) => {
-      const captured = Layer.succeed(Console.Console)(console)
-      const app = inMemoryApp({
-        docs: false,
-        http: noNetwork,
-        settings: { ...testSettings, LOG_LEVEL: "Info", LOG_FORMAT: "json" },
-        member,
-        ai: OpenRouterTest.off("noKey", ModelId.make("test/model"))
-      }).pipe(Layer.provideMerge(captured))
-      return Layer.merge(TestFetch.layer(app), captured)
+  TestFetch.layer(
+    inMemoryApp({
+      docs: false,
+      http: noNetwork,
+      settings: { ...testSettings, LOG_LEVEL: "Info", LOG_FORMAT: "json" },
+      member,
+      ai: OpenRouterTest.off("noKey", ModelId.make("test/model"))
     })
   )
 
@@ -69,14 +63,18 @@ const dana = Member.make({
 })
 
 layer(appAs(priya))("a viewer's write", (it) => {
-  it.effect("is a 403 that writes one Info line naming who was refused what, with no stack", () =>
+  it.effect("is a 403 that writes one Info line naming who was refused what, with no stack and nothing secret", () =>
     Effect.gen(function* () {
+      // Built here, so the file holds no key-shaped string for the key scan (bun run beep laws keys) to refuse.
+      const session = `${"session-"}0123456789abcdef`
+      const token = `${"token-"}fedcba9876543210`
+      const mark = yield* logMark
       const refused = yield* send({
         method: "POST",
         actingAs: O.none(),
         path: "/api/v1/people",
         body: O.some({ email: "someone@example.com", role: "editor" }),
-        headers: {}
+        headers: { cookie: `better-auth.session_token=${session}`, authorization: `Bearer ${token}` }
       })
       expect(refused.status).toBe(403)
       const lines = yield* refusals
@@ -86,7 +84,13 @@ layer(appAs(priya))("a viewer's write", (it) => {
       expect(lines[0]).toContain('"actor.id":"mem_priya"')
       expect(lines[0]).toContain('"error.type":"@beep/inventory/kernel/AccessError/Forbidden"')
       expect(lines[0]).not.toContain("    at ")
-      expect(lines[0]).not.toContain("Example Works (test)")
+      // Nothing secret the request carried, and none of its content beyond ids (docs/standards/config-and-logs.md), in
+      // any line the request wrote: the refusal, and the HTTP layer's own line for the response sent.
+      const logged = yield* loggedSince(mark)
+      expect(logged).toContain("Sent HTTP response")
+      for (const secret of [session, token, "someone@example.com", "Example Works (test)", "Priya Nair"]) {
+        expect(logged).not.toContain(secret)
+      }
     })
   )
 })

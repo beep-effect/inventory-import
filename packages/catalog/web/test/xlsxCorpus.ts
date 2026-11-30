@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as Zip from "effect/encoding/Zip"
@@ -81,11 +82,20 @@ export const built = (input: {
     Effect.orDie
   )
 }
-const text = (ref: string, value: string) => `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`
+const text: {
+  (value: string): (ref: string) => string
+  (ref: string, value: string): string
+} = dual(2, (ref: string, value: string): string => `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`)
 const bare = (value: string) => `<c t="inlineStr"><is><t>${value}</t></is></c>`
 const header = `<row r="1">${text("A1", "SKU")}${text("B1", "Name")}${text("C1", "Quantity")}${text("D1", "Counted")}</row>`
-const sheetOf = (rows: string, before: string) =>
-  `${head}<worksheet xmlns="${main}">${before}<sheetData>${header}${rows}</sheetData></worksheet>`
+const sheetOf: {
+  (before: string): (rows: string) => string
+  (rows: string, before: string): string
+} = dual(
+  2,
+  (rows: string, before: string): string =>
+    `${head}<worksheet xmlns="${main}">${before}<sheetData>${header}${rows}</sheetData></worksheet>`
+)
 
 const sharedFormulas =
   `<row r="2">${text("A2", "A-1")}${text("B2", "Bolt")}<c r="C2"><v>2</v></c><c r="D2"><f t="shared" ref="D2:D4" si="0">C2*$C$2+1</f><v>5</v></c></row>` +
@@ -116,8 +126,13 @@ const formatRows = A.join(
 )
 
 const bareRows = `<row>${bare("A-1")}<c><v>1</v></c></row><row r="5" hidden="1">${text("A5", "A-2")}<c r="C5"><v>2</v></c></row>`
-const prefixedCell = (ref: string, value: string) =>
-  `<x:c r="${ref}" t="inlineStr"><x:is><x:t>${value}</x:t></x:is></x:c>`
+const prefixedCell: {
+  (value: string): (ref: string) => string
+  (ref: string, value: string): string
+} = dual(
+  2,
+  (ref: string, value: string): string => `<x:c r="${ref}" t="inlineStr"><x:is><x:t>${value}</x:t></x:is></x:c>`
+)
 const prefixed =
   `<?xml version="1.0"?><x:worksheet xmlns:x="${main}"><x:dimension ref="A1:B3"/><x:sheetData>` +
   `<x:row r="1">${prefixedCell("A1", "SKU")}${prefixedCell("B1", "Quantity")}</x:row>` +
