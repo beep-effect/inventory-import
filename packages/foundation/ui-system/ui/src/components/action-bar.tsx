@@ -24,6 +24,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -60,24 +61,39 @@ type RootElement = React.ComponentRef<typeof ActionBar>
 type ItemElement = React.ComponentRef<typeof ActionBarItem>
 type CloseElement = React.ComponentRef<typeof ActionBarClose>
 
-function focusFirst(candidates: ReadonlyArray<HTMLElement>, preventScroll = false) {
-  const PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement
-  for (const candidate of candidates) {
-    if (candidate === PREVIOUSLY_FOCUSED_ELEMENT) return
-    candidate.focus({ preventScroll })
-    if (document.activeElement !== PREVIOUSLY_FOCUSED_ELEMENT) return
+const focusFirst: {
+  (options: { preventScroll?: boolean | undefined }): (candidates: ReadonlyArray<HTMLElement>) => void
+  (candidates: ReadonlyArray<HTMLElement>, options: { preventScroll?: boolean | undefined }): void
+} = dual(
+  2,
+  (
+    candidates: ReadonlyArray<HTMLElement>,
+    { preventScroll = false }: { preventScroll?: boolean | undefined }
+  ): void => {
+    const PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement
+    for (const candidate of candidates) {
+      if (candidate === PREVIOUSLY_FOCUSED_ELEMENT) return
+      candidate.focus({ preventScroll })
+      if (document.activeElement !== PREVIOUSLY_FOCUSED_ELEMENT) return
+    }
   }
-}
+)
 
 /** The list from `startIndex` on, then what came before it: upstream's `wrapArray`, for 0 <= startIndex <= length. */
-function wrapArray<T>(array: ReadonlyArray<T>, startIndex: number): ReadonlyArray<T> {
+const wrapArray: {
+  (startIndex: number): <T>(array: ReadonlyArray<T>) => ReadonlyArray<T>
+  <T>(array: ReadonlyArray<T>, startIndex: number): ReadonlyArray<T>
+} = dual(2, <T,>(array: ReadonlyArray<T>, startIndex: number): ReadonlyArray<T> => {
   return A.appendAll(A.drop(array, startIndex), A.take(array, startIndex))
-}
+})
 
-function getDirectionAwareKey(key: string, dir?: Direction) {
+const getDirectionAwareKey: {
+  (options: { dir?: Direction | undefined }): (key: string) => string
+  (key: string, options: { dir?: Direction | undefined }): string
+} = dual(2, (key: string, { dir }: { dir?: Direction | undefined }): string => {
   if (dir !== "rtl") return key
   return key === "ArrowLeft" ? "ArrowRight" : key === "ArrowRight" ? "ArrowLeft" : key
-}
+})
 
 /** What the parts of one bar read: what it was drawn with, and the group they are drawn in (null outside one). */
 interface ActionBarContextValue {
@@ -100,36 +116,45 @@ function useActionBarContext(consumerName: string) {
 }
 
 /** The group a part is drawn in: an item outside a group is refused, as upstream's focus context refused it. */
-function groupOf(context: ActionBarContextValue, consumerName: string) {
+const groupOf: {
+  (consumerName: string): (context: ActionBarContextValue) => string
+  (context: ActionBarContextValue, consumerName: string): string
+} = dual(2, (context: ActionBarContextValue, consumerName: string): string => {
   if (context.group === null) {
     throw new Error(`\`${consumerName}\` must be used within \`FocusProvider\``)
   }
   return context.group
-}
+})
 
 type Cleanup = () => void
 
-function setRef<T>(ref: React.Ref<T>, value: T | null): Cleanup | undefined {
+const setRef: {
+  <T>(value: T | null): (ref: React.Ref<T>) => Cleanup | undefined
+  <T>(ref: React.Ref<T>, value: T | null): Cleanup | undefined
+} = dual(2, <T,>(ref: React.Ref<T>, value: T | null): Cleanup | undefined => {
   if (typeof ref === "function") {
     const cleanup = ref(value)
     return typeof cleanup === "function" ? cleanup : undefined
   }
   if (ref !== null) ref.current = value
   return undefined
-}
+})
 
 /**
  * Gives `node` to a caller's ref, as Radix's `useComposedRefs` gave it, and returns what takes it back: the cleanup
  * the ref returned runs, or a ref that returned none is set to null.
  */
-function attachRef<T>(ref: React.Ref<T> | undefined, node: T): Cleanup {
+const attachRef: {
+  <T>(node: T): (ref: React.Ref<T> | undefined) => Cleanup
+  <T>(ref: React.Ref<T> | undefined, node: T): Cleanup
+} = dual(2, <T,>(ref: React.Ref<T> | undefined, node: T): Cleanup => {
   if (ref === undefined) return () => undefined
   const cleanup = setRef(ref, node)
   return () => {
     if (cleanup !== undefined) cleanup()
     else setRef(ref, null)
   }
-}
+})
 
 /** Runs `settle` once in a microtask, however many times it is asked for before then: after the commit, before paint. */
 function settleOnce(settle: () => void): () => void {
@@ -255,7 +280,10 @@ interface FocusGroup {
   readonly itemOf: (item: string) => Atom.Atom<ItemPart>
 }
 
-function makeGroup(id: string, registry: AtomRegistry.AtomRegistry): FocusGroup {
+const makeGroup: {
+  (registry: AtomRegistry.AtomRegistry): (id: string) => FocusGroup
+  (id: string, registry: AtomRegistry.AtomRegistry): FocusGroup
+} = dual(2, (id: string, registry: AtomRegistry.AtomRegistry): FocusGroup => {
   const items = MutableHashMap.empty<string, FiledItem>()
 
   // How many items can take the focus, counted from the boxes, written only when it differs. Upstream counted in a
@@ -308,7 +336,7 @@ function makeGroup(id: string, registry: AtomRegistry.AtomRegistry): FocusGroup 
       Atom.readable((): ItemPart => makeItem(itemId)).pipe(Atom.setIdleTTL("1 second"))
     )
   }
-}
+})
 
 /** One group on screen, made for its `useId`, and let go a second after nothing reads it (as `actionBarInstance`). */
 const focusGroup = Atom.family((id: string) =>
@@ -489,7 +517,7 @@ function ActionBarGroup(props: DivProps) {
         const currentItem = A.filter(items, (item) => item.id === tabStopId)
 
         const candidates = A.map(A.appendAll(currentItem, items), (item) => item.node)
-        focusFirst(candidates, false)
+        focusFirst(candidates, { preventScroll: false })
       }
     }
     MutableRef.set(group.clickFocus, false)
@@ -599,7 +627,7 @@ function ActionBarItem(props: ActionBarItemProps) {
 
     if (event.target !== event.currentTarget) return
 
-    const key = getDirectionAwareKey(event.key, dir)
+    const key = getDirectionAwareKey(event.key, { dir })
     let focusIntent: "first" | "last" | "prev" | "next" | undefined
 
     if (orientation === "horizontal") {
@@ -634,7 +662,7 @@ function ActionBarItem(props: ActionBarItemProps) {
       }
 
       const focusNext = candidates
-      queueMicrotask(() => focusFirst(focusNext))
+      queueMicrotask(() => focusFirst(focusNext, {}))
     }
   }
 
