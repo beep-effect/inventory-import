@@ -8,6 +8,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -32,7 +33,10 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 
-const member = (id: string, name: string, role: Role, organization: string): Member =>
+const member: {
+  (name: string, role: Role, organization: string): (id: string) => Member
+  (id: string, name: string, role: Role, organization: string): Member
+} = dual(4, (id: string, name: string, role: Role, organization: string): Member =>
   Member.make({
     id: MemberId.make(id),
     name,
@@ -40,6 +44,7 @@ const member = (id: string, name: string, role: Role, organization: string): Mem
     organizationId: OrganizationId.make(organization),
     organizationName: organization === "org_prairie" ? "Example Works (test)" : "Sample Supply Co. (test)"
   })
+)
 
 export const dana = member("mem_dana", "Dana Whitfield", "admin", "org_prairie")
 export const marcus = member("mem_marcus", "Marcus Oyelaran", "editor", "org_prairie")

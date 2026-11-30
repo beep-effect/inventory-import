@@ -18,6 +18,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -52,7 +53,10 @@ class Counts extends S.Opaque<Counts, { readonly brand: unique symbol }>()(
 ) {}
 
 /** How many notes of each tier the file has, from the draw. */
-const countsOf = (aim: Aim, drawn: Counts, shift: number, only: Tier): Counts => {
+const countsOf: {
+  (drawn: Counts, shift: number, only: Tier): (aim: Aim) => Counts
+  (aim: Aim, drawn: Counts, shift: number, only: Tier): Counts
+} = dual(4, (aim: Aim, drawn: Counts, shift: number, only: Tier): Counts => {
   const bound = maxNotes + shift
   if (aim === "atTheFilesBound") {
     const warning = Math.min(drawn.warning, bound)
@@ -68,10 +72,13 @@ const countsOf = (aim: Aim, drawn: Counts, shift: number, only: Tier): Counts =>
   }
   if (aim === "atTheWarningsBound") return Counts.make({ ...drawn, warning: maxNotes - 1 + shift })
   return drawn
-}
+})
 
 /** `count` notes of one tier, each with a message and a row of its own. */
-const tier = (count: number, make: (n: number) => Pick<Note, "kind" | "level">, message: string): ReadonlyArray<Note> =>
+const tier: {
+  (make: (n: number) => Pick<Note, "kind" | "level">, message: string): (count: number) => ReadonlyArray<Note>
+  (count: number, make: (n: number) => Pick<Note, "kind" | "level">, message: string): ReadonlyArray<Note>
+} = dual(3, (count: number, make: (n: number) => Pick<Note, "kind" | "level">, message: string): ReadonlyArray<Note> =>
   count === 0
     ? []
     : A.makeBy(count, (n) =>
@@ -81,6 +88,7 @@ const tier = (count: number, make: (n: number) => Pick<Note, "kind" | "level">, 
           rows: [(n % maxRowNumber) + 1]
         })
       )
+)
 
 describe("a staged file's notes", () => {
   it.prop(
