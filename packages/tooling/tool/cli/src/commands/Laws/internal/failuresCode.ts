@@ -173,15 +173,20 @@ const spanOpeners: ReadonlyArray<string> = [
   "span"
 ]
 
-/** True for an object literal with a key `attributes`: a span's options that write attributes by hand. */
-const namesAttributes = (value: unknown): boolean => {
-  const node = bare(value)
-  return (
-    isNode(node) &&
-    node.type === "ObjectExpression" &&
-    A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], ["attributes"]))
-  )
-}
+/** True for an object literal with a key `key`: the options of a call that name it. */
+const namesKey =
+  (key: string) =>
+  (value: unknown): boolean => {
+    const node = bare(value)
+    return (
+      isNode(node) &&
+      node.type === "ObjectExpression" &&
+      A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], [key]))
+    )
+  }
+
+/** A span's options that write `attributes` by hand. */
+const namesAttributes = namesKey("attributes")
 
 /**
  * The offset of each span attribute written by hand, outside a test and outside the span helpers' own package: an
@@ -230,15 +235,8 @@ export const causeStrings: {
   })
 })
 
-/** An object literal with a key `log`: the options that name a swallow's log level. */
-const namesLog = (value: unknown): boolean => {
-  const node = bare(value)
-  return (
-    isNode(node) &&
-    node.type === "ObjectExpression" &&
-    A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], ["log"]))
-  )
-}
+/** The options that name a swallow's log level, `log`. */
+const namesLog = namesKey("log")
 
 /** `Effect.ignore` or `Effect.ignoreCause`, as a plain member. */
 const isIgnore = (value: unknown): boolean => {
