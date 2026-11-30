@@ -275,6 +275,8 @@ export type ReviewedRow = {
   readonly update: boolean
   /** Where the stored item with this SKU differs from the row; empty unless it is stored with other values. */
   readonly stored: ReadonlyArray<StoredDifference>
+  /** The normalized SKU of the stored item used for the row's same-SKU comparison, when there was one. */
+  readonly comparedSku: O.Option<string>
   /** Why it would not be imported, as its first problem says it; none when ready. */
   readonly reason: O.Option<string>
   /**
@@ -710,6 +712,7 @@ export const review = (input: {
       key,
       item,
       stored,
+      comparedSku: O.map(storedItem, skuKey),
       differs,
       replace,
       already,
@@ -822,6 +825,7 @@ export const review = (input: {
       item,
       update: RowStatus.is.ready(status) && entry.replace,
       stored: entry.stored,
+      comparedSku: entry.comparedSku,
       reason,
       // Every problem of a row that waits, in the order the screen asks them: a row with two names both.
       reasons:
