@@ -26,6 +26,7 @@ import { shapesLeftOut } from "./Shapes.check.ts"
 import { emptinessTests, headersBroken, nativeArrayCalls } from "./internal/idiomsCode.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
+import { vendoredFolders } from "./internal/uiPackages.ts"
 
 /** What the emptiness-test law is (I2). */
 export const emptyChecksSpec: ListedSpec = {
@@ -67,12 +68,6 @@ export const moduleHeadersSpec: ListedSpec = {
   exceptions: []
 }
 
-/** The vendored ui components and hooks, stage D of the type-check, which keep their upstream code (`docs/laws.md`). */
-const vendoredUi: ReadonlyArray<string> = [
-  "packages/foundation/ui-system/ui/src/components/",
-  "packages/foundation/ui-system/ui/src/hooks/"
-]
-
 /** What the native-array law is (ID-3). */
 export const nativeArraysSpec: ListedSpec = {
   check: "native-arrays:check",
@@ -80,7 +75,7 @@ export const nativeArraysSpec: ListedSpec = {
   instead:
     "a native array method on a list (on a text, the type-check names the Str function instead): write A.contains(xs, x) for .includes, A.take / A.drop / A.takeRight / A.dropRight for .slice, A.get(xs, i) or A.last(xs) for .at, A.findFirstIndex / A.findLastIndex for .indexOf / .lastIndexOf, A.sort(xs, order) for .sort (a copy: never rely on the sort in place), A.reverse(xs) for .reverse, A.appendAll(xs, ys) for .concat, A.fromIterable(it) or A.makeBy(n, f) for Array.from and A.make(…) for Array.of; a typed array or a class of its own with these methods is an exception, named with its reason",
   ledger: O.none(),
-  leftOut: A.appendAll(shapesLeftOut, vendoredUi),
+  leftOut: A.appendAll(shapesLeftOut, vendoredFolders),
   leavesHashedKit: true,
   offsets: nativeArrayCalls,
   exceptions: [

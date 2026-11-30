@@ -693,6 +693,48 @@ test(
 )
 
 test(
+  "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
+  Effect.gen(function* () {
+    const outputs = yield* stack
+    const url = String(outputs.url)
+    const model = yield* modelWorkerUrl
+    const http = yield* HttpClient.HttpClient
+    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
+    const member = yield* memberOf(url, cookie)
+    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
+    const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(A.map(fields, (field) => notMatched({ field }))))
+    const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
+    yield* server.StageImport(
+      { importId, fileName: "watch-catalog.csv", rows: 3, columns },
+      { headers: { cookie }, consistency: "strong" }
+    )
+
+    const sockets = yield* socketsWith({ cookie, origin: url })
+    const reader = yield* CatalogMemberApi.clientWebSocket(`${url}/api/model/catalog/member/${member.id}`).pipe(
+      Effect.provideService(Socket.WebSocketConstructor, sockets)
+    )
+    const delivered = yield* Queue.unbounded<boolean>()
+    const watching = yield* reader.ImportStatus.watch(importId).pipe(
+      Stream.runForEach(({ state }) => Queue.offer(delivered, state?.status === "Open")),
+      answerOf,
+      Effect.forkScoped
+    )
+    const opened = yield* Queue.take(delivered)
+    deepStrictEqual(opened, true)
+    const signedOut = yield* http.execute(
+      HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
+        HttpClientRequest.setHeaders({ origin: url, cookie }),
+        HttpClientRequest.bodyJsonUnsafe({})
+      )
+    )
+    deepStrictEqual(signedOut.status, 200)
+    const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+    deepStrictEqual(ended, NotSignedIn.make({ reason: signInSentence }))
+  }).pipe(Effect.scoped),
+  { timeout: 120_000 }
+)
+
+test(
   "a watch opened with the cookie is closed after a sign-out with no change to its key, and its reconnect is refused NotSignedIn",
   Effect.gen(function* () {
     const outputs = yield* stack

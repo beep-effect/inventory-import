@@ -229,4 +229,8 @@ handler and screens switch to Catalog in their own items. Preview timing still w
 
 ## Not verified
 
+- **tests-26**, the saved decision queue waits for the review screen to use the new queue. The Catalog page session tests cover the
+  pressing member, organization-switch refusal, and watch recovery after session re-confirmation.
+  The local stack test covers Catalog's WebSocket expiry after sign-out.
+
 40 items came from the critic's gaps, and their verifiers did not run: tests-05, tests-06, tests-07, host-09, host-10, host-11, host-12, host-13, tests-14, usage-05, web-08, catalog-29, catalog-30, host-21, host-22, host-23, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, host-26, tests-31, tests-32, access-22, access-23, access-24, tests-35, tests-36, access-27, catalog-47, host-32, web-41, host-33, ops-08, ops-09, tests-38, host-34. Each is read against the code before its brief is written.

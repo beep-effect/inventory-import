@@ -35,6 +35,7 @@ import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode } from "./tryCode.ts"
+import { isVendoredUi } from "./uiPackages.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
 const comparisons: ReadonlyArray<string> = ["===", "!==", "==", "!=", ">", "<", ">=", "<="]
@@ -274,11 +275,6 @@ export const isTest = (file: string): boolean =>
 
 /** A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like. */
 const isConfig = (file: string): boolean => /(?:^|\/)[^/]+\.config\.[cm]?[jt]s$/.test(file)
-
-/** The vendored ui components and hooks, Stage D of the type-check (`docs/laws.md`). */
-const isVendoredUi = (file: string): boolean =>
-  Str.startsWith("packages/foundation/ui-system/ui/src/components/")(file) ||
-  Str.startsWith("packages/foundation/ui-system/ui/src/hooks/")(file)
 
 /**
  * Whether a file is one of our own source modules, which must open with a header (I3): not a test, a config file or
