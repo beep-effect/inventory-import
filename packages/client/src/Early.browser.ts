@@ -8,7 +8,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import type * as HttpClientError from "effect/http/HttpClientError"
@@ -30,13 +32,30 @@ export const early = (path: string): void => {
   started = [...started, { path, response: pageRuntime().runFork(request(path, { credentials: "same-origin" })) }]
 }
 
+/** Aborts a pending request or cancels the native body after the HTTP client has handed it over. */
+const discard = (response: Started["response"]): Effect.Effect<void> =>
+  Fiber.interrupt(response).pipe(
+    Effect.andThen(Fiber.await(response)),
+    Effect.flatMap((exit) =>
+      Exit.isSuccess(exit)
+        ? O.match(O.fromNullishOr(exit.value.body), {
+            onNone: () => Effect.void,
+            onSome: (body) =>
+              Effect.tryPromise({ try: () => body.cancel(), catch: (cause) => new Cause.UnknownError(cause) }).pipe(
+                Effect.catch((error) => Effect.logDebug("Could not cancel the early response body", error))
+              )
+          })
+        : Effect.void
+    )
+  )
+
 /** The answer of an early GET of `path`, once; none when none was started, and the client asks itself. */
 export const takeEarly = (path: string): O.Option<Effect.Effect<Response, HttpClientError.HttpClientError>> =>
   O.map(
     A.findFirst(started, (entry) => entry.path === path),
     (found) => {
       started = A.filter(started, (entry) => entry !== found)
-      return Fiber.join(found.response).pipe(Effect.onInterrupt(() => Fiber.interrupt(found.response)))
+      return Fiber.join(found.response).pipe(Effect.onInterrupt(() => discard(found.response)))
     }
   )
 
@@ -44,5 +63,5 @@ export const takeEarly = (path: string): O.Option<Effect.Effect<Response, HttpCl
 export const forgetEarly = (): void => {
   const abandoned = started
   started = []
-  for (const entry of abandoned) entry.response.interruptUnsafe()
+  for (const entry of abandoned) pageRuntime().runFork(discard(entry.response))
 }

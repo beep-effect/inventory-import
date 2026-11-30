@@ -15,7 +15,7 @@ import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as TestClock from "effect/testing/TestClock"
 
-import { makeApiAtoms } from "@inventory/client/Api"
+import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api"
 
 import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
@@ -44,7 +44,6 @@ const world = Effect.gen(function* () {
     initialValues: [],
     idleTTL: O.some(50)
   })
-  yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
   const leave = registry.mount(query)
   yield* settle
   expect(AsyncResult.value(registry.get(query))).toEqual(O.some("old rows"))
@@ -81,8 +80,12 @@ describe("a return to a screen", () => {
       const t = yield* world
       t.leave()
       yield* libraryTimePasses("2 seconds")
+      expect(heldReadMembers()).toContain("")
       yield* TestClock.adjust("5 minutes")
+      yield* settle
+      expect(heldReadMembers()).toContain("")
       yield* libraryTimePasses("200 millis")
+      expect(heldReadMembers()).not.toContain("")
       t.registry.mount(t.rows)
       expect(AsyncResult.isInitial(t.registry.get(t.rows))).toBe(true)
       yield* settle

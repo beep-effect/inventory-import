@@ -136,6 +136,8 @@ describe("owning a tab id with Web Locks", () => {
       )
       const taking = yield* next
       expect(taking.name).toBe(takingOf("reload"))
+      expect(taking.options.mode).toBe("exclusive")
+      expect(taking.options.ifAvailable).toBeUndefined()
       expect(registry.get(thisTab)).toEqual(O.none())
       yield* Effect.promise(() => taking.grant({ name: taking.name, mode: "exclusive" }))
       yield* settle

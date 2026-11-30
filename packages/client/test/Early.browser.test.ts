@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
@@ -69,3 +70,37 @@ describe("an early GET", () => {
     })
   )
 })
+
+it.effect(
+  "cancels a forgotten streaming body and leaves a claimed one readable",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+    const canceled = vi.fn<() => void>()
+    const abandoned = new Response(new ReadableStream<Uint8Array>({ cancel: canceled }))
+    const claimed = new Response(
+      new ReadableStream<Uint8Array>({
+        start: (body) => body.enqueue(new TextEncoder().encode("claimed")),
+        cancel: canceled
+      })
+    )
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(abandoned).mockResolvedValueOnce(claimed)
+    vi.stubGlobal("location", { href: "http://localhost/" })
+    vi.stubGlobal("fetch", fetch)
+    early("/early/stream-abandoned")
+    early("/early/stream-claimed")
+    const response = yield* assertedValue(takeEarly("/early/stream-claimed"))
+    yield* settle
+    expect(canceled).not.toHaveBeenCalled()
+    forgetEarly()
+    yield* settle
+    expect(canceled).toHaveBeenCalledOnce()
+    expect(abandoned.bodyUsed).toBe(true)
+    expect(response.bodyUsed).toBe(false)
+    const reader = assertedValue(O.fromNullishOr(response.body)).getReader()
+    const chunk = yield* Effect.tryPromise({
+      try: () => reader.read(),
+      catch: (cause) => new Cause.UnknownError(cause)
+    })
+    expect(new TextDecoder().decode(chunk.value)).toBe("claimed")
+    yield* Effect.tryPromise({ try: () => reader.cancel(), catch: (cause) => new Cause.UnknownError(cause) })
+  })
+)

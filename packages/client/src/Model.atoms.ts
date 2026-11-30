@@ -62,6 +62,8 @@ import {
   sentAsPageMember
 } from "./Member.atoms.ts"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
+import type { Frame } from "./internal/readFrame.schema.ts"
+import { readFrames } from "./internal/readFrame.schema.ts"
 import { Commit, Committed } from "./internal/receipt.schema.ts"
 
 export { Commit } from "./internal/receipt.schema.ts"
@@ -115,17 +117,7 @@ export interface Snapshot<S> {
  * A frame of a view key's `events`, as far as the kit reads it: an entry, with the id of the command that made it and
  * its `seq` (the library's `View.Entry`), or the marker that the history has been sent (`Read.CaughtUp`).
  */
-export type Frame =
-  | { readonly envelope: { readonly commandId: string; readonly seq: number } }
-  | { readonly _tag: "CaughtUp" }
-
-const ReadFrame = S.TaggedUnion({
-  Entry: { commandId: S.String, seq: S.Finite },
-  CaughtUp: {}
-}).annotate({
-  identifier: "@inventory/client/Model/ReadFrame",
-  description: "The entries and caught-up marker read from a model's event stream."
-})
+export type { Frame } from "./internal/readFrame.schema.ts"
 
 /**
  * What a model says a command would do, decided on the screen (the library's `Aggregate.Prediction`, as
@@ -487,7 +479,9 @@ export const makeModelAtoms: {
               Effect.sync(() =>
                 later(registry, () => {
                   if (!registry.getNodes().has(answered)) return
-                  registry.update(answered, HashSet.union(HashSet.fromIterable(A.map(waits, (one) => one.id))))
+                  const live = HashSet.fromIterable(A.map(registry.get(owed), (one) => one.id))
+                  const consumed = HashSet.fromIterable(A.map(waits, (one) => one.id))
+                  registry.update(answered, (done) => HashSet.intersection(HashSet.union(done, consumed), live))
                 })
               )
             )
@@ -525,12 +519,10 @@ export const makeModelAtoms: {
     // Each command id the key's entries carry, with the entry's `seq`: how a press is known to be settled.
     const seen = watched((c: Client, key: K) =>
       Stream.scan(
-        Stream.map(view.events(c, key), (frame) =>
-          "envelope" in frame ? ReadFrame.cases.Entry.make(frame.envelope) : ReadFrame.cases.CaughtUp.make({})
-        ),
+        Stream.map(view.events(c, key), readFrames.fromEvent),
         () => HashMap.empty<string, number>(),
         (made: HashMap.HashMap<string, number>, frame) =>
-          ReadFrame.match(frame, {
+          readFrames.schema.match(frame, {
             Entry: ({ commandId, seq }) => HashMap.set(made, commandId, seq),
             CaughtUp: () => made
           })

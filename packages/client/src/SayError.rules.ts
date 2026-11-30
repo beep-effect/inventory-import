@@ -359,7 +359,7 @@ const worded: {
   // What the app's own request or a model's call met before any handler answered: said in today's words, the same for
   // both.
   const met = metOf(error)
-  if (O.isSome(met)) return O.some(saidMet(met.value))
+  if (O.isSome(met)) return O.some(metDecision(met.value).words)
   // The model's server failed with an error its Api does not declare: the library sends one defect in its place.
   if (isUndeclared(error)) return O.some(ourSide)
   // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
@@ -540,23 +540,16 @@ const Met = S.TaggedUnion({
 }).annotate({ description: "What a request met before any handler answered it." })
 type Met = typeof Met.Type
 
-/** The words for what a request met: a live read that could not reconnect is the server not reached. */
-const saidMet = Met.match({
-  Unreached: () => unreached,
-  LiveReadLost: () => unreached,
-  Answered: ({ status }) => (status === 429 ? tooMany : status >= 500 ? ourSide : unreadable),
-  Unreadable: () => unreadable
-})
-
-/**
- * Whether asking again may pass: no answer, a server error or "too many requests" may; an answer that could not be
- * read gets the same answer every time. A live read that could not reconnect is asked again by its own atom, not here.
- */
-const passes = Met.match({
-  Unreached: () => true,
-  LiveReadLost: () => false,
-  Answered: ({ status }) => status === 429 || status >= 500,
-  Unreadable: () => false
+/** What to say and whether to retry. A lost live read reconnects through its own atom. */
+const metDecision = Met.match({
+  Unreached: () => ({ words: unreached, retry: true }),
+  LiveReadLost: () => ({ words: unreached, retry: false }),
+  Answered: ({ status }) => {
+    if (status === 429) return { words: tooMany, retry: true }
+    if (status >= 500) return { words: ourSide, retry: true }
+    return { words: unreadable, retry: false }
+  },
+  Unreadable: () => ({ words: unreadable, retry: false })
 })
 
 /** The message of the defect a live read fails with once it could not reconnect. */
@@ -601,7 +594,7 @@ const metOf = (error: unknown): O.Option<Met> => {
  * error): node_modules/@alchemy.run/domain/src/internal.ts, `internalError`, read whole by its message.
  */
 class Undeclared extends S.Opaque<Undeclared, { readonly brand: unique symbol }>()(
-  S.Struct({ message: S.Literal("Internal server error") }).annotate({
+  S.Struct({ message: S.tag("Internal server error") }).annotate({
     description: "The defect a model's server sends for a failure its Api does not declare."
   })
 ) {}
@@ -616,4 +609,4 @@ const isUndeclared = (error: unknown): boolean => error instanceof Error && S.is
  */
 export const isTransient = (error: unknown): boolean =>
   // The server's own 500, as the API's problem document: the request was fine, so another try may pass.
-  S.is(HttpApiError.InternalServerErrorProblem)(error) || O.exists(metOf(error), passes)
+  S.is(HttpApiError.InternalServerErrorProblem)(error) || O.exists(metOf(error), (met) => metDecision(met).retry)

@@ -11,9 +11,11 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -129,7 +131,7 @@ const danasPage = (host: Host) =>
     ),
     initialValues: [provideMember(danasSession)],
     idleTTL: O.none()
-  }).pipe(Effect.tap((registry) => Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))))
+  })
 
 /** What someone else sends straight to the model, past the page. */
 const elsewhere: {
@@ -181,29 +183,22 @@ const shows: {
     )
 )
 
-/** What a command came to: its answer, or its failure. */
-interface Outcome<A> {
-  readonly answered: O.Option<A>
-  readonly refused: O.Option<unknown>
-}
-
 /** The command's outcome once it has one. */
 const outcome: {
   <A, E>(
     command: Atom.Atom<AsyncResult.AsyncResult<A, E>>
-  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<Outcome<A>, Cause.NoSuchElementError>
+  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<Exit.Exit<A, E>, Cause.NoSuchElementError>
   <A, E>(
     registry: AtomRegistry.AtomRegistry,
     command: Atom.Atom<AsyncResult.AsyncResult<A, E>>
-  ): Effect.Effect<Outcome<A>, Cause.NoSuchElementError>
+  ): Effect.Effect<Exit.Exit<A, E>, Cause.NoSuchElementError>
 } = dual(2, <A, E>(registry: AtomRegistry.AtomRegistry, command: Atom.Atom<AsyncResult.AsyncResult<A, E>>) =>
   settle.pipe(
-    Effect.andThen((): Effect.Effect<Outcome<A>, Cause.NoSuchElementError> => {
+    Effect.andThen((): Effect.Effect<Exit.Exit<A, E>, Cause.NoSuchElementError> => {
       const now = registry.get(command)
       if (now.waiting) return Effect.fromOption(O.none())
-      if (AsyncResult.isSuccess(now)) return Effect.succeed({ answered: O.some(now.value), refused: O.none<unknown>() })
-      if (AsyncResult.isFailure(now))
-        return Effect.succeed({ answered: O.none<A>(), refused: Cause.findErrorOption(now.cause) })
+      if (AsyncResult.isSuccess(now)) return Effect.succeed(Exit.succeed(now.value))
+      if (AsyncResult.isFailure(now)) return now.cause.pipe(Exit.failCause, Effect.succeed)
       return Effect.fromOption(O.none())
     })
   )
@@ -225,7 +220,7 @@ describe("a model command's predicted change", () => {
         expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1, waiting: true }))
         const [pressed] = registry.get(totals.pending(counter))
         const answer = yield* outcome(registry, bump)
-        expect(O.isSome(answer.answered)).toBe(true)
+        expect(Exit.isSuccess(answer)).toBe(true)
         // Answered, but the view has not delivered its entry (nothing is delivered until the test drains): still shown.
         expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1, waiting: true }))
         yield* control.drain
@@ -259,7 +254,8 @@ describe("a model command's predicted change", () => {
         registry.set(bump, { counterId: counter, by: 0 })
         expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 1, waiting: true }))
         const answer = yield* outcome(registry, bump)
-        expect(O.map(answer.answered, (receipt) => receipt.version)).toEqual(O.some(1))
+        assertTrue(Exit.isSuccess(answer))
+        expect(answer.value.version).toBe(1)
         // The view already applied version 1 of the counter's stream: settled, with nothing drained.
         yield* shows(registry, { counter, total: 2, pending: 0 })
       })
@@ -289,7 +285,8 @@ describe("a model command's predicted change", () => {
         registry.set(take, { counterId: counter, by: 5 })
         expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 2, waiting: true }))
         const refused = yield* outcome(registry, take)
-        expect(O.exists(refused.refused, S.is(BelowZero))).toBe(true)
+        assertTrue(Exit.isFailure(refused))
+        expect(O.exists(Cause.findErrorOption(refused.cause), S.is(BelowZero))).toBe(true)
         // At once: the refused one is off, the bump still on its way still shows.
         expect([showing(registry, counter), registry.get(totals.pending(counter))]).toEqual([
           O.some({ total: 7, pending: 1, waiting: true }),
@@ -317,7 +314,8 @@ describe("a model command's predicted change", () => {
         // The prediction, on the 0 the screen shows, refuses: nothing is shown.
         expect(showing(registry, counter)).toEqual(O.some({ total: 0, pending: 0, waiting: true }))
         const taken = yield* outcome(registry, take)
-        expect(O.map(taken.answered, (receipt) => receipt.version)).toEqual(O.some(2))
+        assertTrue(Exit.isSuccess(taken))
+        expect(taken.value.version).toBe(2)
         yield* control.drain
         yield* shows(registry, { counter, total: 7, pending: 0 })
       })

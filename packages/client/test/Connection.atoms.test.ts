@@ -40,7 +40,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { heldFetch, registryOnTestClock, settle } from "./TestWorld.fixture"
+import { heldFetch, libraryClockFaked, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
 beforeEach(() => {
@@ -307,12 +307,6 @@ const watchedWorld = Effect.fnUntraced(function* (
   })
   const seen: Array<AsyncResult.AsyncResult<number, unknown>> = []
   const stop = registry.subscribe(total("c-1"), (now) => seen.push(now), { immediate: true })
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      stop()
-      registry.dispose()
-    })
-  )
   const failures = () => A.filter(seen, (now) => AsyncResult.isFailure(now) && !now.waiting).length
   const read = () => registry.get(total("c-1"))
   return { server, stop, failures, read }
@@ -424,5 +418,35 @@ it.effect(
     yield* settle
     expect([reads, opened, closed, registry.getNodes().size]).toEqual([2, 1, 1, 0])
     expect(heldReadMembers()).toEqual([])
+  })
+)
+
+it.effect(
+  "closes the watched stream before the surrounding fixture scope releases its resources",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const released: Array<string> = []
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* libraryClockFaked
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            released.push("host")
+          })
+        )
+        const live = Stream.succeed(1).pipe(
+          Stream.concat(Stream.never),
+          Stream.ensuring(
+            Effect.sync(() => {
+              released.push("stream")
+            })
+          )
+        )
+        const t = yield* watchedWorld(live)
+        yield* settle
+        expect(AsyncResult.value(t.read())).toEqual(O.some(1))
+        expect(released).toEqual([])
+      })
+    )
+    expect(released).toEqual(["stream", "host"])
   })
 )

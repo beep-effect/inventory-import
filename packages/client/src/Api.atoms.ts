@@ -492,8 +492,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       })
     const make = (member: string): PerMember<A, E> => {
       const beside = Atom.make<Beside<A>>({ newer: 0, given: O.none() })
-      // Kept for the page: it holds a time and nothing of a person's, and a request can outlive the screen's look.
-      const out = Atom.make<O.Option<Out>>(O.none()).pipe(Atom.keepAlive)
+      const out = Atom.make<O.Option<Out>>(O.none()).pipe(Atom.setIdleTTL(Duration.zero))
       /** Lets `taken` go if it is still the answer given: a later one stays. */
       const takenUp = (registry: AtomRegistry.AtomRegistry, taken: Given<A>): void => {
         if (!registry.getNodes().has(beside)) return
@@ -505,7 +504,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       }
       /** Asks once more, unless a request already left since: one that left after what was learned includes it. */
       const onceMore = (registry: AtomRegistry.AtomRegistry): void => {
-        if (O.isNone(registry.get(out))) registry.refresh(asked)
+        if (!registry.getNodes().has(out) || O.isNone(registry.get(out))) registry.refresh(asked)
       }
       const asked: Atom.Atom<AsyncResult.AsyncResult<A, E>> = apiRuntime.atom((get) => {
         const registry = get.registry
@@ -528,6 +527,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
             return taken.answer
           })
         }
+        get.mount(out)
         return Effect.flatMap(DateTime.now, (at) => {
           const mine: Out = { at }
           return Effect.sync(() => registry.set(out, O.some(mine))).pipe(
@@ -569,10 +569,19 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           )
         })
       })
+      // A stable parent of held. Its finalizer runs when held is evicted, after the registry's idle grace period.
+      const eviction = Atom.readable((get): void => {
+        get.addFinalizer(() => {
+          if (O.exists(MutableHashMap.get(reads, member), (entry) => entry.held === held)) {
+            MutableHashMap.remove(reads, member)
+          }
+        })
+      }).pipe(Atom.setIdleTTL(Duration.zero))
       // What the screen shows: the answer a screen gave since the request last answered, else the request's. A given
       // answer carries the time it was given, so it grows stale as any answer does. Asking again asks the request.
       const held: Atom.Atom<AsyncResult.AsyncResult<A, E>> = Atom.readable(
         (get) => {
+          get(eviction)
           const result = get(asked)
           return O.match(get(beside).given, {
             onNone: () => result,
@@ -629,7 +638,6 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
             registry.update(entry.beside, (now) => ({ ...now, given: O.none() }))
           }
           if (registry.getNodes().has(givenHeld)) letGiven(registry, member, O.some(entry.beside))
-          if (!registry.getNodes().has(entry.held)) MutableHashMap.remove(reads, member)
         })
       )
     }
@@ -703,7 +711,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         (self: AtomRegistry.AtomRegistry, since: O.Option<DateTime.Utc>) => void
       >(2, (self: AtomRegistry.AtomRegistry, since: O.Option<DateTime.Utc>) => {
         O.map(MutableHashMap.get(reads, self.get(memberKey)), (per) =>
-          O.match(self.get(per.out), {
+          O.match(self.getNodes().has(per.out) ? self.get(per.out) : O.none(), {
             onNone: () => self.refresh(per.read),
             onSome: (request) => {
               if (O.exists(since, (since) => DateTime.isGreaterThan(request.at, since))) return

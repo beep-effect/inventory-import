@@ -11,8 +11,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
@@ -104,12 +106,6 @@ describe("a model read after a write", () => {
         const dana = yield* registryOnTestClock({ api, initialValues: [provideMember(signedIn)], idleTTL: O.none() })
         const samSession = Atom.make(memberOf("mem_sam"))
         const sam = yield* registryOnTestClock({ api, initialValues: [provideMember(samSession)], idleTTL: O.none() })
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            dana.dispose()
-            sam.dispose()
-          })
-        )
         const received: Array<ReadonlyArray<Commit>> = []
         const somethingElse = counting.queried(
           (client, _get, atLeast) =>
@@ -186,7 +182,6 @@ it.effect(
       initialValues: [provideMember(signedIn)],
       idleTTL: O.none()
     })
-    yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
     const recordBump = counting.command<BumpInput>()((client, input, sent) => client.Bump(input, sent), {
       reactivityKeys: O.some({ counters: [counter] }),
       shows: O.none()
@@ -233,5 +228,63 @@ it.effect(
     yield* settle
     expect(received).toEqual([sent.commits, sent.commits])
     expect(matching.receiptsOf(registry)).toEqual([])
+  })
+)
+
+it.effect(
+  "drops expired receipts and prunes their acknowledgments while keeping current ones",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    const host = yield* Layer.build(
+      Layer.mergeAll(countingOn(InMemory.make().layer), judging(O.none()).layer, signing(true))
+    )
+    const api = CountingApi.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(host)))
+    const registry = yield* registryOnTestClock({
+      api,
+      initialValues: [memberOf("mem_receipts").pipe(Atom.make, provideMember)],
+      idleTTL: O.none()
+    })
+    const received: Array<ReadonlyArray<Commit>> = []
+    const queried = counting.queried(
+      (client, _get, atLeast) => {
+        received.push(atLeast)
+        return client.CounterRow({ counterId: counter }, { atLeast })
+      },
+      { reactivityKeys: counterRows, keep: "unwatched" }
+    )
+    const acknowledgmentSizes = () =>
+      A.flatMap(A.fromIterable(registry.getNodes().values()), (node) =>
+        O.toArray(O.map(O.filter(node.valueOption(), HashSet.isHashSet), HashSet.size))
+      )
+    registry.mount(bump)
+    registry.mount(row)
+    yield* answer(registry, row)
+    registry.set(bump, { counterId: counter, by: 1 })
+    yield* answer(registry, bump)
+    yield* answer(registry, row)
+    yield* settle
+    expect(acknowledgmentSizes()).toEqual([1])
+    expect(received).toEqual([])
+
+    yield* TestClock.adjust("5 minutes")
+    registry.set(bump, { counterId: counter, by: 1 })
+    const second = yield* answer(registry, bump)
+    yield* answer(registry, row)
+    yield* settle
+    expect(row.receiptsOf(registry)).toEqual([])
+
+    registry.mount(queried)
+    const current = yield* answer(registry, queried)
+    expect(current).toBe(2)
+    expect(received).toEqual([second.commits])
+    expect(acknowledgmentSizes()).toEqual([1, 1])
+
+    registry.set(bump, { counterId: counter, by: 1 })
+    yield* answer(registry, bump)
+    yield* answer(registry, row)
+    yield* answer(registry, queried)
+    yield* settle
+    expect(acknowledgmentSizes()).toEqual([2, 2])
+    expect(row.receiptsOf(registry)).toEqual([])
+    expect(queried.receiptsOf(registry)).toEqual([])
   })
 )

@@ -17,13 +17,14 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { beforeEach, vi } from "vitest"
 
@@ -42,34 +43,23 @@ class Item extends S.Opaque<Item, { readonly brand: unique symbol }>()(
     identifier: "@inventory/client/test/Optimistic/Item",
     description: "The item read from the test server."
   })
-) {}
+) {
+  static readonly applyEdit = (item: Item, edit: Edit): Item =>
+    Item.make({
+      name: O.match(edit.name, { onNone: () => item.name, onSome: (name) => name }),
+      unit: O.match(edit.unit, { onNone: () => item.unit, onSome: (unit) => unit })
+    })
+}
 
 class Edit extends S.Opaque<Edit, { readonly brand: unique symbol }>()(
   S.Struct({
-    name: S.OptionFromOptionalKey(S.String),
-    unit: S.OptionFromOptionalKey(S.String)
+    name: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    unit: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).annotate({
     identifier: "@inventory/client/test/Optimistic/Edit",
     description: "The fields supplied by an item edit."
   })
 ) {}
-
-declare namespace Edit {
-  interface Encoded {
-    readonly name?: string
-    readonly unit?: string
-  }
-}
-
-const applyEdit: {
-  (edit: Edit): (item: Item) => Item
-  (item: Item, edit: Edit): Item
-} = dual(2, (item: Item, edit: Edit): Item =>
-  Item.make({
-    name: O.match(edit.name, { onNone: () => item.name, onSome: (name) => name }),
-    unit: O.match(edit.unit, { onNone: () => item.unit, onSome: (unit) => unit })
-  })
-)
 
 class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", { reason: S.String }) {}
 
@@ -114,10 +104,13 @@ const memberOf = (organization: string) =>
 const worldStart = { idleTTL: O.none<number>(), readAgainAfterRefusal: false, handlesRefusal: true }
 /** One item on screen and the write that edits it, in a registry on the test's clock. */
 interface World {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly source: Atom.Atom<AsyncResult.AsyncResult<Item, never>>
+  readonly finalized: ReadonlyArray<string>
   /** The item as the screen shows it, and whether a write is still out. */
   readonly seen: () => { readonly item: Item; readonly waiting: boolean }
   /** The person saves an edit. */
-  readonly press: (input: Edit.Encoded) => void
+  readonly press: (input: Edit) => void
   /** The server answers the `n`th edit it was sent. */
   readonly answer: (n: number) => Effect.Effect<boolean>
   /** The server refuses the `n`th edit it was sent. */
@@ -143,6 +136,7 @@ const world = Effect.fnUntraced(function* (
   let reads = 0
   let heldRead = O.none<Deferred.Deferred<Item>>()
   const retried: Array<Edit> = []
+  const finalized: Array<string> = []
   const signedIn = Atom.make(memberOf("org_prairie"))
   const answers: Array<Deferred.Deferred<void, Refused>> = []
   const layer = Layer.sync(Server, () => {
@@ -158,6 +152,11 @@ const world = Effect.fnUntraced(function* (
               Effect.sync(() => {
                 item = answer
               })
+            ),
+            Effect.ensuring(
+              Effect.sync(() => {
+                finalized.push("read")
+              })
             )
           )
       })
@@ -166,7 +165,7 @@ const world = Effect.fnUntraced(function* (
       const answer = Deferred.makeUnsafe<void, Refused>()
       answers.push(answer)
       yield* Deferred.await(answer)
-      item = applyEdit(item, edit)
+      item = Item.applyEdit(item, edit)
       return item
     })
     return Server.of({ read, edit })
@@ -175,8 +174,17 @@ const world = Effect.fnUntraced(function* (
   const itemShown = shown(api.query((server) => server.read, { keep: "unwatched", reactivityKeys: O.none() }))
   const edit = optimisticWrite({
     settled: O.none(),
-    send: (input: Edit) => api.send((server) => server.edit(input)),
-    changes: [optimisticChange(itemShown, applyEdit)],
+    send: (input: Edit) =>
+      api
+        .send((server) => server.edit(input))
+        .pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              finalized.push("send")
+            })
+          )
+        ),
+    changes: [optimisticChange(itemShown, Item.applyEdit)],
     failed: () => "The item was not saved.",
     onRefused: () => options.handlesRefusal,
     retry: (input) => ({
@@ -192,7 +200,6 @@ const world = Effect.fnUntraced(function* (
     initialValues: [provideMember(signedIn)],
     idleTTL: options.idleTTL
   })
-  yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
   registry.mount(itemShown)
   // The row that holds the write: let go when the row leaves the screen.
   const leave = registry.mount(edit)
@@ -200,7 +207,7 @@ const world = Effect.fnUntraced(function* (
     const result = registry.get(itemShown)
     return { item: result.pipe(AsyncResult.value, assertedValue), waiting: result.waiting }
   }
-  const press = (input: Edit.Encoded) => registry.set(edit, assertedValue(S.decodeOption(Edit)(input)))
+  const press = (input: Edit) => registry.set(edit, input)
   const answer = (n: number) => {
     const answer = answers[n]
     assertDefined(answer)
@@ -219,6 +226,9 @@ const world = Effect.fnUntraced(function* (
   /** The person switches to another organization: the session now acts for it. */
   const switchTo = (next: string) => registry.set(signedIn, memberOf(next))
   return {
+    registry,
+    source: itemShown.source,
+    finalized,
     seen,
     press,
     answer,
@@ -240,8 +250,8 @@ describe("two optimistic edits in flight", () => {
     Effect.gen(function* () {
       const t = yield* world({})
       yield* settle
-      t.press({ name: "Hex bolt" })
-      t.press({ unit: "box" })
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
+      t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "box" }, waiting: true })
       yield* t.answer(1)
@@ -262,8 +272,8 @@ describe("two optimistic edits in flight", () => {
     Effect.gen(function* () {
       const t = yield* world({})
       yield* settle
-      t.press({ name: "Hex bolt" })
-      t.press({ unit: "box" })
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
+      t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
       yield* t.refuse(0)
       yield* settle
@@ -282,8 +292,8 @@ describe("two optimistic edits in flight", () => {
     Effect.gen(function* () {
       const t = yield* world({})
       yield* settle
-      t.press({ name: "Hex bolt" })
-      t.press({ unit: "box" })
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
+      t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
       yield* t.refuse(1)
       yield* settle
@@ -303,7 +313,7 @@ describe("an optimistic edit whose row leaves the screen", () => {
       yield* libraryClockFaked
       const t = yield* world({ idleTTL: O.some(20) })
       yield* settle
-      t.press({ name: "Hex bolt" })
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "each" }, waiting: true })
       // The row unmounts (another page, another screen) while the save is still out, and its atom is let go: past the
@@ -316,7 +326,7 @@ describe("an optimistic edit whose row leaves the screen", () => {
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "each" }, waiting: false })
       expect(t.reads()).toBe(2)
       // A later edit of the same item still settles: the first left nothing counted in flight.
-      t.press({ unit: "box" })
+      t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
       yield* t.answer(1)
       yield* settle
@@ -332,7 +342,7 @@ describe("an optimistic edit that answers after the person switched organization
       const t = yield* world({})
       yield* settle
       expect(t.reads()).toBe(1)
-      t.press({ name: "Hex bolt" })
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
       yield* settle
       // The save is still out when the person switches. The new organization reads its own item, once.
       t.switchTo("org_lakeside")
@@ -352,13 +362,13 @@ describe("an optimistic edit that answers after the person switched organization
     Effect.gen(function* () {
       const t = yield* world({})
       yield* settle
-      t.press({ name: "Hex bolt" })
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
       yield* settle
       t.switchTo("org_lakeside")
       yield* settle
       expect(t.reads()).toBe(2)
       // Their own save in the new organization answers first; the older one, pressed in the other, last.
-      t.press({ unit: "box" })
+      t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
       yield* t.answer(1)
       yield* settle
@@ -377,7 +387,7 @@ describe("a refused write that asks for its reads again", () => {
       // A remove refused because someone else already removed it: the list must not keep showing what is gone.
       const t = yield* world({ readAgainAfterRefusal: true })
       yield* settle
-      t.press({ name: "Hex bolt" })
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
       yield* settle
       const refresh = yield* Deferred.make<Item>()
       t.holdRead(refresh)
@@ -397,7 +407,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
     const t = yield* world({ handlesRefusal: false })
     yield* settle
-    const rejected = { name: "Hex bolt", unit: "box" }
+    const rejected = Edit.make({ name: O.some("Hex bolt"), unit: O.some("box") })
     t.press(rejected)
     yield* settle
     yield* t.refuse(0)
@@ -412,6 +422,79 @@ it.effect(
     assertDefined(call)
     assertDefined(call[1].action)
     call[1].action.onClick()
-    expect(t.retried).toEqual([Edit.make({ name: O.some(rejected.name), unit: O.some(rejected.unit) })])
+    expect(t.retried).toEqual([rejected])
+  })
+)
+
+it.effect("decodes omitted edit fields as absent", () =>
+  Effect.all(
+    [
+      new TestSchema.Asserts(Edit)
+        .decoding()
+        .succeedEffect({ name: "Hex bolt" }, Edit.make({ name: O.some("Hex bolt") })),
+      new TestSchema.Asserts(Edit).decoding().succeedEffect({ unit: "box" }, Edit.make({ unit: O.some("box") }))
+    ],
+    { concurrency: 1 }
+  )
+)
+
+it.effect(
+  "interrupts a blocked send when the registry closes",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const t = yield* world({})
+    yield* settle
+    t.press(Edit.make({ name: O.some("Hex bolt") }))
+    yield* settle
+    expect(t.seen().waiting).toBe(true)
+    expect(t.finalized).toEqual([])
+    const set = vi.spyOn(t.registry, "set")
+    const update = vi.spyOn(t.registry, "update")
+    t.registry.dispose()
+    yield* settle
+    expect(t.finalized).toEqual(["send"])
+    yield* t.answer(0)
+    yield* settle
+    expect(t.stored().name).toBe("Bolt")
+    expect(set).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
+)
+
+it.effect(
+  "interrupts a blocked reconciliation when the registry closes",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const t = yield* world({})
+    yield* settle
+    const refresh = yield* Deferred.make<Item>()
+    t.holdRead(refresh)
+    t.press(Edit.make({ name: O.some("Hex bolt") }))
+    yield* settle
+    const subscribe = t.registry.subscribe.bind(t.registry)
+    const stopped = vi.fn<() => void>()
+    vi.spyOn(t.registry, "subscribe").mockImplementation((atom, listener, options) => {
+      const stop = subscribe(atom, listener, options)
+      return atom === t.source && options?.immediate === true
+        ? () => {
+            stopped()
+            stop()
+          }
+        : stop
+    })
+    yield* t.answer(0)
+    yield* settle
+    expect(t.reads()).toBe(2)
+    expect(t.finalized).toEqual(["send"])
+    expect(stopped).not.toHaveBeenCalled()
+    expect(t.seen().waiting).toBe(true)
+    const set = vi.spyOn(t.registry, "set")
+    const update = vi.spyOn(t.registry, "update")
+    t.registry.dispose()
+    yield* settle
+    expect(t.finalized).toEqual(["send", "read"])
+    expect(stopped).toHaveBeenCalledOnce()
+    yield* Deferred.succeed(refresh, Item.make({ name: "Late bolt", unit: "box" }))
+    yield* settle
+    expect(set).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
   })
 )

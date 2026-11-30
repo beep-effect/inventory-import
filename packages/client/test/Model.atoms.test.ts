@@ -59,7 +59,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import type { CounterId, Signed } from "./Counting.fixture"
+import type { CounterId } from "./Counting.fixture"
 import {
   BelowZero,
   CounterIds,
@@ -292,15 +292,29 @@ type Page = {
  * once.
  */
 const page: {
-  (who: O.Option<Member>, idle: O.Option<number>): <R>(clientLayer: Layer.Layer<R>) => Effect.Effect<Page>
-  <R>(clientLayer: Layer.Layer<R>, who: O.Option<Member>, idle: O.Option<number>): Effect.Effect<Page>
-} = dual(3, <R>(clientLayer: Layer.Layer<R>, who: O.Option<Member>, idle: O.Option<number>): Effect.Effect<Page> => {
-  const signedIn = Atom.make(who)
-  return Effect.map(
-    registryOnTestClock({ api: clientLayer, initialValues: [provideMember(signedIn)], idleTTL: idle }),
-    (registry) => ({ registry, signedIn })
-  )
-})
+  (
+    who: O.Option<Member>,
+    idle: O.Option<number>
+  ): <R>(clientLayer: Layer.Layer<R>) => Effect.Effect<Page, never, Scope.Scope>
+  <R>(
+    clientLayer: Layer.Layer<R>,
+    who: O.Option<Member>,
+    idle: O.Option<number>
+  ): Effect.Effect<Page, never, Scope.Scope>
+} = dual(
+  3,
+  <R>(
+    clientLayer: Layer.Layer<R>,
+    who: O.Option<Member>,
+    idle: O.Option<number>
+  ): Effect.Effect<Page, never, Scope.Scope> => {
+    const signedIn = Atom.make(who)
+    return Effect.map(
+      registryOnTestClock({ api: clientLayer, initialValues: [provideMember(signedIn)], idleTTL: idle }),
+      (registry) => ({ registry, signedIn })
+    )
+  }
+)
 
 /**
  * What a page of the hosted model is given: the client its commands go through, and what each member's own client of
@@ -963,11 +977,15 @@ const refusedFirst = (refusals: number) => {
  * the test answers (`answer`), as the app's session is: the member it answers is who the page is for from then on. Its
  * registry is on the test's clock.
  */
-const askingPage = Effect.fn("askingPage")(function* (clientLayer: Layer.Layer<never>): Effect.fn.Return<{
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly asks: MutableRef.MutableRef<number>
-  readonly answer: (who: ReturnType<typeof memberOf>) => void
-}> {
+const askingPage = Effect.fn("askingPage")(function* (clientLayer: Layer.Layer<never>): Effect.fn.Return<
+  {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly asks: MutableRef.MutableRef<number>
+    readonly answer: (who: ReturnType<typeof memberOf>) => void
+  },
+  never,
+  Scope.Scope
+> {
   const signedIn = Atom.make(memberOf("mem_dana", "org_prairie")).pipe(Atom.keepAlive)
   const asking = Atom.make(false).pipe(Atom.keepAlive)
   const asks = MutableRef.make(0)
@@ -1037,7 +1055,6 @@ describe("a model call refused for want of a member", () => {
       const sent: Array<string> = []
       const host = yield* hosted(noExpiry.pipe(judging))
       const t = yield* askingPage(served(host).layer)
-      yield* Effect.addFinalizer(() => Effect.sync(() => t.registry.dispose()))
       const original = "mem_dana/org_prairie"
       const other = "mem_dana/org_northline"
       const row = counting.queried(
@@ -1203,16 +1220,16 @@ describe("the kit's atoms on a real model in process", () => {
     )
   )
 
-  it("cannot be given a client whose commands' session is left out: the registry's layer does not type-check", () => {
+  const provideApiRequiresSession = () => {
     const withoutSession = CountingApi.layerClientInProcess.pipe(
       Layer.provide(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer))
     )
     const withSession = CountingApi.layerClientInProcess.pipe(
       Layer.provide(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer, signing(true)))
     )
-    // `provideApi` takes a layer that needs nothing: the one with the session left out still needs it.
-    expectTypeOf<Layer.Services<typeof withoutSession>>().toEqualTypeOf<Signed>()
-    expectTypeOf<Layer.Services<typeof withSession>>().toEqualTypeOf<never>()
-    expect(provideApi(withSession).length).toBe(2)
-  })
+    // @ts-expect-error The API provider cannot be called with a layer that still requires a session.
+    expectTypeOf<typeof provideApi>().toExtend<(layer: typeof withoutSession) => unknown>()
+    provideApi(withSession)
+  }
+  void provideApiRequiresSession
 })

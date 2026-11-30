@@ -19,11 +19,13 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { makeApiAtoms } from "@inventory/client/Api"
 import {
@@ -190,9 +192,9 @@ describe("state kept for the page", () => {
 })
 
 describe("a session's answer, as a page takes it", () => {
-  const take = (before: O.Option<Member>, after: O.Option<Member>, chosen: boolean) => {
+  const take = (before: O.Option<Member>, after: O.Option<Member>, chosen: boolean, answer: string) => {
     const left: Array<string> = []
-    return answeredFor({ answer: "the answer", before, after, chosen, leave: () => left.push("left") }).pipe(
+    return answeredFor({ answer, before, after, chosen, leave: () => left.push("left") }).pipe(
       Effect.timeoutOption("5 millis"),
       Effect.map((answer) => ({ answer, left }))
     )
@@ -202,17 +204,22 @@ describe("a session's answer, as a page takes it", () => {
     Effect.gen(function* () {
       const taking = yield* Effect.all(
         [
-          take(dana, someone("mem_dana", "org_prairie"), false),
-          take(O.none(), marcus, false),
-          take(O.none(), O.none(), false),
-          take(dana, someone("mem_dana_northline", "org_northline"), true)
+          take(dana, someone("mem_dana", "org_prairie"), false, "same member"),
+          take(O.none(), marcus, false, "first member"),
+          take(O.none(), O.none(), false, "still nobody"),
+          take(dana, someone("mem_dana_northline", "org_northline"), true, "chosen member")
         ],
         { concurrency: 1 }
       ).pipe(Effect.forkChild)
       // Time enough for each take's 5 ms, one after the other, so one that never answers ends as no answer.
       yield* TestClock.adjust("20 millis")
       const taken = yield* Fiber.join(taking)
-      expect(A.map(taken, ({ answer, left }) => [O.isSome(answer), left])).toEqual(A.makeBy(4, () => [true, []]))
+      expect(taken).toEqual([
+        { answer: O.some("same member"), left: [] },
+        { answer: O.some("first member"), left: [] },
+        { answer: O.some("still nobody"), left: [] },
+        { answer: O.some("chosen member"), left: [] }
+      ])
     })
   )
 
@@ -220,9 +227,9 @@ describe("a session's answer, as a page takes it", () => {
     Effect.gen(function* () {
       const taking = yield* Effect.all(
         [
-          take(dana, marcus, false),
-          take(dana, someone("mem_dana", "org_northline"), false),
-          take(dana, O.none(), false)
+          take(dana, marcus, false, "another member"),
+          take(dana, someone("mem_dana", "org_northline"), false, "another organization"),
+          take(dana, O.none(), false, "signed out")
         ],
         { concurrency: 1 }
       ).pipe(Effect.forkChild)
@@ -254,15 +261,23 @@ describe("a session's answer, as a page takes it", () => {
     expect(A.map(states, askedOfAnswer)).toEqual([true, false, true, true, false])
   })
 
-  it("defaults a constructed refusal and requires its reason on the wire", () => {
+  it("defaults a constructed refusal and preserves an explicit reason", () => {
     expect(notSentElsewhere().reason).toBe(
       "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there."
     )
     expect(NotSentElsewhere.make({ reason: "Explicit reason." }).reason).toBe("Explicit reason.")
-    const missingReason = S.encodeOption(NotSentElsewhere)(notSentElsewhere()).pipe(
-      O.map(R.remove("reason")),
-      O.map(S.decodeUnknownOption(NotSentElsewhere))
-    )
-    expect(missingReason).toEqual(O.some(O.none()))
   })
+
+  it.effect(
+    "requires a reason on the wire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSentElsewhere> {
+      const encoded = yield* S.encodeEffect(NotSentElsewhere)(notSentElsewhere()).pipe(Effect.orDie)
+      const missingReason = R.remove(encoded, "reason")
+      // This Effect version requires an expected issue string. Obtain its formatter's text without freezing it here.
+      const error = yield* S.decodeUnknownEffect(NotSentElsewhere)(missingReason).pipe(Effect.flip)
+      yield* new TestSchema.Asserts(NotSentElsewhere)
+        .decoding()
+        .failEffect(missingReason, SchemaIssue.makeFormatterDefault()(error.issue))
+    })
+  )
 })

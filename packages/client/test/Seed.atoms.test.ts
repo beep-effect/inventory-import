@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -75,7 +76,9 @@ interface World {
   /** The requests that reached the server. */
   readonly starts: () => number
 }
-const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>): Effect.fn.Return<World> {
+const world = Effect.fnUntraced(function* (
+  overrides: Partial<typeof worldStart>
+): Effect.fn.Return<World, never, Scope.Scope> {
   const { takes, idle, holdsRuntime } = { ...worldStart, ...overrides }
   let reads = 0
   let starts = 0
@@ -96,8 +99,11 @@ const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>
   // runtime for the test, so the runtime is swept with the rest, as `registryOnTestClock` would not let it be.
   const registry = holdsRuntime
     ? yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(idle) })
-    : yield* Effect.map(onTestClock(layer), (api) =>
-        AtomRegistry.make({ initialValues: [provideApi(api)], defaultIdleTTL: idle })
+    : yield* Effect.flatMap(onTestClock(layer), (api) =>
+        Effect.acquireRelease(
+          Effect.sync(() => AtomRegistry.make({ initialValues: [provideApi(api)], defaultIdleTTL: idle })),
+          (registry) => Effect.sync(() => registry.dispose())
+        )
       )
   const seen = (atom: Query<string, never>) => registry.get(atom).pipe(AsyncResult.value, assertedValue)
   return { registry, layer, rows, forever, seen, reads: () => reads, starts: () => starts }
@@ -322,12 +328,15 @@ describe("what a read shows besides the answer a screen gave", () => {
       t.registry.set(t.rows, "given to the first")
       t.registry.refresh(t.rows)
       yield* pass("20 millis")
+      expect([t.starts(), t.reads()]).toEqual([2, 1])
       leave()
       t.rows.letGo(t.registry)
       // Given to the read made since, which no screen shows: it stays until a screen takes it.
       t.registry.set(t.rows, "given to the second")
       // The first read's request lands late.
+      expect(t.reads()).toBe(1)
       yield* pass("180 millis")
+      expect([t.starts(), t.reads()]).toEqual([2, 2])
       // The library's clock: past the idle sweep (400 ms), which takes whatever nothing holds any more.
       yield* libraryTimePasses("1500 millis")
       expect(t.rows.peek(t.registry)).toEqual(O.some("given to the second"))
@@ -457,3 +466,20 @@ describe("an answer given on two pages at once", () => {
     })
   )
 })
+
+it.effect(
+  "reclaims request markers when reads are repeatedly let go",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    yield* libraryClockFaked
+    const t = yield* world({})
+    for (const completed of A.range(1, 5)) {
+      const leave = t.registry.mount(t.rows)
+      yield* pass("10 millis")
+      expect(t.reads()).toBe(completed)
+      leave()
+      t.rows.letGo(t.registry)
+      yield* libraryTimePasses("200 millis")
+      expect(t.registry.getNodes().size).toBeLessThanOrEqual(5)
+    }
+  })
+)

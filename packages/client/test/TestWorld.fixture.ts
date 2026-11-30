@@ -93,15 +93,20 @@ export const registryOnTestClock = <R>(options: {
   readonly api: Layer.Layer<R>
   readonly initialValues: ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]>
   readonly idleTTL: O.Option<number>
-}): Effect.Effect<AtomRegistry.AtomRegistry> =>
-  Effect.map(onTestClock(options.api), (api) => {
-    const registry = AtomRegistry.make({
-      initialValues: [provideApi(api), ...options.initialValues],
-      ...R.getSomes({ defaultIdleTTL: options.idleTTL })
-    })
-    registry.mount(apiRuntime)
-    return registry
-  })
+}): Effect.Effect<AtomRegistry.AtomRegistry, never, Scope.Scope> =>
+  Effect.flatMap(onTestClock(options.api), (api) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const registry = AtomRegistry.make({
+          initialValues: [provideApi(api), ...options.initialValues],
+          ...R.getSomes({ defaultIdleTTL: options.idleTTL })
+        })
+        registry.mount(apiRuntime)
+        return registry
+      }),
+      (registry) => Effect.sync(() => registry.dispose())
+    )
+  )
 
 /**
  * A stand-in's answer, given `after` the request reached it, on the clock of the runtime it runs on: test time on a

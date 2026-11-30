@@ -12,6 +12,7 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -157,11 +158,11 @@ describe("saying a failure", () => {
       down: "Down."
     } as const
     installTroubleSentences(modelSentences)
-    for (const kind of ["noKey", "refused", "busy", "badAnswer", "down"] as const) {
+    A.forEach(R.toEntries(modelSentences), ([kind, sentence]) => {
       expect(sayError(AiUnavailable.make({ kind, reason: "provider said 503 {}" }), { fields: {} }).sentence).toBe(
-        modelSentences[kind]
+        sentence
       )
-    }
+    })
   })
 })
 
@@ -407,17 +408,10 @@ const lostLiveRead = rpcDefect("Live read CounterTotal.watch lost its connection
 const undecodable = rpcDefect("Error decoding HTTP response")
 const noExpiry = O.none<never>()
 
-/**
- * What a model's call fails with when its server answers every request with `status` (a deploy's 503 from the edge,
- * a proxy's 502, a rate limit's 429), sent as the app sends it: over the kit's HTTP client for a model.
- */
-/** What a sent `Bump` answers with when it is accepted: where its events were committed. */
-interface BumpAnswer {
-  readonly reply: void
-  readonly stream: string
-  readonly version: number
-  readonly commits: ReadonlyArray<{ readonly stream: string; readonly version: number }>
-}
+/** What a sent `Bump` answers with when it is accepted. */
+type BumpAnswer = Effect.Success<ReturnType<Effect.Success<typeof CountingApi.clientInProcess>["Bump"]>>
+
+/** What a model's call fails with when its server answers every request with `status`. */
 const servedAnswer = Effect.fn("servedAnswer")(function* (
   status: number
 ): Effect.fn.Return<
@@ -470,6 +464,22 @@ describe("a model's call that failed before its handler answered", () => {
     expect(said(undecodable)).toEqual(unreadable)
   })
 
+  it("pairs each status boundary and connection failure with its words and retry decision", () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const said = (error: unknown) => sayError(error, { fields: {} })
+    const cases = [
+      [rpcOver(answered(429)), "Too many requests at once", true],
+      [rpcOver(answered(499)), "The server's answer could not be read", false],
+      [rpcOver(answered(500)), "Something went wrong on our side", true]
+    ] as const
+    A.forEach(cases, ([error, title, retry]) => {
+      expect([said(error).title, isTransient(error)]).toEqual([title, retry])
+    })
+    expect(said(rpcOver(answered(500)))).toEqual(said(answered(500)))
+    expect(said(lostLiveRead)).toEqual(said(rpcUnreached))
+    expect([isTransient(lostLiveRead), isTransient(rpcUnreached)]).toEqual([false, true])
+  })
+
   // A 5xx does not say whether a command was stored before its answer was lost, so its words never promise that
   // nothing changed (Benjamin, 2026-11-27): they say to reload and look before pressing again.
   it("never says nothing was changed for a server error, of the app's request or a model's call", () => {
@@ -491,11 +501,15 @@ describe("a model's call that failed before its handler answered", () => {
         vi.spyOn(console, "log").mockImplementation(() => undefined)
         const ourSide = sayError(answered(500), { fields: {} })
         const tooMany = sayError(answered(429), { fields: {} })
-        const seen: Array<readonly [number, boolean, unknown]> = []
-        for (const status of [503, 502, 429]) {
-          const failure = yield* servedAnswer(status)
-          seen.push([status, isTransient(failure), sayError(failure, { fields: {} })])
-        }
+        const seen = yield* Effect.forEach(
+          [503, 502, 429],
+          (status) =>
+            Effect.map(
+              servedAnswer(status),
+              (failure) => [status, isTransient(failure), sayError(failure, { fields: {} })] as const
+            ),
+          { concurrency: 1 }
+        )
         expect(seen).toEqual([
           [503, true, ourSide],
           [502, true, ourSide],
@@ -515,6 +529,9 @@ describe("a model's call that failed before its handler answered", () => {
         const failure = cause.pipe(Cause.squash)
         expect(sayError(failure, { fields: {} })).toEqual(sayError(answered(500), { fields: {} }))
         expect(isTransient(failure)).toBe(false)
+        const missing = Object.assign(new Error(), { message: undefined })
+        expect(sayError(missing, { fields: {} }).title).toBe("Something went wrong")
+        expect(sayError(new Error("Different message"), { fields: {} }).title).toBe("Something went wrong")
       })
     )
   )
