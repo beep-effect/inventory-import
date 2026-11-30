@@ -24,6 +24,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -315,11 +316,14 @@ interface FooterInstance {
 const newToken = (): object => ({})
 
 /** The open or the step as it stands: the tour's own since the prop last changed, else the prop, else the start. */
-function resolve<A>(stored: Stored<A> | null, token: object, prop: A | undefined, fallback: A): A {
+const resolve: {
+  <A>(token: object, prop: A | undefined, fallback: A): (stored: Stored<A> | null) => A
+  <A>(stored: Stored<A> | null, token: object, prop: A | undefined, fallback: A): A
+} = dual(4, <A,>(stored: Stored<A> | null, token: object, prop: A | undefined, fallback: A): A => {
   if (stored !== null && stored.token === token) return stored.value
   if (prop !== undefined) return prop
   return stored === null ? fallback : stored.value
-}
+})
 
 function openNow(tour: TourInstance): boolean {
   const draw = tour.drawn.current
@@ -346,7 +350,10 @@ function closeTour(tour: TourInstance): void {
 }
 
 /** Upstream's `store.setState("value", next)`. */
-function setValue(tour: TourInstance, next: number): void {
+const setValue: {
+  (next: number): (tour: TourInstance) => void
+  (tour: TourInstance, next: number): void
+} = dual(2, (tour: TourInstance, next: number): void => {
   const draw = tour.drawn.current
   if (draw === null || Object.is(valueNow(tour), next)) return
   const { registry } = tour
@@ -381,10 +388,10 @@ function setValue(tour: TourInstance, next: number): void {
   if (nextStep && draw.autoScroll) {
     const targetElement = getTargetElement(nextStep.target)
     if (targetElement) {
-      onScrollToElement(targetElement, draw.scrollBehavior, draw.scrollOffset)
+      onScrollToElement(targetElement, { scrollBehavior: draw.scrollBehavior, scrollOffset: draw.scrollOffset })
     }
   }
-}
+})
 
 /** A handler of a tour event as a listener for it. */
 function asListener(handler: ((event: CustomEvent<Record<string, never>>) => void) | undefined) {
@@ -405,7 +412,10 @@ function activeElementOf(document: Document): HTMLElement | null {
  * opened is kept, a tour finished before starts again at its first step, Escape closes it, and when it closes the
  * focus goes back.
  */
-function whileOpen(tour: TourInstance, get: Atom.AtomContext): void {
+const whileOpen: {
+  (get: Atom.AtomContext): (tour: TourInstance) => void
+  (tour: TourInstance, get: Atom.AtomContext): void
+} = dual(2, (tour: TourInstance, get: Atom.AtomContext): void => {
   if (typeof document === "undefined") return
   const { registry } = tour
   tour.opener.current = activeElementOf(document)
@@ -435,7 +445,7 @@ function whileOpen(tour: TourInstance, get: Atom.AtomContext): void {
     document.removeEventListener("keydown", onKeyDown)
     afterClose(tour)
   })
-}
+})
 
 /** When the tour has closed: what upstream did when `open` went false. Nothing when it left the screen while open. */
 function afterClose(tour: TourInstance): void {
@@ -542,38 +552,45 @@ function getDefaultScrollBehavior(): ScrollBehavior {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
 }
 
-function onScrollToElement(
-  element: HTMLElement,
-  scrollBehavior: ScrollBehavior = getDefaultScrollBehavior(),
-  scrollOffset?: ScrollOffset
-) {
-  const offset: Required<ScrollOffset> = {
-    top: 100,
-    bottom: 100,
-    left: 0,
-    right: 0,
-    ...scrollOffset
-  }
-  const rect = element.getBoundingClientRect()
-  const viewportHeight = window.innerHeight
-  const viewportWidth = window.innerWidth
-
-  const isInViewport =
-    rect.top >= offset.top &&
-    rect.bottom <= viewportHeight - offset.bottom &&
-    rect.left >= offset.left &&
-    rect.right <= viewportWidth - offset.right
-
-  if (!isInViewport) {
-    const elementTop = rect.top + window.scrollY
-    const scrollTop = elementTop - offset.top
-
-    window.scrollTo({
-      top: Math.max(0, scrollTop),
-      behavior: scrollBehavior
-    })
-  }
+type ScrollOptions = {
+  readonly scrollBehavior?: ScrollBehavior | undefined
+  readonly scrollOffset?: ScrollOffset | undefined
 }
+
+const onScrollToElement: {
+  (options: ScrollOptions): (element: HTMLElement) => void
+  (element: HTMLElement, options: ScrollOptions): void
+} = dual(
+  2,
+  (element: HTMLElement, { scrollBehavior = getDefaultScrollBehavior(), scrollOffset }: ScrollOptions): void => {
+    const offset: Required<ScrollOffset> = {
+      top: 100,
+      bottom: 100,
+      left: 0,
+      right: 0,
+      ...scrollOffset
+    }
+    const rect = element.getBoundingClientRect()
+    const viewportHeight = window.innerHeight
+    const viewportWidth = window.innerWidth
+
+    const isInViewport =
+      rect.top >= offset.top &&
+      rect.bottom <= viewportHeight - offset.bottom &&
+      rect.left >= offset.left &&
+      rect.right <= viewportWidth - offset.right
+
+    if (!isInViewport) {
+      const elementTop = rect.top + window.scrollY
+      const scrollTop = elementTop - offset.top
+
+      window.scrollTo({
+        top: Math.max(0, scrollTop),
+        behavior: scrollBehavior
+      })
+    }
+  }
+)
 
 function getSideAndAlignFromPlacement(placement: Placement): readonly [Side, Align] {
   const [side, align = "center"] = placement.split("-")
@@ -583,27 +600,38 @@ function getSideAndAlignFromPlacement(placement: Placement): readonly [Side, Ali
   ]
 }
 
-function getPlacement(side: Side, align: Align): Placement {
+const getPlacement: {
+  (align: Align): (side: Side) => Placement
+  (side: Side, align: Align): Placement
+} = dual(2, (side: Side, align: Align): Placement => {
   if (align === "center") {
     return side
   }
   return `${side}-${align}`
-}
+})
 
-function updateMask(tour: TourInstance, targetElement: HTMLElement, padding: number = DEFAULT_SPOTLIGHT_PADDING) {
-  const clientRect = targetElement.getBoundingClientRect()
-  const viewportWidth = window.innerWidth
-  const viewportHeight = window.innerHeight
+type MaskOptions = { readonly padding?: number | undefined }
 
-  const x = Math.max(0, clientRect.left - padding)
-  const y = Math.max(0, clientRect.top - padding)
-  const width = Math.min(viewportWidth - x, clientRect.width + padding * 2)
-  const height = Math.min(viewportHeight - y, clientRect.height + padding * 2)
+const updateMask: {
+  (targetElement: HTMLElement, options: MaskOptions): (tour: TourInstance) => void
+  (tour: TourInstance, targetElement: HTMLElement, options: MaskOptions): void
+} = dual(
+  3,
+  (tour: TourInstance, targetElement: HTMLElement, { padding = DEFAULT_SPOTLIGHT_PADDING }: MaskOptions): void => {
+    const clientRect = targetElement.getBoundingClientRect()
+    const viewportWidth = window.innerWidth
+    const viewportHeight = window.innerHeight
 
-  const path = `polygon(0% 0%, 0% 100%, ${x}px 100%, ${x}px ${y}px, ${x + width}px ${y}px, ${x + width}px ${y + height}px, ${x}px ${y + height}px, ${x}px 100%, 100% 100%, 100% 0%)`
-  if (tour.registry.get(tour.mask).path === path) return
-  tour.registry.set(tour.mask, { path, rect: { x, y, width, height } })
-}
+    const x = Math.max(0, clientRect.left - padding)
+    const y = Math.max(0, clientRect.top - padding)
+    const width = Math.min(viewportWidth - x, clientRect.width + padding * 2)
+    const height = Math.min(viewportHeight - y, clientRect.height + padding * 2)
+
+    const path = `polygon(0% 0%, 0% 100%, ${x}px 100%, ${x}px ${y}px, ${x + width}px ${y}px, ${x + width}px ${y + height}px, ${x}px ${y + height}px, ${x}px 100%, 100% 100%, 100% 0%)`
+    if (tour.registry.get(tour.mask).path === path) return
+    tour.registry.set(tour.mask, { path, rect: { x, y, width, height } })
+  }
+)
 
 function maskPathOf(mask: Mask) {
   return mask.path
@@ -617,21 +645,24 @@ function maskRectOf(mask: Mask) {
  * While a step's target and element are both on screen (upstream's effects on the target): the spotlight follows the
  * target as the page scrolls or resizes, and a press or focus on the target counts as inside the step.
  */
-function followTarget(tour: TourInstance, step: StepInstance, targetElement: HTMLElement): () => void {
+const followTarget: {
+  (step: StepInstance, targetElement: HTMLElement): (tour: TourInstance) => () => void
+  (tour: TourInstance, step: StepInstance, targetElement: HTMLElement): () => void
+} = dual(3, (tour: TourInstance, step: StepInstance, targetElement: HTMLElement): (() => void) => {
   const padding = () => tour.drawn.current?.spotlightPadding ?? DEFAULT_SPOTLIGHT_PADDING
 
-  updateMask(tour, targetElement, padding())
+  updateMask(tour, targetElement, { padding: padding() })
 
   let rafId: number | null = null
 
   function onResize() {
-    updateMask(tour, targetElement, padding())
+    updateMask(tour, targetElement, { padding: padding() })
   }
 
   function onScroll() {
     if (rafId !== null) return
     rafId = requestAnimationFrame(() => {
-      updateMask(tour, targetElement, padding())
+      updateMask(tour, targetElement, { padding: padding() })
       rafId = null
     })
   }
@@ -664,10 +695,13 @@ function followTarget(tour: TourInstance, step: StepInstance, targetElement: HTM
       cancelAnimationFrame(rafId)
     }
   }
-}
+})
 
 /** Upstream's `useFocusTrap`, from when the step's element is attached until it is taken back. */
-function startFocusTrap(tour: TourInstance, step: StepInstance, container: HTMLElement): () => void {
+const startFocusTrap: {
+  (step: StepInstance, container: HTMLElement): (tour: TourInstance) => () => void
+  (tour: TourInstance, step: StepInstance, container: HTMLElement): () => void
+} = dual(3, (tour: TourInstance, step: StepInstance, container: HTMLElement): (() => void) => {
   const previouslyFocusedElement = activeElementOf(document)
 
   function getTabbableCandidates() {
@@ -771,13 +805,16 @@ function startFocusTrap(tour: TourInstance, step: StepInstance, container: HTMLE
       }
     }, 0)
   }
-}
+})
 
 /**
  * While a step's element is on screen (upstream's effects on `open` and the current step): a press or a focus outside
  * the step and its target closes the tour when it is dismissible, and the focus is trapped in the step.
  */
-function startStep(tour: TourInstance, step: StepInstance, stepElement: HTMLElement): () => void {
+const startStep: {
+  (step: StepInstance, stepElement: HTMLElement): (tour: TourInstance) => () => void
+  (tour: TourInstance, step: StepInstance, stepElement: HTMLElement): () => void
+} = dual(3, (tour: TourInstance, step: StepInstance, stepElement: HTMLElement): (() => void) => {
   const ownerDocument = stepElement.ownerDocument
 
   function onPointerDown(event: PointerEvent) {
@@ -840,7 +877,7 @@ function startStep(tour: TourInstance, step: StepInstance, stepElement: HTMLElem
     ownerDocument.removeEventListener("focusin", onFocusIn)
     stopFocusTrap()
   }
-}
+})
 
 function makeStep(registry: AtomRegistry.AtomRegistry): StepInstance {
   const arrow = Atom.make<HTMLSpanElement | null>(null)
@@ -888,7 +925,10 @@ const stepInstance = Atom.family((_instance: string) =>
 )
 
 /** Hands `node` to a ref the caller gave, and returns what lets it go (the ref's own cleanup when it returned one). */
-function attachRef<T>(ref: React.Ref<T> | undefined, node: T): () => void {
+const attachRef: {
+  <T>(node: T): (ref: React.Ref<T> | undefined) => () => void
+  <T>(ref: React.Ref<T> | undefined, node: T): () => void
+} = dual(2, <T,>(ref: React.Ref<T> | undefined, node: T): (() => void) => {
   if (typeof ref === "function") {
     const cleanup = ref(node)
     if (typeof cleanup === "function") return cleanup
@@ -903,7 +943,7 @@ function attachRef<T>(ref: React.Ref<T> | undefined, node: T): () => void {
     }
   }
   return () => undefined
-}
+})
 
 function makeFooter(registry: AtomRegistry.AtomRegistry): FooterInstance {
   return {
@@ -942,12 +982,15 @@ function useTourParts(consumerName: string) {
   return parts
 }
 
-function stepPartsOf(parts: PartsDraw, consumerName: string) {
+const stepPartsOf: {
+  (consumerName: string): (parts: PartsDraw) => StepParts
+  (parts: PartsDraw, consumerName: string): StepParts
+} = dual(2, (parts: PartsDraw, consumerName: string): StepParts => {
   if (!parts.step) {
     throw new Error(`\`${consumerName}\` must be used within \`${STEP_NAME}\``)
   }
   return parts.step
-}
+})
 
 interface TourProps extends DivProps {
   open?: boolean
@@ -1083,68 +1126,83 @@ interface TourStepProps extends DivProps {
 
 const NO_MIDDLEWARE: Middleware[] = []
 
-function getMiddleware(
-  stepData: StepData,
-  resolvedSideOffset: number,
-  resolvedAlignOffset: number,
-  arrow: HTMLSpanElement | null
-) {
-  const mainAxisOffset = stepData.sideOffset ?? resolvedSideOffset
-  const crossAxisOffset = stepData.alignOffset ?? resolvedAlignOffset
+const getMiddleware: {
+  (
+    resolvedSideOffset: number,
+    resolvedAlignOffset: number,
+    arrow: HTMLSpanElement | null
+  ): (stepData: StepData) => Middleware[]
+  (
+    stepData: StepData,
+    resolvedSideOffset: number,
+    resolvedAlignOffset: number,
+    arrow: HTMLSpanElement | null
+  ): Middleware[]
+} = dual(
+  4,
+  (
+    stepData: StepData,
+    resolvedSideOffset: number,
+    resolvedAlignOffset: number,
+    arrow: HTMLSpanElement | null
+  ): Middleware[] => {
+    const mainAxisOffset = stepData.sideOffset ?? resolvedSideOffset
+    const crossAxisOffset = stepData.alignOffset ?? resolvedAlignOffset
 
-  const padding =
-    typeof stepData.collisionPadding === "number"
-      ? stepData.collisionPadding
-      : {
-          top: stepData.collisionPadding?.top ?? 0,
-          right: stepData.collisionPadding?.right ?? 0,
-          bottom: stepData.collisionPadding?.bottom ?? 0,
-          left: stepData.collisionPadding?.left ?? 0
-        }
+    const padding =
+      typeof stepData.collisionPadding === "number"
+        ? stepData.collisionPadding
+        : {
+            top: stepData.collisionPadding?.top ?? 0,
+            right: stepData.collisionPadding?.right ?? 0,
+            bottom: stepData.collisionPadding?.bottom ?? 0,
+            left: stepData.collisionPadding?.left ?? 0
+          }
 
-  const boundary = Array.isArray(stepData.collisionBoundary)
-    ? stepData.collisionBoundary
-    : stepData.collisionBoundary
-      ? [stepData.collisionBoundary]
-      : []
-  const hasExplicitBoundaries = A.isReadonlyArrayNonEmpty(boundary)
+    const boundary = Array.isArray(stepData.collisionBoundary)
+      ? stepData.collisionBoundary
+      : stepData.collisionBoundary
+        ? [stepData.collisionBoundary]
+        : []
+    const hasExplicitBoundaries = A.isReadonlyArrayNonEmpty(boundary)
 
-  const detectOverflowOptions = {
-    padding,
-    boundary: boundary.filter((b): b is Element => b !== null),
-    altBoundary: hasExplicitBoundaries
-  }
+    const detectOverflowOptions = {
+      padding,
+      boundary: boundary.filter((b): b is Element => b !== null),
+      altBoundary: hasExplicitBoundaries
+    }
 
-  const middleware: Middleware[] = [
-    offset({
-      mainAxis: mainAxisOffset,
-      alignmentAxis: crossAxisOffset
-    })
-  ]
-  if (stepData.avoidCollisions) {
-    middleware.push(
-      shift({
-        mainAxis: true,
-        crossAxis: false,
-        limiter: stepData.sticky === "partial" ? limitShift() : undefined,
-        ...detectOverflowOptions
-      }),
-      flip({ ...detectOverflowOptions })
-    )
-  }
-  if (arrow) {
-    middleware.push(onArrow({ element: arrow, padding: stepData.arrowPadding }))
-  }
-  if (stepData.hideWhenDetached) {
-    middleware.push(
-      hide({
-        strategy: "referenceHidden",
-        ...detectOverflowOptions
+    const middleware: Middleware[] = [
+      offset({
+        mainAxis: mainAxisOffset,
+        alignmentAxis: crossAxisOffset
       })
-    )
+    ]
+    if (stepData.avoidCollisions) {
+      middleware.push(
+        shift({
+          mainAxis: true,
+          crossAxis: false,
+          limiter: stepData.sticky === "partial" ? limitShift() : undefined,
+          ...detectOverflowOptions
+        }),
+        flip({ ...detectOverflowOptions })
+      )
+    }
+    if (arrow) {
+      middleware.push(onArrow({ element: arrow, padding: stepData.arrowPadding }))
+    }
+    if (stepData.hideWhenDetached) {
+      middleware.push(
+        hide({
+          strategy: "referenceHidden",
+          ...detectOverflowOptions
+        })
+      )
+    }
+    return middleware
   }
-  return middleware
-}
+)
 
 function TourStep(props: TourStepProps) {
   const {
