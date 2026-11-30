@@ -200,7 +200,7 @@ const actOf: {
       return { command: ConfirmImport.Command.make(input), send: (c, o) => c.server.ConfirmImport(input, o) }
     },
     MarkWritten: ({ plan }): Act => {
-      const input = { importId, plan }
+      const input = { importId, plan, created: 0, updated: 0, skipped: [] }
       return { command: MarkItemsWritten.Command.make(input), send: (c, o) => c.server.MarkItemsWritten(input, o) }
     },
     TakeBack: ({ kept, keptReplaced, seen }): Act => {

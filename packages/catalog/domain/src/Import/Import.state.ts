@@ -144,6 +144,16 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
     standing: staged.standing.pipe(S.withConstructorDefault(zero)),
     lastGroup: staged.lastGroup.pipe(S.withConstructorDefault(zero)),
     topGroup: staged.topGroup.pipe(S.withConstructorDefault(zero)),
+    pendingCreates: S.Natural.pipe(
+      S.annotateKey({ description: "The last standing confirm's planned creates while writes are pending" }),
+      S.withConstructorDefault(zero),
+      S.withDecodingDefaultTypeKey(zero)
+    ),
+    pendingUpdates: S.Natural.pipe(
+      S.annotateKey({ description: "The last standing confirm's planned replacements while writes are pending" }),
+      S.withConstructorDefault(zero),
+      S.withDecodingDefaultTypeKey(zero)
+    ),
     suggestions: S.Int.pipe(
       S.annotateKey({ description: "How many suggestions were recorded in this opening" }),
       S.withConstructorDefault(zero)
@@ -155,6 +165,8 @@ export declare namespace Open {
   export interface Encoded extends Staged.Encoded {
     readonly status: "Open"
     readonly suggestions: number
+    readonly pendingCreates?: number
+    readonly pendingUpdates?: number
   }
 }
 
