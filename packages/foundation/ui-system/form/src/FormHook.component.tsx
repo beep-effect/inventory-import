@@ -15,6 +15,7 @@ import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -104,6 +105,18 @@ export const focusFirstMarked = (form: object): void => {
 }
 
 /**
+ * A form opened on a refusal ("Edit again") puts its problems on its boxes as it mounts, and focus goes to the first
+ * box they mark, as after a refused Save. TanStack mounts a form inside React's commit, where React cannot draw again,
+ * so the focus waits for the end of that commit (a microtask, as React advises), when the marks are drawn. A dialog's
+ * own focus, which comes in the same commit, has already gone to its first box by then; a refusal said only of the
+ * form marks no box, and nothing moves.
+ */
+const openedOn = (form: Form.ErrorsHolder, problems: Form.Problems, put: (form: Form.ErrorsHolder) => void): void => {
+  put(form)
+  if (!R.isEmptyRecord(problems.fields)) queueMicrotask(() => focusFirstMarked(form))
+}
+
+/**
  * The form a submit puts its refusal on, focusing the first marked box after it: the definition's submit writes the
  * refusal through it once its Effect fails, so a server's refusal of a box moves focus as the form's own check does.
  */
@@ -128,16 +141,18 @@ const focusing = <Props extends { readonly formApi: Form.ErrorsHolder }>(onSubmi
 
 /**
  * A box of text: a name, digits, a date, an email. `type` and `autoComplete` are the input's own, so an email box
- * gets the phone's email keyboard and a box for somebody else's email is not filled with the person's own
- * (`autoComplete="off"` keeps the browser's suggestions away from a box they do not fit). `autoFocus` puts the caret
- * in it as the form opens, and `touch` makes it a tap target of 44 px on a phone, as a panel opened from a row needs
- * (docs/standards/phone.md).
+ * gets the phone's email keyboard, a date box the browser's own calendar (it still holds year-month-day text), and a
+ * box for somebody else's email is not filled with the person's own (`autoComplete="off"` keeps the browser's
+ * suggestions away from a box they do not fit). `placeholder` is what an empty box shows ("Not set"). `autoFocus`
+ * puts the caret in it as the form opens, and `touch` makes it a tap target of 44 px on a phone, as a panel opened
+ * from a row needs (docs/standards/phone.md).
  */
 export const TextField = (props: {
   readonly label: string
   readonly hint?: string
   readonly inputMode?: "decimal" | "numeric"
-  readonly type?: "text" | "email" | "password"
+  readonly type?: "text" | "email" | "password" | "date"
+  readonly placeholder?: string
   readonly autoComplete?: string
   readonly required?: boolean
   readonly autoFocus?: boolean
@@ -156,6 +171,7 @@ export const TextField = (props: {
         name={field.name}
         value={field.state.value}
         type={props.type}
+        placeholder={props.placeholder}
         autoComplete={props.autoComplete}
         required={props.required}
         inputMode={props.inputMode}
@@ -171,8 +187,8 @@ export const TextField = (props: {
   )
 }
 
-/** A box of longer text. */
-export const LongTextField = (props: { readonly label: string }) => {
+/** A box of longer text, `rows` lines high. */
+export const LongTextField = (props: { readonly label: string; readonly rows?: number }) => {
   const field = useFieldContext<string>()
   const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
   const problem = useProblem()
@@ -184,6 +200,7 @@ export const LongTextField = (props: { readonly label: string }) => {
         id={id}
         ref={boxRefs.ref}
         name={field.name}
+        rows={props.rows}
         value={field.state.value}
         onChange={(event) => field.handleChange(event.target.value)}
         onBlur={field.handleBlur}
@@ -319,6 +336,14 @@ export const makeForms = (words: Form.Words) => ({
      */
     const saving = (send: Parameters<typeof definition.onSubmit>[0]) => focusing(definition.onSubmit(send))
     /**
+     * TanStack Form's listeners for a form opened on `problems`: each is put on its box as the form mounts, and focus
+     * goes to the first box they mark. `useForm` hands them; a test hands them a form.
+     */
+    const opening = (problems: Form.Problems) => ({
+      onMount: ({ formApi }: { readonly formApi: Form.ErrorsHolder }): void =>
+        openedOn(formApi, problems, definition.put("onServer", problems))
+    })
+    /**
      * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with.
      * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
      * opened on a refusal shows each reason on its field from the first draw. `onDone` is handed what the submit
@@ -344,9 +369,7 @@ export const makeForms = (words: Form.Words) => ({
             })
           )
         ),
-        listeners: {
-          onMount: ({ formApi }) => definition.put(formApi, "onServer", problems)
-        }
+        listeners: opening(problems)
       })
     }
     /**
@@ -361,6 +384,6 @@ export const makeForms = (words: Form.Words) => ({
         press(form)
       }
     }
-    return { ...definition, saving, useForm, useSave }
+    return { ...definition, saving, opening, useForm, useSave }
   }
 })
