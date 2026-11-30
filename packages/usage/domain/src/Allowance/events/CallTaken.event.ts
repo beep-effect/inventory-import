@@ -50,15 +50,19 @@ export const evolve: {
   (e: Event): (s: AllowanceState.State) => AllowanceState.State
   (s: AllowanceState.State, e: Event): AllowanceState.State
 } = dual(2, (s: AllowanceState.State, e: Event): AllowanceState.State =>
-  AllowanceState.guards.Counting(s) && s.day === e.day
-    ? AllowanceState.Counting.make({
-        organizationId: s.organizationId,
-        day: s.day,
-        taken: s.taken + 1
-      })
-    : AllowanceState.Counting.make({
-        organizationId: AllowanceState.guards.Counting(s) ? s.organizationId : e.organizationId,
-        day: e.day,
-        taken: 1
-      })
+  AllowanceState.State.match(s, {
+    Fresh: () => AllowanceState.Counting.make({ organizationId: e.organizationId, day: e.day, taken: 1 }),
+    Counting: (counting) =>
+      counting.day === e.day
+        ? AllowanceState.Counting.make({
+            organizationId: counting.organizationId,
+            day: counting.day,
+            taken: counting.taken + 1
+          })
+        : AllowanceState.Counting.make({
+            organizationId: counting.organizationId,
+            day: e.day,
+            taken: 1
+          })
+  })
 )

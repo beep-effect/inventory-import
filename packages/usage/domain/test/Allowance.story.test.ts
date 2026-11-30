@@ -115,11 +115,21 @@ it.effect(
       ...calls({ by: ana, n: 40, day: thursday, purpose: "suggest" }),
       Story.provide(CurrentActor, hal),
       ...calls({ by: hal, n: 1, day: thursday, purpose: "view" }),
-      Story.state(harbor, { organizationId: "org_harbor", day: thursday, taken: 1 }),
-      Story.state(prairie, { organizationId: "org_prairie", day: thursday, taken: 40 }),
+      Story.state(harbor, Counting.make({ organizationId: hal.organizationId, day: thursday, taken: 1 })),
+      Story.state(prairie, Counting.make({ organizationId: ana.organizationId, day: thursday, taken: 40 })),
       Story.view(AllowanceToday, harbor, AllowanceTodayState.make({ day: thursday, taken: 1 })),
       Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: thursday, taken: 40 }))
     )
+)
+
+it.effect("an administrator takes the check's and the suggestions' calls for their own organization", () =>
+  story(
+    Story.provide(CurrentActor, hal),
+    Story.clock(morning),
+    ...calls({ by: hal, n: 1, day: thursday, purpose: "check" }),
+    ...calls({ by: hal, n: 1, day: thursday, purpose: "suggest" }),
+    Story.view(AllowanceToday, harbor, AllowanceTodayState.make({ day: thursday, taken: 2 }))
+  )
 )
 
 it.effect("a viewer is refused the check's and the suggestions' call, and takes the table assistant's", () =>

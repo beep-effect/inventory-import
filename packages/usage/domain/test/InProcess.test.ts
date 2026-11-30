@@ -24,6 +24,7 @@ import { expectTypeOf } from "vitest"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
+import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import type { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
@@ -72,7 +73,11 @@ layer(usageInMemory(thursdayMorning))("the usage model's Apis in process, as one
       const first = yield* halServer.TakeCall({ organizationId: hal.organizationId, purpose: "view" })
       const harbor = yield* readAs(halMember, hal, [first])
       const prairie = yield* readAs(anaMember, ana, A.takeRight(taken, 1))
-      expect([untouched, harbor, prairie]).toEqual([null, { day: 20_783, taken: 1 }, { day: 20_783, taken: 40 }])
+      expect([untouched, harbor, prairie]).toEqual([
+        null,
+        AllowanceTodayState.make({ day: 20_783, taken: 1 }),
+        AllowanceTodayState.make({ day: 20_783, taken: 40 })
+      ])
     }, Effect.scoped)
   )
 

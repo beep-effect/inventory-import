@@ -15,7 +15,6 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { flow } from "effect/Function"
-import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
@@ -28,7 +27,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
-import { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+import { AllowanceToday, AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { Command, DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -113,7 +112,7 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       assertFailure(take, AllowanceNotFound.make({}))
       const read = yield* member.AllowanceToday.get("org_prairie", { ...as(hal), atLeast: [taken] }).pipe(Effect.result)
       assertFailure(read, AllowanceNotFound.make({}))
-      const watched = yield* member.AllowanceToday.watch("org_prairie", as(hal)).pipe(Stream.runCollect, Effect.result)
+      const watched = yield* member.AllowanceToday.watch("org_prairie", as(hal)).pipe(Stream.runHead, Effect.result)
       assertFailure(watched, AllowanceNotFound.make({}))
       // Their own organization's count is theirs to read.
       const own = yield* member.AllowanceToday.get("org_harbor", { ...as(hal), atLeast: [] })
@@ -129,35 +128,46 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       const roster = yield* Roster
       const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
       const seen = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [first] })
+      expect(seen).toMatchObject({ taken: 1 })
       const delivered = yield* Queue.unbounded<unknown>()
       const watching = yield* member.AllowanceToday.watch("org_prairie", as(vic)).pipe(
+        Stream.take(3),
         Stream.runForEach((state) => Queue.offer(delivered, state)),
-        Effect.result,
         Effect.forkScoped
       )
+      const watchEnded = Fiber.join(watching)
+      const nextSnapshot = Effect.raceFirst(
+        Queue.take(delivered),
+        watchEnded.pipe(
+          Effect.andThen(Effect.die(Invariant.make({ message: "The watch closed before the expected snapshot" })))
+        )
+      )
       // The watch has delivered the count as it is before the member is removed.
-      const before = yield* Queue.take(delivered)
+      const before = yield* nextSnapshot
       expect(before).toMatchObject({ state: seen })
       const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
       const whileAuthorized = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [second] })
       expect(whileAuthorized).toMatchObject({ taken: 2 })
-      const update = yield* Queue.take(delivered)
+      const update = yield* nextSnapshot
       expect(update).toMatchObject({ state: whileAuthorized })
       yield* roster.remove(vic)
       yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
-      const ended = yield* Fiber.join(watching)
+      const ended = yield* Effect.result(watchEnded)
       assertFailure(ended, AllowanceNotFound.make({}))
       // The change that ended it was never delivered.
       const after = yield* Queue.clear(delivered)
       expect(after).toEqual([])
-      // A new read by the removed member is refused too; a member still in reads the change.
+      // A fresh watch and read by the removed member are refused too.
+      const newWatch = yield* member.AllowanceToday.watch("org_prairie", as(vic)).pipe(
+        Stream.take(1),
+        Stream.runDrain,
+        Effect.result
+      )
+      assertFailure(newWatch, AllowanceNotFound.make({}))
       const read = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [] }).pipe(Effect.result)
       assertFailure(read, AllowanceNotFound.make({}))
       const stillIn = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [] })
-      expect(seen).not.toBeNull()
-      expect(O.map(O.fromNullOr(stillIn), (state) => state.taken)).toEqual(
-        O.map(O.fromNullOr(seen), (state) => state.taken + 2)
-      )
+      expect(stillIn).toMatchObject({ taken: 3 })
     }, Effect.scoped)
   )
 
@@ -169,12 +179,12 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       const member = yield* UsageMemberApi.clientInProcess
       const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
       const before = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [first] })
-      expect(before).toEqual({ day: 20_783, taken: 1 })
+      expect(before).toEqual(AllowanceTodayState.make({ day: 20_783, taken: 1 }))
 
       yield* TestClock.adjust("1 millis")
       const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
       const after = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [second] })
-      expect(after).toEqual({ day: 20_784, taken: 1 })
+      expect(after).toEqual(AllowanceTodayState.make({ day: 20_784, taken: 1 }))
     }, Effect.scoped)
   )
 })

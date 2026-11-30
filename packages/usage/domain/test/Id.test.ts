@@ -28,16 +28,33 @@ const tooLong = Str.repeat(65)("a")
 const idBoundary = Effect.fnUntraced(function* <T, Encoded extends object>({
   schema,
   field,
-  valid
+  make
 }: {
   readonly schema: S.Codec<T, Encoded>
   readonly field: keyof Encoded
-  readonly valid: T
+  readonly make: (id: string) => T
 }): Effect.fn.Return<void, S.SchemaError> {
-  const encoded = yield* S.encodeEffect(schema)(valid)
-  yield* new TestSchema.Asserts(schema).decoding().succeedEffect(encoded, valid)
-  const refused = yield* Effect.result(S.decodeUnknownEffect(schema)({ ...encoded, [field]: tooLong }))
-  expect(Result.isFailure(refused)).toBe(true)
+  const decoding = new TestSchema.Asserts(schema).decoding()
+  yield* Effect.forEach(
+    [
+      { accepted: "a", refused: "" },
+      { accepted: boundaryId, refused: tooLong }
+    ],
+    Effect.fnUntraced(function* ({
+      accepted,
+      refused
+    }: {
+      readonly accepted: string
+      readonly refused: string
+    }): Effect.fn.Return<void, S.SchemaError> {
+      const valid = make(accepted)
+      const encoded = yield* S.encodeEffect(schema)(valid)
+      yield* decoding.succeedEffect(encoded, valid)
+      const invalid = yield* Effect.result(S.decodeUnknownEffect(schema)({ ...encoded, [field]: refused }))
+      expect(Result.isFailure(invalid)).toBe(true)
+    }),
+    { concurrency: 1, discard: true }
+  )
 })
 
 describe("the usage model's ids", () => {
@@ -64,10 +81,11 @@ describe("the usage model's ids", () => {
       check: idBoundary({
         schema: TakeCall.Command,
         field: "organizationId",
-        valid: TakeCall.Command.make({
-          organizationId: boundaryId,
-          purpose: "view"
-        })
+        make: (id) =>
+          TakeCall.Command.make({
+            organizationId: id,
+            purpose: "view"
+          })
       })
     },
     {
@@ -75,12 +93,13 @@ describe("the usage model's ids", () => {
       check: idBoundary({
         schema: CallTaken.Event,
         field: "organizationId",
-        valid: CallTaken.Event.make({
-          organizationId: boundaryId,
-          day: 0,
-          by: ana.memberId,
-          purpose: "view"
-        })
+        make: (id) =>
+          CallTaken.Event.make({
+            organizationId: id,
+            day: 0,
+            by: ana.memberId,
+            purpose: "view"
+          })
       })
     },
     {
@@ -88,12 +107,13 @@ describe("the usage model's ids", () => {
       check: idBoundary({
         schema: CallTaken.Event,
         field: "by",
-        valid: CallTaken.Event.make({
-          organizationId: ana.organizationId,
-          day: 0,
-          by: boundaryId,
-          purpose: "view"
-        })
+        make: (id) =>
+          CallTaken.Event.make({
+            organizationId: ana.organizationId,
+            day: 0,
+            by: id,
+            purpose: "view"
+          })
       })
     },
     {
@@ -101,40 +121,41 @@ describe("the usage model's ids", () => {
       check: idBoundary({
         schema: Actor,
         field: "organizationId",
-        valid: Actor.make({ ...ana, organizationId: boundaryId })
+        make: (id) => Actor.make({ ...ana, organizationId: id })
       })
     },
     {
       field: "Actor.memberId",
-      check: idBoundary({ schema: Actor, field: "memberId", valid: Actor.make({ ...ana, memberId: boundaryId }) })
+      check: idBoundary({ schema: Actor, field: "memberId", make: (id) => Actor.make({ ...ana, memberId: id }) })
     },
     {
       field: "Counting.organizationId",
       check: idBoundary({
         schema: AllowanceState.Counting,
         field: "organizationId",
-        valid: AllowanceState.Counting.make({
-          organizationId: boundaryId,
-          day: 0,
-          taken: 1
-        })
+        make: (id) =>
+          AllowanceState.Counting.make({
+            organizationId: id,
+            day: 0,
+            taken: 1
+          })
       })
     }
   ]
 
-  for (const { field, check } of boundaries) {
-    it.effect(`${field} accepts 64 characters and refuses 65`, () => check)
-  }
+  it.effect.each(boundaries)("$field accepts 64 characters and refuses 65", ({ check }) => check)
 })
 
 describe("the usage data schemas", () => {
-  it("generate valid IDs, actors, allowance states and view counts", () => {
+  it("generate valid IDs, actors, allowance states, view counts, commands and events", () => {
     new TestSchema.Asserts(IdText).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Actor).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceState.State).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceState.Fresh).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceState.Counting).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceTodayState).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(TakeCall.Command).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(CallTaken.Event).arbitrary().verifyGeneration()
   })
 
   it.effect(
