@@ -88,8 +88,9 @@ const schemas: Readonly<Record<string, S.Codec<unknown, unknown>>> = {
 
 describe("an item's values", () => {
   for (const [name, schema] of R.toEntries(schemas)) {
-    it.effect(`${name} draws 100 values without a discard`, () =>
-      Effect.gen(function* () {
+    it.effect(
+      `${name} draws 100 values without a discard`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
         const drawn = yield* draw(schema)
         expect(drawn.length).toBe(100)
         expect(A.every(drawn, S.is(schema))).toBe(true)
@@ -136,8 +137,9 @@ describe("an item's values", () => {
     }
   })
 
-  it.effect("a drawn cost is never negative, with at most four decimals and twelve whole digits", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a drawn cost is never negative, with at most four decimals and twelve whole digits",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
       const costs = yield* draw(UnitCost)
       for (const cost of costs) {
         // Read off the decimal itself, not through the cost's own pattern.
@@ -148,8 +150,9 @@ describe("an item's values", () => {
     })
   )
 
-  it.effect("a drawn item's dates are days on the calendar", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a drawn item's dates are days on the calendar",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
       const items = yield* draw(ItemFields)
       for (const item of items) {
         const days = [...O.toArray(item.firstReceivedOn), ...O.toArray(discontinuedOn(item.stocking))]
