@@ -152,9 +152,12 @@ export const apiNow = (registry: AtomRegistry.AtomRegistry): DateTime.Utc =>
  * the scheduler, on the API's runtime; it reads no clock (a sleep of zero on the wall clock is that same turn, and on a
  * test's clock no turn at all).
  */
-const later = (registry: AtomRegistry.AtomRegistry, act: () => void): void => {
+const later: {
+  (act: () => void): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, act: () => void): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, act: () => void): void => {
   Effect.runForkWith(servicesIn(registry))(Effect.yieldNow.pipe(Effect.andThen(Effect.sync(act))))
-}
+})
 
 /** The registry an atom is read in, for a write that has to hold something in it. */
 const registryOf = Atom.readable((get) => get.registry)

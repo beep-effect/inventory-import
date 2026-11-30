@@ -232,11 +232,21 @@ const lostConnection = RpcClientError.RpcClientError.make({
   })
 })
 
+/** What a test of a watched read holds: the stub's state, the page's subscription, its failures seen, its read. */
+interface WatchedWorld {
+  readonly server: MutableRef.MutableRef<{ readonly answer: Stream.Stream<number, WatchError>; readonly times: number }>
+  readonly stop: () => void
+  readonly failures: () => number
+  readonly read: () => AsyncResult.AsyncResult<number, unknown>
+}
+
 /**
  * A watched key on a model's client stub, run on the test's clock: the stub's `watch` answers as the test says, its
  * state then kept open, and `times` counts how often it was opened. Seen by a page signed in as Dana.
  */
-const watchedWorld = Effect.fnUntraced(function* (first: Stream.Stream<number, WatchError>) {
+const watchedWorld = Effect.fnUntraced(function* (
+  first: Stream.Stream<number, WatchError>
+): Effect.fn.Return<WatchedWorld> {
   const server = MutableRef.make<{ readonly answer: Stream.Stream<number, WatchError>; readonly times: number }>({
     answer: first,
     times: 0

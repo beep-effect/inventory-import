@@ -26,7 +26,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
-import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
@@ -57,6 +56,7 @@ import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
 import { columnsByHeading, unitCostListPrice } from "./columnTexts.ts"
+import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 import { stagedTableOf } from "./support.ts"
 
@@ -480,9 +480,10 @@ describe("DraftRows, through the handler its Layer builds", () => {
  */
 const hosted = Effect.gen(function* () {
   const drafts = yield* Layer.build(draftRowsMemory)
+  const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
-      Layer.provide(InMemory.make().layer),
+      Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(drafts)),
       Layer.provide(itemRowsMemory)
