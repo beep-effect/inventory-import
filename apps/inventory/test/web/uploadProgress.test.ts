@@ -53,9 +53,7 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
       Effect.promise(() => import("@effect/atom-react")),
       Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
       Effect.promise(() => import("@inventory/ui/components/file-upload")),
-      Effect.promise(() => import("@inventory/client/MemberAtoms")),
-      // The app's start binds the catalog's screens to its runtime: the step reads the time it saves at there.
-      Effect.promise(() => import("../../src/web/lib/Api.runtime.ts"))
+      Effect.promise(() => import("@inventory/client/MemberAtoms"))
     ],
     { concurrency: "unbounded" }
   )
