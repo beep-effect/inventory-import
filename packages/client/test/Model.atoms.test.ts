@@ -110,10 +110,14 @@ const watchingFor = (who: O.Option<Member>) =>
   ).pipe(Layer.provide(Domain.protocolInProcess(CountingApi)))
 
 const counting = makeModelAtoms(CountingApi.Client, { liveClient: watchingFor })
-const bump = counting.command<BumpInput>()((api, input, sent) => api.Bump(input, sent), { reactivityKeys: O.none() })
+const bump = counting.command<BumpInput>()((api, input, sent) => api.Bump(input, sent), {
+  reactivityKeys: O.none(),
+  shows: O.none()
+})
 /** The same command, naming what it changes for the HTTP reads that show it. */
 const bumpShown = counting.command<BumpInput>()((api, input, sent) => api.Bump(input, sent), {
-  reactivityKeys: O.some(["counter totals"])
+  reactivityKeys: O.some(["counter totals"]),
+  shows: O.none()
 })
 const total = counting.watched((api, counter: CounterId) => api.CounterTotal.watch(counter))
 
@@ -141,7 +145,10 @@ const overSockets = makeModelAtoms(CountingApi.Client, {
 })
 const totalOverSockets = overSockets.watched((api, counter: CounterId) => api.CounterTotal.watch(counter))
 
-const memberOf = (id: string, organization: string) =>
+const memberOf: {
+  (organization: string): (id: string) => O.Option<Member>
+  (id: string, organization: string): O.Option<Member>
+} = dual(2, (id: string, organization: string): O.Option<Member> =>
   O.some(
     Member.make({
       id: MemberId.make(id),
@@ -151,6 +158,7 @@ const memberOf = (id: string, organization: string) =>
       organizationName: DisplayName.make(organization)
     })
   )
+)
 
 const noExpiry = O.none<Duration.Duration>()
 const letGoAtOnce = O.none<number>()
@@ -235,11 +243,19 @@ const hosted = (judge: ReturnType<typeof judging>) =>
 
 type Host = Effect.Success<ReturnType<typeof hosted>>
 
+type Recording = {
+  readonly sent: MutableRef.MutableRef<ReadonlyArray<string>>
+  readonly layer: Layer.Layer<Domain.Api.ClientKey<"CountingApi">>
+}
+
 /**
  * A client of `host` that writes down the command id of every `Bump` it sends; with `losing`, its first send reaches
  * the model and then loses its answer, as a dropped connection does.
  */
-const recording = (host: Host, losing: boolean) => {
+const recording: {
+  (losing: boolean): (host: Host) => Recording
+  (host: Host, losing: boolean): Recording
+} = dual(2, (host: Host, losing: boolean): Recording => {
   const sent = MutableRef.make<ReadonlyArray<string>>([])
   const lostAnswer = RpcClientError.RpcClientError.make({
     reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(
@@ -264,6 +280,11 @@ const recording = (host: Host, losing: boolean) => {
     })
   ).pipe(Layer.provide(Domain.protocolInProcess(CountingApi)), Layer.provide(Layer.succeedContext(host)))
   return { sent, layer }
+})
+
+type Page = {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly signedIn: Atom.Writable<O.Option<Member>>
 }
 
 /**
@@ -271,13 +292,16 @@ const recording = (host: Host, losing: boolean) => {
  * long the registry keeps an atom nobody reads (the app's is 400 ms, on the wall clock); with none it lets it go at
  * once.
  */
-const page = <R>(clientLayer: Layer.Layer<R>, who: ReturnType<typeof memberOf>, idle: O.Option<number>) => {
+const page: {
+  (who: O.Option<Member>, idle: O.Option<number>): <R>(clientLayer: Layer.Layer<R>) => Effect.Effect<Page>
+  <R>(clientLayer: Layer.Layer<R>, who: O.Option<Member>, idle: O.Option<number>): Effect.Effect<Page>
+} = dual(3, <R>(clientLayer: Layer.Layer<R>, who: O.Option<Member>, idle: O.Option<number>): Effect.Effect<Page> => {
   const signedIn = Atom.make(who)
   return Effect.map(
     registryOnTestClock({ api: clientLayer, initialValues: [provideMember(signedIn)], idleTTL: idle }),
     (registry) => ({ registry, signedIn })
   )
-}
+})
 
 /**
  * What a page of the hosted model is given: the client its commands go through, and what each member's own client of
@@ -298,42 +322,89 @@ const served = (host: Host) => {
 const appIdle = O.some(400)
 
 /** The total a watched counter shows now, if it shows one. */
-const shown = (registry: AtomRegistry.AtomRegistry, counter: CounterId): O.Option<number> =>
+const shown: {
+  (counter: CounterId): (registry: AtomRegistry.AtomRegistry) => O.Option<number>
+  (registry: AtomRegistry.AtomRegistry, counter: CounterId): O.Option<number>
+} = dual(2, (registry: AtomRegistry.AtomRegistry, counter: CounterId): O.Option<number> =>
   O.flatMap(AsyncResult.value(registry.get(total(counter))), (snapshot) =>
     O.map(O.fromNullishOr(snapshot.state), (state) => state.total)
   )
+)
 
 /** The watched counter's total, if it is `expected` now. */
-const showsTotal = (registry: AtomRegistry.AtomRegistry, counter: CounterId, expected: number) =>
-  found(() => O.filter(shown(registry, counter), (now) => now === expected))
+const showsTotal: {
+  (
+    counter: CounterId,
+    expected: number
+  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<number, Cause.NoSuchElementError>
+  (
+    registry: AtomRegistry.AtomRegistry,
+    counter: CounterId,
+    expected: number
+  ): Effect.Effect<number, Cause.NoSuchElementError>
+} = dual(
+  3,
+  (
+    registry: AtomRegistry.AtomRegistry,
+    counter: CounterId,
+    expected: number
+  ): Effect.Effect<number, Cause.NoSuchElementError> =>
+    found(() => O.filter(shown(registry, counter), (now) => now === expected))
+)
+
+type FirstSnapshot = Effect.Effect<Atom.Success<ReturnType<typeof total>>, Cause.NoSuchElementError>
 
 /** The watched counter's first snapshot, if it has one now. */
-const firstSnapshot = (registry: AtomRegistry.AtomRegistry, counter: CounterId) =>
+const firstSnapshot: {
+  (counter: CounterId): (registry: AtomRegistry.AtomRegistry) => FirstSnapshot
+  (registry: AtomRegistry.AtomRegistry, counter: CounterId): FirstSnapshot
+} = dual(2, (registry: AtomRegistry.AtomRegistry, counter: CounterId): FirstSnapshot =>
   found(() => AsyncResult.value(registry.get(total(counter))))
+)
 
 /** The command's result, if it has one now other than `before`. */
-const answered = <A, E>(
-  registry: AtomRegistry.AtomRegistry,
-  before: O.Option<unknown>,
-  command: Atom.Atom<AsyncResult.AsyncResult<A, E>>
-) =>
-  found(() => {
-    const now = registry.get(command)
-    return AsyncResult.isSuccess(now) && !now.waiting && !O.contains(before, now.value) ? O.some(now.value) : O.none()
-  })
+const answered: {
+  <A, E>(
+    before: O.Option<unknown>,
+    command: Atom.Atom<AsyncResult.AsyncResult<A, E>>
+  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<A, Cause.NoSuchElementError>
+  <A, E>(
+    registry: AtomRegistry.AtomRegistry,
+    before: O.Option<unknown>,
+    command: Atom.Atom<AsyncResult.AsyncResult<A, E>>
+  ): Effect.Effect<A, Cause.NoSuchElementError>
+} = dual(
+  3,
+  <A, E>(
+    registry: AtomRegistry.AtomRegistry,
+    before: O.Option<unknown>,
+    command: Atom.Atom<AsyncResult.AsyncResult<A, E>>
+  ): Effect.Effect<A, Cause.NoSuchElementError> =>
+    found(() => {
+      const now = registry.get(command)
+      return AsyncResult.isSuccess(now) && !now.waiting && !O.contains(before, now.value) ? O.some(now.value) : O.none()
+    })
+)
+
+type Receipt = { readonly stream: string; readonly version: number }
+type HeldTotal = ReturnType<Effect.Success<typeof CountingApi.clientInProcess>["CounterTotal"]["get"]>
 
 /**
  * A counter's total as the model holds it once it has applied `receipt`, read past the atoms. Until the view has
  * applied it, the library reads it again every 25 ms of the clock (`atLeast`): the read is forked, and the test's clock
  * moved past ten of those tries.
  */
-const totalHeld = (host: Host, counter: CounterId, receipt: { readonly stream: string; readonly version: number }) =>
+const totalHeld: {
+  (counter: CounterId, receipt: Receipt): (host: Host) => HeldTotal
+  (host: Host, counter: CounterId, receipt: Receipt): HeldTotal
+} = dual(3, (host: Host, counter: CounterId, receipt: Receipt): HeldTotal =>
   Effect.forkChild(
     Effect.flatMap(CountingApi.clientInProcess, (api) => api.CounterTotal.get(counter, { atLeast: [receipt] })).pipe(
       Effect.provideContext(host),
       Effect.scoped
     )
   ).pipe(Effect.flatMap((read) => Effect.andThen(passes("250 millis"), Fiber.join(read))))
+)
 
 /**
  * A page of `counter` for Dana, its registry letting an atom nobody reads go 50 ms later, with the counter bumped to 1
@@ -884,7 +955,7 @@ const refusedFirst = (refusals: number) => {
   )
   const press = counting.command<BumpInput>()(
     (api, input, options) => Effect.andThen(refusedNow, api.Bump(input, options)),
-    { reactivityKeys: O.none() }
+    { reactivityKeys: O.none(), shows: O.none() }
   )
   return { sent, press }
 }
@@ -922,11 +993,25 @@ const askingPage = Effect.fn("askingPage")(function* (clientLayer: Layer.Layer<n
 })
 
 /** What a watched counter or a command ended in, if it has failed now: the failure itself. */
-const failureOf = <A, E>(registry: AtomRegistry.AtomRegistry, atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>) =>
-  found(() => {
-    const now = registry.get(atom)
-    return AsyncResult.isFailure(now) && !now.waiting ? O.some(now.cause.pipe(Cause.squash)) : O.none()
-  })
+const failureOf: {
+  <A, E>(
+    atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>
+  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<unknown, Cause.NoSuchElementError>
+  <A, E>(
+    registry: AtomRegistry.AtomRegistry,
+    atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>
+  ): Effect.Effect<unknown, Cause.NoSuchElementError>
+} = dual(
+  2,
+  <A, E>(
+    registry: AtomRegistry.AtomRegistry,
+    atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>
+  ): Effect.Effect<unknown, Cause.NoSuchElementError> =>
+    found(() => {
+      const now = registry.get(atom)
+      return AsyncResult.isFailure(now) && !now.waiting ? O.some(now.cause.pipe(Cause.squash)) : O.none()
+    })
+)
 
 /** How often the page has asked who is signed in, if it has asked at all by now. */
 const askedYet = (asks: MutableRef.MutableRef<number>) =>
@@ -1007,7 +1092,10 @@ interface TakeInput {
   readonly by: number
 }
 
-const take = counting.command<TakeInput>()((api, input, sent) => api.Take(input, sent), { reactivityKeys: O.none() })
+const take = counting.command<TakeInput>()((api, input, sent) => api.Take(input, sent), {
+  reactivityKeys: O.none(),
+  shows: O.none()
+})
 
 /**
  * The model hosted on a memory host whose control the test holds (`commits`: every event it stored, by stream), its
@@ -1022,8 +1110,12 @@ const hostedWithControl = (signedIn: boolean) =>
   )
 
 /** The events the memory host stored on `counter`'s stream. */
-const commitsOn = (control: InMemory.Control, counter: CounterId) =>
+const commitsOn: {
+  (counter: CounterId): (control: InMemory.Control) => InMemory.Control["commits"]
+  (control: InMemory.Control, counter: CounterId): InMemory.Control["commits"]
+} = dual(2, (control: InMemory.Control, counter: CounterId): InMemory.Control["commits"] =>
   A.filter(control.commits, (commit) => commit.aggregate === "Counter" && commit.id === counter)
+)
 
 describe("the kit's atoms on a real model in process", () => {
   it.effect("a press whose answer was lost is sent again under its command id and stored once", () =>

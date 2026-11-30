@@ -2,7 +2,7 @@
 type: Goal
 title: Import organization
 description: "Every file's imports in the layers Benjamin chose on 2026-11-29 (IM-1 to IM-8 in docs/standards/imports.md): sorted by oxfmt with a blank line between layers, the names in braces sorted, tests importing their package by name, a package reaching its own files by relative path and never climbing out of itself, React imported whole and the app's @/ for an import that leaves its folder; each rule held by a check, with no change to what the code does."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -58,19 +58,19 @@ and transition files, and each `package.json`'s scripts sorted.
 
 ## Acceptance
 
-- [ ] `docs/standards/imports.md` names a built check for each of IM-1 to IM-8 and no "to build" is left.
-- [ ] `bun run format:check` passes with `sortImports` in `.oxfmtrc.json` and oxfmt pinned exactly (IM-1); an
+- [x] `docs/standards/imports.md` names a built check for each of IM-1 to IM-8 and no "to build" is left.
+- [x] `bun run format:check` passes with `sortImports` in `.oxfmtrc.json` and oxfmt pinned exactly (IM-1); an
       agent's Edit or Write of a `.ts` file leaves its imports sorted.
-- [ ] `bun run module-headers:check` refuses a header with no blank line after it (IM-2), shown by its test.
-- [ ] The `sort-imports` check passes and refuses `{ OrganizationId, MemberId }` (IM-3), shown by its test.
+- [x] `bun run module-headers:check` refuses a header with no blank line after it (IM-2), shown by its test.
+- [x] The `sort-imports` check passes and refuses `{ OrganizationId, MemberId }` (IM-3), shown by its test.
 - [x] The import law refuses a test's `../src/` import of an exported file, a package's import of its own name, a
       named React import and an app `../` import (IM-4, IM-5, IM-7, IM-8), each shown by a test, in `laws imports`.
-- [ ] `laws boundaries` refuses a relative path out of its package (IM-6), shown by a test; the gallery imports its
+- [x] `laws boundaries` refuses a relative path out of its package (IM-6), shown by a test; the gallery imports its
       fixtures from `@inventory/review` and `/gallery/review` is seen on screen in `bun run dev`.
-- [ ] `.oxfmtrc.json` holds `sortTailwindcss`, the operator override for the domain's `*.rules.ts` and
+- [x] `.oxfmtrc.json` holds `sortTailwindcss`, the operator override for the domain's `*.rules.ts` and
       `*.transition.ts`, and `sortPackageJson.sortScripts`, each landed in its own pull request, and `jsdoc` is unset;
       `bun run format:check` passes.
-- [ ] `bun run check` passes on each pull request; the messy sample imported and seen on screen after the reformat.
+- [x] `bun run check` passes on each pull request; the messy sample imported and seen on screen after the reformat.
 
 ## Decisions
 

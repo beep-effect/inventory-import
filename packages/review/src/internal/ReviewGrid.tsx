@@ -105,7 +105,7 @@ export function ReviewGrid(props: GridProps) {
   const regionTable = useAtomValue(TableScope.use())
   const grid = useAtomValue(GridScope.use())
   const allColumns = useAtomValue(region.input.columns)
-  const excluded = useAtomValue(region.ui).excluded
+  const excluded = useAtomValue(region.excluded)
   const density = useAtomValue(keptDensity)
   const readOnly = useAtomValue(region.input.readOnly)
   const ownAnswer = useAtomValue(region.input.rowAction)

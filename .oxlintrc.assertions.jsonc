@@ -35,7 +35,6 @@
       // beep-effect's kit, vendored with its file hashes (`bun run vendor:check`): the fix goes to beep-effect first,
       // and is then vendored again.
       "files": [
-        "packages/foundation/modeling/identity/src/Curie.ts",
         "packages/foundation/modeling/identity/src/Fibered.ts",
         "packages/foundation/modeling/identity/src/Id.ts",
         "packages/foundation/modeling/identity/src/internal/schemaStatics.ts",
@@ -55,7 +54,6 @@
         "packages/foundation/modeling/utils/src/Predicate.ts",
         "packages/foundation/modeling/utils/src/Random.ts",
         "packages/foundation/modeling/utils/src/Struct.ts",
-        "packages/foundation/modeling/utils/test/Array.test.ts",
         "packages/foundation/modeling/utils/test/Option.test.ts",
         "packages/foundation/modeling/utils/test/Struct.test.ts"
       ],

@@ -104,8 +104,9 @@ const workflow = A.join(
 )
 
 describe("laws scripts", () => {
-  it.effect("passes a tree of commands only", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a tree of commands only",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/x/package.json": json({ name: "x", scripts: { check: "tsrs -p tsconfig.json" } }),
@@ -119,8 +120,9 @@ describe("laws scripts", () => {
     })
   )
 
-  it.effect("refuses a script file by its name and a file in a scripts folder, each at its path", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a script file by its name and a file in a scripts folder, each at its path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "tools/run.sh": "echo hi\n",
@@ -149,19 +151,20 @@ describe("laws scripts", () => {
     })
   )
 
-  it.effect("refuses a package.json line that runs a file or inline code through an interpreter, at its line", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a package.json line that runs a file or inline code through an interpreter, at its line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const manifest = `{
-  "name": "x",
-  "scripts": {
-    "build": "vite build",
-    "migrate": "node scripts-not/migrate.mjs",
-    "reset": "rm -rf .state && node -e \\"1\\"",
-    "eval": "bun -e 1",
-    "file": "bun src/write.ts",
-    "set": "ALCHEMY=1 python3 tool.py",
-    "shell": "bash do.sh"
-  }
+"name": "x",
+"scripts": {
+  "build": "vite build",
+  "migrate": "node scripts-not/migrate.mjs",
+  "reset": "rm -rf .state && node -e \\"1\\"",
+  "eval": "bun -e 1",
+  "file": "bun src/write.ts",
+  "set": "ALCHEMY=1 python3 tool.py",
+  "shell": "bash do.sh"
+}
 }
 `
       const report = yield* inTree({ "packages/x/package.json": manifest }, inRepository)
@@ -178,8 +181,9 @@ describe("laws scripts", () => {
     })
   )
 
-  it.effect("passes the allowed package.json lines: a CLI's entry, another line, a tool's own binary", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the allowed package.json lines: a CLI's entry, another line, a tool's own binary",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/x/package.json": json({
@@ -202,8 +206,9 @@ describe("laws scripts", () => {
     })
   )
 
-  it.effect("refuses a workflow's github-script step, an inline program and a run block of six lines", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a workflow's github-script step, an inline program and a run block of six lines",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ ".github/workflows/ci.yml": workflow }, inRepository)
       expect(places(report)).toEqual([
         refused,
@@ -228,8 +233,9 @@ describe("laws scripts", () => {
     expect(lineRuns("bun run --cwd apps/inventory dev")).toEqual(O.none())
   })
 
-  it.effect("passes the exceptions, and refuses one that names no file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the exceptions, and refuses one that names no file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const kept = yield* inTree(
         {
           ".agents/skills/okf/scripts/validate.py": "print(1)\n",
@@ -256,15 +262,17 @@ describe("laws scripts", () => {
       "tools/old.sh": "echo old\n"
     }
 
-    it.effect("passes a listed file that holds its number", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "passes a listed file that holds its number",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(held, inRepository)
         expect(places(report)).toEqual(["out: scripts:check OK"])
       })
     )
 
-    it.effect("refuses a listed file that gains a place, and shows its places", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "refuses a listed file that gains a place, and shows its places",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           held,
           inRepositoryAfter({ "packages/x/package.json": manifest({ a: "node a.mjs", b: "node -e 1" }) })
@@ -280,15 +288,17 @@ describe("laws scripts", () => {
       })
     )
 
-    it.effect("refuses a new file, which the ledger does not list", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "refuses a new file, which the ledger does not list",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(held, inRepositoryAfter({ "tools/new.mjs": "export {}\n" }))
         expect(places(report)).toEqual([refused, "err: tools/new.mjs"])
       })
     )
 
-    it.effect("refuses a line added to the ledger, and a number raised above main's", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "refuses a line added to the ledger, and a number raised above main's",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           held,
           inRepositoryAfter({
@@ -319,8 +329,9 @@ describe("laws scripts-hook", () => {
     return printed(render(scriptsSentence(scriptsExceptions))(found))
   })
 
-  it.effect("refuses a new .mjs file before it exists, in a folder not made yet", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a new .mjs file before it exists, in a folder not made yet",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree({}, hookFor("apps/inventory/tools/foo.mjs"))
       expect(said).toEqual([
         "err: scripts:check  apps/inventory/tools/foo.mjs would be a script file: write a command: a *.command.ts on the owning CLI's bin.main.ts (apps/inventory/cli for the app, packages/tooling/tool/cli for the repository, the package's own src/bin.main.ts otherwise); see docs/standards/commands-only.md. If it must stay a script, ask Benjamin; an agent adds no exception or ledger line"
@@ -330,15 +341,14 @@ describe("laws scripts-hook", () => {
 
   it.effect(
     "says nothing for a .ts file, an exception, a listed file, an ignored file or a payload it cannot read",
-    () =>
-      Effect.gen(function* () {
-        const ts = yield* inTree({}, hookFor("apps/inventory/src/foo.ts"))
-        const skill = yield* inTree({}, hookFor(".agents/skills/okf/run.sh"))
-        const listed = yield* inTree({}, hookFor("tools/listed.sh"))
-        const ignored = yield* inTree({ ".gitignore": ".scratch/\n" }, hookFor(".scratch/try.mjs"))
-        const unread = yield* inTree({}, scriptsHook({ stdin: "not json", exceptions: scriptsExceptions }))
-        expect([ts, skill, listed, ignored, unread]).toEqual([[], [], [], [], []])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const ts = yield* inTree({}, hookFor("apps/inventory/src/foo.ts"))
+      const skill = yield* inTree({}, hookFor(".agents/skills/okf/run.sh"))
+      const listed = yield* inTree({}, hookFor("tools/listed.sh"))
+      const ignored = yield* inTree({ ".gitignore": ".scratch/\n" }, hookFor(".scratch/try.mjs"))
+      const unread = yield* inTree({}, scriptsHook({ stdin: "not json", exceptions: scriptsExceptions }))
+      expect([ts, skill, listed, ignored, unread]).toEqual([[], [], [], [], []])
+    })
   )
 
   it("ends the process with exit code 2 when it refuses", () => {
@@ -376,8 +386,9 @@ describe("laws scripts-hook", () => {
   })
 
   // What Claude Code shows the agent is what the program printed on standard error before it failed.
-  it.effect("prints the refusal on standard error and fails with HookRefused, as Claude Code reads it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints the refusal on standard error and fails with HookRefused, as Claude Code reads it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { result, rendered } = yield* inTree({}, mainFor("tools/new.mjs"))
       assertFailure(result, HookRefused.make({}))
       const [logs, errors] = yield* consoleLines
@@ -387,8 +398,9 @@ describe("laws scripts-hook", () => {
     })
   )
 
-  it.effect("prints nothing and passes for a .ts file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints nothing and passes for a .ts file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { result } = yield* inTree({}, mainFor("tools/new.ts"))
       assertSuccess(result, undefined)
       const [logs, errors] = yield* consoleLines

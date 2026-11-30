@@ -18,6 +18,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -44,7 +45,10 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
 /** Moves the test's clock by `by`, then lets what the answers woke run (`later`'s writes). */
 const pass = (by: Duration.Input): Effect.Effect<void> => Effect.andThen(TestClock.adjust(by), settle)
 
-const someone = (id: string, organization: string) =>
+const someone: {
+  (organization: string): (id: string) => O.Option<Member>
+  (id: string, organization: string): O.Option<Member>
+} = dual(2, (id: string, organization: string): O.Option<Member> =>
   O.some(
     Member.make({
       id: MemberId.make(id),
@@ -54,6 +58,7 @@ const someone = (id: string, organization: string) =>
       organizationName: DisplayName.make(organization)
     })
   )
+)
 
 const world = Effect.gen(function* () {
   // The library's wall clock, for the idle sweep, faked before the registry sets any timer.

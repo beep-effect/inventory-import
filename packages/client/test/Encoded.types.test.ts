@@ -13,6 +13,7 @@ import type * as M2 from "@inventory/client/Locks"
 import type * as M3 from "@inventory/client/MemberAtoms"
 
 import type * as M4 from "../src/internal/consistencyTimeout.schema.ts"
+import type * as M5 from "../src/internal/receipt.schema.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -21,5 +22,7 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M2.LockRefused.Encoded>().toEqualTypeOf<typeof M2.LockRefused.Encoded>()
     expectTypeOf<M3.NotSentElsewhere.Encoded>().toEqualTypeOf<typeof M3.NotSentElsewhere.Encoded>()
     expectTypeOf<M4.ConsistencyTimeout.Encoded>().toEqualTypeOf<typeof M4.ConsistencyTimeout.Encoded>()
+    expectTypeOf<M5.Commit.Encoded>().toEqualTypeOf<typeof M5.Commit.Encoded>()
+    expectTypeOf<M5.Committed.Encoded>().toEqualTypeOf<typeof M5.Committed.Encoded>()
   })
 })

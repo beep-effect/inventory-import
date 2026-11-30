@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -48,8 +49,9 @@ const written = Effect.map(TestConsole.logLines, (lines) =>
 )
 
 layer(production, { buildPerTest: true })("logging in production", (it) => {
-  it.effect("writes JSON lines at the configured level, and a redacted secret prints as <redacted>", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes JSON lines at the configured level, and a redacted secret prints as <redacted>",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       // Built here, so the file holds no key-shaped string for the key scan (bun run beep laws keys at the repository root) to refuse.
       const secret = `${"sk-or-v1-"}0123456789abcdef`
       const key = Redacted.make(secret)
@@ -63,8 +65,9 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
     })
   )
 
-  it.effect("reports a defect with Cause.pretty at Error, and a refusal on one line at its level, with no stack", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports a defect with Cause.pretty at Error, and a refusal on one line at its level, with no stack",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* ErrorReporter.report(Cause.die(new Error("The row just written could not be read back")))
       yield* ErrorReporter.report(
         Forbidden.make({ reason: "You are a viewer in Example Works (test).", required: "editor" }).pipe(Cause.fail)
@@ -93,8 +96,9 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
     })
   )
 
-  it.effect("says which case a refusal for want of a member is, on its line: another member, or no session", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says which case a refusal for want of a member is, on its line: another member, or no session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const reason = "This page was opened for somebody else than is signed in now. Load the page again."
       yield* ErrorReporter.report(NotSignedIn.make({ reason, cause: "another member" }).pipe(Cause.fail))
       yield* ErrorReporter.report(NotSignedIn.make({ reason: "Sign in to continue." }).pipe(Cause.fail))
@@ -112,8 +116,9 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
 layer(production, { buildPerTest: true })("one cause with two reasons", (it) => {
   // Effect calls a reporter once for each reason of a cause; `logReporter` keeps the cause to one line, every reason in
   // it. (A cause reported twice is Effect's own to skip: `ErrorReporter.make` ignores a cause it has seen.)
-  it.effect("is written once, on one line that holds both reasons", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is written once, on one line that holds both reasons",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* ErrorReporter.report(
         Cause.combine(
           Cause.die(new Error("The row just written could not be read back")),
@@ -134,8 +139,9 @@ layer(
   ),
   { buildPerTest: true }
 )("logging at LOG_LEVEL=Warn", (it) => {
-  it.effect("hides an info line and writes a warning", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "hides an info line and writes a warning",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* Effect.logInfo("An import was read")
       yield* Effect.logWarning("The address limit could not be counted; the request went on")
       const lines = yield* written
@@ -149,8 +155,9 @@ layer(
 layer(Observability.layer({ production: false }).pipe(Layer.provide(settingsLayer({}))), { buildPerTest: true })(
   "logging in development, with no LOG_FORMAT",
   (it) => {
-    it.effect("writes the readable format, not JSON", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "writes the readable format, not JSON",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         yield* Effect.logInfo("An import was read")
         const lines = yield* written
         expect(lines).toHaveLength(1)
@@ -193,8 +200,9 @@ const DyingApp = TestFetch.layer(
 )
 
 layer(DyingApp)("a request that dies", (it) => {
-  it.effect("is answered 500, and its cause is written once, at Error", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is answered 500, and its cause is written once, at Error",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const mark = yield* logMark
       const answer = yield* send({
         method: "POST",
@@ -213,8 +221,9 @@ layer(DyingApp)("a request that dies", (it) => {
 })
 
 layer(Layer.empty)("settings that are not valid", (it) => {
-  it.effect("stop the app with an error that names the variable and its valid values", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stop the app with an error that names the variable and its valid values",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const exit = yield* Observability.layer({ production: false }).pipe(
         Layer.provide(settingsLayer({ LOG_LEVEL: "info" })),
         Layer.build,

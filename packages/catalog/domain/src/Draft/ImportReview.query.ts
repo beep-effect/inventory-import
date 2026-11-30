@@ -28,11 +28,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -41,7 +37,6 @@ import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMat
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
@@ -52,16 +47,14 @@ import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
 import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
 import { ImportStatus } from "../Import/ImportStatus.view.ts"
 import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
-import { ColumnsAt, MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
-import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
+import { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
-import { carryDecisions, itemsOfRow, needsAtStart, review, ruleFixes } from "../Review/Review.rules.ts"
+import { itemsOfRow, needsAtStart } from "../Review/Review.rules.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
+import { reviewDraft } from "./DraftReview.rules.ts"
 import { DraftRows } from "./DraftRows.projection.ts"
 import { DraftStore } from "./DraftStore.port.ts"
-import { choicesAt } from "./ReviewChoices.rules.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
-import { DraftFact } from "./values/DraftFact.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 
 /**
@@ -205,33 +198,6 @@ export class ImportReview extends Domain.Query(
   }
 ) {}
 
-const byMatching = Order.mapInput(Order.Number, (entry: MatchingColumns) => entry.matching)
-const readColumns = S.decodeOption(ColumnsText)
-
-/**
- * The columns at each matching the place includes, oldest first, as the facts hold them. A matching whose text does
- * not read is left out, as `DraftRows` reads it as not made.
- */
-const columnsUpTo: {
-  (place: DraftPlace): (facts: ReadonlyArray<DraftFact>) => ColumnsAt
-  (facts: ReadonlyArray<DraftFact>, place: DraftPlace): ColumnsAt
-} = dual(2, (facts: ReadonlyArray<DraftFact>, place: DraftPlace): ColumnsAt =>
-  pipe(
-    A.filter(facts, DraftFact.guards.Matched),
-    A.dedupeWith((a: DraftFact.Matched, b: DraftFact.Matched) => a.matching === b.matching),
-    A.filterMap((fact) =>
-      fact.change <= place.change
-        ? O.match(readColumns(fact.columns), {
-            onNone: () => Result.failVoid,
-            onSome: (columns) =>
-              Result.succeed(MatchingColumns.make({ matching: fact.matching, change: fact.change, columns }))
-          })
-        : Result.failVoid
-    ),
-    A.sort(byMatching)
-  )
-)
-
 /**
  * The handler of `ImportReview`: it checks the caller against the import, then reads what `DraftRows` wrote. The
  * import's organization comes from the import's own state, read as of its latest commit, and the member record through
@@ -270,21 +236,7 @@ export const ImportReviewLive = ImportReview.toLayer(
           return { fileName: first.value.event.fileName, needsAtStart: needsAtStart({ table, itemsOf: itemsOfRow }) }
         })
       })
-      const columnsAt = columnsUpTo(facts, written.place)
-      // A file of no columns is what the memory twin answers for an import it holds no file for (`noFile`): no column
-      // to choose, so no choices, and no head built, since a staged head has one column at least.
-      const choices = A.isReadonlyArrayNonEmpty(table.columns)
-        ? choicesAt({ head: StagedHead.make(table), columnsAt })
-        : []
-      // Each row's decision, carried as every review carries the stored ones: a lossless fix nobody took held back.
-      const decisions = carryDecisions({
-        table,
-        choices,
-        decisions: R.fromEntries(A.map(written.decisions, (row) => [row.row, row.decision] as const)),
-        mode: ruleFixes,
-        itemsOf: itemsOfRow
-      })
-      const current = review({ ...compared, choices, decisions, itemsOf: itemsOfRow })
+      const { current, columnsAt, choices } = reviewDraft({ written, facts, compared })
       return ImportReviewRead.make({
         place: written.place,
         decisions: written.decisions,

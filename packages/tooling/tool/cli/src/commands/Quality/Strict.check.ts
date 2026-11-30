@@ -18,8 +18,7 @@
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -273,7 +272,10 @@ export const groupFindings = (findings: ReadonlyArray<Finding>) => {
   return { total: once.length, rules: A.sort(R.toEntries(A.groupBy(once, (finding) => finding.name)), byCountThenName) }
 }
 
-const field = (value: unknown, key: string): unknown => (P.hasProperty(value, key) ? value[key] : undefined)
+const field: {
+  (key: string): (value: unknown) => unknown
+  (value: unknown, key: string): unknown
+} = dual(2, (value: unknown, key: string): unknown => (P.hasProperty(value, key) ? value[key] : undefined))
 const record = (value: unknown): Record<string, unknown> => (P.isObject(value) ? { ...value } : {})
 const list = (value: unknown): ReadonlyArray<unknown> => (A.isArray(value) ? value : [])
 
@@ -303,14 +305,19 @@ const StrictProjectJson = S.Unknown.pipe(
   S.fromJsonString
 )
 
+type PluginWithoutLedger = { readonly overrides: ReadonlyArray<unknown> }
+
 /** The plugin options with the stage C override (the one that turns the ledgered rules off) taken out. */
-const withoutLedger = (plugin: Record<string, unknown>, rules: ReadonlyArray<string>) => {
+const withoutLedger: {
+  (rules: ReadonlyArray<string>): (plugin: Record<string, unknown>) => PluginWithoutLedger
+  (plugin: Record<string, unknown>, rules: ReadonlyArray<string>): PluginWithoutLedger
+} = dual(2, (plugin: Record<string, unknown>, rules: ReadonlyArray<string>): PluginWithoutLedger => {
   const ledgered = (override: unknown): boolean => {
     const severity = record(field(field(override, "options"), "diagnosticSeverity"))
     return R.keys(severity).length === rules.length && A.every(rules, (rule) => severity[rule] === "off")
   }
   return { ...plugin, overrides: A.filter(list(plugin["overrides"]), (override) => !ledgered(override)) }
-}
+})
 
 /**
  * Checks the package in the folder the command was started in. `ceilingFile` is its ceiling file; `all` lists every

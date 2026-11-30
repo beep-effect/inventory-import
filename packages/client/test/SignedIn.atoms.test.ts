@@ -13,6 +13,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -41,7 +42,10 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { registryOnTestClock, settle } from "./TestWorld.fixture"
 
-const someone = (id: string, organization: string) =>
+const someone: {
+  (organization: string): (id: string) => O.Option<Member>
+  (id: string, organization: string): O.Option<Member>
+} = dual(2, (id: string, organization: string): O.Option<Member> =>
   O.some(
     Member.make({
       id: MemberId.make(id),
@@ -51,6 +55,7 @@ const someone = (id: string, organization: string) =>
       organizationName: DisplayName.make(organization)
     })
   )
+)
 const dana = someone("mem_dana", "org_prairie")
 const marcus = someone("mem_marcus", "org_prairie")
 
