@@ -182,8 +182,9 @@ const world = () => {
 }
 
 describe("an upload", () => {
-  it.live("sends each request with the page's registry, so the API's client names the member its page is for", () =>
-    Effect.gen(function* () {
+  it.live(
+    "sends each request with the page's registry, so the API's client names the member its page is for",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.begin()
       yield* settle

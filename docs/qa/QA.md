@@ -896,3 +896,25 @@ page does not notice. Pressed "Use items_clean.csv".
 
 Not tested: an upload already sending pieces when the session changes, a real second tab, the request sent on
 leaving the page (`pagehide`), which still names no member.
+
+## 2026-11-29: a stale page says so before it reloads (branch fix/stale-page-says-so)
+
+A second dev server on port 5174, a fresh local database. The session was changed by `fetch` from the same page, which
+the page does not notice until its next request.
+
+- **Somebody else**: the page open as Dana Whitfield (Admin) on Items; signed in as Priya Raman by
+  `fetch('/api/auth/sign-in/email')`; pressed Activity. An alert appeared at the top centre of the page: "We could not
+  tell who you are / You are signed in as someone else in this browser. Reload to carry on as them." with a "Reload"
+  button. Three seconds later the page had not reloaded (a marker on `window` was still there), the sidebar still read
+  "Dana Whitfield", and the Activity table showed its loading rows. Pressed Reload: the page loaded again at `/` as
+  Priya Raman, no alert.
+- **Nobody**: as Priya, `fetch('/api/auth/sign-out')`, pressed Items. Alert: "We could not tell who you are / Reload
+  the page. If it happens again, sign in again." with "Reload"; the page stayed, still reading "Priya Raman".
+
+| # | Finding | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | The alert floats over the breadcrumb and part of the page's tabs | first case | Nothing the person needs is covered | The breadcrumb's last word and the Activity tabs' third label are under it until Reload |
+| 2 | The page under the alert shows loading rows that never end | first case | Said once | The alert says it; the table keeps its placeholders |
+
+Not tested: a real second tab switching account from the menu (the other tabs hear it at once), the Reload press after
+the no-session alert, the dark theme, a narrow window, a screen reader. Screenshot: `.scratch/shots/stale-page-alert.png`.
