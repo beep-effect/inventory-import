@@ -1,7 +1,7 @@
 /**
  * The bound fields as they are drawn, on the supplier fixture: what a box hands its input (`type`, `autoComplete`,
- * `required`, first needed by the Add person form, goals/forms step 3), a choice's words, and a refusal put on a
- * choice said under it. Drawn to markup on Node: the box reads its field from TanStack's context, as `form.AppField`
+ * `required`, first needed by the Add person form, goals/forms step 3), a choice's words, a refusal put on a choice
+ * said under it, and the form's alert with the reference of a failure on our side under its sentence. Drawn to markup on Node: the box reads its field from TanStack's context, as `form.AppField`
  * hands it.
  *
  * @packageDocumentation
@@ -17,12 +17,15 @@ import { FieldApi, FormApi } from "@tanstack/react-form"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
-import { Problems, makeForms } from "@inventory/form/Form"
-import { ChoiceField, TextField, fieldContext } from "@inventory/form/FormHook"
+import { FormSentence, Problems, makeForms, plainSentence } from "@inventory/form/Form"
+import { ChoiceField, FormProblem, TextField, fieldContext, formContext } from "@inventory/form/FormHook"
 
 import { SupplierForm, supplierAcross } from "./fixtures/Supplier.form.ts"
 
-const supplierForm = makeForms({ say: () => O.some("Something went wrong."), issues: () => O.none() }).make({
+const supplierForm = makeForms({
+  say: () => O.some(plainSentence("Something went wrong.")),
+  issues: () => O.none()
+}).make({
   schema: SupplierForm,
   across: supplierAcross,
   submit: () => Effect.void
@@ -109,5 +112,51 @@ describe("a choice", () => {
     const markup = choice()
     expect(markup).toContain('aria-invalid="true"')
     expect(markup).toContain("Acme Foam does not sell in Canada.")
+    // A box shows its sentence only: a refusal said beside a field never has a reference.
+    expect(markup).not.toContain("Reference")
+  })
+})
+
+describe("what is wrong with the whole form", () => {
+  /** The form's alert, drawn in the form it reads, as `form.AppForm` draws it. */
+  const alerted = (problems: Problems): string => {
+    const { form } = opened()
+    supplierForm.put(form, "onSubmit", problems)
+    return ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        formContext.Provider,
+        { value: form },
+        React.createElement(FormProblem, { title: "Not saved" })
+      )
+    )
+  }
+
+  it("draws a failure on our side with its reference on a line of its own under the sentence", () => {
+    const markup = alerted(
+      Problems.make({
+        form: O.some(
+          FormSentence.make({
+            sentence: "It may not have gone through.",
+            reference: O.some("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+          })
+        ),
+        fields: {}
+      })
+    )
+    expect(markup).toContain("Not saved")
+    expect(markup).toContain("It may not have gone through.")
+    expect(markup).toContain(
+      'It may not have gone through.<span class="block">Reference <span class="font-mono">7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c</span></span>'
+    )
+  })
+
+  it("draws a refusal of the form as its sentence alone", () => {
+    const markup = alerted(Problems.make({ form: O.some(plainSentence("Reload the page and try again.")), fields: {} }))
+    expect(markup).toContain("Reload the page and try again.")
+    expect(markup).not.toContain("Reference")
+  })
+
+  it("draws nothing when nothing is wrong with the form", () => {
+    expect(alerted(Problems.make({ form: O.none(), fields: {} }))).toBe("")
   })
 })

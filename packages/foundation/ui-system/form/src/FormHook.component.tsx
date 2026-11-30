@@ -13,13 +13,14 @@ import { useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 
 // The one exception the atoms lint names (`.oxlintrc.atoms.jsonc`): the fields and the form read TanStack's store here.
 // oxlint-disable-next-line no-restricted-imports
 import { createFormHook, createFormHookContexts, useSelector } from "@tanstack/react-form"
 import * as React from "react"
 
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@inventory/ui/components/field"
@@ -164,16 +165,28 @@ export const SwitchField = (props: { readonly label: string }) => {
   )
 }
 
-/** What is wrong that no one box holds: a refusal the server gave of the whole form. */
-const FormProblem = (props: { readonly title: string }) => {
+const isFormSentence = S.is(Form.FormSentence)
+
+/** An error of the whole form as a sentence: the layer's own, with its reference, or a schema's, with none. */
+const formSentence = (error: unknown): O.Option<Form.FormSentence> =>
+  isFormSentence(error) ? O.some(error) : O.map(sentence(error), Form.plainSentence)
+
+/**
+ * What is wrong that no one box holds: a refusal the server gave of the whole form, or a failure, with the reference
+ * of one on our side on a line of its own under the sentence, as every alert of the app shows it.
+ */
+export const FormProblem = (props: { readonly title: string }) => {
   const form = useFormContext()
-  const said = useSelector(form.store, (state) => A.findFirst(state.errors, sentence))
+  const said = useSelector(form.store, (state) => A.findFirst(state.errors, formSentence))
   return O.match(said, {
     onNone: () => null,
     onSome: (problem) => (
       <Alert variant="destructive">
         <AlertTitle>{props.title}</AlertTitle>
-        <AlertDescription>{problem}</AlertDescription>
+        <AlertDescription>
+          {problem.sentence}
+          <ReferenceLine reference={problem.reference} />
+        </AlertDescription>
       </Alert>
     )
   })

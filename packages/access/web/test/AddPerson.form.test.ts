@@ -23,7 +23,8 @@ import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpClient from "effect/http/HttpClient"
-import type * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -40,10 +41,10 @@ import type { AddPersonForm } from "@inventory/access-web/AddPerson"
 import { addOpen, addPersonForm, emailMissing, emailRefused, roleRefused } from "@inventory/access-web/AddPerson"
 import { provideApi } from "@inventory/client/Api"
 import { notSentElsewhere } from "@inventory/client/MemberAtoms"
-import { sayError } from "@inventory/client/SayError"
-import { Problems, noProblems, saidOfForm } from "@inventory/form/Form"
+import { installFailureReporting, sayError } from "@inventory/client/SayError"
+import { FormSentence, Problems, noProblems, saidOfForm } from "@inventory/form/Form"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import { MemberId } from "@inventory/kernel/Ids"
+import { MemberId, TraceId, referenceHeader } from "@inventory/kernel/Ids"
 
 const form = addPersonForm
 
@@ -175,6 +176,20 @@ describe("each failure of adding a person, where it can be repaired", () => {
     expect(refused(["params", "memberId"])).toEqual(saidOfForm("Member id was not accepted. Check it and try again."))
   })
 
+  it("hands the app's log one line for a refused request, however many boxes it names", () => {
+    const handed: Array<unknown> = []
+    installFailureReporting({ failure: (error) => handed.push(error), defect: () => O.none() })
+    const refused = HttpApiError.BadRequestProblem.make({
+      errors: [
+        { path: ["payload", "email"], message: "Expected" },
+        { path: ["payload", "role"], message: "Expected" }
+      ]
+    })
+    form.refusal(Cause.fail(refused))
+    installFailureReporting({ failure: () => undefined, defect: () => O.none() })
+    expect(handed).toEqual([refused])
+  })
+
   it("says a refused request that names no box of the form, in the app's words", () => {
     quiet()
     expect(form.refusal(Cause.fail(HttpApiError.BadRequestProblem.make({})))).toEqual(
@@ -197,7 +212,38 @@ describe("each failure of adding a person, where it can be repaired", () => {
     )
     expect(form.refusal(Cause.interrupt())).toEqual(noProblems)
   })
+
+  it("says a failure on our side with its reference, and a refusal without one", () => {
+    quiet()
+    const request = HttpClientRequest.post("http://localhost/api/v1/people")
+    const died = new HttpClientError.HttpClientError({
+      reason: new HttpClientError.StatusCodeError({
+        request,
+        response: HttpClientResponse.fromWeb(
+          request,
+          new Response(null, { status: 500, headers: { [referenceHeader]: served } })
+        )
+      })
+    })
+    expect(form.refusal(Cause.fail(died))).toEqual(
+      Problems.make({
+        form: O.some(FormSentence.make({ sentence: ourSideSentence, reference: O.some(served) })),
+        fields: {}
+      })
+    )
+    const forbidden = Forbidden.make({
+      reason: "You are an editor. Adding people needs the admin role.",
+      required: "admin"
+    })
+    expect(O.flatMap(form.refusal(Cause.fail(forbidden)).form, (said) => said.reference)).toEqual(O.none())
+  })
 })
+
+/** The reference a dying handler's answer carries. */
+const served = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+
+/** What the app says of a failure on our side. */
+const ourSideSentence = "It may not have gone through. Reload the page to see what is stored before trying again."
 
 /** A person as the endpoint answers an add. */
 const sam = Person.make({
@@ -222,14 +268,22 @@ const payloadOf = (request: HttpClientRequest.HttpClientRequest): O.Option<AddPe
  * was sent: the browser's typed client over a stand-in for the network, the form mounted with its two boxes on screen
  * and the submit atom mounted, as the screen mounts it.
  */
-const opened = (outcome: Result.Result<Person, AddPersonProblem>) => {
+const opened = (outcome: Result.Result<Person, AddPersonProblem>) =>
+  outcome.pipe(
+    S.encodeEffect(S.toCodecJson(AddPersonOutcome)),
+    Effect.orDie,
+    Effect.map((body) => Response.json(body)),
+    answering
+  )
+
+/** The form as `opened` holds it, over an endpoint that gives `answer` to every request. */
+const answering = (answer: Effect.Effect<Response>) => {
   const sent: Array<O.Option<AddPerson>> = []
   const network = HttpClient.make((request) =>
-    S.encodeEffect(S.toCodecJson(AddPersonOutcome))(outcome).pipe(
-      Effect.orDie,
-      Effect.map((body) => {
+    answer.pipe(
+      Effect.map((response) => {
         sent.push(payloadOf(request))
-        return HttpClientResponse.fromWeb(request, Response.json(body))
+        return HttpClientResponse.fromWeb(request, response)
       })
     )
   )
@@ -250,7 +304,7 @@ const opened = (outcome: Result.Result<Person, AddPersonProblem>) => {
   return { api, registry, sent }
 }
 
-type Opened = ReturnType<typeof opened>
+type Opened = ReturnType<typeof answering>
 
 /** Presses Add on what was typed, and waits for the answer. */
 const saved = Effect.fn("saved")(function* (opened: Opened): Effect.fn.Return<Opened> {
@@ -287,6 +341,22 @@ describe("Save, through the people endpoint", () => {
       expect(registry.get(addOpen)).toBe(true)
       api.setFieldValue("email", "sam@example.test")
       expect(api.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
+    })
+  )
+
+  it.effect("says a failure on our side of the form with the reference the server answered, the dialog open", () =>
+    Effect.gen(function* () {
+      quiet()
+      const failing = answering(
+        Effect.succeed(new Response(null, { status: 500, headers: { [referenceHeader]: served } }))
+      )
+      failing.api.setFieldValue("email", "sam@example.test")
+      const { api, registry } = yield* saved(failing)
+      expect(api.state.errorMap.onSubmit).toEqual(
+        FormSentence.make({ sentence: ourSideSentence, reference: O.some(served) })
+      )
+      expect(api.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
+      expect(registry.get(addOpen)).toBe(true)
     })
   )
 

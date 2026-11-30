@@ -51,6 +51,32 @@ nothing. Three tests save through the typed client over a stand-in `HttpClient`:
 is sent; `noAccount` lands on the email box, the dialog stays open, and the mark goes as the box is typed in; a good
 add sends the email trimmed and lower-cased and closes the dialog.
 
+## After the merge of main: the reference of a failure on our side
+
+Main gave a failure on our side a reference, drawn under its sentence (`ReferenceLine`, `docs/standards/errors.md`),
+and the old dialog's alert drew it. The merge kept the form for the dialog and every other change of main's to
+`People.screen.tsx` (the reference under "The people could not be loaded"). So that the form loses nothing:
+
+- The layer says the form as a whole with `FormSentence` (`Form.ts`): the sentence and `reference: Option<string>`.
+  `Problems.form` holds one; `plainSentence` makes one with none, for a refusal, a schema's issue of no box and the
+  stray sentences of boxes not on screen.
+- `Words.say` gives the sentence with its reference (`FormSentence.Encoded`); the access forms hand it
+  `sayCause({ fields: {} })` as it is.
+- `FormProblem` draws the reference with the app's `ReferenceLine` from `@inventory/ui`, which the layer already
+  depends on; it is exported, as the fields are.
+- A box shows its sentence only: what is put on a box is a refusal (a mapped tag, or a request's issue by path),
+  and main gives a refusal no reference ("only the 'on our side' sentence carries one").
+- `sayRequestIssue` (`packages/client/src/SayError.rules.ts`) is the sentence of one issue of a refused request,
+  taken out of `requestProblems` unchanged. The access forms say each box with it and say the refusal itself once
+  with `sayError`: since main, `sayError` writes each failure it says to the app's log, and saying a made-up
+  `BadRequestProblem` for each box would have written one line per box and none for the refusal.
+
+Tests: in the form package, a failure on our side is put on the form with its reference and a refusal without one
+(`Form.test.ts`), and `FormProblem` draws the reference on a line of its own, a refusal alone and nothing for none
+(`FormHook.test.ts`). In `AddPerson.form.test.ts`, a 500 carrying `x-reference` is said with that reference and a
+`Forbidden` with none; a Save the endpoint answers with that 500 keeps the dialog open with the reference on the
+form; a refused request naming two boxes is one line of the app's log.
+
 ## What changed for the person
 
 - The boxes are checked on Add, then as typed (the house default), in the form's words; before, the browser's own
@@ -65,6 +91,9 @@ add sends the email trimmed and lower-cased and closes the dialog.
 - Access web: `tsrs -p tsconfig.json` with no errors, its lint clean, its tests 18 passed in 2 files.
 - The form package: its tests 27 passed, its type-check clean.
 - `bun run check:changed`: its result is in the session's hand-back.
+- After the merge: config-sync ("540 places agree"), module-headers OK, `encoded --write` (it wrote the form
+  package's Encoded test for `FormSentence.Encoded`); access web type-check clean and 21 tests passed; the form
+  package's type-check clean and 31 tests passed.
 
 ## Seen on screen
 

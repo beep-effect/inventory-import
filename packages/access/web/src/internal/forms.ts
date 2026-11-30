@@ -12,38 +12,40 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
-import { sayCause, sayError } from "@inventory/client/SayError"
+import { sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError"
 import type { PathIssue } from "@inventory/form/Form"
 import { makeForms } from "@inventory/form/FormHook"
 
 /**
  * One issue of a refused request as a form's: a value of the payload is a box, by the path under `payload`; any other
- * part of the request (its address, its query) is no box, so it is said of the form. Its sentence is `sayError`'s for
- * that issue alone ("Email was not accepted. Check it and try again.").
+ * part of the request (its address, its query) is no box, so it is said of the form. Its sentence is the one `sayError`
+ * says of that issue ("Email was not accepted. Check it and try again.").
  */
-const asFormIssue = (issue: {
-  readonly path: ReadonlyArray<string | number>
-  readonly message: string
-}): PathIssue => ({
+const asFormIssue = (issue: { readonly path: ReadonlyArray<string | number> }): PathIssue => ({
   path: O.match(A.head(issue.path), {
     onNone: A.empty,
     onSome: (slot) => (slot === "payload" ? A.drop(issue.path, 1) : A.empty())
   }),
-  message: sayError(HttpApiError.BadRequestProblem.make({ errors: [issue] }), { fields: {} }).sentence
+  message: sayRequestIssue(issue.path, { fields: {} })
 })
 
 /**
- * The issues a refused request names, each on its box: a `BadRequestProblem` that lists them. One that lists none is
- * left to `sayError` whole, as any other failure is.
+ * The issues a refused request names, each on its box: a `BadRequestProblem` that lists them. The refusal is said
+ * once, as every failure the screen meets is, so the app's log holds one line for it (`installFailureReporting`); a
+ * refusal has no reference, so nothing else of it is shown. One that lists no issue is left to `sayError` whole.
  */
 const requestIssues = (error: unknown): O.Option<ReadonlyArray<PathIssue>> =>
   S.is(HttpApiError.BadRequestProblem)(error)
-    ? O.map(O.filter(O.fromUndefinedOr(error.errors), A.isReadonlyArrayNonEmpty), A.map(asFormIssue))
+    ? O.map(O.filter(O.fromUndefinedOr(error.errors), A.isReadonlyArrayNonEmpty), (issues) => {
+        sayError(error, { fields: {} })
+        return A.map(issues, asFormIssue)
+      })
     : O.none()
 
 /** The `make` of every form of the access screens. */
 export const accessForms = makeForms({
-  // A defect of a write is said as one that may have gone through, as every screen says it (`failureOf`).
-  say: (cause) => O.map(sayCause(cause, { fields: {} }), (said) => said.sentence),
+  // A defect of a write is said as one that may have gone through, as every screen says it (`failureOf`), and a
+  // failure on our side keeps its reference, which the form's alert draws under the sentence.
+  say: sayCause({ fields: {} }),
   issues: requestIssues
 })
