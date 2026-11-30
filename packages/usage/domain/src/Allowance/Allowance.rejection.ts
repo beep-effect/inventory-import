@@ -4,6 +4,9 @@
  * @packageDocumentation
  */
 
+import * as ErrorReporter from "effect/ErrorReporter"
+import type * as LogLevel from "effect/LogLevel"
+
 import * as Domain from "@alchemy.run/domain"
 
 /**
@@ -21,4 +24,10 @@ export class AllowanceNotFound extends Domain.Rejection(
   "AllowanceNotFound",
   {},
   { description: "No allowance with this id is in the person's organization", httpApiStatus: 404 }
-) {}
+) {
+  /**
+   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}

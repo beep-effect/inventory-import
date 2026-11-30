@@ -36,6 +36,7 @@ import type { ApiAtoms, Query, QueryOptions } from "./Api.atoms.ts"
 import { apiRuntime, invalidate, makeApiAtoms, makeHolds, perKey } from "./Api.atoms.ts"
 import { newRequestId } from "./ApiRuntime.runtime.ts"
 import { askedAgainWhenBack } from "./Connection.atoms.ts"
+import type { NotSentElsewhere } from "./Member.atoms.ts"
 import {
   member as memberAtom,
   memberKey,
@@ -86,11 +87,11 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
       readonly reactivityKeys: O.Option<Reactivity.KeysInput>
     }): <A, E>(
       self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>
-    ) => Atom.AtomResultFn<Input, A, E>
+    ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     <A, E>(
       self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>,
       options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-    ): Atom.AtomResultFn<Input, A, E>
+    ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
   }
   /**
    * One key of a view, followed: `self` opens the view's `watch` for the key (`(api, key) => api.Allowance.watch(key)`),
@@ -128,17 +129,17 @@ export const makeModelAtoms: {
         readonly reactivityKeys: O.Option<Reactivity.KeysInput>
       }) => <A, E>(
         self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>
-      ) => Atom.AtomResultFn<Input, A, E>,
+      ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>,
       <A, E>(
         self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-      ) => Atom.AtomResultFn<Input, A, E>
+      ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     >(
       2,
       <A, E>(
         self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-      ): Atom.AtomResultFn<Input, A, E> =>
+      ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere> =>
         apiRuntime.fn<Input>()(
           (input) => {
             // The id is made here, once per press, outside what `send` sends again.

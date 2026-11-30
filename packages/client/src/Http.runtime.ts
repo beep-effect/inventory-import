@@ -16,6 +16,8 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import { serverAnswered } from "./Connection.atoms.ts"
 
 const runtime = ManagedRuntime.make(FetchHttpClient.layer)
@@ -50,7 +52,8 @@ export const request: {
       Effect.tap((response) => Effect.sync(() => serverAnswered(response.status))),
       Effect.flatMap((response) =>
         O.match(HttpClientResponse.toWeb(response), {
-          onNone: () => Effect.die("The fetch client returned a response without its native body"),
+          onNone: () =>
+            Effect.die(Invariant.make({ message: "The fetch client returned a response without its native body" })),
           onSome: Effect.succeed
         })
       ),

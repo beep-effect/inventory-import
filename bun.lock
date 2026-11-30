@@ -607,6 +607,7 @@
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/vocabulary": "workspace:*",
+        "@effect/platform-bun": "catalog:",
         "@inventory/access-contract": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "@inventory/usage-contract": "workspace:*",
@@ -614,7 +615,6 @@
         "n3": "^2.13.12",
       },
       "devDependencies": {
-        "@effect/platform-bun": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/n3": "^1.26.6",
         "@types/node": "catalog:",

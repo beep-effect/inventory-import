@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -15,6 +16,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import {
   amongRivals,
   leftOutForKept,
@@ -27,14 +29,17 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { Line } from "./support.ts"
 import { tableOf } from "./support.ts"
 
-const line = (name: string, uom: string): Line => ({
+const line: {
+  (uom: string): (name: string) => Line
+  (name: string, uom: string): Line
+} = dual(2, (name: string, uom: string): Line => ({
   sku: "AAA-0001",
   name,
   category: "packaging",
   uom,
   unit_cost: "12.50",
   quantity_on_hand: "10"
-})
+}))
 // Rows 2 and 3 are copies of each other; row 4 has their SKU with another name; row 5 is its own item.
 const lines: ReadonlyArray<Line> = [
   line("Oak Crate", "EA"),
@@ -45,8 +50,12 @@ const lines: ReadonlyArray<Line> = [
 const table = tableOf({ fileName: "rivals.csv", lines })
 const reviewed = (decisions: SavedDecisions) => review({ ...noHistory, table, choices: [], decisions, storedItems: [] })
 const statuses = (decisions: SavedDecisions) => A.map(reviewed(decisions).rows, (row) => row.status)
-const rowOf = (decisions: SavedDecisions, id: string) =>
+const rowOf: {
+  (id: string): (decisions: SavedDecisions) => ReviewedRow
+  (decisions: SavedDecisions, id: string): ReviewedRow
+} = dual(2, (decisions: SavedDecisions, id: string): ReviewedRow =>
   O.getOrThrow(A.findFirst(reviewed(decisions).rows, (row) => row.id === id))
+)
 const kept = decisionFromFlags({ kept: true })
 const copyOfRow2 = "This row is a copy of row 2, which was kept. It is left out."
 const clashWithRow2 = "SKU AAA-0001 is also on row 2 with different values. Row 2 was kept, so this row is left out."

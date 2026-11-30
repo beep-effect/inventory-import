@@ -8,7 +8,9 @@
 
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
 import { dual } from "effect/Function"
+import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -34,7 +36,13 @@ export class DayUsedUp extends Domain.Rejection(
   "DayUsedUp",
   { day: S.Int.pipe(S.annotateKey({ description: "The UTC day whose calls are used, as days since 1970-01-01" })) },
   { description: "The day's model calls are used; they come back at midnight UTC", httpApiStatus: 429 }
-) {}
+) {
+  /**
+   * A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Warn"
+}
 
 /**
  * **Details**
@@ -50,7 +58,13 @@ export class NotPermitted extends Domain.Rejection(
   "NotPermitted",
   { required: Role.pipe(S.annotateKey({ description: "The lowest role that may take this call" })) },
   { description: "The person's role is too low for this call", httpApiStatus: 403 }
-) {}
+) {
+  /**
+   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}
 
 /**
  * Take one call from the organization's allowance before a model is asked.

@@ -71,17 +71,23 @@ const withRecord: {
  * A restore marks the copy it put back: the one of that item and import that is not restored yet and whose replace
  * made the version the row is on.
  */
-const restoring = (state: ItemRowsState, write: ItemRowWrite.Restored): ReadonlyArray<ReplacedCopy> => {
+const restoring: {
+  (write: ItemRowWrite.Restored): (state: ItemRowsState) => ReadonlyArray<ReplacedCopy>
+  (state: ItemRowsState, write: ItemRowWrite.Restored): ReadonlyArray<ReplacedCopy>
+} = dual(2, (state: ItemRowsState, write: ItemRowWrite.Restored): ReadonlyArray<ReplacedCopy> => {
   const now = O.map(HashMap.get(state.rows, write.item), (row) => row.version)
   return A.map(state.copies, (copy) =>
     copy.item === write.item && copy.importId === write.importId && !copy.restored && O.contains(now, copy.replacedBy)
       ? ReplacedCopy.make({ ...copy, restored: true })
       : copy
   )
-}
+})
 
 /** One write made on the state, as its statements are on D1. */
-const applied = (state: ItemRowsState, write: ItemRowWrite): ItemRowsState =>
+const applied: {
+  (write: ItemRowWrite): (state: ItemRowsState) => ItemRowsState
+  (state: ItemRowsState, write: ItemRowWrite): ItemRowsState
+} = dual(2, (state: ItemRowsState, write: ItemRowWrite): ItemRowsState =>
   ItemRowWrite.match(write, {
     Created: (w) => ({ ...state, rows: HashMap.set(state.rows, w.row.item, w.row) }),
     Replaced: (w) => ({
@@ -92,6 +98,7 @@ const applied = (state: ItemRowsState, write: ItemRowWrite): ItemRowsState =>
     Restored: (w) => ({ ...state, rows: withRecord(state.rows, w.item, w), copies: restoring(state, w) }),
     Removed: (w) => ({ ...state, rows: HashMap.remove(state.rows, w.item) })
   })
+)
 
 /**
  * One write, made once: a write whose place is marked leaves the state as it is, and any other is made and marked.

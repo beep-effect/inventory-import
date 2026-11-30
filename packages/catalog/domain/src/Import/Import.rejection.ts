@@ -6,7 +6,9 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
 import { dual } from "effect/Function"
+import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -32,7 +34,13 @@ export class NotPermitted extends Domain.Rejection(
   "NotPermitted",
   { required: Role.pipe(S.annotateKey({ description: "The lowest role that may do this" })) },
   { description: "The person's role is too low for this", httpApiStatus: 403 }
-) {}
+) {
+  /**
+   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}
 
 /**
  * What a person reads of an import their organization has none of: the words `/api/v1` says today.
@@ -56,7 +64,13 @@ export class ImportNotFound extends Domain.Rejection(
   "ImportNotFound",
   { reason: S.Literal(NoImportThere).pipe(S.annotateKey({ description: "The sentence the person reads" })) },
   { description: "No import with this id is in the person's organization", httpApiStatus: 404 }
-) {}
+) {
+  /**
+   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}
 /**
  * **Details**
  *

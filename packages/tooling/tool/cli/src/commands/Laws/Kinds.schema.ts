@@ -301,11 +301,15 @@ export const kinds: Readonly<Record<string, Kind>> = {
     holds: ["rejection"]
   }),
   // A command and an external system are kept for their block in a contract as in a model (decision 32). A tool's
-  // `.command.ts` is a command of the terminal, which the same word names (decision 27).
+  // `.command.ts` is a command of the terminal, which the same word names (decision 27); so is the ontology's, whose
+  // two commands sit on its own `bin.main.ts` (goals/commands-only, step 5).
   command: Kind.make({
     declares: "one Domain.Command, its events and its rejections",
-    heldBy: [...words, "tool"],
-    elsewhere: { tool: "one command of the terminal: its flags and the Effect it runs" },
+    heldBy: [...words, "ontology", "tool"],
+    elsewhere: {
+      ontology: "one command of the terminal: its flags and the Effect it runs",
+      tool: "one command of the terminal: its flags and the Effect it runs"
+    },
     importedBy: everyone,
     exportedBy: ["domain"],
     block: O.some("Domain.Command"),
@@ -508,7 +512,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
   }),
   main: Kind.make({
     declares: "a process's entry: it wires the Layers and runs",
-    heldBy: ["tool", "app"],
+    heldBy: ["ontology", "tool", "app"],
     importedBy: everyone
   }),
   stack: Kind.make({ declares: "one Alchemy stack, or an entry of one", heldBy: ["infra"], importedBy: everyone }),

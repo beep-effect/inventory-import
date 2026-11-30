@@ -10,6 +10,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Headers from "effect/http/Headers"
@@ -27,13 +28,17 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-const membership = (member: Member, removed: boolean): MemoryMembership =>
+const membership: {
+  (removed: boolean): (member: Member) => MemoryMembership
+  (member: Member, removed: boolean): MemoryMembership
+} = dual(2, (member: Member, removed: boolean): MemoryMembership =>
   MemoryMembership.make({
     member,
     userId: removed ? O.none() : O.some(UserId.make(`usr_${member.id}`)),
     joinedAt: O.none(),
     removed
   })
+)
 
 const dana = Member.make({
   id: MemberId.make("mem_dana"),
@@ -106,14 +111,15 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
     })
   )
 
-  it.effect("refuses a page opened for somebody else, whatever the cookie says", () =>
+  it.effect("refuses a page opened for somebody else, whatever the cookie says, and says it was another member", () =>
     Effect.gen(function* () {
       const refused = yield* Effect.flip(
         verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_elena/org_northline" }))
       )
       expect(refused).toEqual(
         NotSignedIn.make({
-          reason: "This page was opened for somebody else than is signed in now. Load the page again."
+          reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+          cause: "another member"
         })
       )
     })

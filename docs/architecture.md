@@ -364,7 +364,7 @@ packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
                         writer (generated/ holds the OWL and SKOS Turtle, never edited by hand: `bun run
                         ontology:write`), the lift of a record to triples, the competency questions and their fixtures,
-                        and seven of the vocabulary's nine gates as tests, the last a reasoner (`scripts/reason.ts`,
+                        and seven of the vocabulary's nine gates as tests, the last a reasoner (`src/bin.main.ts reason`,
                         pinned in `robot.lock.json`); the other two are the type-check and the `ontology-terms` law. Nothing imports it. Its goals are goals/erp-vocabulary and goals/party-slice.
 packages/infra/          @beep/infra: what is deployed, per stage. The stage plan as a schema and a pure function
                         (`StagePlan.rules.ts`: what each stage gets, decided from its name), the app's Alchemy stack
@@ -464,7 +464,7 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | client | 1 | `atoms` 6, `browser` 2, `runtime` 2, `rules` 1 | `schema` |
 | review kit | 1 | `atoms` 3, `schema` 3, `component` 1, `data` 1, `hook` 1, `rules` 1 | none |
 | infrastructure | 1 | `stack` 4, `rules` 3, `schema` 1, `service` 1 | none |
-| ontology | 1 | `rules` 8, `data` 2, `schema` 1, `service` 1 | none |
+| ontology | 1 | `rules` 9, `command` 3, `data` 2, `service` 2, `main` 1, `schema` 1 | none |
 | tool | 2 | `check` 26, `task` 18, `command` 16, `schema` 13, `data` 4, `rules` 3, `service` 3, `errors` 2, `main` 2 | none |
 | app | 2 | `layer` 13, `component` 8, `rules` 5, `data` 4, `screen` 4, `main` 3, `runtime` 3, `service` 3, `atoms` 2, `config` 2, `host` 2, `route` 2, `browser` 1, `contract` 1, `handlers` 1 | `schema` |
 | library | 10 | `schema` 13, `component` 10, `atoms` 3, `errors` 2, `rules` 1, `vocab` 1; named for their module 127 | none |

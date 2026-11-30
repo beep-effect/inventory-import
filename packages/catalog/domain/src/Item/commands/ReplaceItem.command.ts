@@ -6,7 +6,9 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
 import { dual } from "effect/Function"
+import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -33,7 +35,13 @@ export class ChangedSince extends Domain.Rejection(
   "ChangedSince",
   { version: Version.pipe(S.annotateKey({ description: "The version the item has now" })) },
   { description: "The item changed after the version this replace names", httpApiStatus: 409 }
-) {}
+) {
+  /**
+   * A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Warn"
+}
 
 /**
  * **Details**
