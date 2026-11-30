@@ -12,8 +12,8 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { betterAuth } from "better-auth"
@@ -21,6 +21,8 @@ import type { MemoryDB } from "better-auth/adapters/memory"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
 import { authOptions } from "@inventory/access-host/AuthOptions"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Role } from "@inventory/kernel/Role"
 
 /** The site's signing secret in a test: what the stack hands both Workers. */
 export const siteSecret = "a-test-secret-the-stack-hands-both-workers"
@@ -46,13 +48,13 @@ export const authStore = (): MemoryDB => ({
 })
 
 /** The site's construction on `store`, as the site's Worker makes it under `alchemy dev`: no Secure cookie. */
-export const siteAuth = (store: MemoryDB) =>
+export const siteAuth = ({ store, secureCookies }: { readonly store: MemoryDB; readonly secureCookies: boolean }) =>
   betterAuth(
     authOptions({
       database: memoryAdapter(store),
       secret: siteSecret,
-      baseURL: O.none(),
-      secureCookies: false,
+      baseURL: secureCookies ? O.some("https://inventory.example.test") : O.none(),
+      secureCookies,
       pwnedPasswordCheck: false,
       rateLimit: false,
       mayCreateAccount: O.none(),
@@ -71,68 +73,103 @@ const cookieOf = (headers: Headers): string =>
 /** A password long enough for the site's rule. */
 const password = "a-password-long-enough"
 
+const FixtureEmail = S.String.check(S.isMaxLength(254), S.isPattern(/^[a-z]+(?:\.[a-z]+)*@example\.test$/))
+
 /** Who a test signs up on the site's construction: the email, the member's id, the organization and the role. */
-interface SignUp {
-  readonly email: string
-  readonly memberId: string
-  readonly organizationId: string
-  readonly role: "admin" | "editor" | "viewer"
+export class SignUp extends S.Opaque<SignUp, { readonly brand: unique symbol }>()(
+  S.Struct({
+    email: FixtureEmail.pipe(S.annotateKey({ description: "The account's sign-in address" })),
+    memberId: MemberId.pipe(S.annotateKey({ description: "The member to seed in the directory" })),
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization active at sign-in" })),
+    role: Role.pipe(S.annotateKey({ description: "The member's role in that organization" }))
+  }).annotate({ description: "An account to sign up on the site's test construction" })
+) {}
+
+/** The sign-up fields as they are supplied at the boundary. */
+export declare namespace SignUp {
+  export interface Encoded {
+    readonly email: string
+    readonly memberId: MemberId.Encoded
+    readonly organizationId: OrganizationId.Encoded
+    readonly role: Role.Encoded
+  }
 }
 
-/** A person signed in on the site's construction: the account's id, the cookie, and the session's end there. */
-interface SignedIn {
-  readonly userId: string
-  readonly cookie: string
-  readonly sessionEnds: O.Option<DateTime.Utc>
-}
+/** A person signed in on the site's construction. */
+class SignedIn extends S.Opaque<SignedIn, { readonly brand: unique symbol }>()(
+  S.Struct({
+    userId: S.String.pipe(S.annotateKey({ description: "The account ID returned by Better Auth" })),
+    cookie: S.String.pipe(S.annotateKey({ description: "The cookie header the browser sends back" })),
+    sessionEnds: S.Option(S.DateTimeUtc).pipe(S.annotateKey({ description: "The end read on the site" }))
+  }).annotate({ description: "The site's sign-in result for the model Worker tests" })
+) {}
+
+const SiteExpiry = S.OptionFromNullOr(S.Struct({ session: S.Struct({ expiresAt: S.DateTimeUtcFromDate }) }))
+
+/** The site's own session expiry, decoded independently of the model adapter. */
+export const siteExpiry = (answer: { readonly session: { readonly expiresAt: Date } } | null) =>
+  S.decodeEffect(SiteExpiry)(answer).pipe(Effect.map(O.map(({ session }) => session.expiresAt)), Effect.orDie)
+
+/** A rejected SDK operation in the site's test construction. */
+class SiteAuthError extends S.TaggedError<SiteAuthError, { readonly brand: unique symbol }>()(
+  "SiteAuthError",
+  { operation: S.String, cause: S.Defect({ includeStack: true }) },
+  { description: "A rejected Better Auth fixture operation" }
+) {}
+
+export type { SiteAuthError }
+
+/** Lift a site SDK call, keeping the operation and its original rejection. */
+export const siteOperation =
+  (operation: string) =>
+  <A>(run: Parameters<typeof Effect.tryPromise<A, SiteAuthError>>[0]["try"]): Effect.Effect<A, SiteAuthError> =>
+    Effect.tryPromise({ try: run, catch: (cause) => SiteAuthError.make({ operation, cause }) })
 
 /**
  * `email` signed up on the site's construction, made a member of `organizationId` as `role` there, then signed in, so
  * the session opens in that organization: the id Better Auth gave the account, the cookie the browser holds, and the
  * session's end as the site's construction reads it.
  */
-export const signedInMember: {
-  (member: SignUp): (self: MemoryDB) => Effect.Effect<SignedIn>
-  (self: MemoryDB, member: SignUp): Effect.Effect<SignedIn>
-} = dual(
-  2,
-  Effect.fnUntraced(function* (store: MemoryDB, member: SignUp): Effect.fn.Return<SignedIn> {
-    const auth = siteAuth(store)
-    const signedUp = yield* Effect.promise(() =>
-      auth.api.signUpEmail({ body: { name: `Member ${member.memberId}`, email: member.email, password } })
-    )
-    const at = DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)
-    // The organisation and the membership as the site's own writes make them, through Better Auth's adapter.
-    const { adapter } = yield* Effect.promise(() => auth.$context)
-    yield* Effect.promise(() =>
-      adapter.create({
-        model: "organization",
-        data: { id: member.organizationId, name: member.organizationId, slug: member.organizationId, createdAt: at },
-        forceAllowId: true
-      })
-    )
-    yield* Effect.promise(() =>
-      adapter.create({
-        model: "member",
-        data: {
-          id: member.memberId,
-          organizationId: member.organizationId,
-          userId: signedUp.user.id,
-          role: member.role,
-          createdAt: at
-        },
-        forceAllowId: true
-      })
-    )
-    const signedIn = yield* Effect.promise(() =>
-      auth.api.signInEmail({ body: { email: member.email, password }, returnHeaders: true })
-    )
-    const cookie = cookieOf(signedIn.headers)
-    const onSite = yield* Effect.promise(() => auth.api.getSession({ headers: new Headers({ cookie }) }))
-    return {
-      userId: signedUp.user.id,
-      cookie,
-      sessionEnds: O.map(O.fromNullOr(onSite), ({ session }) => DateTime.fromDateUnsafe(session.expiresAt))
-    }
-  })
-)
+export const signedInMember = Effect.fnUntraced(function* ({
+  store,
+  member,
+  secureCookies
+}: {
+  readonly store: MemoryDB
+  readonly member: SignUp
+  readonly secureCookies: boolean
+}): Effect.fn.Return<SignedIn, SiteAuthError> {
+  const auth = siteAuth({ store, secureCookies })
+  const signedUp = yield* siteOperation("signUpEmail")(() =>
+    auth.api.signUpEmail({ body: { name: `Member ${member.memberId}`, email: member.email, password } })
+  )
+  const at = DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)
+  // The organisation and the membership as the site's own writes make them, through Better Auth's adapter.
+  const { adapter } = yield* siteOperation("$context")(() => auth.$context)
+  yield* siteOperation("create organization")(() =>
+    adapter.create({
+      model: "organization",
+      data: { id: member.organizationId, name: member.organizationId, slug: member.organizationId, createdAt: at },
+      forceAllowId: true
+    })
+  )
+  yield* siteOperation("create member")(() =>
+    adapter.create({
+      model: "member",
+      data: {
+        id: member.memberId,
+        organizationId: member.organizationId,
+        userId: signedUp.user.id,
+        role: member.role,
+        createdAt: at
+      },
+      forceAllowId: true
+    })
+  )
+  const signedIn = yield* siteOperation("signInEmail")(() =>
+    auth.api.signInEmail({ body: { email: member.email, password }, returnHeaders: true })
+  )
+  const cookie = cookieOf(signedIn.headers)
+  const onSite = yield* siteOperation("getSession")(() => auth.api.getSession({ headers: new Headers({ cookie }) }))
+  return SignedIn.make({ userId: signedUp.user.id, cookie, sessionEnds: yield* siteExpiry(onSite) })
+})
