@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -28,7 +29,10 @@ import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** This repository's root, from this file's folder: its profile and what it has installed are the law's. */
-const real = (repo: RepoShape, path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
+const real: {
+  (path: string): (repo: RepoShape) => string
+  (repo: RepoShape, path: string): string
+} = dual(2, (repo: RepoShape, path: string): string => repo.resolve(import.meta.dirname, "../../../../..", path))
 
 /** The law, in a repository whose main holds what `inTree` wrote and the real profile, with `after` on the branch. */
 const inRepository = Effect.fn("inRepository")(function* (

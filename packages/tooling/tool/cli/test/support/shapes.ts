@@ -44,10 +44,19 @@ export const nested: {
   )
 )
 
-const names = (n: number, initial: string): string => pieces(n, (index) => `let n${index} = ${initial}\n`)
+const names: {
+  (initial: string): (n: number) => string
+  (n: number, initial: string): string
+} = dual(2, (n: number, initial: string): string => pieces(n, (index) => `let n${index} = ${initial}\n`))
+type AssignedToEachOptions = { readonly key?: string }
+
 /** Every name assigned every other one, in one function. */
-const assignedToEach = (n: number, key = ""): string =>
+const assignedToEach: {
+  (options: AssignedToEachOptions): (n: number) => string
+  (n: number, options: AssignedToEachOptions): string
+} = dual(2, (n: number, { key = "" }: AssignedToEachOptions): string =>
   pieces(n, (to) => pieces(n, (from) => (to === from ? "" : `n${to} = n${from}${key}; `)))
+)
 
 // Shapes a walk of every way to a node took a time on that grew without bound with their size.
 export const tagShapes: Readonly<Record<string, Shape>> = {
@@ -123,14 +132,14 @@ export const screen: {
 
 export const refShapes: Readonly<Record<string, Shape>> = {
   "names assigned to each other": (n) =>
-    screen(`${names(n, "{}")}function g() { ${assignedToEach(n)} n0[k] = f }`, `n${n - 1}.a`),
+    screen(`${names(n, "{}")}function g() { ${assignedToEach(n, {})} n0[k] = f }`, `n${n - 1}.a`),
   "names assigned to each other in every function": (n) =>
     screen(
       `${names(n, "{}")}${pieces(n, (fn) => `function g${fn}() { ${pieces(n, (to) => `n${to} = n${(to + fn + 1) % n}; `)} n${fn}[k] = f }\n`)}`,
       `n${n - 1}.a`
     ),
   "names assigned parts of each other": (n) =>
-    screen(`${names(n, "{}")}function g() { ${assignedToEach(n, ".k")} n0[k] = f }`, `n${n - 1}.a`),
+    screen(`${names(n, "{}")}function g() { ${assignedToEach(n, { key: ".k" })} n0[k] = f }`, `n${n - 1}.a`),
   "a name given parts of itself": (n) =>
     screen(`let a = {}\nfunction g() { ${pieces(n, (index) => `a = a.k${index}; `)} a[k] = f }`, "a.b"),
   "names each chosen from the two before": (n) =>

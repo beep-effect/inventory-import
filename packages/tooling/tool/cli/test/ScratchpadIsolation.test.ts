@@ -10,32 +10,46 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
-import type { Line } from "../src/Report.schema.ts"
+import type { Line, Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { effectImports } from "../src/commands/Laws/EffectImports.check.ts"
 import { effectImportsSentence } from "../src/commands/Laws/EffectImports.schema.ts"
 import { keys, keysSentence } from "../src/commands/Laws/Keys.check.ts"
 import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
 import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
-import type { Tree } from "./support/tree.ts"
+import type { Tree, TreeResult } from "./support/tree.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
-const law =
-  <Finding, E>(rule: Effect.Effect<ReadonlyArray<Finding>, E, Repo>, sentence: (finding: Finding) => Line) =>
-  (tree: Tree) =>
-    inTree(
-      tree,
-      Effect.gen(function* () {
-        const repo = yield* Repo
-        yield* repo.run("git", ["init", "-q"])
-        const found = yield* rule
-        return render(sentence)(found)
-      })
-    )
+const law: {
+  <Finding>(
+    sentence: (finding: Finding) => Line
+  ): <E>(rule: Effect.Effect<ReadonlyArray<Finding>, E, Repo>) => (tree: Tree) => TreeResult<Report, E, Repo>
+  <Finding, E>(
+    rule: Effect.Effect<ReadonlyArray<Finding>, E, Repo>,
+    sentence: (finding: Finding) => Line
+  ): (tree: Tree) => TreeResult<Report, E, Repo>
+} = dual(
+  2,
+  <Finding, E>(
+    rule: Effect.Effect<ReadonlyArray<Finding>, E, Repo>,
+    sentence: (finding: Finding) => Line
+  ): ((tree: Tree) => TreeResult<Report, E, Repo>) =>
+    (tree: Tree) =>
+      inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.run("git", ["init", "-q"])
+          const found = yield* rule
+          return render(sentence)(found)
+        })
+      )
+)
 
 const perDraw = "export const List = () => <div ref={(node) => node?.focus()} />\n"
 const byHand = 'export const isA = (x: { _tag: "A" } | { _tag: "B" }) => x._tag === "A"\n'

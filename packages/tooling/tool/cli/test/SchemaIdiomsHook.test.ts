@@ -86,17 +86,34 @@ const hintedFields = Effect.fn(function* (
   })
 })
 
-const payload = (
-  toolName: string,
-  file: string,
-  toolInput: Record<string, unknown>,
-  session: O.Option<string> = O.some("s1")
-) =>
-  encodePayload({
-    ...O.match(session, { onNone: () => ({}), onSome: (session_id) => ({ session_id }) }),
-    tool_name: toolName,
-    tool_input: { file_path: file, ...toolInput }
-  })
+type PayloadOptions = { readonly session?: O.Option<string> }
+
+const payload: {
+  (
+    file: string,
+    toolInput: Record<string, unknown>,
+    options: PayloadOptions
+  ): (toolName: string) => Effect.Effect<string, S.SchemaError, never>
+  (
+    toolName: string,
+    file: string,
+    toolInput: Record<string, unknown>,
+    options: PayloadOptions
+  ): Effect.Effect<string, S.SchemaError, never>
+} = dual(
+  4,
+  (
+    toolName: string,
+    file: string,
+    toolInput: Record<string, unknown>,
+    { session = O.some("s1") }: PayloadOptions
+  ): Effect.Effect<string, S.SchemaError, never> =>
+    encodePayload({
+      ...O.match(session, { onNone: () => ({}), onSome: (session_id) => ({ session_id }) }),
+      tool_name: toolName,
+      tool_input: { file_path: file, ...toolInput }
+    })
+)
 
 /** One hook call's payload: the file, the tool's input, the state file, and the session (`s1` when left out). */
 interface HookCall {
@@ -120,7 +137,7 @@ const hook: {
     toolName: string,
     call: HookCall
   ): Effect.fn.Return<O.Option<string>, S.SchemaError, FileSystem.FileSystem | Digest.Digest> {
-    const stdin = yield* payload(toolName, call.file, call.toolInput, call.session ?? O.some("s1"))
+    const stdin = yield* payload(toolName, call.file, call.toolInput, { session: call.session ?? O.some("s1") })
     return yield* schemaIdiomHookOutput(stdin, call.state)
   })
 )
@@ -416,7 +433,7 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
     Effect.gen(function* () {
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
-      const stdin = yield* payload("Write", file, { content: SOURCE })
+      const stdin = yield* payload("Write", file, { content: SOURCE }, {})
       const stated = { [SCHEMA_IDIOM_STATE_ENV]: path.join(root, "main-state.json") }
       const printed = yield* runHookMain(stdin, stated)
       expect(Str.endsWith("\n")(printed)).toBe(true)

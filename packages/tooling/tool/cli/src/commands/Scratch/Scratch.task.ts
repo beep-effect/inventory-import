@@ -447,7 +447,10 @@ export const readLogLine = (line: string): O.Option<Ended> =>
       })
   )
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+const plural: {
+  (one: string, many: string): (count: number) => string
+  (count: number, one: string, many: string): string
+} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
 /**
  * The line each finding prints.
@@ -493,7 +496,10 @@ export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding
     )
 })
 
-const refuse = (path: string, message: string) => RepoError.make({ path, message })
+const refuse: {
+  (message: string): (path: string) => RepoError
+  (path: string, message: string): RepoError
+} = dual(2, (path: string, message: string): RepoError => RepoError.make({ path, message }))
 const validName = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const installs = ["package.json", "bun.lock", "bun.lockb", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"]
 const ownState = (path: string) =>
@@ -688,20 +694,33 @@ const reading = Effect.fn("Scratch.reading")(function* (): Effect.fn.Return<Read
 const today = Effect.map(DateTime.now, DateTime.formatIsoDateUtc)
 
 /** A `package.json`'s text with one block of names and versions changed. */
-const withBlock = (
-  text: string,
-  block: string,
-  change: (entries: ReadonlyArray<readonly [string, string]>) => ReadonlyArray<readonly [string, string]>
-): string =>
-  O.match(objectOf(block)(text), {
-    onNone: () => text,
-    onSome: (found) => {
-      const entries = A.map(entriesOf(found)(text), ([key, value]) => [key.value, value.value] as const)
-      const byName = Order.mapInput(Order.String, (entry: readonly [string, string]) => entry[0])
-      const changed = A.sort(change(entries), byName)
-      return `${Str.slice(0, found.start)(text)}${renderObject(found.indent)(changed)}${Str.slice(found.end)(text)}`
-    }
-  })
+const withBlock: {
+  (
+    block: string,
+    change: (entries: ReadonlyArray<readonly [string, string]>) => ReadonlyArray<readonly [string, string]>
+  ): (text: string) => string
+  (
+    text: string,
+    block: string,
+    change: (entries: ReadonlyArray<readonly [string, string]>) => ReadonlyArray<readonly [string, string]>
+  ): string
+} = dual(
+  3,
+  (
+    text: string,
+    block: string,
+    change: (entries: ReadonlyArray<readonly [string, string]>) => ReadonlyArray<readonly [string, string]>
+  ): string =>
+    O.match(objectOf(block)(text), {
+      onNone: () => text,
+      onSome: (found) => {
+        const entries = A.map(entriesOf(found)(text), ([key, value]) => [key.value, value.value] as const)
+        const byName = Order.mapInput(Order.String, (entry: readonly [string, string]) => entry[0])
+        const changed = A.sort(change(entries), byName)
+        return `${Str.slice(0, found.start)(text)}${renderObject(found.indent)(changed)}${Str.slice(found.end)(text)}`
+      }
+    })
+)
 
 /**
  * `scratch new`: a folder for one experiment, from a template whose test already passes.
