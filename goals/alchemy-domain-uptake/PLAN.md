@@ -136,7 +136,7 @@ His answers of the second round, the same day: the Result step reads "Writing yo
 
 Built on 2026-11-29:
 
-- **catalog-18** `doing`: the item writer keeps an intervening edit when the planned version loses its match. The completion event carries actual creates and replacements and the row ids and codes of skipped writes. The import adjusts the standing counts at completion, including on a reopened review, so a take-back has no replacement to restore for the skipped row. The memory test starts the writer from the committed confirm, finds the newer item in the projection and takes back with zero restorations. Catalog registration and the hosted plan store remain to wire. [Changed-item decision](../../explorations/alchemy-domain/decisions/2026-11-30-keep-the-edit-when-an-item-changed-after-confirm.md)
+- **catalog-18** `doing`: the item writer keeps an intervening edit when the planned version loses its match. The completion event carries actual creates and replacements and the row ids and codes of skipped writes. The import adjusts the standing counts at completion, including on a reopened review, so a take-back has no replacement to restore for the skipped row. The memory test starts the writer from the committed confirm, finds the newer item in the projection and takes back with zero restorations. The Catalog model registers the writer on the hosted D1 plan store. The legacy confirm still writes the tables its readers use until move 4. Only the writer records completion on the model; Reopen is refused while those writes are pending. [Changed-item decision](../../explorations/alchemy-domain/decisions/2026-11-30-keep-the-edit-when-an-item-changed-after-confirm.md)
 - **catalog-20**, the model and ports: `ImportStore.takeBackCounts` reads changed creations and changed replacements of the confirms in force. Memory stories cover the command refusals and the second press; the in-process server Api test covers a resend under the same command id. The D1 slow test is written for the two counts. Its Workerd run and the HTTP and Result step wiring are pending.
 - **web-09**, the browser client. `Models.runtime.ts` binds Catalog's member Api beside Usage at
   `/api/model/catalog/member`. Commands and one-shot reads carry the page member header. Each live read
@@ -230,5 +230,9 @@ handler and screens switch to Catalog in their own items. Preview timing still w
 - Hosting: every deploy of the model's Worker and the Durable Objects (moves 2, 3 and 7) is his, as in [infra](../infra/PLAN.md).
 
 ## Not verified
+
+- **tests-26**, the saved decision queue waits for the review screen to use the new queue. The Catalog page session tests cover the
+  pressing member, organization-switch refusal, and watch recovery after session re-confirmation.
+  The local stack test covers Catalog's WebSocket expiry after sign-out.
 
 40 items came from the critic's gaps, and their verifiers did not run: tests-05, tests-06, tests-07, host-09, host-10, host-11, host-12, host-13, tests-14, usage-05, web-08, catalog-29, catalog-30, host-21, host-22, host-23, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, host-26, tests-31, tests-32, access-22, access-23, access-24, tests-35, tests-36, access-27, catalog-47, host-32, web-41, host-33, ops-08, ops-09, tests-38, host-34. Each is read against the code before its brief is written.

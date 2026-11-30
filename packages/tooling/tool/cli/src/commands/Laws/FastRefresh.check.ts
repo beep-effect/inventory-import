@@ -3,9 +3,10 @@
  * `react(only-export-components)` warning). Vite's fast refresh keeps a component's state across an edit only when
  * its file exports nothing but components; a file that also exports an atom, a constant or a helper reloads the page
  * and loses what the person typed. The rule is oxlint's `react/only-export-components`, an error, run over our own
- * screen code from the root (`.oxlintrc.fast-refresh.jsonc`): the app's `src/web`, and the four packages the build
- * names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`: `packages/foundation/ui-system/ui`, `packages/review`,
- * `packages/access/web`, `packages/catalog/web`), each under `src/`.
+ * screen code from the root (`.oxlintrc.fast-refresh.jsonc`): the app's `src/web`, and four of the five packages the
+ * build names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`: `packages/foundation/ui-system/ui`, `packages/review`,
+ * `packages/access/web`, `packages/catalog/web`; not `packages/foundation/ui-system/form`), each under `src/`
+ * (`screenFolders` in `internal/uiPackages.ts`).
  *
  * Not read: the registry's components and hooks under `packages/foundation/ui-system/ui/src/components/` and `packages/foundation/ui-system/ui/src/hooks/`,
  * whose exports their registry sets (a component beside its `cva` variants, a hook beside its provider): 22 places
@@ -35,6 +36,7 @@ import { err, out } from "../../Report.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
+import { fastRefreshLeftOut, screenFolders } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/FastRefresh.rules")
 
@@ -43,21 +45,6 @@ export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 
 /** The ledger's file, from the root. */
 export const fastRefreshLedger = ledgerShard("fast-refresh")
-
-/** The folders of screen code that are read, from the root. */
-export const screenFolders: ReadonlyArray<string> = [
-  "apps/inventory/src/web/",
-  "packages/foundation/ui-system/ui/src/",
-  "packages/review/src/",
-  "packages/access/web/src/",
-  "packages/catalog/web/src/"
-]
-
-/** What is not read inside them: the registry's components and hooks, whose exports their registry sets. */
-export const fastRefreshLeftOut: ReadonlyArray<string> = [
-  "packages/foundation/ui-system/ui/src/components/",
-  "packages/foundation/ui-system/ui/src/hooks/"
-]
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 

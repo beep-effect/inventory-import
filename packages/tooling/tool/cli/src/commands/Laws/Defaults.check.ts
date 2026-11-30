@@ -66,6 +66,7 @@ import { defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/d
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
+import { vendoredPathspecs } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Defaults.rules")
 
@@ -336,13 +337,7 @@ const ownCode = A.appendAll(
     ],
     (pattern) => `:(glob)${pattern}`
   ),
-  [
-    ":!packages/foundation/ui-system/ui/src/components",
-    ":!packages/foundation/ui-system/ui/src/hooks",
-    ":!packages/tooling",
-    ":!.agents",
-    `:!${scratchpadFolder}`
-  ]
+  [...vendoredPathspecs, ":!packages/tooling", ":!.agents", `:!${scratchpadFolder}`]
 )
 
 /**

@@ -16,12 +16,14 @@ import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import type { WorkflowEngine } from "effect/workflow/WorkflowEngine"
 
 import * as Domain from "@alchemy.run/domain"
 import type * as Model from "@alchemy.run/domain/Model"
 
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
+import type { ConfirmPlanStore } from "./Confirm/ConfirmPlanStore.port.ts"
 import { DraftRows, DraftRowsLive } from "./Draft/DraftRows.projection.ts"
 import type { DraftStore } from "./Draft/DraftStore.port.ts"
 import { ImportActs, ImportActsLive } from "./Draft/ImportActs.stream.ts"
@@ -35,9 +37,11 @@ import { Import } from "./Import/Import.aggregate.ts"
 import * as ImportState from "./Import/Import.state.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
 import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
+import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
 import { Item } from "./Item/Item.aggregate.ts"
 import type { ItemRowStore } from "./Item/ItemRowStore.port.ts"
 import { ItemRows, ItemRowsLive } from "./Item/ItemRows.projection.ts"
+import { WriteOnConfirm, WriteOnConfirmLive } from "./Item/WriteOnConfirm.policy.ts"
 import { ItemEvent } from "./Item/events/ItemEvent.union.ts"
 import { Deciding } from "./Review/Deciding.decision.ts"
 import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
@@ -193,6 +197,8 @@ export class Catalog extends Domain.Model(
     views: [ImportStatus],
     streams: [ImportActs],
     projections: [ItemRows, DraftRows],
+    sagas: [CreateItems],
+    policies: [WriteOnConfirm],
     queries: [ImportReview, MySteps, MyStepUnder],
     relations: {
       // A row that was decided belongs to the organization of its import.
@@ -290,14 +296,15 @@ export class Catalog extends Domain.Model(
 
 /**
  * The ports the model's own blocks may require when their Layers are built: the member record (`SessionLookup`, which
- * every guarded read and query asks), the draft's rows (`DraftStore`) and the item rows (`ItemRowStore`). A host gives
+ * every guarded read and query asks), the draft's rows (`DraftStore`), the item rows (`ItemRowStore`) and the staged
+ * confirm plans (`ConfirmPlanStore`). A host gives
  * these; the model gives the rest (its aggregates, views and streams) itself. The HTTP handlers that stay have their
  * own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category models
  * @since 0.0.0
  */
-export type CatalogModelPorts = SessionLookup | DraftStore | ItemRowStore
+export type CatalogModelPorts = SessionLookup | DraftStore | ItemRowStore | ConfirmPlanStore
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
@@ -323,20 +330,23 @@ export type CatalogHosted =
 
 /**
  * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
- * of its two projections, `ItemRows` and `DraftRows`, and of its queries, `ImportReview` and both history reads. A
- * host gives it to `Catalog.layer` with the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`. Its type is
+ * of its projections and queries, and the confirm policy and writer. A host gives the plan store beside the draft
+ * and item stores, plus its workflow engine. Its type is
  * the check: `Catalog.layer` leaves what its handlers require free, so a handler that yields a service outside
  * `CatalogModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not type-check here.
  *
  * @category layers
  * @since 0.0.0
  */
-export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPorts | CatalogHosted> = Layer.mergeAll(
-  ImportStatusLive,
-  ImportActsLive,
-  ItemRowsLive,
-  DraftRowsLive,
-  ImportReviewLive,
-  MyStepsLive,
-  MyStepUnderLive
-)
+export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPorts | CatalogHosted | WorkflowEngine> =
+  Layer.mergeAll(
+    ImportStatusLive,
+    ImportActsLive,
+    ItemRowsLive,
+    DraftRowsLive,
+    ImportReviewLive,
+    MyStepsLive,
+    MyStepUnderLive,
+    CreateItemsLive,
+    WriteOnConfirmLive
+  )

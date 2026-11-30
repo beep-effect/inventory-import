@@ -38,8 +38,12 @@ import { matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import { Event as ActCounted } from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { Query } from "@inventory/client/Api"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -977,6 +981,7 @@ type CountRead = ReturnType<(typeof UsageMemberApi.Client)["Service"]["Allowance
 
 interface BrowserWithModel {
   readonly catalogContext: HostedModelsShape["catalog"]
+  readonly session: typeof import("@inventory/access-web/Session")
   readonly page: ReturnType<typeof openPage>
   readonly registry: AtomRegistry.AtomRegistry
   readonly server: Record<"cookie", string> & {
@@ -1076,7 +1081,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     modelApp.modelsOn({
       platform: Domain.InMemory,
       sessions: Layer.succeed(lookups.SessionLookup, lookup),
-      catalogStores: Layer.merge(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory)
+      catalogStores: Layer.mergeAll(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory, ConfirmPlanStoreMemory)
     })
   )
   const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
@@ -1108,22 +1113,37 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     server.cookie = "mem_marcus/org_prairie"
     page.kept[session.changedKey] = "another tab"
   }
-  return { page, registry, server, count, drawn, marcusSignsInElsewhere, member, catalogContext: hosted.catalog }
+  return {
+    page,
+    registry,
+    server,
+    count,
+    drawn,
+    marcusSignsInElsewhere,
+    member,
+    session,
+    catalogContext: hosted.catalog
+  }
+})
+
+/** A staged import on the same model host used by the page's member client. */
+const stagedCatalog = Effect.gen(function* () {
+  const browser = yield* browserWithModel()
+  const { CatalogServerApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogServer.api"))
+  const { catalogModel } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog"))
+  const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
+  const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
+  const initial = A.map(fields, (field) => notMatched({ field }))
+  const encodeColumns = S.encodeEffect(ColumnsText)
+  const before = yield* encodeColumns(fieldColumnsOf(initial))
+  yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: before }, { consistency: "strong" })
+  return { browser, catalogModel, importId, initial, encodeColumns }
 })
 
 it.live(
   "a Catalog atom records a match and reads it through the member client",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-    const t = yield* browserWithModel()
-    const { CatalogServerApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogServer.api"))
-    const { catalogModel } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog"))
-    const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(t.catalogContext))
-    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
-    const initial = A.map(fields, (field) => notMatched({ field }))
-    const encodeColumns = S.encodeEffect(ColumnsText)
-    const before = yield* encodeColumns(fieldColumnsOf(initial))
-    yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: before }, { consistency: "strong" })
-
+    const { browser: t, catalogModel, importId, initial, encodeColumns } = yield* stagedCatalog
     const sku = matchedByPerson({
       field: "sku",
       column: O.some(ColumnPick.make({ index: 0, header: "Item code", examples: ["ABC"] }))
@@ -1143,6 +1163,153 @@ it.live(
     const read = yield* AtomRegistry.getResult(t.registry, status, { suspendOnWaiting: true })
     expect(read).toMatchObject({ status: "Open", changes: 1, matching: 1, columns })
     expect(A.takeRight(t.server.named, 2)).toEqual(["mem_dana/org_prairie", "mem_dana/org_prairie"])
+  }, Effect.scoped)
+)
+
+/** A Catalog edit sent from the page, with a read of the model's recorded acts for assertions. */
+const catalogEdit = Effect.gen(function* () {
+  const { browser, catalogModel, importId } = yield* stagedCatalog
+  const { CatalogMemberApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogMember.api"))
+  const reader = yield* CatalogMemberApi.clientInProcess.pipe(Effect.provideContext(browser.catalogContext))
+  const edit = catalogModel.command<DecideRow.Command>()(
+    (client, input, sent) => client.DecideRow(input, { ...sent, consistency: "strong" }),
+    { reactivityKeys: O.none(), shows: O.none() }
+  )
+  browser.registry.mount(edit)
+  const press = () =>
+    browser.registry.set(
+      edit,
+      DecideRow.Command.make({
+        importId,
+        row: RowId.make("row-2"),
+        step: "session-edit",
+        sawGroup: 0,
+        covered: false,
+        asItReads: false,
+        opening: 0,
+        saw: 0,
+        sawUndone: 0,
+        flags: '{"out":true}',
+        madeOn: 0,
+        label: "Decide"
+      })
+    )
+  return { ...browser, edit, press, history: reader.ImportActs.list(importId) }
+})
+
+describe("Catalog commands use the pressing member's session", () => {
+  it.live(
+    "holds a decision while the session is asked, then records it as the pressing member",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* catalogEdit
+      const before = t.server.named.length
+      t.member.askWhoIsSignedIn(t.registry)
+      yield* settle
+      t.press()
+      yield* settle
+      expect([t.server.named.length, t.registry.get(t.edit).waiting]).toEqual([before, true])
+      t.page.asked[1]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
+      yield* AtomRegistry.getResult(t.registry, t.edit, { suspendOnWaiting: true })
+      const history = yield* t.history
+      const acts = A.map(history.entries, (entry) => entry.event)
+      expect(acts).toHaveLength(1)
+      expect(A.map(A.filter(acts, S.is(ActCounted)), (act) => act.by)).toEqual(["mem_dana"])
+    }, Effect.scoped)
+  )
+
+  it.live(
+    "asks once after a refusal and never records Dana's decision as Marcus",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* catalogEdit
+      const before = t.server.named.length
+      t.marcusSignsInElsewhere()
+      t.press()
+      yield* settle
+      expect([A.drop(t.server.named, before), t.page.asked.length]).toEqual([["mem_dana/org_prairie"], 2])
+      t.page.asked[1]?.answer(signedInAs({ who: "marcus", organization: "prairie" }), 200)
+      yield* settle
+      expect([t.page.asked.length, t.page.left]).toEqual([2, ["/"]])
+      t.server.cookie = "mem_dana/org_prairie"
+      const history = yield* t.history
+      expect(history.entries).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.live(
+    "says a decision was not sent when the person switches organizations while it waits",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* catalogEdit
+      const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
+      const held = yield* Deferred.make<void>()
+      MutableRef.set(auth.hold, O.some(held))
+      yield* Effect.addFinalizer(() =>
+        Deferred.succeed(held, undefined).pipe(Effect.andThen(Effect.sync(() => MutableRef.set(auth.hold, O.none()))))
+      )
+      t.registry.mount(t.session.switchOrganization)
+      t.registry.set(t.session.switchOrganization, "org_northline")
+      yield* settle
+      t.press()
+      yield* settle
+      t.server.cookie = "mem_dana/org_northline"
+      yield* Deferred.succeed(held, undefined)
+      yield* settle
+      t.page.asked[1]?.answer(signedInAs({ who: "dana", organization: "northline" }), 200)
+      const refused = yield* Effect.flip(AtomRegistry.getResult(t.registry, t.edit, { suspendOnWaiting: true }))
+      expect(sayError(refused, { fields: {} }).sentence).toBe(
+        "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there."
+      )
+      t.server.cookie = "mem_dana/org_prairie"
+      const history = yield* t.history
+      expect(history.entries).toEqual([])
+    }, Effect.scoped)
+  )
+})
+
+/** Opens a Catalog watch whose cookie is no longer accepted and waits for the page to ask the session. */
+const refusedCatalogWatch = Effect.gen(function* () {
+  const { browser: t, catalogModel, importId } = yield* stagedCatalog
+  const { CatalogClient, configureCatalog } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog"))
+  const { makeApi } = yield* Effect.promise(() => import("@inventory/client/ApiRuntime"))
+  const { appRuntime } = yield* Effect.promise(() => import("../../src/web/lib/Api.runtime.ts"))
+  const { catalogClientOver } = yield* Effect.promise(() => import("../../src/web/lib/Models.runtime.ts"))
+  const { CatalogMemberApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogMember.api"))
+  const { protocolInProcess } = yield* Effect.promise(() => import("@alchemy.run/domain"))
+  const client = catalogClientOver(protocolInProcess(CatalogMemberApi)).pipe(
+    Layer.provide(Layer.succeedContext(t.catalogContext))
+  )
+  configureCatalog({
+    ...makeApi(appRuntime, CatalogClient),
+    runtime: appRuntime,
+    apiPrefix: "/api/v1",
+    model: O.some({ liveClient: () => client })
+  })
+  t.server.cookie = ""
+  const watched = catalogModel.watched((api, key: ImportId) => api.ImportStatus.watch(key))(importId)
+  const release = t.registry.mount(watched)
+  yield* Effect.addFinalizer(() => Effect.sync(release))
+  yield* settle
+  expect(t.page.asked.length).toBe(2)
+  return { t, watched }
+})
+
+it.live(
+  "a refused Catalog watch asks once and leaves the page when the session ended",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    const { t } = yield* refusedCatalogWatch
+    t.page.asked[1]?.answer(nobody, 200)
+    yield* settle
+    expect([t.page.asked.length, t.page.left]).toEqual([2, ["/"]])
+  }, Effect.scoped)
+)
+
+it.live(
+  "a refused Catalog watch reopens once when the session answers for the same member",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    const { t, watched } = yield* refusedCatalogWatch
+    t.server.cookie = "mem_dana/org_prairie"
+    t.page.asked[1]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
+    const snapshot = yield* AtomRegistry.getResult(t.registry, watched)
+    expect([snapshot.state?.status, t.page.asked.length, t.page.left]).toEqual(["Open", 2, []])
   }, Effect.scoped)
 )
 

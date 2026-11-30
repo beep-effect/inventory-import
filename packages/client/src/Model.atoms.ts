@@ -37,12 +37,14 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as Reactivity from "effect/reactivity/Reactivity"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
@@ -53,8 +55,10 @@ import { askedAgainWhenBack } from "./Connection.atoms.ts"
 import type { NotSentElsewhere } from "./Member.atoms.ts"
 import {
   keptOfMember,
+  keyOfMember,
   member as memberAtom,
   memberKey,
+  onceSignedInKnown,
   readAsPageMember,
   refusedForWantOfAMember,
   sentAsPageMember
@@ -299,7 +303,8 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
    * changes or it is refreshed. Refreshing it opens the watch again. A watch that ended in a failure that may pass
    * (`liveReadMayPass`: the library's protocol gave up reconnecting, or the read was behind) is opened again by itself
    * while a screen shows it: when the browser is online, when the server answers anything else, and every half
-   * minute (`askedAgainWhenBack`); a refusal is never opened again.
+   * minute (`askedAgainWhenBack`). A session refusal asks who is signed in and reopens the watch once if the same
+   * member returns. Other refusals end the watch.
    */
   readonly watched: <K, A, E>(self: (client: Client, key: K) => Stream.Stream<A, E>) => (key: K) => Watched<A, E>
   /**
@@ -510,15 +515,28 @@ export const makeModelAtoms: {
     self: (client: Client, key: K) => Stream.Stream<A, E, AtomRegistry.AtomRegistry>
   ): ((key: K) => Watched<A, E>) =>
     perKey((key: K) =>
-      watchOne((who) =>
+      watchOne((who) => {
         // Fresh, built for this read: without it the stream keeps the client the page's layer built, at the address
         // every member shares.
-        // A read refused for want of a member asks who is signed in, once (`refusedForWantOfAMember`).
-        Stream.unwrap(Effect.map(client, (c) => self(c, key))).pipe(
-          Stream.tapError(refusedForWantOfAMember),
+        const reading = Stream.unwrap(Effect.map(client, (c) => self(c, key))).pipe(
           Stream.provide(Layer.fresh(live.liveClient(who)))
         )
-      )
+        return reading.pipe(
+          Stream.catchIf(S.is(NotSignedIn), (refused) =>
+            Stream.unwrap(
+              Effect.gen(function* () {
+                yield* refusedForWantOfAMember(refused)
+                const registry = yield* Effect.serviceOption(AtomRegistry.AtomRegistry)
+                const openedFor = keyOfMember(who)
+                if (O.isNone(registry) || Str.isEmpty(openedFor)) return Stream.fail(refused)
+                yield* Effect.yieldNow
+                yield* onceSignedInKnown(registry.value)
+                return registry.value.get(memberKey) === openedFor ? reading : Stream.fail(refused)
+              })
+            )
+          )
+        )
+      })
     )
   const predicted = <K, S, Ev, Env, E, E2>(
     view: PredictedRead<Client, K, S, Ev, Env, E, E2>
@@ -701,8 +719,8 @@ export const makeModelAtoms: {
  * Whether a live read that ended in `error` may be opened again with a different answer: any failure of the RPC
  * client (its last reconnect failed, a socket, an HTTP failure under it, the edge's status), and a read that was
  * behind. The protocol has already reconnected it for about 21 seconds (node_modules/@alchemy.run/domain/src/Api.ts,
- * `protocolWebSocket`: eight tries in a row, 200 ms doubling to 5 s), so this is the longer drop. A refusal the model
- * declares (a role taken away, another organization's key, nobody signed in) would be refused again: never.
+ * `protocolWebSocket`: eight tries in a row, 200 ms doubling to 5 s), so this is the longer drop. Session
+ * re-confirmation is handled by the watch before this policy sees a failure.
  */
 export const liveReadMayPass = (error: unknown): boolean =>
   S.is(RpcClientError.RpcClientError)(error) || S.is(ConsistencyTimeout)(error)

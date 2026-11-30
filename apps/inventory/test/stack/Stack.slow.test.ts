@@ -71,7 +71,9 @@ import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -374,10 +376,11 @@ test(
     const table = yield* stage(new File([clean], "items_clean.csv"))
     const staged = yield* upload({ client, table })
     deepStrictEqual([staged.progress.rows, staged.progress.ready], [25, 25])
+    const press = pressed(staged)
     const confirmed = yield* client.imports.commit({
       params: { id: staged.id },
       payload: ConfirmRequest.make(
-        { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { ...press, revision: staged.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -391,7 +394,17 @@ test(
     // under the press's own id, with its items marked written.
     const me = yield* client.identity.me()
     const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
-    const history = yield* member.ImportStatus.list(staged.id, { headers: { cookie: sent, origin: url } })
+    const headers = { cookie: sent, origin: url }
+    const completion = yield* member.ImportStatus.events(staged.id, { headers }).pipe(
+      Stream.filter((entry) => P.hasProperty(entry, "event") && S.is(ItemsWritten.Event)(entry.event)),
+      Stream.runHead,
+      Effect.timeout("30 seconds")
+    )
+    assertSome(
+      O.map(completion, (entry) => (P.hasProperty(entry, "event") ? entry.event : entry)),
+      ItemsWritten.Event.make({ plan: press.commandId, created: 25, updated: 0, skipped: [] })
+    )
+    const history = yield* member.ImportStatus.list(staged.id, { headers })
     deepStrictEqual(
       A.map(history.entries, ({ event }) => [event._tag, P.hasProperty(event, "by") ? event.by : undefined]),
       [
@@ -482,7 +495,7 @@ test(
       modelsOn({
         platform: Domain.InMemory,
         sessions: sessionsOverSite(url),
-        catalogStores: Layer.merge(draftRowsMemory, itemRowsMemory)
+        catalogStores: Layer.mergeAll(draftRowsMemory, itemRowsMemory, ConfirmPlanStoreMemory)
       })
     )
     const hosted = Context.get(built, HostedModels)
@@ -677,6 +690,48 @@ test(
     deepStrictEqual(unchanged?.taken, after?.taken)
   }).pipe(saidPerCall, Effect.scoped),
   { timeout: 60_000 }
+)
+
+test(
+  "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
+  Effect.gen(function* () {
+    const outputs = yield* stack
+    const url = String(outputs.url)
+    const model = yield* modelWorkerUrl
+    const http = yield* HttpClient.HttpClient
+    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
+    const member = yield* memberOf(url, cookie)
+    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
+    const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(A.map(fields, (field) => notMatched({ field }))))
+    const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
+    yield* server.StageImport(
+      { importId, fileName: "watch-catalog.csv", rows: 3, columns },
+      { headers: { cookie }, consistency: "strong" }
+    )
+
+    const sockets = yield* socketsWith({ cookie, origin: url })
+    const reader = yield* CatalogMemberApi.clientWebSocket(`${url}/api/model/catalog/member/${member.id}`).pipe(
+      Effect.provideService(Socket.WebSocketConstructor, sockets)
+    )
+    const delivered = yield* Queue.unbounded<boolean>()
+    const watching = yield* reader.ImportStatus.watch(importId).pipe(
+      Stream.runForEach(({ state }) => Queue.offer(delivered, state?.status === "Open")),
+      answerOf,
+      Effect.forkScoped
+    )
+    const opened = yield* Queue.take(delivered)
+    deepStrictEqual(opened, true)
+    const signedOut = yield* http.execute(
+      HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
+        HttpClientRequest.setHeaders({ origin: url, cookie }),
+        HttpClientRequest.bodyJsonUnsafe({})
+      )
+    )
+    deepStrictEqual(signedOut.status, 200)
+    const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+    deepStrictEqual(ended, NotSignedIn.make({ reason: signInSentence }))
+  }).pipe(Effect.scoped),
+  { timeout: 120_000 }
 )
 
 test(

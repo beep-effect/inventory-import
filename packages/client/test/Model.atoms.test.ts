@@ -1040,13 +1040,16 @@ const askedYet = (asks: MutableRef.MutableRef<number>) =>
   found(() => O.liftPredicate(MutableRef.get(asks), (n) => n > 0))
 
 describe("a model call refused for want of a member", () => {
-  it.effect("a watched read: asks who is signed in once, also when two are refused together, and stays refused", () =>
+  it.effect("two refused watches ask once and end when the same member's retry is refused again", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const host = yield* hosted(noExpiry.pipe(judging))
         const t = yield* askingPage(served(host).layer)
         t.registry.mount(guardedTotal(CounterIds.unsigned))
         t.registry.mount(guardedTotal(CounterIds.unsignedToo))
+        yield* settle
+        expect(MutableRef.get(t.asks)).toBe(1)
+        t.answer(memberOf("mem_dana", "org_prairie"))
         yield* settle
         const first = yield* failureOf(t.registry, guardedTotal(CounterIds.unsigned))
         const second = yield* failureOf(t.registry, guardedTotal(CounterIds.unsignedToo))

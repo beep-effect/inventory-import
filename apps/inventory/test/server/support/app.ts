@@ -160,10 +160,10 @@ export const noNetwork = standInHttp(unreachable)
 export const SignedOutAuth = BetterAuthTest.signedOut
 
 /**
- * The catalog's two stores of the model, as their twins in memory: what a test that hosts the models gives them in
+ * The catalog's model stores, as their twins in memory: what a test that hosts the models gives them in
  * place of the D1 stores the Worker and `bun run dev` write.
  */
-export const CatalogTwins = Layer.merge(draftRowsMemory, itemRowsMemory)
+export const CatalogTwins = Layer.mergeAll(draftRowsMemory, itemRowsMemory, ConfirmPlanStoreMemory)
 
 // Both test hosts stamp commands with the fixture's clock.
 const clockedPlatform = Layer.unwrap(
@@ -240,7 +240,7 @@ const InMemoryStores = Layer.mergeAll(
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
-  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ConfirmPlanStoreMemory))),
+  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.merge(InMemoryStores, CatalogTwins))),
   AnswererOpenRouter,
   ModelAllowanceViaUsage
 )

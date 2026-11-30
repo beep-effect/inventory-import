@@ -73,6 +73,8 @@ export const evolve: {
         confirmedAt: s.confirmedAt,
         confirmedPlan: s.confirmedPlan,
         writtenAt: s.writtenAt,
+        tookBackAt: s.tookBackAt,
+        walkedAt: s.walkedAt,
         pendingCreates: ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt ? s.created : 0,
         pendingUpdates: ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt ? s.updated : 0,
         inForce: s.inForce,

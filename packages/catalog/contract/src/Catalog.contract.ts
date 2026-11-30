@@ -235,7 +235,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
     HttpApiEndpoint.post("reopen", "/:id/reopen", {
       params: importId,
       success: ImportView,
-      error: [Forbidden, ImportNotFound]
+      error: [Forbidden, ImportNotFound, DraftBusy]
     })
       .annotate(OpenApi.Summary, "Open a confirmed or taken-back import again")
       .annotate(
