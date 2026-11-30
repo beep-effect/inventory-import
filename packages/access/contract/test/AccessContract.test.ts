@@ -118,15 +118,25 @@ describe("the wire", () => {
   )
 
   it.effect(
-    "the email an admin types is trimmed and lower-cased, and a text that is no email is refused",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decode = S.decodeEffect(EmailToFind)
-      const key = yield* decode("  Sam.Okafor@Example.TEST ")
-      const blank = yield* Effect.flip(decode("   ")).pipe(Effect.orDie)
-      const missingAt = yield* Effect.flip(decode("sam")).pipe(Effect.orDie)
-      expect(key).toBe("sam.okafor@example.test")
-      expect(blank).toBeInstanceOf(S.SchemaError)
-      expect(missingAt).toBeInstanceOf(S.SchemaError)
+    "preserves a person's known joining time in both directions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const wire = {
+        memberId: "mem_priya",
+        name: "Priya Raman",
+        email: null,
+        role: "viewer",
+        joinedAt: "2026-11-18T09:30:00.000Z"
+      } satisfies Person.Encoded
+      const person = Person.make({
+        memberId: MemberId.make(wire.memberId),
+        name: wire.name,
+        email: O.none(),
+        role: wire.role,
+        joinedAt: O.some(DateTime.makeUnsafe(wire.joinedAt))
+      })
+      const codec = new TestSchema.Asserts(Person)
+      yield* codec.decoding().succeedEffect(wire, person)
+      yield* codec.encoding().succeedEffect(person, wire)
     })
   )
 })
@@ -180,6 +190,21 @@ describe("the session cases", () => {
       }
     })
   )
+
+  it.effect(
+    "preserves the enabled password check for a signed-out session with open sign-up",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const state = SignedOut.make({
+        features: SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: true, signUp: "open" })
+      })
+      const wire = {
+        status: "signed-out",
+        features: { testAccounts: null, pwnedPasswordCheck: true, signUp: "open" }
+      } satisfies SignedOut.Encoded
+      yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
+      yield* encoding.succeedEffect(state, wire)
+    })
+  )
 })
 
 describe("the sign-up offer", () => {
@@ -198,6 +223,10 @@ describe("the email lookup key", () => {
   const codec = new TestSchema.Asserts(EmailToFind)
   const atLimit = `${Str.repeat(241)("a")}@example.test`
 
+  it.effect("trims and lower-cases a padded mixed-case address", () =>
+    codec.decoding().succeedEffect("  Sam.Okafor@Example.TEST ", AccountEmail.make("sam.okafor@example.test"))
+  )
+
   it.effect("encodes the canonical key", () =>
     codec.encoding().succeedEffect(AccountEmail.make("sam.okafor@example.test"), "sam.okafor@example.test")
   )
@@ -207,6 +236,8 @@ describe("the email lookup key", () => {
   )
 
   it.effect.each([
+    { rule: "only whitespace", email: "   " },
+    { rule: "no @", email: "sam" },
     { rule: "255 characters after trimming", email: `  a${atLimit}  ` },
     { rule: "internal whitespace", email: "sam okafor@example.test" },
     { rule: "a second @", email: "sam@okafor@example.test" },
@@ -255,7 +286,7 @@ describe("audit trail size", () => {
       const wire = yield* S.encodeEffect(Activity.json)(line)
       yield* new TestSchema.Asserts(AuditTrail)
         .decoding()
-        .succeedEffect(A.replicate(wire, 500), A.replicate({ ...line }, 500))
+        .succeedEffect(A.replicate(wire, 500), A.replicate(Activity.json.make(line), 500))
     })
   )
 

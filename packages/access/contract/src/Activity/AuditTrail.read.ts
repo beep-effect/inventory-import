@@ -19,7 +19,7 @@ const $I = $AccessContractId.create("Activity/AuditTrail")
  *
  * @category schemas
  */
-export const AuditTrail = S.Array(Activity.json)
+export const AuditTrail = S.Array(Activity.json.annotateKey({ description: "One recorded action in the organization" }))
   .check(S.isMaxLength(500))
   .pipe($I.annoteSchema("AuditTrail", { description: "The organization's audit trail, newest first" }))
 

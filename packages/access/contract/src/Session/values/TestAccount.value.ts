@@ -24,7 +24,9 @@ export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique 
   S.Struct({
     email: AccountEmail.pipe(S.annotateKey({ description: "The email the account signs in with" })),
     name: DisplayName.pipe(S.annotateKey({ description: "The account's name, as the sign-in page shows it" })),
-    memberships: S.Array(Membership)
+    memberships: S.Array(
+      S.suspend(() => Membership).annotateKey({ description: "The account's role in one organization" })
+    )
       .check(S.isMaxLength(20))
       .pipe(S.annotateKey({ description: "Where the account belongs, earliest first" }))
   }).pipe(
