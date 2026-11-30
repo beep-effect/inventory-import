@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HashSet from "effect/HashSet"
@@ -46,11 +47,20 @@ import { PeopleStillIn, saidPerCall } from "./support/binding.ts"
 const servedOn = <A, E, R>(layer: Layer.Layer<A, E, R>) =>
   layer.pipe(
     Layer.build,
-    Effect.flatMap((services) =>
-      Effect.gen(function* () {
-        yield* UsageServerApi.clientInProcess
-        yield* UsageMemberApi.clientInProcess
-      }).pipe(Effect.provideContext(services), saidPerCall)
+    Effect.flatMap(
+      Effect.fnUntraced(
+        function* (
+          _services: Context.Context<A>
+        ): Effect.fn.Return<
+          void,
+          never,
+          Effect.Services<typeof UsageServerApi.clientInProcess | typeof UsageMemberApi.clientInProcess>
+        > {
+          yield* UsageServerApi.clientInProcess
+          yield* UsageMemberApi.clientInProcess
+        },
+        (clients, services) => clients.pipe(Effect.provideContext(services), saidPerCall)
+      )
     ),
     Effect.scoped
   )

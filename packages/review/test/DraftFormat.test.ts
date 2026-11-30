@@ -41,8 +41,9 @@ const reviewColumns: ReadonlyArray<ReviewColumn> = []
 const asText = S.fromJsonString(SavedProgress)
 
 describe("a draft saved by the build before the move", () => {
-  it.effect("decodes, and encodes back to the same bytes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes, and encodes back to the same bytes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const progress = yield* S.decodeEffect(asText)(before)
       expect(progress.step).toBe("review")
       const again = yield* S.encodeEffect(asText)(progress)
@@ -50,8 +51,9 @@ describe("a draft saved by the build before the move", () => {
     })
   )
 
-  it.effect("gives the region the same decisions and the same undo and redo history", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "gives the region the same decisions and the same undo and redo history",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const progress = yield* S.decodeEffect(asText)(before)
       assertTrue(O.isSome(progress.review), "expected a present test value")
       const review = progress.review.value
@@ -89,8 +91,19 @@ describe("a draft saved by the build before the move", () => {
   )
 })
 
-it.effect("projects a structurally valid decision and leaves column checks to the codec", () =>
-  Effect.gen(function* () {
+it.effect(
+  "projects a structurally valid decision and leaves column checks to the codec",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    | ReviewDecision
+    | {
+        readonly out?: boolean
+        readonly kept?: boolean
+        readonly accepted?: readonly string[]
+        readonly reverted?: readonly string[]
+        readonly edits?: { readonly [x: string]: string }
+      }
+  > {
     const decision: ReviewDecision.Encoded = { place: open, accepted: [""], reverted: [], edits: {} }
     const flags = toFlags(decision)
     expect(flags).toEqual({ accepted: [""] })
@@ -103,8 +116,9 @@ it.effect("projects a structurally valid decision and leaves column checks to th
 )
 
 describe("the row place", () => {
-  it.effect("reads a kept row the person then left out, and putting it back keeps it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a kept row the person then left out, and putting it back keeps it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decision = yield* S.decodeEffect(ReviewDecisionFromFlags)({ out: true, kept: true })
       expect(decision.place).toEqual({ kind: "leftOut", wasKept: true })
       expect(putBack(decision.place).kind).toBe("kept")
@@ -113,8 +127,9 @@ describe("the row place", () => {
     })
   )
 
-  it.effect("reads every place discriminant and keeps the two stored flags exact", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads every place discriminant and keeps the two stored flags exact",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       for (const [place, out, keptHere, flags] of [
         [open, false, false, {}],
         [kept, false, true, { kept: true }],
@@ -132,8 +147,9 @@ describe("the row place", () => {
     })
   )
 
-  it.effect("writes an empty decision as an empty object, as drafts always held it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes an empty decision as an empty object, as drafts always held it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(ReviewDecision.make({}))
       expect(flags).toEqual({})
     })
