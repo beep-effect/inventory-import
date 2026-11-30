@@ -16,6 +16,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -55,8 +56,12 @@ interface Part<A> {
   readonly notes: ReadonlyArray<string>
 }
 
-const variable = <A>(name: string, schema: S.Codec<A, string>) =>
+const variable: {
+  <A>(schema: S.Codec<A, string>): (name: string) => Effect.Effect<O.Option<A>, never, never>
+  <A>(name: string, schema: S.Codec<A, string>): Effect.Effect<O.Option<A>, never, never>
+} = dual(2, <A>(name: string, schema: S.Codec<A, string>): Effect.Effect<O.Option<A>, never, never> =>
   Config.option(Config.schema(schema, name)).pipe(Effect.orElseSucceed(() => O.none<A>()))
+)
 
 const title = S.decodeOption(Title)
 const slug = S.decodeOption(Slug)
@@ -66,29 +71,31 @@ const key = S.decodeOption(SessionKey)
  * A lookup bounded by {@link LOOKUP_BUDGET} that never fails: its answer, or `empty` and a sentence saying what
  * happened and what the line shows instead.
  */
-const bounded = <A, R>(
-  lookup: Effect.Effect<A, LookupFailed, R>,
-  empty: A,
-  instead: string
-): Effect.Effect<Part<A>, never, R> =>
-  lookup.pipe(
-    Effect.timeoutOption(LOOKUP_BUDGET),
-    Effect.map(
-      O.match({
-        onNone: (): Part<A> => ({
+const bounded: {
+  <A>(empty: A, instead: string): <R>(lookup: Effect.Effect<A, LookupFailed, R>) => Effect.Effect<Part<A>, never, R>
+  <A, R>(lookup: Effect.Effect<A, LookupFailed, R>, empty: A, instead: string): Effect.Effect<Part<A>, never, R>
+} = dual(
+  3,
+  <A, R>(lookup: Effect.Effect<A, LookupFailed, R>, empty: A, instead: string): Effect.Effect<Part<A>, never, R> =>
+    lookup.pipe(
+      Effect.timeoutOption(LOOKUP_BUDGET),
+      Effect.map(
+        O.match({
+          onNone: (): Part<A> => ({
+            found: empty,
+            notes: [`provenance: ${instead}: the lookup took longer than ${Duration.format(LOOKUP_BUDGET)}`]
+          }),
+          onSome: (found): Part<A> => ({ found, notes: [] })
+        })
+      ),
+      Effect.catch((failure) =>
+        Effect.succeed<Part<A>>({
           found: empty,
-          notes: [`provenance: ${instead}: the lookup took longer than ${Duration.format(LOOKUP_BUDGET)}`]
-        }),
-        onSome: (found): Part<A> => ({ found, notes: [] })
-      })
-    ),
-    Effect.catch((failure) =>
-      Effect.succeed<Part<A>>({
-        found: empty,
-        notes: [`provenance: ${instead}: ${failure.lookup} failed (${failure.reason})`]
-      })
+          notes: [`provenance: ${instead}: ${failure.lookup} failed (${failure.reason})`]
+        })
+      )
     )
-  )
+)
 
 /** The thread at the root of `threadId`'s chain of parents. */
 const rootThread = Effect.fn("Session.rootThread")(function* (lookup: {

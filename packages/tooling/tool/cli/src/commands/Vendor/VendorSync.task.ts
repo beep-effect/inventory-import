@@ -136,7 +136,10 @@ interface Chosen {
   readonly file: string
 }
 
-const field = (value: unknown, key: string): unknown => (P.hasProperty(value, key) ? value[key] : undefined)
+const field: {
+  (key: string): (value: unknown) => unknown
+  (value: unknown, key: string): unknown
+} = dual(2, (value: unknown, key: string): unknown => (P.hasProperty(value, key) ? value[key] : undefined))
 const record = (value: unknown): Record<string, unknown> => (P.isObject(value) ? { ...value } : {})
 
 const importsOf = (text: string): ReadonlyArray<string> =>
@@ -170,14 +173,30 @@ const upstreamManifests = Effect.fnUntraced(function* ({
   return R.fromEntries(manifestEntries)
 })
 
-const resolveImport =
-  (repo: RepoShape, resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>) =>
-  (from: Chosen, specifier: string): Effect.Effect<O.Option<Chosen>, RepoError> => {
-    if (Str.startsWith(".")(specifier)) {
-      return Effect.succeedSome({ pkg: from.pkg, file: repo.normalize(repo.join(repo.dirname(from.file), specifier)) })
+const resolveImport: {
+  (
+    resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+  ): (repo: RepoShape) => (from: Chosen, specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+  (
+    repo: RepoShape,
+    resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+  ): (from: Chosen, specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+} = dual(
+  2,
+  (
+    repo: RepoShape,
+    resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+  ): ((from: Chosen, specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>) =>
+    (from: Chosen, specifier: string): Effect.Effect<O.Option<Chosen>, RepoError> => {
+      if (Str.startsWith(".")(specifier)) {
+        return Effect.succeedSome({
+          pkg: from.pkg,
+          file: repo.normalize(repo.join(repo.dirname(from.file), specifier))
+        })
+      }
+      return Str.startsWith("@beep/")(specifier) ? resolveSpecifier(specifier) : Effect.succeedNone
     }
-    return Str.startsWith("@beep/")(specifier) ? resolveSpecifier(specifier) : Effect.succeedNone
-  }
+)
 
 /** Follow the selected upstream imports and refuse a dependency the vendored subset cannot supply. */
 const vendorClosure = Effect.fnUntraced(function* ({

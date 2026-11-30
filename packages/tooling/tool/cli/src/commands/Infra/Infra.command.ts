@@ -15,6 +15,7 @@
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
@@ -28,8 +29,12 @@ import type { SetupSize } from "./InfraSetup.task.ts"
 import { setup } from "./InfraSetup.task.ts"
 import { planCheck, planSentence } from "./PlanCheck.check.ts"
 
-const size = (name: SetupSize, description: string) =>
+const size: {
+  (description: string): (name: SetupSize) => Flag.Flag<boolean>
+  (name: SetupSize, description: string): Flag.Flag<boolean>
+} = dual(2, (name: SetupSize, description: string): Flag.Flag<boolean> =>
   Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false))
+)
 
 const flags = {
   testStage: size("test-stage", "Deploy your own test stage, test_<user>, to one Cloudflare account: a live address"),

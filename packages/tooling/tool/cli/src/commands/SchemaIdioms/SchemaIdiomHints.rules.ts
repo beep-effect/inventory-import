@@ -169,15 +169,21 @@ const isObjectExpression = (expression: Expression): expression is ObjectExpress
 
 const isCallExpression = (expression: Expression): expression is CallExpression => expression.type === "CallExpression"
 
-const isAlias = (scope: ScanScope, expression: Expression): boolean => {
+const isAlias: {
+  (expression: Expression): (scope: ScanScope) => boolean
+  (scope: ScanScope, expression: Expression): boolean
+} = dual(2, (scope: ScanScope, expression: Expression): boolean => {
   const node = unwrap(expression)
   return node.type === "Identifier" && HashSet.has(scope.aliases, node.name)
-}
+})
 
-const isIdentityComposer = (scope: ScanScope, expression: Expression): boolean => {
+const isIdentityComposer: {
+  (expression: Expression): (scope: ScanScope) => boolean
+  (scope: ScanScope, expression: Expression): boolean
+} = dual(2, (scope: ScanScope, expression: Expression): boolean => {
   const node = unwrap(expression)
   return node.type === "Identifier" && Str.startsWith(IDENTITY_COMPOSER_PREFIX)(node.name) && scope.boundOnce(node.name)
-}
+})
 
 const calleeMember = (call: CallExpression): O.Option<readonly [object: Expression, name: string]> => {
   const callee = unwrap(call.callee)
@@ -186,7 +192,10 @@ const calleeMember = (call: CallExpression): O.Option<readonly [object: Expressi
     : O.none()
 }
 
-const aliasMember = (scope: ScanScope, expression: Expression): O.Option<string> => {
+const aliasMember: {
+  (expression: Expression): (scope: ScanScope) => O.Option<string>
+  (scope: ScanScope, expression: Expression): O.Option<string>
+} = dual(2, (scope: ScanScope, expression: Expression): O.Option<string> => {
   const node = unwrap(expression)
   return node.type === "MemberExpression" &&
     !node.computed &&
@@ -194,7 +203,7 @@ const aliasMember = (scope: ScanScope, expression: Expression): O.Option<string>
     isAlias(scope, node.object)
     ? O.some(node.property.name)
     : O.none()
-}
+})
 
 const preservesType =
   (scope: ScanScope) =>
@@ -215,10 +224,17 @@ const preservesType =
       )(unwrap(expression))
     )
 
-const methodPreserves = (scope: ScanScope, name: string, args: ReadonlyArray<Argument>): boolean =>
+const methodPreserves: {
+  (name: string, args: ReadonlyArray<Argument>): (scope: ScanScope) => boolean
+  (scope: ScanScope, name: string, args: ReadonlyArray<Argument>): boolean
+} = dual(3, (scope: ScanScope, name: string, args: ReadonlyArray<Argument>): boolean =>
   name === "pipe" ? A.every(args, preservesType(scope)) : HashSet.has(METHOD_PRESERVING, name)
+)
 
-const primitiveOf = (scope: ScanScope, expression: Expression, hop: boolean): O.Option<Primitive> =>
+const primitiveOf: {
+  (expression: Expression, hop: boolean): (scope: ScanScope) => O.Option<Primitive>
+  (scope: ScanScope, expression: Expression, hop: boolean): O.Option<Primitive>
+} = dual(3, (scope: ScanScope, expression: Expression, hop: boolean): O.Option<Primitive> =>
   Match.type<Expression>().pipe(
     Match.discriminators("type")({
       Identifier: (node) =>
@@ -252,8 +268,12 @@ const primitiveOf = (scope: ScanScope, expression: Expression, hop: boolean): O.
     }),
     Match.orElse(() => O.none())
   )(unwrap(expression))
+)
 
-const fieldsOf = (scope: ScanScope, call: CallExpression): O.Option<ObjectExpression> => {
+const fieldsOf: {
+  (call: CallExpression): (scope: ScanScope) => O.Option<ObjectExpression>
+  (scope: ScanScope, call: CallExpression): O.Option<ObjectExpression>
+} = dual(2, (scope: ScanScope, call: CallExpression): O.Option<ObjectExpression> => {
   const callee = unwrap(call.callee)
   const index =
     callee.type === "CallExpression"
@@ -267,7 +287,7 @@ const fieldsOf = (scope: ScanScope, call: CallExpression): O.Option<ObjectExpres
     O.map(unwrap),
     O.filter(isObjectExpression)
   )
-}
+})
 
 const isFieldProperty = (property: ObjectExpression["properties"][number]): property is ObjectProperty =>
   property.type === "Property" && property.kind === "init" && !property.method && !property.computed
@@ -413,11 +433,19 @@ const rewrittenBy =
 const lineStartsOf = (text: string): ReadonlyArray<number> =>
   A.scan(Str.split(text, "\n"), 0, (start, line) => start + Str.length(line) + 1)
 
-const lineAt = (starts: ReadonlyArray<number>, offset: number): number =>
+const lineAt: {
+  (offset: number): (starts: ReadonlyArray<number>) => number
+  (starts: ReadonlyArray<number>, offset: number): number
+} = dual(2, (starts: ReadonlyArray<number>, offset: number): number =>
   A.length(A.takeWhile(starts, (start) => start <= offset))
+)
 
-const tellFor = (field: string, head: SchemaPrimitiveHead): O.Option<SchemaIdiomTell> =>
+const tellFor: {
+  (head: SchemaPrimitiveHead): (field: string) => O.Option<SchemaIdiomTell>
+  (field: string, head: SchemaPrimitiveHead): O.Option<SchemaIdiomTell>
+} = dual(2, (field: string, head: SchemaPrimitiveHead): O.Option<SchemaIdiomTell> =>
   A.findFirst(SCHEMA_IDIOM_TELLS, (tell) => tell.namePattern.test(field) && A.contains(tell.decodes, head.decodes))
+)
 
 const uniqueSpanOf =
   (text: string) =>

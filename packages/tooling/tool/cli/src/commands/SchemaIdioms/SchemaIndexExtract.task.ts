@@ -120,7 +120,10 @@ const valueExportNames = (file: SourceFile): ReadonlyArray<string> =>
     A.sort(Order.String)
   )
 
-const moduleFileOf = (probe: SourceFile, specifier: string): Effect.Effect<SourceFile, RepoError> =>
+const moduleFileOf: {
+  (specifier: string): (probe: SourceFile) => Effect.Effect<SourceFile, RepoError>
+  (probe: SourceFile, specifier: string): Effect.Effect<SourceFile, RepoError>
+} = dual(2, (probe: SourceFile, specifier: string): Effect.Effect<SourceFile, RepoError> =>
   pipe(
     O.fromNullishOr(probe.getImportDeclaration(specifier)),
     O.flatMap((declaration) => O.fromNullishOr(declaration.getModuleSpecifierSourceFile())),
@@ -133,6 +136,7 @@ const moduleFileOf = (probe: SourceFile, specifier: string): Effect.Effect<Sourc
     ),
     Effect.withSpan("SchemaIdioms.moduleFileOf")
   )
+)
 
 /**
  * Shorten checker type text: drop `import("…")` qualifiers down to the module
@@ -225,22 +229,37 @@ const docsOf = (file: SourceFile): HashMap.HashMap<string, SchemaDoc> =>
     })
   )
 
-const docOf = (docs: HashMap.HashMap<string, SchemaDoc>, name: string): SchemaDoc =>
+const docOf: {
+  (name: string): (docs: HashMap.HashMap<string, SchemaDoc>) => SchemaDoc
+  (docs: HashMap.HashMap<string, SchemaDoc>, name: string): SchemaDoc
+} = dual(2, (docs: HashMap.HashMap<string, SchemaDoc>, name: string): SchemaDoc =>
   O.match(HashMap.get(docs, name), { onNone: () => noDoc, onSome: (doc) => doc })
+)
 
-const propertyType = (type: Type, name: string, at: Node): O.Option<Type> =>
+const propertyType: {
+  (name: string, at: Node): (type: Type) => O.Option<Type>
+  (type: Type, name: string, at: Node): O.Option<Type>
+} = dual(3, (type: Type, name: string, at: Node): O.Option<Type> =>
   O.map(O.fromNullishOr(type.getProperty(name)), (symbol) => symbol.getTypeAtLocation(at))
+)
 
 const typeText = (type: Type): string => normalizeTypeText(type.getText(undefined, TYPE_TEXT_FLAGS))
 
-const probeKind = (type: Type, at: Node): O.Option<string> =>
+const probeKind: {
+  (at: Node): (type: Type) => O.Option<string>
+  (type: Type, at: Node): O.Option<string>
+} = dual(2, (type: Type, at: Node): O.Option<string> =>
   pipe(
     propertyType(type, "kind", at),
     O.map((kind) => kind.getLiteralValue()),
     O.filter(P.isString)
   )
+)
 
-const entryOf = (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEntry => {
+const entryOf: {
+  (name: string, doc: SchemaDoc): (probe: SourceFile) => SchemaIndexEntry
+  (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEntry
+} = dual(3, (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEntry => {
   const combinator = SchemaIndexCombinator.make({ name, ...doc })
   return pipe(
     O.fromNullishOr(probe.getVariableDeclaration(`_${name}`)),
@@ -271,7 +290,7 @@ const entryOf = (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEn
     }),
     O.match({ onNone: (): SchemaIndexEntry => combinator, onSome: (entry) => entry })
   )
-}
+})
 
 const readEffectVersion = Effect.fn("SchemaIdioms.readEffectVersion")(function* (
   effectRoot: string
