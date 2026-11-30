@@ -418,7 +418,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
   const offered = O.isSome(stopped) && !landed && !busy && props.canImport
   const resume = () =>
     O.map(stopped, ({ file: stopped }) => {
-      void progress.file().then((file) =>
+      progress.file((file) =>
         O.match(file, {
           onSome: send,
           onNone: () => {
