@@ -244,7 +244,9 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
       onSome: (column) => column
     }
   )
-  const n = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId)).length
+  // The ticked rows, as the desk's band takes them: an unticked row is left out of every group answer.
+  const ticked = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId))
+  const n = ticked.length
   const choices = choicesOf(group)
   return (
     <Item variant="outline" className="w-full min-w-0">
@@ -266,7 +268,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
         <div className="flex w-full min-w-0 flex-col gap-2">
           {O.match(choices, {
             onNone: () => (
-              <Button size="touch" {...first} onClick={() => groupActions.accept(group.id)}>
+              <Button size="touch" {...first} disabled={n === 0} onClick={() => groupActions.accept(group.id)}>
                 {group.mixed === true
                   ? `Accept for ${n}`
                   : O.match(group.label, {
@@ -284,6 +286,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
                     size="touch"
                     className="flex-1"
                     {...(at === 0 ? first : {})}
+                    disabled={n === 0}
                     onClick={() => groupActions.choose(group.id, choice)}
                   >
                     {valueWords(group, choice)} for {n}
@@ -296,12 +299,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
             <Button variant="outline" size="touch" onClick={() => props.onSplit(group.id)}>
               Review {n} one by one
             </Button>
-            <Button
-              variant="outline"
-              size="touch"
-
-              onClick={() => groupActions.leaveOut(group.rowIds)}
-            >
+            <Button variant="outline" size="touch" disabled={n === 0} onClick={() => groupActions.leaveOut(ticked)}>
               Leave out {n}
             </Button>
           </div>
@@ -669,7 +667,7 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
   const labels = useAtomValue(queueOf.labels)
   const list = useAtomValue(region.list)
   const columns = useAtomValue(region.input.columns)
-  const excluded = useAtomValue(region.ui).excluded
+  const excluded = useAtomValue(region.excluded)
   const kinds = useAtomValue(region.kinds)
   const words = useAtomValue(region.words)
   const readOnly = useAtomValue(region.input.readOnly)

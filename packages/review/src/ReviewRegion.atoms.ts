@@ -61,6 +61,7 @@ import type {
 import type { RowAction } from "./ReviewRegion.schema.ts"
 import { CellMark, FilterId } from "./ReviewRegion.schema.ts"
 import { reviewWords } from "./ReviewWords.data.ts"
+import type { UntickedRows } from "./SavedProgress.schema.ts"
 import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { AtomContext } from "./internal/atomContext.adapter.ts"
@@ -116,6 +117,8 @@ export interface RegionInput {
   readonly decisions: Atom.Atom<ReviewState>
   /** Where the decisions as they stand after every press go, an undo and a redo too: whoever keeps them writes them. */
   readonly onState: Atom.Writable<unknown, ReviewState>
+  /** Where the caller keeps unticked rows, when it saves the review. */
+  readonly unticked?: Atom.Writable<UntickedRows>
   /** Where each press that changed something goes as one act, with its step and its rows. Undo and redo send none. */
   readonly onAct: Atom.Writable<unknown, Act>
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
@@ -145,7 +148,6 @@ class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
     whyOpen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
     confirmOpen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
     search: S.String.pipe(S.withConstructorDefault(Effect.succeed(""))),
-    excluded: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
     folded: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
     said: S.String.pipe(S.withConstructorDefault(Effect.succeed(""))),
     split: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
@@ -237,6 +239,13 @@ export interface Region {
   readonly rejects: Atom.Atom<boolean>
   readonly facets: Atom.Atom<ReadonlyArray<Facet>>
   readonly groups: Atom.Atom<ReadonlyArray<FixGroup>>
+  /**
+   * The unticked rows still in their original fix group. Pruned as it is read, never written back: while the rows
+   * load there are no groups yet, and writing that empty answer would lose what the person unticked.
+   */
+  readonly unticked: Atom.Atom<UntickedRows>
+  readonly excluded: Atom.Atom<HashSet.HashSet<string>>
+  readonly toggleGroupRow: (rowId: string) => void
   /** The columns the problems on screen are about: they stay in the table. */
   readonly subjects: Atom.Atom<HashSet.HashSet<string>>
   /** The work list beside the table on a desk, a row of chips above it on a tablet; only while deciding. */
@@ -454,14 +463,50 @@ const makeRegion: {
         )
   })
   const tableData = Atom.map(shown, (rows) => [...rows])
+  const allWaiting = Atom.map(views, (now) => waitingGroups({ views: now, kind: O.none() }))
   const groups = Atom.readable((get): ReadonlyArray<FixGroup> => {
     const now = get(filter)
+    const kind = get(activeKind)
     return now === "auto"
       ? appliedGroups(get(views))
       : now === "needs"
-        ? waitingGroups({ views: get(views), kind: get(activeKind) })
+        ? O.isNone(kind)
+          ? get(allWaiting)
+          : waitingGroups({ views: get(views), kind })
         : []
   })
+  const keptUnticked = O.match(O.fromUndefinedOr(input.unticked), {
+    onNone: () => Atom.make<UntickedRows>({}),
+    onSome: identity
+  })
+  const unticked = Atom.readable((get): UntickedRows => {
+    const before = get(keptUnticked)
+    if (R.isEmptyReadonlyRecord(before)) return before
+    const groups = HashMap.fromIterable(A.map(get(allWaiting), (group) => [group.id, group.rowIds] as const))
+    const stillInGroup = A.getSomes(
+      A.map(R.toEntries(before), ([groupId, rows]) =>
+        O.flatMap(HashMap.get(groups, groupId), (members) => {
+          const memberIds = HashSet.fromIterable(members)
+          const kept = A.filter(rows, (rowId) => HashSet.has(memberIds, rowId))
+          if (A.isReadonlyArrayEmpty(kept)) return O.none()
+          return O.some([groupId, kept.length === rows.length ? rows : kept] as const)
+        })
+      )
+    )
+    return stillInGroup.length === R.size(before) && A.every(stillInGroup, ([id, rows]) => rows === before[id])
+      ? before
+      : R.fromEntries(stillInGroup)
+  })
+  const excluded = Atom.map(unticked, (groups) => HashSet.fromIterable(A.flatten(R.values(groups))))
+  const toggleGroupRow = (rowId: string) => {
+    const group = A.findFirst(registry.get(allWaiting), (group) => A.contains(group.rowIds, rowId))
+    O.map(group, ({ id }) => {
+      const before = registry.get(unticked)
+      const rows = O.match(R.get(before, id), { onNone: A.empty<string>, onSome: identity })
+      const next = A.contains(rows, rowId) ? A.filter(rows, (row) => row !== rowId) : A.append(rows, rowId)
+      registry.set(keptUnticked, A.isReadonlyArrayEmpty(next) ? R.remove(before, id) : R.set(before, id, next))
+    })
+  }
   const subjects = Atom.readable((get) => {
     const now = get(filter)
     const rows = get(list)
@@ -529,6 +574,9 @@ const makeRegion: {
     facets,
     shown,
     groups,
+    unticked,
+    excluded,
+    toggleGroupRow,
     subjects,
     listMode,
     gridRoom,
