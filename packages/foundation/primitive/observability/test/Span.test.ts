@@ -148,6 +148,29 @@ describe("Span.before, Span.after and Span.outcome", () => {
     })
   )
 
+  it.effect(
+    "a line: one Info event on the span it runs in, with the words and the attributes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const ended: Array<Tracer.NativeSpan> = []
+      const recording = Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options)
+          ended.push(span)
+          return span
+        }
+      })
+      yield* Span.line("Confirm wrote nothing", { "import.id": "imp_1", "import.result": "closed" }).pipe(
+        Effect.withSpan("work"),
+        Effect.withTracer(recording)
+      )
+      const events = A.flatMap(ended, (span) => span.events)
+      expect(A.map(events, ([name]) => name)).toEqual(["Confirm wrote nothing"])
+      expect(A.map(events, ([, , attributes]) => attributes)).toMatchObject([
+        { "import.id": "imp_1", "import.result": "closed", "effect.logLevel": "INFO" }
+      ])
+    })
+  )
+
   it("names a failure by the last part of its identifier, and a nameless one unknown", () => {
     expect(Span.errorType({ name: "@beep/inventory/kernel/AccessError/Forbidden" })).toBe("Forbidden")
     expect(Span.errorType({ name: "LastAdmin" })).toBe("LastAdmin")

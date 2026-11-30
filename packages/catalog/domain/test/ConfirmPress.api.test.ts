@@ -17,11 +17,9 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import type { RpcClientError } from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
-import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -46,23 +44,13 @@ import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.va
 import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
-import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
-import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
-import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
-import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
-import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
-import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import type { NotSignedIn } from "@inventory/kernel/AccessError"
-import type { Invariant } from "@inventory/kernel/Invariant"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
@@ -196,8 +184,6 @@ const press = (host: Hosted) => ({
 type PrepareInput = Parameters<typeof prepareConfirm<never, never>>[0]
 type PrepareEffect = ReturnType<typeof prepareConfirm<never, never>>
 type Prepared = Effect.Effect<Effect.Success<PrepareEffect>, Effect.Error<PrepareEffect>>
-/** What the server answers an accepted confirm with: what a refused press's test fails with once flipped. */
-type ConfirmReceipt = Effect.Success<ReturnType<Hosted["server"]["ConfirmImport"]>>
 
 const prepare: {
   (host: Hosted): (input: PrepareInput) => Prepared
@@ -209,25 +195,18 @@ const prepare: {
   )
 )
 
+type PrepareFailure = S.SchemaError | Effect.Error<Prepared>
+type ConfirmEffect = ReturnType<Hosted["server"]["ConfirmImport"]>
+type HistoryFailure = Effect.Error<ReturnType<Hosted["member"]["ImportStatus"]["list"]>>
+type GroupFailure = Effect.Error<ReturnType<Hosted["member"]["DecideGroup"]>>
+type NoPlan = Cause.NoSuchElementError
+
 describe("preparing a confirm press on the memory host", () => {
   it.effect(
     "the server accepts the prepared command with the review's four counts and replays its receipt",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      | ConfirmStillSaving
-      | ConsistencyTimeout
-      | CountsDoNotAddUp
-      | ImportNotFound
-      | Invariant
-      | Cause.NoSuchElementError
-      | NotOpen
-      | NotPermitted
-      | NotSignedIn
-      | NotWhatWasShown
-      | PlanBehind
-      | ReviewMovedOn
-      | RpcClientError
-      | S.SchemaError,
+      PrepareFailure | Effect.Error<ConfirmEffect> | HistoryFailure | NoPlan,
       Scope.Scope
     > {
       const host = yield* hosted(false)
@@ -237,6 +216,7 @@ describe("preparing a confirm press on the memory host", () => {
       const { counts } = current
       const confirmed = {
         change: 2,
+        plan: commandId,
         created: counts.ready - counts.updates,
         updated: counts.updates,
         already: counts.already,
@@ -274,7 +254,7 @@ describe("preparing a confirm press on the memory host", () => {
     "a stale seen wins over a digest mismatch, and a current press with that mismatch is refused too",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      ConfirmStillSaving | ImportNotFound | Invariant | S.SchemaError | ConfirmReceipt,
+      PrepareFailure | Effect.Success<ConfirmEffect>,
       Scope.Scope
     > {
       const host = yield* hosted(false)
@@ -295,7 +275,7 @@ describe("preparing a confirm press on the memory host", () => {
 
   it.effect(
     "the bound expires with no plan when the draft's place is one change behind",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Success<Prepared> | S.SchemaError, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | Effect.Success<Prepared>, Scope.Scope> {
       const host = yield* hosted(false)
       const read: DraftStoreShape["read"] = (id) =>
         Effect.map(host.drafts.read(id), (written) =>
@@ -325,24 +305,7 @@ describe("preparing a confirm press on the memory host", () => {
 
   it.effect(
     "a group count does not release the plan until the group's rows are written",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | ConfirmStillSaving
-      | ConfirmedSince
-      | ConsistencyTimeout
-      | ImportNotFound
-      | Invariant
-      | MatchedSince
-      | Cause.NoSuchElementError
-      | NotOpen
-      | NotPermitted
-      | NotSignedIn
-      | ReviewMovedOn
-      | RpcClientError
-      | S.SchemaError
-      | StepTaken,
-      Scope.Scope
-    > {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | GroupFailure | NoPlan, Scope.Scope> {
       const host = yield* hosted(true)
       yield* host.member.DecideGroup({
         importId,
@@ -385,11 +348,7 @@ describe("preparing a confirm press on the memory host", () => {
 
   it.effect(
     "planAt names the rows read even when the place has advanced since the wait",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      ConfirmStillSaving | ImportNotFound | Invariant | S.SchemaError,
-      Scope.Scope
-    > {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure, Scope.Scope> {
       const host = yield* hosted(false)
       const reads = yield* Ref.make(0)
       const read: DraftStoreShape["read"] = Effect.fn("Test.readDraft")(
@@ -409,11 +368,7 @@ describe("preparing a confirm press on the memory host", () => {
 
   it.effect(
     "staging the same command id twice keeps the first plan and returns it to both callers",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      ConfirmStillSaving | ImportNotFound | Invariant | Cause.NoSuchElementError | S.SchemaError,
-      Scope.Scope
-    > {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | NoPlan, Scope.Scope> {
       const host = yield* hosted(false)
       yield* prepare(press(host), host)
       const staged = yield* Effect.flatMap(

@@ -28,9 +28,12 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
+import * as Random from "effect/Random"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import type * as Types from "effect/Types"
@@ -58,6 +61,7 @@ import { logSettings, loggers } from "@beep/observability/Logging"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
+import type { RequestExports } from "./RequestTelemetry.service.ts"
 import { Collector } from "./RequestTelemetry.service.ts"
 import { telemetrySettings } from "./Settings.config.ts"
 
@@ -133,16 +137,17 @@ export const collector = (build: { readonly production: boolean }) =>
             "service.instance.id": instance
           }
         }
-        const later = Duration.hours(1)
+        const options = {
+          resource,
+          headers: R.getSomes({ authorization: O.map(settings.authorization, Redacted.value) }),
+          exportInterval: Duration.infinity,
+          shutdownTimeout: Duration.seconds(3)
+        }
         const exporters = Layer.mergeAll(
-          Layer.effect(Tracer.Tracer, OtlpTracer.make({ url: url("traces"), resource, exportInterval: later })),
-          Layer.effectDiscard(OtlpMetrics.make({ url: url("metrics"), resource, exportInterval: later })),
+          Layer.effect(Tracer.Tracer, OtlpTracer.make({ ...options, url: url("traces") })),
+          Layer.effectDiscard(OtlpMetrics.make({ ...options, url: url("metrics") })),
           // `Logger.layer` replaces the loggers, so the tracer's is listed: a line stays an event on its span.
-          Logger.layer([
-            loggers[log.format],
-            Logger.tracerLogger,
-            OtlpLogger.make({ url: url("logs"), resource, exportInterval: later })
-          ])
+          Logger.layer([loggers[log.format], Logger.tracerLogger, OtlpLogger.make({ ...options, url: url("logs") })])
         ).pipe(
           Layer.provideMerge(OtlpExporter.layerFlusher),
           Layer.provide(OtlpSerialization.layerJson),
@@ -150,15 +155,25 @@ export const collector = (build: { readonly production: boolean }) =>
         )
         // `Tracer.Tracer` is a reference: read from a context that lacks it, it is the native tracer, which exports
         // nothing. So the tracer is taken from the context that built it. Within thirty seconds of a miss, nothing.
-        return (scope) =>
-          Effect.flatMap(Clock.currentTimeMillis, (now) =>
-            Number(now) - collectorMissedAt <= 30_000
-              ? Effect.succeed({ tracer: Tracer.nativeTracer, context: Context.empty() })
-              : Effect.map(Layer.buildWithScope(exporters, scope), (context) => ({
-                  context: Context.omit(OtlpExporter.Flusher)(context),
-                  tracer: Context.get(context, Tracer.Tracer)
-                }))
-          ).pipe(Effect.orDie)
+        return Effect.fnUntraced(function* (scope: Scope.Scope): Effect.fn.Return<RequestExports> {
+          const now = yield* Clock.currentTimeMillis
+          if (Number(now) - collectorMissedAt <= 30_000) {
+            return { tracer: Tracer.nativeTracer, context: Context.empty() }
+          }
+          const context = yield* Layer.buildWithScope(exporters, scope).pipe(Effect.orDie)
+          const tracer = Context.get(context, Tracer.Tracer)
+          // Decide once per request. An unselected request still has trace ids, logs and metrics.
+          const selected = settings.traceSamplingRate === 1 || (yield* Random.next) < settings.traceSamplingRate
+          return {
+            context: Context.omit(OtlpExporter.Flusher)(context),
+            tracer: selected
+              ? tracer
+              : Tracer.make({
+                  span: (span) => tracer.span({ ...span, sampled: false }),
+                  context: tracer.context
+                })
+          }
+        })
       })
     })
   ).pipe(Layer.provide(SecureRandom.layerWebCrypto))

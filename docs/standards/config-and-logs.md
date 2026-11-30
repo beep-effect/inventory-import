@@ -44,6 +44,19 @@ status: draft
   `apps/inventory/test/server/RefusalLines.test.ts`, for a viewer's write (the actor's id, the refused method, path
   and error, and none of the request's cookie, token or body), and `apps/inventory/test/server/Security.test.ts`, for a
   write another site asked for, which is refused before identity is read, so who acted is the site the browser named.
+- **An outcome a person could ask about is logged once, by ids and counts**: a Confirm ("Confirm wrote the
+  import", or "Confirm wrote nothing" with why in `import.result`), a take-back, a write to sign-in ("Auth request
+  answered", by the endpoint's template and the status), a model's answer ("Model answered" with the model, the
+  tokens, the cost and whether a fallback answered, or "Model did not answer" with `error.type`) and the day's
+  allowance used up. Each is one Info line written by `Span.line` of `@beep/observability/Span`, where the outcome
+  is known, with keys from the registry alone: never a file's name, an email or a value of the file. Check:
+  `apps/inventory/test/server/RichSpans.slow.test.ts` (Confirm and take-back, on the real store),
+  `packages/drivers/better-auth/test/BetterAuth.layer.test.ts`, `packages/drivers/openrouter/test/OpenRouter.test.ts`
+  and `apps/inventory/test/server/ModelGateway.test.ts`.
+- **The provider's own error text is logged in development only** (`ai.detail`, with the key replaced): it can
+  quote a row of the person's file. A production build logs the failed attempt's model and `error.type` and never
+  the text (`providerText` of `OpenRouterSettings`, set from the build in `src/server/Model.layer.ts`). Check: the
+  test "a deployed stage" in `packages/drivers/openrouter/test/OpenRouter.test.ts`.
 
 ## Failures
 
@@ -97,6 +110,13 @@ status: draft
   part of `bun run dev`. With `OTEL_EXPORTER_OTLP_ENDPOINT` set it receives the browser's and the server's traces,
   metrics and logs, the Worker's built per request and sent after the answer; unset, nothing is built or sent. Check:
   `bun run dev` starts with Docker stopped, and a request is no slower with the endpoint unset.
+- **Site Worker exports in a deployed stage.** Staging and production use the same optional collector as the model
+  Worker and Cloudflare. The stack binds the URL and optional authorization as `OTEL_EXPORTER_OTLP_ENDPOINT` and
+  `OTEL_EXPORTER_OTLP_HEADERS`, keeping the header secret. One stage variable, `TELEMETRY_TRACE_SAMPLING_RATE`
+  (0 to 1, default 1), sets the site Worker's OTLP trace rate and Cloudflare's head sampling. The site Worker's
+  OTLP logs and metrics still export at rate zero. Each request schedules its own flush under `waitUntil` after
+  the router answers. The three signals close concurrently, with three seconds per signal and a four-second
+  deadline for waiting on scope closure, after up to two seconds for open spans to end.
 - **Effect DevTools in development, in the browser and in the Worker.** `VITE_EFFECT_DEVTOOLS=true bun run dev` sends
   the browser's spans to the Effect DevTools extension on port 34437; `EFFECT_DEVTOOLS_URL=ws://localhost:34437` in
   `.dev.vars` sends the Worker's, through one client per request finished after the answer, which works inside the
