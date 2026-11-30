@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import {
   causeString,
@@ -250,8 +251,9 @@ export const c = Effect.runPromiseWith(services)(Effect.void)
 })
 
 describe("the failure laws over a repository", () => {
-  it.effect("with no ledger, refuses every place and names the line with what to write", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "with no ledger, refuses every place and names the line with what to write",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(
         {
           "packages/x/src/a.ts": `${header}import * as Cause from "effect/Cause"\nexport const a = Cause.squash(Cause.fail(1))\n`,

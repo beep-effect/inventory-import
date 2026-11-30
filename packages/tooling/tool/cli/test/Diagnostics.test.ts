@@ -61,8 +61,9 @@ describe("laws diagnostics", () => {
     expect(directiveLines(`// ${diagnosticDirective} a:off ${diagnosticDirective} b:off\n`)).toEqual([1, 1])
   })
 
-  it.effect("refuses each directive in a file the ledger does not name; leaves out docs and the scratchpad", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses each directive in a file the ledger does not name; leaves out docs and the scratchpad",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree({ ...ledger({}), "packages/x/src/a.ts": off }, inRepository())
       expect(said).toContain(
         `err: packages/x/src/a.ts:3  an ${diagnosticDirective} directive: remove it and write the code the rule asks for`
@@ -75,8 +76,9 @@ describe("laws diagnostics", () => {
     })
   )
 
-  it.effect("holds a listed file at its number of directives, counted by place, not by line", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds a listed file at its number of directives, counted by place, not by line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = { ...ledger({ [listed]: 2 }), [listed]: directives(2) }
       const kept = yield* inTree(held, inRepository())
       expect(kept).toEqual([expect.stringContaining("out: diagnostics:check OK")])
@@ -104,8 +106,9 @@ describe("laws diagnostics", () => {
     })
   )
 
-  it.effect("refuses a number that rose on main's, a file main does not list, and an entry for a missing file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a number that rose on main's, a file main does not list, and an entry for a missing file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = { ...ledger({ [listed]: 2 }), [listed]: directives(2) }
       // The same commit raises both the file's directives and its number: main still holds it at 2.
       const raised = yield* inTree(held, inRepository({ ...ledger({ [listed]: 3 }), [listed]: directives(3) }))
@@ -127,8 +130,9 @@ describe("laws diagnostics", () => {
     })
   )
 
-  it.effect("compares with where the branch left main, or on main with the commit before, and follows a rename", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "compares with where the branch left main, or on main with the commit before, and follows a rename",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const commit = Effect.fn("commit")(function* (message: string): Effect.fn.Return<void, RepoError, Repo> {
         const repo = yield* Repo
         yield* repo.run("git", ["add", "--all"])
@@ -350,8 +354,9 @@ describe("laws diagnostics", () => {
     })
   )
 
-  it.effect("says when main cannot be read, and refuses a ledger that is not one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says when main cannot be read, and refuses a ledger that is not one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const nomain = Effect.gen(function* () {
         const repo = yield* Repo
         yield* repo.run("git", ["init", "-q", "-b", "work"])

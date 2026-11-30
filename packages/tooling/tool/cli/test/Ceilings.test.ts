@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { ceilings, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -11,8 +12,9 @@ const ceilingFile = (ceiling: number) =>
   json({ project: "tsconfig.json", own: ["src/"], vendored: [], rules: ["preferEffectArray"], ceiling })
 
 describe("quality ceilings", () => {
-  it.effect("adds up every package's ceiling and passes at the cap", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "adds up every package's ceiling and passes at the cap",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "apps/shop/strict-ceiling.json": ceilingFile(0),
@@ -29,8 +31,9 @@ describe("quality ceilings", () => {
     })
   )
 
-  it.effect("fails one above the cap, and says the sum", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails one above the cap, and says the sum",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "apps/shop/strict-ceiling.json": ceilingFile(0),

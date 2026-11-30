@@ -737,6 +737,12 @@ prove that transition. The eight domain proofs passed together in 18.88 s locall
 The pull request's hosted proofs job must finish in under 450 s with no replay. The same job took 669 s on #289's run
 (46346616658).
 
+On #308's first head (`b7ab7987`), [run 46356743181](https://github.com/kriegcloud/inventory-import/actions/runs/46356743181)
+finished the proofs in 45 s with zero of three tasks replayed. `Deciding` took 17.431 s, down from 638.266 s on the
+baseline run. The search job caught the new transition's missing rule-count update. The test and its documentation
+now expect 149 proved rules, and the transition states its full claim in the lock. The corrected head needs its own
+hosted run.
+
 ## Choices made along the way
 
 - 2026-11-26: the CLI is not made a dependency of the six packages whose `check` runs it, as the audit proposed.

@@ -36,8 +36,9 @@ const plain = (result: Result.Result<SpreadsheetTable, unknown>) =>
 
 describe("@beep/csv reads every CSV as the papaparse reader did", () => {
   for (const { name, bytes } of csvCorpus(readBytes)) {
-    it.effect(name, () =>
-      Effect.gen(function* () {
+    it.effect(
+      name,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const expected = yield* S.decodeEffect(Json)(readText(expectedUrl(name)))
         for (const pieceChars of pieces) {
           const next = yield* readCsv({ fileName: name, bytes, notes: [], pieceChars, onProgress: () => {} }).pipe(

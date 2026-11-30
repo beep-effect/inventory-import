@@ -21,6 +21,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type { Scope } from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as TestClock from "effect/testing/TestClock"
@@ -95,8 +96,9 @@ const world = Effect.gen(function* () {
 })
 
 describe("signing out", () => {
-  it.effect("lets go of every read held, and the next person starts from the skeleton", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lets go of every read held, and the next person starts from the skeleton",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
       const t = yield* world
       const leave = t.registry.mount(t.rows)
       yield* pass("20 millis")
@@ -133,8 +135,9 @@ describe("signing out", () => {
     })
   )
 
-  it.effect("a switch of organization keeps the rows of the one left, shown at once on the way back", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a switch of organization keeps the rows of the one left, shown at once on the way back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
       const t = yield* world
       t.registry.mount(t.rows)
       yield* pass("20 millis")

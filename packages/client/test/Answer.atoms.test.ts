@@ -44,8 +44,9 @@ describe("what is built from a read's answer", () => {
     registry.dispose()
   })
 
-  it.effect("is built once per answer, however often the read is asked again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is built once per answer, however often the read is asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       let asked = 0
       let categories: ReadonlyArray<string> = ["packaging", "supplies"]
       const layer = Layer.sync(Server, () => {

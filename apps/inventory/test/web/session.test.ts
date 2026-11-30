@@ -11,20 +11,21 @@ import { RegistryContext } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
@@ -32,11 +33,18 @@ import { vi } from "vitest"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
+import { matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import type { Query } from "@inventory/client/Api"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { HostedModelsShape } from "@inventory/model-app/Models"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { inNoOrganization, nobody, openPage, pageStart, signedInAs } from "./support/page.ts"
@@ -49,7 +57,7 @@ vi.mock("sonner", () => ({
 // Read when the app first loads the client, which a test does after this line has run.
 const auth: {
   readonly refuses: MutableRef.MutableRef<boolean>
-  readonly hold: MutableRef.MutableRef<O.Option<Promise<void>>>
+  readonly hold: MutableRef.MutableRef<O.Option<Deferred.Deferred<void>>>
 } = { refuses: MutableRef.make(false), hold: MutableRef.make(O.none()) }
 vi.mock("../../../../packages/drivers/better-auth/src/BetterAuthClient.service.ts", () => ({
   betterAuthClient: {
@@ -63,7 +71,7 @@ vi.mock("../../../../packages/drivers/better-auth/src/BetterAuthClient.service.t
           : O.match(MutableRef.get(auth.hold), {
               // Never within the press: Better Auth's answer comes over the network.
               onNone: () => Effect.sleep("1 millis"),
-              onSome: (held) => Effect.promise(() => held)
+              onSome: Deferred.await
             })
       )
   }
@@ -789,9 +797,10 @@ describe("somebody else signed in in another tab of the browser", () => {
 describe("the person's own switch, pressed while who is signed in is already asked", () => {
   it.live(
     "is hers when that ask answers in the organization she chose: nothing is left, and nothing reloaded",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const held = Promise.withResolvers<void>()
-      MutableRef.set(auth.hold, O.some(held.promise))
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const held = yield* Deferred.make<void>()
+      MutableRef.set(auth.hold, O.some(held))
+      yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(auth.hold, O.none())))
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.ask()
       yield* settle
@@ -801,7 +810,7 @@ describe("the person's own switch, pressed while who is signed in is already ask
       t.page.asked[1]?.answer(signedInAs({ who: "dana", organization: "northline" }), 200)
       yield* settle
       expect([t.page.left, t.who()]).toEqual([[], "mem_dana/org_northline"])
-      held.resolve()
+      yield* Deferred.succeed(held, undefined)
       MutableRef.set(auth.hold, O.none())
       yield* settle
       t.page.asked[2]?.answer(signedInAs({ who: "dana", organization: "northline" }), 200)
@@ -812,9 +821,10 @@ describe("the person's own switch, pressed while who is signed in is already ask
 
   it.live(
     "answered there for somebody else's account: the page is left",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const held = Promise.withResolvers<void>()
-      MutableRef.set(auth.hold, O.some(held.promise))
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const held = yield* Deferred.make<void>()
+      MutableRef.set(auth.hold, O.some(held))
+      yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(auth.hold, O.none())))
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.ask()
       yield* settle
@@ -823,18 +833,18 @@ describe("the person's own switch, pressed while who is signed in is already ask
       t.page.asked[1]?.answer(signedInAs({ who: "marcus", organization: "northline" }), 200)
       yield* settle
       expect(t.page.left).toEqual(["/"])
-      held.resolve()
-      MutableRef.set(auth.hold, O.none())
+      yield* Deferred.succeed(held, undefined)
     })
   )
 
   it.live(
     "a write she pressed for the organization she left is said as not sent, in words",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const held = Promise.withResolvers<void>()
-      MutableRef.set(auth.hold, O.some(held.promise))
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const held = yield* Deferred.make<void>()
+      MutableRef.set(auth.hold, O.some(held))
+      yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(auth.hold, O.none())))
       const t = yield* browserWithServer()
-      const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
+      const { failureOf, sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
       const pick = () => {
         t.registry.mount(t.session.switchOrganization)
         t.registry.set(t.session.switchOrganization, "org_northline")
@@ -844,14 +854,15 @@ describe("the person's own switch, pressed while who is signed in is already ask
       t.registry.set(t.save, undefined)
       yield* settle
       t.server.cookie = "mem_dana/org_northline"
-      held.resolve()
+      yield* Deferred.succeed(held, undefined)
       MutableRef.set(auth.hold, O.none())
       yield* settle
       t.page.asked[1]?.answer(signedInAs({ who: "dana", organization: "northline" }), 200)
       yield* settle
       const result = t.registry.get(t.save)
       expect(t.server.done).toEqual([])
-      expect(AsyncResult.isFailure(result) ? sayError(Cause.squash(result.cause), { fields: {} }) : "sent").toEqual({
+      assertTrue(AsyncResult.isFailure(result))
+      assertSome(O.map(failureOf(result.cause), sayError({ fields: {} })), {
         title: "That did not work",
         sentence:
           "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there.",
@@ -931,6 +942,7 @@ describe("the screen that creates a first organization", () => {
 type CountRead = ReturnType<(typeof UsageMemberApi.Client)["Service"]["AllowanceToday"]["get"]>
 
 interface BrowserWithModel {
+  readonly catalogContext: HostedModelsShape["catalog"]
   readonly page: ReturnType<typeof openPage>
   readonly registry: AtomRegistry.AtomRegistry
   readonly server: Record<"cookie", string> & {
@@ -1032,14 +1044,18 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     })
   )
   const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
-  const layer = models
+  const usage = models
     .usageClientOver(Domain.protocolInProcess(memberApi.UsageMemberApi))
     .pipe(Layer.provide(Layer.succeedContext(hosted.usage)))
+  const { CatalogMemberApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogMember.api"))
+  const catalog = models
+    .catalogClientOver(Domain.protocolInProcess(CatalogMemberApi))
+    .pipe(Layer.provide(Layer.succeedContext(hosted.catalog)))
   const count = models.usageAtoms.query((usage) => usage.AllowanceToday.get("org_prairie"), {
     keep: "unwatched",
     reactivityKeys: O.none()
   })
-  const registry = root.rootRegistry({ api: layer })
+  const registry = root.rootRegistry({ api: Layer.merge(usage, catalog) })
   const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
   withPerson({ registry, session: sessionAtoms })
   yield* settle
@@ -1054,8 +1070,43 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     server.cookie = "mem_marcus/org_prairie"
     page.kept[session.changedKey] = "another tab"
   }
-  return { page, registry, server, count, drawn, marcusSignsInElsewhere, member }
+  return { page, registry, server, count, drawn, marcusSignsInElsewhere, member, catalogContext: hosted.catalog }
 })
+
+it.live(
+  "a Catalog atom records a match and reads it through the member client",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    const t = yield* browserWithModel()
+    const { CatalogServerApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogServer.api"))
+    const { catalogModel } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog"))
+    const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(t.catalogContext))
+    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
+    const initial = A.map(fields, (field) => notMatched({ field }))
+    const encodeColumns = S.encodeEffect(ColumnsText)
+    const before = yield* encodeColumns(fieldColumnsOf(initial))
+    yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: before }, { consistency: "strong" })
+
+    const sku = matchedByPerson({
+      field: "sku",
+      column: O.some(ColumnPick.make({ index: 0, header: "Item code", examples: ["ABC"] }))
+    })
+    const columns = yield* encodeColumns(fieldColumnsOf([...initial, sku]))
+    const match = catalogModel.command<MatchColumn.Command>()(
+      (client, input, sent) => client.MatchColumn(input, { ...sent, consistency: "strong" }),
+      { reactivityKeys: O.none(), shows: O.none() }
+    )
+    t.registry.mount(match)
+    t.registry.set(match, MatchColumn.Command.make({ importId, columns, saw: 0, opening: 0 }))
+    const receipt = yield* AtomRegistry.getResult(t.registry, match, { suspendOnWaiting: true })
+    const status = catalogModel.query((client) => client.ImportStatus.get(importId, { atLeast: [receipt] }), {
+      keep: "unwatched",
+      reactivityKeys: O.none()
+    })
+    const read = yield* AtomRegistry.getResult(t.registry, status, { suspendOnWaiting: true })
+    expect(read).toMatchObject({ status: "Open", changes: 1, matching: 1, columns })
+    expect(A.takeRight(t.server.named, 2)).toEqual(["mem_dana/org_prairie", "mem_dana/org_prairie"])
+  }, Effect.scoped)
+)
 
 describe("a call to the usage model, sent through the page's client", () => {
   it.live("names the member the page is for, as every request of the HTTP client does", () =>

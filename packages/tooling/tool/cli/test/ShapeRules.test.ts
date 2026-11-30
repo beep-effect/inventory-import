@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import {
   dualGeneratorsSpec,
@@ -283,8 +284,9 @@ describe("the shape-rules laws over a repository", () => {
     expect(A.every(shapeSpecs, (spec) => A.contains(sweptSpecs, spec))).toBe(true)
   })
 
-  it.effect("refuses a place outside a named exception, with no ledger, and names the line with what to write", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a place outside a named exception, with no ledger, and names the line with what to write",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(
         {
           "packages/x/src/a.ts":
@@ -300,8 +302,9 @@ describe("the shape-rules laws over a repository", () => {
     })
   )
 
-  it.effect("names every place under a path, and lowers the ledgers left to what the tree holds", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names every place under a path, and lowers the ledgers left to what the tree holds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const generators =
         'import * as Effect from "effect/Effect"\nexport const f = Effect.fn("f")(function* () { return 1 })\n'
       const said = yield* inTree(
@@ -334,8 +337,9 @@ describe("the shape-rules laws over a repository", () => {
     })
   )
 
-  it.effect("names an edited file with a place no exception allows, and says nothing of one with none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names an edited file with a place no exception allows, and says nothing of one with none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const generator = 'export const f = Effect.fn("f")(function* () { return 1 })\n'
       const source = (count: number) => `import * as Effect from "effect/Effect"\n${Str.repeat(count)(generator)}`
       const said = yield* inTree(
@@ -357,8 +361,9 @@ describe("the shape-rules laws over a repository", () => {
     })
   )
 
-  it.effect("passes a file at exactly its exception, and refuses one above it or below it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a file at exactly its exception, and refuses one above it or below it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const generator = 'export const f = Effect.fn("f")(function* () { return 1 })\n'
       const source = (count: number) => `import * as Effect from "effect/Effect"\n${Str.repeat(count)(generator)}`
       const spec = {

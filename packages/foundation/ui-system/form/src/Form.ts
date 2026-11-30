@@ -30,7 +30,7 @@ import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { DeepKeys, StandardSchemaV1, StandardSchemaV1Issue } from "@tanstack/react-form"
+import type { AnyFormApi, DeepKeys, StandardSchemaV1, StandardSchemaV1Issue } from "@tanstack/react-form"
 import { formOptions, revalidateLogic } from "@tanstack/react-form"
 
 import { $FormId } from "./internal/identity.ts"
@@ -249,10 +249,20 @@ export interface FormSpec<Schema extends S.ConstraintDecoder<unknown>, A, E> {
   readonly refused?: Refused<Schema["Encoded"], E>
 }
 
-/** What the submit atom is written with: what was typed, and the form it was typed in, to put a refusal back on. */
-export interface Submission<Values> {
+/** The part of a mounted form that Save presses: TanStack's own submit, which checks what was typed first. */
+export interface Pressable {
+  readonly handleSubmit: AnyFormApi["handleSubmit"]
+}
+
+/**
+ * What the submit atom is written with: what was typed, and the form it was typed in, to put a refusal back on. A
+ * screen whose save is a callback it was handed (a panel's `save`) gives `onDone`: it is handed what the submit
+ * returned, once the submit succeeded, and never after a refusal.
+ */
+export interface Submission<Values, A = unknown> {
   readonly values: Values
   readonly form: ErrorsHolder
+  readonly onDone?: (result: A) => void
 }
 
 /**
@@ -358,8 +368,13 @@ const define =
      * The submit as an atom: `waiting` while it runs, its typed failure kept, and the failure put on the form it was
      * typed in, each problem on its field. Written with what was typed and that form.
      */
-    const submit = Atom.fn<Submission<Values>>()((submission) =>
+    const submit = Atom.fn<Submission<Values, A>>()((submission) =>
       run(submission.values).pipe(
+        Effect.tap((result) =>
+          Effect.sync(() =>
+            O.match(O.fromUndefinedOr(submission.onDone), { onNone: () => undefined, onSome: (done) => done(result) })
+          )
+        ),
         Effect.tapCause((cause) => Effect.sync(() => putProblems(submission.form, "onSubmit", refusal(cause))))
       )
     )
@@ -370,9 +385,16 @@ const define =
      * returns: the atom's `waiting` says the submit runs, and its Effect puts a refusal back on the form.
      */
     const onSubmit =
-      (send: (submission: Submission<Values>) => void) =>
+      (send: (submission: Submission<Values, A>) => void) =>
       (props: { readonly value: Values; readonly formApi: ErrorsHolder }): void =>
         send({ values: props.value, form: props.formApi })
+
+    /**
+     * Save pressed on a mounted form: TanStack checks what was typed, marks every problem, and hands what reads to the
+     * submit atom. An atom, so a screen presses it with `useAtomSet` (`useSave` of `FormHook`) and leaves no promise
+     * of TanStack's unanswered; one for each form.
+     */
+    const press = Atom.fn<Pressable>()((form) => Effect.promise(() => form.handleSubmit()))
 
     /**
      * TanStack Form's options for this form: the values it opens with, and the house rule for when a field shows its
@@ -385,7 +407,7 @@ const define =
         validators: { onDynamic: validator }
       })
 
-    return { spec, blank, read, refusal, run, submit, onSubmit, options, validator, put: putProblems }
+    return { spec, blank, read, refusal, run, submit, press, onSubmit, options, validator, put: putProblems }
   }
 
 /** Builds the `make` of every form of one app, from the app's words. */

@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import type { Brand } from "effect/Brand"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -121,8 +122,11 @@ describe("ids", () => {
   it.each(uuidSchemas)("$name decodes a UUID", ({ schema }) => {
     assertSuccess(S.decodeResult(schema)(uuid), schema.make(uuid))
   })
-  it.effect.each(uuidSchemas)("$name refuses non-UUID text", ({ schema }) =>
-    Effect.gen(function* () {
+  it.effect.each(uuidSchemas)(
+    "$name refuses non-UUID text",
+    Effect.fnUntraced(function* ({
+      schema
+    }): Effect.fn.Return<void, (string & Brand<"RequestId">) | (string & Brand<"ActivityId">)> {
       const refused = yield* S.decodeUnknownEffect(schema)(invalid).pipe(Effect.flip)
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toStrictEqual([
         { path: [], message: "Expected a UUID" }

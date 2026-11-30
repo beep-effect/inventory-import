@@ -35,8 +35,9 @@ const exceptions = [
 ]
 
 describe("the vocabulary", () => {
-  it.effect("decodes strictly and is coherent with Role's and Party's exceptions and decisions 97, 111 and 176", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes strictly and is coherent with Role's and Party's exceptions and decisions 97, 111 and 176",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(Vocabulary, strict)(vocabulary)
       const list = yield* S.decodeEffect(ExceptionList, strict)(exceptions)
       expect(vocabulary.version).toBe("0.2.0")

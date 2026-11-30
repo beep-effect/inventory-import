@@ -50,11 +50,13 @@ import { constructFindings, differenceSentence, firstDifference, reparse } from 
 import { generatedFiles } from "../src/Generated.data.ts"
 import type { Triple } from "../src/Graph.schema.ts"
 import { Iri, TextNode, byCodePoint, lineOf, link, literal, objectLine } from "../src/Graph.schema.ts"
+import type { LiftRefused } from "../src/Lift.rules.ts"
 import type { ProjectContext } from "../src/Project.rules.ts"
 import { graphProjection, owlProjection, skosProjection, triplesOf } from "../src/Project.rules.ts"
 import { threadContext } from "../src/Thread.rules.ts"
 import type { TurtleRefused } from "../src/Turtle.rules.ts"
 import { parseTurtle, readTurtle } from "../src/Turtle.rules.ts"
+import type { WriteRefused } from "../src/Write.rules.ts"
 import { writeTurtle } from "../src/Write.rules.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 
@@ -75,8 +77,9 @@ const refusedAsOwl = Effect.fn("refusedAsOwl")(function* (
 })
 
 describe("gate 1, byte-compare", () => {
-  it.effect("the three committed files are what the projector writes now", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the three committed files are what the projector writes now",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | WriteRefused | LiftRefused> {
       const files = yield* generatedFiles()
       expect(A.map(files, (file) => file.path)).toStrictEqual([
         "generated/inventory.owl.ttl",
@@ -92,23 +95,23 @@ describe("gate 1, byte-compare", () => {
 
   it.effect(
     "each file is LF, ends in one newline, opens with two comment lines and holds no tab or trailing space",
-    () =>
-      Effect.gen(function* () {
-        const files = yield* generatedFiles()
-        for (const file of files) {
-          const lines = Str.split("\n")(file.text)
-          expect(Str.includes("\r")(file.text) || Str.includes("\t")(file.text)).toBe(false)
-          expect(Str.endsWith("\n")(file.text) && !Str.endsWith("\n\n")(file.text)).toBe(true)
-          expect(A.filter(lines, Str.startsWith("#"))).toHaveLength(2)
-          expect(A.map(A.take(lines, 3), Str.startsWith("#"))).toStrictEqual([true, true, false])
-          expect(A.filter(lines, (line) => Str.endsWith(" ")(line))).toStrictEqual([])
-          expect(Str.includes("@base")(file.text)).toBe(false)
-        }
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | WriteRefused | LiftRefused> {
+      const files = yield* generatedFiles()
+      for (const file of files) {
+        const lines = Str.split("\n")(file.text)
+        expect(Str.includes("\r")(file.text) || Str.includes("\t")(file.text)).toBe(false)
+        expect(Str.endsWith("\n")(file.text) && !Str.endsWith("\n\n")(file.text)).toBe(true)
+        expect(A.filter(lines, Str.startsWith("#"))).toHaveLength(2)
+        expect(A.map(A.take(lines, 3), Str.startsWith("#"))).toStrictEqual([true, true, false])
+        expect(A.filter(lines, (line) => Str.endsWith(" ")(line))).toStrictEqual([])
+        expect(Str.includes("@base")(file.text)).toBe(false)
+      }
+    })
   )
 
-  it.effect("planted: a label changed in the committed text is reported with its line and the command", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: a label changed in the committed text is reported with its line and the command",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | WriteRefused | LiftRefused> {
       const [owl] = yield* generatedFiles()
       const planted = Str.replace('"Member"@en', '"Members"@en')(committedOwl)
       expect(planted).not.toBe(committedOwl)
@@ -121,8 +124,9 @@ describe("gate 1, byte-compare", () => {
     })
   )
 
-  it.effect("a class that stores no id, a criterion's basis and a designation change no byte (decision 19)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a class that stores no id, a criterion's basis and a designation change no byte (decision 19)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WriteRefused> {
       const context = yield* threadContext
       const { classes, datatypeProperties } = kernelVocabulary
       const variant = yield* S.decodeEffect(Vocabulary, { onExcessProperty: "error", errors: "all" })({
@@ -152,8 +156,9 @@ describe("gate 1, byte-compare", () => {
 })
 
 describe("gate 2, re-parse", () => {
-  it.effect("each committed text holds exactly the triples the writer was given", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "each committed text holds exactly the triples the writer was given",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | WriteRefused | LiftRefused> {
       const { vocabulary } = yield* threadContext
       const files = yield* generatedFiles()
       for (const file of files) {
@@ -165,8 +170,9 @@ describe("gate 2, re-parse", () => {
     })
   )
 
-  it.effect("a definition holding a quote, a backslash, a newline and a tab survives the round trip", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a definition holding a quote, a backslash, a newline and a tab survives the round trip",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | WriteRefused> {
       const context = yield* threadContext
       const definition = 'A "human" being, \\ written on\ntwo lines\twith a tab\rand a return.'
       const person = yield* O.match(R.get(context.vocabulary.classes, "Person"), {
@@ -194,8 +200,9 @@ describe("gate 2, re-parse", () => {
     })
   )
 
-  it.effect("planted: an unescaped quote is a parse error that names its line", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: an unescaped quote is a parse error that names its line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[]> {
       const { vocabulary } = yield* threadContext
       const refusal = yield* Effect.flip(readTurtle(vocabulary.base, unescaped))
       expect(refusal.reason).toContain("does not parse")
@@ -203,8 +210,9 @@ describe("gate 2, re-parse", () => {
     })
   )
 
-  it.effect("a text written from the triples less one is reported as missing that one, with no parse error", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a text written from the triples less one is reported as missing that one, with no parse error",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | WriteRefused> {
       const context = yield* threadContext
       const projection = owlProjection(context, source)
       const given = triplesOf(projection)
@@ -230,8 +238,9 @@ describe("gate 2, re-parse", () => {
 })
 
 describe("gate 3, forbidden constructs and the namespace guard", () => {
-  it.effect("each committed file states only what it may", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "each committed file states only what it may",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | WriteRefused | LiftRefused> {
       const { vocabulary } = yield* threadContext
       const files = yield* generatedFiles()
       for (const file of files) {
@@ -244,22 +253,25 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     })
   )
 
-  it.effect("planted, and ban 5: sameness between two terms is refused by the predicate list", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted, and ban 5: sameness between two terms is refused by the predicate list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const found = yield* refusedAsOwl(sameAs)
       expect(found).toStrictEqual([["predicate", `${RdfVocab.owl.iri}${"sameAs"}`]])
     })
   )
 
-  it.effect("a restriction as a type is refused by the type list", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a restriction as a type is refused by the type list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const found = yield* refusedAsOwl(restriction)
       expect(found).toStrictEqual([["type", `${RdfVocab.owl.iri}${"Restriction"}`]])
     })
   )
 
-  it.effect("a class under another host is refused by the namespace guard", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a class under another host is refused by the namespace guard",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const subject = "https://example.com/ontology/Member"
       const found = yield* refusedAsOwl(host)
       expect(found).toStrictEqual([
@@ -269,15 +281,17 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     })
   )
 
-  it.effect("ban 5: membershipOf made inverse functional is refused by the type list", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "ban 5: membershipOf made inverse functional is refused by the type list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const found = yield* refusedAsOwl(inverseFunctional)
       expect(found).toStrictEqual([["type", `${RdfVocab.owl.iri}${"InverseFunctionalProperty"}`]])
     })
   )
 
-  it.effect("ban 5: a key on Tenant is refused by the predicate list, and its list by the blank-node guard", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "ban 5: a key on Tenant is refused by the predicate list, and its list by the blank-node guard",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const findings = yield* refusedAsOwl(hasKey)
       expect(A.filter(findings, ([rule]) => rule === "predicate")).toContainEqual([
         "predicate",
@@ -287,8 +301,9 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     })
   )
 
-  it.effect("ban 5's near miss: Tenant as a subclass of Organization passes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "ban 5's near miss: Tenant as a subclass of Organization passes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const found = yield* refusedAsOwl(subclass)
       expect(found).toStrictEqual([])
     })
@@ -296,55 +311,55 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
 
   it.effect(
     "a W3C construct named as an object, not stated, is refused: a property under sameness, a class under a restriction",
-    () =>
-      Effect.gen(function* () {
-        const { vocabulary } = yield* threadContext
-        const refusedObject: {
-          (
-            predicate: string,
-            object: string
-          ): (subject: string) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
-          (
-            subject: string,
-            predicate: string,
-            object: string
-          ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
-        } = dual(
-          3,
-          Effect.fn("refusedObject")(function* (
-            subject: string,
-            predicate: string,
-            object: string
-          ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
-            const statements = yield* parseTurtle(vocabulary.base, `<${subject}> <${predicate}> <${object}> .\n`)
-            return named(constructFindings({ kind: "owl", vocabulary, statements }))
-          })
-        )
-        const sameness = `${RdfVocab.owl.iri}${"sameAs"}`
-        const restricted = `${RdfVocab.owl.iri}${"Restriction"}`
-        const underSameness = yield* refusedObject(
-          `${vocabulary.namespace}membershipIn`,
-          `${RdfVocab.rdfs.iri}subPropertyOf`,
-          sameness
-        )
-        const underRestriction = yield* refusedObject(
-          `${vocabulary.namespace}Tenant`,
-          `${RdfVocab.rdfs.iri}subClassOf`,
-          restricted
-        )
-        const ranged = yield* refusedObject(
-          `${vocabulary.namespace}recordedAt`,
-          `${RdfVocab.rdfs.iri}range`,
-          `${RdfVocab.xsd.iri}dateTime`
-        )
-        expect(underSameness).toStrictEqual([["namespace", sameness]])
-        expect(underRestriction).toStrictEqual([["namespace", restricted]])
-        expect(ranged).toStrictEqual([])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
+      const { vocabulary } = yield* threadContext
+      const refusedObject: {
+        (
+          predicate: string,
+          object: string
+        ): (subject: string) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+        (
+          subject: string,
+          predicate: string,
+          object: string
+        ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+      } = dual(
+        3,
+        Effect.fn("refusedObject")(function* (
+          subject: string,
+          predicate: string,
+          object: string
+        ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
+          const statements = yield* parseTurtle(vocabulary.base, `<${subject}> <${predicate}> <${object}> .\n`)
+          return named(constructFindings({ kind: "owl", vocabulary, statements }))
+        })
+      )
+      const sameness = `${RdfVocab.owl.iri}${"sameAs"}`
+      const restricted = `${RdfVocab.owl.iri}${"Restriction"}`
+      const underSameness = yield* refusedObject(
+        `${vocabulary.namespace}membershipIn`,
+        `${RdfVocab.rdfs.iri}subPropertyOf`,
+        sameness
+      )
+      const underRestriction = yield* refusedObject(
+        `${vocabulary.namespace}Tenant`,
+        `${RdfVocab.rdfs.iri}subClassOf`,
+        restricted
+      )
+      const ranged = yield* refusedObject(
+        `${vocabulary.namespace}recordedAt`,
+        `${RdfVocab.rdfs.iri}range`,
+        `${RdfVocab.xsd.iri}dateTime`
+      )
+      expect(underSameness).toStrictEqual([["namespace", sameness]])
+      expect(underRestriction).toStrictEqual([["namespace", restricted]])
+      expect(ranged).toStrictEqual([])
+    })
   )
 
-  it.effect("the source of the OWL file is gist's version and no other host", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the source of the OWL file is gist's version and no other host",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary } = yield* threadContext
       const sourced = Effect.fn("sourced")(function* (
         object: string
@@ -363,8 +378,9 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     })
   )
 
-  it.effect("a file's lists are its own: the OWL file's statements are refused as the SKOS file and as the graph", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a file's lists are its own: the OWL file's statements are refused as the SKOS file and as the graph",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary } = yield* threadContext
       const statements = yield* parseTurtle(vocabulary.base, committedOwl)
       const asSkos = constructFindings({ kind: "skos", vocabulary, statements })
@@ -377,8 +393,9 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
 })
 
 describe("the writer", () => {
-  it.effect("refuses a predicate its file's order does not hold", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a predicate its file's order does not hold",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string | S.SchemaError> {
       const context = yield* threadContext
       const projection = owlProjection(context, source)
       const stray = link(
@@ -391,8 +408,9 @@ describe("the writer", () => {
     })
   )
 
-  it.effect("refuses a header line that holds a line break, which would end the comment", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a header line that holds a line break, which would end the comment",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string | S.SchemaError> {
       const context = yield* threadContext
       const projection = owlProjection(context, source)
       const stated = "<https://example.org/s> <https://example.org/p> <https://example.org/o> ."
@@ -405,8 +423,9 @@ describe("the writer", () => {
     })
   )
 
-  it.effect("refuses a prefix Turtle does not read: `_` would write a blank node", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a prefix Turtle does not read: `_` would write a blank node",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string | S.SchemaError> {
       const context = yield* threadContext
       const projection = owlProjection(context, source)
       const refusal = yield* Effect.flip(
@@ -435,8 +454,9 @@ describe("the writer", () => {
     expect(O.isNone(words({ kind: "text", value: "Hi", language: "english_us" }))).toBe(true)
   })
 
-  it.effect("the reader lowers a language tag written in capitals, as the writer writes it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the reader lowers a language tag written in capitals, as the writer writes it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TurtleRefused> {
       const read = yield* parseTurtle(
         "https://example.org/thing",
         '<a> <http://www.w3.org/2000/01/rdf-schema#label> "Hi"@EN-us .'
@@ -447,8 +467,9 @@ describe("the writer", () => {
     })
   )
 
-  it.effect("writes the same text whatever order it is given the triples in", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes the same text whatever order it is given the triples in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WriteRefused> {
       const context = yield* threadContext
       const projection = owlProjection(context, source)
       const reversed = { ...projection, sections: A.map(projection.sections, A.reverse) }
@@ -491,8 +512,9 @@ const at: {
 } = dual(2, (prefix: keyof typeof RdfVocab, local: string): string => `<${RdfVocab[prefix].iri}${local}>`)
 
 describe("the projector, for the party slice's constructs", () => {
-  it.effect("writes one rdfs:subClassOf per category parent, beside the one parent", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes one rdfs:subClassOf per category parent, beside the one parent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const { namespace, gist } = context.vocabulary
       const owl = triplesOf(owlProjection(context, source))
@@ -511,8 +533,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("states a retired class's three, keeps its words and drops its parent and its category parent", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "states a retired class's three, keeps its words and drops its parent and its category parent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const { namespace } = context.vocabulary
       const owl = triplesOf(owlProjection(context, source))
@@ -527,8 +550,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("states a withdrawn property's reason in its history note, with no domain, range or gist link", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "states a withdrawn property's reason in its history note, with no domain, range or gist link",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const { namespace } = context.vocabulary
       const owl = triplesOf(owlProjection(context, source))
@@ -543,8 +567,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("drops a retired relation's domain, class range and gist link, and a retired attribute's too", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "drops a retired relation's domain, class range and gist link, and a retired attribute's too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const { namespace } = context.vocabulary
       const owl = triplesOf(owlProjection(context, source))
@@ -569,8 +594,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("drops a retired concept's class assertion and keeps a live one's (decision 33)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "drops a retired concept's class assertion and keeps a live one's (decision 33)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const { namespace } = context.vocabulary
       const owl = triplesOf(owlProjection(context, source))
@@ -588,8 +614,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("states a retired scheme's and concept's three in the taxonomy, keeping notation and scheme", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "states a retired scheme's and concept's three in the taxonomy, keeping notation and scheme",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const { namespace } = context.vocabulary
       const skos = triplesOf(skosProjection(context, source))
@@ -628,8 +655,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("declares the two annotation properties of a retirement only in a file that states one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "declares the two annotation properties of a retirement only in a file that states one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const thread = yield* threadContext
       const declared = (projected: ReadonlyArray<Triple>) =>
@@ -681,8 +709,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("writes rdfs:subPropertyOf to a gist property and declares that property, with nothing more", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes rdfs:subPropertyOf to a gist property and declares that property, with nothing more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const { namespace, gist } = context.vocabulary
       const owl = triplesOf(owlProjection(context, source))
@@ -700,8 +729,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("writes no kind tag, identity criterion or ratification, in either file (decision 19)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes no kind tag, identity criterion or ratification, in either file (decision 19)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const context = yield* constructsContext
       const { vocabulary } = context
       const criteria = A.getSomes(
@@ -725,8 +755,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("writes each file of the copy as text that reads back whole and that gate 3 finds nothing in", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes each file of the copy as text that reads back whole and that gate 3 finds nothing in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | WriteRefused> {
       const context = yield* constructsContext
       const { vocabulary } = context
       for (const [kind, projection] of [
@@ -745,8 +776,9 @@ describe("the projector, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("writes a boolean and a date-time of a graph so that they read back as written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes a boolean and a date-time of a graph so that they read back as written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | WriteRefused> {
       const context = yield* constructsContext
       const { vocabulary } = context
       const member = `${vocabulary.base}/fixture/Member/test_Held`
@@ -775,69 +807,68 @@ describe("the projector, for the party slice's constructs", () => {
 
   it.effect(
     "planted: the writer refuses a boolean that is neither true nor false, and a day given as a date-time",
-    () =>
-      Effect.gen(function* () {
-        const context = yield* constructsContext
-        const { vocabulary } = context
-        const member = `${vocabulary.base}/fixture/Member/test_Held`
-        const refusal: {
-          (value: string, datatype: string): (predicate: string) => Effect.Effect<string, string>
-          (predicate: string, value: string, datatype: string): Effect.Effect<string, string>
-        } = dual(
-          3,
-          Effect.fn("refusal")(function* (
-            predicate: string,
-            value: string,
-            datatype: string
-          ): Effect.fn.Return<string, string> {
-            const projection = graphProjection(context, "a planted graph", [
-              literal(member, `${vocabulary.namespace}${predicate}`, value, `${RdfVocab.xsd.iri}${datatype}`)
-            ])
-            const refused = yield* Effect.flip(writeTurtle(projection))
-            return refused.reason
-          })
-        )
-        const word = yield* refusal("onHold", "yes", "boolean")
-        const digit = yield* refusal("onHold", "1", "boolean")
-        const day = yield* refusal("recordedAt", "2026-11-01", "dateTime")
-        const hour = yield* refusal("recordedAt", "2026-11-01T9:00:00Z", "dateTime")
-        expect([word, digit]).toStrictEqual([
-          `a value of ${member} is no boolean the files write: "yes" is neither true nor false`,
-          `a value of ${member} is no boolean the files write: "1" is neither true nor false`
-        ])
-        expect([day, hour]).toStrictEqual([
-          `a value of ${member} is no xsd:dateTime: "2026-11-01"`,
-          `a value of ${member} is no xsd:dateTime: "2026-11-01T9:00:00Z"`
-        ])
-        // XML Schema 1.1 part 2, section 3.3.7.2: a day past its month's end, and 29 February outside a leap year.
-        const pastEnd = A.make(
-          "2026-02-30T00:00:00Z",
-          "2026-04-31T00:00:00Z",
-          "2026-02-29T00:00:00Z",
-          "1900-02-29T00:00:00Z"
-        )
-        const refused = yield* Effect.forEach(pastEnd, (value) => refusal("recordedAt", value, "dateTime"), {
-          concurrency: 1
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string | S.SchemaError | WriteRefused> {
+      const context = yield* constructsContext
+      const { vocabulary } = context
+      const member = `${vocabulary.base}/fixture/Member/test_Held`
+      const refusal: {
+        (value: string, datatype: string): (predicate: string) => Effect.Effect<string, string>
+        (predicate: string, value: string, datatype: string): Effect.Effect<string, string>
+      } = dual(
+        3,
+        Effect.fn("refusal")(function* (
+          predicate: string,
+          value: string,
+          datatype: string
+        ): Effect.fn.Return<string, string> {
+          const projection = graphProjection(context, "a planted graph", [
+            literal(member, `${vocabulary.namespace}${predicate}`, value, `${RdfVocab.xsd.iri}${datatype}`)
+          ])
+          const refused = yield* Effect.flip(writeTurtle(projection))
+          return refused.reason
         })
-        expect(refused).toStrictEqual(A.map(pastEnd, (value) => `a value of ${member} is no xsd:dateTime: "${value}"`))
-        // The near miss: the last day of each, and 29 February of a leap year, a year of 400 among them.
-        const lastDays = A.make(
-          "2026-04-30T00:00:00Z",
-          "2026-12-31T23:59:59Z",
-          "2024-02-29T00:00:00Z",
-          "2000-02-29T00:00:00Z"
-        )
-        const written = yield* writeTurtle(
-          graphProjection(
-            context,
-            "a planted graph",
-            A.map(lastDays, (value) =>
-              literal(member, `${vocabulary.namespace}recordedAt`, value, `${RdfVocab.xsd.iri}dateTime`)
-            )
+      )
+      const word = yield* refusal("onHold", "yes", "boolean")
+      const digit = yield* refusal("onHold", "1", "boolean")
+      const day = yield* refusal("recordedAt", "2026-11-01", "dateTime")
+      const hour = yield* refusal("recordedAt", "2026-11-01T9:00:00Z", "dateTime")
+      expect([word, digit]).toStrictEqual([
+        `a value of ${member} is no boolean the files write: "yes" is neither true nor false`,
+        `a value of ${member} is no boolean the files write: "1" is neither true nor false`
+      ])
+      expect([day, hour]).toStrictEqual([
+        `a value of ${member} is no xsd:dateTime: "2026-11-01"`,
+        `a value of ${member} is no xsd:dateTime: "2026-11-01T9:00:00Z"`
+      ])
+      // XML Schema 1.1 part 2, section 3.3.7.2: a day past its month's end, and 29 February outside a leap year.
+      const pastEnd = A.make(
+        "2026-02-30T00:00:00Z",
+        "2026-04-31T00:00:00Z",
+        "2026-02-29T00:00:00Z",
+        "1900-02-29T00:00:00Z"
+      )
+      const refused = yield* Effect.forEach(pastEnd, (value) => refusal("recordedAt", value, "dateTime"), {
+        concurrency: 1
+      })
+      expect(refused).toStrictEqual(A.map(pastEnd, (value) => `a value of ${member} is no xsd:dateTime: "${value}"`))
+      // The near miss: the last day of each, and 29 February of a leap year, a year of 400 among them.
+      const lastDays = A.make(
+        "2026-04-30T00:00:00Z",
+        "2026-12-31T23:59:59Z",
+        "2024-02-29T00:00:00Z",
+        "2000-02-29T00:00:00Z"
+      )
+      const written = yield* writeTurtle(
+        graphProjection(
+          context,
+          "a planted graph",
+          A.map(lastDays, (value) =>
+            literal(member, `${vocabulary.namespace}recordedAt`, value, `${RdfVocab.xsd.iri}dateTime`)
           )
         )
-        expect(A.filter(lastDays, (value) => !Str.includes(`"${value}"^^xsd:dateTime`)(written))).toStrictEqual([])
-      })
+      )
+      expect(A.filter(lastDays, (value) => !Str.includes(`"${value}"^^xsd:dateTime`)(written))).toStrictEqual([])
+    })
   )
 })
 
@@ -865,8 +896,9 @@ describe("gate 3, for the party slice's constructs", () => {
     })
   )
 
-  it.effect("planted: a retirement's three predicates are refused in the graph file, whose list lacks them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: a retirement's three predicates are refused in the graph file, whose list lacks them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary: copy } = yield* constructsContext
       const { namespace } = copy
       const subject = `<${namespace}Workspace>`
@@ -894,34 +926,34 @@ describe("gate 3, for the party slice's constructs", () => {
 
   it.effect(
     "planted: a gist subject typed a property is refused while the gist list lacks it, or holds the other kind",
-    () =>
-      Effect.gen(function* () {
-        const { vocabulary: copy } = yield* constructsContext
-        const { vocabulary: kernel } = yield* threadContext
-        const { gist } = copy
-        const typed = (name: string, kind: string) =>
-          `<${gist.namespace}${name}> ${at("rdf", "type")} ${at("owl", kind)} .\n`
-        const relation = `${gist.namespace}isCategorizedBy`
-        const attribute = `${gist.namespace}plantedAttribute`
-        // The kernel's list holds `isCategorizedBy` and `isAbout` (decision 176), not the copy's planted attribute.
-        const unlisted = yield* refusedIn("owl", typed("plantedAttribute", "DatatypeProperty"), kernel)
-        const asAttribute = yield* refusedIn("owl", typed("isCategorizedBy", "DatatypeProperty"), copy)
-        const asRelation = yield* refusedIn("owl", typed("plantedAttribute", "ObjectProperty"), copy)
-        expect([unlisted, asAttribute, asRelation]).toStrictEqual([
-          [["namespace", attribute]],
-          [["namespace", relation]],
-          [["namespace", attribute]]
-        ])
-        // The near miss: each declared as the kind the copy's list gives it, and the kernel's relation as the kernel's.
-        const relationDeclared = yield* refusedIn("owl", typed("isCategorizedBy", "ObjectProperty"), copy)
-        const attributeDeclared = yield* refusedIn("owl", typed("plantedAttribute", "DatatypeProperty"), copy)
-        const kernelDeclared = yield* refusedIn("owl", typed("isCategorizedBy", "ObjectProperty"), kernel)
-        expect([relationDeclared, attributeDeclared, kernelDeclared]).toStrictEqual([[], [], []])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
+      const { vocabulary: copy } = yield* constructsContext
+      const { vocabulary: kernel } = yield* threadContext
+      const { gist } = copy
+      const typed = (name: string, kind: string) =>
+        `<${gist.namespace}${name}> ${at("rdf", "type")} ${at("owl", kind)} .\n`
+      const relation = `${gist.namespace}isCategorizedBy`
+      const attribute = `${gist.namespace}plantedAttribute`
+      // The kernel's list holds `isCategorizedBy` and `isAbout` (decision 176), not the copy's planted attribute.
+      const unlisted = yield* refusedIn("owl", typed("plantedAttribute", "DatatypeProperty"), kernel)
+      const asAttribute = yield* refusedIn("owl", typed("isCategorizedBy", "DatatypeProperty"), copy)
+      const asRelation = yield* refusedIn("owl", typed("plantedAttribute", "ObjectProperty"), copy)
+      expect([unlisted, asAttribute, asRelation]).toStrictEqual([
+        [["namespace", attribute]],
+        [["namespace", relation]],
+        [["namespace", attribute]]
+      ])
+      // The near miss: each declared as the kind the copy's list gives it, and the kernel's relation as the kernel's.
+      const relationDeclared = yield* refusedIn("owl", typed("isCategorizedBy", "ObjectProperty"), copy)
+      const attributeDeclared = yield* refusedIn("owl", typed("plantedAttribute", "DatatypeProperty"), copy)
+      const kernelDeclared = yield* refusedIn("owl", typed("isCategorizedBy", "ObjectProperty"), kernel)
+      expect([relationDeclared, attributeDeclared, kernelDeclared]).toStrictEqual([[], [], []])
+    })
   )
 
-  it.effect("planted: a listed gist property's domain, range or own gist parent is refused (decision 16)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: a listed gist property's domain, range or own gist parent is refused (decision 16)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary: copy } = yield* constructsContext
       const attribute = `${copy.gist.namespace}plantedAttribute`
       const ranged = `<${attribute}> ${at("rdfs", "range")} ${at("xsd", "dateTime")} .\n`

@@ -67,22 +67,16 @@ const signUp: {
   })
 )
 
-/**
- * Every request sent out while `effect` runs, answered by `answer`: the breach service is the only one sign-up asks,
- * and nothing else is reached. The requests are read from the stand-in's own record of its calls.
- */
-/** What the stand-in answers each request with. */
-type Answer = () => Promise<Response>
-
 /** The effect's result, and the URL of every request it sent. */
 type Watched<A> = { readonly result: A; readonly calls: ReadonlyArray<string> }
 
+/** Reject requests while the effect runs and record the URL of every attempt. */
 const watchingPwned: {
-  (answer: Answer): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<Watched<A>, E, R>
-  <A, E, R>(effect: Effect.Effect<A, E, R>, answer: Answer): Effect.Effect<Watched<A>, E, R>
-} = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, answer: Answer): Effect.Effect<Watched<A>, E, R> =>
+  (failure: TypeError): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<Watched<A>, E, R>
+  <A, E, R>(effect: Effect.Effect<A, E, R>, failure: TypeError): Effect.Effect<Watched<A>, E, R>
+} = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, failure: TypeError): Effect.Effect<Watched<A>, E, R> =>
   Effect.acquireUseRelease(
-    Effect.sync(() => vi.spyOn(globalThis, "fetch").mockImplementation(answer)),
+    Effect.sync(() => vi.spyOn(globalThis, "fetch").mockRejectedValue(failure)),
     (spy) =>
       Effect.map(effect, (result) => ({
         result,
@@ -95,8 +89,9 @@ const watchingPwned: {
 it.effect(
   "off: a breached password is let through and the service is never called",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const { result, calls } = yield* watchingPwned(signUp(authWith(false), "off@example.test"), () =>
-      Promise.reject(new Error("the breach service must not be called"))
+    const { result, calls } = yield* watchingPwned(
+      signUp(authWith(false), "off@example.test"),
+      new TypeError("the breach service must not be called")
     )
     expect(result.status).toBe(200)
     expect(calls).toEqual([])
@@ -106,8 +101,9 @@ it.effect(
 it.effect(
   "on and unreachable: sign-up is refused, and only a hash prefix was sent",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const { result, calls } = yield* watchingPwned(signUp(authWith(true), "offline@example.test"), () =>
-      Promise.reject(new TypeError("fetch failed"))
+    const { result, calls } = yield* watchingPwned(
+      signUp(authWith(true), "offline@example.test"),
+      new TypeError("fetch failed")
     )
     expect(result.status).toBe(500)
     const answer = yield* Effect.promise(() => result.json())

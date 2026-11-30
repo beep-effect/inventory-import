@@ -17,6 +17,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { profileFacts } from "../src/commands/Check/CheckProfile.command.ts"
 import {
@@ -130,8 +131,9 @@ describe("a change's kind", () => {
     expect(runsEverything(Documents.make({ files: 2 }))).toBe(false)
     expect(runsEverything(Code.make({ files: 2 }))).toBe(false)
   })
-  it.effect("decodes a profile and refuses a job the workflows do not have", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes a profile and refuses a job the workflows do not have",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const profile = yield* S.encodeEffect(ChangeProfile)(
         ChangeProfile.make({
           job: "fold",
@@ -278,8 +280,9 @@ describe("the profile of a change", () => {
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 layer(here)("on this repository", (it) => {
-  it.effect("each file and folder on the list is here, so a renamed path never leaves the list silently", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "each file and folder on the list is here, so a renamed path never leaves the list silently",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Repo> {
       const repo = yield* Repo
       for (const entry of alwaysRun) {
         if (AlwaysRunPath.guards.Named(entry)) continue
@@ -288,8 +291,9 @@ layer(here)("on this repository", (it) => {
       }
     })
   )
-  it.effect("the commands keep no list of their own", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the commands keep no list of their own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const folder = repo.join(repo.root, "packages/tooling/tool/cli/src/commands/Check")
       for (const name of ["CheckAffects.schema.ts", "CheckAffects.command.ts", "CheckChanged.command.ts"]) {
@@ -303,8 +307,9 @@ layer(here)("on this repository", (it) => {
     Effect.map(profileFacts(), (facts) =>
       changeProfile(ProfileInput.make({ job, base: "1234567890abcdef", ...facts, changedFiles }))
     )
-  it.effect("every subject a job names is a workspace here, and every script a job runs is some workspace's", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "every subject a job names is a workspace here, and every script a job runs is some workspace's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const { packages } = yield* profileFacts()
       const names = A.map(packages, (each) => each.name)
       for (const job of every) {
@@ -319,8 +324,9 @@ layer(here)("on this repository", (it) => {
       }
     })
   )
-  it.effect("reads the inputs tasks name from outside their workspace: the ontology's log, the CLI's stack file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads the inputs tasks name from outside their workspace: the ontology's log, the CLI's stack file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const { taskReads } = yield* profileFacts()
       expect(taskReads).toContainEqual(
         TaskRead.cases.One.make({ reader: "@inventory/ontology", glob: "explorations/erp-ontology/DECISIONS.md" })
@@ -331,8 +337,9 @@ layer(here)("on this repository", (it) => {
       expect(taskReads).toContainEqual(TaskRead.cases.Every.make({ glob: "vitest.shared.ts" }))
     })
   )
-  it.effect("a goal's plan and a standard are documents: rest runs the root laws, nothing else runs", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a goal's plan and a standard are documents: rest runs the root laws, nothing else runs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = ["goals/ci-speed/PLAN.md", "docs/standards/idioms.md", "CLAUDE.md"]
       for (const job of every) {
         const answer = yield* decide(job, files)
@@ -341,8 +348,9 @@ layer(here)("on this repository", (it) => {
       }
     })
   )
-  it.effect("the ontology's decision log is code: its tests read it, so the reasoner's job runs", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the ontology's decision log is code: its tests read it, so the reasoner's job runs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = ["explorations/erp-ontology/DECISIONS.md"]
       const rest = yield* decide("rest", files)
       const reason = yield* decide("reason", files)
@@ -352,8 +360,9 @@ layer(here)("on this repository", (it) => {
       expect(web.run).toBe(false)
     })
   )
-  it.effect("a change to the ui package runs the screens, the slow tests and the fold, not the reasoner", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a change to the ui package runs the screens, the slow tests and the fold, not the reasoner",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = ["packages/foundation/ui-system/ui/src/components/button.tsx"]
       for (const job of ["rest", "web", "slow", "fold", "two-reviewers", "preview", "fallow"] as const) {
         const answer = yield* decide(job, files)
@@ -363,8 +372,9 @@ layer(here)("on this repository", (it) => {
       expect(reason.run, reason.sentence).toBe(false)
     })
   )
-  it.effect("a change to one law of the CLI runs rest and the slow tests, not the screens or the proofs", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a change to one law of the CLI runs rest and the slow tests, not the screens or the proofs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = ["packages/tooling/tool/cli/src/commands/Laws/Tags.check.ts"]
       for (const job of ["rest", "slow", "fallow"] as const) {
         const answer = yield* decide(job, files)
@@ -376,8 +386,9 @@ layer(here)("on this repository", (it) => {
       }
     })
   )
-  it.effect("the two reviewers run on the review, where a draft is kept and sign-in, not on the ontology", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the two reviewers run on the review, where a draft is kept and sign-in, not on the ontology",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       for (const file of [
         "packages/review/src/ReviewDraft.rules.ts",
         "packages/catalog/host/src/ImportStore.adapter.ts",
@@ -396,8 +407,9 @@ layer(here)("on this repository", (it) => {
       expect(read.sentence).toContain("docs/verify.md (@inventory/catalog-domain)")
     })
   )
-  it.effect("the workflow asks for every job it has, and no job asks `check affects` any more", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the workflow asks for every job it has, and no job asks `check affects` any more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
       for (const job of ["rest", "web", "slow", "two-reviewers", "reason"] as const)
@@ -407,8 +419,9 @@ layer(here)("on this repository", (it) => {
       expect(Str.includes("steps.affects")(text)).toBe(false)
     })
   )
-  it.effect("the preview and the fallow audit ask too, and skip only on `run=false`", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the preview and the fallow audit ask too, and skip only on `run=false`",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       for (const [file, job] of [
         ["deploy.yml", "preview"],
@@ -421,8 +434,9 @@ layer(here)("on this repository", (it) => {
       }
     })
   )
-  it.effect("each job a workflow asks a profile for is one the command knows, the proofs' three parts among them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "each job a workflow asks a profile for is one the command knows, the proofs' three parts among them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
       const lines = Str.split("\n")(text)
@@ -440,8 +454,9 @@ layer(here)("on this repository", (it) => {
       for (const word of words) expect(S.is(ProfileJob)(word), word).toBe(true)
     })
   )
-  it.effect("a workflow skips work only on an answer that says so: no step runs on `== 'true'` of `run`", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a workflow skips work only on an answer that says so: no step runs on `== 'true'` of `run`",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
       expect(Str.includes("steps.profile.outputs.run == 'true'")(text)).toBe(false)

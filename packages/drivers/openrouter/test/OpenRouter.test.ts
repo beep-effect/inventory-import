@@ -34,6 +34,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import type { ModelAnswer } from "@beep/openrouter/OpenRouter"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
@@ -103,8 +104,9 @@ describe("a scripted model", () => {
     const run = OpenRouterTest.scripted([hello], { model, fallbackModels: [], policy: ModelPolicy.default })
     const calls = run.calls
     layer(run.layer)("an answer", (it) => {
-      it.effect("is decoded and names the model that gave it", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "is decoded and names the model that gave it",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
           const answer = yield* greet
           expect(answer.value).toEqual({ greeting: "Hello" })
           expect(answer.answered.model).toBe("scripted/primary")
@@ -121,8 +123,9 @@ describe("a scripted model", () => {
     const text = Effect.runSync(S.encodeEffect(S.fromJsonString(Quantity))(Quantity.make({ count: 42 })))
     const run = OpenRouterTest.scripted([{ text, modelId: O.none() }], { model, fallbackModels: [], policy: fast })
     layer(run.layer)("a transforming caller schema", (it) => {
-      it.effect("returns the integer decoded from the wire string", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "returns the integer decoded from the wire string",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
           const openRouter = yield* OpenRouter
           const answer = yield* openRouter.generateObject(prompt, Quantity)
           expect(answer.value.count).toBe(42)
@@ -143,8 +146,9 @@ describe("a scripted model", () => {
       policy: fast
     })
     layer(run.layer)(`a reported model of length ${reported.length}`, (it) => {
-      it.effect("chooses the model and fallback flag from usable metadata", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "chooses the model and fallback flag from usable metadata",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
           const answer = yield* greet
           expect(answer.answered).toMatchObject({ model: expected, fallback })
         })
@@ -152,8 +156,9 @@ describe("a scripted model", () => {
     })
   }
 
-  it.effect("reports the primary when the provider omits model metadata", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports the primary when the provider omits model metadata",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable> {
       const languageModel = yield* LanguageModel.make({
         generateText: () => Effect.succeed([{ type: "text", text: hello.text }]),
         streamText: () => Stream.empty
@@ -195,8 +200,9 @@ describe("a scripted model", () => {
     const run = OpenRouterTest.scripted([busy(), hello], { model, fallbackModels: [], policy: fast })
     const calls = run.calls
     layer(run.layer)("busy, then an answer", (it) => {
-      it.effect("answers on the second attempt", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "answers on the second attempt",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
           const answer = yield* greet
           expect(answer.value.greeting).toBe("Hello")
           expect(calls()).toBe(2)
@@ -209,8 +215,9 @@ describe("a scripted model", () => {
     const run = OpenRouterTest.scripted([busy()], { model, fallbackModels: [], policy: fast })
     const calls = run.calls
     layer(run.layer)("busy every time", (it) => {
-      it.effect("gives up after the policy's retries, as busy", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "gives up after the policy's retries, as busy",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(S.is(ModelUnavailable)(error)).toBe(true)
           expect(error).toMatchObject({ trouble: "busy", retryable: true })
@@ -230,8 +237,9 @@ describe("a scripted model", () => {
       policy: ModelPolicy.make({ retries, backoff: Duration.zero })
     })
     layer(run.layer)(`busy with a retry budget of ${retries}`, (it) => {
-      it.effect(`gives up as busy after ${attempts} attempt(s)`, () =>
-        Effect.gen(function* () {
+      it.effect(
+        `gives up as busy after ${attempts} attempt(s)`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "busy", retryable: true })
           expect(run.calls()).toBe(attempts)
@@ -248,8 +256,9 @@ describe("a scripted model", () => {
     })
     const calls = run.calls
     layer(run.layer)("an answer that does not fit", (it) => {
-      it.effect("is asked for once, and never again", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "is asked for once, and never again",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "badAnswer", retryable: false })
           expect(calls()).toBe(1)
@@ -262,8 +271,9 @@ describe("a scripted model", () => {
     const unsupported = AiError.UnsupportedSchemaError.make({ description: "Unsupported test schema" })
     const run = OpenRouterTest.scripted([attemptError(unsupported), hello], { model, fallbackModels: [], policy: fast })
     layer(run.layer)("an unsupported caller schema", (it) => {
-      it.effect("reports a nonretryable bad answer after one attempt", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "reports a nonretryable bad answer after one attempt",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "badAnswer", retryable: false })
           expect(run.calls()).toBe(1)
@@ -276,8 +286,9 @@ describe("a scripted model", () => {
     const reason = AiError.AuthenticationError.make({ kind: "InvalidKey", http: {} })
     const run = OpenRouterTest.scripted([attemptError(reason)], { model, fallbackModels: [], policy: fast })
     layer(Layer.merge(run.layer, structuredLogs))("an HTTP error without a response or body", (it) => {
-      it.effect("logs only the error tag as its detail", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "logs only the error tag as its detail",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           yield* failure
           const entries = yield* warnings
           expect(entries).toHaveLength(1)
@@ -294,8 +305,9 @@ describe("a scripted model", () => {
     const run = OpenRouterTest.scripted([refused(), hello], { model, fallbackModels: [], policy: fast })
     const calls = run.calls
     layer(run.layer)("a refused key", (it) => {
-      it.effect("is not tried again", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "is not tried again",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "refused", retryable: false })
           expect(calls()).toBe(1)
@@ -310,8 +322,9 @@ describe("a scripted model", () => {
   ] as const) {
     const run = OpenRouterTest.scripted([attemptError(reason), hello], { model, fallbackModels: [], policy: fast })
     layer(run.layer)(name, (it) => {
-      it.effect("answers on the second attempt", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "answers on the second attempt",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
           const answer = yield* greet
           expect(answer.value.greeting).toBe("Hello")
           expect(run.calls()).toBe(2)
@@ -321,8 +334,9 @@ describe("a scripted model", () => {
 
     const exhausted = OpenRouterTest.scripted([attemptError(reason)], { model, fallbackModels: [], policy: fast })
     layer(exhausted.layer)(`${name} on every attempt`, (it) => {
-      it.effect("gives up after the policy's retries, as down", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "gives up after the policy's retries, as down",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "down", retryable: true })
           expect(exhausted.calls()).toBe(3)
@@ -338,8 +352,9 @@ describe("a scripted model", () => {
       policy: fast
     })
     layer(run.layer)("a request encoding failure", (it) => {
-      it.effect("stops after one attempt with a nonretryable down failure", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "stops after one attempt with a nonretryable down failure",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "down", retryable: false })
           expect(run.calls()).toBe(1)
@@ -359,8 +374,9 @@ describe("a scripted model", () => {
       nextIntUnsafe: () => 0
     })
     layer(Layer.mergeAll(run.layer, random, structuredLogs))("positive retry backoff", (it) => {
-      it.effect("doubles the jittered delay between attempts", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "doubles the jittered delay between attempts",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
           const fiber = yield* Effect.forkChild(greet)
           yield* TestClock.adjust(Duration.millis(449))
           expect(run.calls()).toBe(1)
@@ -390,8 +406,9 @@ describe("a scripted model", () => {
       policy: ModelPolicy.make({ backoff: Duration.minutes(1) })
     })
     layer(run.layer)("retry backoff longer than the whole-call deadline", (it) => {
-      it.effect("expires at the deadline before a second attempt starts", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "expires at the deadline before a second attempt starts",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const done = yield* Deferred.make<void>()
           const fiber = yield* failure.pipe(Effect.ensuring(Deferred.succeed(done, undefined)), Effect.forkChild)
           yield* TestClock.adjust(Duration.millis(39_999))
@@ -419,8 +436,9 @@ const counted = () => {
 describe("AI off", () => {
   for (const why of OffReason.literals) {
     layer(OpenRouterTest.off(why, model))(`scripted off: ${why}`, (it) => {
-      it.effect("reports its status and fails with noKey in both call forms", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "reports its status and fails with noKey in both call forms",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const openRouter = yield* OpenRouter
           const direct = yield* Effect.flip(openRouter.generateObject(prompt, Greeting))
           const piped = yield* Effect.flip(pipe(prompt, openRouter.generateObject(Greeting)))
@@ -436,8 +454,9 @@ describe("AI off", () => {
   layer(OpenRouterTest.overHttp(OpenRouterSettings.make({ model }), counted, ModelPolicy.default))(
     "with no key",
     (it) => {
-      it.effect("says noKey, and makes no request", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "says noKey, and makes no request",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const openRouter = yield* OpenRouter
           const error = yield* failure
           expect(openRouter.status).toMatchObject({ kind: "off", why: "noKey" })
@@ -454,8 +473,9 @@ describe("AI off", () => {
       ModelPolicy.default
     )
   )("turned off with a key", (it) => {
-    it.effect("says noKey, and makes no request", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "says noKey, and makes no request",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
         const openRouter = yield* OpenRouter
         const error = yield* failure
         expect(openRouter.status).toMatchObject({ kind: "off", why: "disabled" })
@@ -513,8 +533,9 @@ describe("over OpenRouter's real client", () => {
       ModelPolicy.default
     )
   )("an answer", (it) => {
-    it.effect("sends the messages and request options and reports the provider's model and usage", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "sends the messages and request options and reports the provider's model and usage",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModelUnavailable, OpenRouter> {
         const openRouter = yield* OpenRouter
         const got = yield* openRouter.generateObject(
           ModelPrompt.make({
@@ -574,8 +595,9 @@ describe("over OpenRouter's real client", () => {
         fast
       )
     )("a prompt without optional settings", (it) => {
-      it.effect("sends only the user message and leaves the output uncapped", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "sends only the user message and leaves the output uncapped",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModelUnavailable, OpenRouter> {
           yield* greet
           const request = MutableRef.get(requestBody)
           const body = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(request)
@@ -596,8 +618,9 @@ describe("over OpenRouter's real client", () => {
     ["at the exclusive upper boundary", { cost: 1_000_000 }, O.none()]
   ] as const) {
     layer(OpenRouterTest.overHttp(settings, () => answer(fields), fast))(`provider cost: ${name}`, (it) => {
-      it.effect("returns a successful answer with the expected cost", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "returns a successful answer with the expected cost",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
           const got = yield* greet
           expect(got.value.greeting).toBe("Hello")
           O.match(expected, {
@@ -651,8 +674,9 @@ describe("over OpenRouter's real client", () => {
         fast
       ).pipe(Layer.merge(structuredLogs))
     )(`HTTP 401 with ${name}`, (it) => {
-      it.effect("refuses once and keeps the echoed key out of the structured warning", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "refuses once and keeps the echoed key out of the structured warning",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "refused", retryable: false })
           expect(MutableRef.get(refusedCalls)).toBe(1)
@@ -687,8 +711,9 @@ describe("over OpenRouter's real client", () => {
         fast
       )
     )(name, (it) => {
-      it.effect("reports a nonretryable bad answer after one request", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "reports a nonretryable bad answer after one request",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "badAnswer", retryable: false })
           expect(MutableRef.get(malformedRequests)).toBe(1)
@@ -720,8 +745,9 @@ describe("over OpenRouter's real client", () => {
         fast
       )
     )(`HTTP ${status}: ${trouble}`, (it) => {
-      it.effect(`is ${trouble} after ${attempts} request(s)`, () =>
-        Effect.gen(function* () {
+      it.effect(
+        `is ${trouble} after ${attempts} request(s)`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble, retryable })
           expect(MutableRef.get(requests)).toBe(attempts)
@@ -745,8 +771,9 @@ describe("over OpenRouter's real client", () => {
   layer(OpenRouter.layer(settings, fast).pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, quotaTransport))))(
     "HTTP 429 with insufficient_quota",
     (it) => {
-      it.effect("refuses without retrying quota exhaustion", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "refuses without retrying quota exhaustion",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
           expect(error).toMatchObject({ trouble: "refused", retryable: false })
           expect(MutableRef.get(quotaRequests)).toBe(1)
@@ -774,8 +801,9 @@ describe("over OpenRouter's real client", () => {
 
   const cancelled = hungHttp(fast)
   layer(cancelled.layer)("an in-flight HTTP request", (it) => {
-    it.effect("is interrupted when the caller is cancelled", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is interrupted when the caller is cancelled",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, OpenRouter> {
         const fiber = yield* Effect.forkChild(greet)
         yield* Deferred.await(cancelled.started)
         yield* Fiber.interrupt(fiber)
@@ -792,8 +820,9 @@ describe("over OpenRouter's real client", () => {
   ] as const) {
     const hung = hungHttp(ModelPolicy.make({ attemptTimeout, deadline, backoff: Duration.zero }))
     layer(hung.layer)(name, (it) => {
-      it.effect("interrupts the in-flight transport and reports a retryable down failure", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "interrupts the in-flight transport and reports a retryable down failure",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const done = yield* Deferred.make<void>()
           const fiber = yield* failure.pipe(Effect.ensuring(Deferred.succeed(done, undefined)), Effect.forkChild)
           yield* Deferred.await(hung.started)
@@ -816,8 +845,9 @@ describe("over OpenRouter's real client", () => {
   }
 })
 
-it.effect("ModelPolicy's defaults are today's policy", () =>
-  Effect.gen(function* () {
+it.effect(
+  "ModelPolicy's defaults are today's policy",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const decoded = yield* S.decodeEffect(ModelPolicy)({})
     expect(decoded).toEqual(ModelPolicy.make({}))
     expect(Duration.toMillis(ModelPolicy.default.attemptTimeout)).toBe(15_000)
@@ -827,8 +857,9 @@ it.effect("ModelPolicy's defaults are today's policy", () =>
   })
 )
 
-it.effect("settings enable the model and leave fallbacks empty by default", () =>
-  Effect.gen(function* () {
+it.effect(
+  "settings enable the model and leave fallbacks empty by default",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const decoded = yield* S.decodeEffect(OpenRouterSettings)({ model })
     expect(decoded).toEqual(OpenRouterSettings.make({ model }))
     expect(decoded).toMatchObject({ enabled: true, fallbackModels: [] })

@@ -157,40 +157,37 @@ describe("the items a confirm writes", () => {
   it.effect.prop(
     "an item is written with the key of its own SKU",
     [anItem],
-    ([item]) =>
-      Effect.gen(function* () {
-        const row = yield* S.encodeEffect(ItemInsert)(item)
-        expect(row.skuKey).toBe(skuKey({ sku: row.sku }))
-      }),
+    Effect.fnUntraced(function* ([item]): Effect.fn.Return<void, S.SchemaError> {
+      const row = yield* S.encodeEffect(ItemInsert)(item)
+      expect(row.skuKey).toBe(skuKey({ sku: row.sku }))
+    }),
     runs
   )
 
   it.effect.prop(
     "a piece bound to the insert is a JSON array of rows the item table can hold, each keyed by its own SKU",
     [Arbitrary.array(anItem, { minLength: 1 })],
-    ([items]) =>
-      Effect.gen(function* () {
-        if (!A.isReadonlyArrayNonEmpty(items)) return
-        const text = yield* S.encodeEffect(ItemsPiece)(items)
-        const rows = rowsOf(text)
-        expect(O.map(rows, A.length)).toEqual(O.some(items.length))
-        assertTrue(O.isSome(rows), "expected the tested value to be present")
-        {
-          A.forEach(rows.value, (row) => expect(row.skuKey).toBe(skuKey({ sku: row.sku })))
-        }
-      }),
+    Effect.fnUntraced(function* ([items]): Effect.fn.Return<void, S.SchemaError> {
+      if (!A.isReadonlyArrayNonEmpty(items)) return
+      const text = yield* S.encodeEffect(ItemsPiece)(items)
+      const rows = rowsOf(text)
+      expect(O.map(rows, A.length)).toEqual(O.some(items.length))
+      assertTrue(O.isSome(rows), "expected the tested value to be present")
+      {
+        A.forEach(rows.value, (row) => expect(row.skuKey).toBe(skuKey({ sku: row.sku })))
+      }
+    }),
     runs
   )
 
   it.effect.prop(
     "a list is cut into pieces that hold every item once, in order, none over its count",
     [Arbitrary.array(anItem), Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: 4 })))],
-    ([items, most]) =>
-      Effect.gen(function* () {
-        const pieces = yield* jsonPieces(items, { of: ItemInsert, most })
-        expect(A.flatten(pieces)).toEqual(items)
-        A.forEach(pieces, (group) => expect(group.length).toBeLessThanOrEqual(most))
-      }),
+    Effect.fnUntraced(function* ([items, most]): Effect.fn.Return<void, S.SchemaError> {
+      const pieces = yield* jsonPieces(items, { of: ItemInsert, most })
+      expect(A.flatten(pieces)).toEqual(items)
+      A.forEach(pieces, (group) => expect(group.length).toBeLessThanOrEqual(most))
+    }),
     runs
   )
 
@@ -201,46 +198,44 @@ describe("the items a confirm writes", () => {
       Arbitrary.array(Arbitrary.schema(LongText), { minLength: 1, maxLength: 6 }),
       Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: 6 })))
     ],
-    ([longs, most]) =>
-      Effect.gen(function* () {
-        const texts = A.map(longs, (long) => Str.repeat(long.size)(long.char))
-        const pieces = yield* pipe(texts, jsonPieces({ of: S.String, most }))
-        expect(A.flatten(pieces)).toEqual(texts)
-        // The pieces as the values drawn, in order, so each is measured from the drawing alone.
-        const drawn = A.reduce(pieces, { at: 0, groups: A.empty<ReadonlyArray<LongText>>() }, (cut, group) => ({
-          at: cut.at + group.length,
-          groups: A.append(cut.groups, A.take(A.drop(longs, cut.at), group.length))
-        })).groups
-        A.forEach(drawn, (group, index) => {
-          if (group.length > 1) expect(pieceSize(group)).toBeLessThanOrEqual(pieceBytes)
-          const next = O.flatMap(A.get(drawn, index + 1), A.head)
-          if (index + 1 < drawn.length) {
-            assertTrue(O.isSome(next), "expected the tested value to be present")
-            const fits = group.length < most && pieceSize(A.append(group, next.value)) <= pieceBytes
-            expect(fits).toBe(false)
-          }
-        })
-      }),
+    Effect.fnUntraced(function* ([longs, most]): Effect.fn.Return<void, S.SchemaError> {
+      const texts = A.map(longs, (long) => Str.repeat(long.size)(long.char))
+      const pieces = yield* pipe(texts, jsonPieces({ of: S.String, most }))
+      expect(A.flatten(pieces)).toEqual(texts)
+      // The pieces as the values drawn, in order, so each is measured from the drawing alone.
+      const drawn = A.reduce(pieces, { at: 0, groups: A.empty<ReadonlyArray<LongText>>() }, (cut, group) => ({
+        at: cut.at + group.length,
+        groups: A.append(cut.groups, A.take(A.drop(longs, cut.at), group.length))
+      })).groups
+      A.forEach(drawn, (group, index) => {
+        if (group.length > 1) expect(pieceSize(group)).toBeLessThanOrEqual(pieceBytes)
+        const next = O.flatMap(A.get(drawn, index + 1), A.head)
+        if (index + 1 < drawn.length) {
+          assertTrue(O.isSome(next), "expected the tested value to be present")
+          const fits = group.length < most && pieceSize(A.append(group, next.value)) <= pieceBytes
+          expect(fits).toBe(false)
+        }
+      })
+    }),
     { arbitrary: { runs: 40 } }
   )
 
   it.effect.prop(
     "a piece holds the next value exactly when its JSON with that value has no more bytes than a piece may",
     [Arbitrary.schema(AtTheEdge)],
-    ([edge]) =>
-      Effect.gen(function* () {
-        // Brackets, the values before, a comma and the last value's quotes: the rest of the limit is its "a"s.
-        const last = LongText.make(
-          { size: pieceBytes + edge.offset - pieceSize(edge.before) - 3, char: "a" },
-          { disableChecks: true }
-        )
-        const longs = A.append(edge.before, last)
-        const texts = A.map(longs, (long) => Str.repeat(long.size)(long.char))
-        expect(pieceSize(longs)).toBe(pieceBytes + edge.offset)
-        const pieces = yield* jsonPieces(texts, { of: S.String, most: 10 })
-        const before = A.map(edge.before, (long) => Str.repeat(long.size)(long.char))
-        expect(pieces).toEqual(edge.offset <= 0 ? [texts] : [before, [Str.repeat(last.size)("a")]])
-      }),
+    Effect.fnUntraced(function* ([edge]): Effect.fn.Return<void, S.SchemaError> {
+      // Brackets, the values before, a comma and the last value's quotes: the rest of the limit is its "a"s.
+      const last = LongText.make(
+        { size: pieceBytes + edge.offset - pieceSize(edge.before) - 3, char: "a" },
+        { disableChecks: true }
+      )
+      const longs = A.append(edge.before, last)
+      const texts = A.map(longs, (long) => Str.repeat(long.size)(long.char))
+      expect(pieceSize(longs)).toBe(pieceBytes + edge.offset)
+      const pieces = yield* jsonPieces(texts, { of: S.String, most: 10 })
+      const before = A.map(edge.before, (long) => Str.repeat(long.size)(long.char))
+      expect(pieces).toEqual(edge.offset <= 0 ? [texts] : [before, [Str.repeat(last.size)("a")]])
+    }),
     { arbitrary: { runs: 100 } }
   )
 })
