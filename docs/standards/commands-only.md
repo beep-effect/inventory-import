@@ -51,7 +51,7 @@ refuses three kinds of place:
 3. **Inline script in a workflow** (`.github/workflows/`): a step that uses `actions/github-script`, a `run:` with
    `node -e`, `bun -e` or `python -c`, and a `run:` block of more than 5 lines, blank lines and comments not counted.
 
-**The ledger** (`packages/tooling/tool/cli/ledgers/scripts.json`) names each file that held such a place on
+**The ledger** (`ledgers/scripts.json`: in each package for its files, and at the root for the workflows, the root `package.json` and `vendor/`) names each file that held such a place on
 2026-11-29 and how many. A number only falls: a listed file that gains a place is refused, a file not listed is
 refused for its first, and a port removes its line in the commit that deletes the script. The ledger is deleted when
 it is empty.
