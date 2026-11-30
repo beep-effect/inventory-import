@@ -18,13 +18,16 @@ import * as S from "effect/Schema"
 
 import * as oxigraph from "oxigraph"
 
-import type { Triple } from "../../src/Graph.schema.ts"
-import { lineOf } from "../../src/Graph.schema.ts"
+import { Triple } from "../../src/Graph.schema.ts"
 
 /** A query Oxigraph does not run, or a result that is not the kind the runner answers with. */
 export class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique symbol }>(
   "@inventory/ontology/test/support/ask/NotAsked"
-)("NotAsked", { reason: S.String }) {}
+)(
+  "NotAsked",
+  { reason: S.String.pipe(S.annotateKey({ description: "Why the query could not return the requested result" })) },
+  { description: "A query that could not return the requested table or boolean" }
+) {}
 /** `NotAsked` on the wire. */
 export declare namespace NotAsked {
   export interface Encoded {
@@ -44,18 +47,28 @@ const run: {
   2,
   Effect.fnUntraced(function* (graph: ReadonlyArray<Triple>, query: string): Effect.fn.Return<unknown, NotAsked> {
     const text = A.join(
-      A.map(graph, (triple) => `${lineOf(triple)} .\n`),
+      A.map(graph, (triple) => `${Triple.lineOf(triple)} .\n`),
       ""
     )
-    const result: unknown = yield* Effect.try({
-      try: () => {
-        const store = new oxigraph.Store()
-        store.load(text, { format: "application/n-triples" })
-        return store.query(query)
-      },
-      catch: (cause) => NotAsked.make({ reason: String(cause) })
-    })
-    return result
+    const refused = (cause: unknown) => NotAsked.make({ reason: String(cause) })
+    return yield* Effect.acquireUseRelease(
+      Effect.try({ try: () => new oxigraph.Store(), catch: refused }),
+      (store) =>
+        Effect.try({
+          try: (): unknown => {
+            store.load(text, { format: "application/n-triples" })
+            return store.query(query)
+          },
+          catch: refused
+        }),
+      (store) =>
+        Effect.sync(() => {
+          const dispose = Symbol.dispose in store ? store[Symbol.dispose] : undefined
+          if (P.isFunction(dispose)) {
+            dispose.call(store)
+          }
+        })
+    )
   })
 )
 

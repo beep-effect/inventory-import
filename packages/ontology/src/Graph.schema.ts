@@ -20,6 +20,7 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $OntologyId } from "./internal/identity.ts"
 
@@ -39,7 +40,9 @@ export declare namespace Iri {
   export type Encoded = string
 }
 
-const NodeKind = LiteralKit(["iri", "literal", "text"])
+const NodeKind = LiteralKit(["iri", "literal", "text"]).pipe(
+  $I.annoteSchema("NodeKind", { description: "An IRI, a typed literal, or language-tagged text" })
+)
 
 /** An object that is a thing: another node of the graph, or a concept. */
 export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }>()(
@@ -79,8 +82,8 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
     kind: S.tag("text"),
     value: S.String.check(S.isMaxLength(4000)).pipe(S.annotateKey({ description: "The words as written" })),
     language: S.String.pipe(
-      S.decodeTo(S.String.check(S.isPattern(/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/)), SchemaTransformation.toLowerCase()),
-      S.annotateKey({ description: "The language tag in lower case, such as en: decoding lowers one written EN" })
+      S.annotateKey({ description: "The language tag in lower case, such as en: decoding lowers one written EN" }),
+      S.decodeTo(S.String.check(S.isPattern(/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/)), SchemaTransformation.toLowerCase())
     )
   }).pipe($I.annoteSchema("TextNode", { description: "An object that is words in one language" }))
 ) {}
@@ -93,10 +96,39 @@ export declare namespace TextNode {
   }
 }
 
+/**
+ * Text between two quotes as Turtle and N-Triples both write it: `\\`, `"`, newline, carriage return and tab escaped.
+ *
+ * @example quoted('a "b"') // 'a \\"b\\"'
+ */
+export const quoted = (value: string): string =>
+  pipe(
+    value,
+    Str.replaceAll("\\", "\\\\"),
+    Str.replaceAll('"', '\\"'),
+    Str.replaceAll("\n", "\\n"),
+    Str.replaceAll("\r", "\\r"),
+    Str.replaceAll("\t", "\\t")
+  )
+
 /** What a triple says of its subject: a thing, a value, or words. */
-export const ObjectNode = NodeKind.mapMembers(() => Tuple.make(IriNode, LiteralNode, TextNode)).pipe(
+export const ObjectNode = NodeKind.mapMembers(() =>
+  Tuple.make(
+    IriNode.annotateKey({ description: "A named thing" }).pipe(S.Opaque<IriNode>()),
+    LiteralNode.annotateKey({ description: "A value with a datatype" }).pipe(S.Opaque<LiteralNode>()),
+    TextNode.annotateKey({ description: "Words with a language tag" }).pipe(S.Opaque<TextNode>())
+  )
+).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("ObjectNode", { description: "The object of a triple" })
+  $I.annoteSchema("ObjectNode", { description: "The object of a triple" }),
+  withStatics((schema) => ({
+    objectLine: (object: IriNode | LiteralNode | TextNode): string =>
+      schema.match(object, {
+        iri: (node) => `<${node.iri}>`,
+        literal: (node) => `"${quoted(node.value)}"^^<${node.datatype}>`,
+        text: (node) => `"${quoted(node.value)}"@${node.language}`
+      })
+  }))
 )
 /** Runtime type of {@link ObjectNode}. */
 export type ObjectNode = typeof ObjectNode.Type
@@ -112,7 +144,11 @@ export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>(
     predicate: Iri.pipe(S.annotateKey({ description: "The property it states" })),
     object: ObjectNode.pipe(S.annotateKey({ description: "The thing or value it states" }))
   }).pipe($I.annoteSchema("Triple", { description: "One statement of a graph" }))
-) {}
+) {
+  /** The canonical N-Triples line, without its final dot. */
+  static readonly lineOf = (triple: Triple): string =>
+    `<${triple.subject}> <${triple.predicate}> ${ObjectNode.objectLine(triple.object)}`
+}
 /** `Triple` on the wire. */
 export declare namespace Triple {
   export interface Encoded {
@@ -131,7 +167,7 @@ export const link: {
   (predicate: Iri, object: Iri): (subject: Iri) => Triple
   (subject: Iri, predicate: Iri, object: Iri): Triple
 } = dual(3, (subject: Iri, predicate: Iri, object: Iri): Triple =>
-  Triple.make({ subject, predicate, object: IriNode.make({ kind: "iri", iri: object }) })
+  Triple.make({ subject, predicate, object: IriNode.make({ iri: object }) })
 )
 
 /**
@@ -143,7 +179,7 @@ export const literal: {
   (predicate: Iri, value: string, datatype: Iri): (subject: Iri) => Triple
   (subject: Iri, predicate: Iri, value: string, datatype: Iri): Triple
 } = dual(4, (subject: Iri, predicate: Iri, value: string, datatype: Iri): Triple =>
-  Triple.make({ subject, predicate, object: LiteralNode.make({ kind: "literal", value, datatype }) })
+  Triple.make({ subject, predicate, object: LiteralNode.make({ value, datatype }) })
 )
 
 /**
@@ -155,43 +191,8 @@ export const text: {
   (predicate: Iri, value: string, language: string): (subject: Iri) => Triple
   (subject: Iri, predicate: Iri, value: string, language: string): Triple
 } = dual(4, (subject: Iri, predicate: Iri, value: string, language: string): Triple =>
-  Triple.make({ subject, predicate, object: TextNode.make({ kind: "text", value, language }) })
+  Triple.make({ subject, predicate, object: TextNode.make({ value, language }) })
 )
-
-/**
- * Text between two quotes as Turtle and N-Triples both write it: `\\`, `"`, newline, carriage return and tab escaped.
- *
- * @example quoted('a "b"') // 'a \\"b\\"'
- */
-export const quoted = (value: string): string =>
-  pipe(
-    value,
-    Str.replaceAll("\\", "\\\\"),
-    Str.replaceAll('"', '\\"'),
-    Str.replaceAll("\n", "\\n"),
-    Str.replaceAll("\r", "\\r"),
-    Str.replaceAll("\t", "\\t")
-  )
-
-/**
- * An object as N-Triples writes it: the form objects are sorted and compared by.
- *
- * @example objectLine(IriNode.make({ kind: "iri", iri })) // "<https://…>"
- */
-export const objectLine = (object: ObjectNode): string =>
-  ObjectNode.match(object, {
-    iri: (node) => `<${node.iri}>`,
-    literal: (node) => `"${quoted(node.value)}"^^<${node.datatype}>`,
-    text: (node) => `"${quoted(node.value)}"@${node.language}`
-  })
-
-/**
- * One line that tells a triple from every other: the triple as N-Triples writes it, less the final dot.
- *
- * @example lineOf(link(member, type, Member)) // "<…/Member/test_RaviWorks> <…#type> <…/ontology/Member>"
- */
-export const lineOf = (triple: Triple): string =>
-  `<${triple.subject}> <${triple.predicate}> ${objectLine(triple.object)}`
 
 /** A text's code points, one for each character. */
 const pointsOf = (text: string): ReadonlyArray<number> => A.getSomes(A.map(A.fromIterable(text), Str.codePointAt(0)))
@@ -215,7 +216,7 @@ export const byCodePoint: {
  * @example linesOf([link(member, type, Member)]) // ["<…/Member/test_RaviWorks> <…#type> <…/ontology/Member>"]
  */
 export const linesOf = (graph: ReadonlyArray<Triple>): ReadonlyArray<string> =>
-  A.sort(A.dedupe(A.map(graph, lineOf)), byCodePoint)
+  A.sort(A.dedupe(A.map(graph, Triple.lineOf)), byCodePoint)
 
 /**
  * The triples of `graph` that `other` does not hold.
@@ -226,6 +227,6 @@ export const without: {
   (other: ReadonlyArray<Triple>): (graph: ReadonlyArray<Triple>) => ReadonlyArray<Triple>
   (graph: ReadonlyArray<Triple>, other: ReadonlyArray<Triple>): ReadonlyArray<Triple>
 } = dual(2, (graph: ReadonlyArray<Triple>, other: ReadonlyArray<Triple>): ReadonlyArray<Triple> => {
-  const held = A.map(other, lineOf)
-  return A.filter(graph, (triple) => !A.contains(held, lineOf(triple)))
+  const held = A.map(other, Triple.lineOf)
+  return A.filter(graph, (triple) => !A.contains(held, Triple.lineOf(triple)))
 })

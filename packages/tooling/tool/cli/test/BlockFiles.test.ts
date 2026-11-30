@@ -814,7 +814,7 @@ describe("laws block-files", () => {
           "apps/shop/src/server/Orders.ts": "export const orders = 1\n",
           "apps/shop/src/server/Orders.aggregate.ts": "export const orders = 1\n",
           "packages/foundation/modeling/text/src/Text.codec.ts": "export const codec = 1\n",
-          "packages/widgets/src/Clipboard.browser.ts": "export const copy = 1\n",
+          "packages/widgets/src/Clipboard.service.ts": "export const copy = 1\n",
           "packages/tooling/tool/lint/src/Lint.rules.thing.ts": "export const thing = 1\n"
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
@@ -827,7 +827,83 @@ describe("laws block-files", () => {
         "err:   packages/drivers/sql/src/Sql.stack.ts ends .stack.ts, a kind a driver does not hold: give it the ending of what it is: the registry holds .stack.ts for the infrastructure (Kinds.schema.ts)",
         "err:   packages/foundation/modeling/text/src/Text.codec.ts ends .codec.ts, which is no kind in the registry: give it the ending of a kind a library holds, or add the kind to the registry (Kinds.schema.ts)",
         "err:   packages/tooling/tool/lint/src/Lint.rules.thing.ts ends .thing.ts, which is no kind in the registry: give it the ending of a kind a tool holds, or add the kind to the registry (Kinds.schema.ts)",
-        "err:   packages/widgets/src/Clipboard.browser.ts ends .browser.ts, a kind a library does not hold: give it the ending of what it is: the registry holds .browser.ts for the client, an app (Kinds.schema.ts)"
+        "err:   packages/widgets/src/Clipboard.service.ts ends .service.ts, a kind a library does not hold: give it the ending of what it is: the registry holds .service.ts for the kernel, a driver, the infrastructure, the ontology, a tool, an app (Kinds.schema.ts)"
+      ])
+    })
+  )
+
+  // The UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29; the app's value and hook, 2026-11-30).
+  // Each case below was refused before the registry learned it. No file was renamed with it.
+  const batch = {
+    "packages/shop/web/package.json": json({ name: "@x/shop-web", beep: { layer: "web" } }),
+    "packages/shop/web/src/Items/ItemsTable.component.tsx": "export const ItemsTable = () => null\n",
+    "packages/shop/web/src/Items/values/Filter.value.ts": "export const Filter = 1\n",
+    "packages/shop/web/src/Items/Clipboard.browser.ts": "export const copy = 1\n",
+    "packages/shop/web/src/Items/Items.hook.ts": "export const useItems = () => 1\n",
+    "packages/shop/web/src/Reader.main.ts": "export const read = 1\n",
+    "packages/review/package.json": json({ name: "@x/review", beep: { family: "ui-system", layer: "review" } }),
+    "packages/review/src/Grid/values/Column.value.ts": "export const Column = 1\n",
+    "packages/review/src/Grid/Focus.browser.ts": "export const focus = 1\n",
+    "packages/review/src/Review.runtime.ts": "export const runtime = 1\n",
+    "apps/shop/package.json": json({ name: "@x/shop-app" }),
+    "apps/shop/src/web/Jobs/values/JobFilter.value.ts": "export const JobFilter = 1\n",
+    "apps/shop/src/web/Jobs/Jobs.hook.ts": "export const useJobs = () => 1\n",
+    "packages/widgets/package.json": json({ name: "@x/widgets", beep: { family: "ui-system", layer: "library" } }),
+    "packages/widgets/src/values/Theme.value.ts": "export const Theme = 1\n",
+    "packages/widgets/src/SaveFile.browser.ts": "export const save = 1\n",
+    "packages/widgets/src/Theme.hook.ts": "export const useTheme = () => 1\n",
+    "packages/widgets/src/Page.runtime.ts": "export const runtime = 1\n",
+    "packages/widgets/src/Fonts.data.ts": "export const fonts = 1\n"
+  }
+
+  it.effect(
+    "holds each kind of the UI layers' batch in the web, the review kit, an app and a library",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(batch, Effect.map(blockFiles(), render(blockFilesSentence)))
+      expect(printed(report)).toEqual([
+        "out: block-files:check OK  15 files in 4 packages, each ending a kind its layer holds and each block in the file its ending names"
+      ])
+    })
+  )
+
+  // Until the goal's later steps, a UI layer's `.value.ts` is asked its ending alone: neither `values/` nor the name it
+  // exports, which a domain's and a contract's are asked.
+  it.effect(
+    "asks a UI layer's value file its ending alone, not yet its folder or its name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...batch,
+          "packages/shop/web/src/Items/Level.value.ts": "export const Size = 1\n",
+          "packages/widgets/src/Loose.value.ts": "export const Other = 1\n"
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(report.failed).toBe(false)
+    })
+  )
+
+  it.effect(
+    "still refuses a kind of the batch in a layer it does not join",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...placed,
+          ...batch,
+          "packages/client/package.json": json({ name: "@x/client", beep: { family: "web-kit" } }),
+          "packages/client/src/Filter.value.ts": "export const Filter = 1\n",
+          "packages/client/src/Items.hook.ts": "export const useItems = () => 1\n",
+          "packages/shop/domain/src/Basket/BasketTable.component.tsx": "export const BasketTable = () => null\n",
+          "packages/review/src/Review.main.ts": "export const run = 1\n"
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(report.failed).toBe(true)
+      expect(A.drop(printed(report), 1)).toEqual([
+        "err:   packages/client/src/Filter.value.ts ends .value.ts, a kind the client does not hold: give it the ending of what it is: the registry holds .value.ts for a contract, a domain, a web, the review kit, an app, a library (Kinds.schema.ts)",
+        "err:   packages/client/src/Items.hook.ts ends .hook.ts, a kind the client does not hold: give it the ending of what it is: the registry holds .hook.ts for a web, a driver, the review kit, an app, a library (Kinds.schema.ts)",
+        "err:   packages/review/src/Review.main.ts ends .main.ts, a kind the review kit does not hold: give it the ending of what it is: the registry holds .main.ts for a web, the ontology, a tool, an app (Kinds.schema.ts)",
+        "err:   packages/shop/domain/src/Basket/BasketTable.component.tsx ends .component.tsx, a kind a domain does not hold: move it to the web package of its context, or give it the ending of what it is"
       ])
     })
   )

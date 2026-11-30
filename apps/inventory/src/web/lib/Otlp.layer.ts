@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
@@ -49,9 +50,8 @@ const exporters = Layer.mergeAll(
   Layer.provide(FetchHttpClient.layer)
 )
 
-/** Builds the exporters for the life of the page, plugs them into the browser's runtime, and says so in one line. */
-export const start = Effect.gen(function* () {
-  const scope = yield* Scope.make()
+/** The exporters built into `scope`, plugged into the browser's runtime, and one line that says so. */
+const startedIn = Effect.fnUntraced(function* (scope: Scope.Closeable): Effect.fn.Return<void> {
   const context = yield* Layer.buildWithScope(exporters, scope)
   plugIn({ tracer: Context.get(context, Tracer.Tracer), loggers: [...Context.get(context, Logger.CurrentLoggers)] })
   const flusher = Context.get(context, OtlpExporter.Flusher)
@@ -72,3 +72,14 @@ export const start = Effect.gen(function* () {
   yield* Meter.put(pageLoads, { "http.route": page }, 1)
   yield* Effect.logInfo("Browser telemetry started").pipe(Effect.annotateLogs(path))
 })
+
+/**
+ * Builds the exporters for the life of the page, plugs them into the browser's runtime, and says so in one line. Their
+ * scope is opened by hand and never closed while they run: a page has no moment to close it, and what waits is sent
+ * when the page is hidden. If they cannot be started, the scope is closed here, so half of them are not left running.
+ */
+export const start = Effect.uninterruptibleMask((restore) =>
+  Effect.flatMap(Scope.make(), (scope) =>
+    restore(startedIn(scope)).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))))
+  )
+)
