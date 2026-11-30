@@ -15,8 +15,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
@@ -78,5 +80,47 @@ describe("every command and every refusal has a story", () => {
   it("does not credit a name to a longer one that ends or starts with it", () => {
     const added: ReadonlyArray<Told> = [...Catalog.commands, { tag: "Import", rejects: [{ tag: "History" }] }]
     expect(untold(added, stories)).toEqual({ commands: ["Import"], rejections: ["History"] })
+  })
+})
+/** The model's reads by kind, each named by the step a story asserts it with. A model may leave out its queries. */
+const readSteps = (): ReadonlyArray<{ readonly step: string; readonly name: string }> => {
+  const { views, streams, queries } = Catalog.definitions
+  assertDefined(queries)
+  return [
+    ...A.map(views, (view) => ({ step: "view", name: view.viewName })),
+    ...A.map(streams, (stream) => ({ step: "streamed", name: stream.streamName })),
+    ...A.map(queries, (query) => ({ step: "query", name: query.queryName }))
+  ]
+}
+
+/**
+ * The reads no story asserts: a view with no `Story.view`, a stream with no `Story.streamed`, a query with no
+ * `Story.query`.
+ */
+type ReadStep = ReturnType<typeof readSteps>[number]
+
+const unread: {
+  (stories: ReadonlyArray<string>): (reads: ReadonlyArray<ReadStep>) => ReadonlyArray<string>
+  (reads: ReadonlyArray<ReadStep>, stories: ReadonlyArray<string>): ReadonlyArray<string>
+} = dual(2, (reads: ReadonlyArray<ReadStep>, stories: ReadonlyArray<string>) =>
+  A.filterMap(reads, ({ step, name }) =>
+    A.some(stories, (story) => new RegExp(`Story\\.${step}\\(${name}(?![\\w$])`).test(story))
+      ? Result.failVoid
+      : Result.succeed(`Story.${step}(${name}`)
+  )
+)
+
+describe("every read of the model has a story step", () => {
+  it("each view, stream and query of the model is asserted by its own step in a story file", () => {
+    // The model declares at least one read of each kind, so none of the three steps is held vacuously.
+    expect(A.dedupe(A.map(readSteps(), ({ step }) => step))).toEqual(["view", "streamed", "query"])
+    expect(unread(readSteps(), stories)).toEqual([])
+  })
+
+  it("names a read whose only step is taken out, and a read added with none", () => {
+    const without = A.map(stories, Str.replaceAll("Story.query(ImportReview", "Story.query(Elsewhere"))
+    expect(unread(readSteps(), without)).toEqual(["Story.query(ImportReview"])
+    const added = [...readSteps(), { step: "query", name: "Import" }]
+    expect(unread(added, stories)).toEqual(["Story.query(Import"])
   })
 })
