@@ -320,7 +320,7 @@ export const schemaIdiomHookSays = Effect.fn("EditHook.schemaIdiomHookSays")(
  *
  * @category use-cases
  */
-export const schemaIdiomHookMain = Effect.fn("EditHook.schemaIdiomHookMain")(function* (
+export const schemaIdiomHookSaid = Effect.fn("EditHook.schemaIdiomHookSaid")(function* (
   payload: string
 ): Effect.fn.Return<void, never, Platform | Stdio.Stdio> {
   const said = yield* fromHere((here) => schemaIdiomHookSays({ payload, here }))

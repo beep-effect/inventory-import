@@ -74,7 +74,7 @@ const lawHook = (hook: LawHook) =>
 const schemaIdiomHook = Effect.fn("Hook.schemaIdiom")(function* (): Effect.fn.Return<void, never, HookServices> {
   const payload = yield* hookPayload
   const edit = yield* Effect.promise(() => import("./EditHook.task.ts"))
-  yield* edit.schemaIdiomHookMain(payload)
+  yield* edit.schemaIdiomHookSaid(payload)
 })
 
 /** `hook bash`. */
