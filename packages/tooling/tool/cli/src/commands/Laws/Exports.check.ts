@@ -2,8 +2,11 @@
  * A design-system package's exact exports, held to account (decision "ui-packages brief", (b)). Run from the
  * package's folder. Every file under `src/components` and `src/hooks` has exactly one export entry, and every entry
  * names a file that exists, so a component the shadcn CLI adds cannot be forgotten and no entry points at nothing.
- * A design-system package's exports are exact: no wildcard. A domain and a contract export the other way, one pattern
- * key for each kind they open (`laws boundaries`, decision 25b); this law is run for `packages/foundation/ui-system/ui` only.
+ * A key into the vendored folders is exact: no wildcard. The kit's house files export the other way, one pattern key
+ * for each kind the kit opens (2026-11-29, the kit's house files get pattern keys, the vendored files stay), held by
+ * `laws pattern-keys`, so a wildcard whose target is outside the vendored folders is that law's and not refused here;
+ * a domain and a contract are `laws boundaries`' (decision 25b). This law is run for
+ * `packages/foundation/ui-system/ui` only.
  *
  * @packageDocumentation
  */
@@ -106,6 +109,10 @@ export const exportsSentence: (finding: ExportsFinding) => Line = ExportsFinding
   Unlisted: ({ file }) => err(`  ${file}: no export entry`)
 })
 
+/** Whether a target, from the package's folder, is in a vendored folder: `./src/components/button.tsx`. */
+const intoVendored = (target: string): boolean =>
+  A.some(kitVendored, (folder) => Str.startsWith(`./${folder}/`)(target) || Str.startsWith(`${folder}/`)(target))
+
 /**
  * Checks the `package.json` of the folder the command was started in.
  *
@@ -124,7 +131,9 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
     entries,
     Effect.fnUntraced(function* ([key, target]): Effect.fn.Return<ReadonlyArray<ExportsFinding>, never> {
       if (Str.includes("*")(key) || Str.includes("*")(String(target)))
-        return A.of<ExportsFinding>(ExportsFinding.cases.Wildcard.make({ key }))
+        return !P.isString(target) || intoVendored(target)
+          ? A.of<ExportsFinding>(ExportsFinding.cases.Wildcard.make({ key }))
+          : A.empty<ExportsFinding>()
       if (!P.isString(target) || !(yield* repo.exists(repo.join(root, target))))
         return A.of<ExportsFinding>(ExportsFinding.cases.NamesNoFile.make({ key }))
       return A.empty<ExportsFinding>()
