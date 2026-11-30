@@ -34,8 +34,10 @@ describe("a return to a screen", () => {
       // AtomRegistry.ts:681,688 and Atom.ts:2532 in effect/reactivity read the library's wall clock.
       yield* libraryClockFaked
       let reads = 0
-      const layer = Layer.succeed(RowServer, {
-        rows: answersAfter("20 millis")(Effect.sync(() => `rows of read ${++reads}`))
+      const layer = Layer.sync(RowServer, () => {
+        // Answers after a moment, as a server does, on the test's clock.
+        const rows: RowServerShape["rows"] = answersAfter("20 millis")(Effect.sync(() => `rows of read ${++reads}`))
+        return RowServer.of({ rows })
       })
       const rows = makeApiAtoms(RowServer).query((server) => server.rows, {
         keep: "unwatched",

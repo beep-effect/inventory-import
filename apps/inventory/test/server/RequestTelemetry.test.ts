@@ -61,6 +61,9 @@ const app = inMemoryApp({
 /** One recording exporter per request: the spans it was handed, and whether its scope has been closed. */
 type Exported = { readonly spans: ReadonlyArray<string>; readonly ended: number; readonly closed: boolean }
 
+/** The collector's stand-in as a layer: the one place this file provides `Collector`. */
+const collecting = (exporters: typeof Collector.Service) => Layer.succeed(Collector, exporters)
+
 /** A `fetch` built as the Worker's, with `collector` per request, and what it handed to `waitUntil`. */
 const serving = (collector: O.Option<(scope: Scope.Scope) => Effect.Effect<Tracer.Tracer>>) =>
   Effect.contextWith((context: Context.Context<never>) => {
@@ -72,8 +75,7 @@ const serving = (collector: O.Option<(scope: Scope.Scope) => Effect.Effect<Trace
           app: Layer.merge(app, time),
           telemetry: RequestTelemetry.layer.pipe(
             Layer.provide(
-              Layer.succeed(
-                Collector,
+              collecting(
                 O.map(
                   collector,
                   (make) => (scope: Scope.Scope) =>
@@ -173,9 +175,8 @@ it.effect(
   "gives open spans two seconds and a silent exporter four more seconds after the answer",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const closing = yield* Deferred.make<void>()
-    const silentCollector = Layer.succeed(
-      Collector,
-      O.some((scope) =>
+    const silentCollector = collecting(
+      O.some((scope: Scope.Scope) =>
         Scope.addFinalizer(
           scope,
           Deferred.succeed(closing, undefined).pipe(Effect.andThen(Effect.never), Effect.interruptible)

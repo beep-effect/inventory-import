@@ -43,12 +43,9 @@ const dana = Member.make({
   organizationId: OrganizationId.make("org_prairie"),
   organizationName: "Example Works (test)"
 })
-const Audit = Layer.mergeAll(
-  AuditTrailStoreD1,
-  PeopleStoreD1,
-  Layer.succeed(CurrentActor, dana),
-  SecureRandom.layerWebCrypto
-).pipe(Layer.provideMerge(TestDatabase))
+const Audit = Layer.mergeAll(AuditTrailStoreD1, PeopleStoreD1, SecureRandom.layerWebCrypto).pipe(
+  Layer.provideMerge(TestDatabase)
+)
 const Imports = ImportStoreD1.pipe(Layer.provideMerge(TestDatabase))
 
 const finishDraft = Effect.fnUntraced(function* (
@@ -82,14 +79,15 @@ layer(Audit, { timeout: "60 seconds" })("the audit trail on D1", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof changeRole>>,
-      AuditTrailStore | PeopleStore | CurrentActor | SecureRandom.SecureRandom | SqlClient.SqlClient
+      AuditTrailStore | PeopleStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const earlier = Date.UTC(2026, 10, 29)
       yield* TestClock.setTime(earlier)
       const member = MemberId.make("mem_marcus")
-      yield* changeRole({ member, command: ChangeRole.make({ role: "viewer" }) })
+      const asDana = Effect.provideService(CurrentActor, dana)
+      yield* changeRole({ member, command: ChangeRole.make({ role: "viewer" }) }).pipe(asDana)
       yield* TestClock.adjust("1 second")
-      yield* changeRole({ member, command: ChangeRole.make({ role: "editor" }) })
+      yield* changeRole({ member, command: ChangeRole.make({ role: "editor" }) }).pipe(asDana)
 
       const sql = yield* SqlClient.SqlClient
       // Give an unordered scan an oldest-first index in this disposable database.
