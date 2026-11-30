@@ -16,6 +16,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -63,7 +64,10 @@ class DefaultsRead extends S.Opaque<DefaultsRead, { readonly brand: unique symbo
 
 export type { DefaultsPlace, DefaultsRead }
 
-const text = (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString)
+const text: {
+  (key: string): (node: Node) => O.Option<string>
+  (node: Node, key: string): O.Option<string>
+} = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 
 // What a comparison's side is once its brackets and its type notes are taken off: `(x as Y)!` is `x`.
 const wrappers = ["ParenthesizedExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]
@@ -76,16 +80,28 @@ const bare = (node: Node): Node => {
   return at
 }
 
-const named = (node: Node, name: string): boolean =>
-  node.type === "Identifier" && O.exists(text(node, "name"), (own) => own === name)
+const named: {
+  (name: string): (node: Node) => boolean
+  (node: Node, name: string): boolean
+} = dual(
+  2,
+  (node: Node, name: string): boolean =>
+    node.type === "Identifier" && O.exists(text(node, "name"), (own) => own === name)
+)
 const isMissing = (node: Node): boolean =>
   named(node, "undefined") || (node.type === "Literal" && O.exists(text(node, "raw"), (raw) => raw === "null"))
 // `typeof x === "undefined"` asks the same thing in other words.
-const isTypeofMissing = (one: Node, other: Node): boolean =>
-  one.type === "UnaryExpression" &&
-  O.exists(text(one, "operator"), (operator) => operator === "typeof") &&
-  other.type === "Literal" &&
-  O.exists(text(other, "value"), (value) => value === "undefined")
+const isTypeofMissing: {
+  (other: Node): (one: Node) => boolean
+  (one: Node, other: Node): boolean
+} = dual(
+  2,
+  (one: Node, other: Node): boolean =>
+    one.type === "UnaryExpression" &&
+    O.exists(text(one, "operator"), (operator) => operator === "typeof") &&
+    other.type === "Literal" &&
+    O.exists(text(other, "value"), (value) => value === "undefined")
+)
 
 const comparisons = ["===", "!==", "==", "!="]
 // `x || ""` is `x ?? ""` in older words. Told from a condition (`a || b`) by its right side being a value written out.
@@ -124,17 +140,27 @@ const memberName = (node: Node): O.Option<string> =>
   node.type === "MemberExpression" && node["computed"] !== true
     ? O.flatMap(child(node, "property"), (property) => text(property, "name"))
     : O.none()
-const memberOf = (node: Node, module: string, name: string): boolean =>
-  O.exists(memberName(node), (own) => own === name) &&
-  O.exists(child(node, "object"), (object) => named(object, module))
+const memberOf: {
+  (module: string, name: string): (node: Node) => boolean
+  (node: Node, module: string, name: string): boolean
+} = dual(
+  3,
+  (node: Node, module: string, name: string): boolean =>
+    O.exists(memberName(node), (own) => own === name) &&
+    O.exists(child(node, "object"), (object) => named(object, module))
+)
 const argumentsOf = (node: Node): ReadonlyArray<Node> =>
   A.isArray(node["arguments"]) ? A.filter(node["arguments"], isNode) : []
 const called = (node: Node): Node => O.getOrElse(child(bare(node), "callee"), () => bare(node))
-const propertyIs = (node: Node, name: string): boolean =>
+const propertyIs: {
+  (name: string): (node: Node) => boolean
+  (node: Node, name: string): boolean
+} = dual(2, (node: Node, name: string): boolean =>
   O.exists(
     child(node, "key"),
     (key) => named(key, name) || (key.type === "Literal" && O.exists(text(key, "value"), (value) => value === name))
   )
+)
 const decodingWrapper = (node: Node): boolean => {
   const callee = called(node)
   if (named(callee, "absentAsNone") || named(callee, "emptyWhenLeftOut")) return true
@@ -162,7 +188,10 @@ const decodingWrapper = (node: Node): boolean => {
   }
   return false
 }
-const optionalIsWrapped = (node: Node, ancestors: ReadonlyArray<Node>): boolean => {
+const optionalIsWrapped: {
+  (ancestors: ReadonlyArray<Node>): (node: Node) => boolean
+  (node: Node, ancestors: ReadonlyArray<Node>): boolean
+} = dual(2, (node: Node, ancestors: ReadonlyArray<Node>): boolean => {
   let current = node
   for (const parent of A.reverse(ancestors)) {
     if (A.contains(wrappers, parent.type)) {
@@ -191,7 +220,7 @@ const optionalIsWrapped = (node: Node, ancestors: ReadonlyArray<Node>): boolean 
     current = parent
   }
   return false
-}
+})
 const literalFallback = (node: Node): boolean => {
   const value = bare(node)
   return (
@@ -207,7 +236,10 @@ const literalFallback = (node: Node): boolean => {
       O.exists(child(value, "argument"), (argument) => argument.type === "Literal" && P.isNumber(argument["value"])))
   )
 }
-const testGuard = (node: Node, ancestors: ReadonlyArray<Node>): boolean => {
+const testGuard: {
+  (ancestors: ReadonlyArray<Node>): (node: Node) => boolean
+  (node: Node, ancestors: ReadonlyArray<Node>): boolean
+} = dual(2, (node: Node, ancestors: ReadonlyArray<Node>): boolean => {
   if (node.type !== "CallExpression") return false
   const callee = called(node)
   const guard =
@@ -227,18 +259,21 @@ const testGuard = (node: Node, ancestors: ReadonlyArray<Node>): boolean => {
     current = parent
   }
   return false
-}
+})
 
 // A component's first parameter owns its props, including reads captured by callbacks. A callback
 // parameter or local declaration that binds the same name cuts off that outer prop's scope.
-const bindingHas = (node: Node, name: string): boolean => {
+const bindingHas: {
+  (name: string): (node: Node) => boolean
+  (node: Node, name: string): boolean
+} = dual(2, (node: Node, name: string): boolean => {
   if (named(node, name)) return true
   if (node.type === "AssignmentPattern") return O.exists(child(node, "left"), (left) => bindingHas(left, name))
   if (node.type === "Property") return O.exists(child(node, "value"), (value) => bindingHas(value, name))
   if (node.type === "ObjectPattern" || node.type === "ArrayPattern" || node.type === "RestElement")
     return A.some(children(node), (child) => bindingHas(child, name))
   return false
-}
+})
 const functions = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"]
 // A function draws when its own body holds JSX. JSX inside a function it makes is that function's: a factory that
 // returns a renderer is no component.
@@ -246,24 +281,39 @@ const drawsJsx = (node: Node): boolean =>
   node.type === "JSXElement" ||
   node.type === "JSXFragment" ||
   A.some(children(node), (inner) => !A.contains(functions, inner.type) && drawsJsx(inner))
-const declares = (statement: Node, name: string): boolean =>
-  statement.type === "VariableDeclaration" &&
-  A.some(children(statement), (declaration) =>
-    O.exists(child(declaration, "id"), (binding) => bindingHas(binding, name))
-  )
+const declares: {
+  (name: string): (statement: Node) => boolean
+  (statement: Node, name: string): boolean
+} = dual(
+  2,
+  (statement: Node, name: string): boolean =>
+    statement.type === "VariableDeclaration" &&
+    A.some(children(statement), (declaration) =>
+      O.exists(child(declaration, "id"), (binding) => bindingHas(binding, name))
+    )
+)
 // A name a `catch` or a loop binds is that clause's own, as a block's declaration is.
-const rebinds = (scope: Node, name: string): boolean =>
-  (scope.type === "BlockStatement" && A.some(children(scope), (statement) => declares(statement, name))) ||
-  (scope.type === "CatchClause" && O.exists(child(scope, "param"), (param) => bindingHas(param, name))) ||
-  (scope.type === "ForStatement" && O.exists(child(scope, "init"), (init) => declares(init, name))) ||
-  ((scope.type === "ForInStatement" || scope.type === "ForOfStatement") &&
-    O.exists(child(scope, "left"), (left) => declares(left, name)))
+const rebinds: {
+  (name: string): (scope: Node) => boolean
+  (scope: Node, name: string): boolean
+} = dual(
+  2,
+  (scope: Node, name: string): boolean =>
+    (scope.type === "BlockStatement" && A.some(children(scope), (statement) => declares(statement, name))) ||
+    (scope.type === "CatchClause" && O.exists(child(scope, "param"), (param) => bindingHas(param, name))) ||
+    (scope.type === "ForStatement" && O.exists(child(scope, "init"), (init) => declares(init, name))) ||
+    ((scope.type === "ForInStatement" || scope.type === "ForOfStatement") &&
+      O.exists(child(scope, "left"), (left) => declares(left, name)))
+)
 // `props.title` and `props["aria-label"]` read a prop; `props[key]` reads whatever `key` holds.
 const propRead = (value: Node): boolean =>
   value.type === "MemberExpression" &&
   (value["computed"] !== true ||
     O.exists(child(value, "property"), (key) => key.type === "Literal" && P.isString(key["value"])))
-const ownProp = (value: Node, ancestors: ReadonlyArray<Node>): boolean => {
+const ownProp: {
+  (ancestors: ReadonlyArray<Node>): (value: Node) => boolean
+  (value: Node, ancestors: ReadonlyArray<Node>): boolean
+} = dual(2, (value: Node, ancestors: ReadonlyArray<Node>): boolean => {
   const reference = propRead(value) ? child(value, "object") : O.some(value)
   const localName = O.flatMap(reference, (node) => (node.type === "Identifier" ? text(node, "name") : O.none()))
   if (O.isNone(localName)) return false
@@ -288,109 +338,133 @@ const ownProp = (value: Node, ancestors: ReadonlyArray<Node>): boolean => {
     )
   }
   return false
-}
+})
 
-const kindOf = (
-  node: Node,
-  screen: boolean,
-  test: boolean,
-  business: boolean,
-  src: boolean,
-  ancestors: ReadonlyArray<Node>
-): O.Option<DefaultsKind> => {
-  if (src && !test && node.type === "CallExpression") {
-    const callee = O.map(child(node, "callee"), bare)
+const kindOf: {
+  (
+    screen: boolean,
+    test: boolean,
+    business: boolean,
+    src: boolean,
+    ancestors: ReadonlyArray<Node>
+  ): (node: Node) => O.Option<DefaultsKind>
+  (
+    node: Node,
+    screen: boolean,
+    test: boolean,
+    business: boolean,
+    src: boolean,
+    ancestors: ReadonlyArray<Node>
+  ): O.Option<DefaultsKind>
+} = dual(
+  6,
+  (
+    node: Node,
+    screen: boolean,
+    test: boolean,
+    business: boolean,
+    src: boolean,
+    ancestors: ReadonlyArray<Node>
+  ): O.Option<DefaultsKind> => {
+    if (src && !test && node.type === "CallExpression") {
+      const callee = O.map(child(node, "callee"), bare)
+      if (
+        O.exists(
+          callee,
+          (one) =>
+            memberOf(one, "Result", "getOrThrow") ||
+            memberOf(one, "O", "getOrThrow") ||
+            memberOf(one, "Effect", "runSync")
+        )
+      )
+        return O.some("fallback")
+    }
     if (
+      src &&
+      !test &&
+      (memberOf(node, "Result", "getOrThrow") ||
+        memberOf(node, "O", "getOrThrow") ||
+        memberOf(node, "Effect", "runSync"))
+    ) {
+      const parent = A.last(ancestors)
+      if (
+        O.exists(
+          parent,
+          (one) =>
+            one.type === "CallExpression" &&
+            (named(called(one), "pipe") || O.exists(memberName(called(one)), (name) => name === "pipe")) &&
+            A.some(
+              argumentsOf(one),
+              (argument, index) => argument === node && (!named(called(one), "pipe") || index > 0)
+            )
+        )
+      )
+        return O.some("fallback")
+    }
+    if (test && testGuard(node, ancestors)) return O.some("absence")
+    if (
+      business &&
+      node.type === "Property" &&
+      node["computed"] !== true &&
+      propertyIs(node, "onNone") &&
       O.exists(
-        callee,
-        (one) =>
-          memberOf(one, "Result", "getOrThrow") ||
-          memberOf(one, "O", "getOrThrow") ||
-          memberOf(one, "Effect", "runSync")
+        child(node, "value"),
+        (value) =>
+          value.type === "ArrowFunctionExpression" &&
+          value["async"] !== true &&
+          A.isArray(value["params"]) &&
+          A.isArrayEmpty(value["params"]) &&
+          O.exists(child(value, "body"), literalFallback)
       )
     )
       return O.some("fallback")
-  }
-  if (
-    src &&
-    !test &&
-    (memberOf(node, "Result", "getOrThrow") || memberOf(node, "O", "getOrThrow") || memberOf(node, "Effect", "runSync"))
-  ) {
-    const parent = A.last(ancestors)
-    if (
-      O.exists(
-        parent,
-        (one) =>
-          one.type === "CallExpression" &&
-          (named(called(one), "pipe") || O.exists(memberName(called(one)), (name) => name === "pipe")) &&
-          A.some(argumentsOf(one), (argument, index) => argument === node && (!named(called(one), "pipe") || index > 0))
-      )
-    )
-      return O.some("fallback")
-  }
-  if (test && testGuard(node, ancestors)) return O.some("absence")
-  if (
-    business &&
-    node.type === "Property" &&
-    node["computed"] !== true &&
-    propertyIs(node, "onNone") &&
-    O.exists(
-      child(node, "value"),
-      (value) =>
-        value.type === "ArrowFunctionExpression" &&
-        value["async"] !== true &&
-        A.isArray(value["params"]) &&
-        A.isArrayEmpty(value["params"]) &&
-        O.exists(child(value, "body"), literalFallback)
-    )
-  )
-    return O.some("fallback")
-  if (business && memberOf(node, "S", "optionalKey") && !optionalIsWrapped(node, ancestors)) return O.some("absence")
+    if (business && memberOf(node, "S", "optionalKey") && !optionalIsWrapped(node, ancestors)) return O.some("absence")
 
-  const operator = text(node, "operator")
-  const is = (written: string): boolean => O.exists(operator, (own) => own === written)
-  if (node.type === "LogicalExpression" && is("??")) return O.some("fallback")
-  if (node.type === "AssignmentExpression" && is("??=")) return O.some("fallback")
-  // `(n = 0) =>` and `const { n = 0 } = x`: the same fallback, written where the name is bound.
-  if (node.type === "AssignmentPattern" && !screen) return O.some("fallback")
-  if (
-    ((node.type === "LogicalExpression" && is("||")) || (node.type === "AssignmentExpression" && is("||="))) &&
-    O.exists(child(node, "right"), (right) => A.contains(writtenOut, bare(right).type))
-  ) {
-    return O.some("fallback")
+    const operator = text(node, "operator")
+    const is = (written: string): boolean => O.exists(operator, (own) => own === written)
+    if (node.type === "LogicalExpression" && is("??")) return O.some("fallback")
+    if (node.type === "AssignmentExpression" && is("??=")) return O.some("fallback")
+    // `(n = 0) =>` and `const { n = 0 } = x`: the same fallback, written where the name is bound.
+    if (node.type === "AssignmentPattern" && !screen) return O.some("fallback")
+    if (
+      ((node.type === "LogicalExpression" && is("||")) || (node.type === "AssignmentExpression" && is("||="))) &&
+      O.exists(child(node, "right"), (right) => A.contains(writtenOut, bare(right).type))
+    ) {
+      return O.some("fallback")
+    }
+    if (node.type === "BinaryExpression" && O.exists(operator, (own) => A.contains(comparisons, own))) {
+      return O.flatMap(child(node, "left"), (left) =>
+        O.flatMap(child(node, "right"), (right) => {
+          const one = bare(left)
+          const other = bare(right)
+          if (
+            screen &&
+            (is("===") || is("!==")) &&
+            ((named(one, "undefined") && ownProp(other, ancestors)) ||
+              (named(other, "undefined") && ownProp(one, ancestors)))
+          )
+            return O.none()
+          return isMissing(one) || isMissing(other) || isTypeofMissing(one, other) || isTypeofMissing(other, one)
+            ? O.some<DefaultsKind>("absence")
+            : O.none()
+        })
+      )
+    }
+    if (node.type === "MemberExpression" && node["computed"] !== true) {
+      return O.flatMap(child(node, "property"), (property) =>
+        O.flatMap(text(property, "name"), (name) => {
+          if (A.contains(fallbacks, name)) return O.some<DefaultsKind>("fallback")
+          if (A.contains(unwraps, name)) return O.some<DefaultsKind>("unwrap")
+          const onSchema = O.exists(child(node, "object"), (object) =>
+            A.some(schemaModules, (module) => named(object, module))
+          )
+          return A.contains(cleanUps, name) && !onSchema ? O.some<DefaultsKind>("normalise") : O.none()
+        })
+      )
+    }
+    return O.none()
   }
-  if (node.type === "BinaryExpression" && O.exists(operator, (own) => A.contains(comparisons, own))) {
-    return O.flatMap(child(node, "left"), (left) =>
-      O.flatMap(child(node, "right"), (right) => {
-        const one = bare(left)
-        const other = bare(right)
-        if (
-          screen &&
-          (is("===") || is("!==")) &&
-          ((named(one, "undefined") && ownProp(other, ancestors)) ||
-            (named(other, "undefined") && ownProp(one, ancestors)))
-        )
-          return O.none()
-        return isMissing(one) || isMissing(other) || isTypeofMissing(one, other) || isTypeofMissing(other, one)
-          ? O.some<DefaultsKind>("absence")
-          : O.none()
-      })
-    )
-  }
-  if (node.type === "MemberExpression" && node["computed"] !== true) {
-    return O.flatMap(child(node, "property"), (property) =>
-      O.flatMap(text(property, "name"), (name) => {
-        if (A.contains(fallbacks, name)) return O.some<DefaultsKind>("fallback")
-        if (A.contains(unwraps, name)) return O.some<DefaultsKind>("unwrap")
-        const onSchema = O.exists(child(node, "object"), (object) =>
-          A.some(schemaModules, (module) => named(object, module))
-        )
-        return A.contains(cleanUps, name) && !onSchema ? O.some<DefaultsKind>("normalise") : O.none()
-      })
-    )
-  }
-  return O.none()
-}
+)
 
 /**
  * The places of one file, in the order they are written.

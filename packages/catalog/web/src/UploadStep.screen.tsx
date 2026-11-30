@@ -44,6 +44,7 @@ import { Progress } from "@inventory/ui/components/progress"
 
 import { catalogRuntime } from "./Catalog.runtime.ts"
 import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
+import { NewerVersion } from "./NewerVersion.screen.tsx"
 import { pastImportColumnsShortAtom, pastImportRows } from "./PastImports.screen.tsx"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
 import { UploadState, fileNameOf, isBusy, isStoppable, progressOf } from "./Upload.state.ts"
@@ -389,7 +390,9 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
         Refused: () => clear(),
         Failed: ({ step }) => {
           if (step === "read") clear()
-        }
+        },
+        // Kept: after the reload, Continue reads it again from this browser.
+        Outdated: () => {}
       })
     })
   }
@@ -435,6 +438,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
   const dragging = useAtomValue(fileOverPage) && props.canImport && !busy
 
   const failed = O.liftPredicate(UploadState.guards.Failed)(state)
+  const outdated = UploadState.guards.Outdated(state)
   const refused = O.map(O.liftPredicate(UploadState.guards.Refused)(state), (state) => state.problem)
   return (
     <div
@@ -464,8 +468,13 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
               </AlertDescription>
             </Alert>
           ) : null}
+          {outdated ? (
+            // The page is older than the server: the person reloads when ready; the page never reloads by itself. In
+            // the place of the offer to continue, which would only fail the same way until the page is reloaded.
+            <NewerVersion />
+          ) : null}
           {O.match(
-            O.filter(stopped, () => offered),
+            O.filter(stopped, () => offered && !outdated),
             {
               onNone: () => null,
               onSome: ({ file: stopped }) => (
