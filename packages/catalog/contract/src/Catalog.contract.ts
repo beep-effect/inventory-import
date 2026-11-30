@@ -317,6 +317,14 @@ export declare namespace ItemQueryParams {
   }
 }
 
+/**
+ * The parameters of `ItemQueryParams` that hold what a person typed: the search words and the filters' values. A
+ * request's span keeps their names and writes `REDACTED` for what they hold (Benjamin, 2026-11-29, "a span never
+ * carries what the person typed in search or filters"): the server gives these names to
+ * `UrlParams.CurrentRedactedNames`. A new parameter a person types into is added here.
+ */
+export const typedItemQueryParams: ReadonlyArray<keyof ItemQueryParams.Encoded> = ["search", "filters"]
+
 /** The item id in the address matches no item of the caller's organization: never there, or taken back. */
 export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>()(
   "ItemNotFound",

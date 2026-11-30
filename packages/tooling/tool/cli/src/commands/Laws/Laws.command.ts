@@ -35,6 +35,8 @@ import {
   reportingSentence,
   runs,
   runsSentence,
+  spanKeys,
+  spanKeysSentence,
   squash,
   squashSentence,
   swallow,
@@ -400,6 +402,14 @@ export const loggersCommand = Command.make("loggers", { files }, (flags) =>
 )
 
 /**
+ * `laws span-keys [file...]`: a span attribute is written through `@beep/observability/Span`, whose keys are the
+ * registry's (goals/rich-telemetry, step 2). Given files it reads only those.
+ */
+export const spanKeysCommand = Command.make("span-keys", { files }, (flags) =>
+  Effect.flatMap(spanKeys(flags.files), emit(spanKeysSentence))
+).pipe(Command.withDescription("No span attribute written by hand: the span helpers take the registry's keys alone"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -514,6 +524,7 @@ export const lawsCommand = Command.make("laws").pipe(
     dieCommand,
     runsCommand,
     loggersCommand,
+    spanKeysCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

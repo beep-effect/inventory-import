@@ -6,12 +6,17 @@ import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
+import * as UrlParams from "effect/http/UrlParams"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
@@ -127,9 +132,9 @@ it.live("gives each request its own exporters, and closes them after the answer,
       expect(exports.length).toBe(3)
       // The first span of each is its request's own server span ("GET"), then the middleware and the handler.
       expect(A.map(exports, (one) => A.take(one.spans, 3))).toEqual([
-        ["GET", "SameOrigin", "Identity"],
-        ["GET", "SameOrigin", "Identity"],
-        ["GET", "SameOrigin", "Identity"]
+        ["GET", "SameOrigin.check", "Identity.provide"],
+        ["GET", "SameOrigin.check", "Identity.provide"],
+        ["GET", "SameOrigin.check", "Identity.provide"]
       ])
       expect(exports[0]?.spans).toContain("identity.me")
       expect(exports[1]?.spans).toContain("Activities.recent")
@@ -153,6 +158,59 @@ it.live("off, the default: nothing is built, and the request answers as before",
       expect(answer.status).toBe(200)
       expect(answer.headers.get("cache-control")).toBe("no-store")
       yield* settled(served.pending)
+    })
+  )
+)
+
+// What a person types into the Items search or a filter is theirs (Benjamin, 2026-11-29): the request's own span
+// would carry the query string, so those two parameters are redacted there (RichSpans.slow.test.ts reads our own).
+it.live("a search leaves its words, and a filter its value, in no span attribute", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const spans: Array<Tracer.NativeSpan> = []
+      const served = yield* serving(
+        O.some(() =>
+          Effect.succeed(
+            Tracer.make({
+              span: (options) => {
+                const span = new Tracer.NativeSpan(options)
+                spans.push(span)
+                return span
+              }
+            })
+          )
+        )
+      )
+      const query = yield* S.encodeEffect(ItemQueryParams)(
+        ItemQueryParams.make({
+          page: 1,
+          perPage: 20,
+          sort: [],
+          filters: [{ id: "name", value: "flangewort", variant: "text", operator: "iLike" }],
+          joinOperator: "and",
+          search: "steel bracket"
+        })
+      )
+      const address = `${testOrigin}/api/v1/items/page?${UrlParams.toString(UrlParams.fromInput(query))}`
+      const answer = yield* served.serve(new Request(address))
+      expect(answer.status).toBe(200)
+      yield* settled(served.pending)
+      const requestSpan = O.match(
+        A.findFirst(spans, (span) => span.name === "GET"),
+        { onNone: () => ({}), onSome: (span) => R.fromEntries(span.attributes) }
+      )
+      // Every attribute of every span of the request, as text: none holds a word of the search or the filter.
+      const said = A.flatMap(spans, (span) =>
+        A.map(A.fromIterable(span.attributes), ([key, value]) => `${span.name} ${key}=${String(value)}`)
+      )
+      expect(
+        A.filter(said, (line) => A.some(["steel", "bracket", "flangewort"], (word) => Str.includes(word)(line)))
+      ).toEqual([])
+      // The request's own span keeps the parameters' names, so a reader sees a search was made.
+      expect(requestSpan).toMatchObject({
+        "url.query": expect.stringContaining("search=REDACTED"),
+        "url.full": expect.stringContaining("filters=REDACTED")
+      })
     })
   )
 )

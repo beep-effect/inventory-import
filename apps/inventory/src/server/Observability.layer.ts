@@ -5,7 +5,22 @@
  * @packageDocumentation
  */
 
+import * as Layer from "effect/Layer"
+import * as UrlParams from "effect/http/UrlParams"
+
 import * as Logging from "@beep/observability/Logging"
+
+import { typedItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+
+/**
+ * The query parameters whose value a request's span writes as `REDACTED`: Effect's own (cloud signatures), and the
+ * ones a person types into, named by the contract that declares them. A custom list replaces Effect's, so its
+ * defaults are listed first.
+ */
+export const RedactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
+  ...UrlParams.CurrentRedactedNames.defaultValue(),
+  ...typedItemQueryParams
+])
 
 /**
  * Logging and error reporting for the API.
@@ -28,6 +43,9 @@ import * as Logging from "@beep/observability/Logging"
  * holds a resource that needs one: loggers write to the console synchronously, and request-scoped resources close
  * with their request. In Node (tests), `HttpRouter.toWebHandler`'s `dispose` closes the layer and runs finalizers.
  *
+ * And it keeps what a person typed out of the request's span: Effect's HTTP span records the query string, so the
+ * parameters that hold a search or a filter's value are redacted there (`RedactedParams`).
+ *
  * Not here: anything that sends spans out of the Worker. A client or exporter built once for the isolate keeps a
  * connection and a batching fiber that belong to the first request, and the Workers runtime will not let a later
  * request wake them (measured on 2026-11-17: Effect DevTools built here connected, then delivered nothing after the
@@ -36,4 +54,4 @@ import * as Logging from "@beep/observability/Logging"
  * EFFECT_DEVTOOLS_URL. The browser has its own client (src/web/lib/DevTools.layer.ts, VITE_EFFECT_DEVTOOLS), and the Node
  * tests take one when EFFECT_DEVTOOLS_URL is set in the shell (test/server/support/app.ts).
  */
-export const layer = (options: { readonly production: boolean }) => Logging.layer(options)
+export const layer = (options: { readonly production: boolean }) => Layer.merge(Logging.layer(options), RedactedParams)

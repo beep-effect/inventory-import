@@ -105,7 +105,7 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
       const first = Effect.gen(function* () {
         const span = yield* Effect.currentSpan.pipe(Effect.orDie)
         expect(span.name).toBe("D1.batch")
-        expect(span.attributes.get("db.batch.size")).toBe(10_001)
+        expect(span.attributes.get("db.operation.batch.size")).toBe(10_001)
         return yield* valid
       })
       const onError = vi.fn<(error: D1Error) => void>()

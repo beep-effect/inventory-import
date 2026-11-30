@@ -125,7 +125,7 @@ layer(
       const client = yield* HttpApiTest.groups(ProbeApi, ["probe"])
       const who = yield* client.probe.who()
       expect(who).toBe("mem_dana")
-      const identity = spansNamed("Identity")
+      const identity = spansNamed("Identity.provide")
       const inside = spansNamed("Probe.inside")
       expect([A.length(identity), A.length(inside)]).toEqual([1, 1])
       A.forEach([...identity, ...inside], carriesIdsOnly)

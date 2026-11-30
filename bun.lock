@@ -175,6 +175,7 @@
         "@beep/better-auth": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "@inventory/access-contract": "workspace:*",
         "@inventory/access-domain": "workspace:*",
@@ -239,6 +240,7 @@
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
         "@beep/csv": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
@@ -258,6 +260,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/d1": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
@@ -336,6 +339,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "better-auth": "catalog:",
         "effect": "catalog:",
@@ -352,6 +356,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "@effect/sql-d1": "catalog:",
@@ -379,6 +384,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@effect/ai-openrouter": "4.1.7",
         "effect": "catalog:",
@@ -612,6 +618,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/vocabulary": "workspace:*",
         "effect": "catalog:",

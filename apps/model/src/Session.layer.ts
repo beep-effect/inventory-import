@@ -23,6 +23,8 @@ import type * as Headers from "effect/http/Headers"
 
 import * as Domain from "@alchemy.run/domain"
 
+import * as Span from "@beep/observability/Span"
+
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
@@ -35,7 +37,7 @@ import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
  *
  * @category behaviour
  */
-export const verdictOn = Effect.fn("Usage.Session.verdictOn")(function* (
+export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
   headers: Headers.Headers
 ): Effect.fn.Return<SessionVerdict, NotSignedIn, SessionLookup> {
   const sessions = yield* SessionLookup
@@ -70,7 +72,7 @@ export const asSessionMember: {
   ): Effect.fn.Return<A, E | NotSignedIn, SessionLookup | Exclude<R, CurrentActor>> {
     const verdict = yield* verdictOn(headers)
     const who = SessionVerdict.annotations(verdict)
-    yield* Effect.annotateCurrentSpan(who)
+    yield* Span.note(who)
     return yield* self.pipe(
       Effect.provideService(
         CurrentActor,
@@ -80,7 +82,7 @@ export const asSessionMember: {
           role: verdict.member.role
         })
       ),
-      Effect.annotateSpans(who),
+      Span.under(who),
       Effect.annotateLogs(who)
     )
   })

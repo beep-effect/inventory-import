@@ -142,8 +142,8 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
   const span = A.get(namedSpans(recorded, "BetterAuth.handle"), count)
   assertTrue(O.isSome(span), `Expected a handler span for ${request.method} ${new URL(request.url).pathname}`)
   expect(span.value.attributes.get("auth.endpoint")).toBe(endpoint)
-  expect(span.value.attributes.get("http.method")).toBe(request.method)
-  expect(span.value.attributes.get("http.status")).toBe(response.status)
+  expect(span.value.attributes.get("http.request.method")).toBe(request.method)
+  expect(span.value.attributes.get("http.response.status_code")).toBe(response.status)
   const attributes = Formatter.format([...span.value.attributes])
   for (const marker of markers) expect(attributes).not.toContain(marker)
   return response.status
@@ -431,7 +431,7 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
       assertSome(signedIn, expectedSession)
       assertNone(nobody)
       const traces = A.drop(namedSpans(sessionSpans, "BetterAuth.session"), before)
-      expect(A.map(traces, (span) => span.attributes.get("auth.signedIn"))).toEqual([true, false])
+      expect(A.map(traces, (span) => span.attributes.get("auth.signed_in"))).toEqual([true, false])
       for (const span of traces) {
         const attributes = Formatter.format([...span.attributes])
         expect(attributes).not.toContain(cookieMarker)

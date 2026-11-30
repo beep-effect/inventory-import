@@ -105,7 +105,7 @@ type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setR
  * A role change, shown at once and put back, with the reason, if the server refuses (the last admin of an
  * organization cannot become a viewer). It writes an audit line, so the activity is asked again.
  */
-const sendRoleChange = Effect.fn("People.setRole")(function* (
+const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
   input: RoleChange
 ): Effect.fn.Return<Person, RoleChangeFailure, AtomRegistry.AtomRegistry | AccessClient> {
   const registry = yield* AtomRegistry.AtomRegistry
