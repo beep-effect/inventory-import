@@ -136,7 +136,7 @@ interface Out {
 const freshEnough = Duration.seconds(1)
 
 /** After everything that is running now: a write to an atom is never made from inside another atom's read. */
-const later = (act: () => void): void => {
+export const later = (act: () => void): void => {
   pageRuntime().runFork(Effect.sync(act).pipe(Effect.delay(Duration.zero)))
 }
 
