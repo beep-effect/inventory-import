@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as R from "effect/Record"
 
 import { Repo } from "../src/Repo.service.ts"
@@ -19,8 +20,14 @@ const install = Effect.gen(function* () {
   return { code: 0, output: "" }
 })
 
-const run = (tree: Record<string, string>, files: ReadonlyArray<string> = []) =>
+type RunOptions = { readonly files?: ReadonlyArray<string> }
+
+const run: {
+  (options: RunOptions): (tree: Record<string, string>) => ReturnType<typeof cycle>
+  (tree: Record<string, string>, options: RunOptions): ReturnType<typeof cycle>
+} = dual(2, (tree: Record<string, string>, { files = [] }: RunOptions): ReturnType<typeof cycle> =>
   cycle({ tree, command: (mode) => configSync(mode, install), sentence: syncSentence, files })
+)
 
 // A package that already has every script turbo runs in it, so a test of something else stays about that.
 const scripts = { check: "tsrs -p tsconfig.json", lint: "oxlint --quiet src" }
@@ -46,7 +53,7 @@ describe("config-sync", () => {
           "packages/group/web/package.json": json({ name: "@x/web", scripts }),
           "packages/group/web/tsconfig.json": "{}"
         },
-        [".syncpackrc.json"]
+        { files: [".syncpackrc.json"] }
       )
       expect(result.failed).toBe(true)
       expect(result.before).toEqual([
@@ -93,9 +100,10 @@ describe("config-sync", () => {
           "  ]",
           "}"
         ])
-      const result = yield* run({ "package.json": root, ".syncpackrc.json": config('["effect"]'), ...packages }, [
-        ".syncpackrc.json"
-      ])
+      const result = yield* run(
+        { "package.json": root, ".syncpackrc.json": config('["effect"]'), ...packages },
+        { files: [".syncpackrc.json"] }
+      )
       expect(result.before).toEqual([
         "err: config-sync FAIL  1 place differs from what it is derived from (`bun run config-sync` writes it)",
         "err:   .syncpackrc.json:5  the catalog group's `dependencies`, from the `catalog` of package.json: found effect, expected effect, vitest"
@@ -108,7 +116,7 @@ describe("config-sync", () => {
           ".syncpackrc.json": lines(["{", '  "source": ["package.json", "packages/*/package.json"]', "}"]),
           ...packages
         },
-        [".syncpackrc.json"]
+        { files: [".syncpackrc.json"] }
       )
       expect(none.before).toEqual([
         "err: config-sync FAIL  1 problem needs a person, and no command repairs it",
@@ -144,7 +152,7 @@ describe("config-sync", () => {
             "packages/kernel/package.json": json({ name: "@x/kernel", scripts, dependencies: { effect: "catalog:" } }),
             "packages/kernel/tsconfig.json": "{}"
           },
-          [".syncpackrc.json"]
+          { files: [".syncpackrc.json"] }
         )
         expect(result.before).toEqual([
           "err: config-sync FAIL  1 place differs from what it is derived from (`bun run config-sync` writes it)",
@@ -181,7 +189,7 @@ describe("config-sync", () => {
           "packages/kernel/package.json": json({ name: "@x/kernel", scripts }),
           "packages/kernel/tsconfig.json": "{}"
         },
-        [".syncpackrc.json"]
+        { files: [".syncpackrc.json"] }
       )
       expect(result.files[".syncpackrc.json"]).toBe(
         config([
@@ -217,7 +225,7 @@ describe("config-sync", () => {
           "packages/foundation/modeling/csv/package.json": json({ name: "@x/csv", scripts }),
           "packages/foundation/modeling/csv/tsconfig.json": "{}"
         },
-        [".syncpackrc.json"]
+        { files: [".syncpackrc.json"] }
       )
       expect(result.files[".syncpackrc.json"]).toBe(
         lines([
@@ -240,13 +248,16 @@ describe("config-sync", () => {
 
   it.effect("names a package no workspace pattern covers and a pattern that names none: neither is repaired", () =>
     Effect.gen(function* () {
-      const result = yield* run({
-        "package.json": json({ name: "root", workspaces: ["packages/*", "extras/*"] }),
-        "packages/kernel/package.json": json({ name: "@x/kernel", scripts }),
-        "packages/kernel/tsconfig.json": "{}",
-        "packages/drivers/d1/package.json": json({ name: "@x/d1", scripts }),
-        "packages/drivers/d1/tsconfig.json": "{}"
-      })
+      const result = yield* run(
+        {
+          "package.json": json({ name: "root", workspaces: ["packages/*", "extras/*"] }),
+          "packages/kernel/package.json": json({ name: "@x/kernel", scripts }),
+          "packages/kernel/tsconfig.json": "{}",
+          "packages/drivers/d1/package.json": json({ name: "@x/d1", scripts }),
+          "packages/drivers/d1/tsconfig.json": "{}"
+        },
+        {}
+      )
       const problems = [
         "err: config-sync FAIL  2 problems need a person, and no command repairs them",
         "err:   packages/drivers/d1/package.json: is a package no `workspaces` pattern of the root's package.json covers: bun does not install it, and `deps:lint` and `deps:update` do not read it. Add a pattern for it",
@@ -298,7 +309,13 @@ describe("config-sync", () => {
             "}"
           ])
         },
-        ["packages/group/web/package.json", "packages/group/web/tsconfig.json", "packages/group/web/.oxlintrc.json"]
+        {
+          files: [
+            "packages/group/web/package.json",
+            "packages/group/web/tsconfig.json",
+            "packages/group/web/.oxlintrc.json"
+          ]
+        }
       )
       expect(result.before).toEqual([
         "err: config-sync FAIL  4 places differ from what they are derived from (`bun run config-sync` writes them); 1 problem needs a person, and no command repairs it",
@@ -382,7 +399,7 @@ describe("config-sync", () => {
           "packages/ui/package.json": json({ name: "@x/ui", scripts }),
           "packages/ui/tsconfig.json": "{}"
         },
-        ["tsconfig.json", "apps/shop/tsconfig.json"]
+        { files: ["tsconfig.json", "apps/shop/tsconfig.json"] }
       )
       expect(result.before).toEqual([
         "err: config-sync FAIL  2 places differ from what they are derived from (`bun run config-sync` writes them)",
@@ -433,7 +450,7 @@ describe("config-sync", () => {
           }),
           "packages/catalog/domain/tsconfig.json": references
         },
-        ["packages/catalog/domain/tsconfig.json"]
+        { files: ["packages/catalog/domain/tsconfig.json"] }
       )
       expect(result.before[0]).toMatch(/^out: config-sync OK /)
       expect(result.files).toEqual({ "packages/catalog/domain/tsconfig.json": references })
@@ -451,7 +468,7 @@ describe("config-sync", () => {
           // Its own base was renamed: the root's base is another file, with other options.
           "packages/web/tsconfig.json": project
         },
-        ["packages/web/tsconfig.json"]
+        { files: ["packages/web/tsconfig.json"] }
       )
       expect(result.before).toEqual([
         "err: config-sync FAIL  1 problem needs a person, and no command repairs it",
@@ -471,7 +488,7 @@ describe("config-sync", () => {
           "packages/kernel/package.json": json({ name: "@x/kernel", scripts }),
           "packages/kernel/tsconfig.json": "{}"
         },
-        [".syncpackrc.json"]
+        { files: [".syncpackrc.json"] }
       )
       expect(result.before).toEqual([
         "err: config-sync FAIL  1 problem needs a person, and no command repairs it",
@@ -493,7 +510,7 @@ describe("config-sync", () => {
           "packages/once-kit/package.json": json({ name: "@x/once-kit", scripts }),
           "packages/once-kit/tsconfig.json": "{}"
         },
-        [".oxfmtrc.json"]
+        { files: [".oxfmtrc.json"] }
       )
       expect(result.before).toEqual([
         "err: config-sync FAIL  1 place differs from what it is derived from (`bun run config-sync` writes it)",
@@ -534,7 +551,7 @@ describe("config-sync", () => {
           "packages/bare/package.json": json({ name: "@x/bare" }),
           "packages/bare/tsconfig.json": "{}"
         },
-        ["packages/web/package.json", "packages/kit/package.json"]
+        { files: ["packages/web/package.json", "packages/kit/package.json"] }
       )
       expect(result.before).toEqual([
         "err: config-sync FAIL  3 places differ from what they are derived from (`bun run config-sync` writes them); 1 problem needs a person, and no command repairs it",
@@ -605,7 +622,7 @@ describe("config-sync", () => {
           "packages/kit/tsconfig.json": "{}",
           "packages/kit/vendor.json": "{}"
         },
-        ["package.json", ".oxfmtrc.json"]
+        { files: ["package.json", ".oxfmtrc.json"] }
       )
       expect(result.before).toEqual([
         "err: config-sync FAIL  1 place differs from what it is derived from (`bun run config-sync` writes it); 1 problem needs a person, and no command repairs it",
@@ -649,7 +666,7 @@ describe("config-sync", () => {
           "scratchpad/package.json": scratch,
           "scratchpad/tsconfig.json": lines(["{", '  "extends": "../../tsconfig.base.json"', "}"])
         },
-        ["scratchpad/package.json", "scratchpad/tsconfig.json"]
+        { files: ["scratchpad/package.json", "scratchpad/tsconfig.json"] }
       )
       expect(result.before[0]).toMatch(/^out: config-sync OK /)
       expect(result.files).toEqual({
@@ -661,11 +678,14 @@ describe("config-sync", () => {
 
   it.effect("a `scratchpad` pattern with no scratchpad behind it is a problem", () =>
     Effect.gen(function* () {
-      const result = yield* run({
-        "package.json": json({ name: "root", workspaces: ["packages/*", "scratchpad"] }),
-        "packages/kernel/package.json": json({ name: "@x/kernel", scripts }),
-        "packages/kernel/tsconfig.json": "{}"
-      })
+      const result = yield* run(
+        {
+          "package.json": json({ name: "root", workspaces: ["packages/*", "scratchpad"] }),
+          "packages/kernel/package.json": json({ name: "@x/kernel", scripts }),
+          "packages/kernel/tsconfig.json": "{}"
+        },
+        {}
+      )
       expect(result.before).toEqual([
         "err: config-sync FAIL  1 problem needs a person, and no command repairs it",
         'err:   package.json: the `workspaces` pattern "scratchpad" names no package: remove it, or the package it was written for has moved'

@@ -353,7 +353,10 @@ const quoted = (text: string): string =>
   `"${Str.replaceAll('"', '\\"')(Str.replaceAll("\n", "\\n")(Str.replaceAll("\\", "\\\\")(text)))}"`
 
 /** A duration as seconds, with `digits` after the point. */
-const inSeconds = (duration: Duration.Duration, digits: number): string => Duration.toSeconds(duration).toFixed(digits)
+const inSeconds: {
+  (digits: number): (duration: Duration.Duration) => string
+  (duration: Duration.Duration, digits: number): string
+} = dual(2, (duration: Duration.Duration, digits: number): string => Duration.toSeconds(duration).toFixed(digits))
 
 /**
  * The line each finding prints.
@@ -407,8 +410,12 @@ export const mutantsSentence: (finding: MutantsFinding) => Line = MutantsFinding
 // Making a mutant's change.
 
 /** Where `sought` is first found in `text` at `from` or after it. */
-const findFrom = (text: string, sought: string, from: number): O.Option<number> =>
+const findFrom: {
+  (sought: string, from: number): (text: string) => O.Option<number>
+  (text: string, sought: string, from: number): O.Option<number>
+} = dual(3, (text: string, sought: string, from: number): O.Option<number> =>
   O.map(Str.indexOf(sought)(Str.slice(from)(text)), (at) => at + from)
+)
 
 /**
  * The text of a file with a mutant's change made, or why it cannot be made: an anchor or the end not found, the old
@@ -594,71 +601,76 @@ interface Asked {
  *
  * @category rules
  */
-const readReport = (
-  report: VitestReport,
-  proof: Asked,
-  stories: ReadonlyArray<Asked>,
-  normalize: (path: string) => string
-): Read => {
-  const asked = A.dedupeWith(A.prepend(stories, proof), (a, b) => a.path === b.path)
-  const askedPaths = HashSet.fromIterable(A.map(asked, (file) => file.path))
-  const results = A.filter(report.testResults, (result) => HashSet.has(askedPaths, normalize(result.name)))
-  const perFile = A.map(results, (result) => {
-    const failed = A.filter(result.assertionResults, (test) => TestStatus.is.failed(test.status))
-    const label = Str.replace(".story", "")(fileOf(result.name))
-    const title = (test: (typeof failed)[number]) =>
-      `${label}: ${Str.isNonEmpty(test.title) ? test.title : test.fullName}`
-    if (FileStatus.is.failed(result.status) && A.isReadonlyArrayEmpty(failed)) {
-      return {
-        unloaded: [`${label}: did not load: ${short(result.message, 80)}`],
-        timeouts: [],
-        rules: [],
-        other: [],
-        stories: []
+const readReport: {
+  (proof: Asked, stories: ReadonlyArray<Asked>, normalize: (path: string) => string): (report: VitestReport) => Read
+  (report: VitestReport, proof: Asked, stories: ReadonlyArray<Asked>, normalize: (path: string) => string): Read
+} = dual(
+  4,
+  (report: VitestReport, proof: Asked, stories: ReadonlyArray<Asked>, normalize: (path: string) => string): Read => {
+    const asked = A.dedupeWith(A.prepend(stories, proof), (a, b) => a.path === b.path)
+    const askedPaths = HashSet.fromIterable(A.map(asked, (file) => file.path))
+    const results = A.filter(report.testResults, (result) => HashSet.has(askedPaths, normalize(result.name)))
+    const perFile = A.map(results, (result) => {
+      const failed = A.filter(result.assertionResults, (test) => TestStatus.is.failed(test.status))
+      const label = Str.replace(".story", "")(fileOf(result.name))
+      const title = (test: (typeof failed)[number]) =>
+        `${label}: ${Str.isNonEmpty(test.title) ? test.title : test.fullName}`
+      if (FileStatus.is.failed(result.status) && A.isReadonlyArrayEmpty(failed)) {
+        return {
+          unloaded: [`${label}: did not load: ${short(result.message, 80)}`],
+          timeouts: [],
+          rules: [],
+          other: [],
+          stories: []
+        }
       }
-    }
-    const said = (test: (typeof failed)[number]) => A.getSomes(test.failureMessages)
-    const late = A.filter(failed, (test) => Str.includes(timedOut)(A.join(said(test), " ")))
-    const real = A.filter(failed, (test) => !A.contains(late, test))
-    const isProof = normalize(result.name) === proof.path
-    const why = isProof && A.isReadonlyArrayNonEmpty(real) ? whyProof(A.flatMap(real, said)) : { rules: [], other: [] }
-    return {
-      unloaded: A.empty<string>(),
-      timeouts: A.map(late, title),
-      rules: why.rules,
-      other: why.other,
-      stories: isProof ? A.empty<string>() : A.map(real, title)
-    }
-  })
-  const passedIn = HashSet.fromIterable(
-    A.map(
-      A.filter(results, (result) => A.some(result.assertionResults, (test) => TestStatus.is.passed(test.status))),
-      (result) => normalize(result.name)
+      const said = (test: (typeof failed)[number]) => A.getSomes(test.failureMessages)
+      const late = A.filter(failed, (test) => Str.includes(timedOut)(A.join(said(test), " ")))
+      const real = A.filter(failed, (test) => !A.contains(late, test))
+      const isProof = normalize(result.name) === proof.path
+      const why =
+        isProof && A.isReadonlyArrayNonEmpty(real) ? whyProof(A.flatMap(real, said)) : { rules: [], other: [] }
+      return {
+        unloaded: A.empty<string>(),
+        timeouts: A.map(late, title),
+        rules: why.rules,
+        other: why.other,
+        stories: isProof ? A.empty<string>() : A.map(real, title)
+      }
+    })
+    const passedIn = HashSet.fromIterable(
+      A.map(
+        A.filter(results, (result) => A.some(result.assertionResults, (test) => TestStatus.is.passed(test.status))),
+        (result) => normalize(result.name)
+      )
     )
-  )
-  const ran = HashSet.fromIterable(A.map(results, (result) => normalize(result.name)))
-  const names = (files: ReadonlyArray<Asked>) =>
-    A.sort(
-      A.map(files, (file) => file.name),
-      Order.String
-    )
-  return Read.make({
-    rules: A.flatMap(perFile, (f) => f.rules),
-    other: A.flatMap(perFile, (f) => f.other),
-    stories: A.flatMap(perFile, (f) => f.stories),
-    timeouts: A.flatMap(perFile, (f) => f.timeouts),
-    unloaded: A.flatMap(perFile, (f) => f.unloaded),
-    missing: names(A.filter(asked, (file) => !HashSet.has(ran, file.path))),
-    nonePassed: names(A.filter(asked, (file) => HashSet.has(ran, file.path) && !HashSet.has(passedIn, file.path)))
-  })
-}
+    const ran = HashSet.fromIterable(A.map(results, (result) => normalize(result.name)))
+    const names = (files: ReadonlyArray<Asked>) =>
+      A.sort(
+        A.map(files, (file) => file.name),
+        Order.String
+      )
+    return Read.make({
+      rules: A.flatMap(perFile, (f) => f.rules),
+      other: A.flatMap(perFile, (f) => f.other),
+      stories: A.flatMap(perFile, (f) => f.stories),
+      timeouts: A.flatMap(perFile, (f) => f.timeouts),
+      unloaded: A.flatMap(perFile, (f) => f.unloaded),
+      missing: names(A.filter(asked, (file) => !HashSet.has(ran, file.path))),
+      nonePassed: names(A.filter(asked, (file) => HashSet.has(ran, file.path) && !HashSet.has(passedIn, file.path)))
+    })
+  }
+)
 
 /**
  * A run's trial from what its report says: the strongest thing that noticed the change. A timeout notices nothing.
  *
  * @category rules
  */
-const trialOf = (name: string, took: Duration.Duration, read: Read, notes: ReadonlyArray<string>): Trial => {
+const trialOf: {
+  (took: Duration.Duration, read: Read, notes: ReadonlyArray<string>): (name: string) => Trial
+  (name: string, took: Duration.Duration, read: Read, notes: ReadonlyArray<string>): Trial
+} = dual(4, (name: string, took: Duration.Duration, read: Read, notes: ReadonlyArray<string>): Trial => {
   const t = Trial.cases
   if (A.isReadonlyArrayNonEmpty(read.missing)) {
     return t.NoResult.make({
@@ -683,7 +695,7 @@ const trialOf = (name: string, took: Duration.Duration, read: Read, notes: Reado
     return t.Story.make({ key: name, took, stories: read.stories, notes: noted })
   if (A.isReadonlyArrayNonEmpty(read.timeouts)) return t.TimedOut.make({ key: name, took, notes: noted })
   return t.Neither.make({ key: name, took, notes: noted })
-}
+})
 
 /**
  * The rules the first run saw this mutant break that the proof no longer names.
@@ -811,7 +823,10 @@ const copiedFiles = Effect.fn("Mutants.copiedFiles")(function* (
 
 const dash = (text: string) => (Str.isNonEmpty(text) ? text : "-")
 
-const trialTable = (chosen: ReadonlyArray<Mutant>, trialFor: (mutant: Mutant) => Trial): string => {
+const trialTable: {
+  (trialFor: (mutant: Mutant) => Trial): (chosen: ReadonlyArray<Mutant>) => string
+  (chosen: ReadonlyArray<Mutant>, trialFor: (mutant: Mutant) => Trial): string
+} = dual(2, (chosen: ReadonlyArray<Mutant>, trialFor: (mutant: Mutant) => Trial): string => {
   const rows = A.map(chosen, (m) => {
     const trial = trialFor(m)
     return A.join(
@@ -831,7 +846,7 @@ const trialTable = (chosen: ReadonlyArray<Mutant>, trialFor: (mutant: Mutant) =>
     )
   })
   return `${A.join(["key\ttarget\tkind\ttrial\tclass\tverdict\tseconds\tproof said\tstories failed\tnote", ...rows], "\n")}\n`
-}
+})
 
 const mutantUsageProblem = (flags: MutantsFlags): O.Option<MutantsFinding> => {
   const picked = A.filter([flags.all, flags.sample, flags.list, O.isSome(flags.only)], (on) => on)

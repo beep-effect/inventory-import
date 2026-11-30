@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -11,7 +12,10 @@ import { render } from "../src/Report.schema.ts"
 import { Finding, groupFindings, strict, strictSentence, stripJsonc } from "../src/commands/Quality/Strict.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
-const finding = (file: string, line: number, name: string) => Finding.make({ file, line, column: 1, name })
+const finding: {
+  (line: number, name: string): (file: string) => Finding
+  (file: string, line: number, name: string): Finding
+} = dual(3, (file: string, line: number, name: string): Finding => Finding.make({ file, line, column: 1, name }))
 
 const plugin = (extra: Record<string, unknown>) =>
   json({ compilerOptions: { plugins: [{ name: "@effect/language-service", ...extra, overrides: [{ any: 1 }] }] } })

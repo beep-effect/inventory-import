@@ -879,3 +879,42 @@ Not seen on screen: a deployed build's console (`quietConsole`, tests only), the
 `/api/otlp` with telemetry on, the reference under a failure on Items, Activity, the Import page and the item editor
 (the component is the same; only People was forced), the dark theme, a narrow window. Screenshots:
 `.scratch/shots/step5-server-defect-toast.png`, `step5-server-defect-alert.png`, `step5-browser-defect-toast.png`.
+
+## 2026-11-29: the upload names its page's member (commit fa149424, branch fix/upload-page-member)
+
+A second dev server on port 5174, a fresh local database. The page was open as Dana Whitfield (Admin) on Import; the
+browser's session was then changed to Priya Raman by `fetch('/api/auth/sign-in/email')` from the same page, which the
+page does not notice. Pressed "Use items_clean.csv".
+
+- Server log: `Refused POST /api/v1/imports/uploads: NotSignedIn`, `app.not_signed_in.cause: another member`. Before
+  this change the same press was judged as Priya: `Forbidden`, `actor.id: mem_priya`, and the toast "You are a viewer"
+  under Dana's name.
+- On screen: no toast and no alert (a MutationObserver caught none); the page reloaded by itself as Priya Raman, whose
+  Import page reads "Importing needs an editor / You are a viewer in Example Works (test), so you can open what is
+  here and cannot load a file. An admin changes roles under People." The silent reload is the next change's subject
+  (decision "a stale page says so before it reloads").
+
+Not tested: an upload already sending pieces when the session changes, a real second tab, the request sent on
+leaving the page (`pagehide`), which still names no member.
+
+## 2026-11-29: a stale page says so before it reloads (branch fix/stale-page-says-so)
+
+A second dev server on port 5174, a fresh local database. The session was changed by `fetch` from the same page, which
+the page does not notice until its next request.
+
+- **Somebody else**: the page open as Dana Whitfield (Admin) on Items; signed in as Priya Raman by
+  `fetch('/api/auth/sign-in/email')`; pressed Activity. An alert appeared at the top centre of the page: "We could not
+  tell who you are / You are signed in as someone else in this browser. Reload to carry on as them." with a "Reload"
+  button. Three seconds later the page had not reloaded (a marker on `window` was still there), the sidebar still read
+  "Dana Whitfield", and the Activity table showed its loading rows. Pressed Reload: the page loaded again at `/` as
+  Priya Raman, no alert.
+- **Nobody**: as Priya, `fetch('/api/auth/sign-out')`, pressed Items. Alert: "We could not tell who you are / Reload
+  the page. If it happens again, sign in again." with "Reload"; the page stayed, still reading "Priya Raman".
+
+| # | Finding | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | The alert floats over the breadcrumb and part of the page's tabs | first case | Nothing the person needs is covered | The breadcrumb's last word and the Activity tabs' third label are under it until Reload |
+| 2 | The page under the alert shows loading rows that never end | first case | Said once | The alert says it; the table keeps its placeholders |
+
+Not tested: a real second tab switching account from the menu (the other tabs hear it at once), the Reload press after
+the no-session alert, the dark theme, a narrow window, a screen reader. Screenshot: `.scratch/shots/stale-page-alert.png`.

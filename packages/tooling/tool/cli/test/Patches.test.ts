@@ -44,7 +44,12 @@ import { applyEach, inTempFolder, readPatches, resolutionsOf } from "../src/comm
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed, repoRunLayer } from "./support/tree.ts"
 
-const header = (appliesTo: string, fields: Readonly<Record<string, string>> = {}) =>
+type HeaderOptions = { readonly fields?: Readonly<Record<string, string>> }
+
+const header: {
+  (options: HeaderOptions): (appliesTo: string) => string
+  (appliesTo: string, options: HeaderOptions): string
+} = dual(2, (appliesTo: string, { fields = {} }: HeaderOptions): string =>
   A.join(
     A.map(
       [
@@ -59,14 +64,27 @@ const header = (appliesTo: string, fields: Readonly<Record<string, string>> = {}
     ),
     ""
   )
-const diff = (from: string, to: string) =>
-  `\ndiff --git a/index.js b/index.js\n--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-export const said = "${from}"\n+export const said = "${to}"\n`
-const patch = (appliesTo: string) => header(appliesTo) + diff("a", "b")
+)
+const diff: {
+  (to: string): (from: string) => string
+  (from: string, to: string): string
+} = dual(
+  2,
+  (from: string, to: string): string =>
+    `\ndiff --git a/index.js b/index.js\n--- a/index.js\n+++ b/index.js\n@@ -1 +1 @@\n-export const said = "${from}"\n+export const said = "${to}"\n`
+)
+const patch = (appliesTo: string) => header(appliesTo, {}) + diff("a", "b")
 const says = (what: string) => `export const said = "${what}"\n`
 /** A second file of the package, so that two patches can change it without touching each other's lines. */
 const otherSays = (what: string) => `export const other = "${what}"\n`
-const otherDiff = (from: string, to: string) =>
-  `\ndiff --git a/other.js b/other.js\n--- a/other.js\n+++ b/other.js\n@@ -1 +1 @@\n-export const other = "${from}"\n+export const other = "${to}"\n`
+const otherDiff: {
+  (to: string): (from: string) => string
+  (from: string, to: string): string
+} = dual(
+  2,
+  (from: string, to: string): string =>
+    `\ndiff --git a/other.js b/other.js\n--- a/other.js\n+++ b/other.js\n@@ -1 +1 @@\n-export const other = "${from}"\n+export const other = "${to}"\n`
+)
 
 /** `left@1.0.0` from a registry, patched to say b, installed patched. */
 const registry = (files: Tree = {}): Tree => ({
@@ -84,8 +102,13 @@ const registry = (files: Tree = {}): Tree => ({
   ...files
 })
 
+type KeptOptions = { readonly files?: Tree }
+
 /** `left` kept as `vendor/left-<commit>.tgz`, each made by tar from a folder that says what its commit says. */
-const kept = (commits: Readonly<Record<string, string>>, files: Tree = {}): Tree => ({
+const kept: {
+  (options: KeptOptions): (commits: Readonly<Record<string, string>>) => Tree
+  (commits: Readonly<Record<string, string>>, options: KeptOptions): Tree
+} = dual(2, (commits: Readonly<Record<string, string>>, { files = {} }: KeptOptions): Tree => ({
   "package.json": json({
     name: "root",
     workspaces: ["packages/*"],
@@ -101,7 +124,7 @@ const kept = (commits: Readonly<Record<string, string>>, files: Tree = {}): Tree
   "vendor/.keep": "",
   ...R.fromEntries(A.map(R.toEntries(commits), ([commit, what]) => [`stage/${commit}/package/index.js`, says(what)])),
   ...files
-})
+}))
 
 /** Packs each staged folder into its kept file, then runs the rule. */
 const packed: {
@@ -181,8 +204,10 @@ describe("patches check", () => {
       const lines = yield* inTree(
         registry({
           "packages/patches/left/01-says-b.patch": diff("a", "b"),
-          "packages/patches/left/02-no-why.patch": header("1.0.0", { Why: "", Upstream: "ask Dana" }) + diff("b", "c"),
-          "packages/patches/left/Third.patch": header("1.0.0", { Test: "test/left/Gone.test.ts" }) + diff("c", "d")
+          "packages/patches/left/02-no-why.patch":
+            header("1.0.0", { fields: { Why: "", Upstream: "ask Dana" } }) + diff("b", "c"),
+          "packages/patches/left/Third.patch":
+            header("1.0.0", { fields: { Test: "test/left/Gone.test.ts" } }) + diff("c", "d")
         }),
         checked
       )
@@ -195,7 +220,8 @@ describe("patches check", () => {
       ])
       const unclear = yield* inTree(
         registry({
-          "packages/patches/left/01-says-b.patch": header("1.0.0", { Upstream: "ask Dana" }) + diff("a", "b")
+          "packages/patches/left/01-says-b.patch":
+            header("1.0.0", { fields: { Upstream: "ask Dana" } }) + diff("a", "b")
         }),
         checked
       )
@@ -212,8 +238,9 @@ describe("patches check", () => {
         const upstream = (value: string) =>
           inTree(
             registry({
-              "packages/patches/left/01-says-b.patch": header("1.0.0", { Upstream: value }) + diff("a", "b"),
-              "packages/patches/left.patch": header("1.0.0", { Upstream: value }) + diff("a", "b")
+              "packages/patches/left/01-says-b.patch":
+                header("1.0.0", { fields: { Upstream: value } }) + diff("a", "b"),
+              "packages/patches/left.patch": header("1.0.0", { fields: { Upstream: value } }) + diff("a", "b")
             }),
             checked
           )
@@ -232,7 +259,7 @@ describe("patches check", () => {
     "refuses a patch that names another patch's test: what fails without one shows nothing about the other",
     () =>
       Effect.gen(function* () {
-        const second = header("1.0.0") + otherDiff("x", "y")
+        const second = header("1.0.0", {}) + otherDiff("x", "y")
         const lines = yield* inTree(
           registry({
             "packages/patches/left/02-other-says-y.patch": second,
@@ -340,11 +367,11 @@ describe("patches check", () => {
 
   it.effect("applies each patch to the kept file, and names the one that no longer applies", () =>
     Effect.gen(function* () {
-      const applies = yield* inTree(kept({ aaa: "a" }), packed(["aaa"], checked))
+      const applies = yield* inTree(kept({ aaa: "a" }, {}), packed(["aaa"], checked))
       expect(applies).toEqual([
         "out: patches:check OK  1 patch to 1 package: each has its header and its test, applies to what bun.lock holds, and is installed"
       ])
-      const lines = yield* inTree(kept({ aaa: "z" }), packed(["aaa"], checked))
+      const lines = yield* inTree(kept({ aaa: "z" }, {}), packed(["aaa"], checked))
       expect(lines[0]).toMatch(
         /^err: packages\/patches\/left\/01-says-b\.patch: no longer applies to vendor\/left-aaa\.tgz \(error: patch failed: index\.js:1\)\. Re-make the patch, or drop it if the library fixed the defect$/
       )
@@ -355,7 +382,7 @@ describe("patches check", () => {
 describe("patches build", () => {
   it.effect("writes the file bun reads as the package's patches one after another, in the order of their names", () =>
     Effect.gen(function* () {
-      const second = header("1.0.0") + diff("b", "c")
+      const second = header("1.0.0", {}) + diff("b", "c")
       const [lines, built, again] = yield* inTree(
         registry({ "packages/patches/left/02-says-c.patch": second }),
         Effect.gen(function* () {
@@ -406,7 +433,7 @@ describe("patches carry", () => {
 
   it.effect("carries a package's patches to the file it is redirected to now, when each applies there", () =>
     Effect.gen(function* () {
-      const carried = yield* inTree(kept({ aaa: "a", bbb: "a" }, moved()), packed(["aaa", "bbb"], after))
+      const carried = yield* inTree(kept({ aaa: "a", bbb: "a" }, { files: moved() }), packed(["aaa", "bbb"], after))
       expect(carried.lines).toEqual([
         "out: patches:carry  packages/patches/left: 1 patch carried from vendor/left-aaa.tgz to vendor/left-bbb.tgz. Whether each is still needed is `bun run beep patches prove`'s to say"
       ])
@@ -418,7 +445,7 @@ describe("patches carry", () => {
 
   it.effect("stops on a patch that does not apply to the new file, and writes nothing", () =>
     Effect.gen(function* () {
-      const stopped = yield* inTree(kept({ aaa: "a", bbb: "b" }, moved()), packed(["aaa", "bbb"], after))
+      const stopped = yield* inTree(kept({ aaa: "a", bbb: "b" }, { files: moved() }), packed(["aaa", "bbb"], after))
       expect(stopped.lines).toHaveLength(1)
       expect(stopped.lines[0]).toMatch(
         /^err: packages\/patches\/left\/01-says-b\.patch: was made for vendor\/left-aaa\.tgz and does not apply to vendor\/left-bbb\.tgz \(error: patch failed: index\.js:1\)\. On the old pin, re-make the patch for the new code or drop it \(docs\/patches\.md\), then move the pin again$/
@@ -431,7 +458,7 @@ describe("patches carry", () => {
 
   it.effect("has nothing to do while every patch names the file its package is redirected to", () =>
     Effect.gen(function* () {
-      const still = yield* inTree(kept({ aaa: "a" }), packed(["aaa"], after))
+      const still = yield* inTree(kept({ aaa: "a" }, {}), packed(["aaa"], after))
       expect(still.lines).toEqual([
         "out: patches:carry OK  every patch of a kept package names the file the package is redirected to"
       ])
@@ -486,7 +513,7 @@ describe("patches prove", () => {
   it.effect("leaves out one patch at a time: a patch that names another's test is not shown to be needed", () =>
     Effect.gen(function* () {
       const lines = yield* inTree(
-        two(header("1.0.0") + otherDiff("x", "y"), {
+        two(header("1.0.0", {}) + otherDiff("x", "y"), {
           "node_modules/left/other.js": otherSays("y"),
           "packages/patches/test/left/SaysB.test.ts": expects("b")
         }),
@@ -500,7 +527,7 @@ describe("patches prove", () => {
     })
   )
 
-  const onTop = header("1.0.0", { Test: "test/left/second/SaysC.test.ts" }) + diff("b", "c")
+  const onTop = header("1.0.0", { fields: { Test: "test/left/second/SaysC.test.ts" } }) + diff("b", "c")
 
   it.effect(
     "leaves out a later patch written on the same lines too, and runs the test once more with only that out",
@@ -542,7 +569,7 @@ describe("patches prove", () => {
 })
 
 describe("a package with one patch left out, for a proof", () => {
-  const second = header("vendor/left-aaa.tgz") + otherDiff("x", "y")
+  const second = header("vendor/left-aaa.tgz", {}) + otherDiff("x", "y")
   const without = Effect.fnUntraced(function* (
     out: string
   ): Effect.fn.Return<readonly [string, string, ReadonlyArray<string> | string], RepoError, Repo> {
@@ -561,7 +588,13 @@ describe("a package with one patch left out, for a proof", () => {
   const tree = (files: Tree) =>
     kept(
       { aaa: "a" },
-      { "stage/aaa/package/other.js": otherSays("x"), "packages/patches/left/02-second.patch": second, ...files }
+      {
+        files: {
+          "stage/aaa/package/other.js": otherSays("x"),
+          "packages/patches/left/02-second.patch": second,
+          ...files
+        }
+      }
     )
 
   it.effect("holds every other patch of the package, applied to the kept file in order", () =>
@@ -576,7 +609,7 @@ describe("a package with one patch left out, for a proof", () => {
   it.effect("names a later patch that does not apply without the one left out", () =>
     Effect.gen(function* () {
       const made = yield* inTree(
-        tree({ "packages/patches/left/02-second.patch": header("vendor/left-aaa.tgz") + diff("b", "c") }),
+        tree({ "packages/patches/left/02-second.patch": header("vendor/left-aaa.tgz", {}) + diff("b", "c") }),
         packed(["aaa"], without("01-says-b.patch"))
       )
       expect(made).toEqual([says("a"), otherSays("x"), ["02-second.patch"]])
@@ -598,7 +631,7 @@ describe("a package without its patches, for a proof", () => {
 
   it.effect("is the kept file unpacked", () =>
     Effect.gen(function* () {
-      const without = yield* inTree(kept({ aaa: "a" }), packed(["aaa"], unpatched("vendor/left-aaa.tgz")))
+      const without = yield* inTree(kept({ aaa: "a" }, {}), packed(["aaa"], unpatched("vendor/left-aaa.tgz")))
       expect(without).toEqual([true, says("a")])
     })
   )

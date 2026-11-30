@@ -26,6 +26,7 @@ import { err, out } from "../../Report.schema.ts"
 import {
   dualGeneratorsSpec,
   dualPlainSpec,
+  fnGenSpec,
   fnReturnSpec,
   opaqueStructsSpec,
   schemaTypesSpec,
@@ -49,6 +50,7 @@ const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,
   fnReturnSpec,
+  fnGenSpec,
   dualSpec,
   dualGeneratorsSpec,
   dualPlainSpec,

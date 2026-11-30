@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -49,20 +50,29 @@ const startOnce = Effect.gen(function* () {
   return { code: Number(exit.value[1]), cpuMs: milliseconds(`${cpu.value[1]}`) + milliseconds(`${cpu.value[2]}`) }
 })
 
+type StartResult = { readonly code: number; readonly cpuMs: number }
+
 /** Starts until one is within the budget, five times at most. */
-const starts = (
-  left: number,
-  done: ReadonlyArray<{ readonly code: number; readonly cpuMs: number }>
-): Effect.Effect<
-  ReadonlyArray<{ readonly code: number; readonly cpuMs: number }>,
-  never,
-  ChildProcessSpawner.ChildProcessSpawner
-> =>
-  left === 0
-    ? Effect.succeed(done)
-    : Effect.flatMap(Effect.orDie(startOnce), (run) =>
-        run.code === 0 && run.cpuMs < budgetCpuMs ? Effect.succeed([...done, run]) : starts(left - 1, [...done, run])
-      )
+const starts: {
+  (
+    done: ReadonlyArray<StartResult>
+  ): (left: number) => Effect.Effect<ReadonlyArray<StartResult>, never, ChildProcessSpawner.ChildProcessSpawner>
+  (
+    left: number,
+    done: ReadonlyArray<StartResult>
+  ): Effect.Effect<ReadonlyArray<StartResult>, never, ChildProcessSpawner.ChildProcessSpawner>
+} = dual(
+  2,
+  (
+    left: number,
+    done: ReadonlyArray<StartResult>
+  ): Effect.Effect<ReadonlyArray<StartResult>, never, ChildProcessSpawner.ChildProcessSpawner> =>
+    left === 0
+      ? Effect.succeed(done)
+      : Effect.flatMap(Effect.orDie(startOnce), (run) =>
+          run.code === 0 && run.cpuMs < budgetCpuMs ? Effect.succeed([...done, run]) : starts(left - 1, [...done, run])
+        )
+)
 
 layer(NodeServices.layer, { excludeTestServices: true })("the CLI's start-up", (it) => {
   // The limit is not the budget and judges no start's speed: it only ends a start that hangs. Measured: the slowest

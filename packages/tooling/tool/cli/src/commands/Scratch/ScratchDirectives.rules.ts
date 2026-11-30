@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -90,25 +91,30 @@ export const commentsOf =
 // starts with it and is not the last. In a file the parser refuses nobody knows which lines are comments, so every
 // line that names the directive is given: the file has to be mended before it type-checks anyway, and a line that
 // hides an error must not pass meanwhile.
-const directiveLines =
-  (directive: string, blocks: "last line" | "never") =>
-  (path: string) =>
-  (text: string): ReadonlyArray<number> => {
-    const names = new RegExp(directive, "i")
-    const starts = new RegExp(`^[/*]*\\s*${directive}`, "i")
-    return !names.test(text)
-      ? []
-      : O.match(commentsOf(path)(text), {
-          onNone: () => A.flatMap(Str.split(lineEnd)(text), (row, index) => (names.test(row) ? [index + 1] : [])),
-          onSome: (comments) =>
-            A.flatMap(comments, (comment) => {
-              const rows = Str.split(lineEnd)(comment.text)
-              const last = rows.length - 1
-              const read = blocks === "last line" || Str.startsWith("//")(comment.text)
-              return read && starts.test(Str.trimStart(rows[last] ?? "")) ? [comment.line + last] : []
-            })
-        })
-  }
+const directiveLines: {
+  (blocks: "last line" | "never"): (directive: string) => (path: string) => (text: string) => ReadonlyArray<number>
+  (directive: string, blocks: "last line" | "never"): (path: string) => (text: string) => ReadonlyArray<number>
+} = dual(
+  2,
+  (directive: string, blocks: "last line" | "never"): ((path: string) => (text: string) => ReadonlyArray<number>) =>
+    (path: string) =>
+    (text: string): ReadonlyArray<number> => {
+      const names = new RegExp(directive, "i")
+      const starts = new RegExp(`^[/*]*\\s*${directive}`, "i")
+      return !names.test(text)
+        ? []
+        : O.match(commentsOf(path)(text), {
+            onNone: () => A.flatMap(Str.split(lineEnd)(text), (row, index) => (names.test(row) ? [index + 1] : [])),
+            onSome: (comments) =>
+              A.flatMap(comments, (comment) => {
+                const rows = Str.split(lineEnd)(comment.text)
+                const last = rows.length - 1
+                const read = blocks === "last line" || Str.startsWith("//")(comment.text)
+                return read && starts.test(Str.trimStart(rows[last] ?? "")) ? [comment.line + last] : []
+              })
+          })
+    }
+)
 
 /**
  * The comment that turns the type-checker, and with it every Effect diagnostic, off for a whole file. It is another

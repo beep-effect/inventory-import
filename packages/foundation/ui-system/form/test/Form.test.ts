@@ -217,8 +217,9 @@ const submitted = Effect.fn("submitted")(function* (values: SupplierValues): Eff
 })
 
 describe("TanStack Form with the definition as its validator", () => {
-  it.effect("shows nothing while the form is filled in, every problem on Save, then follows what is typed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "shows nothing while the form is filled in, every problem on Save, then follows what is typed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = mounted(bad)
       form.setFieldValue("leadDays", "abc")
       expect(form.state.errorMap.onDynamic).toBeUndefined()
@@ -237,8 +238,9 @@ describe("TanStack Form with the definition as its validator", () => {
     })
   )
 
-  it.effect("hands the submit the decoded record, read once from what was typed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "hands the submit the decoded record, read once from what was typed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form, registry } = yield* submitted(good)
       const said = "Acme Foam: 14 days, active, at revision 3"
       expect(form.state.isSubmitSuccessful).toBe(true)
@@ -253,8 +255,9 @@ describe("TanStack Form with the definition as its validator", () => {
 describe("a refusal put back on the form", () => {
   const named = (name: string) => submitted(supplierForm.blank({ ...base, name }))
 
-  it.effect("puts a failure the definition mapped on the box it named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "puts a failure the definition mapped on the box it named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = yield* named("Taken")
       expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
       expect(form.state.errorMap.onSubmit).toBeUndefined()
@@ -262,22 +265,25 @@ describe("a refusal put back on the form", () => {
     })
   )
 
-  it.effect("says the server's issue of the form when its box is not on screen, never dropping it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says the server's issue of the form when its box is not on screen, never dropping it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = yield* named("Long")
       expect(form.state.errorMap.onSubmit).toBe("Write the closed date again.")
     })
   )
 
-  it.effect("says any other failure of the form, in the app's words", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says any other failure of the form, in the app's words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = yield* named("Offline")
       expect(form.state.errorMap.onSubmit).toBe("You are offline. Nothing was saved.")
     })
   )
 
-  it.effect("clears a refusal's sentence when the box is corrected", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "clears a refusal's sentence when the box is corrected",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = yield* named("Taken")
       form.setFieldValue("name", "Acme Foam")
       expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBeUndefined()

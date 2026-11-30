@@ -96,7 +96,10 @@ export const statusFit = (input: {
 const xsHint = (words: string): number => (textWidth(words, { medium: false, mono: false }) * 12) / 13 + 16
 
 /** The longest values of a column by characters, to measure only those: 50,000 rows are not drawn on a canvas. */
-const longest = (values: ReadonlyArray<string>, n: number): ReadonlyArray<string> => {
+const longest: {
+  (n: number): (values: ReadonlyArray<string>) => ReadonlyArray<string>
+  (values: ReadonlyArray<string>, n: number): ReadonlyArray<string>
+} = dual(2, (values: ReadonlyArray<string>, n: number): ReadonlyArray<string> => {
   const top: Array<string> = []
   for (const value of values) {
     if (top.length < n) top.push(value)
@@ -115,7 +118,7 @@ const longest = (values: ReadonlyArray<string>, n: number): ReadonlyArray<string
     }
   }
   return top
-}
+})
 
 /**
  * What each column needs: a `fit` column as wide as its header and the widest value it shows in any loaded row,

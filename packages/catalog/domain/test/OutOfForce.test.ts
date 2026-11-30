@@ -492,6 +492,36 @@ describe("a field matched to the column it already reads, or away and back", () 
       ["row-6", "uom", "undo", 1, none]
     ])
   })
+
+  it("the SKU and then the unit away and back: each part of each kind made before all four is taken back once", () => {
+    // `Rematch.slow.test.ts`, "a field matched to another column and back to the one it read", at the match.
+    const found = read({
+      columnsAt: matchings(reviewed, [
+        [to("sku", "Alt code")],
+        [to("sku", "sku")],
+        [to("sku", "sku"), to("uom", "Pack unit")],
+        [to("sku", "sku"), to("uom", "uom")]
+      ]),
+      own: ownRows(
+        {
+          "row-2": { stored: "replace", accepted: ["uom"] },
+          "row-3": { stored: "keep" },
+          "row-4": { kept: true },
+          "row-6": { reverted: ["uom"] }
+        },
+        0
+      )
+    })
+    expect(named(found)).toEqual([
+      ["row-2", "sku", "stored", 1, none],
+      ["row-3", "sku", "stored", 1, none],
+      ["row-4", "sku", "twin", 1, none],
+      ["row-2", "uom", "accept", 3, none],
+      ["row-6", "uom", "undo", 3, none]
+    ])
+    const undecided = decisionFromFlags({})
+    expect(found.reads).toEqual({ "row-2": undecided, "row-3": undecided, "row-4": undecided, "row-6": undecided })
+  })
 })
 
 describe("a Replace or Keep-stored across a re-match of another column", () => {

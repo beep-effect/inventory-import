@@ -7,6 +7,7 @@
 "use client"
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 
 import type { Column, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
@@ -79,7 +80,7 @@ function DataTableDateFilterContent<TData extends RowData>({
   const hasValue = getIsDateRange(selectedDates)
     ? Boolean(selectedDates.from || selectedDates.to)
     : A.isReadonlyArrayNonEmpty(selectedDates)
-  const dateText = getIsDateRange(selectedDates) ? formatDateRange(selectedDates) : formatDate(selectedDates[0])
+  const dateText = getIsDateRange(selectedDates) ? formatDateRange(selectedDates) : formatDate(selectedDates[0], {})
 
   const label = (
     <span className="flex min-w-0 items-center gap-2">
@@ -140,7 +141,10 @@ function DataTableDateFilterContent<TData extends RowData>({
   )
 }
 
-function getSelectedDates(columnFilterValue: unknown, multiple: boolean | undefined): DateSelection {
+const getSelectedDates: {
+  (multiple: boolean | undefined): (columnFilterValue: unknown) => DateSelection
+  (columnFilterValue: unknown, multiple: boolean | undefined): DateSelection
+} = dual(2, (columnFilterValue: unknown, multiple: boolean | undefined): DateSelection => {
   if (!columnFilterValue) {
     return multiple ? { from: undefined, to: undefined } : []
   }
@@ -155,7 +159,7 @@ function getSelectedDates(columnFilterValue: unknown, multiple: boolean | undefi
 
   const date = parseAsDate(timestamps[0])
   return date ? [date] : []
-}
+})
 
 function parseColumnFilterValue(value: unknown) {
   if (Array.isArray(value)) {
@@ -179,9 +183,9 @@ function getIsDateRange(value: DateSelection): value is DateRange {
 function formatDateRange(range: DateRange) {
   if (range.from && range.to) {
     if (range.from.toDateString() === range.to.toDateString()) {
-      return formatDate(range.from)
+      return formatDate(range.from, {})
     }
-    return `${formatDate(range.from)} - ${formatDate(range.to)}`
+    return `${formatDate(range.from, {})} - ${formatDate(range.to, {})}`
   }
-  return formatDate(range.from ?? range.to)
+  return formatDate(range.from ?? range.to, {})
 }

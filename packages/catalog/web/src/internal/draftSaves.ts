@@ -100,7 +100,10 @@ export const withoutSentParts = (input: {
 }
 
 /** What an answer said the server holds of these rows, kept over the picture held until one of its revision is read. */
-const landing = (draft: Draft, rows: RowChanges, at: number): Draft => ({
+const landing: {
+  (rows: RowChanges, at: number): (draft: Draft) => Draft
+  (draft: Draft, rows: RowChanges, at: number): Draft
+} = dual(3, (draft: Draft, rows: RowChanges, at: number): Draft => ({
   ...noneLive(draft),
   landed: O.some({
     rows: { ...landedRows(draft), ...rows },
@@ -110,7 +113,7 @@ const landing = (draft: Draft, rows: RowChanges, at: number): Draft => ({
       ...R.map(rows, () => at)
     }
   })
-})
+}))
 
 type Answer = Data.TaggedEnum.Value<DraftEvent, "SaveAnswered">
 
@@ -312,10 +315,10 @@ export const answering: {
 })
 
 /** Rows not written because they were decided otherwise, said off the review by what their lines can say of them. */
-const saidOf = (
-  lines: Readonly<Record<string, LineShown>>,
-  rows: ReadonlyArray<string>
-): ReadonlyArray<DraftEffect> => {
+const saidOf: {
+  (rows: ReadonlyArray<string>): (lines: Readonly<Record<string, LineShown>>) => ReadonlyArray<DraftEffect>
+  (lines: Readonly<Record<string, LineShown>>, rows: ReadonlyArray<string>): ReadonlyArray<DraftEffect>
+} = dual(2, (lines: Readonly<Record<string, LineShown>>, rows: ReadonlyArray<string>): ReadonlyArray<DraftEffect> => {
   const saidSince = (rowId: string): boolean => O.exists(R.get(lines, rowId), (line) => line.since)
   const since = A.filter(rows, saidSince)
   const saved = A.filter(rows, (rowId) => !saidSince(rowId))
@@ -323,4 +326,4 @@ const saidOf = (
     ...(A.isReadonlyArrayNonEmpty(since) ? [DraftEffect.Say({ what: Said.DecidedSince({ rows: since }) })] : none),
     ...(A.isReadonlyArrayNonEmpty(saved) ? [DraftEffect.Say({ what: Said.SavedOtherwise({ rows: saved }) })] : none)
   ]
-}
+})

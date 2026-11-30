@@ -140,29 +140,38 @@ export declare namespace TurboFile {
   }
 }
 
-const drift = (
-  at: SyncText,
-  span: { readonly start: number; readonly end: number },
-  words: { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
-): Drift => Drift.make({ file: at.file, line: lineAt(at.text)(span.start), start: span.start, end: span.end, ...words })
+type SyncSpan = { readonly start: number; readonly end: number }
+type DriftWords = { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
+
+const drift: {
+  (span: SyncSpan, words: DriftWords): (at: SyncText) => Drift
+  (at: SyncText, span: SyncSpan, words: DriftWords): Drift
+} = dual(3, (at: SyncText, span: SyncSpan, words: DriftWords): Drift =>
+  Drift.make({ file: at.file, line: lineAt(at.text)(span.start), start: span.start, end: span.end, ...words })
+)
 
 const one = (plan: { readonly drifts?: ReadonlyArray<Drift>; readonly problems?: ReadonlyArray<Problem> }) =>
   Plan.make({ checked: 1, ...plan })
 const agreed = Plan.make({ checked: 1 })
 
 /** Whether a stretch of a file holds a comment, which rewriting the stretch whole would lose. */
-const commentIn = (at: SyncText, span: { readonly start: number; readonly end: number }): boolean =>
-  Str.slice(span.start, span.end)(at.text) !== Str.slice(span.start, span.end)(blankComments(at.text))
+const commentIn: {
+  (span: SyncSpan): (at: SyncText) => boolean
+  (at: SyncText, span: SyncSpan): boolean
+} = dual(
+  2,
+  (at: SyncText, span: SyncSpan): boolean =>
+    Str.slice(span.start, span.end)(at.text) !== Str.slice(span.start, span.end)(blankComments(at.text))
+)
 
 /**
  * A list or an object rewritten whole, or, when it holds a comment that the rewrite would lose, a problem that says
  * what to change by hand.
  */
-const blockDrift = (
-  at: SyncText,
-  span: { readonly start: number; readonly end: number },
-  words: { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
-): Plan =>
+const blockDrift: {
+  (span: SyncSpan, words: DriftWords): (at: SyncText) => Plan
+  (at: SyncText, span: SyncSpan, words: DriftWords): Plan
+} = dual(3, (at: SyncText, span: SyncSpan, words: DriftWords): Plan =>
   commentIn(at, span)
     ? Plan.make({
         checked: 1,
@@ -174,6 +183,7 @@ const blockDrift = (
         ]
       })
     : Plan.make({ checked: 1, drifts: [drift(at, span, words)] })
+)
 const nothing = Plan.make({ checked: 0 })
 const quoted = (value: string) => `"${value}"`
 const listed = (values: ReadonlyArray<string>) => (A.isReadonlyArrayEmpty(values) ? "nothing" : A.join(values, ", "))
