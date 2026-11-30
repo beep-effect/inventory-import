@@ -61,16 +61,14 @@ const takeBackWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
   Story.then(life, ImportReopened.Event.make({ change: 3, by }))
 )
 
-/** With the directed witness established, keep every other obligation of the bounded search. */
+const beyondThreeCommands = "never reached: no sequence of up to 3 commands, and no walk, gets there"
+const witnessed = [
+  `Catalog.AnImportCanBeTakenBack is ${beyondThreeCommands}`,
+  `Catalog.AnImportCanBeReopened is ${beyondThreeCommands}`,
+  `Catalog.AnImportCanBeTakenBack, Catalog.AnImportCanBeReopened are ${beyondThreeCommands}`
+]
+
+/** With both directed steps witnessed, keep every other obligation of the bounded search. */
 export const afterTakeBackWitness = takeBackWitness.pipe(
-  Effect.as((reasons: ReadonlyArray<string>) =>
-    A.filter(
-      reasons,
-      (reason) =>
-        reason !==
-          "Catalog.AnImportCanBeTakenBack is never reached: no sequence of up to 3 commands, and no walk, gets there" &&
-        reason !==
-          "Catalog.AnImportCanBeReopened is never reached: no sequence of up to 3 commands, and no walk, gets there"
-    )
-  )
+  Effect.as((reasons: ReadonlyArray<string>) => A.filter(reasons, (reason) => !A.contains(witnessed, reason)))
 )
