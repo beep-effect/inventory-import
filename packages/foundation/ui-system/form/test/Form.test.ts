@@ -280,38 +280,38 @@ describe("TanStack Form with the definition as its validator", () => {
 
   it.effect(
     "hands what the submit returned to the screen's onDone once it succeeded, and nothing after a refusal",
-    () =>
-      Effect.gen(function* () {
-        const done: Array<string> = []
-        // As `useForm` does with its `onDone`: every submission written with it.
-        const withDone = (values: SupplierValues) => {
-          const registry = AtomRegistry.make()
-          registry.mount(supplierForm.submit)
-          const form = new FormApi({
-            ...supplierForm.options(values),
-            onSubmit: supplierForm.onSubmit((submission) =>
-              registry.set(supplierForm.submit, { ...submission, onDone: (said) => done.push(said) })
-            )
-          })
-          form.mount()
-          new FieldApi({ form, name: "name" }).mount()
-          return form
-        }
-        const saved = withDone(good)
-        yield* Effect.promise(() => saved.handleSubmit())
-        expect(done).toEqual(["Acme Foam: 14 days, active, at revision 3"])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const done: Array<string> = []
+      // As `useForm` does with its `onDone`: every submission written with it.
+      const withDone = (values: SupplierValues) => {
+        const registry = AtomRegistry.make()
+        registry.mount(supplierForm.submit)
+        const form = new FormApi({
+          ...supplierForm.options(values),
+          onSubmit: supplierForm.onSubmit((submission) =>
+            registry.set(supplierForm.submit, { ...submission, onDone: (said) => done.push(said) })
+          )
+        })
+        form.mount()
+        new FieldApi({ form, name: "name" }).mount()
+        return form
+      }
+      const saved = withDone(good)
+      yield* Effect.promise(() => saved.handleSubmit())
+      expect(done).toEqual(["Acme Foam: 14 days, active, at revision 3"])
 
-        const refused = withDone(supplierForm.blank({ ...base, name: "Taken" }))
-        yield* Effect.promise(() => refused.handleSubmit())
-        expect(refused.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
-        expect(done).toEqual(["Acme Foam: 14 days, active, at revision 3"])
-      })
+      const refused = withDone(supplierForm.blank({ ...base, name: "Taken" }))
+      yield* Effect.promise(() => refused.handleSubmit())
+      expect(refused.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
+      expect(done).toEqual(["Acme Foam: 14 days, active, at revision 3"])
+    })
   )
 })
 
 describe("Save pressed through the definition's atom", () => {
-  it.effect("checks what was typed, then runs the submit, with no promise left to the screen", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "checks what was typed, then runs the submit, with no promise left to the screen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form, registry } = mounted(good)
       registry.mount(supplierForm.press)
       registry.set(supplierForm.press, form)
@@ -322,8 +322,9 @@ describe("Save pressed through the definition's atom", () => {
     })
   )
 
-  it.effect("marks every problem and runs no submit when what was typed cannot be read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "marks every problem and runs no submit when what was typed cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form, registry } = mounted(bad)
       registry.mount(supplierForm.press)
       registry.set(supplierForm.press, form)

@@ -144,8 +144,9 @@ const opened = (boxes: DimensionsForm.Encoded) => {
 }
 
 describe("the popover's Save, on TanStack Form", () => {
-  it.effect("marks nothing as typed, every bad box on Save, then follows what is typed, and saves the cell", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "marks nothing as typed, every bad box on Save, then follows what is typed, and saves the cell",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form, saved } = opened({ ...good, height: "" })
       form.setFieldValue("width", "0")
       expect(form.state.errorMap.onDynamic).toBeUndefined()

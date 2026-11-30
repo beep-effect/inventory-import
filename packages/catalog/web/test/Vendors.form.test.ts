@@ -175,8 +175,9 @@ const shown = (form: ReturnType<typeof opened>["form"]) =>
   )
 
 describe("the popover's lines, on TanStack Form", () => {
-  it.effect("marks each bad box on Save, follows what is typed, and a line added or removed takes its marks", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "marks each bad box on Save, follows what is typed, and a line added or removed takes its marks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form, saved } = opened(typed([line({ sku: "K-1" })]))
       expect(form.state.errorMap.onDynamic).toBeUndefined()
 

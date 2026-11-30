@@ -94,3 +94,29 @@ Vendors, "Fix vendors for Poly Bar Stock" (row 80):
 
 Not seen: how either cell reads in the row afterwards (the row left the "Cannot import" tab), a line with no name,
 "Remove dimensions" and "Remove vendors", undo, the dark theme, a phone's width.
+
+## After the merge of step 3
+
+Step 3 (Add person, PR #295, head b92776db) was merged into this branch on 2026-11-29 (6c11b36b). Four files
+conflicted:
+
+- `FormHook.component.tsx`: both sides kept. `TextField` takes step 3's `type`, `autoComplete` and `required` with
+  this step's `autoFocus` and `touch`; `ChoiceField` takes `labelOf` and `touch`. `useForm` hands TanStack step 3's
+  `saving` handlers, wrapping `send` to carry `onDone`, and `make` returns `saving`, `useForm` and `useSave`.
+  `useSave` presses TanStack's own submit, so a refused Save in a popover still runs `onSubmitInvalid` and the focus
+  rule.
+- `cellDrafts.ts`: step 3's dual `capture(text, expression)` with this step's `dimensionsCell` and the `"in"` unit.
+- `docs/architecture.md`: the web row counted again from the merged tree.
+- `packages/catalog/web/test/Encoded.types.test.ts`: removed, as main now writes the Encoded drift tests before the
+  type-check and never commits them.
+
+`Forms.runtime.ts` now hands the layer `say` in its new shape (`sayCause`), and reads a refused request's issues as
+the access screens do, each issue's sentence from `sayRequestIssue`. The popovers' submits never fail, so this path
+is not reached from them today. The four `Effect.gen` callbacks in this step's tests are now `Effect.fnUntraced` with
+`Effect.fn.Return` (`fn-return`).
+
+`packages/catalog/web/test/CellFormsFocus.test.ts` adds 6 tests: a refused Save in each popover, pressed through the
+`press` atom with the `saving` handlers, focuses the first marked box in drawing order (Height for LBT-5792,
+`vendors[0].cost` for RCY-3664, a later line's box after an earlier one's), and a Save that goes through moves
+nothing. Checks: the form package 3 files and 38 tests, catalog web 47 files and 441 tests, access web 2 files and 21
+tests, each type-check and lint clean. Focus in the popovers has not been seen on screen.
