@@ -127,7 +127,10 @@ const writeSeen: {
   })
 )
 
-const renderFresh = (scanners: ReadonlyArray<IdiomScanner>, fresh: ReadonlyArray<KeyedHint>): string =>
+const renderFresh: {
+  (scanners: ReadonlyArray<IdiomScanner>): (fresh: ReadonlyArray<KeyedHint>) => string
+  (fresh: ReadonlyArray<KeyedHint>, scanners: ReadonlyArray<IdiomScanner>): string
+} = dual(2, (fresh: ReadonlyArray<KeyedHint>, scanners: ReadonlyArray<IdiomScanner>): string =>
   A.join(
     A.getSomes(
       A.map(scanners, (scanner) =>
@@ -142,6 +145,7 @@ const renderFresh = (scanners: ReadonlyArray<IdiomScanner>, fresh: ReadonlyArray
     ),
     "\n"
   )
+)
 
 /**
  * Compute the hook's stdout for one `PostToolUse` payload and a list of scanners.
@@ -223,7 +227,7 @@ export const idiomHookOutput: {
       }
       const output = yield* encodeHookOutput(
         IdiomHookOutput.make({
-          hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: renderFresh(accepting, fresh) }
+          hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: renderFresh(fresh, accepting) }
         })
       )
       yield* writeSeen(

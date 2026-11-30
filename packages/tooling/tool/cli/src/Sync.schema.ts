@@ -131,10 +131,16 @@ export declare namespace Drift {
  * Whether two repairs of one file touch the same characters. The same stretch with the same text is one repair
  * twice, which `repaired` writes once; any other two that meet would write some characters twice.
  */
-const clash = (a: Drift, b: Drift): boolean =>
-  a.file === b.file &&
-  !(a.start === b.start && a.end === b.end && a.text === b.text) &&
-  (a.start === b.start || (a.start < b.end && b.start < a.end))
+const clash: {
+  (b: Drift): (a: Drift) => boolean
+  (a: Drift, b: Drift): boolean
+} = dual(
+  2,
+  (a: Drift, b: Drift): boolean =>
+    a.file === b.file &&
+    !(a.start === b.start && a.end === b.end && a.text === b.text) &&
+    (a.start === b.start || (a.start < b.end && b.start < a.end))
+)
 
 /**
  * Something a sync command found that it cannot repair itself: two sources that disagree, a path that names
@@ -369,7 +375,10 @@ export declare namespace SyncFinding {
 
 const placed = (at: { readonly file: string; readonly line: number; readonly what: string }) =>
   `  ${at.file}:${at.line}  ${at.what}`
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+const plural: {
+  (one: string, many: string): (count: number) => string
+  (count: number, one: string, many: string): string
+} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
 /**
  * The line each finding prints.

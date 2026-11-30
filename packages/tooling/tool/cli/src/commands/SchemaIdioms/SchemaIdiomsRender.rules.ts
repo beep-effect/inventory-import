@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import { flow, pipe } from "effect/Function"
+import { dual, flow, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -124,7 +124,10 @@ export const sliceOfEntry = (entry: SchemaIndexEntry): O.Option<SchemaIndexSlice
 const summarySuffix = (summary: O.Option<string>): string =>
   O.match(summary, { onNone: () => "", onSome: (text) => `: ${text}` })
 
-const entryLine = (slice: SchemaIndexSlice, entry: SchemaIndexEntry): string =>
+const entryLine: {
+  (slice: SchemaIndexSlice): (entry: SchemaIndexEntry) => string
+  (entry: SchemaIndexEntry, slice: SchemaIndexSlice): string
+} = dual(2, (entry: SchemaIndexEntry, slice: SchemaIndexSlice): string =>
   SchemaIndexEntry.match(entry, {
     codec: (codec) => {
       const wire = slice === "wire-other" ? ` (wire ${shortTypeText(codec.encoded)})` : ""
@@ -137,6 +140,7 @@ const entryLine = (slice: SchemaIndexSlice, entry: SchemaIndexEntry): string =>
     },
     combinator: (combinator) => `- S.${combinator.name}${summarySuffix(combinator.summary)}`
   })
+)
 
 const getterLine = (getter: SchemaIndex["getters"][number]): string =>
   `- ${getter.module}.${getter.name}${summarySuffix(getter.summary)}`
@@ -147,7 +151,10 @@ const isRenderedGetter = (getter: SchemaIndex["getters"][number]): boolean =>
 const generatedNotice = (index: SchemaIndex): string =>
   `Generated from effect ${SemVer.format(index.effectVersion)} by \`bun run beep schema-idioms index --write\`. Do not edit by hand.`
 
-const sliceFile = (index: SchemaIndex, slice: SchemaIndexSlice, lines: ReadonlyArray<string>): IdiomIndexFile =>
+const sliceFile: {
+  (slice: SchemaIndexSlice, lines: ReadonlyArray<string>): (index: SchemaIndex) => IdiomIndexFile
+  (index: SchemaIndex, slice: SchemaIndexSlice, lines: ReadonlyArray<string>): IdiomIndexFile
+} = dual(3, (index: SchemaIndex, slice: SchemaIndexSlice, lines: ReadonlyArray<string>): IdiomIndexFile =>
   IdiomIndexFile.make({
     file: `${slice}.md`,
     entries: A.length(lines),
@@ -156,8 +163,12 @@ const sliceFile = (index: SchemaIndex, slice: SchemaIndexSlice, lines: ReadonlyA
       "\n"
     )
   })
+)
 
-const readmeFile = (index: SchemaIndex, slices: ReadonlyArray<IdiomIndexFile>): IdiomIndexFile =>
+const readmeFile: {
+  (slices: ReadonlyArray<IdiomIndexFile>): (index: SchemaIndex) => IdiomIndexFile
+  (index: SchemaIndex, slices: ReadonlyArray<IdiomIndexFile>): IdiomIndexFile
+} = dual(2, (index: SchemaIndex, slices: ReadonlyArray<IdiomIndexFile>): IdiomIndexFile =>
   IdiomIndexFile.make({
     file: "README.md",
     entries: 0,
@@ -182,6 +193,7 @@ const readmeFile = (index: SchemaIndex, slices: ReadonlyArray<IdiomIndexFile>): 
       "\n"
     )
   })
+)
 
 /**
  * Render the index into its slice files and a README, in a fixed order with
@@ -201,7 +213,7 @@ export const renderSchemaIndexFiles = (index: SchemaIndex): ReadonlyArray<IdiomI
           slice,
           A.map(
             A.filter(sorted, (entry) => O.contains(sliceOfEntry(entry), slice)),
-            (entry) => entryLine(slice, entry)
+            (entry) => entryLine(entry, slice)
           )
         )
   )
