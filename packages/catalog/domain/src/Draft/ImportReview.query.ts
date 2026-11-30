@@ -35,6 +35,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -50,9 +51,12 @@ import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { itemsOfRow, needsAtStart } from "../Review/Review.rules.ts"
+import { Part } from "../Review/values/Part.value.ts"
+import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
+import { Step } from "../values/Step.value.ts"
 import { reviewDraft } from "./DraftReview.rules.ts"
-import { DraftRows } from "./DraftRows.projection.ts"
+import { DraftRows, reviewFoldAt } from "./DraftRows.projection.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
@@ -116,6 +120,24 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
     decisions: S.Array(DecisionRow).pipe(
       S.annotateKey({ description: "Every row that holds a decision, as it reads through the groups in force" })
     ),
+    own: S.Record(
+      S.String,
+      S.Struct({
+        change: Change,
+        madeOn: S.Natural.annotateKey({ description: "The matching on which the decision was made" }),
+        by: S.String.annotateKey({ description: "The member who made the decision" }),
+        decision: RowDecision
+      })
+    ).annotateKey({ description: "Each row's own decision before any group is laid over it, by row id" }),
+    groups: S.Array(
+      S.Struct({
+        step: Step,
+        change: Change,
+        madeOn: S.Natural.annotateKey({ description: "The matching on which the group was made" }),
+        by: S.String.annotateKey({ description: "The member who made the group" }),
+        parts: S.Array(Part).annotateKey({ description: "The rows split by the exact patch each got" })
+      })
+    ).annotateKey({ description: "The groups in force at the read's place, oldest first" }),
     takenBack: S.Array(TakenBack).pipe(
       S.annotateKey({ description: "The parts the import's matches took back, oldest match first" })
     ),
@@ -154,6 +176,24 @@ export declare namespace ImportReviewRead {
   export interface Encoded {
     readonly place: DraftPlace.Encoded
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
+    readonly own: Readonly<
+      Record<
+        string,
+        {
+          readonly change: Change.Encoded
+          readonly madeOn: number
+          readonly by: string
+          readonly decision: RowDecision.Encoded
+        }
+      >
+    >
+    readonly groups: ReadonlyArray<{
+      readonly step: Step.Encoded
+      readonly change: Change.Encoded
+      readonly madeOn: number
+      readonly by: string
+      readonly parts: ReadonlyArray<Part.Encoded>
+    }>
     readonly takenBack: ReadonlyArray<TakenBack.Encoded>
     readonly columnsAt: ColumnsAt.Encoded
     readonly fileName: string
@@ -194,7 +234,7 @@ export class ImportReview extends Domain.Query(
   },
   {
     description:
-      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes"
+      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes, with its own row decisions and the groups in force"
   }
 ) {}
 
@@ -240,6 +280,7 @@ export const ImportReviewLive = ImportReview.toLayer(
       return ImportReviewRead.make({
         place: written.place,
         decisions: written.decisions,
+        ...reviewFoldAt(facts, written.place.change),
         takenBack: written.takenBack,
         columnsAt,
         fileName: start.fileName,
