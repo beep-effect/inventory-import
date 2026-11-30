@@ -161,7 +161,7 @@ function DataTableHeadCell<TData extends RowData>({ header, pinned }: DataTableH
           // Local change: a heading that is a sort menu fills its cell (the menu brings the padding), so its
           // label lines up with the values under it.
           className={cn(getCellClassName(pinned), "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
-          style={getColumnPinningStyle(header.column, pinned)}
+          style={getColumnPinningStyle(header.column, { isPinned: pinned })}
         >
           {header.isPlaceholder ? null : <FlexRender header={header} />}
         </TableHead>
@@ -262,7 +262,7 @@ const DataTableCell = React.memo(DataTableCellImpl) as typeof DataTableCellImpl
 
 function DataTableCellImpl<TData extends RowData>({ cell, pinned }: DataTableCellProps<TData>) {
   return (
-    <TableCell className={getCellClassName(pinned)} style={getColumnPinningStyle(cell.column, pinned)}>
+    <TableCell className={getCellClassName(pinned)} style={getColumnPinningStyle(cell.column, { isPinned: pinned })}>
       <FlexRender cell={cell} />
     </TableCell>
   )

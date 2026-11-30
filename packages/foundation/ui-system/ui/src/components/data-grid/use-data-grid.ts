@@ -19,6 +19,7 @@
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -44,7 +45,7 @@ import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual"
 import * as React from "react"
 import { toast } from "sonner"
 
-import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import type { DataGridFeatures, GridActionResult } from "@inventory/ui/components/data-grid/data-grid-features"
 import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import {
@@ -235,13 +236,16 @@ const gridMounted = Atom.family((instance: string) =>
       const table = grid.tableRef.current
       if (table === null) return
       table.commitCellUpdates()
-      revokeFileObjectUrls(table, grid.committed.current?.dataProp)
+      revokeFileObjectUrls(table, { data: grid.committed.current?.dataProp })
     })
   }).pipe(Atom.setIdleTTL(0))
 )
 
 /** Starts what upstream's effects did on the grid's element and the page, and returns what stops it all. */
-function startOnScreen<TData extends RowData>(grid: Grid<TData>, container: HTMLDivElement): () => void {
+const startOnScreen: {
+  (container: HTMLDivElement): <TData extends RowData>(grid: Grid<TData>) => () => void
+  <TData extends RowData>(grid: Grid<TData>, container: HTMLDivElement): () => void
+} = dual(2, <TData extends RowData>(grid: Grid<TData>, container: HTMLDivElement): (() => void) => {
   const finalizers: (() => void)[] = []
   listenOnScreen(grid, container, (finalizer) => {
     finalizers.push(finalizer)
@@ -249,9 +253,14 @@ function startOnScreen<TData extends RowData>(grid: Grid<TData>, container: HTML
   return () => {
     for (const finalizer of finalizers) finalizer()
   }
-}
+})
 
-function addRowOf<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell) {
+type AddRow = (trigger: CreateRowDetails, columnId: string | undefined) => GridActionResult
+
+const addRowOf: {
+  (focusCell: FocusCell): <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">) => AddRow
+  <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow
+} = dual(2, <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow => {
   return async (trigger: CreateRowDetails, columnId: string | undefined) => {
     const { readOnly, createRow } = grid.committed.current?.props ?? {}
     if (readOnly || !createRow) return
@@ -278,7 +287,7 @@ function addRowOf<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "k
     currentTable.clearSelection()
     focusCell(rowId, columnId)
   }
-}
+})
 
 type FocusCell = (rowId: string, columnId: string) => void
 
@@ -1089,569 +1098,598 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
  * each removed by `addFinalizer` when it takes the element back. Each reads the table and the props as they are when
  * it runs. The table is set by the draw that handed this element its ref, so it is there.
  */
-function listenOnScreen<TData extends RowData>(
-  grid: Grid<TData>,
-  container: HTMLDivElement,
-  addFinalizer: (finalizer: () => void) => void
-) {
-  const { tableRef, dataGridRef, headerRef, rowMapRef, pendingFocusRef, handlers } = grid
-  const { getFocusedCell, getNavigableColumnIds, revealCell, focusCellElement, focusCell, blurCell } = handlers
-  const table = tableRef.current
-  if (table === null) return
+const listenOnScreen: {
+  (
+    container: HTMLDivElement,
+    addFinalizer: (finalizer: () => void) => void
+  ): <TData extends RowData>(grid: Grid<TData>) => void
+  <TData extends RowData>(
+    grid: Grid<TData>,
+    container: HTMLDivElement,
+    addFinalizer: (finalizer: () => void) => void
+  ): void
+} = dual(
+  3,
+  <TData extends RowData>(
+    grid: Grid<TData>,
+    container: HTMLDivElement,
+    addFinalizer: (finalizer: () => void) => void
+  ): void => {
+    const { tableRef, dataGridRef, headerRef, rowMapRef, pendingFocusRef, handlers } = grid
+    const { getFocusedCell, getNavigableColumnIds, revealCell, focusCellElement, focusCell, blurCell } = handlers
+    const table = tableRef.current
+    if (table === null) return
 
-  container.addEventListener("keydown", handlers.onDataGridKeyDown)
-  addFinalizer(() => container.removeEventListener("keydown", handlers.onDataGridKeyDown))
+    container.addEventListener("keydown", handlers.onDataGridKeyDown)
+    addFinalizer(() => container.removeEventListener("keydown", handlers.onDataGridKeyDown))
 
-  window.addEventListener("keydown", handlers.onGlobalKeyDown, true)
-  addFinalizer(() => window.removeEventListener("keydown", handlers.onGlobalKeyDown, true))
+    window.addEventListener("keydown", handlers.onGlobalKeyDown, true)
+    addFinalizer(() => window.removeEventListener("keydown", handlers.onGlobalKeyDown, true))
 
-  // The first cell is focused when the grid opens with `autoFocus`, and again when its rows or columns change while
-  // nothing is focused. It reads the draw being committed (`rendered`), as upstream's effect read that draw's values.
-  let autoFocusFrame = 0
-  function focusFirstCell() {
-    cancelAnimationFrame(autoFocusFrame)
-    const draw = grid.rendered.current
-    const autoFocus = draw?.props.autoFocus
-    if (
-      !draw ||
-      !autoFocus ||
-      A.isReadonlyArrayEmpty(draw.data) ||
-      A.isReadonlyArrayEmpty(draw.columns) ||
-      getFocusedCell()
-    )
-      return
-    if (A.isReadonlyArrayEmpty(getNavigableColumnIds())) return
-    autoFocusFrame = requestAnimationFrame(() => {
-      const firstRowId = tableRef.current?.getRowModel().rows[0]?.id
-
-      if (typeof autoFocus === "object") {
-        const rowId = autoFocus.rowId ?? firstRowId
-        if (rowId && autoFocus.columnId) {
-          focusCell(rowId, autoFocus.columnId)
-        }
-        return
-      }
-
-      const firstColumnId = getNavigableColumnIds()[0]
-      if (firstRowId && firstColumnId) {
-        focusCell(firstRowId, firstColumnId)
-      }
-    })
-  }
-  focusFirstCell()
-  addFinalizer(
-    afterCommitOf(table, () => [grid.rendered.current?.data, grid.rendered.current?.columns], focusFirstCell)
-  )
-  addFinalizer(() => cancelAnimationFrame(autoFocusFrame))
-
-  {
-    let isPointerFocus = false
-
-    function onPointerDown() {
-      isPointerFocus = true
-    }
-
-    function onPointerUp() {
-      isPointerFocus = false
-    }
-
-    function getFirstVisibleRowIndex() {
-      const currentContainer = dataGridRef.current
-      if (!currentContainer) return 0
-
-      const viewportTop =
-        currentContainer.getBoundingClientRect().top + (headerRef.current?.getBoundingClientRect().height ?? 0)
-
-      let firstRowIndex: number | null = null
-      for (const [rowIndex, rowElement] of rowMapRef.current) {
-        if (
-          rowElement.getBoundingClientRect().top >= viewportTop - 1 &&
-          (firstRowIndex === null || rowIndex < firstRowIndex)
-        ) {
-          firstRowIndex = rowIndex
-        }
-      }
-      return firstRowIndex ?? 0
-    }
-
-    function onFocus(event: FocusEvent) {
-      const wasPointerFocus = isPointerFocus
-      isPointerFocus = false
-      if (wasPointerFocus) return
-
-      const currentContainer = dataGridRef.current
-      const relatedTarget = event.relatedTarget
-      if (!currentContainer || !(relatedTarget instanceof Node) || currentContainer.contains(relatedTarget)) {
-        return
-      }
-
-      if (tableRef.current?.getEditingCell() || tableRef.current?.getSearchOpen()) return
-
-      const focusedCell = getFocusedCell()
-      if (focusedCell) {
-        focusCellElement(focusedCell)
-        return
-      }
-
-      const firstColumnId = getNavigableColumnIds()[0]
-      const firstVisibleRowId = tableRef.current?.getRowModel().rows[getFirstVisibleRowIndex()]?.id
-      if (!firstColumnId || !firstVisibleRowId) return
-
-      focusCell(firstVisibleRowId, firstColumnId)
-    }
-
-    container.addEventListener("pointerdown", onPointerDown)
-    container.addEventListener("pointerup", onPointerUp)
-    container.addEventListener("focus", onFocus)
-    addFinalizer(() => {
-      container.removeEventListener("pointerdown", onPointerDown)
-      container.removeEventListener("pointerup", onPointerUp)
-      container.removeEventListener("focus", onFocus)
-    })
-  }
-
-  function onFocusIn(event: FocusEvent) {
-    const target = event.target
-    if (!(target instanceof Element)) return
-    if (!dataGridRef.current?.contains(target)) return
-
-    const columnId = target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]')?.dataset.columnId ?? null
-    if (tableRef.current?.getFocusedHeaderColumnId() === columnId) return
-    tableRef.current?.setFocusedHeaderColumnId(columnId)
-  }
-
-  document.addEventListener("focusin", onFocusIn)
-  addFinalizer(() => document.removeEventListener("focusin", onFocusIn))
-
-  {
-    let focusOutFrame = 0
-
-    function onFocusOut(event: FocusEvent) {
-      if (event.relatedTarget || tableRef.current?.getEditingCell()) return
-
-      cancelAnimationFrame(focusOutFrame)
-      focusOutFrame = requestAnimationFrame(() => {
-        const focusedCell = getFocusedCell()
-        if (!focusedCell || !document.hasFocus()) return
-        if (document.activeElement && document.activeElement !== document.body) return
-
-        focusCellElement(focusedCell, false)
-      })
-    }
-
-    container.addEventListener("focusout", onFocusOut)
-    addFinalizer(() => {
-      cancelAnimationFrame(focusOutFrame)
-      container.removeEventListener("focusout", onFocusOut)
-    })
-  }
-
-  {
-    let prevFocusKey: string | null = null
-    let prevEdgeKey: string | null = null
-
-    const subscription = table.atoms.cellSelection.subscribe(() => {
-      const ranges = table.atoms.cellSelection.get()
-      const focusedCell = getFocusedCellPosition(ranges)
-      const edgeCell = getSelectionEdgePosition(ranges)
-      const focusKey = focusedCell ? getCellKey(focusedCell.rowId, focusedCell.columnId) : null
-      const edgeKey = edgeCell ? getCellKey(edgeCell.rowId, edgeCell.columnId) : null
-      const isFocusChanged = focusKey !== prevFocusKey
-      const isEdgeChanged = edgeKey !== prevEdgeKey
-      prevFocusKey = focusKey
-      prevEdgeKey = edgeKey
-
-      if (isFocusChanged && focusedCell) {
-        if (table.getSearchOpen()) {
-          revealCell(focusedCell, { shouldFocus: false, shouldScroll: true })
-        } else if (table.getFocusedHeaderColumnId() === null && dataGridRef.current?.contains(document.activeElement)) {
-          focusCellElement(focusedCell)
-        }
-        return
-      }
-
-      if (isEdgeChanged && edgeCell && !table.atoms.cellDragAnchor.get() && !table.getHasRowSelection()) {
-        revealCell(edgeCell, { shouldFocus: false, shouldScroll: true })
-      }
-    })
-
-    let prevEditingCell = table.atoms.editingCell.get()
-    const editingSubscription = table.atoms.editingCell.subscribe(() => {
-      const editingCell = table.atoms.editingCell.get()
-      const wasEditing = !!prevEditingCell
-      prevEditingCell = editingCell
-      if (!wasEditing || editingCell) return
-
-      const focusedCell = getFocusedCellPosition(table.atoms.cellSelection.get())
-      if (focusedCell) focusCellElement(focusedCell, false)
-    })
-
-    let prevSearchOpen = table.atoms.searchOpen.get()
-    const searchOpenSubscription = table.atoms.searchOpen.subscribe(() => {
-      const searchOpen = table.atoms.searchOpen.get()
-      const wasSearchOpen = prevSearchOpen
-      prevSearchOpen = searchOpen
-      if (!wasSearchOpen || searchOpen) return
-
-      const focusedCell = getFocusedCellPosition(table.atoms.cellSelection.get())
-      if (focusedCell) focusCellElement(focusedCell)
-      else dataGridRef.current?.focus()
-    })
-
-    addFinalizer(() => {
-      subscription.unsubscribe()
-      editingSubscription.unsubscribe()
-      searchOpenSubscription.unsubscribe()
-    })
-  }
-
-  {
-    const { pasteDialog: pasteDialogAtom, cellSelection: cellSelectionAtom } = table.atoms
-    let prevPasteDialogOpen = pasteDialogAtom.get().open
-    let pasteFrame = 0
-
-    const subscription = pasteDialogAtom.subscribe(() => {
-      const isPasteDialogOpen = pasteDialogAtom.get().open
-      const wasPasteDialogOpen = prevPasteDialogOpen
-      prevPasteDialogOpen = isPasteDialogOpen
-      if (!wasPasteDialogOpen || isPasteDialogOpen) return
-
-      cancelAnimationFrame(pasteFrame)
-      pasteFrame = requestAnimationFrame(() => {
-        const focusedCell = getFocusedCellPosition(cellSelectionAtom.get())
-        if (focusedCell) focusCellElement(focusedCell)
-      })
-    })
-
-    addFinalizer(() => {
-      cancelAnimationFrame(pasteFrame)
-      subscription.unsubscribe()
-    })
-  }
-
-  // A focus that waited for its row to be drawn is given after the commit that drew it, as upstream's layout effect did.
-  addFinalizer(
-    afterEachCommit(table, () => {
-      const pending = pendingFocusRef.current
-      if (!pending) return
-
-      const focusedCell = getFocusedCell()
-      const isStale =
-        !focusedCell ||
-        focusedCell.rowId !== pending.cell.rowId ||
-        focusedCell.columnId !== pending.cell.columnId ||
-        !!tableRef.current?.getEditingCell() ||
-        !dataGridRef.current?.contains(document.activeElement)
-
+    // The first cell is focused when the grid opens with `autoFocus`, and again when its rows or columns change while
+    // nothing is focused. It reads the draw being committed (`rendered`), as upstream's effect read that draw's values.
+    let autoFocusFrame = 0
+    function focusFirstCell() {
+      cancelAnimationFrame(autoFocusFrame)
+      const draw = grid.rendered.current
+      const autoFocus = draw?.props.autoFocus
       if (
-        isStale ||
-        revealCell(pending.cell, {
-          shouldFocus: true,
-          shouldScroll: pending.shouldScroll
+        !draw ||
+        !autoFocus ||
+        A.isReadonlyArrayEmpty(draw.data) ||
+        A.isReadonlyArrayEmpty(draw.columns) ||
+        getFocusedCell()
+      )
+        return
+      if (A.isReadonlyArrayEmpty(getNavigableColumnIds())) return
+      autoFocusFrame = requestAnimationFrame(() => {
+        const firstRowId = tableRef.current?.getRowModel().rows[0]?.id
+
+        if (typeof autoFocus === "object") {
+          const rowId = autoFocus.rowId ?? firstRowId
+          if (rowId && autoFocus.columnId) {
+            focusCell(rowId, autoFocus.columnId)
+          }
+          return
+        }
+
+        const firstColumnId = getNavigableColumnIds()[0]
+        if (firstRowId && firstColumnId) {
+          focusCell(firstRowId, firstColumnId)
+        }
+      })
+    }
+    focusFirstCell()
+    addFinalizer(
+      afterCommitOf(table, () => [grid.rendered.current?.data, grid.rendered.current?.columns], focusFirstCell)
+    )
+    addFinalizer(() => cancelAnimationFrame(autoFocusFrame))
+
+    {
+      let isPointerFocus = false
+
+      function onPointerDown() {
+        isPointerFocus = true
+      }
+
+      function onPointerUp() {
+        isPointerFocus = false
+      }
+
+      function getFirstVisibleRowIndex() {
+        const currentContainer = dataGridRef.current
+        if (!currentContainer) return 0
+
+        const viewportTop =
+          currentContainer.getBoundingClientRect().top + (headerRef.current?.getBoundingClientRect().height ?? 0)
+
+        let firstRowIndex: number | null = null
+        for (const [rowIndex, rowElement] of rowMapRef.current) {
+          if (
+            rowElement.getBoundingClientRect().top >= viewportTop - 1 &&
+            (firstRowIndex === null || rowIndex < firstRowIndex)
+          ) {
+            firstRowIndex = rowIndex
+          }
+        }
+        return firstRowIndex ?? 0
+      }
+
+      function onFocus(event: FocusEvent) {
+        const wasPointerFocus = isPointerFocus
+        isPointerFocus = false
+        if (wasPointerFocus) return
+
+        const currentContainer = dataGridRef.current
+        const relatedTarget = event.relatedTarget
+        if (!currentContainer || !(relatedTarget instanceof Node) || currentContainer.contains(relatedTarget)) {
+          return
+        }
+
+        if (tableRef.current?.getEditingCell() || tableRef.current?.getSearchOpen()) return
+
+        const focusedCell = getFocusedCell()
+        if (focusedCell) {
+          focusCellElement(focusedCell)
+          return
+        }
+
+        const firstColumnId = getNavigableColumnIds()[0]
+        const firstVisibleRowId = tableRef.current?.getRowModel().rows[getFirstVisibleRowIndex()]?.id
+        if (!firstColumnId || !firstVisibleRowId) return
+
+        focusCell(firstVisibleRowId, firstColumnId)
+      }
+
+      container.addEventListener("pointerdown", onPointerDown)
+      container.addEventListener("pointerup", onPointerUp)
+      container.addEventListener("focus", onFocus)
+      addFinalizer(() => {
+        container.removeEventListener("pointerdown", onPointerDown)
+        container.removeEventListener("pointerup", onPointerUp)
+        container.removeEventListener("focus", onFocus)
+      })
+    }
+
+    function onFocusIn(event: FocusEvent) {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      if (!dataGridRef.current?.contains(target)) return
+
+      const columnId = target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]')?.dataset.columnId ?? null
+      if (tableRef.current?.getFocusedHeaderColumnId() === columnId) return
+      tableRef.current?.setFocusedHeaderColumnId(columnId)
+    }
+
+    document.addEventListener("focusin", onFocusIn)
+    addFinalizer(() => document.removeEventListener("focusin", onFocusIn))
+
+    {
+      let focusOutFrame = 0
+
+      function onFocusOut(event: FocusEvent) {
+        if (event.relatedTarget || tableRef.current?.getEditingCell()) return
+
+        cancelAnimationFrame(focusOutFrame)
+        focusOutFrame = requestAnimationFrame(() => {
+          const focusedCell = getFocusedCell()
+          if (!focusedCell || !document.hasFocus()) return
+          if (document.activeElement && document.activeElement !== document.body) return
+
+          focusCellElement(focusedCell, false)
         })
-      ) {
-        pendingFocusRef.current = null
       }
-    })
-  )
 
-  function onOutsideClick(event: MouseEvent) {
-    if (event.button === 2) {
-      return
+      container.addEventListener("focusout", onFocusOut)
+      addFinalizer(() => {
+        cancelAnimationFrame(focusOutFrame)
+        container.removeEventListener("focusout", onFocusOut)
+      })
     }
 
-    const target = event.target
-    if (dataGridRef.current && !(target instanceof Node && dataGridRef.current.contains(target))) {
-      const elements = document.elementsFromPoint(event.clientX, event.clientY)
+    {
+      let prevFocusKey: string | null = null
+      let prevEdgeKey: string | null = null
 
-      const isInsidePopover = elements.some((element) => getIsInPopover(element))
+      const subscription = table.atoms.cellSelection.subscribe(() => {
+        const ranges = table.atoms.cellSelection.get()
+        const focusedCell = getFocusedCellPosition(ranges)
+        const edgeCell = getSelectionEdgePosition(ranges)
+        const focusKey = focusedCell ? getCellKey(focusedCell.rowId, focusedCell.columnId) : null
+        const edgeKey = edgeCell ? getCellKey(edgeCell.rowId, edgeCell.columnId) : null
+        const isFocusChanged = focusKey !== prevFocusKey
+        const isEdgeChanged = edgeKey !== prevEdgeKey
+        prevFocusKey = focusKey
+        prevEdgeKey = edgeKey
 
-      if (!isInsidePopover) {
-        const hasSelections = tableRef.current?.getHasCellRangeSelection() || tableRef.current?.getHasRowSelection()
-        blurCell()
-        if (hasSelections) tableRef.current?.clearSelection()
+        if (isFocusChanged && focusedCell) {
+          if (table.getSearchOpen()) {
+            revealCell(focusedCell, { shouldFocus: false, shouldScroll: true })
+          } else if (
+            table.getFocusedHeaderColumnId() === null &&
+            dataGridRef.current?.contains(document.activeElement)
+          ) {
+            focusCellElement(focusedCell)
+          }
+          return
+        }
+
+        if (isEdgeChanged && edgeCell && !table.atoms.cellDragAnchor.get() && !table.getHasRowSelection()) {
+          revealCell(edgeCell, { shouldFocus: false, shouldScroll: true })
+        }
+      })
+
+      let prevEditingCell = table.atoms.editingCell.get()
+      const editingSubscription = table.atoms.editingCell.subscribe(() => {
+        const editingCell = table.atoms.editingCell.get()
+        const wasEditing = !!prevEditingCell
+        prevEditingCell = editingCell
+        if (!wasEditing || editingCell) return
+
+        const focusedCell = getFocusedCellPosition(table.atoms.cellSelection.get())
+        if (focusedCell) focusCellElement(focusedCell, false)
+      })
+
+      let prevSearchOpen = table.atoms.searchOpen.get()
+      const searchOpenSubscription = table.atoms.searchOpen.subscribe(() => {
+        const searchOpen = table.atoms.searchOpen.get()
+        const wasSearchOpen = prevSearchOpen
+        prevSearchOpen = searchOpen
+        if (!wasSearchOpen || searchOpen) return
+
+        const focusedCell = getFocusedCellPosition(table.atoms.cellSelection.get())
+        if (focusedCell) focusCellElement(focusedCell)
+        else dataGridRef.current?.focus()
+      })
+
+      addFinalizer(() => {
+        subscription.unsubscribe()
+        editingSubscription.unsubscribe()
+        searchOpenSubscription.unsubscribe()
+      })
+    }
+
+    {
+      const { pasteDialog: pasteDialogAtom, cellSelection: cellSelectionAtom } = table.atoms
+      let prevPasteDialogOpen = pasteDialogAtom.get().open
+      let pasteFrame = 0
+
+      const subscription = pasteDialogAtom.subscribe(() => {
+        const isPasteDialogOpen = pasteDialogAtom.get().open
+        const wasPasteDialogOpen = prevPasteDialogOpen
+        prevPasteDialogOpen = isPasteDialogOpen
+        if (!wasPasteDialogOpen || isPasteDialogOpen) return
+
+        cancelAnimationFrame(pasteFrame)
+        pasteFrame = requestAnimationFrame(() => {
+          const focusedCell = getFocusedCellPosition(cellSelectionAtom.get())
+          if (focusedCell) focusCellElement(focusedCell)
+        })
+      })
+
+      addFinalizer(() => {
+        cancelAnimationFrame(pasteFrame)
+        subscription.unsubscribe()
+      })
+    }
+
+    // A focus that waited for its row to be drawn is given after the commit that drew it, as upstream's layout effect did.
+    addFinalizer(
+      afterEachCommit(table, () => {
+        const pending = pendingFocusRef.current
+        if (!pending) return
+
+        const focusedCell = getFocusedCell()
+        const isStale =
+          !focusedCell ||
+          focusedCell.rowId !== pending.cell.rowId ||
+          focusedCell.columnId !== pending.cell.columnId ||
+          !!tableRef.current?.getEditingCell() ||
+          !dataGridRef.current?.contains(document.activeElement)
+
+        if (
+          isStale ||
+          revealCell(pending.cell, {
+            shouldFocus: true,
+            shouldScroll: pending.shouldScroll
+          })
+        ) {
+          pendingFocusRef.current = null
+        }
+      })
+    )
+
+    function onOutsideClick(event: MouseEvent) {
+      if (event.button === 2) {
+        return
+      }
+
+      const target = event.target
+      if (dataGridRef.current && !(target instanceof Node && dataGridRef.current.contains(target))) {
+        const elements = document.elementsFromPoint(event.clientX, event.clientY)
+
+        const isInsidePopover = elements.some((element) => getIsInPopover(element))
+
+        if (!isInsidePopover) {
+          const hasSelections = tableRef.current?.getHasCellRangeSelection() || tableRef.current?.getHasRowSelection()
+          blurCell()
+          if (hasSelections) tableRef.current?.clearSelection()
+        }
       }
     }
-  }
 
-  document.addEventListener("mousedown", onOutsideClick)
-  addFinalizer(() => document.removeEventListener("mousedown", onOutsideClick))
+    document.addEventListener("mousedown", onOutsideClick)
+    addFinalizer(() => document.removeEventListener("mousedown", onOutsideClick))
 
-  {
-    function onSelectStart(event: Event) {
-      event.preventDefault()
-    }
+    {
+      function onSelectStart(event: Event) {
+        event.preventDefault()
+      }
 
-    function onContextMenu(event: Event) {
-      event.preventDefault()
-    }
+      function onContextMenu(event: Event) {
+        event.preventDefault()
+      }
 
-    function onCleanup() {
-      document.removeEventListener("selectstart", onSelectStart)
-      document.removeEventListener("contextmenu", onContextMenu)
-      document.body.style.userSelect = ""
-    }
+      function onCleanup() {
+        document.removeEventListener("selectstart", onSelectStart)
+        document.removeEventListener("contextmenu", onContextMenu)
+        document.body.style.userSelect = ""
+      }
 
-    const subscription = table.atoms.cellDragAnchor.subscribe(() => {
-      if (table.atoms.cellDragAnchor.get()) {
-        document.addEventListener("selectstart", onSelectStart)
-        document.addEventListener("contextmenu", onContextMenu)
-        document.body.style.userSelect = "none"
-      } else {
+      const subscription = table.atoms.cellDragAnchor.subscribe(() => {
+        if (table.atoms.cellDragAnchor.get()) {
+          document.addEventListener("selectstart", onSelectStart)
+          document.addEventListener("contextmenu", onContextMenu)
+          document.body.style.userSelect = "none"
+        } else {
+          onCleanup()
+        }
+      })
+
+      addFinalizer(() => {
         onCleanup()
-      }
-    })
+        subscription.unsubscribe()
+      })
+    }
 
-    addFinalizer(() => {
-      onCleanup()
-      subscription.unsubscribe()
-    })
+    autoScrollWhileDragging(grid, table, addFinalizer)
   }
-
-  autoScrollWhileDragging(grid, table, addFinalizer)
-}
+)
 
 /** While a selection is dragged past the grid's edge, the grid scrolls towards the pointer and the selection follows. */
-function autoScrollWhileDragging<TData extends RowData>(
-  grid: Grid<TData>,
-  table: Table<DataGridFeatures, TData>,
-  addFinalizer: (finalizer: () => void) => void
-) {
-  const { tableRef, dataGridRef, headerRef, footerRef, handlers } = grid
-  let rafId: number | null = null
-  let mouseX = 0
-  let mouseY = 0
-  let mouseReady = false
-  let active = false
-  let lastSelectionTime = 0
-  let resizeObserver: ResizeObserver | null = null
+const autoScrollWhileDragging: {
+  <TData extends RowData>(
+    table: Table<DataGridFeatures, TData>,
+    addFinalizer: (finalizer: () => void) => void
+  ): (grid: Grid<TData>) => void
+  <TData extends RowData>(
+    grid: Grid<TData>,
+    table: Table<DataGridFeatures, TData>,
+    addFinalizer: (finalizer: () => void) => void
+  ): void
+} = dual(
+  3,
+  <TData extends RowData>(
+    grid: Grid<TData>,
+    table: Table<DataGridFeatures, TData>,
+    addFinalizer: (finalizer: () => void) => void
+  ): void => {
+    const { tableRef, dataGridRef, headerRef, footerRef, handlers } = grid
+    let rafId: number | null = null
+    let mouseX = 0
+    let mouseY = 0
+    let mouseReady = false
+    let active = false
+    let lastSelectionTime = 0
+    let resizeObserver: ResizeObserver | null = null
 
-  let cachedRect: DOMRect | null = null
-  let cachedHdrH = 0
-  let cachedFtrH = 0
-  let cachedLpw = 0
-  let cachedRpw = 0
+    let cachedRect: DOMRect | null = null
+    let cachedHdrH = 0
+    let cachedFtrH = 0
+    let cachedLpw = 0
+    let cachedRpw = 0
 
-  function getAutoScrollSpeed(dist: number): number {
-    const t = Math.min(dist / AUTO_SCROLL_SPEED_RAMP_ZONE, 1)
-    return Math.round(AUTO_SCROLL_MIN_SPEED + (AUTO_SCROLL_MAX_SPEED - AUTO_SCROLL_MIN_SPEED) * t)
-  }
-
-  function cacheLayout(container: HTMLDivElement) {
-    cachedRect = container.getBoundingClientRect()
-    cachedHdrH = headerRef.current?.getBoundingClientRect().height ?? 0
-    cachedFtrH = footerRef.current?.getBoundingClientRect().height ?? 0
-    const tbl = tableRef.current
-    if (tbl) {
-      cachedLpw = tbl.getStartVisibleLeafColumns().reduce((s, c) => s + c.getSize(), 0)
-      cachedRpw = tbl.getEndVisibleLeafColumns().reduce((s, c) => s + c.getSize(), 0)
-    }
-  }
-
-  function tick() {
-    if (!active) return
-    const container = dataGridRef.current
-    const tbl = tableRef.current
-
-    if (!container || !tbl) {
-      onAutoScrollStop()
-      return
+    function getAutoScrollSpeed(dist: number): number {
+      const t = Math.min(dist / AUTO_SCROLL_SPEED_RAMP_ZONE, 1)
+      return Math.round(AUTO_SCROLL_MIN_SPEED + (AUTO_SCROLL_MAX_SPEED - AUTO_SCROLL_MIN_SPEED) * t)
     }
 
-    if (!mouseReady || !cachedRect) {
-      rafId = requestAnimationFrame(tick)
-      return
-    }
-
-    const rect = cachedRect
-    const dir = grid.committed.current?.dir
-    const hasNegativeScroll = container.scrollLeft < 0
-    const isActuallyRtl = dir === "rtl" || hasNegativeScroll
-
-    const dataTop = rect.top + cachedHdrH
-    const dataBottom = rect.bottom - cachedFtrH
-
-    const scrollAreaLeft = isActuallyRtl ? rect.left + cachedRpw : rect.left + cachedLpw
-    const scrollAreaRight = isActuallyRtl ? rect.right - cachedLpw : rect.right - cachedRpw
-
-    let dy = 0
-    let dx = 0
-
-    if (mouseY < dataTop) dy = -getAutoScrollSpeed(dataTop - mouseY)
-    else if (mouseY > dataBottom) dy = getAutoScrollSpeed(mouseY - dataBottom)
-
-    if (mouseX < scrollAreaLeft) dx = -getAutoScrollSpeed(scrollAreaLeft - mouseX)
-    else if (mouseX > scrollAreaRight) dx = getAutoScrollSpeed(mouseX - scrollAreaRight)
-
-    if (dx === 0 && dy === 0) {
-      rafId = requestAnimationFrame(tick)
-      return
-    }
-
-    container.scrollTop += dy
-    container.scrollLeft += dx
-
-    const now = performance.now()
-    if (now - lastSelectionTime < AUTO_SCROLL_SELECTION_THROTTLE_MS) {
-      rafId = requestAnimationFrame(tick)
-      return
-    }
-
-    // Local change: the row height is read from the table here, where upstream read the one its last commit drew.
-    const rh = tbl.getRowSize()
-    const columnIds = handlers.getColumnIds()
-    if (A.isReadonlyArrayEmpty(columnIds)) {
-      rafId = requestAnimationFrame(tick)
-      return
-    }
-
-    const rows = tbl.getRowModel().rows
-    const clampedY = Math.max(dataTop, Math.min(mouseY, dataBottom))
-    const absY = container.scrollTop + (clampedY - dataTop)
-    const rowId = rows[Math.max(0, Math.min(Math.floor(absY / rh), rows.length - 1))]?.id
-
-    if (!rowId) {
-      rafId = requestAnimationFrame(tick)
-      return
-    }
-
-    const dragStartCell = tbl.atoms.cellDragAnchor.get()
-    const selectionEdge = getSelectionEdgePosition(tbl.atoms.cellSelection.get())
-
-    let columnId: string | undefined
-
-    if (dx !== 0) {
-      const clampedX = Math.max(rect.left, Math.min(mouseX, rect.right))
-      const relX = clampedX - rect.left
-
-      const leftZoneWidth = isActuallyRtl ? cachedRpw : cachedLpw
-      const rightZoneWidth = isActuallyRtl ? cachedLpw : cachedRpw
-
-      if (relX < leftZoneWidth) {
-        const columns = isActuallyRtl ? tbl.getEndVisibleLeafColumns() : tbl.getStartVisibleLeafColumns()
-        columnId = columns[0]?.id ?? columnIds[0] ?? ""
-        let cx = 0
-        for (const col of columns) {
-          if (relX < cx + col.getSize()) {
-            columnId = col.id
-            break
-          }
-          cx += col.getSize()
-        }
-      } else if (relX > rect.width - rightZoneWidth) {
-        const columns = isActuallyRtl ? tbl.getStartVisibleLeafColumns() : tbl.getEndVisibleLeafColumns()
-        columnId = columns[0]?.id ?? columnIds[columnIds.length - 1] ?? ""
-        let cx = rect.width - rightZoneWidth
-        for (const col of columns) {
-          if (relX < cx + col.getSize()) {
-            columnId = col.id
-            break
-          }
-          cx += col.getSize()
-        }
-      } else {
-        const center = tbl.getCenterVisibleLeafColumns()
-        const centerZoneWidth = rect.width - leftZoneWidth - rightZoneWidth
-        const distFromVisualLeft = relX - leftZoneWidth
-
-        let absX: number
-        if (isActuallyRtl) {
-          const scrollFromRight = hasNegativeScroll
-            ? -container.scrollLeft
-            : container.scrollWidth - container.clientWidth - container.scrollLeft
-          absX = scrollFromRight + (centerZoneWidth - distFromVisualLeft)
-        } else {
-          absX = container.scrollLeft + distFromVisualLeft
-        }
-
-        columnId = center[center.length - 1]?.id ?? columnIds[columnIds.length - 1] ?? ""
-        let cw = 0
-        for (const col of center) {
-          cw += col.getSize()
-          if (absX < cw) {
-            columnId = col.id
-            break
-          }
-        }
+    function cacheLayout(container: HTMLDivElement) {
+      cachedRect = container.getBoundingClientRect()
+      cachedHdrH = headerRef.current?.getBoundingClientRect().height ?? 0
+      cachedFtrH = footerRef.current?.getBoundingClientRect().height ?? 0
+      const tbl = tableRef.current
+      if (tbl) {
+        cachedLpw = tbl.getStartVisibleLeafColumns().reduce((s, c) => s + c.getSize(), 0)
+        cachedRpw = tbl.getEndVisibleLeafColumns().reduce((s, c) => s + c.getSize(), 0)
       }
     }
 
-    if (!columnId) {
-      columnId = selectionEdge?.columnId ?? columnIds[0] ?? ""
-    }
+    function tick() {
+      if (!active) return
+      const container = dataGridRef.current
+      const tbl = tableRef.current
 
-    if (dragStartCell && (rowId !== selectionEdge?.rowId || columnId !== selectionEdge?.columnId)) {
-      handlers.selectRange(dragStartCell, { rowId, columnId })
-      lastSelectionTime = now
-    }
+      if (!container || !tbl) {
+        onAutoScrollStop()
+        return
+      }
 
-    rafId = requestAnimationFrame(tick)
-  }
+      if (!mouseReady || !cachedRect) {
+        rafId = requestAnimationFrame(tick)
+        return
+      }
 
-  function onMove(event: MouseEvent) {
-    mouseX = event.clientX
-    mouseY = event.clientY
-    mouseReady = true
-  }
+      const rect = cachedRect
+      const dir = grid.committed.current?.dir
+      const hasNegativeScroll = container.scrollLeft < 0
+      const isActuallyRtl = dir === "rtl" || hasNegativeScroll
 
-  function onUp() {
-    onAutoScrollStop()
-    tableRef.current?.endCellDrag()
-  }
+      const dataTop = rect.top + cachedHdrH
+      const dataBottom = rect.bottom - cachedFtrH
 
-  function onAutoScrollStart() {
-    if (active) return
+      const scrollAreaLeft = isActuallyRtl ? rect.left + cachedRpw : rect.left + cachedLpw
+      const scrollAreaRight = isActuallyRtl ? rect.right - cachedLpw : rect.right - cachedRpw
 
-    const container = dataGridRef.current
-    if (!container) return
+      let dy = 0
+      let dx = 0
 
-    active = true
-    mouseReady = false
-    cachedRect = null
-    lastSelectionTime = 0
-    document.addEventListener("mousemove", onMove)
-    document.addEventListener("mouseup", onUp)
-    resizeObserver = new ResizeObserver(() => {
-      const currentContainer = dataGridRef.current
-      if (currentContainer) cacheLayout(currentContainer)
-    })
-    resizeObserver.observe(container)
-    rafId = requestAnimationFrame(() => {
-      const currentContainer = dataGridRef.current
-      if (currentContainer) cacheLayout(currentContainer)
+      if (mouseY < dataTop) dy = -getAutoScrollSpeed(dataTop - mouseY)
+      else if (mouseY > dataBottom) dy = getAutoScrollSpeed(mouseY - dataBottom)
+
+      if (mouseX < scrollAreaLeft) dx = -getAutoScrollSpeed(scrollAreaLeft - mouseX)
+      else if (mouseX > scrollAreaRight) dx = getAutoScrollSpeed(mouseX - scrollAreaRight)
+
+      if (dx === 0 && dy === 0) {
+        rafId = requestAnimationFrame(tick)
+        return
+      }
+
+      container.scrollTop += dy
+      container.scrollLeft += dx
+
+      const now = performance.now()
+      if (now - lastSelectionTime < AUTO_SCROLL_SELECTION_THROTTLE_MS) {
+        rafId = requestAnimationFrame(tick)
+        return
+      }
+
+      // Local change: the row height is read from the table here, where upstream read the one its last commit drew.
+      const rh = tbl.getRowSize()
+      const columnIds = handlers.getColumnIds()
+      if (A.isReadonlyArrayEmpty(columnIds)) {
+        rafId = requestAnimationFrame(tick)
+        return
+      }
+
+      const rows = tbl.getRowModel().rows
+      const clampedY = Math.max(dataTop, Math.min(mouseY, dataBottom))
+      const absY = container.scrollTop + (clampedY - dataTop)
+      const rowId = rows[Math.max(0, Math.min(Math.floor(absY / rh), rows.length - 1))]?.id
+
+      if (!rowId) {
+        rafId = requestAnimationFrame(tick)
+        return
+      }
+
+      const dragStartCell = tbl.atoms.cellDragAnchor.get()
+      const selectionEdge = getSelectionEdgePosition(tbl.atoms.cellSelection.get())
+
+      let columnId: string | undefined
+
+      if (dx !== 0) {
+        const clampedX = Math.max(rect.left, Math.min(mouseX, rect.right))
+        const relX = clampedX - rect.left
+
+        const leftZoneWidth = isActuallyRtl ? cachedRpw : cachedLpw
+        const rightZoneWidth = isActuallyRtl ? cachedLpw : cachedRpw
+
+        if (relX < leftZoneWidth) {
+          const columns = isActuallyRtl ? tbl.getEndVisibleLeafColumns() : tbl.getStartVisibleLeafColumns()
+          columnId = columns[0]?.id ?? columnIds[0] ?? ""
+          let cx = 0
+          for (const col of columns) {
+            if (relX < cx + col.getSize()) {
+              columnId = col.id
+              break
+            }
+            cx += col.getSize()
+          }
+        } else if (relX > rect.width - rightZoneWidth) {
+          const columns = isActuallyRtl ? tbl.getStartVisibleLeafColumns() : tbl.getEndVisibleLeafColumns()
+          columnId = columns[0]?.id ?? columnIds[columnIds.length - 1] ?? ""
+          let cx = rect.width - rightZoneWidth
+          for (const col of columns) {
+            if (relX < cx + col.getSize()) {
+              columnId = col.id
+              break
+            }
+            cx += col.getSize()
+          }
+        } else {
+          const center = tbl.getCenterVisibleLeafColumns()
+          const centerZoneWidth = rect.width - leftZoneWidth - rightZoneWidth
+          const distFromVisualLeft = relX - leftZoneWidth
+
+          let absX: number
+          if (isActuallyRtl) {
+            const scrollFromRight = hasNegativeScroll
+              ? -container.scrollLeft
+              : container.scrollWidth - container.clientWidth - container.scrollLeft
+            absX = scrollFromRight + (centerZoneWidth - distFromVisualLeft)
+          } else {
+            absX = container.scrollLeft + distFromVisualLeft
+          }
+
+          columnId = center[center.length - 1]?.id ?? columnIds[columnIds.length - 1] ?? ""
+          let cw = 0
+          for (const col of center) {
+            cw += col.getSize()
+            if (absX < cw) {
+              columnId = col.id
+              break
+            }
+          }
+        }
+      }
+
+      if (!columnId) {
+        columnId = selectionEdge?.columnId ?? columnIds[0] ?? ""
+      }
+
+      if (dragStartCell && (rowId !== selectionEdge?.rowId || columnId !== selectionEdge?.columnId)) {
+        handlers.selectRange(dragStartCell, { rowId, columnId })
+        lastSelectionTime = now
+      }
+
       rafId = requestAnimationFrame(tick)
+    }
+
+    function onMove(event: MouseEvent) {
+      mouseX = event.clientX
+      mouseY = event.clientY
+      mouseReady = true
+    }
+
+    function onUp() {
+      onAutoScrollStop()
+      tableRef.current?.endCellDrag()
+    }
+
+    function onAutoScrollStart() {
+      if (active) return
+
+      const container = dataGridRef.current
+      if (!container) return
+
+      active = true
+      mouseReady = false
+      cachedRect = null
+      lastSelectionTime = 0
+      document.addEventListener("mousemove", onMove)
+      document.addEventListener("mouseup", onUp)
+      resizeObserver = new ResizeObserver(() => {
+        const currentContainer = dataGridRef.current
+        if (currentContainer) cacheLayout(currentContainer)
+      })
+      resizeObserver.observe(container)
+      rafId = requestAnimationFrame(() => {
+        const currentContainer = dataGridRef.current
+        if (currentContainer) cacheLayout(currentContainer)
+        rafId = requestAnimationFrame(tick)
+      })
+    }
+
+    function onAutoScrollStop() {
+      if (!active) return
+      active = false
+      cachedRect = null
+      document.removeEventListener("mousemove", onMove)
+      document.removeEventListener("mouseup", onUp)
+      resizeObserver?.disconnect()
+      resizeObserver = null
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    }
+
+    if (table.atoms.cellDragAnchor.get()) onAutoScrollStart()
+
+    const subscription = table.atoms.cellDragAnchor.subscribe(() => {
+      const isDragging = table.atoms.cellDragAnchor.get() !== null
+      if (isDragging && !active) onAutoScrollStart()
+      else if (!isDragging && active) onAutoScrollStop()
+    })
+
+    // A drag the grid leaves in the middle of ends there, its selection kept: no button is down when it comes back.
+    addFinalizer(() => {
+      subscription.unsubscribe()
+      onAutoScrollStop()
+      table.endCellDrag()
     })
   }
-
-  function onAutoScrollStop() {
-    if (!active) return
-    active = false
-    cachedRect = null
-    document.removeEventListener("mousemove", onMove)
-    document.removeEventListener("mouseup", onUp)
-    resizeObserver?.disconnect()
-    resizeObserver = null
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId)
-      rafId = null
-    }
-  }
-
-  if (table.atoms.cellDragAnchor.get()) onAutoScrollStart()
-
-  const subscription = table.atoms.cellDragAnchor.subscribe(() => {
-    const isDragging = table.atoms.cellDragAnchor.get() !== null
-    if (isDragging && !active) onAutoScrollStart()
-    else if (!isDragging && active) onAutoScrollStop()
-  })
-
-  // A drag the grid leaves in the middle of ends there, its selection kept: no button is down when it comes back.
-  addFinalizer(() => {
-    subscription.unsubscribe()
-    onAutoScrollStop()
-    table.endCellDrag()
-  })
-}
+)
 
 const defaultColumn: Partial<ColumnDef<DataGridFeatures, any>> = {
   minSize: MIN_COLUMN_SIZE,
@@ -1795,7 +1833,10 @@ function stablePropsKey(props: object): string {
 }
 
 /** The props with each function replaced by one that calls the function of the last commit's props. */
-function stablePropsOf<TData extends RowData>(props: GridRestProps<TData>, grid: Grid<TData>): GridRestProps<TData> {
+const stablePropsOf: {
+  <TData extends RowData>(grid: Grid<TData>): (props: GridRestProps<TData>) => GridRestProps<TData>
+  <TData extends RowData>(props: GridRestProps<TData>, grid: Grid<TData>): GridRestProps<TData>
+} = dual(2, <TData extends RowData>(props: GridRestProps<TData>, grid: Grid<TData>): GridRestProps<TData> => {
   const stableProps = { ...props }
   for (const [key, value] of Object.entries(props)) {
     if (typeof value !== "function") continue
@@ -1805,7 +1846,7 @@ function stablePropsOf<TData extends RowData>(props: GridRestProps<TData>, grid:
     })
   }
   return stableProps
-}
+})
 
 function selectTableState(state: TableState<DataGridFeatures>) {
   return {

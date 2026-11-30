@@ -12,6 +12,7 @@
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
@@ -58,10 +59,13 @@ const facetedOpen = Atom.family((_instance: string) => Atom.make<O.Option<boolea
 /** The value one `Faceted` holds, when its caller does not hold it: nothing until something is chosen. */
 const facetedValue = Atom.family((_instance: string) => Atom.make<O.Option<string | string[] | undefined>>(O.none()))
 
-function getIsValueSelected(value: string | string[] | undefined, multiple: boolean, itemValue: string) {
+const getIsValueSelected: {
+  (multiple: boolean, itemValue: string): (value: string | string[] | undefined) => boolean
+  (value: string | string[] | undefined, multiple: boolean, itemValue: string): boolean
+} = dual(3, (value: string | string[] | undefined, multiple: boolean, itemValue: string): boolean => {
   if (multiple) return Array.isArray(value) && value.includes(itemValue)
   return value === itemValue
-}
+})
 
 const labelsCache = new WeakMap<FacetedOption[], HashMap.HashMap<string, string>>()
 
@@ -79,33 +83,58 @@ function getSelectedValues(value: string | string[] | undefined) {
   return value ? [value] : []
 }
 
-function getSelectedItems(values: string[], items: FacetedOption[]): FacetedOption[] {
+const getSelectedItems: {
+  (items: FacetedOption[]): (values: string[]) => FacetedOption[]
+  (values: string[], items: FacetedOption[]): FacetedOption[]
+} = dual(2, (values: string[], items: FacetedOption[]): FacetedOption[] => {
   const labels = getLabels(items)
 
   return values.map((value) => ({
     label: O.match(HashMap.get(labels, value), { onNone: () => value, onSome: (label) => label }),
     value
   }))
-}
+})
 
-function getIsFacetedSelectedValue<Multiple extends boolean>(
-  value: string | string[] | undefined,
-  multiple: Multiple
-): value is FacetedSelectedValue<Multiple> | undefined {
-  if (value === undefined) return true
-  return multiple ? Array.isArray(value) : typeof value === "string"
-}
+const getIsFacetedSelectedValue: {
+  <Multiple extends boolean>(
+    multiple: Multiple
+  ): (value: string | string[] | undefined) => value is FacetedSelectedValue<Multiple> | undefined
+  <Multiple extends boolean>(
+    value: string | string[] | undefined,
+    multiple: Multiple
+  ): value is FacetedSelectedValue<Multiple> | undefined
+} = dual(
+  2,
+  <Multiple extends boolean>(
+    value: string | string[] | undefined,
+    multiple: Multiple
+  ): value is FacetedSelectedValue<Multiple> | undefined => {
+    if (value === undefined) return true
+    return multiple ? Array.isArray(value) : typeof value === "string"
+  }
+)
 
 /** Calls the caller's handler, then ours unless the caller's prevented the default (Radix's own rule). */
-function composeEventHandlers<E extends { readonly defaultPrevented: boolean }>(
-  theirs: ((event: E) => void) | undefined,
-  ours: (event: E) => void
-) {
-  return (event: E) => {
-    theirs?.(event)
-    if (!event.defaultPrevented) ours(event)
+const composeEventHandlers: {
+  <E extends { readonly defaultPrevented: boolean }>(
+    ours: (event: E) => void
+  ): (theirs: ((event: E) => void) | undefined) => (event: E) => void
+  <E extends { readonly defaultPrevented: boolean }>(
+    theirs: ((event: E) => void) | undefined,
+    ours: (event: E) => void
+  ): (event: E) => void
+} = dual(
+  2,
+  <E extends { readonly defaultPrevented: boolean }>(
+    theirs: ((event: E) => void) | undefined,
+    ours: (event: E) => void
+  ): ((event: E) => void) => {
+    return (event: E) => {
+      theirs?.(event)
+      if (!event.defaultPrevented) ours(event)
+    }
   }
-}
+)
 
 /** One ref callback that hands the node to each ref, and cleans up after each when the node goes. */
 function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React.RefCallback<T> {

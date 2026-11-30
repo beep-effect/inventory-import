@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import type * as Duration from "effect/Duration"
+import { dual } from "effect/Function"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { RowData, Table } from "@tanstack/react-table"
@@ -48,34 +49,47 @@ export function keepOne<T>(): Keep<T> {
  * state in a layout effect of that component and then tells the table's readonly atoms to read again): where upstream's
  * `useLayoutEffect` with no dependency list ran. Returns what stops it.
  */
-export function afterEachCommit<TData extends RowData>(
-  table: Table<DataGridFeatures, TData>,
-  listener: () => void
-): () => void {
+export const afterEachCommit: {
+  (listener: () => void): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => () => void
+  <TData extends RowData>(table: Table<DataGridFeatures, TData>, listener: () => void): () => void
+} = dual(2, <TData extends RowData>(table: Table<DataGridFeatures, TData>, listener: () => void): (() => void) => {
   const commits = table._reactivity.createReadonlyAtom(() => listener, {
     debugName: "dataGridCommits",
     compare: () => false
   })
   const subscription = commits.subscribe(() => listener())
   return () => subscription.unsubscribe()
-}
+})
 
 /**
  * Calls `listener` after a commit of the component that holds `table` in which `read` gives another list (each item
  * compared with `Object.is`): where upstream's `useEffect` with those dependencies ran again. Returns what stops it.
  */
-export function afterCommitOf<TData extends RowData>(
-  table: Table<DataGridFeatures, TData>,
-  read: () => ReadonlyArray<unknown>,
-  listener: () => void
-): () => void {
-  const values = table._reactivity.createReadonlyAtom(read, {
-    debugName: "dataGridDependencies",
-    compare: (a, b) => a.length === b.length && a.every((item, index) => Object.is(item, b[index]))
-  })
-  const subscription = values.subscribe(() => listener())
-  return () => subscription.unsubscribe()
-}
+export const afterCommitOf: {
+  (
+    read: () => ReadonlyArray<unknown>,
+    listener: () => void
+  ): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => () => void
+  <TData extends RowData>(
+    table: Table<DataGridFeatures, TData>,
+    read: () => ReadonlyArray<unknown>,
+    listener: () => void
+  ): () => void
+} = dual(
+  3,
+  <TData extends RowData>(
+    table: Table<DataGridFeatures, TData>,
+    read: () => ReadonlyArray<unknown>,
+    listener: () => void
+  ): (() => void) => {
+    const values = table._reactivity.createReadonlyAtom(read, {
+      debugName: "dataGridDependencies",
+      compare: (a, b) => a.length === b.length && a.every((item, index) => Object.is(item, b[index]))
+    })
+    const subscription = values.subscribe(() => listener())
+    return () => subscription.unsubscribe()
+  }
+)
 
 /**
  * A ref box for an element that starts `start` when React sets its node and calls what `start` returned when the node

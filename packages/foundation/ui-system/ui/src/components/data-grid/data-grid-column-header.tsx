@@ -11,7 +11,7 @@
 
 "use client"
 
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 
@@ -345,45 +345,58 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
   )
 }
 
-function getBadgeColumnContentSize<TData extends RowData, TValue>(
-  column: Column<DataGridFeatures, TData, TValue>,
-  table: Table<DataGridFeatures, TData>
-): number {
-  const meta = column.columnDef.meta
-  if (meta?.variant !== "multi-select" && meta?.variant !== "file") {
-    return 0
+const getBadgeColumnContentSize: {
+  <TData extends RowData>(
+    table: Table<DataGridFeatures, TData>
+  ): <TValue>(column: Column<DataGridFeatures, TData, TValue>) => number
+  <TData extends RowData, TValue>(
+    column: Column<DataGridFeatures, TData, TValue>,
+    table: Table<DataGridFeatures, TData>
+  ): number
+} = dual(
+  2,
+  <TData extends RowData, TValue>(
+    column: Column<DataGridFeatures, TData, TValue>,
+    table: Table<DataGridFeatures, TData>
+  ): number => {
+    const meta = column.columnDef.meta
+    if (meta?.variant !== "multi-select" && meta?.variant !== "file") {
+      return 0
+    }
+
+    const labelByValue = MutableHashMap.fromIterable(
+      meta.variant === "multi-select" ? meta.options.map((option) => [option.value, option.label] as const) : []
+    )
+
+    let contentSize = 0
+    for (const row of table.getRowModel().rows) {
+      const value = row.getValue(column.id)
+      if (!Array.isArray(value)) continue
+
+      const rowContentSize =
+        meta.variant === "multi-select"
+          ? getBadgeListWidth({
+              items: value
+                .filter((item): item is string => typeof item === "string")
+                .map((item) =>
+                  O.match(MutableHashMap.get(labelByValue, item), { onNone: () => item, onSome: identity })
+                )
+                .filter(Boolean),
+              getLabel: (label) => label
+            })
+          : getBadgeListWidth({
+              items: value.filter(getIsFileCellData),
+              getLabel: (file) => file.name,
+              cacheKeyPrefix: "file",
+              iconSize: 12,
+              maxWidth: 100
+            })
+      contentSize = Math.max(contentSize, rowContentSize)
+    }
+
+    return contentSize
   }
-
-  const labelByValue = MutableHashMap.fromIterable(
-    meta.variant === "multi-select" ? meta.options.map((option) => [option.value, option.label] as const) : []
-  )
-
-  let contentSize = 0
-  for (const row of table.getRowModel().rows) {
-    const value = row.getValue(column.id)
-    if (!Array.isArray(value)) continue
-
-    const rowContentSize =
-      meta.variant === "multi-select"
-        ? getBadgeListWidth({
-            items: value
-              .filter((item): item is string => typeof item === "string")
-              .map((item) => O.match(MutableHashMap.get(labelByValue, item), { onNone: () => item, onSome: identity }))
-              .filter(Boolean),
-            getLabel: (label) => label
-          })
-        : getBadgeListWidth({
-            items: value.filter(getIsFileCellData),
-            getLabel: (file) => file.name,
-            cacheKeyPrefix: "file",
-            iconSize: 12,
-            maxWidth: 100
-          })
-    contentSize = Math.max(contentSize, rowContentSize)
-  }
-
-  return contentSize
-}
+)
 
 function getIsNextColumnPinned<TData extends RowData, TValue>(header: Header<DataGridFeatures, TData, TValue>) {
   return !!header.headerGroup?.headers[header.index + 1]?.column.getIsPinned()

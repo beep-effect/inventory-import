@@ -214,28 +214,29 @@ const outside = Effect.fn("InfraSetup.outside")(function* (
   const files = envFilesFor(nodeEnv)
   const inFiles = yield* Effect.forEach(
     files,
-    (file) =>
-      Effect.gen(function* () {
-        const path = repo.join(repo.root, file)
-        const text = (yield* repo.exists(path)) ? yield* repo.text(path) : ""
-        return { file, names: namesIn(text) }
-      }),
+    Effect.fnUntraced(function* (file): Effect.fn.Return<
+      { readonly file: string; readonly names: ReadonlyArray<string> },
+      RepoError
+    > {
+      const path = repo.join(repo.root, file)
+      const text = (yield* repo.exists(path)) ? yield* repo.text(path) : ""
+      return { file, names: namesIn(text) }
+    }),
     { concurrency: 1 }
   )
   const placed = yield* Effect.forEach(
     names,
-    (name) =>
-      Effect.gen(function* () {
-        const where = A.flatMap(inFiles, (one) => (A.contains(one.names, name) ? [`the root ${one.file}`] : []))
-        if (A.isReadonlyArrayNonEmpty(where)) return [`${name} (${A.join(where, ", ")})`]
-        const inShell = yield* Config.option(Config.Redacted(name))
-          .parse(shell)
-          .pipe(
-            Effect.map(O.isSome),
-            Effect.orElseSucceed(() => false)
-          )
-        return inShell ? [`${name} (your shell)`] : []
-      }),
+    Effect.fnUntraced(function* (name): Effect.fn.Return<ReadonlyArray<string>> {
+      const where = A.flatMap(inFiles, (one) => (A.contains(one.names, name) ? [`the root ${one.file}`] : []))
+      if (A.isReadonlyArrayNonEmpty(where)) return [`${name} (${A.join(where, ", ")})`]
+      const inShell = yield* Config.option(Config.Redacted(name))
+        .parse(shell)
+        .pipe(
+          Effect.map(O.isSome),
+          Effect.orElseSucceed(() => false)
+        )
+      return inShell ? [`${name} (your shell)`] : []
+    }),
     { concurrency: 1 }
   )
   const set = A.flatten(placed)
