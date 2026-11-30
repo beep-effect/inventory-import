@@ -14,22 +14,26 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Schedule from "effect/Schedule"
+import * as Queue from "effect/Queue"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import type * as Aggregate from "@alchemy.run/domain/Aggregate"
 import * as InMemory from "@alchemy.run/domain/InMemory"
+import * as Read from "@alchemy.run/domain/Read"
 
-import { provideApi } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
-import type { Snapshot } from "@inventory/client/Model"
-import { makeModelAtoms } from "@inventory/client/Model"
+import type { Frame, Snapshot } from "@inventory/client/Model"
+import { Commit, makeModelAtoms } from "@inventory/client/Model"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -47,12 +51,11 @@ import {
   judging,
   signing
 } from "./Counting.fixture"
+import { registryOnTestClock, settle } from "./TestWorld.fixture"
 
-/** A bump's or a take's input: the counter and by how much. */
-interface ByInput {
-  readonly counterId: CounterId
-  readonly by: number
-}
+type CountingClient = Effect.Success<typeof CountingApi.clientInProcess>
+type BumpInput = Parameters<CountingClient["Bump"]>[0]
+type TakeInput = Parameters<CountingClient["Take"]>[0]
 
 const counting = makeModelAtoms(CountingApi.Client, { liveClient: () => CountingApi.layerClientInProcess })
 
@@ -72,22 +75,22 @@ const counterOf = (state: typeof Counter.definition.initial | null) =>
 const onTheWay = Effect.yieldNow
 
 /** A bump, sent after a moment on the way, as over a network. */
-const bump = counting.command<ByInput>()((api, input, sent) => Effect.andThen(onTheWay, api.Bump(input, sent)), {
+const bump = counting.command<BumpInput>()((api, input, sent) => Effect.andThen(onTheWay, api.Bump(input, sent)), {
   reactivityKeys: O.none(),
   shows: O.some(
     totals.predicted({
-      key: (input: ByInput) => input.counterId,
+      key: (input: BumpInput) => input.counterId,
       predict: (state, input, at) => Counter.predict(counterOf(state), Bump.make(input), at)
     })
   )
 })
 
 /** A take, sent the same way. */
-const take = counting.command<ByInput>()((api, input, sent) => Effect.andThen(onTheWay, api.Take(input, sent)), {
+const take = counting.command<TakeInput>()((api, input, sent) => Effect.andThen(onTheWay, api.Take(input, sent)), {
   reactivityKeys: O.none(),
   shows: O.some(
     totals.predicted({
-      key: (input: ByInput) => input.counterId,
+      key: (input: TakeInput) => input.counterId,
       predict: (state, input, at) => Counter.predict(counterOf(state), Take.make(input), at)
     })
   )
@@ -119,19 +122,14 @@ const danasSession = Atom.make(danaSignedIn)
 
 /** Dana's page of the hosted model: its own registry and its own client. */
 const danasPage = (host: Host) =>
-  AtomRegistry.make({
-    initialValues: [
-      provideApi(
-        Layer.mergeAll(
-          CountingApi.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(host))),
-          Layer.succeedContext(host)
-        )
-      ),
-      provideMember(danasSession)
-    ]
-  })
-
-type CountingClient = Effect.Success<typeof CountingApi.clientInProcess>
+  registryOnTestClock({
+    api: Layer.mergeAll(
+      CountingApi.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(host))),
+      Layer.succeedContext(host)
+    ),
+    initialValues: [provideMember(danasSession)],
+    idleTTL: O.none()
+  }).pipe(Effect.tap((registry) => Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))))
 
 /** What someone else sends straight to the model, past the page. */
 const elsewhere: {
@@ -141,16 +139,11 @@ const elsewhere: {
   Effect.flatMap(CountingApi.clientInProcess, send).pipe(Effect.provideContext(host), Effect.scoped)
 )
 
-/** What `look` finds, once it finds it: asked every 10 ms, for 5 s at most. */
-const until = <A>(look: () => O.Option<A>): Effect.Effect<A, Cause.NoSuchElementError> =>
-  Effect.suspend(() => Effect.fromOption(look())).pipe(
-    Effect.retry({ schedule: Schedule.spaced("10 millis"), times: 500 })
-  )
-
 /** What a screen shows of a counter: its total, and how many presses are still on their way. */
 interface Showing {
   readonly total: number
   readonly pending: number
+  readonly waiting: boolean
 }
 
 /** What the screen shows of a counter now. */
@@ -161,26 +154,31 @@ const showing: {
   const now = registry.get(totals.shown(counter))
   return O.map(AsyncResult.value(now), (snapshot: Snapshot<{ readonly total: number }>) => ({
     total: O.match(O.fromNullOr(snapshot.state), { onNone: () => 0, onSome: (state) => state.total }),
-    pending: registry.get(totals.pending(counter)).length
+    pending: registry.get(totals.pending(counter)).length,
+    waiting: now.waiting
   }))
 })
 
 /** The screen once it shows `expected` of its counter. */
 const shows: {
   (
-    expected: Showing & { readonly counter: CounterId }
-  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<Showing, Cause.NoSuchElementError>
+    expected: Omit<Showing, "waiting"> & { readonly counter: CounterId }
+  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<void>
   (
     registry: AtomRegistry.AtomRegistry,
-    expected: Showing & { readonly counter: CounterId }
-  ): Effect.Effect<Showing, Cause.NoSuchElementError>
-} = dual(2, (registry: AtomRegistry.AtomRegistry, expected: Showing & { readonly counter: CounterId }) =>
-  until(() =>
-    O.filter(
-      showing(registry, expected.counter),
-      (now) => now.total === expected.total && now.pending === expected.pending
+    expected: Omit<Showing, "waiting"> & { readonly counter: CounterId }
+  ): Effect.Effect<void>
+} = dual(
+  2,
+  (registry: AtomRegistry.AtomRegistry, expected: Omit<Showing, "waiting"> & { readonly counter: CounterId }) =>
+    settle.pipe(
+      Effect.andThen(TestClock.adjust("5 millis")),
+      Effect.andThen(settle),
+      Effect.map(() => {
+        const now = showing(registry, expected.counter)
+        expect(now).toEqual(O.some({ total: expected.total, pending: expected.pending, waiting: true }))
+      })
     )
-  )
 )
 
 /** What a command came to: its answer, or its failure. */
@@ -199,21 +197,24 @@ const outcome: {
     command: Atom.Atom<AsyncResult.AsyncResult<A, E>>
   ): Effect.Effect<Outcome<A>, Cause.NoSuchElementError>
 } = dual(2, <A, E>(registry: AtomRegistry.AtomRegistry, command: Atom.Atom<AsyncResult.AsyncResult<A, E>>) =>
-  until((): O.Option<Outcome<A>> => {
-    const now = registry.get(command)
-    if (now.waiting) return O.none()
-    if (AsyncResult.isSuccess(now)) return O.some({ answered: O.some(now.value), refused: O.none<unknown>() })
-    if (AsyncResult.isFailure(now)) return O.some({ answered: O.none<A>(), refused: Cause.findErrorOption(now.cause) })
-    return O.none()
-  })
+  settle.pipe(
+    Effect.andThen((): Effect.Effect<Outcome<A>, Cause.NoSuchElementError> => {
+      const now = registry.get(command)
+      if (now.waiting) return Effect.fromOption(O.none())
+      if (AsyncResult.isSuccess(now)) return Effect.succeed({ answered: O.some(now.value), refused: O.none<unknown>() })
+      if (AsyncResult.isFailure(now))
+        return Effect.succeed({ answered: O.none<A>(), refused: Cause.findErrorOption(now.cause) })
+      return Effect.fromOption(O.none())
+    })
+  )
 )
 
 describe("a model command's predicted change", () => {
-  it.live("reads as pending at once, and settles only when the view delivers the entry carrying its command id", () =>
+  it.effect("reads as pending at once, and settles only when the view delivers the entry carrying its command id", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const { control, host } = yield* heldBack
-        const registry = danasPage(host)
+        const registry = yield* danasPage(host)
         const counter = CounterIds.predicted
         registry.mount(bump)
         registry.mount(totals.shown(counter))
@@ -221,26 +222,31 @@ describe("a model command's predicted change", () => {
         yield* shows(registry, { counter, total: 0, pending: 0 })
         registry.set(bump, { counterId: counter, by: 4 })
         // At once, before any answer: the model's own prediction.
-        expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1 }))
+        expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1, waiting: true }))
         const [pressed] = registry.get(totals.pending(counter))
         const answer = yield* outcome(registry, bump)
         expect(O.isSome(answer.answered)).toBe(true)
         // Answered, but the view has not delivered its entry (nothing is delivered until the test drains): still shown.
-        expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1 }))
+        expect(showing(registry, counter)).toEqual(O.some({ total: 4, pending: 1, waiting: true }))
         yield* control.drain
         yield* shows(registry, { counter, total: 4, pending: 0 })
         // The entry that settled it carries the press's command id.
-        const entries = yield* elsewhere(host, (api) => api.CounterTotal.list(counter, { atLeast: [] }))
+        const listing = yield* elsewhere(host, (api) => api.CounterTotal.list(counter, { atLeast: [] })).pipe(
+          Effect.forkChild
+        )
+        yield* settle
+        yield* TestClock.adjust("5 millis")
+        const entries = yield* Fiber.join(listing)
         expect(A.map(entries.entries, (entry) => entry.envelope.commandId)).toEqual([pressed])
       })
     )
   )
 
-  it.live("taken with nothing recorded, leaves once the view has applied the stream's version it answered with", () =>
+  it.effect("taken with nothing recorded, leaves once the view has applied the stream's version it answered with", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const { control, host } = yield* heldBack
-        const registry = danasPage(host)
+        const registry = yield* danasPage(host)
         const counter = CounterIds.nothing
         registry.mount(bump)
         registry.mount(totals.shown(counter))
@@ -251,7 +257,7 @@ describe("a model command's predicted change", () => {
         yield* shows(registry, { counter, total: 2, pending: 0 })
         // A bump by nothing: the server records nothing, so no entry will carry its id.
         registry.set(bump, { counterId: counter, by: 0 })
-        expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 1 }))
+        expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 1, waiting: true }))
         const answer = yield* outcome(registry, bump)
         expect(O.map(answer.answered, (receipt) => receipt.version)).toEqual(O.some(1))
         // The view already applied version 1 of the counter's stream: settled, with nothing drained.
@@ -260,11 +266,11 @@ describe("a model command's predicted change", () => {
     )
   )
 
-  it.live("refused, leaves at once, while another press still on its way keeps showing", () =>
+  it.effect("refused, leaves at once, while another press still on its way keeps showing", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const { control, host } = yield* heldBack
-        const registry = danasPage(host)
+        const registry = yield* danasPage(host)
         const counter = CounterIds.refusedBeside
         registry.mount(bump)
         registry.mount(take)
@@ -281,12 +287,12 @@ describe("a model command's predicted change", () => {
         const [stillOnItsWay] = registry.get(totals.pending(counter))
         // Predicted on the 7 the screen shows: taken, and shown at once. The server holds 1: refused.
         registry.set(take, { counterId: counter, by: 5 })
-        expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 2 }))
+        expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 2, waiting: true }))
         const refused = yield* outcome(registry, take)
         expect(O.exists(refused.refused, S.is(BelowZero))).toBe(true)
         // At once: the refused one is off, the bump still on its way still shows.
         expect([showing(registry, counter), registry.get(totals.pending(counter))]).toEqual([
-          O.some({ total: 7, pending: 1 }),
+          O.some({ total: 7, pending: 1, waiting: true }),
           [stillOnItsWay]
         ])
         yield* control.drain
@@ -295,11 +301,11 @@ describe("a model command's predicted change", () => {
     )
   )
 
-  it.live("refused by the prediction, shows nothing and is still sent: the server decides", () =>
+  it.effect("refused by the prediction, shows nothing and is still sent: the server decides", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const { control, host } = yield* heldBack
-        const registry = danasPage(host)
+        const registry = yield* danasPage(host)
         const counter = CounterIds.predictedRefused
         registry.mount(take)
         registry.mount(totals.shown(counter))
@@ -309,7 +315,7 @@ describe("a model command's predicted change", () => {
         yield* elsewhere(host, (api) => api.Bump({ counterId: counter, by: 10 }))
         registry.set(take, { counterId: counter, by: 3 })
         // The prediction, on the 0 the screen shows, refuses: nothing is shown.
-        expect(showing(registry, counter)).toEqual(O.some({ total: 0, pending: 0 }))
+        expect(showing(registry, counter)).toEqual(O.some({ total: 0, pending: 0, waiting: true }))
         const taken = yield* outcome(registry, take)
         expect(O.map(taken.answered, (receipt) => receipt.version)).toEqual(O.some(2))
         yield* control.drain
@@ -317,4 +323,78 @@ describe("a model command's predicted change", () => {
       })
     )
   )
+})
+
+it.effect(
+  "waits for the snapshot cursor after a matching entry and keeps a later press applied",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    const { host } = yield* heldBack
+    const registry = yield* danasPage(host)
+    const snapshots = yield* Queue.unbounded<Snapshot<number>>()
+    const entries = yield* Queue.unbounded<Frame>()
+    const counter = CounterIds.predicted
+    const view = counting.predicted({
+      watch: () => Stream.take(Stream.fromQueue(snapshots), 1),
+      events: () => Stream.fromQueue(entries),
+      fold: (_key: CounterId, state, _event, _envelope) => state
+    })
+    const press = counting.command<number>()((_api, input) => Effect.succeed(input), {
+      reactivityKeys: O.none(),
+      shows: O.some(
+        view.byHand({
+          key: () => counter,
+          apply: (state, input) =>
+            O.match(O.fromNullOr(state), { onNone: () => input, onSome: (value) => value * 10 + input })
+        })
+      )
+    })
+    const shown = view.shown(counter)
+    const pending = view.pending(counter)
+    registry.mount(shown)
+    registry.mount(pending)
+    registry.mount(press)
+    const seen = () => {
+      const result = registry.get(shown)
+      return [O.map(AsyncResult.value(result), (snapshot) => snapshot.state), result.waiting]
+    }
+    yield* Queue.offer(snapshots, { state: 0, cursor: 0, position: null })
+    yield* Queue.offer(entries, Read.CaughtUp.make({ cursor: 0 }))
+    yield* settle
+    expect(seen()).toEqual([O.some(0), false])
+    registry.set(press, 1)
+    registry.set(press, 2)
+    const [first, second] = registry.get(pending)
+    expect(seen()).toEqual([O.some(12), true])
+    expect(first).toBeDefined()
+    expect(second).toBeDefined()
+    yield* O.fromUndefinedOr(first).pipe(
+      Effect.fromOption,
+      Effect.flatMap((commandId) => Queue.offer(entries, { envelope: { commandId, seq: 1 } }))
+    )
+    yield* settle
+    expect(seen()).toEqual([O.some(12), true])
+    expect(registry.get(pending)).toEqual([first, second])
+    yield* Queue.offer(snapshots, { state: 1, cursor: 1, position: null })
+    registry.refresh(shown)
+    yield* settle
+    expect(registry.get(pending)).toEqual([second])
+    expect(seen()).toEqual([O.some(12), true])
+    yield* O.fromUndefinedOr(second).pipe(
+      Effect.fromOption,
+      Effect.flatMap((commandId) => Queue.offer(entries, { envelope: { commandId, seq: 2 } }))
+    )
+    yield* Queue.offer(snapshots, { state: 12, cursor: 2, position: null })
+    registry.refresh(shown)
+    yield* settle
+    expect(seen()).toEqual([O.some(12), false])
+    expect(registry.get(pending)).toEqual([])
+  })
+)
+
+it("covers a commit only at or above its version on the same stream", () => {
+  const commit = Commit.make({ stream: "Counter/c-1", version: 4 })
+  expect(Commit.coveredBy(commit, { stream: "Counter/c-2", seq: 5 })).toBe(false)
+  expect(Commit.coveredBy(commit, { stream: "Counter/c-1", seq: 3 })).toBe(false)
+  expect(Commit.coveredBy(commit, { stream: "Counter/c-1", seq: 4 })).toBe(true)
+  expect(Commit.coveredBy(commit, { stream: "Counter/c-1", seq: 5 })).toBe(true)
 })

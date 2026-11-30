@@ -17,6 +17,7 @@ import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -28,10 +29,10 @@ import { makeApiAtoms } from "@inventory/client/Api"
 import {
   NotSentElsewhere,
   answeredFor,
-  asPressed,
   askedOfAnswer,
   keptOfMember,
   memberOfAnswer,
+  notSentElsewhere,
   ofMember,
   provideMember,
   provideWhoIsSignedInAsked
@@ -73,13 +74,11 @@ const world = Effect.gen(function* () {
   const asked = Atom.make(false).pipe(Atom.keepAlive)
   const got: Array<string> = []
   const layer = Layer.sync(SaveServer, () => {
-    const save: SaveServerShape["save"] = Effect.fn("SaveServer.save")(
-      (what: string) =>
-        Effect.sync(() => {
-          got.push(what)
-          return what
-        }),
-      (send) => asPressed(send)
+    const save: SaveServerShape["save"] = Effect.fn("SaveServer.save")((what: string) =>
+      Effect.sync(() => {
+        got.push(what)
+        return what
+      })
     )
     return SaveServer.of({ save })
   })
@@ -116,7 +115,7 @@ describe("a write pressed while who is signed in is asked again", () => {
       t.registry.set(t.save, "a name")
       yield* settle
       // The person's own switch of organization has answered.
-      t.registry.set(t.who, someone("mem_dana_northline", "org_northline"))
+      t.registry.set(t.who, someone("mem_dana", "org_northline"))
       t.registry.set(t.asked, false)
       yield* settle
       const result = t.registry.get(t.save)
@@ -238,13 +237,32 @@ describe("a session's answer, as a page takes it", () => {
     const answer = AsyncResult.success<O.Option<Member>, string>(dana)
     const unread = AsyncResult.fromExitWithPrevious(Exit.fail("the network"), O.some(answer))
     const memberOf = (one: O.Option<Member>) => one
-    const states = [AsyncResult.initial<O.Option<Member>, string>(true), answer, AsyncResult.waiting(answer), unread]
-    expect(A.map(states, (session) => O.isSome(memberOfAnswer({ session, memberOf })))).toEqual([
-      false,
-      true,
-      true,
-      true
+    const states = [
+      AsyncResult.initial<O.Option<Member>, string>(true),
+      answer,
+      AsyncResult.waiting(answer),
+      unread,
+      AsyncResult.success<O.Option<Member>, string>(O.none())
+    ]
+    expect(A.map(states, (session) => memberOfAnswer({ session, memberOf }))).toEqual([
+      O.none(),
+      dana,
+      dana,
+      dana,
+      O.none()
     ])
-    expect(A.map(states, askedOfAnswer)).toEqual([true, false, true, true])
+    expect(A.map(states, askedOfAnswer)).toEqual([true, false, true, true, false])
+  })
+
+  it("defaults a constructed refusal and requires its reason on the wire", () => {
+    expect(notSentElsewhere().reason).toBe(
+      "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there."
+    )
+    expect(NotSentElsewhere.make({ reason: "Explicit reason." }).reason).toBe("Explicit reason.")
+    const missingReason = S.encodeOption(NotSentElsewhere)(notSentElsewhere()).pipe(
+      O.map(R.remove("reason")),
+      O.map(S.decodeUnknownOption(NotSentElsewhere))
+    )
+    expect(missingReason).toEqual(O.some(O.none()))
   })
 })

@@ -7,14 +7,17 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
-import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api"
 
+import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
 interface RowServerShape {
@@ -25,42 +28,69 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
   "@inventory/client/test/Freshness.atoms.test/RowServer"
 ) {}
 
+const world = Effect.gen(function* () {
+  const response = yield* Deferred.make<string>()
+  let reads = 0
+  const query = makeApiAtoms(RowServer).query((server) => server.rows, {
+    keep: "unwatched",
+    reactivityKeys: O.none()
+  })
+  const rows: RowServerShape["rows"] = Effect.suspend(() =>
+    ++reads === 1 ? Effect.succeed("old rows") : Deferred.await(response)
+  )
+  const layer = Layer.succeed(RowServer, RowServer.of({ rows }))
+  const registry = yield* registryOnTestClock({
+    api: layer,
+    initialValues: [],
+    idleTTL: O.some(50)
+  })
+  yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
+  const leave = registry.mount(query)
+  yield* settle
+  expect(AsyncResult.value(registry.get(query))).toEqual(O.some("old rows"))
+  return { registry, rows: query, leave, reads: () => reads, response }
+})
+
 describe("a return to a screen", () => {
-  it.live("shows the rows it had at once, marked waiting, then the fresh ones", () =>
+  it.effect("shows the rows it had at once, marked waiting, then the fresh ones just before five minutes", () =>
     Effect.gen(function* () {
-      let reads = 0
-      const layer = Layer.sync(RowServer, () => {
-        // Answers after a moment, as a server does.
-        const rows: RowServerShape["rows"] = Effect.sleep("20 millis").pipe(
-          Effect.andThen(Effect.sync(() => `rows of read ${++reads}`))
-        )
-        return RowServer.of({ rows })
-      })
-      const rows = makeApiAtoms(RowServer).query((server) => server.rows, {
-        keep: "unwatched",
-        reactivityKeys: O.none()
-      })
-      // The app's registry lets an unread screen's atoms go 400 ms later; shorter here.
-      const registry = AtomRegistry.make({ initialValues: [provideApi(layer)], defaultIdleTTL: 50 })
+      yield* libraryClockFaked
+      const t = yield* world
       const seen = () => {
-        const result = registry.get(rows)
+        const result = t.registry.get(t.rows)
         return { rows: result.pipe(AsyncResult.value, assertedValue), waiting: result.waiting }
       }
-      const leave = registry.mount(rows)
-      yield* Effect.sleep("100 millis")
-      expect(seen()).toEqual({ rows: "rows of read 1", waiting: false })
+      t.leave()
+      yield* libraryTimePasses("2 seconds")
+      yield* TestClock.adjust("299999 millis")
+      t.registry.mount(t.rows)
+      expect(seen().rows).toBe("old rows")
+      yield* settle
+      expect(seen()).toEqual({ rows: "old rows", waiting: true })
+      expect(t.reads()).toBe(2)
+      yield* Deferred.succeed(t.response, "fresh rows")
+      yield* settle
+      expect(seen()).toEqual({ rows: "fresh rows", waiting: false })
+    })
+  )
 
-      // The person leaves the screen, and comes back later.
-      leave()
-      yield* Effect.sleep("1200 millis")
-      registry.mount(rows)
-      // At once: the rows it had, never a skeleton.
-      expect(seen().rows).toBe("rows of read 1")
-      // A moment later (the next tick asks again): the same rows, marked waiting.
-      yield* Effect.sleep("5 millis")
-      expect(seen()).toEqual({ rows: "rows of read 1", waiting: true })
-      yield* Effect.sleep("100 millis")
-      expect(seen()).toEqual({ rows: "rows of read 2", waiting: false })
+  it.effect(
+    "starts from the skeleton and asks once after the five-minute hold and idle sweep",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      yield* libraryClockFaked
+      const t = yield* world
+      t.leave()
+      yield* libraryTimePasses("2 seconds")
+      yield* TestClock.adjust("5 minutes")
+      yield* libraryTimePasses("200 millis")
+      t.registry.mount(t.rows)
+      expect(AsyncResult.isInitial(t.registry.get(t.rows))).toBe(true)
+      yield* settle
+      expect(AsyncResult.value(t.registry.get(t.rows))).toEqual(O.none())
+      expect(t.reads()).toBe(2)
+      yield* Deferred.succeed(t.response, "fresh rows")
+      yield* settle
+      expect(AsyncResult.value(t.registry.get(t.rows))).toEqual(O.some("fresh rows"))
     })
   )
 })

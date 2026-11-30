@@ -1,4 +1,3 @@
 {
-  "packages/client/src/ApiRuntime.runtime.ts": 2,
-  "packages/client/test/Connection.atoms.test.ts": 1
+  "packages/client/src/ApiRuntime.runtime.ts": 2
 }

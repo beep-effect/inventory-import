@@ -211,7 +211,15 @@ export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.E
  */
 export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly brand: unique symbol }>()(
   "NotSentElsewhere",
-  { reason: S.String }
+  {
+    reason: S.String.pipe(
+      S.withConstructorDefault(
+        Effect.succeed(
+          "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there."
+        )
+      )
+    )
+  }
 ) {}
 /** `NotSentElsewhere` on the wire. */
 export declare namespace NotSentElsewhere {
@@ -225,11 +233,7 @@ export declare namespace NotSentElsewhere {
  * The write not sent, as the person reads it (`sayError` says its `reason`, under "That did not work"): what happened,
  * that nothing changed, and where to do it.
  */
-export const notSentElsewhere = (): NotSentElsewhere =>
-  NotSentElsewhere.make({
-    reason:
-      "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there."
-  })
+export const notSentElsewhere = (): NotSentElsewhere => NotSentElsewhere.make({})
 
 /**
  * A write as the member who pressed it, or not at all: held while who is signed in is being asked (again), and sent

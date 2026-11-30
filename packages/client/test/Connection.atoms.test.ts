@@ -13,20 +13,23 @@ import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
-import { beforeEach } from "vitest"
+import { afterEach, beforeEach, vi } from "vitest"
 
-import { makeApiAtoms } from "@inventory/client/Api"
+import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api"
 import { askedAgainWhenBack, serverAnswered } from "@inventory/client/ConnectionAtoms"
 import { request } from "@inventory/client/Http"
 import { provideMember } from "@inventory/client/MemberAtoms"
@@ -37,12 +40,14 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { registryOnTestClock, settle } from "./TestWorld.fixture"
+import { heldFetch, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
 beforeEach(() => {
-  Object.assign(globalThis, { window: new EventTarget() })
+  vi.stubGlobal("window", new EventTarget())
 })
+
+afterEach(() => vi.unstubAllGlobals())
 
 type Refusal = HttpApiError.InternalServerErrorProblem | Forbidden
 interface RowServerShape {
@@ -73,6 +78,12 @@ const world = Effect.gen(function* () {
   const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.none() })
   const stop = registry.mount(
     askedAgainWhenBack({ mayPass: isTransient, read: rows, askAgain: (at) => rows.askAgain(at, O.none()) })
+  )
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      stop()
+      registry.dispose()
+    })
   )
   const read = () => registry.get(rows)
   const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
@@ -113,17 +124,13 @@ describe("a read that could not be made", () => {
       t.rows.askAgain(t.registry, O.none())
       yield* settle
       t.server.current = { ...t.server.current, answer: Effect.succeed("fresh rows") }
-      const context = yield* Effect.context<never>()
       const signal = yield* Effect.abortSignal
-      let observed: RequestInit | undefined
       const native = new Response("native response", { status: 201 })
-      Object.assign(globalThis, {
-        location: { href: "http://localhost/" },
-        fetch: (_input: unknown, init: RequestInit) => {
-          observed = init
-          return Effect.runPromiseWith(context)(Effect.succeed(native))
-        }
-      })
+      const fetch = vi
+        .fn<(address: URL, init: RequestInit) => ReturnType<typeof globalThis.fetch>>()
+        .mockResolvedValue(native)
+      vi.stubGlobal("location", { href: "http://localhost/" })
+      vi.stubGlobal("fetch", fetch)
       const response = yield* request("/api/v1/items", {
         method: "POST",
         body: "request body",
@@ -133,14 +140,21 @@ describe("a read that could not be made", () => {
         integrity: "sha256-example",
         signal
       })
+      const observed = fetch.mock.calls[0]
       assertDefined(observed)
-      expect([observed.credentials, observed.cache, observed.redirect, observed.integrity]).toEqual([
+      const [address, init] = observed
+      expect(address.href).toBe("http://localhost/api/v1/items")
+      const forwardedRequest = new Request(address, init)
+      expect(forwardedRequest.method).toBe("POST")
+      const body = yield* Effect.promise(() => forwardedRequest.text())
+      expect(body).toBe("request body")
+      expect([init.credentials, init.cache, init.redirect, init.integrity]).toEqual([
         "include",
         "no-store",
         "manual",
         "sha256-example"
       ])
-      const observedSignal = O.fromNullishOr(observed.signal)
+      const observedSignal = O.fromNullishOr(init.signal)
       const forwarded = assertedValue(observedSignal)
       expect(forwarded.aborted).toBe(false)
       expect(response).toBe(native)
@@ -148,6 +162,18 @@ describe("a read that could not be made", () => {
       expect(text).toBe("native response")
       yield* settle
       expect(AsyncResult.value(t.read())).toEqual(O.some("fresh rows"))
+    })
+  )
+
+  it.effect(
+    "aborts the signal received by fetch when an in-flight request is interrupted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const { started } = yield* heldFetch
+      const sending = yield* request("/api/v1/held", { method: "POST", body: "held" }).pipe(Effect.forkChild)
+      const signal = yield* started
+      expect(signal.aborted).toBe(false)
+      yield* Fiber.interrupt(sending)
+      expect(signal.aborted).toBe(true)
     })
   )
 
@@ -178,6 +204,7 @@ describe("a read that could not be made", () => {
       t.stop()
       yield* settle
       serverAnswered(200)
+      window.dispatchEvent(new Event("online"))
       yield* settle
       expect(t.server.current.times).toBe(failed)
     })
@@ -246,7 +273,9 @@ interface WatchedWorld {
  * A watched key on a model's client stub, run on the test's clock: the stub's `watch` answers as the test says, its
  * state then kept open, and `times` counts how often it was opened. Seen by a page signed in as Dana.
  */
-const watchedWorld = Effect.fnUntraced(function* (first: WatchAnswer): Effect.fn.Return<WatchedWorld> {
+const watchedWorld = Effect.fnUntraced(function* (
+  first: WatchAnswer
+): Effect.fn.Return<WatchedWorld, never, Scope.Scope> {
   const server = MutableRef.make<{ readonly answer: Stream.Stream<number, WatchError>; readonly times: number }>({
     answer: first,
     times: 0
@@ -278,6 +307,12 @@ const watchedWorld = Effect.fnUntraced(function* (first: WatchAnswer): Effect.fn
   })
   const seen: Array<AsyncResult.AsyncResult<number, unknown>> = []
   const stop = registry.subscribe(total("c-1"), (now) => seen.push(now), { immediate: true })
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      stop()
+      registry.dispose()
+    })
+  )
   const failures = () => A.filter(seen, (now) => AsyncResult.isFailure(now) && !now.waiting).length
   const read = () => registry.get(total("c-1"))
   return { server, stop, failures, read }
@@ -348,3 +383,46 @@ describe("a watched read whose connection was lost", () => {
     })
   )
 })
+
+it.effect(
+  "disposes a mounted query, an open watch and an unwatched hold without starting more work",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    let reads = 0
+    let opened = 0
+    let closed = 0
+    const row = Effect.sync(() => ++reads)
+    const api = makeApiAtoms(AtomRegistry.AtomRegistry)
+    const query = api.query(() => row, { keep: "unwatched", reactivityKeys: O.none() })
+    const left = api.query(() => row, { keep: "unwatched", reactivityKeys: O.none() })
+    const stub = Layer.sync(WatchServer, () => {
+      const total: WatchServerShape["total"] = () =>
+        Stream.concat(Stream.fromEffect(Effect.sync(() => ++opened)), Stream.never).pipe(
+          Stream.ensuring(
+            Effect.sync(() => {
+              closed++
+            })
+          )
+        )
+      return WatchServer.of({ total })
+    })
+    const total = makeModelAtoms(WatchServer, { liveClient: () => stub }).watched((client, key: string) =>
+      client.total(key)
+    )
+    const registry = yield* registryOnTestClock({ api: Layer.empty, initialValues: [], idleTTL: O.none() })
+    yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
+    registry.mount(query)
+    registry.mount(total("open"))
+    const leave = registry.mount(left)
+    yield* settle
+    leave()
+    yield* settle
+    expect(registry.getNodes().has(left)).toBe(false)
+    expect(left.peek(registry)).toEqual(O.some(2))
+    expect([reads, opened, closed]).toEqual([2, 1, 0])
+    expect(() => registry.dispose()).not.toThrow()
+    yield* TestClock.adjust("6 minutes")
+    yield* settle
+    expect([reads, opened, closed, registry.getNodes().size]).toEqual([2, 1, 1, 0])
+    expect(heldReadMembers()).toEqual([])
+  })
+)

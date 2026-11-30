@@ -17,11 +17,15 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+
+import { beforeEach, vi } from "vitest"
 
 import { makeApiAtoms } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
@@ -33,10 +37,59 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
-type Item = { readonly name: string; readonly unit: string }
-type Edit = Partial<Item>
+class Item extends S.Opaque<Item, { readonly brand: unique symbol }>()(
+  S.Struct({ name: S.String, unit: S.String }).annotate({
+    identifier: "@inventory/client/test/Optimistic/Item",
+    description: "The item read from the test server."
+  })
+) {}
 
-class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", {}) {}
+class Edit extends S.Opaque<Edit, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.OptionFromOptionalKey(S.String),
+    unit: S.OptionFromOptionalKey(S.String)
+  }).annotate({
+    identifier: "@inventory/client/test/Optimistic/Edit",
+    description: "The fields supplied by an item edit."
+  })
+) {}
+
+declare namespace Edit {
+  interface Encoded {
+    readonly name?: string
+    readonly unit?: string
+  }
+}
+
+const applyEdit: {
+  (edit: Edit): (item: Item) => Item
+  (item: Item, edit: Edit): Item
+} = dual(2, (item: Item, edit: Edit): Item =>
+  Item.make({
+    name: O.match(edit.name, { onNone: () => item.name, onSome: (name) => name }),
+    unit: O.match(edit.unit, { onNone: () => item.unit, onSome: (unit) => unit })
+  })
+)
+
+class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", { reason: S.String }) {}
+
+const toast = vi.hoisted(() =>
+  vi.fn<
+    (
+      title: string,
+      options: {
+        readonly description: string
+        readonly action?: { readonly label: string; readonly onClick: () => void }
+      }
+    ) => void
+  >()
+)
+
+vi.mock("sonner", () => ({ toast: { error: toast } }))
+
+beforeEach(() => {
+  toast.mockClear()
+})
 
 /** A server that holds one item and answers each edit only when the test says so. */
 interface ServerShape {
@@ -58,13 +111,13 @@ const memberOf = (organization: string) =>
     })
   )
 
-const worldStart = { idleTTL: O.none<number>(), readAgainAfterRefusal: false }
+const worldStart = { idleTTL: O.none<number>(), readAgainAfterRefusal: false, handlesRefusal: true }
 /** One item on screen and the write that edits it, in a registry on the test's clock. */
 interface World {
   /** The item as the screen shows it, and whether a write is still out. */
   readonly seen: () => { readonly item: Item; readonly waiting: boolean }
   /** The person saves an edit. */
-  readonly press: (input: Edit) => void
+  readonly press: (input: Edit.Encoded) => void
   /** The server answers the `n`th edit it was sent. */
   readonly answer: (n: number) => Effect.Effect<boolean>
   /** The server refuses the `n`th edit it was sent. */
@@ -79,23 +132,41 @@ interface World {
   readonly reads: () => number
   /** The item as the server holds it. */
   readonly stored: () => Item
+  readonly holdRead: (answer: Deferred.Deferred<Item>) => void
+  readonly retried: ReadonlyArray<Edit>
 }
-const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>): Effect.fn.Return<World> {
+const world = Effect.fnUntraced(function* (
+  overrides: Partial<typeof worldStart>
+): Effect.fn.Return<World, never, Scope.Scope> {
   const options = { ...worldStart, ...overrides }
-  let item: Item = { name: "Bolt", unit: "each" }
+  let item = Item.make({ name: "Bolt", unit: "each" })
   let reads = 0
+  let heldRead = O.none<Deferred.Deferred<Item>>()
+  const retried: Array<Edit> = []
   const signedIn = Atom.make(memberOf("org_prairie"))
   const answers: Array<Deferred.Deferred<void, Refused>> = []
   const layer = Layer.sync(Server, () => {
-    const read: ServerShape["read"] = Effect.sync(() => {
+    const read: ServerShape["read"] = Effect.suspend(() => {
       reads++
-      return item
+      const answer = heldRead
+      heldRead = O.none()
+      return O.match(answer, {
+        onNone: () => Effect.succeed(item),
+        onSome: (answer) =>
+          Deferred.await(answer).pipe(
+            Effect.tap((answer) =>
+              Effect.sync(() => {
+                item = answer
+              })
+            )
+          )
+      })
     })
     const edit: ServerShape["edit"] = Effect.fnUntraced(function* (edit: Edit): Effect.fn.Return<Item, Refused> {
       const answer = Deferred.makeUnsafe<void, Refused>()
       answers.push(answer)
       yield* Deferred.await(answer)
-      item = { ...item, ...edit }
+      item = applyEdit(item, edit)
       return item
     })
     return Server.of({ read, edit })
@@ -105,9 +176,15 @@ const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>
   const edit = optimisticWrite({
     settled: O.none(),
     send: (input: Edit) => api.send((server) => server.edit(input)),
-    changes: [optimisticChange(itemShown, (now: Item, input: Edit) => ({ ...now, ...input }))],
+    changes: [optimisticChange(itemShown, applyEdit)],
     failed: () => "The item was not saved.",
-    onRefused: () => true,
+    onRefused: () => options.handlesRefusal,
+    retry: (input) => ({
+      label: "Edit again",
+      onClick: () => {
+        retried.push(input)
+      }
+    }),
     readAgainAfterRefusal: options.readAgainAfterRefusal
   })
   const registry = yield* registryOnTestClock({
@@ -115,6 +192,7 @@ const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>
     initialValues: [provideMember(signedIn)],
     idleTTL: options.idleTTL
   })
+  yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
   registry.mount(itemShown)
   // The row that holds the write: let go when the row leaves the screen.
   const leave = registry.mount(edit)
@@ -122,7 +200,7 @@ const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>
     const result = registry.get(itemShown)
     return { item: result.pipe(AsyncResult.value, assertedValue), waiting: result.waiting }
   }
-  const press = (input: Edit) => registry.set(edit, input)
+  const press = (input: Edit.Encoded) => registry.set(edit, assertedValue(S.decodeOption(Edit)(input)))
   const answer = (n: number) => {
     const answer = answers[n]
     assertDefined(answer)
@@ -131,7 +209,7 @@ const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>
   const refuse = (n: number) => {
     const answer = answers[n]
     assertDefined(answer)
-    return Deferred.fail(answer, Refused.make({}))
+    return Deferred.fail(answer, Refused.make({ reason: "This item was changed by someone else." }))
   }
   /** The write's own result, as the row's Save button reads it: busy while a press is out, then the answer. */
   const write = () => {
@@ -139,8 +217,22 @@ const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>
     return { waiting: result.waiting, tag: result._tag }
   }
   /** The person switches to another organization: the session now acts for it. */
-  const switchTo = (organization: string) => registry.set(signedIn, memberOf(organization))
-  return { seen, press, answer, refuse, leave, write, switchTo, reads: () => reads, stored: () => item }
+  const switchTo = (next: string) => registry.set(signedIn, memberOf(next))
+  return {
+    seen,
+    press,
+    answer,
+    refuse,
+    leave,
+    write,
+    switchTo,
+    reads: () => reads,
+    stored: () => item,
+    holdRead: (answer) => {
+      heldRead = O.some(answer)
+    },
+    retried
+  }
 })
 
 describe("two optimistic edits in flight", () => {
@@ -175,6 +267,7 @@ describe("two optimistic edits in flight", () => {
       yield* settle
       yield* t.refuse(0)
       yield* settle
+      expect(toast).not.toHaveBeenCalled()
       // Before the other edit has answered: the refused name is back, the other edit still shows, and waits.
       expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "box" }, waiting: true })
       expect(t.reads()).toBe(1)
@@ -286,11 +379,39 @@ describe("a refused write that asks for its reads again", () => {
       yield* settle
       t.press({ name: "Hex bolt" })
       yield* settle
+      const refresh = yield* Deferred.make<Item>()
+      t.holdRead(refresh)
       yield* t.refuse(0)
       yield* settle
-      expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: false })
-      // The first read, and one more after the refusal.
+      expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: true })
       expect(t.reads()).toBe(2)
+      yield* Deferred.succeed(refresh, Item.make({ name: "Lag bolt", unit: "bag" }))
+      yield* settle
+      expect(t.seen()).toEqual({ item: { name: "Lag bolt", unit: "bag" }, waiting: false })
     })
   )
 })
+
+it.effect(
+  "shows a refusal with Edit again and gives the editor the rejected input",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    const t = yield* world({ handlesRefusal: false })
+    yield* settle
+    const rejected = { name: "Hex bolt", unit: "box" }
+    t.press(rejected)
+    yield* settle
+    yield* t.refuse(0)
+    yield* settle
+    expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: false })
+    expect(toast).toHaveBeenCalledExactlyOnceWith("That did not work", {
+      description: "The item was not saved. This item was changed by someone else.",
+      action: { label: "Edit again", onClick: expect.any(Function) }
+    })
+    expect(t.retried).toEqual([])
+    const call = toast.mock.calls[0]
+    assertDefined(call)
+    assertDefined(call[1].action)
+    call[1].action.onClick()
+    expect(t.retried).toEqual([Edit.make({ name: O.some(rejected.name), unit: O.some(rejected.unit) })])
+  })
+)

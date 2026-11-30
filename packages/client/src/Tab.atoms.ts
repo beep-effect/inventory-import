@@ -85,7 +85,12 @@ export const thisTab: Atom.Atom<O.Option<string>> = Atom.readable((get): O.Optio
   // Held for the page's life: the scope stays open until the atom is let go, which the app never does.
   const held = pageRuntime().runFork(
     ownId({ locks: available.value, first }).pipe(
-      Effect.catchTag("LockRefused", () => Effect.succeed(first)),
+      Effect.catchTag("LockRefused", () =>
+        Effect.logWarning("The browser refused a tab lock.").pipe(
+          Effect.annotateLogs("errorTag", "LockRefused"),
+          Effect.as(first)
+        )
+      ),
       Effect.andThen((tab) => Effect.sync(() => get.setSelf(O.some(tab)))),
       Effect.andThen(Effect.never),
       Effect.scoped

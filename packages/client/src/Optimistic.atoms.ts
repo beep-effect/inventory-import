@@ -185,8 +185,11 @@ export const optimisticWrite = <Input, A, E, R>(
       // reading them again here would ask with the new session and keep its answer under the old member.
       const signedIn = registry.get(memberKey)
       const left = signedIn !== pressedAs
-      if (left) {
+      if (left || Exit.isFailure(exit)) {
+        // Taken back at once: the other changes still on their way keep showing.
         for (const change of spec.changes) change.takeOff(registry, [press])
+      }
+      if (left) {
         if (Exit.isFailure(exit)) {
           // Still said: the change was theirs, and it was not saved.
           toastCause(exit.cause, { lead: O.some(spec.failed(input)) })
@@ -195,8 +198,6 @@ export const optimisticWrite = <Input, A, E, R>(
         registry.update(saved, A.append({ press, member: pressedAs }))
         spec.onAnswer?.(exit.value, input, registry)
       } else {
-        // Taken back at once: the other changes still on their way keep showing.
-        for (const change of spec.changes) change.takeOff(registry, [press])
         registry.update(refusals, (n) => n + 1)
         const error = Cause.findErrorOption(exit.cause)
         if (!(O.isSome(error) && spec.onRefused?.(error.value, input, registry) === true)) {
@@ -222,12 +223,8 @@ export const optimisticWrite = <Input, A, E, R>(
             discard: true
           })
         }
-        for (const change of spec.changes) {
-          change.takeOff(
-            registry,
-            A.map(done, (one) => one.press)
-          )
-        }
+        const savedPresses = A.map(done, (one) => one.press)
+        for (const change of spec.changes) change.takeOff(registry, savedPresses)
         if (A.isReadonlyArrayNonEmpty(mine) || !left) O.map(spec.settled, invalidate)
       }
       return yield* exit

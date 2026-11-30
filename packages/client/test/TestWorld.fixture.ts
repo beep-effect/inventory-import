@@ -50,15 +50,19 @@
  * @packageDocumentation
  */
 
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
+import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
+import * as Queue from "effect/Queue"
 import * as R from "effect/Record"
 import * as Scheduler from "effect/Scheduler"
 import type * as Scope from "effect/Scope"
+import * as HttpServer from "effect/http/HttpServer"
 import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -148,3 +152,28 @@ export const libraryTimePasses = (by: Duration.Input): Effect.Effect<void> =>
     ),
     Effect.andThen(settle)
   )
+
+/** A native fetch whose server never answers. The test can inspect each transport signal as the call starts. */
+export const heldFetch = Effect.gen(function* () {
+  const server = yield* Layer.build(NodeHttpServer.layerTest)
+  const arrived = yield* Queue.unbounded<void>()
+  const handler = Queue.offer(arrived, undefined).pipe(Effect.andThen(Effect.never), Effect.interruptible)
+  yield* HttpServer.serveEffect()(handler).pipe(Effect.provideContext(server))
+  const href = yield* HttpServer.addressFormattedWith(Effect.succeed).pipe(Effect.provideContext(server))
+  const spy = vi.spyOn(globalThis, "fetch")
+  vi.stubGlobal("location", { href })
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      spy.mockRestore()
+    })
+  )
+  const started = Queue.take(arrived).pipe(
+    Effect.andThen(() =>
+      A.last(spy.mock.calls).pipe(
+        O.flatMap(([, init]) => O.fromNullishOr(init?.signal)),
+        Effect.fromOption
+      )
+    )
+  )
+  return { started }
+})

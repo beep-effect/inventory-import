@@ -8,7 +8,7 @@
  */
 
 import * as A from "effect/Array"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import type * as HttpClientError from "effect/http/HttpClientError"
@@ -36,11 +36,13 @@ export const takeEarly = (path: string): O.Option<Effect.Effect<Response, HttpCl
     A.findFirst(started, (entry) => entry.path === path),
     (found) => {
       started = A.filter(started, (entry) => entry !== found)
-      return Fiber.join(found.response)
+      return Fiber.join(found.response).pipe(Effect.onInterrupt(() => Fiber.interrupt(found.response)))
     }
   )
 
 /** Drops every answer not taken yet: the session says nobody is signed in, so they were asked for the wrong person. */
 export const forgetEarly = (): void => {
+  const abandoned = started
   started = []
+  for (const entry of abandoned) entry.response.interruptUnsafe()
 }

@@ -25,6 +25,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
@@ -52,7 +53,7 @@ import {
   provideMember,
   provideWhoIsSignedInAsked
 } from "@inventory/client/MemberAtoms"
-import { makeModelAtoms } from "@inventory/client/Model"
+import { Commit, makeModelAtoms } from "@inventory/client/Model"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -71,10 +72,8 @@ import {
 } from "./Counting.fixture"
 import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
 
-interface BumpInput {
-  readonly counterId: CounterId
-  readonly by: number
-}
+type CountingClient = Effect.Success<typeof CountingApi.clientInProcess>
+type BumpInput = Parameters<CountingClient["Bump"]>[0]
 
 /** Every watch a page opens and closes, by whom it was opened for: the member its own client was made for. */
 interface WatchesShape {
@@ -214,7 +213,7 @@ const readJudged = passes("5 millis")
 const sentAgain = passes("480 millis")
 
 /** The five minutes a read nobody looks at is kept pass, and a second more. */
-const fiveMinutesPass = passes(Duration.millis(keepUnwatched + 1_000))
+const fiveMinutesPass = passes(Duration.sum(keepUnwatched, Duration.seconds(1)))
 
 /**
  * The library's clock, for the registry's idle sweep: it lets an atom nobody reads go on `setTimeout` and `Date.now()`
@@ -386,7 +385,6 @@ const answered: {
     })
 )
 
-type Receipt = { readonly stream: string; readonly version: number }
 type HeldTotal = ReturnType<Effect.Success<typeof CountingApi.clientInProcess>["CounterTotal"]["get"]>
 
 /**
@@ -395,9 +393,9 @@ type HeldTotal = ReturnType<Effect.Success<typeof CountingApi.clientInProcess>["
  * moved past ten of those tries.
  */
 const totalHeld: {
-  (counter: CounterId, receipt: Receipt): (host: Host) => HeldTotal
-  (host: Host, counter: CounterId, receipt: Receipt): HeldTotal
-} = dual(3, (host: Host, counter: CounterId, receipt: Receipt): HeldTotal =>
+  (counter: CounterId, receipt: Commit.Encoded): (host: Host) => HeldTotal
+  (host: Host, counter: CounterId, receipt: Commit.Encoded): HeldTotal
+} = dual(3, (host: Host, counter: CounterId, receipt: Commit.Encoded): HeldTotal =>
   Effect.forkChild(
     Effect.flatMap(CountingApi.clientInProcess, (api) => api.CounterTotal.get(counter, { atLeast: [receipt] })).pipe(
       Effect.provideContext(host),
@@ -1033,6 +1031,38 @@ describe("a model call refused for want of a member", () => {
     )
   )
 
+  it.effect(
+    "a one-shot query waits for its original member before resending",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const sent: Array<string> = []
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const t = yield* askingPage(served(host).layer)
+      yield* Effect.addFinalizer(() => Effect.sync(() => t.registry.dispose()))
+      const original = "mem_dana/org_prairie"
+      const other = "mem_dana/org_northline"
+      const row = counting.queried(
+        (_client, get) =>
+          Effect.suspend(() => {
+            const forMember = get.registry.get(memberKey)
+            sent.push(forMember)
+            return sent.length === 1 ? Effect.fail(nobodyAsNamed) : Effect.succeed(forMember)
+          }),
+        { reactivityKeys: [], keep: "unwatched" }
+      )
+      t.registry.mount(row)
+      yield* settle
+      expect([t.asks.current, sent]).toEqual([1, [original]])
+      t.answer(memberOf("mem_dana", "org_northline"))
+      yield* settle
+      expect(sent).toEqual([original, other])
+      expect(AsyncResult.value(t.registry.get(row))).toEqual(O.some(other))
+      t.answer(memberOf("mem_dana", "org_prairie"))
+      yield* settle
+      expect([t.asks.current, sent]).toEqual([1, [original, other, original]])
+      expect(AsyncResult.value(t.registry.get(row))).toEqual(O.some(original))
+    })
+  )
+
   it.effect("a watched read that lost its connection asks nothing: it was not refused", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -1087,10 +1117,7 @@ describe("a model call refused for want of a member", () => {
 })
 
 /** A take's input: the counter and how much it takes. */
-interface TakeInput {
-  readonly counterId: CounterId
-  readonly by: number
-}
+type TakeInput = Parameters<CountingClient["Take"]>[0]
 
 const take = counting.command<TakeInput>()((api, input, sent) => api.Take(input, sent), {
   reactivityKeys: O.none(),

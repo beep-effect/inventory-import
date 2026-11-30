@@ -30,11 +30,13 @@ import * as Hash from "effect/Hash"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -43,8 +45,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as Reactivity from "effect/reactivity/Reactivity"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 
-import type { RequestId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
+import { RequestId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 
 import type { ApiAtoms, Keeping, Query, QueryOptions } from "./Api.atoms.ts"
 import { apiRuntime, invalidate, keepUnwatched, later, makeApiAtoms, makeHolds, perKey } from "./Api.atoms.ts"
@@ -60,8 +62,7 @@ import {
   sentAsPageMember
 } from "./Member.atoms.ts"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
-import type { Commit } from "./internal/receipt.schema.ts"
-import { Committed } from "./internal/receipt.schema.ts"
+import { Commit, Committed } from "./internal/receipt.schema.ts"
 
 export { Commit } from "./internal/receipt.schema.ts"
 
@@ -69,8 +70,17 @@ export { Commit } from "./internal/receipt.schema.ts"
  * What a press sends beside its input: the command's id, made once at the press. The library takes it as
  * `commandId`; it is the kernel's `RequestId`, the key the kit already makes once per action a person takes.
  */
-export interface Sent {
-  readonly commandId: RequestId
+export class Sent extends S.Opaque<Sent, { readonly brand: unique symbol }>()(
+  S.Struct({ commandId: RequestId }).annotate({
+    identifier: "@inventory/client/Model/Sent",
+    description: "The command id made once per press."
+  })
+) {}
+/** Command metadata as encoded by `Sent`. */
+export declare namespace Sent {
+  export interface Encoded {
+    readonly commandId: RequestId.Encoded
+  }
 }
 
 /**
@@ -109,6 +119,14 @@ export type Frame =
   | { readonly envelope: { readonly commandId: string; readonly seq: number } }
   | { readonly _tag: "CaughtUp" }
 
+const ReadFrame = S.TaggedUnion({
+  Entry: { commandId: S.String, seq: S.Finite },
+  CaughtUp: {}
+}).annotate({
+  identifier: "@inventory/client/Model/ReadFrame",
+  description: "The entries and caught-up marker read from a model's event stream."
+})
+
 /**
  * What a model says a command would do, decided on the screen (the library's `Aggregate.Prediction`, as
  * `<Aggregate>.predict` gives it): the events it would record, each with the envelope the server would stamp; or a
@@ -125,11 +143,20 @@ export type Prediction<Ev, Env> =
  * `PredictOptions`, less `context`): the time, the key's version, the press's command id, and the page's member, from
  * whom the web package builds the actor its command's middleware would provide (`context`).
  */
-export interface PredictAt {
-  readonly now: DateTime.Utc
-  readonly version: number
-  readonly commandId: string
-  readonly member: O.Option<Member>
+export class PredictAt extends S.Opaque<PredictAt, { readonly brand: unique symbol }>()(
+  S.Struct({ now: S.DateTimeUtc, version: S.Finite, commandId: RequestId, member: S.Option(Member) }).annotate({
+    identifier: "@inventory/client/Model/PredictAt",
+    description: "The timestamp, version, command id and member for a press's prediction."
+  })
+) {}
+/** Prediction metadata as encoded by `PredictAt`. */
+export declare namespace PredictAt {
+  export interface Encoded {
+    readonly now: DateTime.Utc
+    readonly version: number
+    readonly commandId: RequestId.Encoded
+    readonly member: O.Option<Member.Encoded>
+  }
 }
 
 /**
@@ -311,15 +338,12 @@ interface Pending<S> {
 const hashOfKey = (key: unknown): string | number =>
   P.isString(key) || P.isNumber(key) || P.isBigInt(key) || P.isBoolean(key) ? String(key) : Hash.hash(key)
 
-/** Whether keys are a list, not a record of ids by name. */
-const isList = (keys: Reactivity.KeysInput): keys is ReadonlyArray<unknown> => A.isArray(keys)
-
 /**
  * Every name `Reactivity` files a list of keys under (effect/reactivity/Reactivity.ts, `keysToHashes`): each key of a
  * list; a record's every name, and each of its ids under its name.
  */
 const hashesOf = (keys: Reactivity.KeysInput): HashSet.HashSet<string | number> =>
-  isList(keys)
+  A.isArray<Reactivity.KeysInput>(keys)
     ? HashSet.fromIterable(A.map(keys, hashOfKey))
     : HashSet.fromIterable(
         A.flatMap(R.toEntries(keys), ([name, ids]) => [name, ...A.map(ids, (id) => `${name}:${hashOfKey(id)}`)])
@@ -336,11 +360,6 @@ const concerns: {
   const writes = hashesOf(written)
   return HashSet.some(hashesOf(read), (key) => HashSet.has(writes, key))
 })
-
-/** Whether a prediction is the events the command would record (`Accepted`). */
-const isAccepted = <Ev, Env>(
-  prediction: Prediction<Ev, Env>
-): prediction is Extract<Prediction<Ev, Env>, { readonly events: ReadonlyArray<Ev> }> => "envelopes" in prediction
 
 /** Numbers each receipt kept, so a read can say which it has answered with. */
 let receiptsKept = 0
@@ -373,7 +392,7 @@ export const makeModelAtoms: {
     })
     registry.update(owed, (now) =>
       A.appendAll(
-        A.filter(now, (one) => at - one.at < keepUnwatched),
+        A.filter(now, (one) => at - one.at < Duration.toMillis(keepUnwatched)),
         receipts
       )
     )
@@ -401,7 +420,7 @@ export const makeModelAtoms: {
               Effect.all([Effect.service(AtomRegistry.AtomRegistry), DateTime.now], { concurrency: 1 }),
               ([registry, now]) => {
                 // The id is made here, once per press, outside what `send` sends again.
-                const sent: Sent = { commandId: newRequestId() }
+                const sent = Sent.make({ commandId: newRequestId() })
                 // Shown at once: the screen changes the moment the person acts.
                 O.map(options.shows, (shows) => shows.put(registry, input, { sent, now }))
                 // Refused for want of a member, sent again as the page's member or not at all (`sentAsPageMember`).
@@ -466,9 +485,10 @@ export const makeModelAtoms: {
           ).pipe(
             Effect.tap(() =>
               Effect.sync(() =>
-                later(registry, () =>
+                later(registry, () => {
+                  if (!registry.getNodes().has(answered)) return
                   registry.update(answered, HashSet.union(HashSet.fromIterable(A.map(waits, (one) => one.id))))
-                )
+                })
               )
             )
           )
@@ -505,10 +525,15 @@ export const makeModelAtoms: {
     // Each command id the key's entries carry, with the entry's `seq`: how a press is known to be settled.
     const seen = watched((c: Client, key: K) =>
       Stream.scan(
-        view.events(c, key),
+        Stream.map(view.events(c, key), (frame) =>
+          "envelope" in frame ? ReadFrame.cases.Entry.make(frame.envelope) : ReadFrame.cases.CaughtUp.make({})
+        ),
         () => HashMap.empty<string, number>(),
         (made: HashMap.HashMap<string, number>, frame) =>
-          "envelope" in frame ? HashMap.set(made, frame.envelope.commandId, frame.envelope.seq) : made
+          ReadFrame.match(frame, {
+            Entry: ({ commandId, seq }) => HashMap.set(made, commandId, seq),
+            CaughtUp: () => made
+          })
       )
     )
     // The presses on their way, per key, in each registry: another page's are never here.
@@ -526,32 +551,28 @@ export const makeModelAtoms: {
         const snapshot = AsyncResult.value(get(base(key)))
         const carried = AsyncResult.value(get(seen(key)))
         const member = get(memberKey)
+        const position = O.flatMap(snapshot, (shown) => O.fromNullOr(shown.position))
         const settled = (change: Pending<S>): boolean =>
           O.exists(
             O.flatMap(carried, (made) => HashMap.get(made, change.commandId)),
             (seq) => O.exists(snapshot, (shown) => shown.cursor >= seq)
-          ) ||
-          O.exists(snapshot, (shown) =>
-            A.some(change.committed, (commit) =>
-              O.exists(
-                O.fromNullOr(shown.position),
-                (position) => position.stream === commit.stream && position.seq >= commit.version
-              )
-            )
-          )
+          ) || O.exists(position, (at) => A.some(change.committed, (commit) => Commit.coveredBy(commit, at)))
         const mine = A.filter(get(changes(key)), (change) => change.member === member)
-        const done = A.filter(mine, settled)
+        const [done, pending] = A.partition(mine, (change) =>
+          settled(change) ? Result.succeed(change) : Result.fail(change)
+        )
         if (A.isReadonlyArrayNonEmpty(done)) {
           const registry = get.registry
-          later(registry, () =>
+          later(registry, () => {
+            if (!registry.getNodes().has(changes(key))) return
             takeOff(
               registry,
               key,
               A.map(done, (change) => change.commandId)
             )
-          )
+          })
         }
-        return A.filter(mine, (change) => !settled(change))
+        return pending
       })
     )
     const shown = perKey((key: K): Watched<Snapshot<S>, E> =>
@@ -615,20 +636,29 @@ export const makeModelAtoms: {
       predicted: (spec) => ({
         put: (registry, input, { sent, now }) =>
           putOn(registry, spec.key(input), (snapshot, version) => {
-            const prediction = spec.predict(snapshot.state, input, {
-              now,
-              version,
-              commandId: sent.commandId,
-              member: registry.get(memberAtom)
-            })
-            if (!isAccepted(prediction)) return O.none()
-            const key = spec.key(input)
-            const steps = A.zip(prediction.events, prediction.envelopes)
-            return O.some({
-              commandId: sent.commandId,
-              events: prediction.events.length,
-              apply: (state: S | null) =>
-                A.reduce(steps, state, (now, [event, envelope]) => view.fold(key, now, event, envelope))
+            const prediction = spec.predict(
+              snapshot.state,
+              input,
+              PredictAt.make({
+                now,
+                version,
+                commandId: sent.commandId,
+                member: registry.get(memberAtom)
+              })
+            )
+            return Match.valueTags(prediction, {
+              Accepted: ({ events, envelopes }) => {
+                const key = spec.key(input)
+                const steps = A.zip(events, envelopes)
+                return O.some({
+                  commandId: sent.commandId,
+                  events: events.length,
+                  apply: (state: S | null) =>
+                    A.reduce(steps, state, (now, [event, envelope]) => view.fold(key, now, event, envelope))
+                })
+              },
+              Rejected: O.none,
+              Unpredictable: O.none
             })
           }),
         answered: answeredOf(spec.key)
@@ -723,8 +753,9 @@ const watchOne = <A, E, R>(open: (who: O.Option<Member>) => Stream.Stream<A, E, 
       // When this is let go (the screen left, or the member changed), it is kept for the same member and let go for
       // another, unless `forgetReads` or a change of member let it go meanwhile: then nothing is.
       get.addFinalizer(() => {
-        if (O.exists(MutableHashMap.get(perMember, member), (now) => now.read === read))
-          holds.left(get.registry, member, read)
+        if (!O.exists(MutableHashMap.get(perMember, member), (now) => now.read === read)) return
+        if (get.registry.getNodes().has(read)) holds.left(get.registry, member, read)
+        else MutableHashMap.remove(perMember, member)
       })
       get.subscribe(read, (value) => get.setSelf(value))
       // Opened again by itself after a failure that may pass, while this is shown.

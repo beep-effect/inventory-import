@@ -18,7 +18,6 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
-import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -42,7 +41,7 @@ import { isTransient } from "./SayError.rules.ts"
  * waiting, and asks again behind it (Benjamin: "Old rows at once, refreshed behind"); after it, the screen starts from
  * its skeleton. Five minutes. A sign-out lets every one go at once (`forgetReads`).
  */
-export const keepUnwatched = 5 * 60_000
+export const keepUnwatched = Duration.minutes(5)
 
 /**
  * The app's one runtime, for the screens of every web package. Its layer is the app's to give (`provideApi`); until it
@@ -203,11 +202,29 @@ const keepFor: {
   4,
   (registry: AtomRegistry.AtomRegistry, held: Atom.Atom<unknown>, keeping: Keeping, done: () => void): Keep => {
     const release = registry.mount(held)
+    let active = true
+    const letGo = (): void => {
+      if (!active) return
+      active = false
+      timer.interruptUnsafe()
+      releaseOwner()
+      release()
+    }
+    // This atom lives only for the hold. Its finalizer also runs when the registry clears its nodes.
+    const owner = Atom.readable((get): void => {
+      get.addFinalizer(() => {
+        if (!active) return
+        letGo()
+        done()
+      })
+    }).pipe(Atom.setIdleTTL(Duration.zero))
     // On the page's runtime with the API runtime's services, so the five minutes pass on its clock.
     const timer = pageRuntime().runFork(
       Effect.sleep(keeping === "page" ? Duration.infinity : keepUnwatched).pipe(
         Effect.andThen(
           Effect.sync(() => {
+            active = false
+            releaseOwner()
             release()
             done()
           })
@@ -215,12 +232,8 @@ const keepFor: {
         Effect.provideContext(servicesIn(registry))
       )
     )
-    return {
-      letGo: () => {
-        pageRuntime().runFork(timer.pipe(Fiber.interrupt))
-        release()
-      }
-    }
+    const releaseOwner = registry.mount(owner)
+    return { letGo }
   }
 )
 
@@ -542,6 +555,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
             }),
             Effect.onExit((exit) =>
               Effect.sync(() => {
+                if (!registry.getNodes().has(out)) return
                 if (O.exists(registry.get(out), (now) => now === mine)) registry.set(out, O.none())
                 // The server said no (the import is gone, the role was taken away) or could not be reached: that is
                 // what the screen shows, never an answer a screen gave, which would hide it. Ended to be asked again
@@ -614,7 +628,8 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           if (registry.getNodes().has(entry.beside)) {
             registry.update(entry.beside, (now) => ({ ...now, given: O.none() }))
           }
-          letGiven(registry, member, O.some(entry.beside))
+          if (registry.getNodes().has(givenHeld)) letGiven(registry, member, O.some(entry.beside))
+          if (!registry.getNodes().has(entry.held)) MutableHashMap.remove(reads, member)
         })
       )
     }
@@ -643,7 +658,8 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         stopKeeping(member)
         get.addFinalizer(() => {
           if (O.exists(MutableHashMap.get(reads, member), (now) => now === entry)) {
-            startKeeping(get.registry, member, entry)
+            if (get.registry.getNodes().has(entry.held)) startKeeping(get.registry, member, entry)
+            else MutableHashMap.remove(reads, member)
           }
         })
         get.subscribe(read, (value) => get.setSelf(value))

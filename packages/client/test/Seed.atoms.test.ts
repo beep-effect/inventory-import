@@ -208,12 +208,19 @@ describe("an answer given while the read is being asked again", () => {
       expect([t.seen(t.rows), t.starts()]).toEqual(["server's rows 1", 1])
       // The read is asked again, and while it is out three saves answer, each putting its own answer in place.
       t.registry.refresh(t.rows)
-      const shown: Array<string | undefined> = []
-      for (const save of ["save 1", "save 2", "save 3"]) {
-        yield* pass("2 millis")
-        t.registry.set(t.rows, save)
-        shown.push(t.seen(t.rows))
-      }
+      const shown = yield* Effect.forEach(
+        ["save 1", "save 2", "save 3"],
+        (save) =>
+          pass("2 millis").pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                t.registry.set(t.rows, save)
+                return t.seen(t.rows)
+              })
+            )
+          ),
+        { concurrency: 1 }
+      )
       expect(shown).toEqual(["save 1", "save 2", "save 3"])
       yield* settle
       // No save ended the request or started another: one is out, the one asked before the saves.
