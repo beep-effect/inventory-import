@@ -40,8 +40,9 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
+import { noticeWords } from "../src/Notices/Notices.rules.ts"
+import { noticesFromText } from "../src/Notices/values/NoticesKept.value.ts"
 import type * as ReviewDraft from "../src/ReviewDraft.atoms.ts"
-import { noticeWords, noticesFromText } from "../src/internal/notices.ts"
 import { TabIdentity } from "./support/TabIdentity.schema.ts"
 import { makeWebLocks } from "./support/webLocks.adapter.ts"
 
@@ -200,7 +201,7 @@ const tab: {
           Effect.promise(() => import("../src/Draft.state.ts")),
           Effect.promise(() => import("@inventory/client/TabAtoms")),
           Effect.promise(() => import("./support/catalog.ts")),
-          Effect.promise(() => import("../src/Notices.atoms.ts"))
+          Effect.promise(() => import("../src/Notices/Notices.atoms.ts"))
         ],
         { concurrency: "unbounded" }
       )

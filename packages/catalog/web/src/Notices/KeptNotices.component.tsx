@@ -15,7 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 import { Button } from "@inventory/ui/components/button"
 
 import { dismissNotice, notices } from "./Notices.atoms.ts"
-import { noticeWords } from "./internal/notices.ts"
+import { noticeWords } from "./Notices.rules.ts"
 
 /**
  * What became of the person's unsaved decisions while this tab was away, above whatever page is shown: taken up by
