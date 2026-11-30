@@ -363,23 +363,16 @@ const makeGrid: {
   // What each row sits under, in one pass down the lines: the nearest group heading above it with no kind's heading
   // between, and whether any kind's heading is above it. Rows under the same headings share one answer.
   const headings = Atom.map(entries, (lines): ReadonlyArray<O.Option<Heading>> => {
-    const found: Array<O.Option<Heading>> = []
-    let under: Heading = { group: O.none(), sectioned: false }
-    let current = O.some(under)
-    for (const line of lines) {
-      const next = lineMatch(line, {
-        Kind: (): Heading => ({ group: O.none(), sectioned: true }),
-        Group: ({ group }): Heading => ({ group: O.some(group), sectioned: under.sectioned }),
-        Row: () => under,
-        Rest: () => under,
-        Detail: () => under
+    const initial: O.Option<Heading> = O.some({ group: O.none(), sectioned: false })
+    const [, found] = A.mapAccum(lines, initial, (current, line) =>
+      lineMatch<readonly [O.Option<Heading>, O.Option<Heading>]>(line, {
+        Kind: () => [O.some({ group: O.none(), sectioned: true }), O.none()],
+        Group: ({ group }) => [O.map(current, ({ sectioned }) => ({ group: O.some(group), sectioned })), O.none()],
+        Row: () => [current, current],
+        Rest: () => [current, O.none()],
+        Detail: () => [current, O.none()]
       })
-      if (next !== under) {
-        under = next
-        current = O.some(under)
-      }
-      found.push(isEntryRow(line) ? current : O.none())
-    }
+    )
     return found
   })
   // Group headings change the sizes, and a new filter starts at its first line.

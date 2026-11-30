@@ -37,7 +37,7 @@ import {
 } from "../ReviewDraft.rules.ts"
 import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
 import type { Fix, FixGroup, ProblemKind, ReviewRegionProps, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
-import { CellMark, Choice, Problem, proposedMark } from "../ReviewRegion.schema.ts"
+import { CellMark, Choice, Problem, ReviewRow, firstCellName, proposedMark } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
@@ -47,10 +47,8 @@ import { CellValue, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody,
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
 
-const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
-  const name = O.match(first, { onNone: () => "", onSome: (column) => cellText(view.cells, column.id) })
-  return Str.isEmpty(name) ? `row ${rowName(view.row)}` : name
-}
+const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string =>
+  O.match(firstCellName(view, first), { onNone: () => `row ${ReviewRow.nameOf(view.row)}`, onSome: (name) => name })
 
 /** Two rows that cannot both be imported, side by side: the cells where they differ, and which one to keep. */
 function Compare(props: {

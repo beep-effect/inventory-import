@@ -14,6 +14,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import {
   CellText,
@@ -185,25 +186,32 @@ it.prop(
   runs
 )
 
-it.effect("decodes a group act only when the count agrees with the row lists", () =>
-  Effect.gen(function* () {
-    const input = {
-      type: "group",
-      step: "step-1",
-      parts: [{ patch: { kind: "leaveOut" }, rows: ["a", "b"] }],
-      label: "2 rows left out"
-    }
-    const rejected = yield* S.decodeUnknownEffect(Act)({ ...input, count: 1 }).pipe(Effect.flip)
-    yield* S.decodeUnknownEffect(Act)({ ...input, parts: [], count: 0 }).pipe(Effect.flip)
-    yield* S.decodeUnknownEffect(Act)({
-      ...input,
-      parts: [{ patch: { kind: "leaveOut" }, rows: [] }],
-      count: 0
-    }).pipe(Effect.flip)
-    const decoded = yield* S.decodeUnknownEffect(Act)({ ...input, count: 2 })
-    expect(rejected).toBeDefined()
-    expect(decoded).toEqual({ ...input, count: 2 })
-  })
+const groupActInput: Act.Encoded = {
+  type: "group",
+  step: "step-1",
+  parts: [{ patch: { kind: "leaveOut" }, rows: ["a", "b"] }],
+  label: "2 rows left out",
+  count: 2
+}
+
+it.effect("decodes a group act whose count agrees with its rows", () =>
+  new TestSchema.Asserts(Act).decoding().succeedEffect(groupActInput)
+)
+
+it.effect("refuses a group act with the wrong row count", () =>
+  S.decodeEffect(Act)({ ...groupActInput, count: 1 }).pipe(Effect.flip)
+)
+
+it.effect("refuses a group act with no parts", () =>
+  S.decodeEffect(Act)({ ...groupActInput, parts: [], count: 0 }).pipe(Effect.flip)
+)
+
+it.effect("refuses a group act with a part naming no rows", () =>
+  S.decodeEffect(Act)({
+    ...groupActInput,
+    parts: [{ patch: { kind: "leaveOut" }, rows: [] }],
+    count: 0
+  }).pipe(Effect.flip)
 )
 
 it("documents optional review fields on the encoded keys", () => {

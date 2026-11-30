@@ -89,6 +89,19 @@ describe("a draft saved by the build before the move", () => {
   )
 })
 
+it.effect("projects a structurally valid decision and leaves column checks to the codec", () =>
+  Effect.gen(function* () {
+    const decision: ReviewDecision.Encoded = { place: open, accepted: [""], reverted: [], edits: {} }
+    const flags = toFlags(decision)
+    expect(flags).toEqual({ accepted: [""] })
+    const failure = yield* Effect.flip(S.decodeEffect(ReviewDecisionFromFlags)(flags))
+    expect(S.isSchemaError(failure)).toBe(true)
+    const invalid = ReviewDecision.make(decision, { disableChecks: true })
+    const encodingFailure = yield* Effect.flip(S.encodeEffect(ReviewDecisionFromFlags)(invalid))
+    expect(S.isSchemaError(encodingFailure)).toBe(true)
+  })
+)
+
 describe("the row place", () => {
   it.effect("reads a kept row the person then left out, and putting it back keeps it", () =>
     Effect.gen(function* () {

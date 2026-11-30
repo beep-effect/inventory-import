@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -276,6 +275,10 @@ export declare namespace ReviewDecision {
 
 type FlagsParts = Pick<DecisionFlags, "out" | "kept" | "accepted" | "reverted" | "edits">
 
+const isSet = (value: boolean): boolean => value
+
+const hasColumns = A.isReadonlyArrayNonEmpty
+
 const hasEdits = (edits: ReviewDecision.Encoded["edits"]): boolean => !R.isEmptyRecord(edits)
 
 /**
@@ -291,7 +294,7 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       S.optionalKey,
       S.decodeTo(S.Boolean, {
         decode: SchemaGetter.withDefault(Effect.succeed(false)),
-        encode: SchemaGetter.transformOptional(O.filter((value) => value))
+        encode: SchemaGetter.transformOptional(O.filter(isSet))
       }),
       S.withConstructorDefault(Effect.succeed(false))
     ),
@@ -300,7 +303,7 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       S.optionalKey,
       S.decodeTo(S.Boolean, {
         decode: SchemaGetter.withDefault(Effect.succeed(false)),
-        encode: SchemaGetter.transformOptional(O.filter((value) => value))
+        encode: SchemaGetter.transformOptional(O.filter(isSet))
       }),
       S.withConstructorDefault(Effect.succeed(false))
     ),
@@ -309,7 +312,7 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       S.optionalKey,
       S.decodeTo(S.Array(ColumnKey), {
         decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-        encode: SchemaGetter.transformOptional(O.filter(A.isReadonlyArrayNonEmpty))
+        encode: SchemaGetter.transformOptional(O.filter(hasColumns))
       }),
       S.withConstructorDefault(Effect.succeed([]))
     ),
@@ -318,7 +321,7 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       S.optionalKey,
       S.decodeTo(S.Array(ColumnKey), {
         decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-        encode: SchemaGetter.transformOptional(O.filter(A.isReadonlyArrayNonEmpty))
+        encode: SchemaGetter.transformOptional(O.filter(hasColumns))
       }),
       S.withConstructorDefault(Effect.succeed([]))
     ),
@@ -334,8 +337,13 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
   }).pipe($I.annoteSchema("DecisionFlags", { description: "A decision as drafts store it" }))
 ) {
   /** Projects the stored flags while keeping each empty field absent. */
-  static readonly omitEmpty = (flags: FlagsParts): DecisionFlags.Encoded =>
-    Result.getOrThrowWith(encodeFlags(DecisionFlags.make(flags, { disableChecks: true })), identity)
+  static readonly omitEmpty = (flags: FlagsParts): DecisionFlags.Encoded => ({
+    ...(isSet(flags.out) ? { out: flags.out } : {}),
+    ...(isSet(flags.kept) ? { kept: flags.kept } : {}),
+    ...(hasColumns(flags.accepted) ? { accepted: flags.accepted } : {}),
+    ...(hasColumns(flags.reverted) ? { reverted: flags.reverted } : {}),
+    ...(hasEdits(flags.edits) ? { edits: flags.edits } : {})
+  })
 }
 
 /**
@@ -353,14 +361,12 @@ export declare namespace DecisionFlags {
   }
 }
 
-const encodeFlags = S.encodeResult(DecisionFlags)
-
 const placeFromFlags = (flags: Pick<DecisionFlags, "out" | "kept">): RowPlace =>
   flags.out === true ? leftOut(flags.kept === true) : flags.kept === true ? kept : open
 
 const flagsFromDecision = ({ place, accepted, reverted, edits }: ReviewDecision.Encoded): FlagsParts => ({
   out: RowPlace.guards.leftOut(place),
-  kept: remembersKeep(RowPlace.make(place, { disableChecks: true })),
+  kept: place.kind === "kept" || (place.kind === "leftOut" && place.wasKept),
   accepted,
   reverted,
   edits

@@ -1,12 +1,15 @@
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -36,9 +39,35 @@ import { Act, ActPart, Entry, Fix, Problem, ProblemKind, ReviewRow, Step, Why } 
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-import { Wanted, regionAtom, regionTableAtom } from "../src/ReviewRegion.atoms.ts"
+import { Wanted, preloadPhoneDrawer, regionAtom, regionTableAtom } from "../src/ReviewRegion.atoms.ts"
 import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
 import { regionLayout } from "../src/internal/parts.tsx"
+
+const preloadLogs: Array<{ readonly level: string; readonly message: unknown; readonly cause: Cause.Cause<unknown> }> =
+  []
+const preloadLogger = Logger.make(({ cause, logLevel, message }) => {
+  preloadLogs.push({ level: logLevel, message, cause })
+})
+
+layer(Logger.layer([preloadLogger]))("the speculative phone drawer load", (it) => {
+  it.effect("logs one typed Debug failure and completes when the import rejects", () =>
+    Effect.gen(function* () {
+      const unavailable = new Error("The chunk was unavailable")
+      const load = vi.fn().mockRejectedValue(unavailable)
+      const loaded = yield* preloadPhoneDrawer(load)
+      expect(loaded).toBeUndefined()
+      expect(load).toHaveBeenCalledOnce()
+      expect(preloadLogs).toHaveLength(1)
+      const [record] = preloadLogs
+      assertDefined(record)
+      expect(record.level).toBe("Debug")
+      expect(record.message).toEqual(["The phone drawer's code, fetched ahead, did not load"])
+      const failure = Cause.findErrorOption(record.cause)
+      assertTrue(O.isSome(failure))
+      expect(failure.value).toMatchObject({ cause: unavailable })
+    }).pipe(Effect.provideService(References.MinimumLogLevel, "Debug"))
+  )
+})
 
 /** A key as the page hears it. */
 type Key = {
@@ -523,6 +552,29 @@ describe("the review region's atoms", () => {
     passFrames()
   })
 
+  it("counts two opening decisions and three live decisions after a proposal group is split", () => {
+    const groupRows = A.take(
+      A.filter(startWorld.rows, (row) =>
+        O.exists(row.problem, (problem) => O.exists(problem.fix, (fix) => O.contains(fix.group, "unit:each")))
+      ),
+      2
+    )
+    const standalone = ReviewRow.make({
+      id: "standalone",
+      line: 200,
+      cells: {},
+      problem: Problem.makeOption({ kind: "unit" })
+    })
+    const at = onPage({ kinds: startWorld.kinds, rows: [...groupRows, standalone] })
+    const opening = at.registry.get(at.region.opened)
+    expect(opening).toEqual(O.some({ filter: "needs", needs: 3, decisions: 2 }))
+    expect(at.registry.get(at.region.left)).toBe(2)
+
+    at.region.change(() => ({ split: HashSet.make("unit:each") }))
+    expect(at.registry.get(at.region.left)).toBe(3)
+    expect(at.registry.get(at.region.opened)).toBe(opening)
+  })
+
   it.effect("selects the three layouts at the existing breakpoints", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -650,9 +702,9 @@ describe("the review region's atoms", () => {
       kinds: [],
       rows: A.map(
         [
-          { id: "bar-north", category: "Bar", supplier: "North" },
+          { id: "bar-north", category: " bar ", supplier: "North" },
           { id: "fastener-north", category: "Fasteners", supplier: "North" },
-          { id: "bar-south", category: " bar ", supplier: "South" },
+          { id: "bar-south", category: "Bar", supplier: "South" },
           { id: "weld-north", category: "Welding", supplier: "North" },
           { id: "bar-west", category: "Bar", supplier: "West" }
         ],
@@ -662,12 +714,35 @@ describe("the review region's atoms", () => {
     const categories = A.findFirst(at.registry.get(at.region.facets), (facet) => facet.column.id === "category")
     assertTrue(O.isSome(categories))
     expect(categories.value.options).toEqual([
-      { key: "bar", label: "Bar", values: ["Bar", " bar "], n: 3 },
+      { key: "bar", label: "Bar", values: [" bar ", "Bar"], n: 3 },
       { key: "fasteners", label: "Fasteners", values: ["Fasteners"], n: 1 },
       { key: "welding", label: "Welding", values: ["Welding"], n: 1 }
     ])
     at.region.change(() => ({ facetPicked: { category: ["bar", "fasteners"], supplier: ["north"] } }))
     expect(at.ordered()).toEqual(["bar-north", "fastener-north"])
+  })
+
+  it("drops a facet selection when an edit removes its last source spelling", () => {
+    const at = onPage({
+      kinds: [],
+      rows: [
+        ReviewRow.make({ id: "bars", line: 2, cells: { category: "Bar" } }),
+        ReviewRow.make({ id: "fasteners", line: 3, cells: { category: "Fasteners" } })
+      ]
+    })
+    const category = () => {
+      const facet = A.findFirst(at.registry.get(at.region.facets), (facet) => facet.column.id === "category")
+      assertTrue(O.isSome(facet))
+      return facet.value
+    }
+    at.region.change(() => ({ facetPicked: { category: ["bar"] } }))
+    expect(category().picked).toEqual(["bar"])
+    expect(at.ordered()).toEqual(["bars"])
+
+    at.regionTable.run(Action.cases.edit.make({ rowId: "bars", column: "category", value: "Welding" }), O.none())
+    expect(A.map(category().options, (option) => option.key)).toEqual(["fasteners", "welding"])
+    expect(category().picked).toEqual([])
+    expect(at.ordered()).toEqual(["bars", "fasteners"])
   })
 
   it("gives the table the rows in the change that works them out, so no read of the order writes its options", () => {
@@ -1089,6 +1164,61 @@ describe("the review grid's atoms", () => {
 
     at.registry.set(at.rowSource, [fourth])
     expect(revisions()).toEqual([3, 1])
+  })
+
+  it("carries the same group heading across rows and past a detail line", () => {
+    const at = onPage(startWorld)
+    const group = firstGroup(at)
+    const [first, second] = group.rowIds
+    assertDefined(first)
+    assertDefined(second)
+    const views = at.registry.get(at.region.views)
+    const standalone = A.findFirst(views, (view) => view.status === "ready")
+    const firstView = A.findFirst(views, (view) => view.row.id === first)
+    const secondView = A.findFirst(views, (view) => view.row.id === second)
+    assertTrue(O.isSome(standalone))
+    assertTrue(O.isSome(firstView))
+    assertTrue(O.isSome(secondView))
+    const kinds = at.registry.get(at.region.input.problemKinds)
+    const [firstKind, nextKind] = kinds
+    assertDefined(firstKind)
+    assertDefined(nextKind)
+    const heading = Entry.cases.kind.make({ kind: firstKind, rowIds: group.rowIds, safe: [], collapsed: false })
+    const next = Entry.cases.kind.make({ ...heading, kind: nextKind })
+    const lines = Atom.make<ReadonlyArray<Entry>>([
+      Entry.cases.row.make({ view: standalone.value }),
+      heading,
+      Entry.cases.group.make({ group, applied: false }),
+      Entry.cases.row.make({ view: firstView.value }),
+      Entry.cases.row.make({ view: secondView.value }),
+      Entry.cases.rest.make({ count: 1 }),
+      Entry.cases.row.make({ view: standalone.value }),
+      next,
+      Entry.cases.row.make({ view: standalone.value })
+    ])
+    const grid = at.registry.get(
+      gridAtom({
+        region: { ...at.region, gridRoom: Atom.make(200) },
+        table: { ...at.regionTable, lines }
+      })
+    )
+    grid.toggle(second)
+    const headings = at.registry.get(grid.headings)
+    const grouped = O.some({ group: O.some(group), sectioned: true })
+    expect(headings).toEqual([
+      O.some({ group: O.none(), sectioned: false }),
+      O.none(),
+      O.none(),
+      grouped,
+      grouped,
+      O.none(),
+      O.none(),
+      grouped,
+      O.none(),
+      O.some({ group: O.none(), sectioned: true })
+    ])
+    expect(headings[3]).toBe(headings[4])
+    expect(headings[4]).toBe(headings[7])
   })
 
   it("scrolls the list to the row the region asks to see, with one function for the grid's life", () => {

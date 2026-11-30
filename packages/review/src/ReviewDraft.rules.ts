@@ -46,6 +46,7 @@ import {
   Patch,
   ReadyRow,
   ReviewRow,
+  completeCounts,
   notImported,
   proposedMark
 } from "./ReviewRegion.schema.ts"
@@ -96,8 +97,7 @@ const $I = $ReviewId.create("ReviewDraft")
 /** Needs + cannot + ready + out + stored = total, and the kinds add up to needs. */
 export function count(views: ReadonlyArray<RowView>): Counts {
   const kinds = MutableHashMap.empty<string, number>()
-  let needs = 0
-  let cannot = 0
+  let unfixable = 0
   let blocked = 0
   let ready = 0
   let out = 0
@@ -107,12 +107,9 @@ export function count(views: ReadonlyArray<RowView>): Counts {
     if (view.status === "out") out += 1
     else if (view.status === "stored") stored += 1
     else if (view.status === "ready") ready += 1
-    else if (view.status === "cannot") cannot += 1
-    else if (view.blocked === true) {
-      cannot += 1
-      blocked += 1
-    } else {
-      needs += 1
+    else if (view.status === "cannot") unfixable += 1
+    else if (view.blocked === true) blocked += 1
+    else {
       const kind = O.match(view.problem, { onNone: () => "", onSome: (problem) => problem.kind })
       const seen = MutableHashMap.get(kinds, kind)
       if (O.isSome(seen)) MutableHashMap.set(kinds, kind, seen.value + 1)
@@ -128,17 +125,7 @@ export function count(views: ReadonlyArray<RowView>): Counts {
         applied += 1
     }
   }
-  return {
-    total: views.length,
-    needs,
-    cannot,
-    blocked,
-    ready,
-    out,
-    stored,
-    kinds: HashMap.fromIterable(kinds),
-    applied
-  }
+  return completeCounts({ unfixable, blocked, ready, out, stored, kinds: HashMap.fromIterable(kinds), applied })
 }
 
 /** The rule fixes in force, grouped the same way, so a group can be undone at once. */
@@ -471,9 +458,7 @@ const decide: {
   const decisionOf = (rowId: string): O.Option<RowDecision> => HashMap.get(state.decisions, rowId)
   // What the press did to each row it wrote, and the rows in the order it first wrote them.
   const next = MutableHashMap.empty<string, Outcome["written"][number]>()
-  const order: Array<string> = []
   const set = (rowId: string, decision: RowDecision, patch: Patch): void => {
-    if (!MutableHashMap.has(next, rowId)) order.push(rowId)
     MutableHashMap.set(next, rowId, { row: rowId, decision, patch })
   }
   const accept = (view: RowView): void => {
@@ -508,20 +493,20 @@ const decide: {
     accept
   })
   if (MutableHashMap.isEmpty(next)) return unchanged(state)
-  const changes = [...next]
+  const changes = next.pipe(MutableHashMap.values, A.fromIterable)
   const decisions = HashMap.setMany(
     state.decisions,
-    A.map(changes, ([rowId, change]) => [rowId, change.decision] as const)
+    A.map(changes, (change) => [change.row, change.decision] as const)
   )
-  const before = HashMap.fromIterable(A.map(changes, ([rowId]) => [rowId, decisionOf(rowId)] as const))
-  const step: UndoStep = { label, before, focus: O.orElse(focus, () => O.fromUndefinedOr(changes[0]?.[0])) }
+  const before = HashMap.fromIterable(A.map(changes, ({ row }) => [row, decisionOf(row)] as const))
+  const step: UndoStep = { label, before, focus: O.orElse(focus, () => O.map(A.head(changes), (change) => change.row)) }
   // A new decision starts a new future: what was taken back can no longer be redone.
   return {
     state: { decisions, undo: [...state.undo, step], redo: [] },
     label,
-    changed: A.map(changes, ([rowId]) => rowId),
+    changed: A.map(changes, (change) => change.row),
     focus: O.none(),
-    written: A.getSomes(A.map(order, (row) => MutableHashMap.get(next, row)))
+    written: changes
   }
 })
 

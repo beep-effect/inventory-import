@@ -27,7 +27,7 @@ import type {
   RowDecision,
   RowView
 } from "../../ReviewRegion.schema.ts"
-import { Problem, ReviewRow } from "../../ReviewRegion.schema.ts"
+import { Problem, ReviewRow, appliedMark, fixSourceOrUnknown } from "../../ReviewRegion.schema.ts"
 import { $ReviewId } from "../identity.ts"
 import { originText, totalCells } from "../schema/totalCells.ts"
 
@@ -83,9 +83,6 @@ function viewUntouched(row: ReviewRow, fixable: Fixable, columns: ReadonlyArray<
     }
   )
 }
-
-const sourceOf = (fix: Fix): "rule" | "model" | "unknown" =>
-  O.match(fix.by, { onNone: () => "unknown", onSome: (by) => by })
 
 /** A problem with its proposal taken off: what is left once the person rejected it. */
 const withoutFix = (problem: Problem): Problem => ({ ...problem, fix: O.none() })
@@ -194,16 +191,10 @@ function build(
         })
       )
     else {
-      if (A.contains(accepted, fix.column)) took = true
+      const acceptedHere = A.contains(accepted, fix.column)
+      if (acceptedHere) took = true
       else auto = true
-      marks[fix.column] = {
-        state: "applied" as const,
-        from: originText(original, fix.column),
-        to: fix.to,
-        by: sourceOf(fix),
-        fix: O.some(fix),
-        accepted: A.contains(accepted, fix.column)
-      }
+      marks[fix.column] = appliedMark(fix, originText(original, fix.column), acceptedHere)
       cells[fix.column] = fix.to
     }
   }
@@ -220,14 +211,7 @@ function build(
     if (O.exists(column, (column) => R.has(edits, column))) continue
     if (O.isSome(candidate.fix) && A.contains(accepted, candidate.fix.value.column)) {
       const fix = candidate.fix.value
-      marks[fix.column] = {
-        state: "applied" as const,
-        from: originText(original, fix.column),
-        to: fix.to,
-        by: sourceOf(fix),
-        fix: O.some(fix),
-        accepted: true
-      }
+      marks[fix.column] = appliedMark(fix, originText(original, fix.column), true)
       cells[fix.column] = fix.to
       took = true
       continue
@@ -298,7 +282,7 @@ function build(
       state: "proposed" as const,
       from: originText(complete, fix.column),
       to: fix.to,
-      by: sourceOf(fix),
+      by: fixSourceOrUnknown(fix),
       fix
     }
   }

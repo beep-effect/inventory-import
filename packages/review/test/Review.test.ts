@@ -161,6 +161,18 @@ describe("counts", () => {
   })
 })
 
+it("keeps first-write order and undo focus when a bulk action touches a row twice", () => {
+  const first = firstOf("unit")
+  const second = firstOf("cost")
+  const outcome = run(emptyState, Action.cases.leaveOut.make({ rowIds: [first.id, second.id, first.id] }))
+  expect(outcome.changed).toEqual([first.id, second.id])
+  expect(A.map(outcome.written, ({ row, patch }) => [row, patch])).toEqual([
+    [first.id, Patch.cases.leaveOut.make({})],
+    [second.id, Patch.cases.leaveOut.make({})]
+  ])
+  expect(A.head(outcome.state.undo).pipe(O.map((step) => step.focus))).toEqual(O.some(O.some(first.id)))
+})
+
 describe("a proposal never overwrites the person's decision", () => {
   it("a group accept skips a row the person typed a value into, and a row they left out", () => {
     const group = A.findFirst(
@@ -867,6 +879,43 @@ describe("what the table and the phone show", () => {
   })
 })
 
+it("names the explicit reason, fix evidence, kind help and kind label in that order", () => {
+  const kind = ProblemKind.make({ id: "spelling", label: "Spelling", tone: "decision", fixable: true })
+  const helpful = ProblemKind.make({ ...kind, help: O.some("Use the file's standard spelling.") })
+  const fix = Fix.make({
+    column: "name",
+    to: "Washer",
+    kind: kind.id,
+    confidence: O.some("high"),
+    why: Why.make({ basis: "Seven rows use Washer." })
+  })
+  for (const [reason, basis, currentKind, expected] of [
+    ["The name has a typo.", fix.why.basis, helpful, "The name has a typo."],
+    ["", fix.why.basis, helpful, "Seven rows use Washer."],
+    ["", "", helpful, "Use the file's standard spelling."],
+    ["", "", kind, "Spelling"]
+  ] as const) {
+    const problem = Problem.make({
+      kind: currentKind.id,
+      reason: O.some(reason),
+      fix: O.some(Fix.make({ ...fix, why: Why.make({ basis }) }))
+    })
+    const row = ReviewRow.make({ id: "washer", line: 2, cells: { name: "Washre" }, problem: O.some(problem) })
+    const [view] = viewRows({
+      columns,
+      rows: [row],
+      state: emptyState,
+      recheck: O.none(),
+      fixable: fixableBy([currentKind]),
+      rejects: false
+    })
+    assertDefined(view)
+    expect(reasonOf({ view, kinds: HashMap.make([currentKind.id, currentKind]), words: defaultReviewWords })).toBe(
+      expected
+    )
+  }
+})
+
 describe("blocked rows", () => {
   const hard = ProblemKind.make({ id: "hard", label: "Unavailable", tone: "blocker", fixable: false })
   const asks = Problem.make({ kind: "ask", column: O.some("name") })
@@ -907,6 +956,44 @@ describe("blocked rows", () => {
       expect(outcome.state.decisions).toEqual(emptyState.decisions)
       expect(actsOf({ action, outcome, step: "hard-blocker" })).toEqual([])
     }
+  })
+
+  it("excludes a fixable blocker from a proposal group and its bulk accept", () => {
+    const fix = Fix.make({
+      column: "name",
+      to: "Fixed",
+      kind: "ask",
+      group: O.some("name:fixed"),
+      confidence: O.some("high"),
+      why: Why.make({ basis: "The file uses this spelling." })
+    })
+    const rows = [
+      ReviewRow.make({
+        id: "blocked",
+        line: 2,
+        cells: {},
+        problem: O.some(Problem.make({ ...blocks, fix: O.some(fix) }))
+      }),
+      ReviewRow.make({
+        id: "pending",
+        line: 3,
+        cells: {},
+        problem: O.some(Problem.make({ ...asks, fix: O.some(fix) }))
+      })
+    ]
+    const review = { ...input, rows, state: emptyState }
+    const views = viewRows(review)
+    expect(A.map(views, (view) => [view.status, view.blocked])).toEqual([
+      ["needs", true],
+      ["needs", false]
+    ])
+    const groups = waitingGroups({ views, kind: O.none() })
+    expect(A.map(groups, (group) => [group.id, group.rowIds])).toEqual([["name:fixed", ["pending"]]])
+
+    const taken = act({ ...review, action: Action.cases.acceptGroup.make({ groupId: "name:fixed", except: [] }) })
+    expect(A.map(taken.written, (write) => write.row)).toEqual(["pending"])
+    const remaining = visible({ views: viewRows({ ...review, state: taken.state }), kind: O.none(), filter: "cannot" })
+    expect(A.map(remaining, (view) => view.row.id)).toEqual(["blocked"])
   })
 
   it("gives the exact footer variant and label when no rows are ready", () => {
@@ -1150,6 +1237,24 @@ it("undoes an applied rule fix, rejects a proposal in apply mode, and protects a
   }
 })
 
+it("keeps the primary label and column when an alternative repeats its value", () => {
+  const fix = Fix.make({
+    column: "isActive",
+    to: "false",
+    kind: "date",
+    confidence: O.some("low"),
+    why: Why.make({
+      basis: "The active flag conflicts with the date.",
+      alternatives: ["", "false"],
+      labels: ["Mark inactive", "Clear the date", "Duplicate"],
+      targets: ["isActive", "discontinuedOn", "duplicate"]
+    })
+  })
+  expect(choicesOf(fix)).toEqual(O.some(["false", "", "false"]))
+  expect(valueWords(fix, "false")).toBe("Mark inactive")
+  expect(columnFor(fix, "false")).toBe("isActive")
+})
+
 it("routes a group's cross-column choice to the destination in the patch, decision and recheck", () => {
   const fix = Fix.make({
     column: "isActive",
@@ -1206,15 +1311,7 @@ describe("the approved standards", () => {
     })
     const safe = A.flatMap(lines, (line) => (Entry.guards.kind(line) ? line.safe : []))
     expect(safe).toHaveLength(17)
-    const taken = act({
-      columns,
-      fixable: fixableBy([]),
-      rejects: false,
-      rows,
-      state: start,
-      action: Action.cases.accept.make({ rowIds: safe }),
-      recheck: O.some(recheck)
-    })
+    const taken = run(start, Action.cases.accept.make({ rowIds: safe }))
     expect(taken.label).toBe("17 fixes accepted")
     expect(taken.state.undo).toHaveLength(1)
     const now = count(views(taken.state))

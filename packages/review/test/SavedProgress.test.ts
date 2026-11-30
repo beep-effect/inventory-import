@@ -455,7 +455,8 @@ describe("saved progress", () => {
 const indexedFiles = (refused: boolean) => {
   const records: Record<string, unknown> = {}
   const opening: Array<() => void> = []
-  const transactions: Array<{ readonly commit: () => void; readonly abort: () => void }> = []
+  const transactions: Array<{ readonly commit: () => void; readonly abort: () => void; readonly error: () => void }> =
+    []
   const modes: Array<IDBTransactionMode> = []
   let storeExists = false
   const db = {
@@ -472,6 +473,7 @@ const indexedFiles = (refused: boolean) => {
       const tx = {
         oncomplete: () => undefined,
         onabort: () => undefined,
+        onerror: () => undefined,
         objectStore: () => ({
           get: (key: string) => ({ result: records[key] }),
           put: (value: unknown, key: string) => {
@@ -497,6 +499,9 @@ const indexedFiles = (refused: boolean) => {
         },
         abort: () => {
           tx.onabort()
+        },
+        error: () => {
+          tx.onerror()
         }
       })
       return tx
@@ -522,7 +527,7 @@ const indexedFiles = (refused: boolean) => {
   }
   const transact = Effect.fnUntraced(function* <A, E>(input: {
     readonly work: Effect.Effect<A, E>
-    readonly end: "commit" | "abort"
+    readonly end: "commit" | "abort" | "error"
   }): Effect.fn.Return<A, E> {
     const fiber = yield* Effect.forkChild(input.work, { startImmediately: true })
     const open = opening.shift()
@@ -621,6 +626,21 @@ describe("the spreadsheet kept in IndexedDB", () => {
       }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
     )
   })
+
+  it.effect("keeps the original file when the replacement transaction reports an error", () =>
+    Effect.gen(function* () {
+      const db = indexedFiles(false)
+      vi.stubGlobal("indexedDB", db.factory)
+      const original = new File(["first"], "first.csv")
+      yield* db.transact({ work: saveFile(scope, original), end: "commit" })
+      const failure = yield* Effect.flip(
+        db.transact({ work: saveFile(scope, new File(["second"], "second.csv")), end: "error" })
+      )
+      expect(failure).toEqual(FileNotKept.make())
+      const loaded = yield* db.transact({ work: loadFile(scope), end: "commit" })
+      expect(loaded).toEqual(O.some(original))
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+  )
 
   it.effect("fails with FileNotKept when storage is absent or a transaction aborts", () =>
     Effect.gen(function* () {

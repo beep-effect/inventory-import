@@ -128,7 +128,7 @@ export const choicesOf = (fix: {
 }): O.Option<ReadonlyArray<string>> =>
   O.map(
     O.liftPredicate(fix, (fix) => !O.exists(fix.confidence, (confidence) => confidence !== "low")),
-    (fix) => [fix.to, ...fix.why.alternatives]
+    Why.choiceValues
   )
 
 /** What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value. */

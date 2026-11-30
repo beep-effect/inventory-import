@@ -14,7 +14,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -66,6 +65,7 @@ import { defaultReviewWords } from "../ReviewWords.data.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import { refCallback } from "./browser.ts"
 import { $ReviewId } from "./identity.ts"
+import { editText } from "./schema/EditText.schema.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -710,42 +710,11 @@ export function WhyBody(props: {
   )
 }
 
-const $I = $ReviewId.create("parts")
-
-/** The form's submitted text: outside spaces removed, and a blank box never submitted. */
-const SubmittedText = S.Trim.check(S.isNonEmpty()).pipe(
-  $I.annoteSchema("SubmittedText", {
-    description: "The edit form's trimmed, nonempty submitted text"
-  })
-)
-
-/** The box's raw text and the checked value it can submit, read once at each input event. */
-class EditText extends S.Opaque<EditText, { readonly brand: unique symbol }>()(
-  S.Struct({
-    text: S.String.pipe(S.annotateKey({ description: "The person's exact text in the box" })),
-    submission: SubmittedText.pipe(
-      S.toType,
-      S.Option,
-      S.annotateKey({ description: "The trimmed, nonempty value, or none for a blank box" })
-    )
-  }).pipe($I.annoteSchema("EditText", { description: "The edit form's raw input and checked submission" }))
-) {}
-
-const submissionOf = S.decodeOption(SubmittedText)
-const EditTextFromRaw = S.String.pipe(
-  S.decodeTo(EditText, {
-    decode: SchemaGetter.transform((text) => ({ text, submission: submissionOf(text) })),
-    encode: SchemaGetter.transform(({ text }) => text)
-  }),
-  $I.annoteSchema("EditTextFromRaw", {
-    description: "An edit form keeps the raw text and derives its trimmed submission"
-  })
-)
-const decodeEditText = S.decodeResult(EditTextFromRaw)
-const editText = (text: string): EditText => Result.getOrThrowWith(decodeEditText(text), identity)
+const decodeEdit = S.decodeResult(editText.codec)
+const readEdit = (text: string) => Result.getOrThrowWith(decodeEdit(text), identity)
 
 /** What one edit form holds; a later value from outside does not move it. */
-const EditScope = ScopedAtom.make((opened: string) => Atom.make(editText(opened)))
+const EditScope = ScopedAtom.make((opened: string) => Atom.make(readEdit(opened)))
 
 type EditFormProps = {
   readonly label: string
@@ -782,7 +751,7 @@ function EditBody(props: EditFormProps) {
           autoFocus
           autoComplete="off"
           className="max-md:h-11"
-          onChange={(event) => setValue(editText(event.target.value))}
+          onChange={(event) => setValue(readEdit(event.target.value))}
         />
       </Field>
       <Button type="submit" variant="secondary" size={props.size} disabled={O.isNone(value.submission)}>

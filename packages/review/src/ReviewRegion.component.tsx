@@ -75,6 +75,8 @@ import { facetColumn } from "./internal/facetColumn.ts"
 import { PhoneDrawer, regionLayout } from "./internal/parts.tsx"
 import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
 import { ToolButton } from "./internal/region/ToolButton.tsx"
+import type { RuleFixMode } from "./internal/schema/vocabulary.ts"
+import { ruleFixModes } from "./internal/schema/vocabulary.ts"
 
 // Each union's own guard, made once: these run for every row and every cell.
 const isColumnMatchUnmatched = ColumnMatch.guards.unmatched
@@ -103,7 +105,7 @@ const noActs: RegionInput["onAct"] = Atom.writable(
   () => undefined
 )
 /** The rules' fixes are proposals. */
-const proposes: RegionInput["ruleFixes"] = Atom.make<"propose" | "apply">("propose")
+const proposes: RegionInput["ruleFixes"] = Atom.make<RuleFixMode>(ruleFixModes.propose)
 /** The region's own words. */
 const ownWords: RegionInput["words"] = Atom.make({})
 

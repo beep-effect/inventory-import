@@ -69,6 +69,26 @@ import { refCallback } from "./internal/browser.ts"
 import { $ReviewId } from "./internal/identity.ts"
 import type { Layout } from "./internal/parts.tsx"
 import { regionLayout } from "./internal/parts.tsx"
+import type { RuleFixMode } from "./internal/schema/vocabulary.ts"
+import { ruleFixModes } from "./internal/schema/vocabulary.ts"
+
+class PhoneDrawerChunkNotLoaded extends S.TaggedError<PhoneDrawerChunkNotLoaded, { readonly brand: unique symbol }>()(
+  "PhoneDrawerChunkNotLoaded",
+  { cause: S.Defect({ includeStack: true }) }
+) {}
+
+type DrawerLoader = Extract<
+  Parameters<typeof Effect.tryPromise<unknown, PhoneDrawerChunkNotLoaded>>[0],
+  { readonly try: unknown }
+>["try"]
+
+/** Fetches the drawer ahead of time and logs a failed speculative load. */
+export const preloadPhoneDrawer = Effect.fn("review.preloadPhoneDrawer")((load: DrawerLoader) =>
+  Effect.tryPromise({
+    try: load,
+    catch: (cause) => PhoneDrawerChunkNotLoaded.make({ cause })
+  }).pipe(Effect.ignore({ log: "Debug", message: "The phone drawer's code, fetched ahead, did not load" }))
+)
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -99,7 +119,7 @@ export interface RegionInput {
   readonly onAct: Atom.Writable<unknown, Act>
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
   /** "apply" where the rules' fixes arrive in force: one the person undid or turned down stays turned down. */
-  readonly ruleFixes: Atom.Atom<"propose" | "apply">
+  readonly ruleFixes: Atom.Atom<RuleFixMode>
   /** The caller's words over the defaults: every tab, tag and count says these. */
   readonly words: Atom.Atom<Partial<ReviewWords>>
   /** The caller's own answer per row; none where there is no such answer. */
@@ -326,7 +346,7 @@ const makeRegion: {
 } = dual(2, (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region => {
   const { problemKinds } = input
   const fixable = Atom.map(problemKinds, fixableBy)
-  const rejects = Atom.map(input.ruleFixes, (how) => how === "apply")
+  const rejects = Atom.map(input.ruleFixes, (how) => how === ruleFixModes.apply)
   const kinds = Atom.map(problemKinds, (now) => HashMap.fromIterable(A.map(now, (entry) => [entry.id, entry] as const)))
   const words = Atom.map(input.words, reviewWords)
   const id = input.id
@@ -459,11 +479,7 @@ const makeRegion: {
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
     // One that does not load is logged at Debug: nothing is lost, the drawer's own React.lazy meets it when opened.
     if (layout === "narrow") {
-      Effect.runFork(
-        Effect.promise(() => import("./internal/PhoneDrawer.tsx")).pipe(
-          Effect.ignoreCause({ log: "Debug", message: "The phone drawer's code, fetched ahead, did not load" })
-        )
-      )
+      Effect.runFork(preloadPhoneDrawer(() => import("./internal/PhoneDrawer.tsx")))
     }
     return layout === "narrow" || get(filter) !== "needs" || A.isReadonlyArrayEmpty(get(work))
       ? O.none()

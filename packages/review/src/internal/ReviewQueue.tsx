@@ -63,7 +63,7 @@ import type {
   ReviewRegionProps,
   RowView
 } from "../ReviewRegion.schema.ts"
-import { Entry, proposedMark } from "../ReviewRegion.schema.ts"
+import { Entry, ReviewRow, firstCellName, proposedMark } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
 import { decided as queueProgress } from "./draft/lines.ts"
@@ -163,10 +163,8 @@ export const decided = queueProgress
 // Decide how an absent cell is drawn only where the screen needs text.
 const cellText = (cells: TotalCells, column: string): string => TotalCells.textOrEmpty(cells, column)
 
-const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
-  const name = O.match(first, { onNone: () => "", onSome: (column) => cellText(view.cells, column.id) })
-  return Str.isEmpty(name) ? `Row ${rowName(view.row)}` : name
-}
+const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string =>
+  O.match(firstCellName(view, first), { onNone: () => `Row ${ReviewRow.nameOf(view.row)}`, onSome: (name) => name })
 
 /** One line of context under the name: the columns the caller marked, with their labels; a code in its own face. */
 const contextOf = (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): React.ReactNode =>

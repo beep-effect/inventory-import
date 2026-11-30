@@ -32,6 +32,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
@@ -367,11 +368,17 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
     })
   )
 ) {
+  /** The choice values in the order their buttons and target columns use. */
+  static readonly choiceValues = (fix: {
+    readonly to: string
+    readonly why: Pick<Why, "alternatives">
+  }): ReadonlyArray<string> => [fix.to, ...fix.why.alternatives]
+
   /** First position of the choice in the fix's primary value and alternatives. */
   static readonly choicePosition = (
     fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> },
     value: string
-  ): O.Option<number> => A.findFirstIndex([fix.to, ...fix.why.alternatives], (candidate) => candidate === value)
+  ): O.Option<number> => A.findFirstIndex(Why.choiceValues(fix), (candidate) => candidate === value)
 }
 /** `Why` as it is encoded. */
 export declare namespace Why {
@@ -992,6 +999,23 @@ export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, 
 
 /** The decoded value of `CellMark`. */
 export type CellMark = typeof CellMark.Type
+/** The mark a fix leaves when it is in force, retaining the original fix as evidence. */
+export const appliedMark: {
+  (from: string, accepted: boolean): (fix: Fix) => CellMark.Applied
+  (fix: Fix, from: string, accepted: boolean): CellMark.Applied
+} = dual(3, (fix: Fix, from: string, accepted: boolean): CellMark.Applied => ({
+  state: "applied",
+  from,
+  to: fix.to,
+  by: fixSourceOrUnknown(fix),
+  fix: O.some(fix),
+  accepted
+}))
+
+/** The source a mark shows when a fix has no named author. */
+export const fixSourceOrUnknown = (fix: Fix): MarkSource =>
+  O.match(fix.by, { onNone: (): MarkSource => "unknown", onSome: (by) => by })
+
 /** Each case of `CellMark`, and `CellMark` as it is encoded. */
 export declare namespace CellMark {
   /** A change that waits for the person. */
@@ -1073,6 +1097,17 @@ export const proposedMark: {
   O.filter(
     O.flatMap(column, (key) => R.get(view.marks, key)),
     CellMark.guards.proposed
+  )
+)
+
+/** The current first-column value when it can name the row. */
+export const firstCellName: {
+  (first: O.Option<ReviewColumn>): (view: RowView) => O.Option<string>
+  (view: RowView, first: O.Option<ReviewColumn>): O.Option<string>
+} = dual(2, (view: RowView, first: O.Option<ReviewColumn>): O.Option<string> =>
+  first.pipe(
+    O.map((column) => TotalCells.textOrEmpty(view.cells, column.id)),
+    O.filter(Str.isNonEmpty)
   )
 )
 
@@ -1307,6 +1342,16 @@ const CountsData = S.Struct({
   })
 )
 
+/** Completes the outcome counts from the tallies collected independently. */
+export const completeCounts = ({
+  unfixable,
+  ...parts
+}: Omit<Counts.Encoded, "needs" | "cannot" | "total"> & { readonly unfixable: number }): Counts.Encoded => {
+  const needs = HashMap.reduce(parts.kinds, 0, (sum, count) => sum + count)
+  const cannot = parts.blocked + unfixable
+  return { ...parts, needs, cannot, total: needs + cannot + parts.ready + parts.out + parts.stored }
+}
+
 /** How many rows stand where. Needs + cannot + ready + out + stored = total. */
 export const Counts = CountsData.pipe(
   S.decodeTo(
@@ -1323,11 +1368,7 @@ export const Counts = CountsData.pipe(
             unfixable: Count
           }),
           {
-            decode: SchemaGetter.transform(({ unfixable, ...parts }) => {
-              const needs = HashMap.reduce(parts.kinds, 0, (sum, count) => sum + count)
-              const cannot = parts.blocked + unfixable
-              return { ...parts, needs, cannot, total: needs + cannot + parts.ready + parts.out + parts.stored }
-            }),
+            decode: SchemaGetter.transform(completeCounts),
             encode: SchemaGetter.forbiddenEncoding
           }
         )
