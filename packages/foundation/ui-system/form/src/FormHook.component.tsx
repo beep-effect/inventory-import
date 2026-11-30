@@ -2,9 +2,8 @@
  * The layer's React half: TanStack's form hook bound to the design system's fields, and `useForm`, which opens a defined
  * form on a screen. TanStack owns the form's state; the submit goes through the definition's atom.
  *
- * The integration module of the decision "who owns a form's state" (React owns, atoms bridge;
- * explorations/ideal-architecture, "forms: TanStack Form replaces react-hook-form"): the one module that reads
- * TanStack's store by its hook, as `.oxlintrc.atoms.jsonc` names it.
+ * This is the one module that reads TanStack's store through its hook. The atoms lint names the exception
+ * in `.oxlintrc.atoms.jsonc`, and `docs/standards/forms.md` describes how the bridge works.
  *
  * @packageDocumentation
  */

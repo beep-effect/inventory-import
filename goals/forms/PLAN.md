@@ -21,12 +21,15 @@ from: explorations/ideal-architecture
 | 5. Dimensions and Vendors | The cell popovers; Vendors is the first array of boxes (`mode: "array"`) | Parity tests against `readDimensions` and `readVendors`; seen on screen | done [notes](history/2026-11-29-step-5-cell-popovers.md) |
 | 6. The item editor | `ItemEdit.form.ts` into `packages/catalog/web`, over `optimisticWrite`; "Edit again" opens on the refusal's problems; someone else's save keeps its notice | Parity with `readItemForm`, then its deletion with `formOf`; seen on screen, the conflict included | done [notes](history/2026-11-29-step-6-item-editor.md) |
 | 6a. "Edit again" keeps only my changes | After someone else's save, a box the person changed keeps what they typed and a box they left alone shows the other person's value ([decision](../../decisions/2026-11-29-what-edit-again-keeps-after-someone-elses-save.md)); the notice's words say so | Its tests; seen on screen with two people | done [notes](history/2026-11-29-step-6a-edit-again-keeps.md) |
-| 7. The kit's `form.tsx` | Delete it and react-hook-form; correct `docs/kit.md`'s two stale form entries; write `docs/standards/` a page for forms | `bun run check:full` | todo |
+| 7. The kit's `form.tsx` | Delete it and react-hook-form; correct `docs/kit.md`'s two stale form entries; write `docs/standards/` a page for forms | `bun run check:full` | done [notes](history/2026-11-29-step-7-kit-form.md) |
 
 ## Current blocker
 
-Step 0 is done: the experiment's pull request (168) merged on 2026-11-29, and so did pull request 156, which step 1
-waited for.
+All implementation steps are done. To close the goal, the last pull request still needs its CI result and merge.
+The browser acceptance also calls for a server refusal on a box of each form. Dimensions and Vendors save locally,
+and sign-in's credential refusal belongs to the whole form. The [step 7 notes](history/2026-11-29-step-7-kit-form.md)
+record what the earlier browser passes proved. Once the acceptance is settled and the last pull request merges,
+mark the SPEC done and add the closing note here.
 
 ## Choices made along the way
 
