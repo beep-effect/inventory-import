@@ -113,3 +113,21 @@ In the app's web code (`apps/inventory/src/web`), an import that leaves its own 
 writes it (`apps/inventory/components.json`), with no extension, as a package path is written (`@/lib/Api.runtime`);
 a file beside it is `./`, with its extension. A path below its folder may be written either way. Checked by
 `laws imports`; `bun run imports:fix` writes the path.
+
+## IM-9. A UI package exports one pattern key for each kind it opens
+
+What a UI package offers another is opened by kind, never file by file: one key for each kind its layer opens, as a
+domain and a contract do (`"./*.port": "./src/*.port.ts"`), with the extension of the kind's files:
+
+```json
+"./*.component": "./src/*.component.tsx"
+```
+
+An import then names the file by its path under `src` and its kind: `@inventory/catalog-web/Notices/KeptNotices.component`.
+Which kinds a layer opens is the registry's `exportedBy` (`Kinds.schema.ts`); a slice's web package opens screen,
+component, atoms, runtime, rules, data and state (explorations/ideal-architecture, 2026-11-30), and what the client,
+the review region, the kit and the form package open is Benjamin's, asked at each one's step. A key that names one
+file stays only where a decision names it (the kit's stylesheets and `StorageTwin`, the test fixtures of catalog-web
+and review, the kit's vendored components and hooks) or where the package's `ledgers/pattern-keys.json` lists it
+today. Checked by `laws pattern-keys` (`bun run pattern-keys:check`); a domain's and a contract's keys by
+`laws boundaries`.

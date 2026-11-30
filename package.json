@@ -70,6 +70,7 @@
     "patches:check": "bun packages/tooling/tool/cli/src/bin.main.ts patches check",
     "patches:installed": "bun packages/tooling/tool/cli/src/bin.main.ts patches installed",
     "patches:prove": "bun packages/tooling/tool/cli/src/bin.main.ts patches prove",
+    "pattern-keys:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws pattern-keys",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs",
     "preview": "bun run --cwd apps/inventory preview",
     "private-paths:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws private-paths",

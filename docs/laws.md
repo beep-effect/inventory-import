@@ -202,7 +202,7 @@ profile, its copied tests included, with no override.
 `deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
-**Where a file sits and how it is read**, two laws over the registry of kinds
+**Where a file sits and how it is read**, three laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):
 
@@ -224,6 +224,19 @@ profile, its copied tests included, with no override.
   with the longest prefix, so `@inventory/catalog-domain/Review/commands/DecideRow.command` is a command's file, and a
   screen that loads a port, a handler or an in-memory twin through a pattern is refused as through a key of its own.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
+- **`laws pattern-keys`** (`pattern-keys:check`) holds a UI package's `exports` the way `laws boundaries` holds a
+  domain's: every UI package (`internal/uiPackages.ts`: a slice's web package, the client, the review region, the kit
+  and the form package; not the app, which exports nothing) exports one pattern key for each kind its layer opens
+  (`exportedBy`), with the target the registry's maker writes, `.tsx` for a screen and a component
+  (`"./*.component": "./src/*.component.tsx"`). It refuses a key that names one file, a pattern of a kind the layer
+  does not open, an opened kind's key with another target and a target that is not one path, each at its line of
+  `package.json` with what to write instead. Kept by name: `./package.json`, the kit's two stylesheets and
+  `./StorageTwin`, catalog-web's `./CsvCorpus` and `./XlsxParityCases`, review's `./fixtures/*`
+  (`patternKeysExceptions`), and the kit's keys into its vendored folders, which `laws exports` holds exact. Today's
+  exact keys are each package's `ledgers/pattern-keys.json`, a line for each file a key names, which only goes. The
+  client, the review region, the kit and the form package open no kind until Benjamin rules which (goals/ui-grammar,
+  steps 8 to 10), so every one of their keys is a line. No source file is read. Its tests are
+  `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
 
 **Not checked by the profile**, and still rules:
 

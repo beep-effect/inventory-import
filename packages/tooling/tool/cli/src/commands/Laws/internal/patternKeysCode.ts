@@ -1,0 +1,375 @@
+/**
+ * What `laws pattern-keys` (`PatternKeys.check.ts`) reads in one UI package's `exports`, with no file opened: each key
+ * against the registry of kinds (explorations/ideal-architecture, 2026-11-29, a UI package exports one pattern key per
+ * kind; 2026-11-30, a slice's web package opens the kinds the app reads). A key is kept when it is `./package.json`, a
+ * named exception (`patternKeysExceptions`), a key into the kit's vendored folders (`laws exports` holds those), or the
+ * pattern key the registry's maker writes (`patternKey`) for a kind whose `exportedBy` names the package's layer.
+ * Every other key is one of four: a key that names one file (an exact key, which the law's ledger may list), a pattern
+ * of an opened kind with another target, a pattern of no kind the layer opens, or a target that is not one path.
+ *
+ * `laws boundaries` reads a domain's and a contract's pattern keys through the same `readPatternKey`, so the two laws
+ * never differ on what a kind's key is.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { Layer, endingOf, kinds, patternKey } from "../Kinds.schema.ts"
+import { isVendoredUi, kitFolder } from "./uiPackages.ts"
+
+const $I = $RepoCliId.create("commands/Laws/internal/patternKeysCode")
+
+/**
+ * What a key written as a pattern is to the registry: the maker's key for a kind the layer opens, a kind the layer
+ * opens with another target, or no kind the layer opens (an unknown kind, a closed one, a folder under a pattern).
+ *
+ * @category schemas
+ */
+export const PatternReading = S.TaggedUnion({
+  Opened: { kind: S.String.pipe(S.annotateKey({ description: "The kind the key opens" })) },
+  WrongTarget: {
+    kind: S.String.pipe(S.annotateKey({ description: "The kind the key names, which the layer opens" })),
+    wanted: S.String.pipe(S.annotateKey({ description: "The target the maker writes for it" }))
+  },
+  NotOpened: {}
+}).pipe($I.annoteSchema("PatternReading", { description: "What a pattern key is to the registry of kinds" }))
+
+/**
+ * The decoded value of `PatternReading`.
+ *
+ * @category models
+ */
+export type PatternReading = typeof PatternReading.Type
+
+/** The encoded value of `PatternReading`, written out, and each of its cases. */
+export declare namespace PatternReading {
+  export type Opened = Extract<PatternReading, { readonly _tag: "Opened" }>
+  export namespace Opened {
+    export interface Encoded {
+      readonly _tag: "Opened"
+      readonly kind: string
+    }
+  }
+  export type WrongTarget = Extract<PatternReading, { readonly _tag: "WrongTarget" }>
+  export namespace WrongTarget {
+    export interface Encoded {
+      readonly _tag: "WrongTarget"
+      readonly kind: string
+      readonly wanted: string
+    }
+  }
+  export type NotOpened = Extract<PatternReading, { readonly _tag: "NotOpened" }>
+  export namespace NotOpened {
+    export interface Encoded {
+      readonly _tag: "NotOpened"
+    }
+  }
+  export type Encoded = Opened.Encoded | WrongTarget.Encoded | NotOpened.Encoded
+}
+
+/** The kind a key of the form `./*.<kind>` names; none for any other form. */
+const kindOfKey = (key: string): O.Option<string> =>
+  O.flatMap(Str.match(/^\.\/\*\.([a-z-]+)$/)(key), (found) => A.get(found, 1))
+
+/**
+ * What a pattern key of a package of layer `layer` is to the registry: `Opened` only when the key is `./*.<kind>`,
+ * the kind's `exportedBy` names the layer, and the target is the one `patternKey` writes.
+ *
+ * @example readPatternKey({ key: "./*.component", target: "./src/*.component.tsx", layer: "web" }) // Opened component
+ * @category rules
+ */
+export const readPatternKey = ({
+  key,
+  target,
+  layer
+}: {
+  readonly key: string
+  readonly target: unknown
+  readonly layer: Layer
+}): PatternReading =>
+  O.match(
+    O.filter(kindOfKey(key), (kind) =>
+      O.exists(R.get(kinds, kind), (registered) => A.contains(registered.exportedBy, layer))
+    ),
+    {
+      onNone: () => PatternReading.cases.NotOpened.make({}),
+      onSome: (kind) => {
+        const wanted = patternKey(kind)[1]
+        return target === wanted
+          ? PatternReading.cases.Opened.make({ kind })
+          : PatternReading.cases.WrongTarget.make({ kind, wanted })
+      }
+    }
+  )
+
+/**
+ * A key a UI package keeps although it names one file and opens no kind, by the decision that names it: the kit's
+ * stylesheets and its test helper, catalog-web's test fixtures, and review's fixtures (2026-11-29, the kit's house
+ * files get pattern keys, the vendored files stay). The key and its target are both held: a key re-pointed is no
+ * longer the exception.
+ *
+ * @category schemas
+ */
+export class PatternKeysException extends S.Opaque<PatternKeysException, { readonly brand: unique symbol }>()(
+  S.Struct({
+    dir: S.String.pipe(S.annotateKey({ description: "The package's folder, from the root" })),
+    key: S.String.pipe(S.annotateKey({ description: "The export key" })),
+    target: S.String.pipe(S.annotateKey({ description: "Its target, as package.json writes it" })),
+    why: S.String.pipe(S.annotateKey({ description: "Why it is kept, in a few words" }))
+  }).pipe(
+    $I.annoteSchema("PatternKeysException", {
+      description: "An export key of a UI package that names one file and is kept by a decision"
+    })
+  )
+) {}
+
+/** The encoded value of `PatternKeysException`, written out. */
+export declare namespace PatternKeysException {
+  export interface Encoded {
+    readonly dir: string
+    readonly key: string
+    readonly target: string
+    readonly why: string
+  }
+}
+
+const stylesheet = "a stylesheet, which is no kind"
+const fixture = "a test fixture another package's tests or tools read"
+
+/**
+ * The named exceptions, each by the decision of 2026-11-29 on the kit's house files: the kit's two stylesheets and
+ * its test helper `StorageTwin`, catalog-web's two parity fixtures, which the app's CLI reads, and review's fixtures,
+ * which the app's gallery reads. Adding one is Benjamin's decision. The client's `./TestWorld` is not one: whether it
+ * is waits on him, so it is a line of the ledger.
+ *
+ * @category constants
+ */
+export const patternKeysExceptions: ReadonlyArray<PatternKeysException> = [
+  PatternKeysException.make({ dir: kitFolder, key: "./theme.css", target: "./src/theme.css", why: stylesheet }),
+  PatternKeysException.make({
+    dir: kitFolder,
+    key: "./utilities.css",
+    target: "./src/utilities.css",
+    why: stylesheet
+  }),
+  PatternKeysException.make({
+    dir: kitFolder,
+    key: "./StorageTwin",
+    target: "./test/support/Storage.twin.ts",
+    why: "the kit's test helper, read by other packages' tests"
+  }),
+  PatternKeysException.make({
+    dir: "packages/catalog/web",
+    key: "./CsvCorpus",
+    target: "./test/csvCorpus.ts",
+    why: fixture
+  }),
+  PatternKeysException.make({
+    dir: "packages/catalog/web",
+    key: "./XlsxParityCases",
+    target: "./test/xlsxParityCases.ts",
+    why: fixture
+  }),
+  PatternKeysException.make({
+    dir: "packages/review",
+    key: "./fixtures/*",
+    target: "./test/fixtures/*.ts",
+    why: fixture
+  })
+]
+
+/**
+ * Why a key is kept: `./package.json`, a named exception, a key into the kit's vendored folders, or the pattern key
+ * of a kind the layer opens.
+ *
+ * @category schemas
+ */
+export const KeptAs = LiteralKit(["package-json", "exception", "vendored", "opened"]).pipe(
+  $I.annoteSchema("KeptAs", {
+    description: "Why a UI package's export key is kept: package.json, a named exception, vendored, or an opened kind"
+  })
+)
+
+/**
+ * The decoded value of `KeptAs`.
+ *
+ * @category models
+ */
+export type KeptAs = typeof KeptAs.Type
+
+/** The encoded value of `KeptAs`, written out. */
+export declare namespace KeptAs {
+  export type Encoded = "package-json" | "exception" | "vendored" | "opened"
+}
+
+/**
+ * What one export key of a UI package is to the law.
+ *
+ * @category schemas
+ */
+export const KeyReading = S.TaggedUnion({
+  Kept: { as: KeptAs.pipe(S.annotateKey({ description: "Why it is kept" })) },
+  Exact: {
+    target: S.String.pipe(S.annotateKey({ description: "Its target, as package.json writes it" })),
+    file: S.String.pipe(S.annotateKey({ description: "The file it names, from the root: what its ledger line is" }))
+  },
+  WrongTarget: {
+    target: S.String.pipe(S.annotateKey({ description: "Its target, as package.json writes it" })),
+    wanted: S.String.pipe(S.annotateKey({ description: "The target the maker writes for its kind" }))
+  },
+  NotOpened: {},
+  NotAPath: {}
+}).pipe($I.annoteSchema("KeyReading", { description: "What one export key of a UI package is to the law" }))
+
+/**
+ * The decoded value of `KeyReading`.
+ *
+ * @category models
+ */
+export type KeyReading = typeof KeyReading.Type
+
+/** The encoded value of `KeyReading`, written out, and each of its cases. */
+export declare namespace KeyReading {
+  export type Kept = Extract<KeyReading, { readonly _tag: "Kept" }>
+  export namespace Kept {
+    export interface Encoded {
+      readonly _tag: "Kept"
+      readonly as: KeptAs.Encoded
+    }
+  }
+  export type Exact = Extract<KeyReading, { readonly _tag: "Exact" }>
+  export namespace Exact {
+    export interface Encoded {
+      readonly _tag: "Exact"
+      readonly target: string
+      readonly file: string
+    }
+  }
+  export type WrongTarget = Extract<KeyReading, { readonly _tag: "WrongTarget" }>
+  export namespace WrongTarget {
+    export interface Encoded {
+      readonly _tag: "WrongTarget"
+      readonly target: string
+      readonly wanted: string
+    }
+  }
+  export type NotOpened = Extract<KeyReading, { readonly _tag: "NotOpened" }>
+  export namespace NotOpened {
+    export interface Encoded {
+      readonly _tag: "NotOpened"
+    }
+  }
+  export type NotAPath = Extract<KeyReading, { readonly _tag: "NotAPath" }>
+  export namespace NotAPath {
+    export interface Encoded {
+      readonly _tag: "NotAPath"
+    }
+  }
+  export type Encoded = Kept.Encoded | Exact.Encoded | WrongTarget.Encoded | NotOpened.Encoded | NotAPath.Encoded
+}
+
+/** A folder from the root, with no closing slash. */
+const bareFolder = (dir: string): string => (Str.endsWith("/")(dir) ? Str.slice(0, -1)(dir) : dir)
+
+/**
+ * The file a target names, from the root: `./src/Upload.state.ts` of `packages/catalog/web` is
+ * `packages/catalog/web/src/Upload.state.ts`.
+ *
+ * @example targetFile({ dir: "packages/catalog/web/", target: "./src/Upload.state.ts" }) // "packages/catalog/web/src/Upload.state.ts"
+ */
+export const targetFile = ({ dir, target }: { readonly dir: string; readonly target: string }): string =>
+  `${bareFolder(dir)}/${Str.startsWith("./")(target) ? Str.slice(2)(target) : target}`
+
+/**
+ * What one export key of the UI package in `dir` (from the root), of layer `layer`, is to the law.
+ *
+ * @example readKey({ dir: "packages/catalog/web", layer: "web", key: "./UploadMachine", target: "./src/Upload.state.ts" }) // Exact
+ * @category rules
+ */
+export const readKey = ({
+  dir,
+  layer,
+  key,
+  target
+}: {
+  readonly dir: string
+  readonly layer: Layer
+  readonly key: string
+  readonly target: unknown
+}): KeyReading => {
+  if (key === "./package.json" && target === "./package.json") return KeyReading.cases.Kept.make({ as: "package-json" })
+  const folder = bareFolder(dir)
+  if (
+    A.some(
+      patternKeysExceptions,
+      (exception) => exception.dir === folder && exception.key === key && exception.target === target
+    )
+  )
+    return KeyReading.cases.Kept.make({ as: "exception" })
+  if (!P.isString(target)) return KeyReading.cases.NotAPath.make({})
+  if (isVendoredUi(targetFile({ dir: folder, target }))) return KeyReading.cases.Kept.make({ as: "vendored" })
+  if (!Str.includes("*")(key) && !Str.includes("*")(target))
+    return KeyReading.cases.Exact.make({ target, file: targetFile({ dir: folder, target }) })
+  return PatternReading.match(readPatternKey({ key, target, layer }), {
+    Opened: () => KeyReading.cases.Kept.make({ as: "opened" }),
+    WrongTarget: ({ wanted }) => KeyReading.cases.WrongTarget.make({ target, wanted }),
+    NotOpened: () => KeyReading.cases.NotOpened.make({})
+  })
+}
+
+/**
+ * The kinds a layer opens, by name, in the registry's order.
+ *
+ * @example openedBy("web") // ["state", "rules", "screen", "atoms", "runtime", "data", "component"]
+ */
+export const openedBy = (layer: Layer): ReadonlyArray<string> =>
+  A.map(
+    A.filter(R.toEntries(kinds), ([, kind]) => A.contains(kind.exportedBy, layer)),
+    ([name]) => name
+  )
+
+/**
+ * What to write instead of an exact key whose target is `target`, in a package of layer `layer`: the pattern key of
+ * the kind its ending names when the layer opens it; otherwise why no key may name it yet.
+ *
+ * @example exactAdvice({ target: "./src/Upload.atoms.ts", layer: "web" }) // 'write the kind\'s one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src'
+ * @category rules
+ */
+export const exactAdvice = ({ target, layer }: { readonly target: string; readonly layer: Layer }): string => {
+  const opened = openedBy(layer)
+  if (A.isReadonlyArrayEmpty(opened))
+    return `a ${layer} package opens no kind yet: which kinds it opens is Benjamin's ruling (Kinds.schema.ts, exportedBy; goals/ui-grammar, steps 8 to 10). Import the file inside the package, or ask for the ruling`
+  return O.match(endingOf(target), {
+    onNone: () =>
+      `the file has no kind's ending: give it the ending of a kind a ${layer} package opens (${A.join(opened, ", ")}), and that kind's pattern key reaches it`,
+    onSome: (ending) =>
+      A.contains(opened, ending)
+        ? `write the kind's one key, "${patternKey(ending)[0]}": "${patternKey(ending)[1]}", and import the file by its path under src`
+        : `a ${layer} package does not open a .${ending} file (Kinds.schema.ts, exportedBy): move what other packages read into a kind it opens (${A.join(opened, ", ")}), or keep it inside the package`
+  })
+}
+
+/**
+ * The line of `text` (a `package.json`) that writes the key `key`, counted from 1; 0 when no line does.
+ *
+ * @example keyLine('{\n  "exports": {\n    "./A": "./src/A.ts"\n  }\n}', "./A") // 3
+ */
+export const keyLine: {
+  (key: string): (text: string) => number
+  (text: string, key: string): number
+} = dual(2, (text: string, key: string): number =>
+  O.match(
+    A.findFirstIndex(Str.split("\n")(text), (line) => Str.startsWith(`"${key}":`)(Str.trim(line))),
+    { onNone: () => 0, onSome: (index) => index + 1 }
+  )
+)
