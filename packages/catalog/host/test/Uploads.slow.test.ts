@@ -1,0 +1,207 @@
+import { expect, layer } from "@effect/vitest"
+import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { MemberId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
+import { editor, stores } from "./support/database.ts"
+import { head } from "./support/imports.ts"
+
+const longText = Str.repeat(32_000)("a")
+const longColumns = A.makeBy(46, (index) => StagedColumn.make({ index, letter: "A", label: longText }))
+const longCells = A.makeBy(46, () => StagedCell.make({ text: longText, shown: O.none() }))
+const headAt = (last: string) =>
+  StagedHead.make({
+    ...head,
+    fileName: "headings.csv",
+    columns: [...longColumns, StagedColumn.make({ index: 46, letter: "A", label: last })]
+  })
+const rowsAt = (last: string) => [
+  StagedRow.make({ rowNumber: 2, cells: [...longCells, StagedCell.make({ text: last, shown: O.none() })] })
+]
+const encodeRows = S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))
+
+const otherMember = Member.make({ ...editor, id: MemberId.make("mem_dana"), name: "Dana Whitfield", role: "admin" })
+
+layer(stores)("D1 staged uploads", (it) => {
+  it.effect(
+    "keeps the first upload for a member's key and lets another member use it independently",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError,
+      ImportStore | SqlClient.SqlClient
+    > {
+      const store = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const key = UploadKey.make("10000000-0000-4000-8000-000000000005")
+      const different = StagedHead.make({
+        ...head,
+        fileName: "other-headings.csv",
+        columns: [StagedColumn.make({ index: 0, letter: "A", label: "Name" })]
+      })
+      const original = yield* store.beginUpload(head, editor, key, { rowCount: 1, chunkCount: 1 })
+      const retry = yield* store.beginUpload(different, editor, key, { rowCount: 2, chunkCount: 2 })
+      const other = yield* store.beginUpload(different, otherMember, key, { rowCount: 2, chunkCount: 2 })
+      assertTrue(Result.isSuccess(original), "the original upload must start")
+      assertTrue(Result.isSuccess(other), "the other member's upload must start")
+      assertSuccess(retry, original.success)
+      expect(other.success).not.toBe(original.success)
+      const stored = yield* sql`SELECT id, headJson, rowCount, chunkCount FROM importUpload
+        WHERE organizationId = ${editor.organizationId} AND requestKey = ${key} ORDER BY actorId DESC`
+      const originalJson = yield* S.encodeEffect(StagedHeadJson)(head)
+      const differentJson = yield* S.encodeEffect(StagedHeadJson)(different)
+      expect(stored).toEqual([
+        { id: original.success, headJson: originalJson, rowCount: 1, chunkCount: 1 },
+        { id: other.success, headJson: differentJson, rowCount: 2, chunkCount: 2 }
+      ])
+    })
+  )
+
+  it.effect(
+    "keeps an owner's staged chunk when another member tries to discard its upload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore> {
+      const store = yield* ImportStore
+      const begun = yield* store.beginUpload(head, editor, UploadKey.make("10000000-0000-4000-8000-000000000006"), {
+        rowCount: 1,
+        chunkCount: 1
+      })
+      assertTrue(Result.isSuccess(begun), "the upload must start")
+      const upload = yield* store.findUpload(begun.success, editor)
+      assertTrue(O.isSome(upload), "the owner's upload must exist")
+      const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "ABC-123", shown: O.none() })] })]
+      const staged = yield* store.putChunk(upload.value, editor, 0, rows)
+      const discarded = yield* store.discardUpload(begun.success, otherMember)
+      const finished = yield* store.finishUpload(upload.value, editor, 0)
+      assertSuccess(staged, undefined)
+      expect(discarded).toBe(false)
+      expect(finished).toBe(true)
+      const draft = yield* store.find(begun.success, editor.organizationId)
+      assertTrue(O.isSome(draft), "the finished upload must have a draft")
+      const table = yield* store.table(draft.value, editor.organizationId)
+      expect(table.rows).toEqual(rows)
+    })
+  )
+
+  it.effect(
+    "stores headings at the character limit and refuses one more without inserting the upload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError,
+      ImportStore | SqlClient.SqlClient
+    > {
+      const store = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const empty = yield* S.encodeEffect(StagedHeadJson)(headAt(""))
+      const filler = Str.repeat(maxChunkChars - empty.length)("a")
+      const exact = headAt(filler)
+      const over = headAt(`${filler}a`)
+      const encoded = yield* S.encodeEffect(StagedHeadJson)(exact)
+      expect(encoded.length).toBe(maxChunkChars)
+      const accepted = yield* store.beginUpload(exact, editor, UploadKey.make("10000000-0000-4000-8000-000000000001"), {
+        rowCount: 1,
+        chunkCount: 1
+      })
+      assertTrue(Result.isSuccess(accepted), "headings at the limit must be stored")
+      const refused = yield* store.beginUpload(over, editor, UploadKey.make("10000000-0000-4000-8000-000000000002"), {
+        rowCount: 1,
+        chunkCount: 1
+      })
+      assertFailure(refused, fileProblem.tooLong({ fileName: over.fileName, part: "headings" }))
+      const stored = yield* sql`SELECT id, headJson FROM importUpload
+      WHERE organizationId = ${editor.organizationId} AND fileName = ${over.fileName}`
+      expect(A.map(stored, (row) => row.id)).toEqual([accepted.success])
+      expect(A.every(stored, (row) => row.headJson === encoded)).toBe(true)
+    })
+  )
+
+  it.effect(
+    "stores cells at the character limit and refuses one more without counting or persisting it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError,
+      ImportStore | SqlClient.SqlClient
+    > {
+      const store = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const begun = yield* store.beginUpload(head, editor, UploadKey.make("10000000-0000-4000-8000-000000000003"), {
+        rowCount: 2,
+        chunkCount: 2
+      })
+      assertTrue(Result.isSuccess(begun), "the chunk fixture must start")
+      const upload = yield* store.findUpload(begun.success, editor)
+      assertTrue(O.isSome(upload), "the chunk fixture must exist")
+      const empty = yield* encodeRows(rowsAt(""))
+      const filler = Str.repeat(maxChunkChars - empty.length)("a")
+      const exact = rowsAt(filler)
+      const encoded = yield* encodeRows(exact)
+      expect(encoded.length).toBe(maxChunkChars)
+      const accepted = yield* store.putChunk(upload.value, editor, 0, exact)
+      assertSuccess(accepted, undefined)
+      const refused = yield* store.putChunk(upload.value, editor, 1, rowsAt(`${filler}a`))
+      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
+      const chunks = yield* sql`SELECT seq, rowCount, length(rowsJson) AS chars FROM importUploadChunk
+      WHERE organizationId = ${editor.organizationId} AND uploadId = ${upload.value.id}`
+      expect(chunks).toEqual([{ seq: 0, rowCount: 1, chars: maxChunkChars }])
+    })
+  )
+
+  it.effect(
+    "keeps the first valid copy of a sequence and records one upload activity",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError,
+      ImportStore | SqlClient.SqlClient
+    > {
+      const store = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const file = StagedHead.make({ ...head, fileName: "retry.csv" })
+      const begun = yield* store.beginUpload(file, editor, UploadKey.make("10000000-0000-4000-8000-000000000004"), {
+        rowCount: 1,
+        chunkCount: 1
+      })
+      assertTrue(Result.isSuccess(begun), "the retry fixture must start")
+      const upload = yield* store.findUpload(begun.success, editor)
+      assertTrue(O.isSome(upload), "the retry fixture must exist")
+      const first = [
+        StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: 'Métrique "α"', shown: O.none() })] })
+      ]
+      const retry = [
+        StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "second copy", shown: O.none() })] })
+      ]
+      const firstWrite = yield* store.putChunk(upload.value, editor, 0, first)
+      const secondWrite = yield* store.putChunk(upload.value, editor, 0, retry)
+      assertSuccess(firstWrite, undefined)
+      assertSuccess(secondWrite, undefined)
+      const finished = yield* store.finishUpload(upload.value, editor, 0)
+      expect(finished).toBe(true)
+      const draft = yield* store.find(begun.success, editor.organizationId)
+      assertTrue(O.isSome(draft), "the finished upload must have a draft")
+      const table = yield* store.table(draft.value, editor.organizationId)
+      expect([table.rows, draft.value.rowCount]).toEqual([first, 1])
+      const encoded = yield* encodeRows(first)
+      const chunks = yield* sql`SELECT rowsJson FROM importChunk WHERE organizationId = ${editor.organizationId}
+      AND importId = ${draft.value.id}`
+      expect(chunks).toEqual([{ rowsJson: encoded }])
+      const activity = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
+      AND action = 'Uploaded a file' AND detail LIKE 'retry.csv%'`
+      expect(activity).toHaveLength(1)
+    })
+  )
+})

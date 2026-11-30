@@ -29,6 +29,7 @@ import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import type { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -112,8 +113,10 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
       readonly writes: ReadonlyArray<ItemRowWrite>
     }): Effect.fn.Return<string, LookupError> {
       const { item, writes } = of
-      const created = A.findFirst(writes, (w) => ItemRowWrite.guards.Created(w) && w.row.item === item)
-      if (O.isSome(created) && ItemRowWrite.guards.Created(created.value)) return created.value.row.organizationId
+      const created = A.findFirst(writes, (w) =>
+        ItemRowWrite.guards.Created(w) && w.row.item === item ? O.some(w.row.organizationId) : O.none()
+      )
+      if (O.isSome(created)) return created.value
       const owners = yield* findOwners(item)
       // Two organizations under one instance cannot be told apart: refuse rather than choose one.
       const owner = O.filter(A.head(owners), () => O.isNone(A.get(owners, 1)))
@@ -132,29 +135,40 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
         D1.statement({ Request: S.Void, Result: NoRows, execute: () => query })(undefined)
       const fresh = sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
         AND projection = ${projection} AND stream = ${place.stream} AND seq = ${place.seq})`
-      const record = (fields: string, version: string) =>
-        pending(sql`UPDATE itemRow SET fields = ${fields}, version = ${version}
-          WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`)
+      const record = D1.statement({
+        Request: S.Struct({ fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
+        Result: NoRows,
+        execute: ({ fields, version }) => sql`UPDATE itemRow SET fields = ${fields}, version = ${version}
+          WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`
+      })
       const made = ItemRowWrite.match(write, {
         Created: ({ row }) => [
-          pending(sql`INSERT INTO itemRow
+          D1.statement({
+            Request: ItemRow,
+            Result: NoRows,
+            execute: (row) => sql`INSERT INTO itemRow
             (organizationId, item, createdBy, importId, confirm, sourceRow, sourcePart, fields, version)
-            SELECT ${organizationId}, ${item}, ${row.createdBy}, ${row.importId}, ${row.confirm}, ${row.row},
+            SELECT ${organizationId}, ${row.item}, ${row.createdBy}, ${row.importId}, ${row.confirm}, ${row.row},
               ${row.part}, ${row.fields}, ${row.version}
             WHERE ${fresh}
             ON CONFLICT (organizationId, item) DO UPDATE SET
               createdBy = excluded.createdBy, importId = excluded.importId, confirm = excluded.confirm,
               sourceRow = excluded.sourceRow, sourcePart = excluded.sourcePart, fields = excluded.fields,
-              version = excluded.version`)
+              version = excluded.version`
+          })(row)
         ],
         Replaced: ({ copy, fields, version }) => [
-          record(fields, version),
-          pending(sql`INSERT INTO itemRowCopy
-            (organizationId, item, stream, seq, importId, confirm, replacedById, fields, version, replacedBy, restored)
-            SELECT ${organizationId}, ${item}, ${place.stream}, ${place.seq}, ${copy.importId}, ${copy.confirm},
-              ${copy.by}, ${copy.fields}, ${copy.version}, ${copy.replacedBy}, ${copy.restored ? 1 : 0}
-            WHERE ${fresh}
-            ON CONFLICT (organizationId, item, stream, seq) DO NOTHING`)
+          record({ fields, version }),
+          D1.statement({
+            Request: S.Struct({ ...ReplacedCopy.fields, restored: S.BooleanFromBit }),
+            Result: NoRows,
+            execute: (copy) => sql`INSERT INTO itemRowCopy
+              (organizationId, item, stream, seq, importId, confirm, replacedById, fields, version, replacedBy, restored)
+              SELECT ${organizationId}, ${item}, ${place.stream}, ${place.seq}, ${copy.importId}, ${copy.confirm},
+                ${copy.by}, ${copy.fields}, ${copy.version}, ${copy.replacedBy}, ${copy.restored}
+              WHERE ${fresh}
+              ON CONFLICT (organizationId, item, stream, seq) DO NOTHING`
+          })(copy)
         ],
         // The copy is marked against the version the row is on before the restore, so it goes first.
         Restored: ({ importId, fields, version }) => [
@@ -162,7 +176,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
             WHERE organizationId = ${organizationId} AND item = ${item} AND importId = ${importId} AND restored = 0
               AND replacedBy = (SELECT version FROM itemRow WHERE organizationId = ${organizationId} AND item = ${item})
               AND ${fresh}`),
-          record(fields, version)
+          record({ fields, version })
         ],
         Removed: () => [
           pending(sql`DELETE FROM itemRow WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`)

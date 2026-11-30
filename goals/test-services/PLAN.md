@@ -170,3 +170,25 @@ a timer under another name, `Date.now()` in source and the rest) are listed, exa
 ## Blocker
 
 None.
+
+## Closing note
+
+Done on 2026-11-30, in seven pull requests: 239, 304, 366, 363 with 378 (pull request 4 in two parts), 270 and 299.
+
+What changed: no test waits in real time and no source reads the wall clock, held by `waits:check` with no ledger
+and no exception; the retries (`realTime`, `vitest.retries.ts`) are gone, so a fast test runs once; printed output is
+tested at its seams through `TestConsole`; each codec the inventory named has a `TestSchema` test. The forced full
+check was green three times in a row on the head that merged, 169 of 169 tasks each time.
+
+What was learned:
+
+- A changed-files check does not run the tests of a package that only uses the changed one. Pull request 366 moved
+  the Upload step's saved time onto the catalog's bound runtime and broke an app test it never ran; another
+  session's pull request 370 fixed it. A source change in a package the app composes needs the app's tests run too.
+- A library that reads the wall clock (the atom registry's idle sweep, `Atom.swr`, `Atom.debounce`, a vendored
+  timer, Better Auth, Alchemy's polling) cannot be put on `TestClock`; vi's fake timers without `shouldAdvanceTime`
+  stand in for it, each use saying which library in a comment.
+- A test that must see a real process start waits on a signal from it (a file it writes, watched), then moves the
+  test's clock; it never sleeps to give the process time.
+- Not seen on screen: pull request 378 changed where six screens read the time for a date label. No browser looked
+  at one across a year's end.

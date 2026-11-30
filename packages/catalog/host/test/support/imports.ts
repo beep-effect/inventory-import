@@ -1,0 +1,94 @@
+import { assertTrue } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import type { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { Activity } from "@inventory/kernel/Activity"
+import { ActivityId } from "@inventory/kernel/Ids"
+
+import { editor } from "./database.ts"
+
+export const head = StagedHead.make({
+  fileName: "fixture.csv",
+  kind: "csv",
+  sheet: O.none(),
+  headerRowNumber: 1,
+  columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
+  notes: []
+})
+
+export const startDraft = Effect.gen(function* () {
+  const imports = yield* ImportStore
+  const random = yield* SecureRandom.SecureRandom
+  const key = yield* random.uuidV4()
+  const begun = yield* imports.beginUpload(head, editor, UploadKey.make(key), { rowCount: 0, chunkCount: 0 })
+  assertTrue(Result.isSuccess(begun), "the fixture upload must start")
+  const upload = yield* imports.findUpload(begun.success, editor)
+  assertTrue(O.isSome(upload), "the fixture upload must exist")
+  const finished = yield* imports.finishUpload(upload.value, editor, 0)
+  assertTrue(finished, "the fixture must stage")
+  return begun.success
+})
+
+export const audit = Effect.fnUntraced(function* (
+  action: string
+): Effect.fn.Return<Activity, never, SecureRandom.SecureRandom> {
+  const random = yield* SecureRandom.SecureRandom
+  const id = yield* random.uuidV4()
+  const createdAt = yield* DateTime.now
+  return Activity.make({
+    id: ActivityId.make(id),
+    organizationId: editor.organizationId,
+    actorId: editor.id,
+    actorName: editor.name,
+    action,
+    detail: "",
+    agent: O.none(),
+    createdAt
+  })
+})
+
+export const confirm = Effect.fnUntraced(function* (input: {
+  readonly draft: ImportId
+  readonly rows: ReadonlyArray<PlannedRow>
+  readonly itemIds: ReadonlyArray<ItemId>
+}): Effect.fn.Return<ConfirmId, never, ImportStore | SecureRandom.SecureRandom> {
+  const imports = yield* ImportStore
+  const random = yield* SecureRandom.SecureRandom
+  const { draft, rows, itemIds } = input
+  const found = yield* imports.find(draft, editor.organizationId)
+  assertTrue(O.isSome(found), "the fixture draft must exist")
+  const uuid = yield* random.uuidV4()
+  const id = ConfirmId.make(uuid)
+  const line = yield* audit("Imported items")
+  const result = yield* imports.commit(
+    ConfirmWrite.make({
+      draft,
+      fileName: head.fileName,
+      confirm: id,
+      expected: found.value.revision,
+      unsaved: DecisionDelta.make({ set: {}, clear: [] }),
+      read: noItemsRead,
+      plan: ConfirmPlan.make({ draft, rows }),
+      itemIds,
+      audit: line
+    })
+  )
+  assertTrue(Confirmed.guards.confirmed(result), "the fixture must confirm")
+  return id
+})
