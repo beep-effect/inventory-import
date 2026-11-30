@@ -28,7 +28,7 @@ import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/valu
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
-import { answerOf, perKey } from "@inventory/client/Api"
+import { answerOf, apiNow, perKey, registryOf } from "@inventory/client/Api"
 import { loadChunk } from "@inventory/client/Chunk"
 import { member } from "@inventory/client/MemberAtoms"
 import { sayError } from "@inventory/client/SayError"
@@ -396,11 +396,14 @@ const VendorsCell = ({ row }: CellProps) => {
     </span>
   )
 }
-const AddedCell = ({ row }: CellProps) => (
-  <span title={`${when(row.original.createdAt)} · ${row.original.createdBy}`}>
-    {day(row.original.createdAt)} · {row.original.createdBy}
-  </span>
-)
+const AddedCell = ({ row }: CellProps) => {
+  const registry = useAtomValue(registryOf)
+  return (
+    <span title={`${when(row.original.createdAt)} · ${row.original.createdBy}`}>
+      {day(row.original.createdAt, apiNow(registry))} · {row.original.createdBy}
+    </span>
+  )
+}
 
 /**
  * The columns of the Items table for an editor or a viewer, made once when the page's code loads. What the Filter
