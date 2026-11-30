@@ -28,11 +28,11 @@ import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
 import type { Role } from "./Provenance.schema.ts"
 import type { Packet } from "./Provenance.schema.ts"
 import { Place, PrNumber } from "./Provenance.schema.ts"
+import { revertedMessage } from "./Reverts.rules.ts"
+import { revertedOnto } from "./Reverts.task.ts"
 import type { Detected } from "./Session.task.ts"
 import { detectSession } from "./Session.task.ts"
 import { SessionSources } from "./SessionSources.service.ts"
-import { revertedMessage } from "./Reverts.rules.ts"
-import { revertedOnto } from "./Reverts.task.ts"
 import type { PullRequest } from "./Sources.schema.ts"
 
 const decodePlace = S.decodeOption(Place)

@@ -43,7 +43,10 @@ export const revertedMessage = (input: {
   A.join(
     [
       `pr open: merging this branch would undo changes ${input.base} already has: it holds ${A.length(input.reverted)} file${A.length(input.reverted) === 1 ? "" : "s"} as ${A.length(input.reverted) === 1 ? "it was" : "they were"} before them.`,
-      ...A.map(input.reverted, (file) => `  ${file.file}: as before ${Str.slice(0, 12)(file.commit)} (${file.subject})`),
+      ...A.map(
+        input.reverted,
+        (file) => `  ${file.file}: as before ${Str.slice(0, 12)(file.commit)} (${file.subject})`
+      ),
       `Take ${input.base}'s copy of each (\`git checkout ${input.base} -- <file>\`) and make the branch's own change again; a branch that moves onto a newer ${input.base} merges or rebases, never \`git reset --soft\` and \`git add -A\`. A pull request that undoes them on purpose passes --revert.`
     ],
     "\n"

@@ -42,15 +42,7 @@ const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
 }): Effect.fn.Return<FileHistory, RepoError, Repo> {
   const log = yield* git({
     step: `Reading the base's changes to ${input.file}`,
-    args: [
-      "log",
-      "--first-parent",
-      `-n${RECENT_CHANGES}`,
-      "--format=%H%x09%s",
-      input.mergeBase,
-      "--",
-      input.file
-    ]
+    args: ["log", "--first-parent", `-n${RECENT_CHANGES}`, "--format=%H%x09%s", input.mergeBase, "--", input.file]
   })
   const changes = A.map(linesOf(log), (line) => {
     const tab = O.getOrElse(Str.indexOf("\t")(line), () => Str.length(line))
