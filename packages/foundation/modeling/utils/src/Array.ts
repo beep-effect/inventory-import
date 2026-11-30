@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/Array.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/Array.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Helpers for non-empty array invariants and Effect array interop.
  *
@@ -9,10 +9,7 @@
 import * as A from "effect/Array";
 import { dual, flow } from "effect/Function";
 import * as O from "effect/Option";
-import * as S from "effect/Schema";
-import { compileAssertion } from "./Schema.ts";
 import { thunkFalse, thunkTrue } from "./thunk.ts";
-import type { TUnsafe } from "@beep/types";
 import type * as Order from "effect/Order";
 
 /**
@@ -47,68 +44,8 @@ export const matchToBoolean = flow(
     onEmpty: thunkFalse,
   })
 );
-const NonEmptyReadonlyArraySchema = S.NonEmptyArray(S.Any);
-const NonEmptyArraySchema = NonEmptyReadonlyArraySchema.pipe(S.mutable);
-
 /**
- * Asserts that `input` is a mutable non-empty array, throwing on failure.
- *
- * **Details**
- *
- * Uses `Schema.asserts` under the hood so the error includes full decode
- * context when the assertion fails.
- *
- * **Example** (Assert and narrow mutable)
- *
- * ```ts
- * import * as A from "@beep/utils/Array"
- *
- * const items: unknown = [1, 2, 3]
- * A.assertNonEmptyArray(items)
- * // items is now narrowed to NonEmptyArray<unknown>
- * ```
- *
- * @category guards
- * @since 0.0.0
- */
-export const assertNonEmptyArray: (input: unknown) => asserts input is A.NonEmptyArray<TUnsafe.Any> =
-  compileAssertion(NonEmptyArraySchema);
-/**
- * Asserts that `input` is a readonly non-empty array, throwing on failure.
- *
- * **Details**
- *
- * Uses `Schema.asserts` under the hood so the error includes full decode
- * context when the assertion fails.
- *
- * **Example** (Assert and narrow readonly)
- *
- * ```ts
- * import * as A from "@beep/utils/Array"
- *
- * const items: unknown = ["a", "b"]
- * A.assertNonEmptyReadonlyArray(items)
- * // items is now narrowed to NonEmptyReadonlyArray<unknown>
- * ```
- *
- * @category guards
- * @since 0.0.0
- */
-export const assertNonEmptyReadonlyArray: (input: unknown) => asserts input is A.NonEmptyReadonlyArray<TUnsafe.Any> =
-  compileAssertion(NonEmptyReadonlyArraySchema);
-
-function asNonEmptyArray<T>(out: Array<T>): A.NonEmptyArray<T> {
-  assertNonEmptyArray(out);
-  return out;
-}
-
-function asNonEmptyReadonlyArray<T>(out: ReadonlyArray<T>): A.NonEmptyReadonlyArray<T> {
-  assertNonEmptyReadonlyArray(out);
-  return out;
-}
-
-/**
- * Like `Array.map` but asserts the result as `NonEmptyArray`.
+ * Like `Array.map`, with the result typed as `NonEmptyArray`.
  *
  * **Details**
  *
@@ -139,11 +76,7 @@ function asNonEmptyReadonlyArray<T>(out: ReadonlyArray<T>): A.NonEmptyReadonlyAr
 export const mapNonEmpty: {
   <T, U>(f: (a: T, i: number) => U): (self: A.NonEmptyReadonlyArray<T>) => A.NonEmptyArray<U>;
   <T, U>(self: A.NonEmptyReadonlyArray<T>, f: (a: T, i: number) => U): A.NonEmptyArray<U>;
-} = dual(2, <T, U>(self: A.NonEmptyReadonlyArray<T>, f: (a: T, i: number) => U): A.NonEmptyArray<U> => {
-  const result = A.map(self, f);
-  assertNonEmptyArray(result);
-  return result;
-});
+} = dual(2, <T, U>(self: A.NonEmptyReadonlyArray<T>, f: (a: T, i: number) => U): A.NonEmptyArray<U> => A.map(self, f));
 
 /**
  * Like `Array.flatMap` but asserts the result as `NonEmptyArray`.
@@ -180,15 +113,12 @@ export const flatMapNonEmpty: {
   <T, U>(self: A.NonEmptyReadonlyArray<T>, f: (a: T, i: number) => A.NonEmptyReadonlyArray<U>): A.NonEmptyArray<U>;
 } = dual(
   2,
-  flow(
-    <T, U>(self: A.NonEmptyReadonlyArray<T>, f: (a: T, i: number) => A.NonEmptyReadonlyArray<U>): A.NonEmptyArray<U> =>
-      A.flatMap(self, f),
-    asNonEmptyArray
-  )
+  <T, U>(self: A.NonEmptyReadonlyArray<T>, f: (a: T, i: number) => A.NonEmptyReadonlyArray<U>): A.NonEmptyArray<U> =>
+    A.flatMap(self, f)
 );
 
 /**
- * Like `Array.map` but asserts the result as `NonEmptyReadonlyArray`.
+ * Like `Array.map`, with the result typed as `NonEmptyReadonlyArray`.
  *
  * **Details**
  *
@@ -219,11 +149,10 @@ export const flatMapNonEmpty: {
 export const mapNonEmptyReadonly: {
   <T, U>(f: (a: T, i: number) => U): (self: A.NonEmptyReadonlyArray<T>) => A.NonEmptyReadonlyArray<U>;
   <T, U>(self: A.NonEmptyReadonlyArray<T>, f: (a: T, i: number) => U): A.NonEmptyReadonlyArray<U>;
-} = dual(2, <T, U>(self: A.NonEmptyReadonlyArray<T>, f: (a: T, i: number) => U): A.NonEmptyReadonlyArray<U> => {
-  const result = A.map(self, f);
-  assertNonEmptyReadonlyArray(result);
-  return result;
-});
+} = dual(
+  2,
+  <T, U>(self: A.NonEmptyReadonlyArray<T>, f: (a: T, i: number) => U): A.NonEmptyReadonlyArray<U> => A.map(self, f)
+);
 
 /**
  * Like `Array.flatMap` but asserts the result as `NonEmptyReadonlyArray`.
@@ -274,7 +203,7 @@ export const flatMapNonEmptyReadonly: {
   <T, U>(
     self: A.NonEmptyReadonlyArray<T>,
     f: (a: T, i: number) => A.NonEmptyReadonlyArray<U>
-  ): A.NonEmptyReadonlyArray<U> => asNonEmptyReadonlyArray(A.flatMap<T, U>(self, f))
+  ): A.NonEmptyReadonlyArray<U> => A.flatMap(self, f)
 );
 
 /**
@@ -600,8 +529,6 @@ export const spliceInPlace: {
 );
 
 /**
- * Re-export of all helpers from `effect/Array`.
- *
  * **Example** (Re-export makeReadonly usage)
  *
  * ```ts
@@ -644,12 +571,13 @@ export * from "effect/Array";
  */
 export const makeReadonly = <T>(a: T | Array<T>): ReadonlyArray<T> => A.ensure(a);
 /**
- * Converts an iterable into a `NonEmptyReadonlyArray`, asserting that at
- * least one element is present.
+ * Converts an iterable into a `NonEmptyReadonlyArray`, or none when it yields
+ * no element.
  *
  * **Details**
  *
- * Throws if the iterable yields zero elements.
+ * An iterable's length is known only at runtime, so an empty one is a value,
+ * `O.none()`, never a throw.
  *
  * **Example** (Non-empty from Set iterable)
  *
@@ -657,7 +585,7 @@ export const makeReadonly = <T>(a: T | Array<T>): ReadonlyArray<T> => A.ensure(a
  * import * as A from "@beep/utils/Array"
  *
  * const fromSet = A.fromIterableNonEmpty(new Set([1, 2, 3]))
- * // [1, 2, 3] narrowed to NonEmptyReadonlyArray<number>
+ * // Option.some([1, 2, 3]), a NonEmptyReadonlyArray<number>
  *
  * console.log(fromSet)
  * ```
@@ -665,8 +593,13 @@ export const makeReadonly = <T>(a: T | Array<T>): ReadonlyArray<T> => A.ensure(a
  * @category constructors
  * @since 0.0.0
  */
-export const fromIterableNonEmpty = <const TArray>(collection: Iterable<TArray>): A.NonEmptyReadonlyArray<TArray> =>
-  asNonEmptyReadonlyArray(A.fromIterable(collection));
+export const fromIterableNonEmpty = <const TArray>(
+  collection: Iterable<TArray>
+): O.Option<A.NonEmptyReadonlyArray<TArray>> =>
+  A.match(A.fromIterable(collection), {
+    onEmpty: O.none,
+    onNonEmpty: (items): O.Option<A.NonEmptyReadonlyArray<TArray>> => O.some(items),
+  });
 
 /**
  * Creates an empty array.

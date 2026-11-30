@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -186,32 +187,37 @@ export const membersOf =
     })
   }
 
-const blockOf =
-  (open: "[" | "{", close: "]" | "}") =>
-  (key: string) =>
-  (text: string): O.Option<FoundBlock> => {
-    const blanked = blankComments(text)
-    const opening = new RegExp(`"${literally(key)}"\\s*:\\s*\\${open}`).exec(blanked)
-    if (opening === null) return O.none()
-    const start = opening.index + opening[0].length - 1
-    let depth = 0
-    let i = start
-    while (i < blanked.length) {
-      const c = blanked[i]
-      if (c === '"') {
+const blockOf: {
+  (close: "]" | "}"): (open: "[" | "{") => (key: string) => (text: string) => O.Option<FoundBlock>
+  (open: "[" | "{", close: "]" | "}"): (key: string) => (text: string) => O.Option<FoundBlock>
+} = dual(
+  2,
+  (open: "[" | "{", close: "]" | "}"): ((key: string) => (text: string) => O.Option<FoundBlock>) =>
+    (key: string) =>
+    (text: string): O.Option<FoundBlock> => {
+      const blanked = blankComments(text)
+      const opening = new RegExp(`"${literally(key)}"\\s*:\\s*\\${open}`).exec(blanked)
+      if (opening === null) return O.none()
+      const start = opening.index + opening[0].length - 1
+      let depth = 0
+      let i = start
+      while (i < blanked.length) {
+        const c = blanked[i]
+        if (c === '"') {
+          i += 1
+          while (i < blanked.length && blanked[i] !== '"') i += blanked[i] === "\\" ? 2 : 1
+        } else if (c === open) {
+          depth += 1
+        } else if (c === close) {
+          depth -= 1
+          if (depth === 0) break
+        }
         i += 1
-        while (i < blanked.length && blanked[i] !== '"') i += blanked[i] === "\\" ? 2 : 1
-      } else if (c === open) {
-        depth += 1
-      } else if (c === close) {
-        depth -= 1
-        if (depth === 0) break
       }
-      i += 1
+      if (i >= blanked.length) return O.none()
+      return O.some(placed({ start, end: i + 1 })(text))
     }
-    if (i >= blanked.length) return O.none()
-    return O.some(placed({ start, end: i + 1 })(text))
-  }
+)
 
 /**
  * The array a key holds, the first time the key is written.

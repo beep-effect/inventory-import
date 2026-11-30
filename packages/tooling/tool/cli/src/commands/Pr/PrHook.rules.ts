@@ -16,6 +16,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -32,8 +33,12 @@ interface Lexing {
 
 const started: Lexing = { commands: [], words: [], word: O.none(), quote: O.none(), escaped: false }
 
-const append = (word: O.Option<string>, character: string): O.Option<string> =>
+const append: {
+  (character: string): (word: O.Option<string>) => O.Option<string>
+  (word: O.Option<string>, character: string): O.Option<string>
+} = dual(2, (word: O.Option<string>, character: string): O.Option<string> =>
   O.some(`${O.match(word, { onNone: () => "", onSome: (text) => text })}${character}`)
+)
 
 const endWord = (state: Lexing): Lexing =>
   O.match(state.word, {
@@ -51,7 +56,10 @@ const endCommand = (state: Lexing): Lexing => {
 const separators = ";&|\n()"
 
 /** One character more of the command. */
-const step = (state: Lexing, character: string): Lexing => {
+const step: {
+  (character: string): (state: Lexing) => Lexing
+  (state: Lexing, character: string): Lexing
+} = dual(2, (state: Lexing, character: string): Lexing => {
   if (state.escaped) return { ...state, word: append(state.word, character), escaped: false }
   if (O.isSome(state.quote)) {
     if (character === state.quote.value) return { ...state, quote: O.none() }
@@ -64,7 +72,7 @@ const step = (state: Lexing, character: string): Lexing => {
   if (Str.includes(character)(separators)) return endCommand(state)
   if (character === " " || character === "\t") return endWord(state)
   return { ...state, word: append(state.word, character) }
-}
+})
 
 /**
  * A shell command as its simple commands, each as its words with the quotes taken off.
@@ -87,7 +95,10 @@ export const program = (words: Words): Words =>
 const isGh = (word: string) => word === "gh" || Str.endsWith("/gh")(word)
 
 /** A flag's value: `--name value`, `--name=value`, `-x value` or `-xvalue`. */
-const flagValue = (words: Words, long: string, short: string): O.Option<string> =>
+const flagValue: {
+  (long: string, short: string): (words: Words) => O.Option<string>
+  (words: Words, long: string, short: string): O.Option<string>
+} = dual(3, (words: Words, long: string, short: string): O.Option<string> =>
   O.flatMap(
     A.findFirstIndex(
       words,
@@ -106,6 +117,7 @@ const flagValue = (words: Words, long: string, short: string): O.Option<string> 
             : O.some(Str.slice(Str.length(short))(word))
       )
   )
+)
 
 /** Whether the words carry a body: `--body`, `--body-file`, `-b`, `-F`, in any of their forms. */
 const hasBody = (words: Words): boolean =>

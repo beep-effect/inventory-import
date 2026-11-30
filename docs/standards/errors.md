@@ -130,6 +130,13 @@ can do about it.
   `app.not_signed_in.cause`, and the person reads "You are signed in as someone else in this browser. Reload to carry
   on as them." for the second. Check: `packages/client/test/SayError.test.ts`, "says who is not signed in by its
   cause".
+- **A stale page says so before it reloads** (Benjamin, 2026-11-29): a page opened for one member, once the browser's
+  session is somebody else's or has ended, shows that sentence over the page with a Reload button and stays as it is
+  until the person presses it (`stalePage` and `reloadStalePage` in `@inventory/access-web/Session`, drawn by
+  `StalePage` in the app's frame). Until then it asks and writes nothing as whoever is signed in now. The person's own
+  sign-out, sign-in as another account and switch of organization still go at once. Check:
+  `apps/inventory/test/web/session.test.ts`, "says so first, and is left only when the person presses Reload"; change
+  the session in another tab, press a page, and read the sentence.
 - **A confirm or take-back that fails on our side leaves an Activity entry** (Benjamin, 2026-11-29): "Import failed,
   nothing was written" or "Take-back failed, nothing was changed", with the file's name, who tried and the reference
   (the request's trace id, `Activity.reference`; none when no span is there), and no count. Only a defect writes it:

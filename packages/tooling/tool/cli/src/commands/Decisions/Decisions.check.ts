@@ -11,7 +11,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -65,7 +65,10 @@ export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsF
 })
 
 /** What one decision file's name and frontmatter lack; nothing when it is whole. */
-const lacks = (file: string, text: string): ReadonlyArray<DecisionsFinding> => {
+const lacks: {
+  (text: string): (file: string) => ReadonlyArray<DecisionsFinding>
+  (file: string, text: string): ReadonlyArray<DecisionsFinding>
+} = dual(2, (file: string, text: string): ReadonlyArray<DecisionsFinding> => {
   if (!isNamed(file)) return [DecisionsFinding.cases.Misnamed.make({ file })]
   const has = (name: string, holds: (value: string) => boolean): ReadonlyArray<DecisionsFinding> =>
     pipe(field(name)(text), O.exists(holds))
@@ -77,7 +80,7 @@ const lacks = (file: string, text: string): ReadonlyArray<DecisionsFinding> => {
     has("date", (value) => Str.startsWith(value)(baseName(file))),
     has("state", S.is(DecisionState))
   ])
-}
+})
 
 /** Every file under the folders a log or a decision may be in, and the logs at the root, each from the root. */
 export const candidates: Effect.Effect<ReadonlyArray<string>, RepoError, Repo> = Effect.gen(function* () {

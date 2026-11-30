@@ -2,7 +2,7 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "c5cebd5c9de7077493cb9ccaaa18e1d4f73da0b0",
+    "commit": "c10795d399a9a0b9dcbb1b2ee02d562fcc722896",
     "path": "packages/foundation/modeling/schema",
     "license": "MIT"
   },
@@ -23,14 +23,14 @@
   "files": [
     {
       "path": "src/LiteralKit/LiteralKit.errors.ts",
-      "sourceSha256": "818b2b6961bf5c5cc3d7e976cd636675a31c3c0e1959ddd924638a70c4c21c1b",
-      "sha256": "818b2b6961bf5c5cc3d7e976cd636675a31c3c0e1959ddd924638a70c4c21c1b",
+      "sourceSha256": "3cd64138419f7bc06abc42222af7a487be153977ceeb1ffe98805df767a634e4",
+      "sha256": "3cd64138419f7bc06abc42222af7a487be153977ceeb1ffe98805df767a634e4",
       "rewrites": []
     },
     {
       "path": "src/LiteralKit/LiteralKit.schema.ts",
-      "sourceSha256": "a9f53fb522832a3ba78e4db1f0250ce7648ad481238a5402753c9c6f490dbe59",
-      "sha256": "e362aaadb28b72424aa43a91bc3b2b0c1f6e7ea293e5d77ffc92993abb5e1386",
+      "sourceSha256": "506d1b769dc877679a8de8114e46d42529e29733e344b4f35d8c264f7ec80ab8",
+      "sha256": "35b0c80e029c0c0615d91dd38ea5d1e869122310817d4488cadb9d35989fad60",
       "rewrites": [],
       "patches": [
         {
@@ -47,8 +47,8 @@
     },
     {
       "path": "src/LiteralKit/internal/builders.ts",
-      "sourceSha256": "3018080d9c5ba84cc5c43085ff7b9ee7c241c489cf93cae531bbee7b1aefc216",
-      "sha256": "561c273498f772ccb6e8e89c018548bdd039c5306ca29275e2c631e4cbb4fc95",
+      "sourceSha256": "83a370c850af449503e08e023d2f6a6619b9667338b49e9d2e967a8e0542fec8",
+      "sha256": "09f9c7a886a593a97797866be590bec1f82372ef0da6eb6f41c4f66ff368e35f",
       "rewrites": [],
       "patches": [
         {
@@ -65,8 +65,8 @@
     },
     {
       "path": "src/SchemaUtils/defectDiagnostics.ts",
-      "sourceSha256": "bf77ce7e60f8ec21da0f633a0e8d5cccb5576ae28add9d16d8420a8d9cbd3471",
-      "sha256": "bf77ce7e60f8ec21da0f633a0e8d5cccb5576ae28add9d16d8420a8d9cbd3471",
+      "sourceSha256": "d3b0b6a2de8b7ff52d4f01c2dee7605ed5ce8978ebbcf3e04bb80ab8a98acbcf",
+      "sha256": "d3b0b6a2de8b7ff52d4f01c2dee7605ed5ce8978ebbcf3e04bb80ab8a98acbcf",
       "rewrites": []
     },
     {
@@ -77,8 +77,8 @@
     },
     {
       "path": "src/SchemaUtils/internal/staticDescriptors.ts",
-      "sourceSha256": "0f3f50d2154c9fcc344d81cafd7be0092d467493e2ea386d86390b858c0f46dc",
-      "sha256": "0f3f50d2154c9fcc344d81cafd7be0092d467493e2ea386d86390b858c0f46dc",
+      "sourceSha256": "cdc1bfe159c47c3a7b5d6c4a6733583e422433ee1af253b98be4f07106b9af85",
+      "sha256": "cdc1bfe159c47c3a7b5d6c4a6733583e422433ee1af253b98be4f07106b9af85",
       "rewrites": []
     },
     {
@@ -101,8 +101,8 @@
     },
     {
       "path": "src/SchemaUtils/withKeyDefaults.ts",
-      "sourceSha256": "7bda45225fd6f22e88a26f615447ec3188f4bfb17d4bc93345ec01abdef01b30",
-      "sha256": "7bda45225fd6f22e88a26f615447ec3188f4bfb17d4bc93345ec01abdef01b30",
+      "sourceSha256": "43e13368d1e4e3b3acf09a23cab0100f0cbf6faa3c9e0884c2fdd0f7d76078a0",
+      "sha256": "43e13368d1e4e3b3acf09a23cab0100f0cbf6faa3c9e0884c2fdd0f7d76078a0",
       "rewrites": []
     },
     {
@@ -118,9 +118,15 @@
       "rewrites": []
     },
     {
+      "path": "src/internal/SchemaId.ts",
+      "sourceSha256": "7a11a7883a278d7c299bec5fe5ad8176517312953ec42019c2bb8e8c6f3f4598",
+      "sha256": "7a11a7883a278d7c299bec5fe5ad8176517312953ec42019c2bb8e8c6f3f4598",
+      "rewrites": []
+    },
+    {
       "path": "test/LiteralKit.test.ts",
-      "sourceSha256": "4331a6c2de527e02958ddde7ca7f0316ba78a9d3edc56cef2cc108b9362cef96",
-      "sha256": "4795a499024db3c1cf939321fe5351d699bc121ff4dce9504db083b7aab88172",
+      "sourceSha256": "31f0e80dbb3f66b465a70e04abe4d3ecc89c1b6cb571d554769d0446b30f8e5d",
+      "sha256": "e159f6ea6aa15b5a0221cbb9574bb09e55aa141cc667aa57cf0087c6c19d9dbb",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest",
         "@beep/fc-runs -> ./support/fcRuns.ts"
@@ -128,8 +134,8 @@
     },
     {
       "path": "test/collectAnnotationsAt.test.ts",
-      "sourceSha256": "cbf98a201e051ca8da18e8acb859336665a6ee37014d1d8eccfcb6e72e3716d0",
-      "sha256": "c1953470dee892c5db139f9059602593129ab7332c5d5f8ea6848730d3b85b34",
+      "sourceSha256": "b251be6d20d78a731a860cfbcf1d6b6a689218f4edda8c97e19b01fd3a7f0597",
+      "sha256": "d5a77be5d3a76eb8960b7dcbe02149bf39a1357c395de6183c04dac2fe8560f5",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ]

@@ -645,8 +645,12 @@ const tokenChecked = Effect.gen(function* () {
   return O.some(said.success.hostname)
 })
 
-const opFailed = (what: string, said: string) =>
+const opFailed: {
+  (said: string): (what: string) => Effect.Effect<never, SetupStopped, never>
+  (what: string, said: string): Effect.Effect<never, SetupStopped, never>
+} = dual(2, (what: string, said: string): Effect.Effect<never, SetupStopped, never> =>
   stop(`1Password: ${what} failed: ${Str.trim(said)}. Nothing was written to ${opEnvFile}.`)
+)
 
 /** The owner's own references file as it stands, or nothing when he has none. */
 const ownText = Effect.gen(function* () {
@@ -891,18 +895,29 @@ const deploy: {
   })
 )
 
-const perform = (
-  options: SetupOptions,
-  found: Found
-): ((step: Step) => Effect.Effect<Found, SetupStopped | RepoError, Workstation | Repo>) =>
-  Step.match({
-    PreviewPassword: () => previewPassword(options, found),
-    Cloudflare: (step) => cloudflare(step.roles, options, found),
-    Profile: (step) => profile(step, options, found),
-    StateStore: (step) => stateStore(step.role, options, found),
-    GitHubLogin: () => gitHubLogin(options, found),
-    Deploy: (step) => deploy(step.target, options, found)
-  })
+const perform: {
+  (
+    options: SetupOptions
+  ): (found: Found) => (step: Step) => Effect.Effect<Found, SetupStopped | RepoError, Workstation | Repo>
+  (
+    found: Found,
+    options: SetupOptions
+  ): (step: Step) => Effect.Effect<Found, SetupStopped | RepoError, Workstation | Repo>
+} = dual(
+  2,
+  (
+    found: Found,
+    options: SetupOptions
+  ): ((step: Step) => Effect.Effect<Found, SetupStopped | RepoError, Workstation | Repo>) =>
+    Step.match({
+      PreviewPassword: () => previewPassword(options, found),
+      Cloudflare: (step) => cloudflare(step.roles, options, found),
+      Profile: (step) => profile(step, options, found),
+      StateStore: (step) => stateStore(step.role, options, found),
+      GitHubLogin: () => gitHubLogin(options, found),
+      Deploy: (step) => deploy(step.target, options, found)
+    })
+)
 
 /**
  * Runs the setup: a dry run prints its steps and starts nothing; a real run refuses anything but a person at a
@@ -964,7 +979,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
     () => initialFound({ previewByToken, previewSubdomain }),
     (found, step, index) =>
       workstation.say(`\nStep ${index + 1} of ${steps.length}: ${stepTitle(step)}.`).pipe(
-        Effect.andThen(perform(options, found)(step)),
+        Effect.andThen(perform(found, options)(step)),
         // A stop inside a step says what stopped it; what the steps before it made is still there.
         Effect.catchTag("SetupStopped", (stopped) =>
           stop(

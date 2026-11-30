@@ -3,6 +3,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -15,8 +16,12 @@ import { SchemaIdiomHintInput } from "../src/commands/SchemaIdioms/SchemaIdiomHi
 import { SCHEMA_IDIOM_TELLS, SCHEMA_PRIMITIVE_HEADS } from "../src/commands/SchemaIdioms/SchemaIdiomTells.data.ts"
 import { SCHEMA_INDEX_DIRECTORY } from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 
-const indexLists = (text: string, name: string): boolean =>
+const indexLists: {
+  (name: string): (text: string) => boolean
+  (text: string, name: string): boolean
+} = dual(2, (text: string, name: string): boolean =>
   A.some(Str.split(text, "\n"), (line) => Str.startsWith(`- S.${name} `)(line) || Str.startsWith(`- S.${name}:`)(line))
+)
 
 const IMPORT = 'import * as S from "effect/Schema";'
 
@@ -24,12 +29,16 @@ const TRANSFORMATION_IMPORT = 'import * as T from "effect/SchemaTransformation";
 
 const lines = (...rows: ReadonlyArray<string>): string => A.join([IMPORT, ...rows, ""], "\n")
 
-const hintsAt = (text: string, file: string, written: O.Option<A.NonEmptyReadonlyArray<string>>) =>
+const hintsAt: {
+  (file: string, written: O.Option<A.NonEmptyReadonlyArray<string>>): (text: string) => ReadonlyArray<string>
+  (text: string, file: string, written: O.Option<A.NonEmptyReadonlyArray<string>>): ReadonlyArray<string>
+} = dual(3, (text: string, file: string, written: O.Option<A.NonEmptyReadonlyArray<string>>): ReadonlyArray<string> =>
   A.map(
     schemaIdiomHints(SchemaIdiomHintInput.make({ file, text, written })),
     (hint) =>
       `L${hint.line} ${hint.field}${O.match(hint.schemaIdentifier, { onNone: () => "", onSome: (name) => ` (${name})` })} ${hint.kind} ${hint.wire}`
   )
+)
 
 const hintsOf = (text: string) => hintsAt(text, "src/Fixture.ts", O.none())
 

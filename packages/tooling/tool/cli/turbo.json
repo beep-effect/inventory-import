@@ -6,6 +6,7 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.sort-imports.jsonc",
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/.claude/settings.json",

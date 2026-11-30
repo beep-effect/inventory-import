@@ -38,12 +38,18 @@ export type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 
 const $I = $OpenrouterId.create("OpenRouter")
 
+type TokenCapped<A, E, R> = Effect.Effect<A, E, R> | Effect.Effect<A, E, Exclude<R, OpenRouterLanguageModel.Config>>
+
 /** The cap on an answer's length, per call, as OpenRouter's request field. */
-const withMaxTokens = <A, E, R>(effect: Effect.Effect<A, E, R>, maxOutputTokens: O.Option<number>) =>
+const withMaxTokens: {
+  (maxOutputTokens: O.Option<number>): <A, E, R>(effect: Effect.Effect<A, E, R>) => TokenCapped<A, E, R>
+  <A, E, R>(effect: Effect.Effect<A, E, R>, maxOutputTokens: O.Option<number>): TokenCapped<A, E, R>
+} = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, maxOutputTokens: O.Option<number>): TokenCapped<A, E, R> =>
   O.match(maxOutputTokens, {
     onNone: () => effect,
     onSome: (max_tokens) => OpenRouterLanguageModel.withConfigOverride(effect, { max_tokens })
   })
+)
 
 /**
  * What the model service does: what will answer, and one structured answer.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -40,9 +41,47 @@ const finalised = `a try statement with a finally: write ${forFinally}`
 const both = `a try statement with a catch and a finally: write ${forCatch}; ${forFinally}`
 const inExample = `a try statement with a catch in a doc comment's example: show ${forCatch}`
 
+type OffOptions = { readonly rules?: string }
+
 /** A comment that turns rules off, put together here so this file holds none itself: the laws read it too. */
-const off = (tool: "oxlint" | "eslint", scope: "" | "-next-line" | "-line", rules = "") =>
-  Str.trim(`${tool}-disable${scope} ${rules}`)
+const off: {
+  (
+    scope: "" | "-next-line" | "-line",
+    options: OffOptions
+  ): (
+    tool: "oxlint" | "eslint"
+  ) =>
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}`
+  (
+    tool: "oxlint" | "eslint",
+    scope: "" | "-next-line" | "-line",
+    options: OffOptions
+  ):
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}`
+} = dual(
+  3,
+  (
+    tool: "oxlint" | "eslint",
+    scope: "" | "-next-line" | "-line",
+    { rules = "" }: OffOptions
+  ):
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}` => Str.trim(`${tool}-disable${scope} ${rules}`)
+)
 
 // What replaces a try statement, and the word where it is no statement: a member's name, a key, a string, a
 // comment, a function's name, and `Effect.try` in a doc comment's example, under a tag and in a fence.
@@ -369,11 +408,11 @@ describe("laws try", () => {
   it.effect("refuses a comment that turns a rule against try off, and is not turned off by it", () =>
     Effect.gen(function* () {
       const file = "packages/client/src/Tab.ts"
-      const silenced = `// ${off("eslint", "-next-line", "no-restricted-syntax")}
+      const silenced = `// ${off("eslint", "-next-line", { rules: "no-restricted-syntax" })}
 try { go() } catch {}
-/* ${off("oxlint", "")} */
-// ${off("oxlint", "-line", "my/no-try-statement -- legacy")}
-// ${off("eslint", "-next-line", "no-console")}
+/* ${off("oxlint", "", {})} */
+// ${off("oxlint", "-line", { rules: "my/no-try-statement -- legacy" })}
+// ${off("eslint", "-next-line", { rules: "no-console" })}
 // try:check-ignore-next-line
 try { go() } catch {}
 `

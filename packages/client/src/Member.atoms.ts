@@ -6,8 +6,9 @@
  *
  * The one thing not to break: one page is one member's. While who is signed in is asked again, the page keeps the
  * member it had, and nothing is written until the answer comes; an answer that is somebody else, another organization
- * or nobody is never given to the page at all: the page is left, with a full page load (`answeredFor`), so nothing a
- * person typed, chose or read is there for whoever is next. The one exception is the person's own switch of
+ * or nobody is never given to the page at all: the page says so and is left, with a full page load, when the person
+ * presses Reload (`answeredFor`, `stalePage` in the access screens), so nothing a person typed, chose or read is there
+ * for whoever is next. The one exception is the person's own switch of
  * organization, which keeps their reads (Benjamin, 2026-11-19): what a screen holds beside its reads is then started
  * again (`ofMember`).
  *
@@ -15,6 +16,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -124,8 +126,8 @@ export const askedOfAnswer = (session: AsyncResult.AsyncResult<unknown, unknown>
 /**
  * A session's answer, as the page takes it. The member the page has (`before`) is still who is signed in, or the page
  * had nobody yet, or the person chose the organization it names (`chosen`): the answer, and the page goes on. Anybody
- * else, another organization or nobody: the page is left (`leave`, a full page load), and it never hears the answer.
- * Until it has gone it keeps asking, so it shows nothing as, and writes nothing as, whoever is signed in now.
+ * else, another organization or nobody: `leave` is called (the page says so, and is left with a full page load on a
+ * press), and it never hears the answer. Until it has gone it keeps asking, so it shows nothing as, and writes nothing as, whoever is signed in now.
  */
 export const answeredFor = <Answer>(input: {
   readonly answer: Answer
@@ -145,32 +147,35 @@ interface Owned<A> {
 }
 
 /** A member's state, held in an atom made by `as`: `ofMember` and `keptOfMember`. */
-const followingMember = <A>(
-  initial: () => A,
-  as: (state: Atom.Writable<Owned<A>, A>) => Atom.Writable<Owned<A>, A>
-): Atom.Writable<A> => {
-  const held: Atom.Writable<Owned<A>, A> = as(
-    Atom.writable(
-      (get): Owned<A> => {
-        const of = get(memberKey)
-        // Built again for the same member (the session was asked again, and answered the same): what it holds stays.
-        return O.match(
-          O.filter(get.self<Owned<A>>(), (before) => before.of === of),
-          {
-            onSome: (before) => before,
-            onNone: () => ({ of, value: initial() })
-          }
-        )
-      },
-      // Read first: one that is written before anything read it would not follow the member, and outlive them.
-      (ctx, next: A) => ctx.setSelf({ of: ctx.get(held).of, value: next })
+const followingMember: {
+  <A>(as: (state: Atom.Writable<Owned<A>, A>) => Atom.Writable<Owned<A>, A>): (initial: () => A) => Atom.Writable<A>
+  <A>(initial: () => A, as: (state: Atom.Writable<Owned<A>, A>) => Atom.Writable<Owned<A>, A>): Atom.Writable<A>
+} = dual(
+  2,
+  <A>(initial: () => A, as: (state: Atom.Writable<Owned<A>, A>) => Atom.Writable<Owned<A>, A>): Atom.Writable<A> => {
+    const held: Atom.Writable<Owned<A>, A> = as(
+      Atom.writable(
+        (get): Owned<A> => {
+          const of = get(memberKey)
+          // Built again for the same member (the session was asked again, and answered the same): what it holds stays.
+          return O.match(
+            O.filter(get.self<Owned<A>>(), (before) => before.of === of),
+            {
+              onSome: (before) => before,
+              onNone: () => ({ of, value: initial() })
+            }
+          )
+        },
+        // Read first: one that is written before anything read it would not follow the member, and outlive them.
+        (ctx, next: A) => ctx.setSelf({ of: ctx.get(held).of, value: next })
+      )
     )
-  )
-  return Atom.writable(
-    (get) => get(held).value,
-    (ctx, next: A) => ctx.set(held, next)
-  )
-}
+    return Atom.writable(
+      (get) => get(held).value,
+      (ctx, next: A) => ctx.set(held, next)
+    )
+  }
+)
 
 /**
  * State a screen holds that belongs to whoever is signed in and is not a read (what is typed, chosen or open): it

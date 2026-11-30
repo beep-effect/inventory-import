@@ -19,8 +19,9 @@ import { consoleLines } from "./support/console.ts"
 const printLines = emit((line: Line) => line)
 
 describe("emit", () => {
-  it.effect("prints out lines on standard output and err lines on standard error, in order, then fails", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints out lines on standard output and err lines on standard error, in order, then fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* Effect.result(
         printLines([out("first said"), err("first refused"), out("second said"), err("second refused")])
       )
@@ -31,16 +32,18 @@ describe("emit", () => {
     })
   )
 
-  it.effect("passes a report with only out lines, prints nothing on standard error, and answers the count", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a report with only out lines, prints nothing on standard error, and answers the count",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CheckFailed> {
       const count = yield* printLines([out("one"), out("two")])
       const [logs, errors] = yield* consoleLines
       expect([count, logs, errors]).toEqual([2, ["one", "two"], []])
     })
   )
 
-  it.effect("prints nothing and passes when a rule found nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints nothing and passes when a rule found nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CheckFailed> {
       const count = yield* printLines([])
       const [logs, errors] = yield* consoleLines
       expect([count, logs, errors]).toEqual([0, [], []])
