@@ -15,27 +15,95 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | # | Step | Returns (estimate, of the run) | Waits on | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Upload `.turbo/runs/*.json` from both jobs; record ten runs as the baseline | nothing; turns every estimate into a number | nothing | done [notes](history/2026-11-29-status-notes.md) |
-| 2 | Start the proofs' three long tasks at once: jobs for prove, verify, and fold with mutants:sample; "Proofs and search of the model" stays as the job that waits for them | 1 to 2 min on a full miss alone; about 4 min with step 3 | nothing | doing [notes](history/2026-11-29-status-notes.md) |
-| 3 | Split the check: `catalog-web:test`; `app:test:slow` with the grid test; everything else; "Check, test and build" stays as the job that waits for them | 3 to 5 min | nothing | doing [notes](history/2026-11-29-status-notes.md) |
+| 2 | Start the proofs' three long tasks at once: jobs for prove, verify, and fold with mutants:sample; "Proofs and search of the model" stays as the job that waits for them | 1 to 2 min on a full miss alone; about 4 min with step 3 | nothing | done [seen on CI](#seen-on-ci-2026-11-29) |
+| 3 | Split the check: `catalog-web:test`; `app:test:slow` with the grid test; everything else; "Check, test and build" stays as the job that waits for them | 3 to 5 min | nothing | done [seen on CI](#seen-on-ci-2026-11-29) |
 | 4 | Recover the 8 seeds' failing orderings against the code before each fix, pin them, remove the seed loop; time `catalog-web:test` alone with 2, 3 and 4 Vitest workers and split `Draft.machine.test.ts` by group if workers then share it | 2 to 4 min of the longest task | step 3 for the timing | done [notes](history/2026-11-29-status-notes.md) |
 | 5 | Bring the vendored kit into the hash of prove, verify, mutants and mutants:sample; then take `@beep/repo-cli` out of the root's devDependencies, and bring the CLI's source to the tasks that run it through its own `transit`; the hash experiment both ways | the proofs replay on the 12 of 20 merges that touch only the CLI | nothing | done [notes](history/2026-11-29-status-notes.md) |
 | 6 | `envMode` strict: each task's `env`, the pass-through list found by running `check:full` until it passes, locally and on a branch's CI | nothing; a condition of step 9 | nothing | done [notes](history/2026-11-29-status-notes.md) |
 | 7 | `.dev.vars` out of `build`'s outputs and a check that fails when a build artifact holds one; Node pinned exactly and among the global inputs | nothing; a condition of step 9 | nothing | done [notes](history/2026-11-29-status-notes.md) |
-| 8 | Move `Pwned.slow.test.ts` to a task of its own, never cached; give `test:slow` inputs so the rest can replay | 3 to 5 min where the app's closure is unchanged (22 of the last 40 commits) | step 6 | doing [notes](history/2026-11-29-status-notes.md) |
-| 9 | The Worker: the team's settings declared in `GitHub.stack.ts`; `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` in both jobs (read on a pull request, write on a push to main through the main-only environment, nothing for a fork); `--force` on the check job's tasks on a push to main; the `actions/cache` steps and the key step out of the proofs job; the workstation's lines in `.env.example` | a pull request whose commit passed `bun run check` locally replays those tasks and the proofs; otherwise 2 to 5 min where `bun.lock` is untouched | steps 5 to 8; "By hand" below | doing [notes](history/2026-11-29-status-notes.md) |
+| 8 | Move `Pwned.slow.test.ts` to a task of its own, never cached; give `test:slow` inputs so the rest can replay | 3 to 5 min where the app's closure is unchanged (22 of the last 40 commits) | step 6 | done [seen on CI](#seen-on-ci-2026-11-29) |
+| 9 | The Worker: the team's settings declared in `GitHub.stack.ts`; `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` in both jobs (read on a pull request, write on a push to main through the main-only environment, nothing for a fork); `--force` on the check job's tasks on a push to main; the `actions/cache` steps and the key step out of the proofs job; the workstation's lines in `.env.example` | a pull request whose commit passed `bun run check` locally replays those tasks and the proofs; otherwise 2 to 5 min where `bun.lock` is untouched | steps 5 to 8; "By hand" below | dropped [ci-cache](../ci-cache/SPEC.md) |
 | 10 | One variable for property run counts in `vitest.shared.ts`, in each task's `env`; 500 for `WaitedRows.property` on a pull request, today's counts in the nightly | about 30 s | step 6 | done [notes](history/2026-11-29-status-notes.md) |
 | 11 | Drop `tsc -b` from the app's build if `check` covers it; the CLI's at-scale tests to its slow project; `docs/standards/engineering.md` and CLAUDE.md say what CI now carries; ten runs after, beside the baseline | under a minute together | the rest | done [notes](history/2026-11-29-status-notes.md) |
 | 12 | Run the root laws faster: `check laws` starts about 50 commands one after another, 109 s on a documents-only pull request (#204, run 46305908929), the longest about 9 s | about a minute of `rest` on every pull request, if they run side by side | nothing | todo |
+| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing | todo |
+| 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | todo |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
 figures together, not apart.
 
 ## Blocker
 
-Step 9 is built and cannot be seen working until its tokens are in 1Password and the GitHub stack is deployed: "By
+None of Benjamin's since 2026-11-29: step 9 moved to [ci-cache](../ci-cache/SPEC.md) by
+[his decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md), and ci-speed closes on the rest. The rest is not met yet: the median pull-request run is
+617 s against the 420 s of the acceptance, and the proofs set it ("Seen on CI, 2026-11-29"). Steps 12 to 14 are the
+agent's.
+
+What follows is how step 9 stood when it moved. Step 9 is built and cannot be seen working until its tokens are in 1Password and the GitHub stack is deployed: "By
 hand" 2 and 3 below, each Benjamin's. As of 2026-11-27, 03:34 UTC: the team exists on the Worker (step 1 done), and
 the repository has no `TURBO_CACHE_API` variable, no read-token secret and no `turbo-cache-write` environment, so
 every run still uses turbo's local cache only.
+
+## Seen on CI, 2026-11-29
+
+Read from GitHub Actions on 2026-11-29 and 30, `gh run view` and the `turbo-runs-*` artifacts. Nothing was replayed in
+any run below: the repository still has no `TURBO_CACHE_API` variable and no `turbo-cache-write` environment, so
+"The shared cache" step finds an empty address and turbo keeps its local cache ("Cached: 0 cached" in every job).
+
+### The table's cells
+
+| # | Was | Now | Seen in |
+| --- | --- | --- | --- |
+| 2 | doing | done | every pull request's run since #27, e.g. run 46331966395: "The model's proofs", "The search of the model" and "The model against the review region, and a sample of its mutants" start together, and "Proofs and search of the model" waits for them |
+| 3 | doing | done | the same runs: "Check and test the catalog's screens", "Slow tests and the data grid" and "Check, test and build (all but the two longest)" side by side, with "Two reviewers on one draft" beside them; "Check, test and build" waits for the four. In run 46322979888 (#233) the `rest` part was red and so was the gate |
+| 8 | doing | done | the slow job runs `@inventory/app#test:live` as a task of its own in every run (4 to 7 s, never cached: `"cache": false` in `turbo.json`). `test:slow` is cacheable and replayed on the workstation ("Step 8"); on CI it can replay only once step 9's cache is shared |
+| 9 | doing | dropped | moved to [ci-cache](../ci-cache/SPEC.md), still waiting on "By hand" 2 and 3 |
+| 12 | todo | todo | `check laws` still runs alone in `rest` on a documents-only pull request (run 46332292453) |
+
+### The acceptance boxes
+
+Ticked, with the line that shows each:
+
+- Turbo's own times: `ci.yml` uploads `.turbo/runs/*.json` from `rest`, `web`, `slow` and each model part ("Keep
+  turbo's times"), and "Ten runs after" holds ten runs of them.
+- The check in parallel jobs: the runs under 2 and 3 above. Ruleset `main` requires "Check, test and build" and
+  "Proofs and search of the model". A red part turns its gate red (run 46322979888). #226, #230 and #233 merged over
+  a red gate through the ruleset's admin bypass, so no run shows the block itself.
+- `catalog-web:test` under 200 s over five runs: 113, 142, 182, 144 and 183 s (runs 46326058604, 46327456832,
+  46329288507, 46330560380, 46330891025).
+- No `actions/cache` step for turbo: the only two left are the reasoner's jar (`robot-jar-<sha256>`).
+- Strict `envMode`: `"envMode": "strict"` in `turbo.json`, "Step 6" for the shell variable, and every part of
+  `check:full` green under strict on CI, split across `rest`, `slow`, the model parts and the reasoner. No workflow
+  runs `check:full` by name.
+
+Ticked from the experiments written here, which a run of CI cannot show: the hash experiment ("Step 5, the
+experiment"). The seeds' orderings ("Step 4") are ticked if a summary line per seed counts as its failing output.
+
+Not ticked:
+
+- `.dev.vars` out of the build: "Step 7" gives the counts (115, then 114) and not the file list the box asks for.
+- The proofs in at most 7.5 minutes with nothing replayed. Held on #27's ten runs (417 s at most), not now. The
+  slowest model part on recent runs: 779, 704, 721, 678, 597, 588 and 520 s. `@inventory/catalog-domain#prove` alone
+  took 751, 485, 678, 569 and 695 s over five runs, against 207 to 344 s for `catalog-model#prove` in "Ten runs
+  after".
+- Median pull-request run at most 420 s: the last ten green pull-request runs took 204, 787, 547, 738, 610, 535,
+  730, 597, 688 and 624 s from the run's start to its last job's end, so the median is 617 s (656 s without the
+  documents-only run 46332292453). The longest job alone has a median of 599 s over the same ten, so most of the
+  extra time is in the jobs, not the queue. 361 s was #27's ten on 2026-11-27, and steps 9 and 12 are not done.
+- `check:full` at every commit: several pull requests and three pushes to main (46320677060, 46323152642,
+  46324101561) were red on 2026-11-29. `docs/standards/engineering.md` ("The check on CI") already says what CI
+  carries.
+
+Moved to [ci-cache](../ci-cache/SPEC.md) with step 9 ("By hand" 2 and 3):
+
+- The 403 for team `beep`.
+- "N cached" on a documents-only pull request and on one whose commit passed locally.
+- The next pull request replaying what main's push wrote. Main's push already runs with `--force` and shows
+  "0 cached, 136 total" (run 46332373053).
+- `test:slow` replaying on CI.
+
+What comes next is step 13: the proofs (`catalog-domain#prove`) and the fold now set the run's length, not the slow
+job.
 
 ## By hand, Benjamin's
 

@@ -354,14 +354,16 @@ export type Written = { readonly row: string; readonly patch: Patch; readonly de
 /** Nothing changed: the state as it was, nothing to announce. */
 const unchanged = (state: ReviewState): Outcome => ({ state, label: "", changed: [], focus: O.none(), written: [] })
 
+type SwapResult = { readonly decisions: HashMap.HashMap<string, RowDecision>; readonly mirror: UndoStep }
+
 /**
  * Takes `step` off one stack and puts its mirror on the other: the rows go back to the decisions `step` holds, and
  * the mirror holds the decisions they had a moment ago, so the opposite press brings them back exactly.
  */
-const swap = (
-  decisions: HashMap.HashMap<string, RowDecision>,
-  step: UndoStep
-): { readonly decisions: HashMap.HashMap<string, RowDecision>; readonly mirror: UndoStep } => {
+const swap: {
+  (step: UndoStep): (decisions: HashMap.HashMap<string, RowDecision>) => SwapResult
+  (decisions: HashMap.HashMap<string, RowDecision>, step: UndoStep): SwapResult
+} = dual(2, (decisions: HashMap.HashMap<string, RowDecision>, step: UndoStep): SwapResult => {
   const mirror: UndoStep = {
     label: step.label,
     before: HashMap.map(step.before, (_, rowId) => HashMap.get(decisions, rowId)),
@@ -374,10 +376,13 @@ const swap = (
     }
   })
   return { decisions: next, mirror }
-}
+})
 
 /** An undo or a redo: the last step of one stack taken off and its mirror put on the other. */
-const travel = (state: ReviewState, way: "undo" | "redo"): Outcome => {
+const travel: {
+  (way: "undo" | "redo"): (state: ReviewState) => Outcome
+  (state: ReviewState, way: "undo" | "redo"): Outcome
+} = dual(2, (state: ReviewState, way: "undo" | "redo"): Outcome => {
   const from = way === "undo" ? state.undo : state.redo
   return O.match(A.last(from), {
     onNone: () => unchanged(state),
@@ -395,24 +400,37 @@ const travel = (state: ReviewState, way: "undo" | "redo"): Outcome => {
       }
     }
   })
-}
+})
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+const plural: {
+  (one: string, many: string): (n: number) => string
+  (n: number, one: string, many: string): string
+} = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)
 
-const without = (list: ReadonlyArray<string>, item: string): ReadonlyArray<string> =>
+const without: {
+  (item: string): (list: ReadonlyArray<string>) => ReadonlyArray<string>
+  (list: ReadonlyArray<string>, item: string): ReadonlyArray<string>
+} = dual(2, (list: ReadonlyArray<string>, item: string): ReadonlyArray<string> =>
   A.filter(list, (entry) => entry !== item)
+)
 
 /**
  * How many of a row's rivals its keep leaves out: the ones on screen that are not left out already and that nobody
  * kept or typed a value on. These are the rows `build` then shows as left out for the kept row.
  */
-const rivalsLeftOut = (rivals: ReadonlyArray<string>, d: Pick<Deciding, "decisionOf" | "viewOf">): number =>
-  A.filter(
-    rivals,
-    (rival) =>
-      !ReviewDecision.protectsRival(d.decisionOf(rival)) &&
-      O.exists(d.viewOf(rival), (view) => view.status !== "out" && view.status !== "stored")
-  ).length
+const rivalsLeftOut: {
+  (d: Pick<Deciding, "decisionOf" | "viewOf">): (rivals: ReadonlyArray<string>) => number
+  (rivals: ReadonlyArray<string>, d: Pick<Deciding, "decisionOf" | "viewOf">): number
+} = dual(
+  2,
+  (rivals: ReadonlyArray<string>, d: Pick<Deciding, "decisionOf" | "viewOf">): number =>
+    A.filter(
+      rivals,
+      (rival) =>
+        !ReviewDecision.protectsRival(d.decisionOf(rival)) &&
+        O.exists(d.viewOf(rival), (view) => view.status !== "out" && view.status !== "stored")
+    ).length
+)
 
 /** What one decision being taken has to hand: the rows as they stand, and the decisions it writes. */
 interface Deciding {
@@ -511,7 +529,10 @@ const decide: {
 })
 
 /** A fix's column taken out of force on one decision: no longer accepted, and undone. */
-const reverting = (decision: O.Option<RowDecision>, column: string): RowDecision =>
+const reverting: {
+  (column: string): (decision: O.Option<RowDecision>) => RowDecision
+  (decision: O.Option<RowDecision>, column: string): RowDecision
+} = dual(2, (decision: O.Option<RowDecision>, column: string): RowDecision =>
   O.match(decision, {
     onNone: () => ReviewDecision.make({ reverted: [column] }),
     onSome: (decision) =>
@@ -521,6 +542,7 @@ const reverting = (decision: O.Option<RowDecision>, column: string): RowDecision
         accepted: without(decision.accepted, column)
       })
   })
+)
 
 const leaving = (): Patch => Patch.cases.leaveOut.make({ kind: "leaveOut" })
 const keeping = (): Patch => Patch.cases.keep.make({ kind: "keep" })
@@ -804,7 +826,10 @@ export function primary(input: {
 }
 
 /** "Needs you 6, Left out 2": the counts that are not zero, each under the word its tab says. */
-const tabTally = (counts: Counts, words: ReviewWords): string =>
+const tabTally: {
+  (words: ReviewWords): (counts: Counts) => string
+  (counts: Counts, words: ReviewWords): string
+} = dual(2, (counts: Counts, words: ReviewWords): string =>
   pipe(
     [
       [words.needs, counts.needs],
@@ -816,6 +841,7 @@ const tabTally = (counts: Counts, words: ReviewWords): string =>
     A.map(([word, n]) => `${word} ${n}`),
     A.join(", ")
   )
+)
 
 /** The status line beside the button: what will not be imported, or that everything will. */
 export const heldLine = dual<

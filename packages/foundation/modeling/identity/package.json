@@ -13,11 +13,15 @@
   "exports": {
     "./package.json": "./package.json",
     ".": "./src/index.ts",
-    "./Curie": "./src/Curie.ts",
+    "./Authority": "./src/Authority.ts",
+    "./Defect": "./src/Defect.ts",
     "./Fibered": "./src/Fibered.ts",
     "./Id": "./src/Id.ts",
     "./IdentityRegistry": "./src/IdentityRegistry.ts",
+    "./Iri": "./src/Iri.ts",
     "./PnLocal": "./src/PnLocal.ts",
+    "./Root": "./src/Root.ts",
+    "./Term": "./src/Term.ts",
     "./Vocab": "./src/Vocab.ts",
     "./index": "./src/index.ts",
     "./packages": "./src/packages.ts"

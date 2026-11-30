@@ -6,10 +6,11 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
@@ -36,8 +37,12 @@ const isActionUndo = Action.guards.undo
 const isActionRedo = Action.guards.redo
 
 /** The set with `id` taken out when it was in, put in when it was not: a tick or a fold pressed again. */
-const flip = (set: HashSet.HashSet<string>, id: string): HashSet.HashSet<string> =>
+const flip: {
+  (id: string): (set: HashSet.HashSet<string>) => HashSet.HashSet<string>
+  (set: HashSet.HashSet<string>, id: string): HashSet.HashSet<string>
+} = dual(2, (set: HashSet.HashSet<string>, id: string): HashSet.HashSet<string> =>
   HashSet.has(set, id) ? HashSet.remove(set, id) : HashSet.add(set, id)
+)
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -394,7 +399,8 @@ export const makeRegionTable: {
       if (O.isSome(registry.get(region.nav).wanted)) requestAnimationFrame(settle)
     }
 
-    const excluded = () => [...registry.get(region.ui).excluded]
+    const excluded = (groupId: string) =>
+      O.match(R.get(registry.get(region.unticked), groupId), { onNone: A.empty<string>, onSome: identity })
     const actions: RowActions = {
       accept: (rowId) => run(Action.cases.accept.make({ rowIds: [rowId] }), O.some(rowId)),
       keep: (rowId) => run(Action.cases.keep.make({ rowId }), O.some(rowId)),
@@ -408,13 +414,14 @@ export const makeRegionTable: {
       peek: (rowId) => A.findFirst(registry.get(region.views), (view) => view.row.id === rowId)
     }
     const groupActions: GroupActions = {
-      accept: (groupId) => run(Action.cases.acceptGroup.make({ groupId, except: excluded() }), O.none()),
-      choose: (groupId, value) => run(Action.cases.chooseGroup.make({ groupId, value, except: excluded() }), O.none()),
+      accept: (groupId) => run(Action.cases.acceptGroup.make({ groupId, except: excluded(groupId) }), O.none()),
+      choose: (groupId, value) =>
+        run(Action.cases.chooseGroup.make({ groupId, value, except: excluded(groupId) }), O.none()),
       leaveOut: (rowIds) => run(Action.cases.leaveOut.make({ rowIds }), O.none()),
       revert: (groupId) => run(Action.cases.revertGroup.make({ groupId }), O.none()),
       acceptRows: (rowIds) => run(Action.cases.accept.make({ rowIds }), O.none()),
       toggle: (rowId) => {
-        if (onPage()) region.change((before) => ({ excluded: flip(before.excluded, rowId) }))
+        if (onPage()) region.toggleGroupRow(rowId)
       },
       fold: (kindId) => {
         if (onPage()) region.change((before) => ({ folded: flip(before.folded, kindId) }))

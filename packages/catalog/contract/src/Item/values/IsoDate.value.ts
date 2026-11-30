@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -34,7 +35,10 @@ export declare namespace IsoDate {
   export type Encoded = string
 }
 
-const daysIn = (year: number, month: number): number =>
+const daysIn: {
+  (year: number): (month: number) => number
+  (month: number, year: number): number
+} = dual(2, (month: number, year: number): number =>
   month === 2
     ? year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
       ? 29
@@ -42,6 +46,7 @@ const daysIn = (year: number, month: number): number =>
     : A.contains([4, 6, 9, 11], month)
       ? 30
       : 31
+)
 
 /**
  * The ISO date for a year, month and day, or none when there is no such day.
@@ -51,7 +56,7 @@ const daysIn = (year: number, month: number): number =>
  */
 export const isoDate = (input: { readonly year: number; readonly month: number; readonly day: number }) => {
   const { year, month, day } = input
-  if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1 || day > daysIn(year, month)) {
+  if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1 || day > daysIn(month, year)) {
     return O.none<string>()
   }
   return O.some(`${year}-${Str.padStart(2, "0")(`${month}`)}-${Str.padStart(2, "0")(`${day}`)}`)

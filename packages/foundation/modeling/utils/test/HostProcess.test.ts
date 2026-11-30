@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/test/HostProcess.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/test/HostProcess.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import {
   currentHostArchitecture,
@@ -48,9 +48,6 @@ describe("HostProcess", () => {
 });
 
 it.layer(NodeServices.layer, { timeout: "5 seconds" })("HostProcess browser-eval guard", (it) => {
-  // Regression guard for the professional-desktop blank shell: evaluating the
-  // `@beep/utils` barrel in an environment with no `process` global (a browser
-  // bundle) must not throw, and the host constants must take their fallbacks.
   it.effect(
     "evaluates the @beep/utils barrel without a process global",
     Effect.fnUntraced(function* () {
@@ -70,7 +67,10 @@ it.layer(NodeServices.layer, { timeout: "5 seconds" })("HostProcess browser-eval
       });
       const output = yield* spawner.string(command);
       const decodedGuardOutput = yield* decodeGuardOutput(Str.trim(output));
-      expect(decodedGuardOutput).toEqual({ platform: "browser", arch: "unknown" });
+      expect(
+        decodedGuardOutput,
+        "a browser bundle has no process global, so the barrel must not throw and the host constants take their fallbacks"
+      ).toEqual({ platform: "browser", arch: "unknown" });
     }),
     30_000
   );
