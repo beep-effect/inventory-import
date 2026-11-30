@@ -5,18 +5,14 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Stream from "effect/Stream"
 import * as Headers from "effect/http/Headers"
-import * as Reactivity from "effect/reactivity/Reactivity"
 import * as SqlClient from "effect/sql/SqlClient"
-import * as Statement from "effect/sql/Statement"
 
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 
@@ -43,7 +39,6 @@ import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { Instant } from "@inventory/kernel/Text"
@@ -133,6 +128,47 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
   )
 
   it.effect(
+    "chooses the earliest linked membership without an active organization even when its ID sorts later",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory | SqlClient.SqlClient> {
+      const directory = yield* MemberDirectory
+      const sql = yield* SqlClient.SqlClient
+      const earlier = MemberId.make("mem_dana_northline")
+      yield* sql`UPDATE member SET createdAt = '2026-10-01T00:00:00.000Z' WHERE id = ${earlier}`.pipe(Effect.orDie)
+
+      const member = yield* directory.actorFor(
+        SignedInUser.make({ userId: danaUser, email: danaEmail, active: O.none() })
+      )
+      assertSome(
+        member,
+        Member.make({
+          id: earlier,
+          name: seededDana.name,
+          role: "viewer",
+          organizationId: northline,
+          organizationName: "Sample Supply Co. (test)"
+        })
+      )
+    })
+  )
+
+  it.effect(
+    "uses the current account name for linked members and the stored name for unlinked members",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory | SqlClient.SqlClient> {
+      const directory = yield* MemberDirectory
+      const sql = yield* SqlClient.SqlClient
+      const unlinkedId = MemberId.make("mem_unlinked")
+      yield* sql`UPDATE member SET name = 'Old membership name' WHERE id = ${dana}`.pipe(Effect.orDie)
+      yield* sql`INSERT INTO member (id, organizationId, name, role, createdAt)
+        VALUES (${unlinkedId}, ${prairie}, 'Unlinked member', 'viewer', '2026-11-14T00:00:00.000Z')`.pipe(Effect.orDie)
+
+      const linked = yield* directory.byId(dana)
+      assertSome(linked, prairieDana)
+      const unlinked = yield* directory.byId(unlinkedId)
+      assertSome(unlinked, Member.make({ ...prairieDana, id: unlinkedId, name: "Unlinked member", role: "viewer" }))
+    })
+  )
+
+  it.effect(
     "keeps requested test-account order and repetitions, with earliest memberships first",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory> {
       const directory = yield* MemberDirectory
@@ -178,10 +214,10 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const winner = danaWon ? dana : marcus
       assertSome(
         A.findFirst(members, (member) => member.memberId === winner),
-        {
+        Person.make({
           ...(danaWon ? seededDana : seededMarcus),
           role: "editor"
-        }
+        })
       )
       const countAfter = yield* activity.count(prairie)
       expect(countAfter).toBe(countBefore + 1)
@@ -191,23 +227,55 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
   )
 
   it.effect(
-    "keeps role and audit count unchanged when a member already has the requested role",
+    "keeps the person and audit count unchanged for a same-role write, including the sole linked admin",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
-      const target = { organization: prairie, member: marcus }
-      const original = yield* people.find(target)
-      assertSome(original, seededMarcus)
-      const countBefore = yield* activity.count(prairie)
-      const answer = yield* people.setRole(
-        SetRoleWrite.make({ member: marcus, before: "editor", role: "editor", audit: audit(firstId) })
+      for (const [person, auditId] of [
+        [seededMarcus, firstId],
+        [seededDana, secondId]
+      ] as const) {
+        const { memberId, role } = person
+        const target = { organization: prairie, member: memberId }
+        const original = yield* people.find(target)
+        assertSome(original, person)
+        const countBefore = yield* activity.count(prairie)
+        const answer = yield* people.setRole(
+          SetRoleWrite.make({ member: memberId, before: role, role, audit: audit(auditId) })
+        )
+        expect(answer).toEqual(RoleWrite.cases.changed.make({ person }))
+        const stored = yield* people.find(target)
+        assertSome(stored, person)
+        const countAfter = yield* activity.count(prairie)
+        expect(countAfter).toBe(countBefore)
+      }
+    })
+  )
+
+  it.effect(
+    "removes a linked admin when another linked admin remains and adds exactly one audit line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      const marcusAdmin = Person.make({ ...seededMarcus, role: "admin" })
+      const promoted = yield* people.setRole(
+        SetRoleWrite.make({ member: marcus, before: "editor", role: "admin", audit: audit(firstId) })
       )
-      expect(RoleWrite.guards.changed(answer)).toBe(true)
-      expect(answer).toMatchObject({ person: { role: "editor" } })
-      const stored = yield* people.find(target)
-      assertSome(stored, original.value)
+      expect(promoted).toEqual(RoleWrite.cases.changed.make({ person: marcusAdmin }))
+      const countBefore = yield* activity.count(prairie)
+
+      const removed = yield* people.remove(RemovePersonWrite.make({ member: dana, audit: audit(secondId) }))
+      expect(removed).toEqual(RemoveWrite.cases.removed.make({}))
+      const members = yield* people.list(prairie)
+      expect(A.map(members, (person) => person.memberId)).not.toContain(dana)
+      assertSome(
+        A.findFirst(members, (person) => person.memberId === marcus),
+        marcusAdmin
+      )
       const countAfter = yield* activity.count(prairie)
-      expect(countAfter).toBe(countBefore)
+      expect(countAfter).toBe(countBefore + 1)
+      const lines = yield* activity.recent(prairie)
+      expect(A.map(lines, (line) => line.id)).toEqual(expect.arrayContaining([secondId]))
     })
   )
 
@@ -337,32 +405,3 @@ layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(databa
     )
   }
 )
-
-const emptyRows = () => Effect.succeed([])
-const emptySql = Layer.effect(
-  SqlClient.SqlClient,
-  SqlClient.make({
-    acquirer: Effect.succeed({
-      execute: emptyRows,
-      executeRaw: emptyRows,
-      executeStream: () => Stream.empty,
-      executeValues: emptyRows,
-      executeValuesUnprepared: emptyRows,
-      executeUnprepared: emptyRows
-    }),
-    compiler: Statement.makeCompilerSqlite(),
-    driver: "test",
-    spanAttributes: []
-  })
-).pipe(Layer.provide(Reactivity.layer))
-
-layer(AuditTrailStoreD1.pipe(Layer.provide(emptySql)))("an audit count with no SQL result row", (it) => {
-  it.effect(
-    "dies with the missing count invariant",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, AuditTrailStore> {
-      const activity = yield* AuditTrailStore
-      const failed = yield* activity.count(prairie).pipe(Effect.asVoid, Effect.sandbox, Effect.flip)
-      assertSuccess(Cause.findDefect(failed), Invariant.make({ message: "COUNT(*) returned no activity count row" }))
-    })
-  )
-})

@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -111,10 +111,13 @@ describe("Better Auth configuration boundary", () => {
       const refused = yield* Effect.flip(
         Effect.tryPromise({
           try: () => invited.databaseHooks.user.create.before({ ...user, email: "other@example.test" }),
-          catch: S.decodeUnknownOption(S.Struct({ status: S.String }))
-        })
+          catch: rejectedAuthCall
+        }).pipe(Effect.asVoid)
       )
-      assertSome(refused, { status: "FORBIDDEN" })
+      const rejection = yield* S.decodeUnknownEffect(S.Struct({ status: S.String }))(refused.cause).pipe(
+        Effect.mapError(() => refused)
+      )
+      expect(rejection.status).toBe("FORBIDDEN")
     })
   )
 
@@ -137,6 +140,15 @@ describe("Better Auth configuration boundary", () => {
         catch: rejectedAuthCall
       })
       expect(accepted).toBe(true)
+      const otherHash = yield* Effect.tryPromise({
+        try: () => hashPassword("different-password"),
+        catch: rejectedAuthCall
+      })
+      const mismatched = yield* Effect.tryPromise({
+        try: () => verify({ hash: otherHash, password: "stage-password" }),
+        catch: rejectedAuthCall
+      })
+      expect(mismatched).toBe(false)
       const refused = yield* Effect.tryPromise({
         try: () => verify({ hash, password: "held-password" }),
         catch: rejectedAuthCall

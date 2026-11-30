@@ -36,8 +36,12 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
+import { $AccessHostId } from "./internal/identity.ts"
 
-const ActingHeader = S.OptionFromUndefinedOr(MemberId)
+const $I = $AccessHostId.create("AccessTest")
+const ActingHeader = S.OptionFromUndefinedOr(MemberId).pipe(
+  $I.annoteSchema("ActingHeader", { description: "A supplied test member ID, or None when the header is omitted" })
+)
 const defaultMemberId = MemberId.make("mem_dana")
 
 const memberForHeader = Effect.fnUntraced(function* ({
@@ -47,15 +51,11 @@ const memberForHeader = Effect.fnUntraced(function* ({
   readonly directory: MemberDirectoryShape
   readonly header: string | undefined
 }): Effect.fn.Return<Member, NotSignedIn> {
-  const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.option)
-  const member = O.isSome(id)
-    ? yield* O.match(id.value, { onNone: () => directory.byId(defaultMemberId), onSome: directory.byId })
-    : O.none()
-  if (O.isNone(member)) {
-    // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
-    return yield* NotSignedIn.make({ reason: "The test identity names no member of this app." })
-  }
-  return member.value
+  // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
+  const refused = () => NotSignedIn.make({ reason: "The test identity names no member of this app." })
+  const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.mapError(refused))
+  const member = yield* O.match(id, { onNone: () => directory.byId(defaultMemberId), onSome: directory.byId })
+  return yield* Effect.fromOption(member, refused)
 })
 
 /**

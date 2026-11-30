@@ -232,13 +232,12 @@ export const authRules = (input: AuthRulesInput) => {
                     })
                   ).pipe(
                     // Nobody's member yet: Better Auth wants undefined back when there is nothing to change.
-                    Effect.flatMap(
-                      A.match({
-                        onEmpty: () => Effect.undefined,
-                        onNonEmpty: (rows) =>
-                          Effect.succeed({
-                            data: { ...session, activeOrganizationId: A.headNonEmpty(rows).organizationId }
-                          })
+                    Effect.map(
+                      A.matchLeft({
+                        onEmpty: () => undefined,
+                        onNonEmpty: ({ organizationId }) => ({
+                          data: { ...session, activeOrganizationId: organizationId }
+                        })
                       })
                     )
                   )
