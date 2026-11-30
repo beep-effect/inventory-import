@@ -131,7 +131,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
         })
       }
       const inOrganization = (state: AccessMemoryState, organization: OrganizationId) =>
-        A.filter(state.memberships, (row) => !row.removed && row.member.organizationId === organization)
+        A.filter(state.memberships, (row) => MemoryMembership.isCurrentIn(row, organization))
       const candidates = (state: AccessMemoryState, organization: OrganizationId) =>
         A.map(
           A.filter(state.memberships, (row) => row.member.organizationId === organization),
@@ -140,7 +140,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
       const found = (state: AccessMemoryState, organization: OrganizationId, member: MemberId) =>
         A.findFirst(
           state.memberships,
-          (row) => !row.removed && row.member.organizationId === organization && row.member.id === member
+          (row) => MemoryMembership.isCurrentIn(row, organization) && row.member.id === member
         )
 
       const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
@@ -170,9 +170,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           const existing = A.findFirst(
             state.memberships,
             (row) =>
-              !row.removed &&
-              row.member.organizationId === organization &&
-              MemoryMembership.isLinkedTo(row, write.account.userId)
+              MemoryMembership.isCurrentIn(row, organization) && MemoryMembership.isLinkedTo(row, write.account.userId)
           )
           if (O.isSome(existing)) {
             return [AddWrite.cases.alreadyMember.make({ existing: O.some(personOf(state, existing.value)) }), state]

@@ -106,7 +106,7 @@ export const signedIn = ({
   readonly userId: UserId
   readonly email: AccountEmail
   readonly active?: OrganizationId
-}): O.Option<SignedInUser> => SignedInUser.makeOption({ userId, email, active: O.fromUndefinedOr(active) })
+}): SignedInUser => SignedInUser.make({ userId, email, active: O.fromUndefinedOr(active) })
 
 /**
  * Runs an effect as one of the seeded members, as the directory has them now: after a change of role the next

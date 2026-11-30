@@ -5,9 +5,11 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { mayCreateAccount, signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
@@ -77,5 +79,21 @@ it.effect(
     yield* setting.encoding().succeedEffect(open, "open")
     yield* setting.encoding().succeedEffect(closed, "")
     yield* setting.encoding().succeedEffect(invited, "ada@example.com,bo@example.com")
+  })
+)
+
+it.effect("refuses to encode an invitation as unrestricted sign-up", () =>
+  setting
+    .encoding()
+    .failEffect(SignUpInvited.make({ emails: ["open"] }), "Invitations must be lowercase SIGN_UP email tokens")
+)
+
+it.effect(
+  "accepts a 254-character invitation and refuses a 255-character invitation",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const email = `${Str.repeat(252)("a")}@b`
+    yield* setting.decoding().succeedEffect(email, SignUpInvited.make({ emails: [email] }))
+    const refused = yield* Effect.isFailure(S.decodeEffect(SignUpSetting)(`${email}c`))
+    assertTrue(refused)
   })
 )

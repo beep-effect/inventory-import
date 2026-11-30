@@ -83,6 +83,19 @@ it.effect("cannot decode a memory account with an unrelated normalized key", () 
   memoryAccount.decoding().failEffect(unrelatedKey, "Expected an email key normalized from this account's email")
 )
 
+const seedInput = new TestSchema.Asserts(AccessSeedInput)
+
+it.effect(
+  "decodes the seed lookup key and encodes only the original account fields",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const seed = { accounts: [samAccount], memberships: [], lines: [] }
+    const account = MemoryAccount.make({ ...samAccount, emailKey: EmailToFind.make("sam@example.test") })
+    const decoded = AccessSeedInput.make({ accounts: [account] })
+    yield* seedInput.decoding().succeedEffect(seed, decoded)
+    yield* seedInput.encoding().succeedEffect(decoded, seed)
+  })
+)
+
 layer(accessMemory({ accounts: [samAccount] }))("a mixed-case seed account", (it) => {
   it.effect(
     "preserves the display email and stores the independently specified lookup key",

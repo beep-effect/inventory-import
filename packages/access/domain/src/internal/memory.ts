@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -30,6 +31,22 @@ const $I = $AccessDomainId.create("internal/memory")
 const accountFields = { userId: UserId, name: DisplayName, email: AccountEmail }
 const memoryAccountFields = { ...accountFields, emailKey: EmailToFind.pipe(S.toType) }
 
+type SeedFields = S.Struct.Type<typeof accountFields>
+
+const accountFromSeed = SchemaGetter.transformEffect((account: SeedFields) =>
+  S.decodeEffect(EmailToFind)(account.email).pipe(
+    Effect.mapBoth({
+      onSuccess: (emailKey) => ({ ...account, emailKey }),
+      onFailure: (error) => error.issue
+    })
+  )
+)
+const accountToSeed = SchemaGetter.transform(({ userId, name, email }: SeedFields) => ({
+  userId,
+  name,
+  email
+}))
+
 /** A sign-in account, including the email key normalized when the twin is seeded. */
 export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: unique symbol }>()(
   S.Struct(memoryAccountFields).pipe(
@@ -37,17 +54,10 @@ export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: uni
       row.pipe(
         S.decodeTo(
           S.declare(S.is(row), {
-            toCodecArbitrary: () =>
-              S.link<ReturnType<typeof row.make>>()(S.Struct(accountFields), {
-                decode: SchemaGetter.transformEffect((account) =>
-                  S.decodeEffect(EmailToFind)(account.email).pipe(
-                    Effect.mapBoth({
-                      onSuccess: (emailKey) => ({ ...account, emailKey }),
-                      onFailure: (error) => error.issue
-                    })
-                  )
-                ),
-                encode: SchemaGetter.transform(({ userId, name, email }) => ({ userId, name, email }))
+            toCodecArbitrary: (): SchemaAST.Link =>
+              S.link<ReturnType<typeof row.make>>()(SeedAccount.from, {
+                decode: accountFromSeed,
+                encode: accountToSeed
               })
           }).check(
             S.makeFilter(({ email, emailKey }) => O.contains(S.decodeOption(EmailToFind)(email), emailKey), {
@@ -76,6 +86,25 @@ export declare namespace MemoryAccount {
   }
 }
 
+/** A seeded account, preserving its email and deriving its normalized lookup key. */
+export const SeedAccount = MemoryAccount.pipe(
+  S.toType,
+  S.encodeTo(S.Struct(accountFields), {
+    decode: SchemaGetter.map(accountFromSeed, (account) => MemoryAccount.make(account, { disableChecks: true })),
+    encode: accountToSeed
+  }),
+  $AccessDomainId.create("Access.memory").annoteSchema("SeedAccount", {
+    description: "A seeded account, preserving its email and deriving its normalized lookup key"
+  })
+)
+
+/** A decoded seed account with its derived lookup key. */
+export type SeedAccount = typeof SeedAccount.Type
+/** The encoded seed account fields supplied to the twin. */
+export declare namespace SeedAccount {
+  export type Encoded = Pick<MemoryAccount.Encoded, "userId" | "name" | "email">
+}
+
 /** A membership row, including its account link and joining time when known. */
 export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -96,6 +125,10 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
   /** Whether the membership has a link to this account. */
   static readonly isLinkedTo = (row: MemoryMembership, userId: UserId): boolean =>
     O.exists(row.userId, (id) => id === userId)
+
+  /** Whether the membership is current in the given organization. */
+  static readonly isCurrentIn = (row: MemoryMembership, organization: Member["organizationId"]): boolean =>
+    !row.removed && row.member.organizationId === organization
 }
 /** The encoded value of `MemoryMembership`, written out: the membership row as a seed gives it. */
 export declare namespace MemoryMembership {

@@ -5,7 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -19,7 +19,7 @@ import { TestAccountsOffer } from "@inventory/access-contract/Session/values/Tes
 import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, membersOfActor, sessionState } from "@inventory/access-domain/Session/Session.handler"
-import { UserId } from "@inventory/kernel/Ids"
+import { MemberId, UserId } from "@inventory/kernel/Ids"
 
 import {
   as,
@@ -45,7 +45,11 @@ const testAccounts = TestAccountsOffer.make({
     })
   ]
 })
-const withOffer = SignInFeatures.make({ ...features, testAccounts: O.some(testAccounts) })
+const withOffer = SignInFeatures.make({
+  testAccounts: O.some(testAccounts),
+  pwnedPasswordCheck: true,
+  signUp: "invited"
+})
 
 const firstMembership = MemoryMembership.make({
   ...danaAtSupply,
@@ -65,17 +69,28 @@ layer(accessMemory(seed))("the session", (it) => {
 
   it.effect("signed up and in no organization: said so, and the answer has an email and no actor", () =>
     Effect.gen(function* () {
-      const sam = signedIn(samAccount)
+      const sam = O.some(signedIn(samAccount))
       const refused = yield* sam.pipe(actorOf, Effect.flip)
       expect(refused.reason).toBe("You are signed in but not part of an organization yet.")
       const state = yield* sessionState({ user: sam, features })
       expect(state).toEqual({ status: "no-organization", email: "Sam@Example.test", organizations: [], features })
       // Not a member of the organization the session names: no access there, and it is said without naming it.
-      const elsewhere = yield* signedIn({ ...marcusAccount, active: elena.member.organizationId }).pipe(
+      const elsewhere = yield* O.some(signedIn({ ...marcusAccount, active: elena.member.organizationId })).pipe(
         actorOf,
         Effect.flip
       )
       expect(elsewhere.reason).toBe("You are no longer a member of that organization.")
+    })
+  )
+
+  it.effect(
+    "looks up a known member by ID and returns none for an unknown ID",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory> {
+      const directory = yield* MemberDirectory
+      const known = yield* directory.byId(elena.member.id)
+      const unknown = yield* directory.byId(MemberId.make("mem_unknown"))
+      assertSome(known, elena.member)
+      assertNone(unknown)
     })
   )
 
@@ -95,8 +110,8 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
         { id: "org_northline", name: "Sample Supply Co. (test)" },
         { id: "org_prairie", name: "Example Works (test)" }
       ]
-      const defaultUser = signedIn(danaAccount)
-      const selectedUser = signedIn({ ...danaAccount, active: dana.member.organizationId })
+      const defaultUser = O.some(signedIn(danaAccount))
+      const selectedUser = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))
       const defaultActor = yield* actorOf(defaultUser)
       const selectedActor = yield* actorOf(selectedUser)
       expect(defaultActor).toEqual(firstMembership.member)
@@ -107,8 +122,7 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
       expect(first.actor).toEqual(firstMembership.member)
       expect(first.email).toBe(danaAccount.email)
       expect(first.organizations).toEqual(choices)
-      assertSome(first.features.testAccounts, testAccounts)
-      expect(A.some(first.features.testAccounts.value.accounts, (account) => account.email !== first.email)).toBe(true)
+      expect(first.features).toEqual(withOffer)
 
       const chosen = yield* sessionState({ user: selectedUser, features })
       assertTrue(SessionState.guards.ready(chosen))

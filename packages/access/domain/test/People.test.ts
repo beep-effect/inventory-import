@@ -35,7 +35,7 @@ import { Account } from "@inventory/access-domain/People/values/Account.value"
 import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
 import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
 import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
-import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, sessionState } from "@inventory/access-domain/Session/Session.handler"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
@@ -198,8 +198,8 @@ describe("people", () => {
         MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
         const added = yield* add(elenaAccount.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
-        const works = yield* actorOf(signedIn({ ...elenaAccount, active: dana.member.organizationId }))
-        const supply = yield* actorOf(signedIn({ ...elenaAccount, active: elena.member.organizationId }))
+        const works = yield* actorOf(O.some(signedIn({ ...elenaAccount, active: dana.member.organizationId })))
+        const supply = yield* actorOf(O.some(signedIn({ ...elenaAccount, active: elena.member.organizationId })))
         expect(added.memberId).not.toBe(elena.member.id)
         expect([works.id, works.organizationId, works.role]).toEqual([
           added.memberId,
@@ -305,7 +305,7 @@ describe("people", () => {
         const left = yield* listPeople().pipe(as(marcus))
         expect(A.map(left, (person) => person.name)).toEqual(["Marcus Oyelaran", "Priya Raman"])
         // Removed: their account no longer opens this organization, and they cannot be removed twice.
-        const user = signedIn({ ...danaAccount, active: dana.member.organizationId })
+        const user = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))
         const refused = yield* user.pipe(actorOf, Effect.flip)
         expect(refused.reason).toBe("You are no longer a member of that organization.")
         const request = yield* Effect.sync(() => expect.unreachable("a removed member cannot act")).pipe(
@@ -323,7 +323,7 @@ describe("people", () => {
           organizations: choices,
           features
         })
-        const surviving = signedIn({ ...danaAccount, active: danaAtSupply.member.organizationId })
+        const surviving = O.some(signedIn({ ...danaAccount, active: danaAtSupply.member.organizationId }))
         const remainingSession = yield* sessionState({ user: surviving, features })
         expect(remainingSession).toEqual({
           status: "ready",
@@ -345,12 +345,49 @@ describe("people", () => {
             userId: O.none()
           })
         )
+        const directory = yield* MemberDirectory
+        const historicalMember = yield* directory.byId(self)
+        const currentMember = yield* directory.stillIn(dana.member)
+        assertSome(historicalMember, retired.value.member)
+        assertNone(currentMember)
         yield* refusedAs(removePerson(self).pipe(as(marcus)), PersonNotFound)
         yield* reads(lines.pipe(as(marcus)), [
           "Removed a person: Dana Whitfield (editor)",
           "Changed a role: Priya Raman: viewer to admin",
           "Changed a role: Dana Whitfield: admin to editor",
           "Changed a role: Marcus Oyelaran: editor to admin"
+        ])
+      })
+    )
+  })
+
+  layer(App)("a former member rejoins", (it) => {
+    it.effect(
+      "creates a new sign-in membership and preserves the retired one",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof removePerson>>
+        | NotSignedIn
+        | S.SchemaError
+        | AddPersonProblem
+        | Cause.NoSuchElementError,
+        AccessMemoryRef | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
+        yield* removePerson(marcus.member.id).pipe(as(dana))
+        const added = yield* add(marcusAccount.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
+        expect(added.memberId).not.toBe(marcus.member.id)
+
+        const ref = yield* AccessMemoryRef
+        const state = yield* Ref.get(ref)
+        assertSome(
+          A.findFirst(state.memberships, (row) => row.member.id === marcus.member.id),
+          MemoryMembership.make({ ...marcus, removed: true, userId: O.none() })
+        )
+        const actor = yield* actorOf(O.some(signedIn({ ...marcusAccount, active: dana.member.organizationId })))
+        expect(actor.id).toBe(added.memberId)
+        yield* reads(lines.pipe(as(dana)), [
+          "Added a person: Marcus Oyelaran as editor",
+          "Removed a person: Marcus Oyelaran (editor)"
         ])
       })
     )

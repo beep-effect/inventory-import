@@ -10,10 +10,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
@@ -24,7 +21,7 @@ import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
-import { $AccessDomainId } from "../internal/identity.ts"
+import { Said } from "../internal/peopleAudit.ts"
 import { alreadyMember, noAccount } from "./AddPerson.rules.ts"
 import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
 import type { PeopleStoreShape } from "./PeopleStore.port.ts"
@@ -32,19 +29,6 @@ import { AddPersonWrite, PeopleStore, RemovePersonWrite, SetRoleWrite } from "./
 import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
 import { RoleWrite } from "./values/RoleWrite.value.ts"
-
-const $I = $AccessDomainId.create("People/People")
-
-const PeopleAction = LiteralKit(["Added a person", "Changed a role", "Removed a person"]).pipe(
-  $I.annoteSchema("PeopleAction", { description: "The action recorded for a change to an organization's people" })
-)
-
-/** The action and detail displayed for a People audit line. */
-class Said extends S.Opaque<Said, { readonly brand: unique symbol }>()(
-  S.Struct({ action: PeopleAction, detail: Activity.fields.detail }).pipe(
-    $I.annoteSchema("Said", { description: "What a People audit line says happened" })
-  )
-) {}
 
 /** The audit line of something `actor` did to their organization's people, stamped now. */
 const auditLine: {

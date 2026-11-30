@@ -18,10 +18,14 @@ import { SignUpInvited, SignUpOpen, SignUpRule } from "@inventory/access-domain/
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 
+import { PeopleAction, Said } from "../src/internal/peopleAudit.ts"
+
 for (const [name, schema] of [
   ["AccessSeedInput", AccessSeedInput],
   ["Account", Account],
   ["AdminCandidate", AdminCandidate],
+  ["PeopleAction", PeopleAction],
+  ["Said", Said],
   ["AddPersonWrite", AddPersonWrite],
   ["SetRoleWrite", SetRoleWrite],
   ["RemovePersonWrite", RemovePersonWrite],
