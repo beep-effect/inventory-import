@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -80,8 +81,8 @@ const ProcessIds = S.Tuple([S.Int, S.Int])
 
 /**
  * The stand-in's two process ids, once it has renamed `ready.json` into its folder: the folder is watched, so the test
- * waits on the file system's own event and not on a clock. The stand-in writes the file 2.1 s after it starts, long
- * after the watch begins; a file already there is read at once.
+ * waits on the file system's own event and not on a clock. The file is looked for once the watch is installed, so a
+ * rename made before then is read at once and one made after is an event.
  */
 const waitForReady = Effect.fn("test.waitForReady")(function* (
   path: string
@@ -89,13 +90,18 @@ const waitForReady = Effect.fn("test.waitForReady")(function* (
   const repo = yield* Repo
   const fs = yield* FileSystem.FileSystem
   const there = repo.exists(path)
-  if (!(yield* there)) {
-    yield* fs.watch(repo.dirname(path)).pipe(
+  const installed = yield* Deferred.make<void>()
+  const appeared = yield* fs
+    .watch(repo.dirname(path), { onReady: () => Deferred.doneUnsafe(installed, Effect.void) })
+    .pipe(
       Stream.mapEffect(() => there),
       Stream.filter(identity),
-      Stream.runHead
+      Stream.runHead,
+      Effect.forkChild
     )
-  }
+  yield* Deferred.await(installed)
+  if (yield* there) yield* Fiber.interrupt(appeared)
+  else yield* Fiber.join(appeared)
   return yield* repo.json(ProcessIds)(path)
 })
 
