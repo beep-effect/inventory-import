@@ -65,8 +65,7 @@ const findingsOfCopy = Effect.fn("findingsOfCopy")(function* (
 })
 
 describe("gate 4, vocabulary coherence", () => {
-  it.effect("finds nothing in the kernel's vocabulary, the committed exception list and the decision log", () =>
-    Effect.gen(function* () {
+  it.effect("finds nothing in the kernel's vocabulary, the committed exception list and the decision log", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       const exceptions = yield* decodeExceptions(exceptionFile)
       expect(coherenceFindings({ vocabulary: decoded, exceptions, decisions })).toEqual([])
@@ -79,8 +78,7 @@ describe("gate 4, vocabulary coherence", () => {
   // section 4.4), so both name 176 now.
   it.effect(
     "the thread's 20 other terms name decision 111, the slice's ninety-six name 176, and so does Party's exception entry",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const decoded = yield* decodeVocabulary(vocabulary)
         const exceptions = yield* decodeExceptions(exceptionFile)
         const named176 = A.filter(termRatifications(decoded), ([, decision]) => decision === 176)
@@ -203,8 +201,7 @@ describe("gate 4, vocabulary coherence", () => {
 
   // Section 6.4's planted mistake: `none` is a legal parent, so the copy decodes, and only C4 can see that no entry
   // of the list allows it. The reason is held to a definition's length, so it is longer than the report's "planted".
-  it.effect("reports exactly C4 on Grant when a copy gives Grant no parent and the list no entry", () =>
-    Effect.gen(function* () {
+  it.effect("reports exactly C4 on Grant when a copy gives Grant no parent and the list no entry", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...vocabulary,
         classes: {
@@ -221,8 +218,7 @@ describe("gate 4, vocabulary coherence", () => {
   )
 
   // The C12 negative: decision 999 has no heading in the real log, which is read unchanged.
-  it.effect("reports exactly C12 on Member when a copy names decision 999", () =>
-    Effect.gen(function* () {
+  it.effect("reports exactly C12 on Member when a copy names decision 999", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const unanswered = {
         ...vocabulary,
         classes: {
@@ -240,8 +236,7 @@ describe("gate 4, vocabulary coherence", () => {
 
   // Report 18 section 4.2: eventTime passes C9 because gist:atDateTime declares no domain and the range xsd:dateTime,
   // eventTime's datatype; the kernel's literal above is the near miss.
-  it.effect("reports exactly C9 on eventTime when atDateTime declares another range, or leaves the gist list", () =>
-    Effect.gen(function* () {
+  it.effect("reports exactly C9 on eventTime when atDateTime declares another range, or leaves the gist list", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const exceptions = yield* decodeExceptions(exceptionFile)
       const { atDateTime, ...others } = vocabulary.gist.properties
       const ranged = yield* decodeVocabulary({
@@ -263,8 +258,7 @@ describe("gate 4, vocabulary coherence", () => {
   // parents; the kernel's literal above is the near miss. Given the range gist:Event, or taken off the list, each fails.
   it.effect(
     "reports exactly C9 on the three address links when hasAddress declares another range, or leaves the list",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const exceptions = yield* decodeExceptions(exceptionFile)
         const { hasAddress, ...others } = vocabulary.gist.properties
         const ranged = yield* decodeVocabulary({
@@ -284,8 +278,7 @@ describe("gate 4, vocabulary coherence", () => {
 
   it.effect(
     "near miss: a copy holding a category, retired terms and gist sub-properties, with Party's entry, passes",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const decoded = yield* decodeVocabulary(constructsVocabulary)
         const exceptions = yield* decodeExceptions(constructsExceptions)
         expect(coherenceFindings({ vocabulary: decoded, exceptions, decisions })).toEqual([])
@@ -297,8 +290,7 @@ describe("gate 4, vocabulary coherence", () => {
 
   it.effect(
     "reports exactly C4 on Party when the copy is read with the committed list, whose entry gives another reason",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const decoded = yield* decodeVocabulary(constructsVocabulary)
         const exceptions = yield* decodeExceptions(exceptionFile)
         expect(named(coherenceFindings({ vocabulary: decoded, exceptions, decisions }))).toEqual([
@@ -307,8 +299,7 @@ describe("gate 4, vocabulary coherence", () => {
       })
   )
 
-  it.effect("reports exactly C7 on Party when the category states an identity criterion", () =>
-    Effect.gen(function* () {
+  it.effect("reports exactly C7 on Party when the category states an identity criterion", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...constructsVocabulary,
         classes: {
@@ -324,8 +315,7 @@ describe("gate 4, vocabulary coherence", () => {
     })
   )
 
-  it.effect("reports exactly C14 on Person when its category parent is Tenant, which is no category", () =>
-    Effect.gen(function* () {
+  it.effect("reports exactly C14 on Person when its category parent is Tenant, which is no category", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...constructsVocabulary,
         classes: {
@@ -338,8 +328,7 @@ describe("gate 4, vocabulary coherence", () => {
     })
   )
 
-  it.effect("reports exactly C15 on Workspace when its successor is no class", () =>
-    Effect.gen(function* () {
+  it.effect("reports exactly C15 on Workspace when its successor is no class", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...constructsVocabulary,
         classes: {
@@ -355,8 +344,7 @@ describe("gate 4, vocabulary coherence", () => {
     })
   )
 
-  it.effect("reports exactly C9 on every relation and attribute under a gist property that leaves the gist list", () =>
-    Effect.gen(function* () {
+  it.effect("reports exactly C9 on every relation and attribute under a gist property that leaves the gist list", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...constructsVocabulary,
         gist: {
@@ -409,15 +397,13 @@ const restingOn = {
 }
 
 describe("gate 4, what a criterion rests on (CQ-I08, V18)", () => {
-  it.effect("near miss: Member on membershipIn, AuditEntry on inTenant and Grant on grantedTo give no finding", () =>
-    Effect.gen(function* () {
+  it.effect("near miss: Member on membershipIn, AuditEntry on inTenant and Grant on grantedTo give no finding", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* findingsOfCopy(restingOn)
       expect(found).toEqual([])
     })
   )
 
-  it.effect("reports exactly C16 on Organization when its criterion rests on its name", () =>
-    Effect.gen(function* () {
+  it.effect("reports exactly C16 on Organization when its criterion rests on its name", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = {
         ...restingOn,
         classes: {
@@ -451,8 +437,7 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
     expect(coverageRows(A.join(table, "\n"))).toStrictEqual([[["Company"], "`id`", ["id"], "`sourceId`"]])
   })
 
-  it.effect("near miss: every name the table places is a term, and no field it leaves has a property of its name", () =>
-    Effect.gen(function* () {
+  it.effect("near miss: every name the table places is a term, and no field it leaves has a property of its name", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       expect(coverageFaults({ report: coverageReport, vocabulary: decoded })).toStrictEqual([])
       // The table covers SPEC's nine types in 74 rows; `UserProfile.email`, unplaced, passes beside the concept
@@ -493,8 +478,7 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
 
   it.effect(
     "planted: a dotted name that is no field of the table, or an excused word off its own row, is one fault",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const decoded = yield* decodeVocabulary(vocabulary)
         expect(
           coverageFaults({
@@ -517,8 +501,7 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
       })
   )
 
-  it.effect("planted: a placement on a name the module lacks, or on no class for a type's record, is one fault", () =>
-    Effect.gen(function* () {
+  it.effect("planted: a placement on a name the module lacks, or on no class for a type's record, is one fault", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       expect(
         coverageFaults({
@@ -557,8 +540,7 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
 
   it.effect(
     "planted: a field given no term, left unplaced or left for later, with a property of its name, is one fault",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const decoded = yield* decodeVocabulary(vocabulary)
         expect(
           coverageFaults({
@@ -611,8 +593,7 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
       })
   )
 
-  it.effect("planted: a scheme the enums name that the module lacks, or no scheme read at all, is one fault", () =>
-    Effect.gen(function* () {
+  it.effect("planted: a scheme the enums name that the module lacks, or no scheme read at all, is one fault", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       expect(
         coverageFaults({
@@ -634,8 +615,7 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
 
   it.effect(
     "planted: an excused word that leaves the table, or becomes a term, is one fault, so it hides no term",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const decoded = yield* decodeVocabulary(vocabulary)
         expect(
           coverageFaults({
@@ -656,8 +636,7 @@ describe("gate 4, Sutton's coverage table against the module (report 18 section 
       })
   )
 
-  it.effect("planted: the section's heading changed, the text holds no row and that is a fault, not agreement", () =>
-    Effect.gen(function* () {
+  it.effect("planted: the section's heading changed, the text holds no row and that is a fault, not agreement", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(vocabulary)
       const moved = edited("## 9. Sutton's slice-1 records, as answered", "## 9. Sutton's records")
       expect(A.length(coverageRows(moved))).toBe(0)

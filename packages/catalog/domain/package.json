@@ -15,6 +15,7 @@
     "./*.event": "./src/*.event.ts",
     "./*.handler": "./src/*.handler.ts",
     "./*.memory": "./src/*.memory.ts",
+    "./*.metrics": "./src/*.metrics.ts",
     "./*.middleware": "./src/*.middleware.ts",
     "./*.model": "./src/*.model.ts",
     "./*.port": "./src/*.port.ts",
@@ -39,6 +40,7 @@
   "dependencies": {
     "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
     "@beep/csv": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/xlsx": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",

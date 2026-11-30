@@ -119,7 +119,9 @@ describe("create-package derives", () => {
   })
 
   it("the path from a package's folder to a file of the repository", () => {
-    expect(pathFrom("packages/pricing/web")("packages/ui/src/theme.css")).toBe("../../ui/src/theme.css")
+    expect(pathFrom("packages/pricing/web")("packages/foundation/ui-system/ui/src/theme.css")).toBe(
+      "../../foundation/ui-system/ui/src/theme.css"
+    )
     expect(pathFrom("apps/inventory")("packages/pricing/web")).toBe("../../packages/pricing/web")
     expect(pathFrom("apps/inventory/src/web")("packages/foundation/ui-system/charts")).toBe(
       "../../../../packages/foundation/ui-system/charts"
@@ -205,7 +207,7 @@ const tools: Tools = {
 
 const scripts = { check: "tsrs -p tsconfig.json", lint: "oxlint --quiet src", test: "vitest run" }
 
-// A root as the repository's has it, cut down to what create-package reads and edits.
+// A miniature repository with its own layout. The command preserves its existing package registrations.
 const root: Tree = {
   "package.json": json({
     name: "root",
@@ -295,8 +297,9 @@ const refusedIn = (run: { readonly tree: Tree; readonly request: PackageRequest.
   )
 
 describe("create-package refuses, writing nothing,", () => {
-  it.effect("a name a workspace has", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a name a workspace has",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const refused1 = yield* refusedIn({ tree: root, request: { name: "d1", family: "drivers" } })
       expect(refused1).toStrictEqual({
         said: "@beep/d1 is taken: packages/drivers/d1 is that package. Choose another name, or change that package instead",
@@ -305,8 +308,9 @@ describe("create-package refuses, writing nothing,", () => {
     })
   )
 
-  it.effect("a folder that is there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a folder that is there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const tree = { ...root, "packages/drivers/stripe/notes.md": "left here\n" }
       const refused2 = yield* refusedIn({ tree: tree, request: { name: "stripe", family: "drivers" } })
       expect(refused2).toStrictEqual({
@@ -316,8 +320,9 @@ describe("create-package refuses, writing nothing,", () => {
     })
   )
 
-  it.effect("a context named as a package or a family's folder", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a context named as a package or a family's folder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const refused3 = yield* refusedIn({ tree: root, request: { name: "ui", family: "context", layer: "host" } })
       expect(refused3).toStrictEqual({
         said: "packages/ui is a package, not a context's folder, so a context named ui would sit inside it: choose another name for the context",
@@ -331,8 +336,9 @@ describe("create-package refuses, writing nothing,", () => {
     })
   )
 
-  it.effect("each request targetOf refuses, before reading the tree", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "each request targetOf refuses, before reading the tree",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       for (const encoded of [
         { name: "Pricing", family: "drivers" },
         { name: "x", family: "kernel" },
@@ -350,8 +356,9 @@ describe("create-package refuses, writing nothing,", () => {
     })
   )
 
-  it.effect("a web package when the app's screen list is not there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a web package when the app's screen list is not there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const tree = { ...root, "apps/inventory/vite.config.ts": "export default {}\n" }
       const refused5 = yield* refusedIn({ tree: tree, request: { name: "pricing", family: "context", layer: "web" } })
       expect(refused5).toStrictEqual({

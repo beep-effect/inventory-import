@@ -53,8 +53,9 @@ describe("a moment the server recorded", () => {
     runs
   )
 
-  it.effect("round-trips both limits on the wire and refuses the adjacent milliseconds", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "round-trips both limits on the wire and refuses the adjacent milliseconds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, DateTime.Utc | S.SchemaError> {
       const first = yield* S.decodeEffect(Instant)(firstText)
       const last = yield* S.decodeEffect(Instant)(lastText)
       const [encodedFirst, encodedLast] = [yield* written(first), yield* written(last)]

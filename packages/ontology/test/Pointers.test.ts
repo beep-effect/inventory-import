@@ -206,8 +206,7 @@ class Uneven extends Model.Class<Uneven>("Uneven")(
 ) {}
 
 describe("gate 5, record pointers", () => {
-  it.effect("finds nothing in the nine enrolled exports, the committed enrolment list and the vocabulary", () =>
-    Effect.gen(function* () {
+  it.effect("finds nothing in the nine enrolled exports, the committed enrolment list and the vocabulary", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* gate({})
       expect(found).toEqual([])
     })
@@ -215,8 +214,7 @@ describe("gate 5, record pointers", () => {
 
   it.effect(
     "reads enrolment.json as section 3.7's five entries and report 18's four, its ModelCallPurpose the usage contract's since move 2, and Enrolled.data.ts maps the nine",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const enrolment = yield* decodeEnrolment(enrolmentFile)
         const keys = A.map(enrolment, (entry) => `${entry.file}#${entry.export}`)
         expect(keys).toEqual([
@@ -252,8 +250,7 @@ describe("gate 5, record pointers", () => {
 })
 
 describe("gate 5's negatives, one rule each", () => {
-  it.effect("P1: Enrolled.data.ts leaves out an export enrolment.json lists", () =>
-    Effect.gen(function* () {
+  it.effect("P1: Enrolled.data.ts leaves out an export enrolment.json lists", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // OrganizationChoice, whose terms other records name too: left out, it is missed by P1 alone. Person is the only
       // record that names memberAccount, accountEmail and joinedAt, so leaving it out would draw P11 as well.
       const { [organizationChoice]: _left, ...rest } = enrolled
@@ -262,16 +259,14 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P2: a union of literals in Role's place points at no scheme", () =>
-    Effect.gen(function* () {
+  it.effect("P2: a union of literals in Role's place points at no scheme", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const unpointed = S.Literals(["viewer", "editor", "admin"])
       const found = yield* gate({ enrolled: { ...enrolled, [role]: unpointed } })
       expect(found).toEqual([["P2", role, ""]])
     })
   )
 
-  it.effect("P3, as section 6.5 plants it: Member's name unmarked; P13 names the same field", () =>
-    Effect.gen(function* () {
+  it.effect("P3, as section 6.5 plants it: Member's name unmarked; P13 names the same field", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = memberWith({ name: DisplayName })
       const found = yield* gate({ enrolled: { ...enrolled, [member]: planted } })
       expect(found).toEqual([
@@ -281,8 +276,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P3 alone: Member's name unmarked, with the table holding the field unmarked too", () =>
-    Effect.gen(function* () {
+  it.effect("P3 alone: Member's name unmarked, with the table holding the field unmarked too", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = memberWith({ name: DisplayName })
       const found = yield* gate({
         enrolled: { ...enrolled, [member]: planted },
@@ -292,8 +286,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P4: a second field names Member's own class", () =>
-    Effect.gen(function* () {
+  it.effect("P4: a second field names Member's own class", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const mark = aboutClass("inv:Member")
       const planted = memberWith({ organizationName: DisplayName.pipe(S.annotateKey(mark)) })
       const findings = yield* gate({
@@ -304,8 +297,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P5: a field names a property whose domain is another class", () =>
-    Effect.gen(function* () {
+  it.effect("P5: a field names a property whose domain is another class", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const mark = aboutProperty("inv:recordedAt")
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(mark)) })
       const findings = yield* gate({
@@ -316,8 +308,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P6: two fields name a property ranging over the tenant", () =>
-    Effect.gen(function* () {
+  it.effect("P6: two fields name a property ranging over the tenant", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const mark = aboutProperty("inv:inTenant")
       const planted = memberWith({ organizationName: DisplayName.pipe(S.annotateKey(mark)) })
       const findings = yield* gate({
@@ -346,8 +337,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P7: the grant step without reverse, so grantedTo runs from the member to the grant", () =>
-    Effect.gen(function* () {
+  it.effect("P7: the grant step without reverse, so grantedTo runs from the member to the grant", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const mark = aboutPath([
         {
           property: "inv:grantedTo",
@@ -385,8 +375,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P7: grantedTo and grantScope with no declared domain, which a node step needs exactly", () =>
-    Effect.gen(function* () {
+  it.effect("P7: grantedTo and grantScope with no declared domain, which a node step needs exactly", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const { domain: _grantedTo, ...grantedTo } = vocabulary.objectProperties.grantedTo
       const { domain: _grantScope, ...grantScope } = vocabulary.objectProperties.grantScope
       const decoded = yield* decodeVocabulary({
@@ -403,8 +392,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P5: a term that does not decode, written by hand, names no property", () =>
-    Effect.gen(function* () {
+  it.effect("P5: a term that does not decode, written by hand, names no property", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const mark = { term: 5 }
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(mark)) })
       const found = yield* gate({
@@ -415,16 +403,14 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P8: a union in Role's place allows a literal its scheme has no notation for", () =>
-    Effect.gen(function* () {
+  it.effect("P8: a union in Role's place allows a literal its scheme has no notation for", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const widened = S.Literals(["viewer", "owner"]).pipe(S.annotate(aboutScheme("inv:MemberRoleScheme")))
       const found = yield* gate({ enrolled: { ...enrolled, [role]: widened } })
       expect(found).toEqual([["P8", role, ""]])
     })
   )
 
-  it.effect("P9: a field deferred to a slice the gate does not know", () =>
-    Effect.gen(function* () {
+  it.effect("P9: a field deferred to a slice the gate does not know", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const mark = noTermFor<"catalogue">()("deferred", "catalogue")
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(mark)) })
       const findings = yield* gate({
@@ -447,8 +433,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P10: a class whose createdAt is marked on its select variant only", () =>
-    Effect.gen(function* () {
+  it.effect("P10: a class whose createdAt is marked on its select variant only", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* inspect({
         enrolled: { ...enrolled, [activity]: Uneven, [auditTrail]: S.Array(Uneven.json) },
         variants: { ...variants, [activity]: sixOf(Uneven) }
@@ -460,23 +445,20 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P10: Enrolled.data.ts's table for Activity drops a variant", () =>
-    Effect.gen(function* () {
+  it.effect("P10: Enrolled.data.ts's table for Activity drops a variant", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const { jsonUpdate: _dropped, ...five } = sixOf(Activity)
       const found = yield* gate({ variants: { ...variants, [activity]: five } })
       expect(found).toEqual([["P10", activity, ""]])
     })
   )
 
-  it.effect("P10: Enrolled.data.ts maps no variants for Activity, which has six", () =>
-    Effect.gen(function* () {
+  it.effect("P10: Enrolled.data.ts maps no variants for Activity, which has six", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* gate({ variants: {} })
       expect(found).toEqual([["P10", activity, ""]])
     })
   )
 
-  it.effect("P10: a foreign json mapping leaves AuditTrail bound to the enrolled class's own json", () =>
-    Effect.gen(function* () {
+  it.effect("P10: a foreign json mapping leaves AuditTrail bound to the enrolled class's own json", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* inspect({
         variants: { ...variants, [activity]: { ...sixOf(Activity), json: Activity.insert } }
       })
@@ -486,8 +468,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P10: variants mapped for Member, which is no class, and for Role, which is no record", () =>
-    Effect.gen(function* () {
+  it.effect("P10: variants mapped for Member, which is no class, and for Role, which is no record", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* gate({ variants: { ...variants, [member]: sixOf(Activity), [role]: sixOf(Activity) } })
       expect(found).toEqual([
         ["P10", member, ""],
@@ -498,8 +479,7 @@ describe("gate 5's negatives, one rule each", () => {
 
   // From step 11 Member's and Person's name paths take a node step along membershipOf, so a record names it, and the
   // plant moves to membershipStatus, which only CQ-P07's fixture states.
-  it.effect("P11: membershipStatus, named by no record, without its fixture evidence", () =>
-    Effect.gen(function* () {
+  it.effect("P11: membershipStatus, named by no record, without its fixture evidence", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const { evidence: _evidence, ...unevidenced } = vocabulary.objectProperties.membershipStatus
       const decoded = yield* decodeVocabulary({
         ...vocabulary,
@@ -586,8 +566,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P12: the audit trail's entry names the insert variant, which is not its element", () =>
-    Effect.gen(function* () {
+  it.effect("P12: the audit trail's entry names the insert variant, which is not its element", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const enrolment = yield* decodeEnrolment(
         A.map(enrolmentFile, (entry) =>
           "of" in entry ? { ...entry, of: "packages/kernel/src/Activity.schema.ts#Activity.insert" } : entry
@@ -600,8 +579,7 @@ describe("gate 5's negatives, one rule each", () => {
 
   it.effect(
     "P13, as section 6.5 plants it: Activity's tenant and actor properties swapped; P1 to P12 see nothing",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const found = yield* gate({
           enrolled: { ...enrolled, [activity]: Swapped, [auditTrail]: S.Array(Swapped.json) },
           variants: { ...variants, [activity]: sixOf(Swapped) }
@@ -628,8 +606,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P13: a table row for Role, which is enrolled as a scheme, not a record", () =>
-    Effect.gen(function* () {
+  it.effect("P13: a table row for Role, which is enrolled as a scheme, not a record", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const stray = Placement.make({ entry: role, field: "viewer", mark: reading(noTerm("screen")) })
       const found = yield* gate({ placements: [...placements, stray] })
       expect(found).toEqual([["P13", role, "viewer"]])
@@ -908,24 +885,21 @@ it.effect(
 )
 
 describe("gate 5 on the party slice's constructs", () => {
-  it.effect("the real records on step 2's copy: only Activity's action, an attribute the copy withdraws (P14)", () =>
-    Effect.gen(function* () {
+  it.effect("the real records on step 2's copy: only Activity's action, an attribute the copy withdraws (P14)", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(constructsVocabulary)
       const found = yield* gate({ vocabulary: decoded })
       expect(found).toEqual([["P14", activity, "action"]])
     })
   )
 
-  it.effect("the real records on the copy with action live: nothing, the two retired properties no P11 finding", () =>
-    Effect.gen(function* () {
+  it.effect("the real records on the copy with action live: nothing, the two retired properties no P11 finding", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
       const found = yield* gate({ vocabulary: decoded })
       expect(found).toEqual([])
     })
   )
 
-  it.effect("a Person record fills a property whose domain is Party, through its category parent", () =>
-    Effect.gen(function* () {
+  it.effect("a Person record fills a property whose domain is Party, through its category parent", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* knownAsRecord("inv:Person")
       const found = yield* gate({ vocabulary: decoded, ...planted })
@@ -933,8 +907,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("a Tenant record fills it too: Tenant is an Organization, and Organization falls under Party", () =>
-    Effect.gen(function* () {
+  it.effect("a Tenant record fills it too: Tenant is an Organization, and Organization falls under Party", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* knownAsRecord("inv:Tenant")
       const found = yield* gate({ vocabulary: decoded, ...planted })
@@ -942,8 +915,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P5: a Member record, which falls under no Party, fills the same property", () =>
-    Effect.gen(function* () {
+  it.effect("P5: a Member record, which falls under no Party, fills the same property", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* knownAsRecord("inv:Member")
       const found = yield* gate({ vocabulary: decoded, ...planted })
@@ -951,8 +923,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("a Person record's path leaves it along a relation whose domain is Party", () =>
-    Effect.gen(function* () {
+  it.effect("a Person record's path leaves it along a relation whose domain is Party", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* partyGrantRecord("inv:Person")
       const found = yield* gate({ vocabulary: decoded, ...planted })
@@ -960,8 +931,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P7: a Member record's path leaves it along the same relation", () =>
-    Effect.gen(function* () {
+  it.effect("P7: a Member record's path leaves it along the same relation", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* partyGrantRecord("inv:Member")
       const found = yield* gate({ vocabulary: decoded, ...planted })
@@ -969,8 +939,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P14: a record pointed at Workspace, a retired class, once though its id field names it too", () =>
-    Effect.gen(function* () {
+  it.effect("P14: a record pointed at Workspace, a retired class, once though its id field names it too", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
       const mark = plantedClass("inv:Workspace")
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
@@ -982,8 +951,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P14: a membership record's organizationId fills workspaceMembership, a retired relation", () =>
-    Effect.gen(function* () {
+  it.effect("P14: a membership record's organizationId fills workspaceMembership, a retired relation", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
       const marks = [
         ["id", plantedClass("inv:Member")],
@@ -1001,8 +969,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P14: a union in Role's place points at AccessLevelScheme, a retired scheme", () =>
-    Effect.gen(function* () {
+  it.effect("P14: a union in Role's place points at AccessLevelScheme, a retired scheme", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
       const retired = S.Literals(["full"]).pipe(S.annotate(plantedScheme("inv:AccessLevelScheme")))
       const found = yield* gate({ vocabulary: decoded, enrolled: { ...enrolled, [role]: retired } })
@@ -1010,8 +977,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P8 passes owner, a retired notation of the live MemberRoleScheme kept in Role's literals (V12)", () =>
-    Effect.gen(function* () {
+  it.effect("P8 passes owner, a retired notation of the live MemberRoleScheme kept in Role's literals (V12)", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
       const kept = S.Literals(["viewer", "editor", "admin", "owner"]).pipe(
         S.annotate(plantedScheme("inv:MemberRoleScheme"))
@@ -1021,8 +987,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P14: Member's role path fixes the grant's scope to whole, a retired concept", () =>
-    Effect.gen(function* () {
+  it.effect("P14: Member's role path fixes the grant's scope to whole, a retired concept", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(live)
       const mark = plantedPath([
         {
@@ -1043,8 +1008,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P14: a Member record's path takes a node step along workspaceMembership, a retired relation", () =>
-    Effect.gen(function* () {
+  it.effect("P14: a Member record's path takes a node step along workspaceMembership, a retired relation", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* memberPathRecord(
         plantedPath([{ property: "inv:workspaceMembership", node: "inv:Tenant" }, { property: "inv:knownAs" }])
@@ -1054,8 +1018,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("the same path along membershipIn, the live relation, passes", () =>
-    Effect.gen(function* () {
+  it.effect("the same path along membershipIn, the live relation, passes", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* memberPathRecord(
         plantedPath([{ property: "inv:membershipIn", node: "inv:Tenant" }, { property: "inv:knownAs" }])
@@ -1065,8 +1028,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P14: a Member record's path ends in loggedAt, a retired attribute, on its audit entry", () =>
-    Effect.gen(function* () {
+  it.effect("P14: a Member record's path ends in loggedAt, a retired attribute, on its audit entry", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* memberPathRecord(
         plantedPath([
@@ -1079,8 +1041,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("the same path ending in recordedAt, the live attribute, passes", () =>
-    Effect.gen(function* () {
+  it.effect("the same path ending in recordedAt, the live attribute, passes", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* memberPathRecord(
         plantedPath([
@@ -1093,8 +1054,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P14 and P7: a path's node is Workspace, a retired class, which no live relation ranges over (V14)", () =>
-    Effect.gen(function* () {
+  it.effect("P14 and P7: a path's node is Workspace, a retired class, which no live relation ranges over (V14)", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(partied)
       const planted = yield* memberPathRecord(
         plantedPath([{ property: "inv:membershipIn", node: "inv:Workspace" }, { property: "inv:knownAs" }])
@@ -1107,8 +1067,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("P14: Member's role path fixes the grant's scope through scopeKind, a retired relation", () =>
-    Effect.gen(function* () {
+  it.effect("P14: Member's role path fixes the grant's scope through scopeKind, a retired relation", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(retiring)
       const mark = plantedPath([
         {
@@ -1124,8 +1083,7 @@ describe("gate 5 on the party slice's constructs", () => {
     })
   )
 
-  it.effect("a live concept of a retired scheme, fixed through a live relation, is not refused (Needs Benjamin)", () =>
-    Effect.gen(function* () {
+  it.effect("a live concept of a retired scheme, fixed through a live relation, is not refused (Needs Benjamin)", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(lapsedScheme)
       const mark = plantedPath([
         {
@@ -1183,8 +1141,7 @@ const wordsFields = { organizationName: DisplayName, role: Role }
 const words = `${plantedFile}#Words`
 
 describe("gate 5, a class that stores no id (decision 135)", () => {
-  it.effect("near miss: a Run record names its class on its own annotations alone, and no field names it", () =>
-    Effect.gen(function* () {
+  it.effect("near miss: a Run record names its class on its own annotations alone, and no field names it", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(unkeyed)
       const planted = yield* runRecord(O.none())
       const found = yield* gate({ vocabulary: decoded, ...planted })
@@ -1192,8 +1149,7 @@ describe("gate 5, a class that stores no id (decision 135)", () => {
     })
   )
 
-  it.effect("P4: a Run record whose id field names Run, a class that stores no id", () =>
-    Effect.gen(function* () {
+  it.effect("P4: a Run record whose id field names Run, a class that stores no id", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(unkeyed)
       const planted = yield* runRecord(O.some(plantedClass("inv:Run")))
       const found = yield* gate({ vocabulary: decoded, ...planted })
@@ -1201,8 +1157,7 @@ describe("gate 5, a class that stores no id (decision 135)", () => {
     })
   )
 
-  it.effect("P4 as before: the same record with no id field, once Run stores an id", () =>
-    Effect.gen(function* () {
+  it.effect("P4 as before: the same record with no id field, once Run stores an id", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(keyedRun)
       const planted = yield* runRecord(O.none())
       const found = yield* gate({ vocabulary: decoded, ...planted })
@@ -1210,8 +1165,7 @@ describe("gate 5, a class that stores no id (decision 135)", () => {
     })
   )
 
-  it.effect("an audit entry's agent reached through a run's node passes: the lift, not gate 5, refuses the node", () =>
-    Effect.gen(function* () {
+  it.effect("an audit entry's agent reached through a run's node passes: the lift, not gate 5, refuses the node", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeVocabulary(unkeyed)
       const path = plantedPath([{ property: "inv:actedThrough", node: "inv:Run" }, { property: "inv:runAgent" }])
       const marks = [
@@ -1232,8 +1186,7 @@ describe("gate 5, a class that stores no id (decision 135)", () => {
 })
 
 describe("gate 5, an export enrolled as standing for no term", () => {
-  it.effect("near miss: a struct of screen words marked noTerm screen, its role field pointed at the role scheme", () =>
-    Effect.gen(function* () {
+  it.effect("near miss: a struct of screen words marked noTerm screen, its role field pointed at the role scheme", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
         S.Struct(wordsFields).pipe(S.annotate({ description: "Words", ...noTerm("screen") }))
       ) {}
@@ -1243,16 +1196,14 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     })
   )
 
-  it.effect("P2: the same struct with no mark of its own", () =>
-    Effect.gen(function* () {
+  it.effect("P2: the same struct with no mark of its own", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const planted = yield* withNoTerm("Words", S.Struct(wordsFields))
       const found = yield* gate(planted)
       expect(found).toEqual([["P2", words, ""]])
     })
   )
 
-  it.effect("P2: the struct pointed at Member, which a record entry would be, enrolled as standing for no term", () =>
-    Effect.gen(function* () {
+  it.effect("P2: the struct pointed at Member, which a record entry would be, enrolled as standing for no term", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
         S.Struct(wordsFields).pipe(S.annotate(aboutClass("inv:Member")))
       ) {}
@@ -1262,8 +1213,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     })
   )
 
-  it.effect("P2: the struct deferred to the party slice, whose slice enrols it when it places it (decision 99)", () =>
-    Effect.gen(function* () {
+  it.effect("P2: the struct deferred to the party slice, whose slice enrols it when it places it (decision 99)", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
         S.Struct(wordsFields).pipe(S.annotate(noTerm("deferred", "party")))
       ) {}
@@ -1273,8 +1223,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     })
   )
 
-  it.effect("P2: the struct's annotations carry a path, which only a field may", () =>
-    Effect.gen(function* () {
+  it.effect("P2: the struct's annotations carry a path, which only a field may", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const path = plantedPath([{ property: "inv:actedThrough", node: "inv:Run" }, { property: "inv:runAgent" }])
       const planted = yield* withNoTerm("Words", S.Struct(wordsFields).pipe(S.annotate(path)))
       const found = yield* gate(planted)
@@ -1284,8 +1233,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
 
   it.effect(
     "P2: the struct's annotations carry a path whose property has no prefix, a malformed mark of no noTerm",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const path = pathFor<string, string, string>()([{ property: "runAgent" }])
         const planted = yield* withNoTerm("Words", S.Struct(wordsFields).pipe(S.annotate(path)))
         const found = yield* gate(planted)
@@ -1293,8 +1241,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
       })
   )
 
-  it.effect("P9: the struct deferred to a slice with no name, a malformed noTerm the helper still writes", () =>
-    Effect.gen(function* () {
+  it.effect("P9: the struct deferred to a slice with no name, a malformed noTerm the helper still writes", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const mark = noTermFor<"">()("deferred", "")
       const planted = yield* withNoTerm("Words", S.Struct(wordsFields).pipe(S.annotate(mark)))
       const found = yield* gate(planted)
@@ -1302,8 +1249,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     })
   )
 
-  it.effect("P2: the struct's annotations carry a noTerm mark and a class's both", () =>
-    Effect.gen(function* () {
+  it.effect("P2: the struct's annotations carry a noTerm mark and a class's both", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
         S.Struct(wordsFields).pipe(S.annotate({ ...noTerm("screen"), ...aboutClass("inv:Member") }))
       ) {}
@@ -1313,8 +1259,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     })
   )
 
-  it.effect("P15: a field of the struct carries a mark, of a term and of no term alike", () =>
-    Effect.gen(function* () {
+  it.effect("P15: a field of the struct carries a mark, of a term and of no term alike", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
         S.Struct({
           organizationName: DisplayName.pipe(S.annotateKey(noTerm("screen"))),
@@ -1330,8 +1275,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     })
   )
 
-  it.effect("P8: the struct's role field allows a literal the role scheme has no notation for", () =>
-    Effect.gen(function* () {
+  it.effect("P8: the struct's role field allows a literal the role scheme has no notation for", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const widened = S.Literals(["viewer", "owner"]).pipe(S.annotate(aboutScheme("inv:MemberRoleScheme")))
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
         S.Struct({ ...wordsFields, role: widened }).pipe(S.annotate(noTerm("screen")))
@@ -1342,8 +1286,7 @@ describe("gate 5, an export enrolled as standing for no term", () => {
     })
   )
 
-  it.effect("P13 and P10: a placement row and a variants table for it, which a record alone has", () =>
-    Effect.gen(function* () {
+  it.effect("P13 and P10: a placement row and a variants table for it, which a record alone has", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
         S.Struct(wordsFields).pipe(S.annotate(noTerm("screen")))
       ) {}

@@ -1,0 +1,61 @@
+/**
+ * The three tiers of the check (goals/merge-conflicts, step 5; Benjamin, 2026-11-29: "No registry"): which package
+ * tasks each runs. Every tier runs every root task `turbo.json` defines as well, read from there, so a new law is one
+ * task in `turbo.json` and one script, each on its own line, and no list names it.
+ *
+ * @packageDocumentation
+ */
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+const $I = $RepoCliId.create("commands/Check/CheckTier.schema")
+
+/**
+ * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run check:ci`, CI's `rest` job) or
+ * `full` (`bun run check:full`, before a release).
+ *
+ * @category schemas
+ */
+export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
+  $I.annoteSchema("CheckTier", { description: "A tier of the check: loop, ci or full" })
+)
+
+/**
+ * The decoded value of `CheckTier`.
+ *
+ * @category models
+ */
+export type CheckTier = typeof CheckTier.Type
+
+/**
+ * `CheckTier` as it is written.
+ *
+ * @category models
+ */
+export declare namespace CheckTier {
+  export type Encoded = "loop" | "ci" | "full"
+}
+
+/**
+ * The package tasks each tier runs, in the order turbo is given them.
+ *
+ * @example tierTasks("ci") // ["check", "lint", "test", "build"]
+ */
+export const tierTasks = CheckTier.match({
+  loop: (): ReadonlyArray<string> => ["check", "lint", "test", "prove"],
+  ci: (): ReadonlyArray<string> => ["check", "lint", "test", "build"],
+  full: (): ReadonlyArray<string> => [
+    "check",
+    "lint",
+    "test",
+    "prove",
+    "verify",
+    "fold",
+    "mutants:sample",
+    "test:slow",
+    "test:live",
+    "reason",
+    "build"
+  ]
+})

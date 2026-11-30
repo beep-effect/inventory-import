@@ -9,6 +9,7 @@ import { describe, expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -19,12 +20,21 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import type {
+  ColumnNotFound,
+  DraftBusy,
+  ImportKept,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import {
   AcceptsTakenBack,
   AlreadyImported,
@@ -33,18 +43,24 @@ import {
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import type { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.port"
 import { CatalogMemoryRef, catalogMemory, catalogMemoryWith } from "@inventory/catalog-domain/Catalog.memory"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -52,7 +68,10 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
+import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 
 import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
@@ -85,8 +104,13 @@ const none = { set: {}, clear: [] }
 
 describe("an import, over the twins", () => {
   layer(App)("staged, confirmed, confirmed again, taken back twice", (it) => {
-    it.effect("a viewer may not stage a file; an editor's upload is an open import with its counts", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a viewer may not stage a file; an editor's upload is an open import with its counts",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
         yield* refusedAs(stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(priya)), Forbidden)
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         expect([view.status, view.rowCount, view.progress.ready, view.progress.needs]).toEqual(["open", 5, 3, 2])
@@ -97,62 +121,83 @@ describe("an import, over the twins", () => {
 
     it.effect(
       "a confirm writes the ready rows and says so; a second confirm is AlreadyImported and writes nothing",
-      () =>
-        Effect.gen(function* () {
-          const imports = yield* importsEndpoints
-          const items = yield* itemsEndpoints
-          const open = yield* imports.open().pipe(as(marcus))
-          const { id, revision } = O.getOrThrow(A.head(open.views))
-          const confirmed = yield* imports
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Forbidden
+        | ImportView
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved,
+        | SecureRandom.SecureRandom
+        | ImportStore
+        | ItemStore
+        | SuggestionStore
+        | ModelAllowance
+        | Answerer
+        | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints
+        const items = yield* itemsEndpoints
+        const open = yield* imports.open().pipe(as(marcus))
+        const { id, revision } = O.getOrThrow(A.head(open.views))
+        const confirmed = yield* imports
+          .commit({
+            params: { id },
+            payload: ConfirmRequest.make({ ...none, revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(marcus))
+        const result = O.getOrThrow(confirmed.result)
+        expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
+          "imported",
+          3,
+          0,
+          0,
+          2
+        ])
+        const store = yield* ImportStore
+        const directHistory = yield* store.history(id, marcus.organizationId)
+        const pipedHistory = yield* pipe(id, store.history(marcus.organizationId))
+        expect(pipedHistory).toEqual(directHistory)
+        expect(directHistory.length).toBe(1)
+        const otherHistory = yield* pipe(id, store.history(elena.organizationId))
+        expect(otherHistory).toEqual([])
+        const stored = yield* items.list().pipe(as(priya))
+        expect(A.map(stored, (item) => [item.sku, item.name, BigDecimal.format(item.unitCost), item.revision])).toEqual(
+          [
+            ["AAA-0001", "Oak Crate", "12.5", 1],
+            ["AAA-0002", "Steel Bolt", "3", 1],
+            ["AAA-0003", "Nylon Rope", "0.75", 1]
+          ]
+        )
+        // Another organization sees none of them.
+        const got12 = yield* items.list().pipe(as(elena))
+        expect(got12.length).toBe(0)
+        yield* refusedAs(
+          imports
             .commit({
               params: { id },
               payload: ConfirmRequest.make({ ...none, revision, madeOn: {} }, { disableChecks: true })
             })
-            .pipe(as(marcus))
-          const result = O.getOrThrow(confirmed.result)
-          expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
-            "imported",
-            3,
-            0,
-            0,
-            2
-          ])
-          const store = yield* ImportStore
-          const directHistory = yield* store.history(id, marcus.organizationId)
-          const pipedHistory = yield* pipe(id, store.history(marcus.organizationId))
-          expect(pipedHistory).toEqual(directHistory)
-          expect(directHistory.length).toBe(1)
-          const otherHistory = yield* pipe(id, store.history(elena.organizationId))
-          expect(otherHistory).toEqual([])
-          const stored = yield* items.list().pipe(as(priya))
-          expect(
-            A.map(stored, (item) => [item.sku, item.name, BigDecimal.format(item.unitCost), item.revision])
-          ).toEqual([
-            ["AAA-0001", "Oak Crate", "12.5", 1],
-            ["AAA-0002", "Steel Bolt", "3", 1],
-            ["AAA-0003", "Nylon Rope", "0.75", 1]
-          ])
-          // Another organization sees none of them.
-          const got12 = yield* items.list().pipe(as(elena))
-          expect(got12.length).toBe(0)
-          yield* refusedAs(
-            imports
-              .commit({
-                params: { id },
-                payload: ConfirmRequest.make({ ...none, revision, madeOn: {} }, { disableChecks: true })
-              })
-              .pipe(as(marcus)),
-            AlreadyImported
-          )
-          const got13 = yield* items.list().pipe(as(marcus))
-          expect(got13.length).toBe(3)
-          const got1 = yield* said("Imported items")
-          expect(got1).toEqual(["Marcus Oyelaran: Imported items: Created 3 items from five.csv"])
-        })
+            .pipe(as(marcus)),
+          AlreadyImported
+        )
+        const got13 = yield* items.list().pipe(as(marcus))
+        expect(got13.length).toBe(3)
+        const got1 = yield* said("Imported items")
+        expect(got1).toEqual(["Marcus Oyelaran: Imported items: Created 3 items from five.csv"])
+      })
     )
 
-    it.effect("an edit goes up a revision, the same edit again writes nothing, and a stale one is Changed", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "an edit goes up a revision, the same edit again writes nothing, and a stale one is Changed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Forbidden | StoredItem | ItemChanged | ItemNotFound,
+        ImportStore | ItemStore | CatalogMemoryRef
+      > {
         const items = yield* itemsEndpoints
         const stored = yield* items.list().pipe(as(marcus))
         const crate = O.getOrThrow(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
@@ -187,170 +232,307 @@ describe("an import, over the twins", () => {
 
     it.effect(
       "a take-back removes the untouched items, keeps and names the edited one, and a second press writes nothing",
-      () =>
-        Effect.gen(function* () {
-          const imports = yield* importsEndpoints
-          const items = yield* itemsEndpoints
-          const past = yield* imports.past().pipe(as(marcus))
-          const id = O.getOrThrow(A.head(past.imports)).id
-          const before = yield* imports.get({ params: { id } }).pipe(as(marcus))
-          expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([2, 1])
-          expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["AAA-0001"])
-          const payload = { confirms: before.takeBack.confirms }
-          const back = yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
-          expect([back.status, O.map(back.result, (result) => result.takenBack), back.takeBack.keptCount]).toEqual([
-            "takenBack",
-            O.some(2),
-            1
-          ])
-          const got14 = yield* items.list().pipe(as(marcus))
-          expect(A.map(got14, (item) => item.sku)).toEqual(["AAA-0001"])
-          yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
-          const got3 = yield* said("Took back an import")
-          expect(got3).toEqual([
-            "Marcus Oyelaran: Took back an import: five.csv: removed 2 items, kept 1 that had changed since"
-          ])
-        })
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Forbidden | ImportNotFound,
+        | SecureRandom.SecureRandom
+        | ImportStore
+        | ItemStore
+        | SuggestionStore
+        | ModelAllowance
+        | Answerer
+        | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints
+        const items = yield* itemsEndpoints
+        const past = yield* imports.past().pipe(as(marcus))
+        const id = O.getOrThrow(A.head(past.imports)).id
+        const before = yield* imports.get({ params: { id } }).pipe(as(marcus))
+        expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([2, 1])
+        expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["AAA-0001"])
+        const payload = { confirms: before.takeBack.confirms }
+        const back = yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
+        expect([back.status, O.map(back.result, (result) => result.takenBack), back.takeBack.keptCount]).toEqual([
+          "takenBack",
+          O.some(2),
+          1
+        ])
+        const got14 = yield* items.list().pipe(as(marcus))
+        expect(A.map(got14, (item) => item.sku)).toEqual(["AAA-0001"])
+        yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
+        const got3 = yield* said("Took back an import")
+        expect(got3).toEqual([
+          "Marcus Oyelaran: Took back an import: five.csv: removed 2 items, kept 1 that had changed since"
+        ])
+      })
+    )
+  })
+
+  layer(App)("what a take-back would keep", (it) => {
+    it("TakeBackCounts generates only valid values", () => {
+      new TestSchema.Asserts(TakeBackCounts).arbitrary().verifyGeneration()
+    })
+
+    it.effect(
+      "counts an edited replacement separately from an edited creation",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+        | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>,
+        Effect.Services<typeof importsEndpoints | typeof itemsEndpoints | typeof stage>
+      > {
+        const imports = yield* importsEndpoints
+        const items = yield* itemsEndpoints
+        const store = yield* ImportStore
+        const crate = {
+          sku: "AAA-0001",
+          name: "Oak Crate",
+          description: "Oak crate for general use.",
+          category: "packaging",
+          uom: "EA",
+          unit_cost: "12.50",
+          quantity_on_hand: "10"
+        }
+        const first = yield* stage(tableOf({ fileName: "first.csv", lines: [crate] })).pipe(as(marcus))
+        yield* imports
+          .commit({
+            params: { id: first.id },
+            payload: ConfirmRequest.make({ ...none, revision: first.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(marcus))
+        const second = yield* stage(
+          tableOf({
+            fileName: "second.csv",
+            lines: [
+              { ...crate, name: "Oak Crate XL" },
+              { ...crate, sku: "AAA-0002", name: "Pine Crate" }
+            ]
+          })
+        ).pipe(as(marcus))
+        const confirmed = yield* imports
+          .commit({
+            params: { id: second.id },
+            payload: ConfirmRequest.make(
+              {
+                revision: second.revision,
+                madeOn: { "row-2": second.revision },
+                set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+                clear: []
+              },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        assertTrue(O.isSome(confirmed.result), "expected confirmed.result to be present")
+        expect([confirmed.result.value.created, confirmed.result.value.updated]).toEqual([1, 1])
+
+        const stored = yield* items.list().pipe(as(marcus))
+        const replaced = A.findFirst(stored, (item) => item.sku === "AAA-0001")
+        const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
+        assertTrue(O.isSome(replaced), "expected replaced to be present")
+        assertTrue(O.isSome(created), "expected created to be present")
+        yield* items
+          .edit({
+            params: { id: replaced.value.id },
+            payload: ItemEdit.make({ ...replaced.value, name: "Oak Crate XL, edited" })
+          })
+          .pipe(as(dana))
+        const replacementOnly = yield* store.takeBackCounts(second.id, marcus.organizationId)
+        expect(replacementOnly).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 1 }))
+        yield* items
+          .edit({
+            params: { id: created.value.id },
+            payload: ItemEdit.make({ ...created.value, name: "Pine Crate, edited" })
+          })
+          .pipe(as(dana))
+        const bothEdited = yield* pipe(second.id, store.takeBackCounts(marcus.organizationId))
+        expect(bothEdited).toEqual(TakeBackCounts.make({ kept: 1, keptReplaced: 1 }))
+        const otherOrganization = yield* store.takeBackCounts(second.id, elena.organizationId)
+        expect(otherOrganization).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 0 }))
+      })
     )
   })
 
   layer(App)("decisions and removal", (it) => {
     it.effect(
       "a decision is saved under a new revision, the same one again is not, and leaving a row out counts it",
-      () =>
-        Effect.gen(function* () {
-          const imports = yield* importsEndpoints
-          const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-          const params = { id: view.id }
-          const set = { "row-2": decisionFromFlags({ out: true }) }
-          const first = yield* imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-          const second = yield* imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-          expect(second.revision).toBe(first.revision)
-          // The answer says which save moved the draft: the first did, the same one again did not.
-          expect([first.changed, second.changed]).toEqual([true, false])
-          const after = yield* imports.get({ params }).pipe(as(marcus))
-          expect(after.progress.ready).toBe(2)
-          const cleared = yield* imports
-            .decide({
-              params,
-              payload: SaveRequest.make({ over: {}, madeOn: {}, set: {}, clear: ["row-2"] }, { disableChecks: true })
-            })
-            .pipe(as(marcus))
-          expect(cleared.revision).toBe(first.revision + 1)
-          expect(cleared.changed).toBe(true)
-          // Nothing of it is in the system, so it may be removed, once.
-          yield* imports.remove({ params }).pipe(as(marcus))
-          yield* refusedAs(imports.get({ params }).pipe(as(marcus)), ImportNotFound)
-          const got4 = yield* said("Removed an import")
-          expect(got4).toEqual(["Marcus Oyelaran: Removed an import: five.csv: 5 rows, nothing had been imported"])
-        })
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportView
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | ImportKept
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints
+        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        const set = { "row-2": decisionFromFlags({ out: true }) }
+        const first = yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        const second = yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        expect(second.revision).toBe(first.revision)
+        // The answer says which save moved the draft: the first did, the same one again did not.
+        expect([first.changed, second.changed]).toEqual([true, false])
+        const after = yield* imports.get({ params }).pipe(as(marcus))
+        expect(after.progress.ready).toBe(2)
+        const cleared = yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make({ over: {}, madeOn: {}, set: {}, clear: ["row-2"] }, { disableChecks: true })
+          })
+          .pipe(as(marcus))
+        expect(cleared.revision).toBe(first.revision + 1)
+        expect(cleared.changed).toBe(true)
+        // Nothing of it is in the system, so it may be removed, once.
+        yield* imports.remove({ params }).pipe(as(marcus))
+        yield* refusedAs(imports.get({ params }).pipe(as(marcus)), ImportNotFound)
+        const got4 = yield* said("Removed an import")
+        expect(got4).toEqual(["Marcus Oyelaran: Removed an import: five.csv: 5 rows, nothing had been imported"])
+      })
     )
 
     it.effect(
       "a confirm made on an older picture is DraftMoved and writes nothing; on the newer one it writes, unsent rows too",
-      () =>
-        Effect.gen(function* () {
-          const imports = yield* importsEndpoints
-          const items = yield* itemsEndpoints
-          const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-          const params = { id: view.id }
-          // Dana leaves row 2 out; Marcus's screen has not shown it.
-          const theirs = yield* imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                {
-                  over: {},
-                  madeOn: { "row-2": view.revision },
-                  set: { "row-2": decisionFromFlags({ out: true }) },
-                  clear: []
-                },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(dana))
-          const mine = { "row-3": decisionFromFlags({ out: true }) }
-          const refused = yield* Effect.flip(
-            imports
-              .commit({
-                params,
-                payload: ConfirmRequest.make(
-                  {
-                    revision: view.revision,
-                    madeOn: R.map(mine, () => view.revision),
-                    set: mine,
-                    clear: ["row-2"]
-                  },
-                  { disableChecks: true }
-                )
-              })
-              .pipe(as(marcus))
-          )
-          expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(theirs.revision)
-          // Nothing was written: no item, her decision still there, his not, and no line in the audit trail.
-          const got1 = yield* items.list().pipe(as(marcus))
-          expect(got1.length).toBe(0)
-          const still = yield* imports.get({ params }).pipe(as(marcus))
-          expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", theirs.revision, ["row-2"]])
-          const got2 = yield* said("Imported items")
-          expect(got2).toEqual([])
-          // On the picture he has now, the confirm writes: one ready row is left, hers and his are left out, and each
-          // is said under the name of who left it out.
-          const confirmed = yield* imports
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportView
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        | SecureRandom.SecureRandom
+        | ImportStore
+        | ItemStore
+        | SuggestionStore
+        | ModelAllowance
+        | Answerer
+        | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints
+        const items = yield* itemsEndpoints
+        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        // Dana leaves row 2 out; Marcus's screen has not shown it.
+        const theirs = yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              {
+                over: {},
+                madeOn: { "row-2": view.revision },
+                set: { "row-2": decisionFromFlags({ out: true }) },
+                clear: []
+              },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(dana))
+        const mine = { "row-3": decisionFromFlags({ out: true }) }
+        const refused = yield* Effect.flip(
+          imports
             .commit({
               params,
               payload: ConfirmRequest.make(
                 {
-                  revision: still.revision,
-                  madeOn: R.map(mine, () => still.revision),
+                  revision: view.revision,
+                  madeOn: R.map(mine, () => view.revision),
                   set: mine,
-                  clear: []
+                  clear: ["row-2"]
                 },
                 { disableChecks: true }
               )
             })
             .pipe(as(marcus))
-          const result = O.getOrThrow(confirmed.result)
-          expect([confirmed.status, confirmed.revision, result.created, result.notImported]).toEqual([
-            "imported",
-            still.revision + 1,
-            1,
-            4
-          ])
-          const leftOutBy = (n: number) =>
-            O.flatMap(
-              A.findFirst(result.rows, (row) => row.rowNumber === n),
-              (row) =>
-                RowOutcome.guards.notImported(row) && DecidedBy.guards.person(row.decidedBy)
-                  ? row.decidedBy.name
-                  : O.none()
+        )
+        expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(theirs.revision)
+        // Nothing was written: no item, her decision still there, his not, and no line in the audit trail.
+        const got1 = yield* items.list().pipe(as(marcus))
+        expect(got1.length).toBe(0)
+        const still = yield* imports.get({ params }).pipe(as(marcus))
+        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", theirs.revision, ["row-2"]])
+        const got2 = yield* said("Imported items")
+        expect(got2).toEqual([])
+        // On the picture he has now, the confirm writes: one ready row is left, hers and his are left out, and each
+        // is said under the name of who left it out.
+        const confirmed = yield* imports
+          .commit({
+            params,
+            payload: ConfirmRequest.make(
+              {
+                revision: still.revision,
+                madeOn: R.map(mine, () => still.revision),
+                set: mine,
+                clear: []
+              },
+              { disableChecks: true }
             )
-          expect([leftOutBy(2), leftOutBy(3)]).toEqual([O.some("Dana Whitfield"), O.some("Marcus Oyelaran")])
-        })
+          })
+          .pipe(as(marcus))
+        const result = O.getOrThrow(confirmed.result)
+        expect([confirmed.status, confirmed.revision, result.created, result.notImported]).toEqual([
+          "imported",
+          still.revision + 1,
+          1,
+          4
+        ])
+        const leftOutBy = (n: number) =>
+          O.flatMap(
+            A.findFirst(result.rows, (row) => row.rowNumber === n),
+            (row) =>
+              RowOutcome.guards.notImported(row) && DecidedBy.guards.person(row.decidedBy)
+                ? row.decidedBy.name
+                : O.none()
+          )
+        expect([leftOutBy(2), leftOutBy(3)]).toEqual([O.some("Dana Whitfield"), O.some("Marcus Oyelaran")])
+      })
     )
   })
 })
 
 describe("suggestions, over the twins", () => {
   layer(App)("with no model", (it) => {
-    it.effect("the rules suggest a name from the description, once, with one audit line, and change no row", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the rules suggest a name from the description, once, with one audit line, and change no row",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ImportNotFound
+        | SuggestOutcome
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
@@ -423,25 +605,28 @@ describe("the table assistant, over the twins", () => {
   layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("one call left", (it) => {
     it.effect(
       "the model answers once and leaves one line; with the allowance used the rules answer and no model is asked",
-      () =>
-        Effect.gen(function* () {
-          const assistant = yield* assistantEndpoints
-          const first = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
-          assertTrue(Result.isSuccess(first), "expected the tested value to be present")
-          assertTrue(AnsweredBy.guards.Model(first.success.answeredBy))
-          expect(first.success.answeredBy.model).toBe("twin/model")
-          const second = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
-          assertTrue(Result.isSuccess(second), "expected the tested value to be present")
-          expect(second.success.answeredBy).toEqual(
-            AnsweredBy.cases.Rules.make({ reason: usedUpSentence(memoryUsedUpWords) })
-          )
-          // The rules still do the work: the same sort, read from the words.
-          expect(A.map(second.success.changes, (change) => change.kind)).toEqual(["sort"])
-          const got10 = yield* Ref.get(asked)
-          expect(got10).toBe(1)
-          const got11 = yield* lines
-          expect(got11).toEqual(["Priya Raman: Asked for a view: Items: 1 change to the view, answered by twin/model"])
-        })
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        never,
+        SecureRandom.SecureRandom | AssistantLog | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
+        const assistant = yield* assistantEndpoints
+        const first = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
+        assertTrue(Result.isSuccess(first), "expected the tested value to be present")
+        assertTrue(AnsweredBy.guards.Model(first.success.answeredBy))
+        expect(first.success.answeredBy.model).toBe("twin/model")
+        const second = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
+        assertTrue(Result.isSuccess(second), "expected the tested value to be present")
+        expect(second.success.answeredBy).toEqual(
+          AnsweredBy.cases.Rules.make({ reason: usedUpSentence(memoryUsedUpWords) })
+        )
+        // The rules still do the work: the same sort, read from the words.
+        expect(A.map(second.success.changes, (change) => change.kind)).toEqual(["sort"])
+        const got10 = yield* Ref.get(asked)
+        expect(got10).toBe(1)
+        const got11 = yield* lines
+        expect(got11).toEqual(["Priya Raman: Asked for a view: Items: 1 change to the view, answered by twin/model"])
+      })
     )
   })
 })
@@ -480,6 +665,7 @@ const danaSavesDuringTheConfirm = Layer.effect(
     const failed: ImportStoreShape["failed"] = inner.failed
     const history: ImportStoreShape["history"] = inner.history
     const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
     const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
@@ -528,6 +714,7 @@ const danaSavesDuringTheConfirm = Layer.effect(
       failed,
       history,
       takeBackState,
+      takeBackCounts,
       outcomes,
       items,
       commit
@@ -537,8 +724,19 @@ const danaSavesDuringTheConfirm = Layer.effect(
 
 describe("a confirm another save overtakes after the handler checked its revision", () => {
   layer(withCrypto(Layer.provideMerge(danaSavesDuringTheConfirm, catalogMemory)))("the store's own check", (it) => {
-    it.effect("is DraftMoved at the revision the save left, and writes nothing", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is DraftMoved at the revision the save left, and writes nothing",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        FileProblem | Forbidden | UploadNotFound | ImportView | ImportNotFound | Cause.NoSuchElementError,
+        | SecureRandom.SecureRandom
+        | ImportStore
+        | ItemStore
+        | SuggestionStore
+        | ModelAllowance
+        | Answerer
+        | CatalogMemoryRef
+      > {
         const imports = yield* importsEndpoints
         const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
@@ -572,38 +770,52 @@ describe("a revision the draft has not reached", () => {
   layer(withCrypto(catalogMemory))("is not taken on the client's word", (it) => {
     it.effect(
       "a save whose row names a later madeOn, and a confirm naming a later revision, are refused and write nothing",
-      () =>
-        Effect.gen(function* () {
-          const imports = yield* importsEndpoints
-          const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-          const params = { id: view.id }
-          const accept = { "row-2": decisionFromFlags({ out: true }) }
-          const save = yield* Effect.flip(
-            imports
-              .decide({
-                params,
-                payload: SaveRequest.make(
-                  { over: {}, madeOn: { "row-2": view.revision + 1 }, set: accept, clear: [] },
-                  { disableChecks: true }
-                )
-              })
-              .pipe(as(marcus))
-          )
-          const confirm = yield* Effect.flip(
-            imports
-              .commit({
-                params,
-                payload: ConfirmRequest.make(
-                  { revision: view.revision + 1, madeOn: {}, set: {}, clear: [] },
-                  { disableChecks: true }
-                )
-              })
-              .pipe(as(marcus))
-          )
-          expect([S.is(RevisionAhead)(save), S.is(RevisionAhead)(confirm)]).toEqual([true, true])
-          const still = yield* imports.get({ params }).pipe(as(marcus))
-          expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", view.revision, []])
-        })
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportView
+        | ImportNotFound
+        | {
+            readonly revision: number
+            readonly changed: boolean
+            readonly notApplied: ReadonlyArray<StaleAccept>
+            readonly decidedSince: ReadonlyArray<DecidedSince>
+          }
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const imports = yield* importsEndpoints
+        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        const accept = { "row-2": decisionFromFlags({ out: true }) }
+        const save = yield* Effect.flip(
+          imports
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                { over: {}, madeOn: { "row-2": view.revision + 1 }, set: accept, clear: [] },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus))
+        )
+        const confirm = yield* Effect.flip(
+          imports
+            .commit({
+              params,
+              payload: ConfirmRequest.make(
+                { revision: view.revision + 1, madeOn: {}, set: {}, clear: [] },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus))
+        )
+        expect([S.is(RevisionAhead)(save), S.is(RevisionAhead)(confirm)]).toEqual([true, true])
+        const still = yield* imports.get({ params }).pipe(as(marcus))
+        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", view.revision, []])
+      })
     )
   })
 })
@@ -612,53 +824,65 @@ describe("an accept made before its column was matched again, over the twins", (
   layer(withCrypto(catalogMemory))("the twin holds the rule as D1 does", (it) => {
     it.effect(
       "is not applied by a save, which names it, and a confirm that carries it is refused and writes nothing",
-      () =>
-        Effect.gen(function* () {
-          const imports = yield* importsEndpoints
-          const items = yield* itemsEndpoints
-          const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-          const params = { id: view.id }
-          const table = yield* imports.table({ params }).pipe(as(dana))
-          const other = O.getOrThrow(A.findFirst(table.columns, (column) => column.label === "description"))
-          const matched = yield* imports
-            .match({ params, payload: { field: "unitCost", column: O.some(other.index) } })
-            .pipe(as(dana))
-          expect(matched.revision).toBe(view.revision + 1)
-          const accept = { "row-2": decisionFromFlags({ accepted: ["unitCost"] }) }
-          const saved = yield* imports
-            .decide({
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportView
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        const imports = yield* importsEndpoints
+        const items = yield* itemsEndpoints
+        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        const table = yield* imports.table({ params }).pipe(as(dana))
+        const other = O.getOrThrow(A.findFirst(table.columns, (column) => column.label === "description"))
+        const matched = yield* imports
+          .match({ params, payload: { field: "unitCost", column: O.some(other.index) } })
+          .pipe(as(dana))
+        expect(matched.revision).toBe(view.revision + 1)
+        const accept = { "row-2": decisionFromFlags({ accepted: ["unitCost"] }) }
+        const saved = yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: accept, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "accept" }])
+        const after = yield* imports.get({ params }).pipe(as(marcus))
+        expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
+        const refused = yield* Effect.flip(
+          imports
+            .commit({
               params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: { "row-2": view.revision }, set: accept, clear: [] },
+              payload: ConfirmRequest.make(
+                {
+                  revision: after.revision,
+                  madeOn: { "row-2": view.revision },
+                  set: accept,
+                  clear: []
+                },
                 { disableChecks: true }
               )
             })
             .pipe(as(marcus))
-          expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "accept" }])
-          const after = yield* imports.get({ params }).pipe(as(marcus))
-          expect(R.get(after.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
-          const refused = yield* Effect.flip(
-            imports
-              .commit({
-                params,
-                payload: ConfirmRequest.make(
-                  {
-                    revision: after.revision,
-                    madeOn: { "row-2": view.revision },
-                    set: accept,
-                    clear: []
-                  },
-                  { disableChecks: true }
-                )
-              })
-              .pipe(as(marcus))
-          )
-          expect([S.is(AcceptsTakenBack)(refused), S.is(AcceptsTakenBack)(refused) ? refused.accepts : []]).toEqual([
-            true,
-            [{ rowId: "row-2", field: "unitCost", kind: "accept" }]
-          ])
-          expect((yield* items.list().pipe(as(marcus))).length).toBe(0)
-        })
+        )
+        expect([S.is(AcceptsTakenBack)(refused), S.is(AcceptsTakenBack)(refused) ? refused.accepts : []]).toEqual([
+          true,
+          [{ rowId: "row-2", field: "unitCost", kind: "accept" }]
+        ])
+        expect((yield* items.list().pipe(as(marcus))).length).toBe(0)
+      })
     )
   })
 })

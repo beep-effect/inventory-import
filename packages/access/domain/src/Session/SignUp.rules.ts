@@ -6,28 +6,34 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import { dual } from "effect/Function"
 
 import type { SignUpEmail } from "./values/SignUpEmail.value.ts"
-import type { SignUpRule } from "./values/SignUpRule.value.ts"
+import { SignUpRule } from "./values/SignUpRule.value.ts"
 
 /**
  * Whether a schema-normalized email key may make an account under a rule.
  *
- * @example mayCreateAccount(SignUpOpen.make({}), SignUpEmail.make("ada@example.com")) // true
+ * **Example** (An open rule admits any valid email)
+ *
+ * ```ts
+ * import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
+ * import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
+ * import { SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
+ *
+ * mayCreateAccount(SignUpOpen.make({}), SignUpEmail.make("ada@example.com")) // true
+ * ```
  */
 export const mayCreateAccount: {
   (email: SignUpEmail): (rule: SignUpRule) => boolean
   (rule: SignUpRule, email: SignUpEmail): boolean
-} = dual(2, (rule: SignUpRule, email: SignUpEmail): boolean => rule.kind === "open" || A.contains(rule.emails, email))
+} = dual(2, (rule: SignUpRule, email: SignUpEmail): boolean => SignUpRule.allows(rule)(email))
 
 /**
  * What the sign-in page is told of a rule: `open` (offer sign-up), `invited` (offer it, saying it is for invited
  * emails) or `closed` (do not offer it). The emails themselves never leave the server.
  */
-export const signUpOfferOf = (rule: SignUpRule): "open" | "invited" | "closed" =>
-  rule.kind === "open" ? "open" : A.isReadonlyArrayEmpty(rule.emails) ? "closed" : "invited"
+export const signUpOfferOf = SignUpRule.offer
 
 /** What a refused sign-up is told. */
 export const signUpClosedMessage =

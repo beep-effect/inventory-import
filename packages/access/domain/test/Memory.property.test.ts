@@ -4,42 +4,95 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { assert, describe, expect, it, layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
+import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
+import {
+  AccessMemoryRef,
+  AccessMemoryState,
+  AccessSeedInput,
+  MemoryAccount,
+  MemoryMembership,
+  accessMemory
+} from "@inventory/access-domain/Access.memory"
+import { Invariant } from "@inventory/kernel/Invariant"
 
-import { AccessMemoryState, MemoryAccount, MemoryMembership } from "../src/internal/memory.ts"
-import { seed } from "./support.ts"
+import { dana, samAccount, seed } from "./support.ts"
 
 const empty = { accounts: [], memberships: [], lines: [] }
 
+layer(accessMemory())("the access twin without a seed", (it) => {
+  it.effect(
+    "builds with empty tables",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AccessMemoryRef> {
+      const ref = yield* AccessMemoryRef
+      const state = yield* Ref.get(ref)
+      expect(state).toEqual(empty)
+    })
+  )
+})
+
+it.effect(
+  "dies with a sanitized invariant defect when the seed email is invalid",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const marker = "private-seed-email-marker"
+    const invalidSeed = accessMemory({ accounts: [{ ...samAccount, email: marker }] })
+    const outcome = yield* Layer.build(invalidSeed).pipe(Effect.scoped, Effect.exit)
+    assert(Exit.isFailure(outcome))
+    expect(Cause.findDefect(outcome.cause)).toEqual(
+      Result.succeed(Invariant.make({ message: "Invalid access memory seed" }))
+    )
+    expect(Cause.pretty(outcome.cause)).not.toContain(marker)
+  })
+)
+
 describe("the access twin's initial state", () => {
-  it.effect("constructs and decodes empty tables when a seed leaves them out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "constructs and decodes empty tables when a seed leaves them out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expect(AccessMemoryState.make({})).toEqual(empty)
       const decoded = yield* S.decodeEffect(AccessMemoryState)({})
       expect(decoded).toEqual(empty)
+      expect(AccessSeedInput.make({})).toEqual(empty)
+      const decodedSeed = yield* S.decodeEffect(AccessSeedInput)({})
+      expect(decodedSeed).toEqual(empty)
     })
   )
 
-  it.effect("preserves supplied accounts and memberships through constructor and decoding defaults", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "preserves supplied accounts and memberships through constructor and decoding defaults",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const emailKey = EmailToFind.make("sam@example.test")
+      const account = MemoryAccount.make({ ...samAccount, emailKey })
+      expect(AccessMemoryState.make({ accounts: [account] })).toEqual({ ...empty, accounts: [account] })
+      const decoded = yield* S.decodeEffect(AccessMemoryState)({ memberships: [dana] })
+      expect(decoded).toEqual({ ...empty, memberships: [dana] })
       const accounts = yield* Effect.forEach(
         seed.accounts,
-        (account) => Effect.map(S.decodeEffect(EmailToFind)(account.email), (emailKey) => ({ ...account, emailKey })),
+        (seedAccount) =>
+          Effect.map(S.decodeEffect(EmailToFind)(seedAccount.email), (key) =>
+            MemoryAccount.make({ ...seedAccount, emailKey: key })
+          ),
         { concurrency: 1 }
       )
       const made = AccessMemoryState.make({ ...seed, accounts })
       expect(made).toEqual({ ...empty, ...seed, accounts })
-      const decoded = yield* S.decodeEffect(AccessMemoryState)({
+      const roundTripped = yield* S.decodeEffect(AccessMemoryState)({
         accounts: made.accounts,
         memberships: made.memberships
       })
-      expect(decoded).toEqual(made)
-      expect(AccessMemoryState.make({})).toEqual(empty)
+      expect(roundTripped).toEqual(made)
     })
   )
 
@@ -53,8 +106,55 @@ describe("the access twin's initial state", () => {
   )
 })
 
-for (const row of [MemoryAccount, MemoryMembership]) {
-  it.prop("generates valid memory rows", [Arbitrary.schema(row)], ([value]) => {
-    expect(S.is(row)(value)).toBe(true)
+it.prop("generates valid memory memberships", [Arbitrary.schema(MemoryMembership)], ([row]) => {
+  expect(S.is(MemoryMembership)(row)).toBe(true)
+})
+
+it.prop(
+  "generates valid memory accounts with keys normalized from their own emails",
+  [Arbitrary.schema(MemoryAccount)],
+  ([row]) => {
+    expect(S.is(MemoryAccount)(row)).toBe(true)
+    assertSome(S.decodeOption(EmailToFind)(row.email), row.emailKey)
+  }
+)
+
+const memoryAccount = new TestSchema.Asserts(MemoryAccount)
+const unrelatedKey = { ...samAccount, emailKey: EmailToFind.make("another@example.test") }
+
+it("cannot construct a memory account with an unrelated normalized key", () => {
+  assertNone(MemoryAccount.makeOption(unrelatedKey))
+})
+
+it.effect("cannot decode a memory account with an unrelated normalized key", () =>
+  memoryAccount.decoding().failEffect(unrelatedKey, "Expected an email key normalized from this account's email")
+)
+
+const seedInput = new TestSchema.Asserts(AccessSeedInput)
+
+it.effect(
+  "decodes the seed lookup key and encodes only the original account fields",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const seed = { accounts: [samAccount], memberships: [], lines: [] }
+    const account = MemoryAccount.make({ ...samAccount, emailKey: EmailToFind.make("sam@example.test") })
+    const decoded = AccessSeedInput.make({ accounts: [account] })
+    yield* seedInput.decoding().succeedEffect(seed, decoded)
+    yield* seedInput.encoding().succeedEffect(decoded, seed)
   })
-}
+)
+
+layer(accessMemory({ accounts: [samAccount] }))("a mixed-case seed account", (it) => {
+  it.effect(
+    "preserves the display email and stores the independently specified lookup key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AccessMemoryRef> {
+      const ref = yield* AccessMemoryRef
+      const state = yield* Ref.get(ref)
+      const emailKey = EmailToFind.make("sam@example.test")
+      const expected = MemoryAccount.make({ ...samAccount, emailKey })
+      assertSome(A.head(state.accounts), expected)
+      expect(state.accounts).toHaveLength(1)
+      expect(state.memberships).toEqual([])
+      expect(state.lines).toEqual([])
+    })
+  )
+})

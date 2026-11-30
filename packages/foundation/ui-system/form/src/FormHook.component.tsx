@@ -2,9 +2,8 @@
  * The layer's React half: TanStack's form hook bound to the design system's fields, and `useForm`, which opens a defined
  * form on a screen. TanStack owns the form's state; the submit goes through the definition's atom.
  *
- * The integration module of the decision "who owns a form's state" (React owns, atoms bridge;
- * explorations/ideal-architecture, "forms: TanStack Form replaces react-hook-form"): the one module that reads
- * TanStack's store by its hook, as `.oxlintrc.atoms.jsonc` names it.
+ * This is the one module that reads TanStack's store through its hook. The atoms lint names the exception
+ * in `.oxlintrc.atoms.jsonc`, and `docs/standards/forms.md` describes how the bridge works.
  *
  * @packageDocumentation
  */
@@ -15,6 +14,7 @@ import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -30,6 +30,7 @@ import { Button } from "@inventory/ui/components/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Spinner } from "@inventory/ui/components/spinner"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
 
@@ -104,6 +105,26 @@ export const focusFirstMarked = (form: object): void => {
 }
 
 /**
+ * A form opened on a refusal ("Edit again") puts its problems on its boxes as it mounts, and focus goes to the first
+ * box they mark, as after a refused Save. TanStack mounts a form inside React's commit, where React cannot draw again,
+ * so the focus waits for the end of that commit (a microtask, as React advises), when the marks are drawn. A dialog's
+ * own focus, which comes in the same commit, has already gone to its first box by then; a refusal said only of the
+ * form marks no box, and nothing moves.
+ */
+const openedOn = ({
+  form,
+  problems,
+  put
+}: {
+  readonly form: Form.ErrorsHolder
+  readonly problems: Form.Problems
+  readonly put: (form: Form.ErrorsHolder) => void
+}): void => {
+  put(form)
+  if (!R.isEmptyRecord(problems.fields)) queueMicrotask(() => focusFirstMarked(form))
+}
+
+/**
  * The form a submit puts its refusal on, focusing the first marked box after it: the definition's submit writes the
  * refusal through it once its Effect fails, so a server's refusal of a box moves focus as the form's own check does.
  */
@@ -128,15 +149,24 @@ const focusing = <Props extends { readonly formApi: Form.ErrorsHolder }>(onSubmi
 
 /**
  * A box of text: a name, digits, a date, an email. `type` and `autoComplete` are the input's own, so an email box
- * gets the phone's email keyboard and a box for somebody else's email is not filled with the person's own.
+ * gets the phone's email keyboard, a date box the browser's own calendar (it still holds year-month-day text), and a
+ * box for somebody else's email is not filled with the person's own (`autoComplete="off"` keeps the browser's
+ * suggestions away from a box they do not fit). `placeholder` is what an empty box shows ("Not set"). `autoFocus`
+ * puts the caret in it as the form opens, and `touch` makes it a tap target of 44 px on a phone, as a panel opened
+ * from a row needs (docs/standards/phone.md).
+ * `maxLength` is the input's own too: nothing longer can be typed in, as a server's bound asks (a password of 128).
  */
 export const TextField = (props: {
   readonly label: string
   readonly hint?: string
   readonly inputMode?: "decimal" | "numeric"
-  readonly type?: "text" | "email" | "password"
+  readonly type?: "text" | "email" | "password" | "date"
+  readonly placeholder?: string
   readonly autoComplete?: string
   readonly required?: boolean
+  readonly autoFocus?: boolean
+  readonly touch?: boolean
+  readonly maxLength?: number
 }) => {
   const field = useFieldContext<string>()
   const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
@@ -151,9 +181,13 @@ export const TextField = (props: {
         name={field.name}
         value={field.state.value}
         type={props.type}
+        placeholder={props.placeholder}
         autoComplete={props.autoComplete}
         required={props.required}
+        maxLength={props.maxLength}
         inputMode={props.inputMode}
+        autoFocus={props.autoFocus}
+        className={props.touch === true ? "max-md:h-11" : undefined}
         onChange={(event) => field.handleChange(event.target.value)}
         onBlur={field.handleBlur}
         {...invalid(problem)}
@@ -164,8 +198,8 @@ export const TextField = (props: {
   )
 }
 
-/** A box of longer text. */
-export const LongTextField = (props: { readonly label: string }) => {
+/** A box of longer text, `rows` lines high. */
+export const LongTextField = (props: { readonly label: string; readonly rows?: number }) => {
   const field = useFieldContext<string>()
   const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
   const problem = useProblem()
@@ -177,6 +211,7 @@ export const LongTextField = (props: { readonly label: string }) => {
         id={id}
         ref={boxRefs.ref}
         name={field.name}
+        rows={props.rows}
         value={field.state.value}
         onChange={(event) => field.handleChange(event.target.value)}
         onBlur={field.handleBlur}
@@ -190,12 +225,13 @@ export const LongTextField = (props: { readonly label: string }) => {
 /**
  * One of a listed set. The list is the schema's literals, so a choice outside it cannot be made; `labelOf` words each
  * choice for the person ("Editor: can import"), and a choice is shown as itself without it. A problem a refusal put on
- * the box is said under it, as a text box's is.
+ * the box is said under it, as a text box's is. `touch`, as on `TextField`.
  */
 export const ChoiceField = <Choice extends string>(props: {
   readonly label: string
   readonly choices: ReadonlyArray<Choice>
   readonly labelOf?: (choice: Choice) => string
+  readonly touch?: boolean
 }) => {
   const field = useFieldContext<Choice>()
   const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
@@ -209,6 +245,7 @@ export const ChoiceField = <Choice extends string>(props: {
         ref={boxRefs.ref}
         name={field.name}
         value={field.state.value}
+        className={props.touch === true ? "max-md:h-11" : undefined}
         onChange={(event) =>
           O.map(
             A.findFirst(props.choices, (choice) => choice === event.target.value),
@@ -260,34 +297,56 @@ const formSentence = (error: unknown): O.Option<Form.FormSentence> =>
 
 /**
  * What is wrong that no one box holds: a refusal the server gave of the whole form, or a failure, with the reference
- * of one on our side on a line of its own under the sentence, as every alert of the app shows it.
+ * of one on our side on a line of its own under the sentence, as every alert of the app shows it. Given no `title`,
+ * it is the sentence alone, a line under the boxes as a box's own problem is drawn (the sign-in page's, which has
+ * said a refusal so since before its form moved here).
  */
-export const FormProblem = (props: { readonly title: string }) => {
+export const FormProblem = (props: { readonly title?: string }) => {
   const form = useFormContext()
   const said = useSelector(form.store, (state) => A.findFirst(state.errors, formSentence))
   return O.match(said, {
     onNone: () => null,
-    onSome: (problem) => (
-      <Alert variant="destructive">
-        <AlertTitle>{props.title}</AlertTitle>
-        <AlertDescription>
-          {problem.sentence}
-          <ReferenceLine reference={problem.reference} />
-        </AlertDescription>
-      </Alert>
-    )
+    onSome: (problem) =>
+      O.match(O.fromUndefinedOr(props.title), {
+        onNone: () => (
+          <FieldError>
+            {problem.sentence}
+            <ReferenceLine reference={problem.reference} />
+          </FieldError>
+        ),
+        onSome: (title) => (
+          <Alert variant="destructive">
+            <AlertTitle>{title}</AlertTitle>
+            <AlertDescription>
+              {problem.sentence}
+              <ReferenceLine reference={problem.reference} />
+            </AlertDescription>
+          </Alert>
+        )
+      })
   })
 }
 
 /**
  * The form's one filled button. It says what it does, and waits while the form checks what was typed and, given
- * `waiting` (the definition's submit atom's own, `useAtomValue(form.submit).waiting`), while the submit runs.
+ * `waiting` (the definition's submit atom's own, `useAtomValue(form.submit).waiting`), while the submit runs. Given
+ * `spinner`, it draws the kit's spinner before its words: for a button whose wait is the person's own press, where
+ * another press on the screen (a test account's one-click sign-in) can also make it wait.
  */
-const SubmitButton = ({ children, waiting = false }: { readonly children: string; readonly waiting?: boolean }) => {
+export const SubmitButton = ({
+  children,
+  waiting = false,
+  spinner = false
+}: {
+  readonly children: string
+  readonly waiting?: boolean
+  readonly spinner?: boolean
+}) => {
   const form = useFormContext()
   const submitting = useSelector(form.store, (state) => state.isSubmitting)
   return (
     <Button type="submit" disabled={submitting || waiting}>
+      {spinner ? <Spinner /> : null}
       {children}
     </Button>
   )
@@ -305,31 +364,65 @@ export const makeForms = (words: Form.Words) => ({
   make: <Schema extends S.ConstraintDecoder<unknown>, A, E>(spec: Form.FormSpec<Schema, A, E>) => {
     const definition = Form.makeForms(words).make(spec)
     /**
-     * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with.
-     * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
-     * opened on a refusal shows each reason on its field from the first draw.
-     */
-    /**
      * TanStack Form's `onSubmit` and `onSubmitInvalid` for this form: the definition's submit, and focus on the first
      * marked box when the form's check or the submit refuses the Save. `useForm` hands them; a test hands them a form.
      */
     const saving = (send: Parameters<typeof definition.onSubmit>[0]) => focusing(definition.onSubmit(send))
+    /**
+     * TanStack Form's listeners for a form opened on `problems`: each is put on its box as the form mounts, and focus
+     * goes to the first box they mark. `useForm` hands them; a test hands them a form.
+     */
+    const opening = (problems: Form.Problems) => ({
+      onMount: ({ formApi }: { readonly formApi: Form.ErrorsHolder }): void =>
+        openedOn({ form: formApi, problems, put: definition.put("onServer", problems) })
+    })
+    /**
+     * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with.
+     * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
+     * opened on a refusal shows each reason on its field from the first draw. `onDone` is handed what the submit
+     * returned once it succeeded: a panel's `save`, for a form whose save is a callback it was given. `onChange`
+     * hands over the complete typed draft for an editor whose row can leave the table while it is open.
+     */
     const useForm = ({
       initial,
-      problems = Form.noProblems
+      problems = Form.noProblems,
+      onDone,
+      onChange
     }: {
       readonly initial: Form.Opening<Schema>
       readonly problems?: Form.Problems
+      readonly onDone?: (result: A) => void
+      readonly onChange?: (values: Schema["Encoded"]) => void
     }) => {
       const send = useAtomSet(definition.submit)
       return useAppForm({
         ...definition.options(initial),
-        ...saving(send),
+        ...saving((submission) =>
+          send(
+            O.match(O.fromUndefinedOr(onDone), {
+              onNone: () => submission,
+              onSome: (done) => ({ ...submission, onDone: done })
+            })
+          )
+        ),
         listeners: {
-          onMount: ({ formApi }) => definition.put(formApi, "onServer", problems)
+          ...opening(problems),
+          onChange: ({ formApi }) => onChange?.(formApi.state.values)
         }
       })
     }
-    return { ...definition, saving, useForm }
+    /**
+     * The `onSubmit` of the form element a form is drawn in: the browser's own submit stopped, and Save pressed
+     * through the definition's atom (`press`), so Enter in a box and the Save button do the one same thing. It runs
+     * TanStack's own submit, so the `saving` handlers `useForm` gave still move focus on a refusal.
+     */
+    const useSave = (form: Form.Pressable): React.SubmitEventHandler<HTMLFormElement> => {
+      const press = useAtomSet(definition.press)
+      return (event) => {
+        event.preventDefault()
+        press(form)
+      }
+    }
+    return { ...definition, saving, opening, useForm, useSave }
   }
 })

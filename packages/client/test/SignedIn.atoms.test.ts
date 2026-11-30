@@ -96,8 +96,9 @@ const world = Effect.gen(function* () {
 })
 
 describe("a write pressed while who is signed in is asked again", () => {
-  it.effect("waits for the answer, and goes once it is the member who pressed it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "waits for the answer, and goes once it is the member who pressed it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* world
       t.registry.set(t.asked, true)
       t.registry.set(t.save, "a name")
@@ -109,8 +110,9 @@ describe("a write pressed while who is signed in is asked again", () => {
     })
   )
 
-  it.effect("is not sent as somebody else: it fails, saying why", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is not sent as somebody else: it fails, saying why",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* world
       t.registry.set(t.asked, true)
       t.registry.set(t.save, "a name")
@@ -127,8 +129,9 @@ describe("a write pressed while who is signed in is asked again", () => {
     })
   )
 
-  it.effect("goes at once when nothing is asked", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "goes at once when nothing is asked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* world
       t.registry.set(t.save, "a name")
       yield* settle
@@ -171,8 +174,9 @@ describe("state of a screen that is not drawn for a moment", () => {
 })
 
 describe("state kept for the page", () => {
-  it.effect("leaves memory the moment the member changes, though nothing reads it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves memory the moment the member changes, though nothing reads it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const who = Atom.make(dana).pipe(Atom.keepAlive)
       const typed = keptOfMember(() => "")
       const registry = AtomRegistry.make({ initialValues: [provideMember(who)] })
@@ -199,8 +203,9 @@ describe("a session's answer, as a page takes it", () => {
     )
   }
 
-  it.effect("is the page's while the member is the same, the page had nobody, or the person chose it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is the page's while the member is the same, the page had nobody, or the person chose it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const taking = yield* Effect.all(
         [
           take(dana, someone("mem_dana", "org_prairie"), false),
@@ -217,8 +222,9 @@ describe("a session's answer, as a page takes it", () => {
     })
   )
 
-  it.effect("leaves the page, which never hears it, when it is anybody else, another organization or nobody", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves the page, which never hears it, when it is anybody else, another organization or nobody",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const taking = yield* Effect.all(
         [
           take(dana, marcus, false),

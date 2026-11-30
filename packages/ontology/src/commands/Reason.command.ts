@@ -27,7 +27,7 @@ const stoppedReason = (stopped: unknown): Effect.Effect<never, GateFailed> =>
  *
  * @category commands
  */
-export const runReason = Effect.fn("ontology.reason")(function* (): Effect.fn.Return<void, GateFailed, Machine> {
+export const runReason = Effect.fn("ontology.runReason")(function* (): Effect.fn.Return<void, GateFailed, Machine> {
   return yield* reason().pipe(
     Effect.flatMap((lines) => Console.log(A.join(["reason OK  gate 9, the reasoner:", ...lines], "\n"))),
     Effect.catch((refusal) =>

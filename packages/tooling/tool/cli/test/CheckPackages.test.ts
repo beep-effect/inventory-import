@@ -1,7 +1,7 @@
 /**
  * `check packages` and `check laws` split `check:ci` between CI's `rest` and `laws` jobs (goals/ci-speed, step 12):
- * each reads its half from the root's scripts, and the two halves together are every task `check:ci` names, so the
- * split drops none.
+ * `check packages` runs the `ci` tier's package tasks and `check laws` every root task of `turbo.json`, which are the
+ * two halves `check run --tier ci` runs together (goals/merge-conflicts, step 5), so the split drops none.
  *
  * @packageDocumentation
  */
@@ -20,19 +20,12 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
-import { ciPackageTasks, packageTasksOf } from "../src/commands/Check/CheckPackages.command.ts"
+import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
 
-describe("packageTasksOf", () => {
-  it("keeps the words after turbo run that are neither a root law nor a flag", () => {
-    expect(packageTasksOf("bun x.ts check run -- turbo run check lint //#keys:check test --continue")).toEqual([
-      "check",
-      "lint",
-      "test"
-    ])
-  })
-  it("is empty for a script with no turbo run", () => {
-    expect(packageTasksOf("bun x.ts check changed")).toEqual([])
-    expect(packageTasksOf("turbo")).toEqual([])
+describe("tierTasks", () => {
+  it("gives CI's tier its four package tasks, and no root law", () => {
+    expect(tierTasks("ci")).toEqual(["check", "lint", "test", "build"])
+    expect(A.some(tierTasks("full"), Str.startsWith("//#"))).toBe(false)
   })
 })
 
@@ -40,23 +33,14 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 layer(here)("on this repository", (it) => {
   it.effect(
-    "the two halves are every task check:ci names, and no other",
+    "check:ci runs the ci tier, and the root laws are every root task, each with its script",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
-      const script = O.getOrElse(R.get(root.scripts, "check:ci"), () => "")
-      const words = A.filter(Str.split(/\s+/)(script), Str.isNonEmpty)
-      const turbo = O.getOrElse(
-        A.findFirstIndex(words, (word) => word === "turbo"),
-        () => A.length(words)
-      )
-      // Every word after `turbo run` that is not a flag: what CI ran in one job before the split.
-      const named = A.filter(A.drop(words, turbo + 2), (word) => !Str.startsWith("-")(word))
-      const tasks = yield* ciPackageTasks()
+      expect(O.getOrElse(R.get(root.scripts, "check:ci"), () => "")).toMatch(/ check run --tier ci --$/)
       const laws = yield* rootLaws()
-      expect(tasks).toEqual(["check", "lint", "test", "build"])
       expect(A.isReadonlyArrayNonEmpty(laws)).toBe(true)
-      expect(A.sort(A.appendAll(tasks, laws), Str.Order)).toEqual(A.sort(named, Str.Order))
+      expect(A.filter(laws, (law) => !R.has(root.scripts, Str.slice(3)(law)))).toEqual([])
     })
   )
 })

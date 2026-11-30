@@ -189,3 +189,5 @@ function formatDateRange(range: DateRange) {
   }
   return formatDate(range.from ?? range.to, {})
 }
+// Local change: the toolbar loads this module directly with React.lazy.
+export default DataTableDateFilter

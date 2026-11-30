@@ -42,7 +42,7 @@ export class Event extends Domain.Event(
  * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "sku=A", suggestions: 3 })
  * const confirmed = ImportConfirmed.evolve(
  *   open,
- *   ImportConfirmed.Event.make({ change: 1, created: 1, updated: 0, already: 0, notImported: 1, by: "member-1" })
+ *   ImportConfirmed.Event.make({ change: 1, plan: "confirm-1", created: 1, updated: 0, already: 0, notImported: 1, by: "member-1" })
  * )
  * const reopened = ImportReopened.evolve(confirmed, ImportReopened.Event.make({ change: 2, by: "member-1" }))
  *
@@ -70,6 +70,10 @@ export const evolve: {
         columns: s.columns,
         changes: e.change,
         confirmedAt: s.confirmedAt,
+        confirmedPlan: s.confirmedPlan,
+        writtenAt: s.writtenAt,
+        pendingCreates: ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt ? s.created : 0,
+        pendingUpdates: ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt ? s.updated : 0,
         inForce: s.inForce,
         replaced: s.replaced,
         standing: s.standing,

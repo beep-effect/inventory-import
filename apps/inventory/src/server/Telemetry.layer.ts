@@ -26,11 +26,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
-import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
+import * as Random from "effect/Random"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import type * as Types from "effect/Types"
@@ -53,27 +55,19 @@ import * as OtlpTracer from "effect/observability/OtlpTracer"
 
 import { relay } from "alchemy/TelemetryRelay"
 
+import { logSettings, loggers } from "@beep/observability/Logging"
+import * as Meter from "@beep/observability/Meter"
+
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
-import { loggers } from "./Observability.layer.ts"
+import type { RequestExports } from "./RequestTelemetry.service.ts"
 import { Collector } from "./RequestTelemetry.service.ts"
-import { logSettings, telemetrySettings } from "./Settings.config.ts"
+import { telemetrySettings } from "./Settings.config.ts"
+import { httpDuration, httpRequests } from "./Telemetry.metrics.ts"
 
 /** Where the browser posts its telemetry: `${otlpPrefix}/v1/traces`, `/v1/logs`, `/v1/metrics`. */
 export const otlpPrefix = "/api/otlp"
-
-/** API requests the Worker answered, by method, route group and status class (`2xx`). */
-export const httpRequests = Metric.counter("http_requests", {
-  description: "API requests answered, by method, route group and status class",
-  incremental: true
-})
-
-/** How long the Worker took to answer an API request, in milliseconds. */
-export const httpDuration = Metric.histogram("http_duration_ms", {
-  description: "Time to answer an API request, in milliseconds",
-  boundaries: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]
-})
 
 /**
  * The part of a path that says which part of the API was asked, without ids: "/api/v1/activity/batches/42/take-back"
@@ -132,11 +126,17 @@ export const collector = (build: { readonly production: boolean }) =>
             "service.instance.id": instance
           }
         }
-        const later = Duration.hours(1)
+        const options = {
+          resource,
+          headers: R.getSomes({ authorization: O.map(settings.authorization, Redacted.value) }),
+          exportInterval: Duration.infinity,
+          shutdownTimeout: Duration.seconds(3)
+        }
         const exporters = Layer.mergeAll(
-          Layer.effect(Tracer.Tracer, OtlpTracer.make({ url: url("traces"), resource, exportInterval: later })),
-          Layer.effectDiscard(OtlpMetrics.make({ url: url("metrics"), resource, exportInterval: later })),
-          Logger.layer([loggers[log.format], OtlpLogger.make({ url: url("logs"), resource, exportInterval: later })])
+          Layer.effect(Tracer.Tracer, OtlpTracer.make({ ...options, url: url("traces") })),
+          Layer.effectDiscard(OtlpMetrics.make({ ...options, url: url("metrics") })),
+          // `Logger.layer` replaces the loggers, so the tracer's is listed: a line stays an event on its span.
+          Logger.layer([loggers[log.format], Logger.tracerLogger, OtlpLogger.make({ ...options, url: url("logs") })])
         ).pipe(
           Layer.provideMerge(OtlpExporter.layerFlusher),
           Layer.provide(OtlpSerialization.layerJson),
@@ -144,15 +144,25 @@ export const collector = (build: { readonly production: boolean }) =>
         )
         // `Tracer.Tracer` is a reference: read from a context that lacks it, it is the native tracer, which exports
         // nothing. So the tracer is taken from the context that built it. Within thirty seconds of a miss, nothing.
-        return (scope) =>
-          Effect.flatMap(Clock.currentTimeMillis, (now) =>
-            Number(now) - collectorMissedAt <= 30_000
-              ? Effect.succeed({ tracer: Tracer.nativeTracer, context: Context.empty() })
-              : Effect.map(Layer.buildWithScope(exporters, scope), (context) => ({
-                  context: Context.omit(OtlpExporter.Flusher)(context),
-                  tracer: Context.get(context, Tracer.Tracer)
-                }))
-          ).pipe(Effect.orDie)
+        return Effect.fnUntraced(function* (scope: Scope.Scope): Effect.fn.Return<RequestExports> {
+          const now = yield* Clock.currentTimeMillis
+          if (Number(now) - collectorMissedAt <= 30_000) {
+            return { tracer: Tracer.nativeTracer, context: Context.empty() }
+          }
+          const context = yield* Layer.buildWithScope(exporters, scope).pipe(Effect.orDie)
+          const tracer = Context.get(context, Tracer.Tracer)
+          // Decide once per request. An unselected request still has trace ids, logs and metrics.
+          const selected = settings.traceSamplingRate === 1 || (yield* Random.next) < settings.traceSamplingRate
+          return {
+            context: Context.omit(OtlpExporter.Flusher)(context),
+            tracer: selected
+              ? tracer
+              : Tracer.make({
+                  span: (span) => tracer.span({ ...span, sampled: false }),
+                  context: tracer.context
+                })
+          }
+        })
       })
     })
   ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
@@ -166,13 +176,13 @@ export const RequestMetrics = HttpRouter.middleware(
     const started = yield* Clock.currentTimeMillis
     const response = yield* httpEffect
     const finished = yield* Clock.currentTimeMillis
-    const attributes = {
-      "http.method": request.method,
+    const labels = {
+      "http.request.method": request.method,
       "http.route": routeOf(request.url),
-      "http.status_class": `${Math.floor(response.status / 100)}xx`
+      "http.response.status_class": `${Math.floor(response.status / 100)}xx`
     }
-    yield* Metric.update(Metric.withAttributes(httpRequests, attributes), 1)
-    yield* Metric.update(Metric.withAttributes(httpDuration, attributes), Number(finished - started))
+    yield* Meter.put(httpRequests, labels, 1)
+    yield* Meter.put(httpDuration, labels, Number(finished - started))
     return response
   }),
   { global: true }

@@ -21,6 +21,7 @@ import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as Headers from "effect/http/Headers"
+import type { HttpClientError } from "effect/http/HttpClientError"
 import * as HttpServer from "effect/http/HttpServer"
 
 import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
@@ -30,6 +31,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -67,9 +69,14 @@ class ProbeApi extends HttpApi.make("probe").add(
     .middleware(Identity)
 ) {}
 
+type ProbeNeeds = Effect.Services<
+  ReturnType<typeof HttpApiTest.groups<"probe", (typeof ProbeApi.groups)["probe"], readonly ["probe"]>>
+>
+
 const ProbeLive = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
-  handlers.handle("who", () =>
-    Effect.gen(function* () {
+  handlers.handle(
+    "who",
+    Effect.fnUntraced(function* (): Effect.fn.Return<MemberId, never, CurrentActor> {
       const actor = yield* CurrentActor
       return yield* Effect.succeed(actor.id).pipe(Effect.withSpan("Probe.inside"))
     })
@@ -110,8 +117,9 @@ layer(
     HttpServer.layerServices
   ).pipe(Layer.provide(services), Layer.provideMerge(Recording))
 )("who acts, on the spans", (it) => {
-  it.effect("the lookup's own span carries the ids and the role", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the lookup's own span carries the ids and the role",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
       const sessions = yield* SessionLookup
       yield* sessions.verdictOf(Headers.empty)
       const lookups = spansNamed("SessionLookup.verdictOf")
@@ -120,12 +128,13 @@ layer(
     })
   )
 
-  it.effect("the Identity span and every span inside the request carry them too", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the Identity span and every span inside the request carry them too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | HttpClientError | S.SchemaError, ProbeNeeds> {
       const client = yield* HttpApiTest.groups(ProbeApi, ["probe"])
       const who = yield* client.probe.who()
       expect(who).toBe("mem_dana")
-      const identity = spansNamed("Identity")
+      const identity = spansNamed("Identity.provide")
       const inside = spansNamed("Probe.inside")
       expect([A.length(identity), A.length(inside)]).toEqual([1, 1])
       A.forEach([...identity, ...inside], carriesIdsOnly)

@@ -12,6 +12,7 @@ import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Tracer from "effect/Tracer"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
@@ -62,6 +63,32 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
       expect(lines[0]).toContain('"level":"INFO"')
       expect(lines[0]).toContain("<redacted>")
       expect(lines[0]).not.toContain(secret)
+    })
+  )
+
+  it.effect(
+    "a line logged inside a span carries that span's trace id and span id, and is an event on it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const ended: Array<Tracer.NativeSpan> = []
+      const recording = Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options)
+          ended.push(span)
+          return span
+        }
+      })
+      yield* Effect.logInfo("An import was confirmed").pipe(
+        Effect.withSpan("Imports.commit"),
+        Effect.withTracer(recording)
+      )
+      const lines = yield* written
+      expect(lines.length).toBe(1)
+      expect(A.map(ended, (span) => span.name)).toEqual(["Imports.commit"])
+      for (const span of ended) {
+        expect(lines[0]).toContain(`"trace_id":"${span.traceId}"`)
+        expect(lines[0]).toContain(`"span_id":"${span.spanId}"`)
+        expect(A.map(span.events, ([name]) => name)).toEqual(["An import was confirmed"])
+      }
     })
   )
 

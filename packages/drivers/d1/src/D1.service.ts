@@ -22,6 +22,8 @@ import type * as Statement from "effect/sql/Statement"
 
 import type { D1Database } from "@cloudflare/workers-types"
 
+import * as Span from "@beep/observability/Span"
+
 import { D1Error } from "./D1.errors.ts"
 import { $D1Id } from "./internal/identity.ts"
 
@@ -104,7 +106,8 @@ const runBatch = Effect.fn("D1.batch")(function* <E, R>({
   readonly client: D1Client.D1Client
   readonly queries: ReadonlyArray<Pending<unknown, E, R>>
 }): Effect.fn.Return<ReadonlyArray<unknown>, E | D1Error, R> {
-  yield* Effect.annotateCurrentSpan("db.batch.size", queries.length)
+  // OpenTelemetry's name for it; the driver's own `BATCH` span beneath is the client span and holds the SQL.
+  yield* Span.note({ "db.operation.batch.size": queries.length })
   const built = yield* Effect.forEach(
     queries,
     (query, index) =>
@@ -114,12 +117,13 @@ const runBatch = Effect.fn("D1.batch")(function* <E, R>({
   const results = yield* client
     .batch(A.map(built, (query) => query.statement))
     .pipe(Effect.mapError(D1Error.atExecution))
+  yield* Span.note({ "db.response.returned_rows": A.reduce(results, 0, (total, rows) => total + rows.length) })
   return yield* Effect.forEach(
     A.zip(built, results),
     ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(D1Error.during("decode", index))),
     { concurrency: 1 }
   )
-})
+}, Span.outcome())
 
 /** TypeScript cannot carry tuple element types through a runtime map. Each answer uses its own statement's schema. */
 function batchOn<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(options: {
@@ -202,9 +206,10 @@ export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
         Effect.flatMap(query, (built) =>
           built.statement.pipe(
             Effect.mapError(D1Error.atExecution),
+            Effect.tap((rows) => Span.note({ "db.response.returned_rows": rows.length })),
             Effect.flatMap((rows) => built.decode(rows).pipe(Effect.mapError(D1Error.during("decode", 0))))
           )
-        ).pipe(Effect.withSpan("D1.run"))
+        ).pipe(Span.outcome(), Effect.withSpan("D1.run"))
       const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
         queries: Queries
       ) => batchOn({ client, queries })

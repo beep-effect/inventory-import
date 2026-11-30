@@ -22,6 +22,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
+import type { KeyValueStoreError } from "effect/persistence/KeyValueStore"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
@@ -269,9 +270,10 @@ describe("saved progress", () => {
         const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
         const at = progressOf(O.some(scope))
         const { file, review } = progress("review")
-        here.update(at, (before) => progressWith({ before, change: { file, review, step: "review" } }))
-        here.update(at, (before) => progressWith({ before, change: { decided: 2 } }))
-        here.update(at, (before) => progressWith({ before, change: { needed: 4 } }))
+        const now = yield* DateTime.now
+        here.update(at, (before) => progressWith({ before, change: { file, review, step: "review" }, now }))
+        here.update(at, (before) => progressWith({ before, change: { decided: 2 }, now }))
+        here.update(at, (before) => progressWith({ before, change: { needed: 4 }, now }))
         yield* settle
         const text = browser.items[progressKey(scope)]
         assertDefined(text)
@@ -346,8 +348,9 @@ describe("saved progress", () => {
     )
   )
 
-  it.effect("normalizes only bare legacy words when reading stored text", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "normalizes only bare legacy words when reading stored text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, KeyValueStoreError> {
       yield* fresh
       const storage = localStore()
       assertTrue(O.isSome(storage), "Expected the browser's test storage")
@@ -392,87 +395,86 @@ describe("saved progress", () => {
       steps: S.Array(Step).check(S.isMaxLength(12)),
       undos: S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
     },
-    ({ steps, undos }) =>
-      Effect.gen(function* () {
-        let state: ReviewState = emptyState
-        for (const step of steps) {
-          const row = rows[step.row]
-          assertDefined(row)
-          const action = step.leaveOut
-            ? Action.cases.leaveOut.make({ rowIds: [row.id] })
-            : Action.cases.edit.make({ rowId: row.id, column: "qty", value: step.value })
-          state = act({
-            columns: reviewColumns,
-            recheck: O.none(),
-            fixable: fixableBy([]),
-            rejects: false,
-            rows,
-            state,
-            action
-          }).state
-        }
-        for (let i = 0; i < undos; i++)
-          state = act({
-            columns: reviewColumns,
-            recheck: O.none(),
-            fixable: fixableBy([]),
-            rejects: false,
-            rows,
-            state,
-            action: Action.cases.undo.make({})
-          }).state
-        // And one redo, so the redo history makes the trip too.
-        if (undos > 1)
-          state = act({
-            columns: reviewColumns,
-            recheck: O.none(),
-            fixable: fixableBy([]),
-            rejects: false,
-            rows,
-            state,
-            action: Action.cases.redo.make({})
-          }).state
-        // What a refresh does: the decisions handed out, kept as JSON text, decoded and handed back.
-        const text = yield* S.encodeEffect(asText)(storedReview(state))
-        const stored = yield* S.decodeEffect(asText)(text)
-        const back = restoredReview(stored)
-        const plainOf = (decisions: ReviewState["decisions"]) => R.fromEntries(decisions)
-        const history = (of: ReviewState) =>
-          A.map(of.undo, (step) => [step.label, R.fromEntries(step.before), step.focus])
-        expect(plainOf(back.decisions)).toEqual(plainOf(state.decisions))
-        expect(history(back)).toEqual(history(state))
-        const redoHistory = (of: ReviewState) =>
-          A.map(of.redo, (step) => [step.label, R.fromEntries(step.before), step.focus])
-        expect(redoHistory(back)).toEqual(redoHistory(state))
-        // Undo after the refresh takes back the same step it would have taken before it.
-        if (A.isReadonlyArrayNonEmpty(state.undo)) {
-          expect(
-            plainOf(
-              act({
-                columns: reviewColumns,
-                recheck: O.none(),
-                fixable: fixableBy([]),
-                rejects: false,
-                rows,
-                state: back,
-                action: Action.cases.undo.make({})
-              }).state.decisions
-            )
-          ).toEqual(
-            plainOf(
-              act({
-                columns: reviewColumns,
-                recheck: O.none(),
-                fixable: fixableBy([]),
-                rejects: false,
-                rows,
-                state,
-                action: Action.cases.undo.make({})
-              }).state.decisions
-            )
+    Effect.fnUntraced(function* ({ steps, undos }): Effect.fn.Return<void, S.SchemaError> {
+      let state: ReviewState = emptyState
+      for (const step of steps) {
+        const row = rows[step.row]
+        assertDefined(row)
+        const action = step.leaveOut
+          ? Action.cases.leaveOut.make({ rowIds: [row.id] })
+          : Action.cases.edit.make({ rowId: row.id, column: "qty", value: step.value })
+        state = act({
+          columns: reviewColumns,
+          recheck: O.none(),
+          fixable: fixableBy([]),
+          rejects: false,
+          rows,
+          state,
+          action
+        }).state
+      }
+      for (let i = 0; i < undos; i++)
+        state = act({
+          columns: reviewColumns,
+          recheck: O.none(),
+          fixable: fixableBy([]),
+          rejects: false,
+          rows,
+          state,
+          action: Action.cases.undo.make({})
+        }).state
+      // And one redo, so the redo history makes the trip too.
+      if (undos > 1)
+        state = act({
+          columns: reviewColumns,
+          recheck: O.none(),
+          fixable: fixableBy([]),
+          rejects: false,
+          rows,
+          state,
+          action: Action.cases.redo.make({})
+        }).state
+      // What a refresh does: the decisions handed out, kept as JSON text, decoded and handed back.
+      const text = yield* S.encodeEffect(asText)(storedReview(state))
+      const stored = yield* S.decodeEffect(asText)(text)
+      const back = restoredReview(stored)
+      const plainOf = (decisions: ReviewState["decisions"]) => R.fromEntries(decisions)
+      const history = (of: ReviewState) =>
+        A.map(of.undo, (step) => [step.label, R.fromEntries(step.before), step.focus])
+      expect(plainOf(back.decisions)).toEqual(plainOf(state.decisions))
+      expect(history(back)).toEqual(history(state))
+      const redoHistory = (of: ReviewState) =>
+        A.map(of.redo, (step) => [step.label, R.fromEntries(step.before), step.focus])
+      expect(redoHistory(back)).toEqual(redoHistory(state))
+      // Undo after the refresh takes back the same step it would have taken before it.
+      if (A.isReadonlyArrayNonEmpty(state.undo)) {
+        expect(
+          plainOf(
+            act({
+              columns: reviewColumns,
+              recheck: O.none(),
+              fixable: fixableBy([]),
+              rejects: false,
+              rows,
+              state: back,
+              action: Action.cases.undo.make({})
+            }).state.decisions
           )
-        }
-      })
+        ).toEqual(
+          plainOf(
+            act({
+              columns: reviewColumns,
+              recheck: O.none(),
+              fixable: fixableBy([]),
+              rejects: false,
+              rows,
+              state,
+              action: Action.cases.undo.make({})
+            }).state.decisions
+          )
+        )
+      }
+    })
   )
 })
 
@@ -570,42 +572,58 @@ const indexedFiles = (refused: boolean) => {
 describe("the spreadsheet kept in IndexedDB", () => {
   const scope: ProgressScope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
 
-  it.effect("saves, replaces and drops a file in one scope at transaction completion", () =>
-    Effect.gen(function* () {
-      const db = indexedFiles(false)
-      vi.stubGlobal("indexedDB", db.factory)
-      const first = new File(["first"], "first.csv")
-      const updated = new File(["second"], "second.csv")
-      yield* db.transact({ work: saveFile(scope, first), end: "commit" })
-      const loaded = yield* db.transact({ work: loadFile(scope), end: "commit" })
-      expect(loaded).toEqual(O.some(first))
-      const isolated = yield* db.transact({
-        work: loadFile({ ...scope, memberId: "mem_marcus" }),
-        end: "commit"
-      })
-      expect(isolated).toEqual(O.none())
-      yield* db.transact({ work: saveFile(scope, updated), end: "commit" })
-      const replaced = yield* db.transact({ work: loadFile(scope), end: "commit" })
-      expect(replaced).toEqual(O.some(updated))
-      yield* db.transact({ work: dropFile(scope), end: "commit" })
-      const dropped = yield* db.transact({ work: loadFile(scope), end: "commit" })
-      expect(dropped).toEqual(O.none())
-      expect(db.modes).toEqual(["readwrite", "readonly", "readonly", "readwrite", "readonly", "readwrite", "readonly"])
-    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+  it.effect(
+    "saves, replaces and drops a file in one scope at transaction completion",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, FileNotKept> {
+        const db = indexedFiles(false)
+        vi.stubGlobal("indexedDB", db.factory)
+        const first = new File(["first"], "first.csv")
+        const updated = new File(["second"], "second.csv")
+        yield* db.transact({ work: saveFile(scope, first), end: "commit" })
+        const loaded = yield* db.transact({ work: loadFile(scope), end: "commit" })
+        expect(loaded).toEqual(O.some(first))
+        const isolated = yield* db.transact({
+          work: loadFile({ ...scope, memberId: "mem_marcus" }),
+          end: "commit"
+        })
+        expect(isolated).toEqual(O.none())
+        yield* db.transact({ work: saveFile(scope, updated), end: "commit" })
+        const replaced = yield* db.transact({ work: loadFile(scope), end: "commit" })
+        expect(replaced).toEqual(O.some(updated))
+        yield* db.transact({ work: dropFile(scope), end: "commit" })
+        const dropped = yield* db.transact({ work: loadFile(scope), end: "commit" })
+        expect(dropped).toEqual(O.none())
+        expect(db.modes).toEqual([
+          "readwrite",
+          "readonly",
+          "readonly",
+          "readwrite",
+          "readonly",
+          "readwrite",
+          "readonly"
+        ])
+      },
+      Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))
+    )
   )
 
-  it.effect("reports an asynchronously refused open without starting a transaction", () =>
-    Effect.gen(function* () {
-      const db = indexedFiles(true)
-      vi.stubGlobal("indexedDB", db.factory)
-      const fiber = yield* Effect.forkChild(loadFile(scope), { startImmediately: true })
-      const open = db.opening.shift()
-      assertDefined(open)
-      open()
-      const failure = yield* fiber.pipe(Fiber.join, Effect.flip)
-      expect(failure).toEqual(FileNotKept.make())
-      expect(db.transactions).toEqual([])
-    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+  it.effect(
+    "reports an asynchronously refused open without starting a transaction",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, O.Option<File>> {
+        const db = indexedFiles(true)
+        vi.stubGlobal("indexedDB", db.factory)
+        const fiber = yield* Effect.forkChild(loadFile(scope), { startImmediately: true })
+        const open = db.opening.shift()
+        assertDefined(open)
+        open()
+        const failure = yield* fiber.pipe(Fiber.join, Effect.flip)
+        expect(failure).toEqual(FileNotKept.make())
+        expect(db.transactions).toEqual([])
+      },
+      Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))
+    )
   )
 
   const warnings: Array<unknown> = []
@@ -622,69 +640,81 @@ describe("the spreadsheet kept in IndexedDB", () => {
   })
 
   layer(Logger.layer([logger]))("the saved file warnings", (it) => {
-    it.effect("warns for invalid or refused files and keeps absent and valid files quiet", () =>
-      Effect.gen(function* () {
-        const db = indexedFiles(false)
-        vi.stubGlobal("indexedDB", db.factory)
-        const missing = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
-        expect(missing).toEqual(O.none())
+    it.effect(
+      "warns for invalid or refused files and keeps absent and valid files quiet",
+      Effect.fnUntraced(
+        function* (): Effect.fn.Return<void> {
+          const db = indexedFiles(false)
+          vi.stubGlobal("indexedDB", db.factory)
+          const missing = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
+          expect(missing).toEqual(O.none())
 
-        const file = new File(["inventory"], "items.csv")
-        db.records[progressKey(scope)] = file
-        const valid = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
-        expect(valid).toEqual(O.some(file))
-        expect(warnings).toEqual([])
+          const file = new File(["inventory"], "items.csv")
+          db.records[progressKey(scope)] = file
+          const valid = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
+          expect(valid).toEqual(O.some(file))
+          expect(warnings).toEqual([])
 
-        db.records[progressKey(scope)] = { name: "private value" }
-        const invalid = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
-        expect(invalid).toEqual(O.none())
-        expect(warnings).toEqual([
-          { message: ["The browser kept an invalid file"], span: O.some("savedProgress.loadFile") }
-        ])
+          db.records[progressKey(scope)] = { name: "private value" }
+          const invalid = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
+          expect(invalid).toEqual(O.none())
+          expect(warnings).toEqual([
+            { message: ["The browser kept an invalid file"], span: O.some("savedProgress.loadFile") }
+          ])
 
-        const refused = yield* db.transact({ work: loadFileForResume(scope), end: "abort" })
-        expect(refused).toEqual(O.none())
-        expect(warnings).toEqual([
-          { message: ["The browser kept an invalid file"], span: O.some("savedProgress.loadFile") },
-          { message: ["The browser would not read the kept file"], span: O.some("savedProgress.loadFileForResume") }
-        ])
-      }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+          const refused = yield* db.transact({ work: loadFileForResume(scope), end: "abort" })
+          expect(refused).toEqual(O.none())
+          expect(warnings).toEqual([
+            { message: ["The browser kept an invalid file"], span: O.some("savedProgress.loadFile") },
+            { message: ["The browser would not read the kept file"], span: O.some("savedProgress.loadFileForResume") }
+          ])
+        },
+        Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))
+      )
     )
   })
 
-  it.effect("keeps the original file when the replacement transaction reports an error", () =>
-    Effect.gen(function* () {
-      const db = indexedFiles(false)
-      vi.stubGlobal("indexedDB", db.factory)
-      const original = new File(["first"], "first.csv")
-      yield* db.transact({ work: saveFile(scope, original), end: "commit" })
-      const failure = yield* Effect.flip(
-        db.transact({ work: saveFile(scope, new File(["second"], "second.csv")), end: "error" })
-      )
-      expect(failure).toEqual(FileNotKept.make())
-      const loaded = yield* db.transact({ work: loadFile(scope), end: "commit" })
-      expect(loaded).toEqual(O.some(original))
-    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+  it.effect(
+    "keeps the original file when the replacement transaction reports an error",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, void | FileNotKept> {
+        const db = indexedFiles(false)
+        vi.stubGlobal("indexedDB", db.factory)
+        const original = new File(["first"], "first.csv")
+        yield* db.transact({ work: saveFile(scope, original), end: "commit" })
+        const failure = yield* Effect.flip(
+          db.transact({ work: saveFile(scope, new File(["second"], "second.csv")), end: "error" })
+        )
+        expect(failure).toEqual(FileNotKept.make())
+        const loaded = yield* db.transact({ work: loadFile(scope), end: "commit" })
+        expect(loaded).toEqual(O.some(original))
+      },
+      Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))
+    )
   )
 
-  it.effect("fails with FileNotKept when storage is absent or a transaction aborts", () =>
-    Effect.gen(function* () {
-      vi.stubGlobal("indexedDB", undefined)
-      const absent = yield* Effect.flip(loadFile(scope))
-      expect(absent).toEqual(FileNotKept.make())
-      const db = indexedFiles(false)
-      vi.stubGlobal("indexedDB", db.factory)
-      const readAborted = yield* Effect.flip(db.transact({ work: loadFile(scope), end: "abort" }))
-      expect(readAborted).toEqual(FileNotKept.make())
-      const writeAborted = yield* Effect.flip(
-        db.transact({
-          work: saveFile(scope, new File(["held"], "items.csv")),
-          end: "abort"
-        })
-      )
-      expect(writeAborted).toEqual(FileNotKept.make())
-      const afterAbort = yield* db.transact({ work: loadFile(scope), end: "commit" })
-      expect(afterAbort).toEqual(O.none())
-    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+  it.effect(
+    "fails with FileNotKept when storage is absent or a transaction aborts",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, void | FileNotKept | O.Option<File>> {
+        vi.stubGlobal("indexedDB", undefined)
+        const absent = yield* Effect.flip(loadFile(scope))
+        expect(absent).toEqual(FileNotKept.make())
+        const db = indexedFiles(false)
+        vi.stubGlobal("indexedDB", db.factory)
+        const readAborted = yield* Effect.flip(db.transact({ work: loadFile(scope), end: "abort" }))
+        expect(readAborted).toEqual(FileNotKept.make())
+        const writeAborted = yield* Effect.flip(
+          db.transact({
+            work: saveFile(scope, new File(["held"], "items.csv")),
+            end: "abort"
+          })
+        )
+        expect(writeAborted).toEqual(FileNotKept.make())
+        const afterAbort = yield* db.transact({ work: loadFile(scope), end: "commit" })
+        expect(afterAbort).toEqual(O.none())
+      },
+      Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))
+    )
   )
 })

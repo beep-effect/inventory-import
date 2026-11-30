@@ -12,12 +12,13 @@ import * as S from "effect/Schema"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import * as Span from "@beep/observability/Span"
 
 import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import {
+  Confirmed,
   confirmClosed,
   confirmItemsChanged,
   confirmMoved,
@@ -257,6 +258,34 @@ export const confirmOf = (
         WHERE ${thisConfirm(r.org, r.batch)}`
   })
 
+  // What the span says: the import and the revision it was made on, the rows by what the write stores for each (they
+  // add up to `import.rows`), how it ended, and `refused` for each answer that wrote nothing. Never the file's name.
+  // The same is logged once, as one Info line: a Confirm that wrote nothing is then more than an HTTP status.
+  const commitSpan = <E, R>(effect: Effect.Effect<Confirmed, E, R>, write: ConfirmWrite) => {
+    const rows = write.plan.rows
+    const asked = {
+      "import.id": write.draft,
+      "import.revision": write.expected,
+      "import.rows": rows.length,
+      "import.rows.created": A.filter(rows, PlannedRow.guards.ready).length,
+      "import.rows.updated": A.filter(rows, PlannedRow.guards.update).length,
+      "import.rows.already_there": A.filter(rows, PlannedRow.guards.already).length,
+      "import.rows.not_imported": A.filter(rows, PlannedRow.guards.notImported).length
+    } as const
+    return effect.pipe(
+      Effect.orDie,
+      Span.before(asked),
+      Span.after((done) => ({ "import.result": done.kind })),
+      Effect.tap((done) =>
+        Span.line(Confirmed.guards.confirmed(done) ? "Confirm wrote the import" : "Confirm wrote nothing", {
+          ...asked,
+          "import.result": done.kind
+        })
+      ),
+      Span.outcome((done) => !Confirmed.guards.confirmed(done))
+    )
+  }
+
   const commit = Effect.fn("Imports.commit")(function* (
     write: ConfirmWrite
   ): Effect.fn.Return<Confirmed, S.SchemaError | D1Error> {
@@ -338,7 +367,7 @@ export const confirmOf = (
       onNone: () => confirmClosed,
       onSome: (row) => (row.revision === write.expected ? confirmItemsChanged : confirmMoved(row.revision))
     })
-  }, Effect.orDie)
+  }, commitSpan)
 
   return { commit }
 }

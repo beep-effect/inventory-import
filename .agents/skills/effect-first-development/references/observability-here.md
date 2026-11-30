@@ -299,3 +299,171 @@ Effect.flatMap(currentReference, (reference) =>
   true. Keep the ids the attempt sent (a `Ref` of the confirms it tried; a take-back's id made before anything is read)
   so the guard can name them.
 - The words, the fields and who sees the line are product decisions: ask before adding a new failure line.
+
+## One logging layer for both Workers
+
+Do not build a `Logger.layer` in a Worker: install the shared one. It reads `LOG_LEVEL` and `LOG_FORMAT`, writes the
+trace id and span id on every line logged inside a span, keeps each line as an event on its span, and reports a
+failure as one line (`packages/foundation/primitive/observability/src/Logging.ts`).
+
+```ts
+import * as Logging from "@beep/observability/Logging"
+
+app.pipe(Layer.provideMerge(Logging.layer({ production: true }))) // json unless LOG_FORMAT says otherwise
+```
+
+- `Logger.layer(loggers)` **replaces** the set (`node_modules/effect/src/Logger.ts`, `layer`: it starts from an empty
+  set unless `mergeWithExisting` is true), and Effect's default set holds `Logger.tracerLogger`. A layer that leaves
+  it out stops log lines from being span events. `bun run loggers:check` refuses one outside the browser; list
+  `Logger.tracerLogger` or pass `{ mergeWithExisting: true }`.
+- Effect's console formats print no trace id (`Logger.formatStructured` returns level, fiber, time, message, cause,
+  annotations and spans). Ours are `loggers` of the same module, built with `Logger.make`, which is handed the
+  fiber: the ids are those of `Tracer.ParentSpan` in `fiber.context`.
+- A level is a setting, never a logger: `References.MinimumLogLevel`. `Effect.logDebug` writes nothing at the
+  default, `Info`.
+
+## Exporting from the site Worker
+
+The deployment stack uses `telemetryFor` for the site Worker, the model Worker and Cloudflare's destinations.
+Staging and production export when their environment names a collector. The site Worker's own exporters and its
+browser relay send the optional authorization header, held in a secret binding. The stage's
+`TELEMETRY_TRACE_SAMPLING_RATE` sets both the site Worker's OTLP trace rate and Cloudflare's head sampling.
+
+Build exporters per request. Once the router has answered, schedule the scope's closure under `waitUntil`. Wait
+for open spans for up to two seconds, close exporters in parallel with their three-second shutdown timeout and
+wait for scope closure for at most four seconds. `Scope.close` is uninterruptible, so the outer deadline times
+the join of the closing fiber. Use `TestClock` against a stalled collector when changing these deadlines.
+
+## Attributes on a span
+
+A key comes from the registry and is written through a span helper, three of them in the trailing-transform position
+of `Effect.fn`, so no handler is restructured (`@beep/observability/Keys`, `@beep/observability/Span`).
+`bun run span-keys:check` refuses `Effect.annotateCurrentSpan`, `Effect.annotateSpans` and an `attributes` in a span's
+options anywhere else.
+
+```ts
+import * as Span from "@beep/observability/Span"
+
+export const commit = Effect.fn("Imports.commit")(
+  function* (write: Write): Effect.fn.Return<Confirmed, DraftMoved> {
+    /* ... */
+  },
+  (effect, write) =>
+    effect.pipe(
+      Span.before({ "import.id": write.draft, "import.rows": write.rows.length }), // known before the work
+      Span.after((done) => ({ "import.result": done.kind })), // what only the answer knows
+      Span.outcome((done) => done.kind !== "confirmed") // app.outcome, and error.type on a failure
+    )
+)
+```
+
+- A key outside `SpanKey` is a type error, and so is a value that is no string, finite number or boolean. A new key
+  is added to the registry first: an id, a count, a size or a word from a fixed set. Never row content, search
+  text, a file's name, an error's message, a name or an email.
+- `Span.before` builds its record when the function is called: fine for a count over a plan, not inside a loop over
+  rows.
+- `Span.outcome` writes `ok`, `refused`, `defect` or `interrupted`. **Where it sits decides the word**: after
+  `Effect.orDie` a typed failure reads `defect`, which is what the caller gets; before it, `refused`. Put it last.
+- `error.type` is the failure's name (the last part of a class identifier) or `"defect"`. The span's status stays
+  as Effect sets it: Error for a refusal and for a defect alike, which is why charts filter on `app.outcome`.
+- A metric label comes from `MetricLabel`, the subset of keys with bounded values. An organization, import or
+  member id is on a span and never a label.
+- From inside a body, for what is only known part-way: `yield* Span.note({ "upload.chars": json.length })`. For
+  every span beneath (who acts): `handler.pipe(Span.under(who))`.
+- A transform that is more than a line is a named function beside the `Effect.fn`, with a comment saying what the
+  span says and what it never says (`commitSpan` in `packages/catalog/host/src/internal/importConfirm.ts`). Its
+  parameters are the function's own, after the effect.
+- A guard as `Span.outcome`'s refusal needs the answer's type named, since a guard takes `unknown`:
+  `Span.outcome<AllowanceAnswer>(AllowanceAnswer.guards.usedUp)`.
+- Counts of an import's rows use the five outcome words and add up to `import.rows`; the store's write counts what
+  it stores (`.created`, `.updated`, `.already_there`, `.not_imported`).
+- A query parameter a person types into goes in the contract's list (`typedItemQueryParams`), which the server
+  redacts on the request's span. Our own spans say how many words or filters, never which.
+- A span's name has one dot: `Service.method`, `group.endpoint` or `Aggregate.Block`. Two different things never
+  share one.
+
+## An outcome on one log line
+
+An outcome a person could ask about (a Confirm, a take-back, a write to sign-in, a model's answer, the day's
+allowance used up) is logged once, where it is known, by `Span.line`: the words say what happened and the attributes
+say which and how many, with the registry's keys alone.
+
+```ts
+import * as Effect from "effect/Effect"
+
+import * as Span from "@beep/observability/Span"
+
+// bad: a confirm that wrote nothing answers quietly, and the only trace is the HTTP status
+return confirmClosed
+// good: in the function's trailing transform, beside the span's own attributes
+effect.pipe(
+  Effect.tap((done) =>
+    Span.line(done.kind === "confirmed" ? "Confirm wrote the import" : "Confirm wrote nothing", {
+      "import.id": write.draft,
+      "import.result": done.kind
+    })
+  )
+)
+```
+
+- One line an outcome, at Info. A failed attempt on the way (a model that timed out before a fallback answered) is a
+  Warn line of its own, and the end is still one line.
+- Never a file's name, an email, a search or a value of the file: the keys are `SpanAttributes`, so a new one is added
+  to the registry first.
+- Text from outside (a provider's error) is logged in development only, behind a setting the app turns off for a
+  production build (`providerText` in `packages/drivers/openrouter/src/OpenRouter.config.ts`).
+- The line is an event on its span, so a test reads it from a recording tracer's `span.events`
+  (`apps/inventory/test/server/RichSpans.slow.test.ts`).
+
+## A number as a metric
+
+An instrument is declared once, in a `.metrics.ts` file beside what records it, and written through `Meter.put`,
+whose labels are the allowed subset (`MetricLabel` of `@beep/observability/Keys`). The skill's `*.instruments.ts`
+example is `.metrics.ts` here.
+
+```ts
+// packages/catalog/domain/src/Import/Import.metrics.ts
+import * as Metric from "effect/Metric"
+
+export const importRows = Metric.counter("import_rows", {
+  description: "Rows of confirmed imports, by the outcome each had at Confirm",
+  incremental: true
+})
+
+// where the number is known
+import * as Meter from "@beep/observability/Meter"
+
+yield* Meter.put(importRows, { "import.row.outcome": "ready" }, counts.ready)
+```
+
+- A label is a word from a bounded set: an outcome, an error's name, a model, a route group. Never an organization,
+  an import or a member: those go on the span. A label the subset lacks is added to `MetricLabel` first.
+- `bun run metrics:check` refuses `Metric.counter`, `Metric.histogram` and the other makers outside a `.metrics.ts`
+  file, and `Metric.withAttributes` outside `Meter.rules.ts`.
+- A test reads a count before and after with `Meter.read(instrument, labels)`; a fresh `Metric.MetricRegistry` is a
+  native `Map`, which this repository refuses.
+- Count where the outcome is stored, not where it is asked for: a Confirm that wrote nothing counts no row.
+
+## A scope opened by hand, and a client that leaves
+
+```ts
+// The scope outlives the fiber that opens it, so nothing owns it: close it here if the build does not finish.
+const begin = Effect.uninterruptibleMask((restore) =>
+  Effect.flatMap(Scope.make("parallel"), (scope) =>
+    restore(builtIn(scope)).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))))
+  )
+)
+```
+
+- Reach for `Effect.scoped`, a layer or `Effect.acquireRelease` first. `Scope.make` is for a scope that must outlive
+  its fiber: a request's exporters, closed under `waitUntil`.
+- `bun run scopes:check` refuses a `Scope.make` of `effect/Scope` in a file with no guard that holds a `Scope.close`.
+- Whoever is handed the scope closes it on every exit: `Effect.acquireUseRelease(begin, use, release)`, never
+  `begin`, then the work, then the close on the next line.
+- The router makes a route's handler interruptible, and the request's `signal` interrupts it. A new endpoint is
+  covered by its method: a GET stops when its client leaves, anything else is registered uninterruptible by
+  `finishingWrites` (`apps/inventory/src/server/WhenLeft.rules.ts`). A route added outside the API contract says
+  `{ uninterruptible: true }` itself if it writes.
+- An in-memory read answers in one turn, before the signal is listened to: test a client that leaves on the real
+  store, and make it leave as a named span starts (`WhenLeft.slow.test.ts`), not on a timer.
+

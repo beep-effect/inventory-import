@@ -19,6 +19,7 @@ Paths here that start `src/`, `test/`, `migrations/`, `public/` or `scripts/` ar
 * [Reviewing a screen](reviewing/index.md) - How a screen is reviewed before it is called done, and the defects a review screen tends to have, each with its check.
 * [Architecture in four diagrams](architecture.md) - The stored data model, one row through the import, one import through its steps, and how the layers depend on each other, as Mermaid diagrams read from the code.
 * [The import kit](kit.md) - The components ready for an import screen and a list of records, when to use each, and what was changed after installing them.
+* [Forms](standards/forms.md) - How to declare a form, show a refusal and reopen the item editor after a refused save.
 * [The review region](review-table.md) - How to wire ReviewRegion, the Review step of an import, to real rows and a pure check in minutes.
 * [Patterns](patterns.md) - Code and notes for cases in this stack that are easy to get wrong (D1, the API contract, the model, workbooks, accessibility).
 * [Inventory glossary](glossary.md) - The trade words in stock, purchasing and production files, each with the mistake an import makes with it.

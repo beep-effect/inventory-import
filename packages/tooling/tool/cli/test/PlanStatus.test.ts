@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { holds, planStatus, planStatusSentence, statusCells } from "../src/commands/Docs/PlanStatus.check.ts"
 import { inTree, printed } from "./support/tree.ts"
@@ -64,8 +65,9 @@ describe("docs check, a plan's status cells", () => {
     ])
   })
 
-  it.effect("holds plans whose every status cell is one word, and counts them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds plans whose every status cell is one word, and counts them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "goals/a/PLAN.md": plan(["| 1 | One | done [notes](history/2026-11-29-one.md) |", "| 2 | Two | todo |"]),
@@ -82,8 +84,9 @@ describe("docs check, a plan's status cells", () => {
     })
   )
 
-  it.effect("refuses each longer cell with its plan and line, and says where the rest goes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses each longer cell with its plan and line, and says where the rest goes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "goals/a/PLAN.md": plan(["| 1 | One | done: merged 2026-11-26 |", "| 2 | Two | todo |", "| 3 | Three | |"])
@@ -100,8 +103,9 @@ describe("docs check, a plan's status cells", () => {
     })
   )
 
-  it.effect("holds a repository with no goals", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds a repository with no goals",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({}, checked)
       expect(printed(report)).toEqual([
         "out: docs:check OK  the 0 status cells of 0 plans are each one word of todo, doing, done, dropped"

@@ -12,7 +12,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -31,6 +31,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { settle, testTime } from "@inventory/client/TestWorld"
 
 import { DraftEvent } from "../src/Draft.state.ts"
 import {
@@ -43,7 +44,7 @@ import {
   takeBacksNamed
 } from "../src/ReviewDraft.atoms.ts"
 import { takeBackWords } from "../src/internal/leftOver.ts"
-import { importNo, registryWith, viewAt } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 
 // What is said to the person, title and description.
 const page = vi.hoisted(() => {
@@ -67,7 +68,6 @@ vi.mock("sonner", () => {
   return { toast: Object.assign(say, { dismiss: () => undefined, success: () => 0, loading: () => 0, error: say }) }
 })
 
-const settle = Effect.sleep("15 millis")
 const replaced = decisionFromFlags({ stored: "replace" })
 const keepStored = decisionFromFlags({ stored: "keep" })
 
@@ -93,24 +93,30 @@ type World = {
 }
 
 /** The Review step on one import at revision 10: each save and confirm answers only when the test says. */
-const world: {
-  (parts: Partial<ImportView>): (id: ImportId) => World
-  (id: ImportId, parts: Partial<ImportView>): World
-} = dual(2, (id: ImportId, parts: Partial<ImportView>): World => {
+const worldOn = (options: {
+  readonly id: ImportId
+  readonly parts: Partial<ImportView>
+  readonly time: Layer.Layer<never>
+}): World => {
+  const { id, parts, time } = options
   const saves: Array<Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>> = []
   const confirms: Array<Deferred.Deferred<ImportView, AcceptsTakenBack>> = []
-  const registry = registryWith({
-    imports: {
-      get: () => Deferred.await(Deferred.makeUnsafe<ImportView>()),
-      decide: (_request: { readonly payload: SaveRequest }) => {
-        const answer = Deferred.makeUnsafe<Saved, HttpApiError.InternalServerErrorProblem>()
-        saves.push(answer)
-        return Deferred.await(answer)
-      },
-      commit: () => {
-        const answer = Deferred.makeUnsafe<ImportView, AcceptsTakenBack>()
-        confirms.push(answer)
-        return Deferred.await(answer)
+  const registry = registryFor({
+    ...registryStart,
+    time: O.some(time),
+    endpoints: {
+      imports: {
+        get: () => Deferred.await(Deferred.makeUnsafe<ImportView>()),
+        decide: (_request: { readonly payload: SaveRequest }) => {
+          const answer = Deferred.makeUnsafe<Saved, HttpApiError.InternalServerErrorProblem>()
+          saves.push(answer)
+          return Deferred.await(answer)
+        },
+        commit: () => {
+          const answer = Deferred.makeUnsafe<ImportView, AcceptsTakenBack>()
+          confirms.push(answer)
+          return Deferred.await(answer)
+        }
       }
     }
   })
@@ -125,7 +131,10 @@ const world: {
     return expectedSome1.value
   }
   return { registry, saves, confirms, happened, shownHere }
-})
+}
+
+const world = (options: Omit<Parameters<typeof worldOn>[0], "time">): Effect.Effect<World> =>
+  Effect.map(testTime, (time) => worldOn({ ...options, time }))
 
 /** One match's take-backs as the view carries them, read through the contract's schema. */
 const takenBack = [
@@ -145,9 +154,10 @@ const takenBack = [
 const decides = DraftEvent.Decided({ changes: { "row-7": O.some(replaced), "row-9": O.some(keepStored) } })
 
 describe("a Replace and a Keep-stored taken back because another column than the SKU was matched again", () => {
-  it.live("are named by a save's answer, with the field and the rows, and each row is undecided again", () =>
-    Effect.gen(function* () {
-      const t = world(importNo(91), {})
+  it.effect(
+    "are named by a save's answer, with the field and the rows, and each row is undecided again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world({ id: importNo(91), parts: {} })
       yield* settle
       page.said.length = 0
       t.happened(decides)
@@ -169,10 +179,11 @@ describe("a Replace and a Keep-stored taken back because another column than the
     })
   )
 
-  it.live("are named by a confirm's refusal, in the toast and above the review, where nothing was imported", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "are named by a confirm's refusal, in the toast and above the review, where nothing was imported",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(92)
-      const t = world(id, {})
+      const t = yield* world({ id, parts: {} })
       yield* settle
       t.happened(decides)
       yield* settle
@@ -204,10 +215,11 @@ describe("a Replace and a Keep-stored taken back because another column than the
     })
   )
 
-  it.live("are named from the import's view above the review: who matched which field, and the rows", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "are named from the import's view above the review: who matched which field, and the rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(93)
-      const t = world(id, { takenBack })
+      const t = yield* world({ id, parts: { takenBack } })
       t.registry.mount(takeBacksNamed(id))
       yield* settle
       expect(A.map(t.registry.get(takeBacksNamed(id)), takeBackWords)).toEqual([

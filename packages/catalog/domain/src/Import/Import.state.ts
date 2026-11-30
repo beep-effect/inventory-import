@@ -11,6 +11,9 @@ import * as S from "effect/Schema"
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
 
+/** Where every count of an open import starts. */
+const zero = Effect.succeed(0)
+
 /**
  * What every import that was staged and not removed keeps, whatever its status. `replaced` adds each confirm's
  * `updated`, the sender's count, so an item replaced by two confirms counts twice, and nothing bounds it but what the
@@ -30,6 +33,14 @@ const staged = {
   changes: Change.pipe(S.annotateKey({ description: "The number of its last change" })),
   confirmedAt: Change.pipe(
     S.annotateKey({ description: "The number of the last confirm that stands; 0 when none does" })
+  ),
+  confirmedPlan: S.String.pipe(
+    S.annotateKey({ description: "The staged plan id of the last confirm that stands" }),
+    S.OptionFromOptionalKey
+  ),
+  writtenAt: Change.pipe(
+    S.annotateKey({ description: "The change of the most recent confirm marked written; 0 when none stands" }),
+    S.withDecodingDefaultTypeKey(zero)
   ),
   inForce: S.Natural.pipe(S.annotateKey({ description: "Items its confirms created that are in force" })),
   replaced: S.Natural.pipe(
@@ -56,6 +67,8 @@ declare namespace Staged {
     readonly columns: Columns.Encoded
     readonly changes: Change.Encoded
     readonly confirmedAt: Change.Encoded
+    readonly confirmedPlan?: string
+    readonly writtenAt?: Change.Encoded
     readonly inForce: number
     readonly replaced: number
     readonly standing: number
@@ -63,9 +76,6 @@ declare namespace Staged {
     readonly topGroup: Change.Encoded
   }
 }
-
-/** Where every count of an open import starts. */
-const zero = Effect.succeed(0)
 
 /**
  * **Details**
@@ -127,11 +137,23 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
     matching: staged.matching.pipe(S.withConstructorDefault(zero)),
     changes: staged.changes.pipe(S.withConstructorDefault(zero)),
     confirmedAt: staged.confirmedAt.pipe(S.withConstructorDefault(zero)),
+    confirmedPlan: staged.confirmedPlan.pipe(S.withConstructorDefault(Effect.succeedNone)),
+    writtenAt: staged.writtenAt.pipe(S.withConstructorDefault(zero)),
     inForce: staged.inForce.pipe(S.withConstructorDefault(zero)),
     replaced: staged.replaced.pipe(S.withConstructorDefault(zero)),
     standing: staged.standing.pipe(S.withConstructorDefault(zero)),
     lastGroup: staged.lastGroup.pipe(S.withConstructorDefault(zero)),
     topGroup: staged.topGroup.pipe(S.withConstructorDefault(zero)),
+    pendingCreates: S.Natural.pipe(
+      S.annotateKey({ description: "The last standing confirm's planned creates while writes are pending" }),
+      S.withConstructorDefault(zero),
+      S.withDecodingDefaultTypeKey(zero)
+    ),
+    pendingUpdates: S.Natural.pipe(
+      S.annotateKey({ description: "The last standing confirm's planned replacements while writes are pending" }),
+      S.withConstructorDefault(zero),
+      S.withDecodingDefaultTypeKey(zero)
+    ),
     suggestions: S.Int.pipe(
       S.annotateKey({ description: "How many suggestions were recorded in this opening" }),
       S.withConstructorDefault(zero)
@@ -143,6 +165,8 @@ export declare namespace Open {
   export interface Encoded extends Staged.Encoded {
     readonly status: "Open"
     readonly suggestions: number
+    readonly pendingCreates?: number
+    readonly pendingUpdates?: number
   }
 }
 

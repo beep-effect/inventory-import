@@ -34,7 +34,8 @@ import ModelWorker, {
   Collector,
   ModelWorkerCollector,
   ModelWorkerEnv,
-  modelWorkerEnv
+  modelWorkerEnv,
+  traceSamplingRate
 } from "@inventory/model-app/Worker"
 
 import { InfraStage } from "./InfraStage.service.ts"
@@ -118,8 +119,7 @@ export const inventory = Effect.gen(function* () {
 
   // Decision of 2026-11-26: staging and production send Cloudflare's own traces and logs of the Worker to the
   // collector their environment names; with no address, and on every other stage, no destination is declared. The
-  // model's Worker sends its own spans, logs and metrics to the same collector by the same rule ("Same rule, same
-  // collector").
+  // site and model Workers export their own spans, logs and metrics to the same collector by the same rule.
   const collectorAddress = plan.telemetry.to === "nowhere" ? O.none() : yield* textOf(plan.telemetry.address)
   const collectorHeader = plan.telemetry.to === "nowhere" ? O.none() : yield* secretOf(plan.telemetry.authorization)
   const sendsTo = yield* Result.match(
@@ -152,6 +152,7 @@ export const inventory = Effect.gen(function* () {
     return O.some({ traces: traces.name, logs: logs.name })
   })
   const destinations = O.isSome(sendsTo) ? yield* declareDestinations(sendsTo.value) : O.none()
+  const headSamplingRate = yield* traceSamplingRate
 
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
   // its own, kept in state. A preview is given the one every preview shares and stops without it.
@@ -208,14 +209,15 @@ export const inventory = Effect.gen(function* () {
     rootDir: app,
     main: "src/server/worker.main.ts",
     // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
-    compatibility: { date: "2026-11-01", flags: ["nodejs_compat"] },
+    compatibility: { date: "2026-11-01", flags: ["nodejs_compat", "enable_request_signal"] },
     assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
     observability: O.match(destinations, {
-      onNone: () => ({ enabled: true }),
+      onNone: () => ({ enabled: true, headSamplingRate }),
       onSome: (to) => ({
         enabled: true,
-        traces: { enabled: true, destinations: [to.traces] },
-        logs: { enabled: true, invocationLogs: true, destinations: [to.logs] }
+        headSamplingRate,
+        traces: { enabled: true, headSamplingRate, destinations: [to.traces] },
+        logs: { enabled: true, invocationLogs: true, headSamplingRate, destinations: [to.logs] }
       })
     }),
     workersDev: plan.address.at === "workersDev",
@@ -241,6 +243,18 @@ export const inventory = Effect.gen(function* () {
       BETTER_AUTH_URL: Cloudflare.Worker.URL,
       BETTER_AUTH_SECRET: signInSecret.text,
       ...modelIds,
+      TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
+      ...O.match(sendsTo, {
+        onNone: () => ({}),
+        onSome: ({ collector, authorization }) => ({
+          OTEL_EXPORTER_OTLP_ENDPOINT: collector,
+          ...R.getSomes({
+            OTEL_EXPORTER_OTLP_HEADERS: O.map(authorization, (header) =>
+              header.pipe(Redacted.value, encodeURIComponent, (encoded) => Redacted.make(`authorization=${encoded}`))
+            )
+          })
+        })
+      }),
       ...R.getSomes({ OPENROUTER_API_KEY: modelKey }),
       ...R.getSomes({ TEST_ACCOUNT_PASSWORD: O.map(mintedPassword, (password) => password.text) }),
       ...R.getSomes({ TEST_ACCOUNT_PASSWORD: givenPassword }),

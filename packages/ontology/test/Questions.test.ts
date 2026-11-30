@@ -207,8 +207,7 @@ const typesOf: {
 )
 
 describe("gate 8, the questions", () => {
-  it.effect("CQ-P06: the two members of the two organizations, each with the role its grant gives", () =>
-    Effect.gen(function* () {
+  it.effect("CQ-P06: the two members of the two organizations, each with the role its grant gives", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const expected = yield* expectedMembers
       const rows = yield* asked(graph, membersAndRoles, membersVariables)
@@ -216,8 +215,7 @@ describe("gate 8, the questions", () => {
     })
   )
 
-  it.effect("CQ-P06 for one organization is the rows with that tenant: Ravi is admin of the first only", () =>
-    Effect.gen(function* () {
+  it.effect("CQ-P06 for one organization is the rows with that tenant: Ravi is admin of the first only", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const n = yield* names
       const rows = yield* asked(graph, membersAndRoles, membersVariables)
@@ -231,8 +229,7 @@ describe("gate 8, the questions", () => {
   // optional, since the People page lists a member with no account and a missing name should not lose a member.
   it.effect(
     "CQ-P06 lists a member with no account with no email, and a member whose person has no name with no name",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
         const graph = yield* threadGraph()
         const n = yield* names
         const noAccount = dropped(graph, n.raviSecond, n.inv("memberAccount"))
@@ -294,8 +291,7 @@ describe("gate 8, the questions", () => {
       })
   )
 
-  it.effect("CQ-P11: each member's role with the scope it is held at", () =>
-    Effect.gen(function* () {
+  it.effect("CQ-P11: each member's role with the scope it is held at", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const expected = yield* expectedScopes
       const rows = yield* asked(graph, rolesAtScope, scopeVariables)
@@ -303,8 +299,7 @@ describe("gate 8, the questions", () => {
     })
   )
 
-  it.effect("the committed query files name the vocabulary's namespace, and RDF's and RDFS's for the walk", () =>
-    Effect.gen(function* () {
+  it.effect("the committed query files name the vocabulary's namespace, and RDF's and RDFS's for the walk", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const { vocabulary } = yield* threadContext
       for (const query of [
         membersAndRoles,
@@ -384,8 +379,7 @@ const inOrder: {
 )
 
 describe("gate 8, every question walks the subclasses (decision 27)", () => {
-  it.effect("planted: the query written `a inv:Organization` misses the node typed only a Tenant", () =>
-    Effect.gen(function* () {
+  it.effect("planted: the query written `a inv:Organization` misses the node typed only a Tenant", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const { vocabulary } = yield* threadContext
       const fixture = yield* readTurtle(vocabulary.base, bareType)
       const node = `${vocabulary.base}/fixture/Tenant/test_TenantOnly`
@@ -400,8 +394,7 @@ describe("gate 8, every question walks the subclasses (decision 27)", () => {
     })
   )
 
-  it.effect("the walk reads the OWL file: without it no organization is found, with it the tenant is", () =>
-    Effect.gen(function* () {
+  it.effect("the walk reads the OWL file: without it no organization is found, with it the tenant is", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const { vocabulary } = yield* threadContext
       const fixture = yield* readTurtle(vocabulary.base, bareType)
       const owl = yield* ontologyGraph
@@ -415,8 +408,7 @@ ASK { ?organization ${walk} inv:Organization }`
     })
   )
 
-  it.effect("each question gives the same rows with every typed node one subclass down, its bare twin none", () =>
-    Effect.gen(function* () {
+  it.effect("each question gives the same rows with every typed node one subclass down, its bare twin none", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       expect(movedDown(graph)).toHaveLength(graph.length + 5)
       const tradingGraph = yield* fixtureGraph(trading.fixture)
@@ -465,8 +457,7 @@ ASK { ?organization ${walk} inv:Organization }`
 })
 
 describe("gate 8, the must-fail cases of CQ-P06", () => {
-  it.effect("M1: the hand-written fixture cannot answer alone", () =>
-    Effect.gen(function* () {
+  it.effect("M1: the hand-written fixture cannot answer alone", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { written } = yield* parts
       expect(written).toHaveLength(10)
       const rows = yield* asked(written, membersAndRoles, membersVariables)
@@ -474,8 +465,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M2, planted: with the two grantsRole triples removed, both expected rows are missing", () =>
-    Effect.gen(function* () {
+  it.effect("M2, planted: with the two grantsRole triples removed, both expected rows are missing", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { graph } = yield* parts
       const n = yield* names
       const less = A.filter(graph, (triple) => !withPredicate(n.inv("grantsRole"))(triple))
@@ -485,8 +475,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M3, ban 4: a role written on the member, with no grant, is no answer", () =>
-    Effect.gen(function* () {
+  it.effect("M3, ban 4: a role written on the member, with no grant, is no answer", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { graph, lifted } = yield* parts
       const n = yield* names
       const grants = A.map(A.filter(lifted, withPredicate(n.inv("grantedTo"))), (triple) => ({
@@ -514,8 +503,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M4: the answer comes from the record's value: an editor in the row is an editor in the answer", () =>
-    Effect.gen(function* () {
+  it.effect("M4: the answer comes from the record's value: an editor in the row is an editor in the answer", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const context = yield* threadContext
       const n = yield* names
       const members = S.Array(Member)
@@ -535,8 +523,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M5, ban 3: asked through the person, a role held in one organization shows in the other", () =>
-    Effect.gen(function* () {
+  it.effect("M5, ban 3: asked through the person, a role held in one organization shows in the other", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const n = yield* names
       const rows = yield* asked(graph, mutantThroughPerson, membersVariables)
@@ -564,8 +551,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M6: a role field that stands for no term gives no grant, in the graph and from the lift itself", () =>
-    Effect.gen(function* () {
+  it.effect("M6: a role field that stands for no term gives no grant, in the graph and from the lift itself", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { context, written } = yield* parts
       const n = yield* names
       const copy = memberWithRole(noTerm("screen"))
@@ -587,8 +573,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M7: a path without its fixed scope writes no scope, so neither question has an answer", () =>
-    Effect.gen(function* () {
+  it.effect("M7: a path without its fixed scope writes no scope, so neither question has an answer", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { context, written, lifted } = yield* parts
       const n = yield* names
       const copy = memberWithRole(
@@ -613,8 +598,7 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
 })
 
 describe("gate 8, what CQ-P06 asks of a node's type", () => {
-  it.effect("a member that is not typed a Member, or a grant not typed a Grant, is no row", () =>
-    Effect.gen(function* () {
+  it.effect("a member that is not typed a Member, or a grant not typed a Grant, is no row", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { graph } = yield* parts
       const n = yield* names
       const expected = yield* expectedMembers
@@ -660,8 +644,7 @@ describe("gate 8, the must-fail case of CQ-P11", () => {
     })
   )
 
-  it.effect("with the two grantScope triples removed there is no row: a scope needs a grant that states it", () =>
-    Effect.gen(function* () {
+  it.effect("with the two grantScope triples removed there is no row: a scope needs a grant that states it", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { graph } = yield* parts
       const n = yield* names
       const less = A.filter(graph, (triple) => !withPredicate(n.inv("grantScope"))(triple))
@@ -712,8 +695,7 @@ const plantedStewardship: {
 describe("gate 8, CQ-P07 and its must-fail cases", () => {
   // Report 04 section 3.1 with decision 136: a tenant whose only admin is not active and a tenant with no members are
   // the rows; test_FlourMill, an organization that is no tenant, is none; test_ExampleWorks keeps an active admin.
-  it.effect("CQ-P07: the tenant whose only admin is revoked and the tenant with no members keep no admin", () =>
-    Effect.gen(function* () {
+  it.effect("CQ-P07: the tenant whose only admin is revoked and the tenant with no members keep no admin", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const rows = yield* asked(graph, stewardship.query, stewardshipVariables)
@@ -726,8 +708,7 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("the answer comes from the stage: the revoked admin made active keeps test_SecondOrg out of the rows", () =>
-    Effect.gen(function* () {
+  it.effect("the answer comes from the stage: the revoked admin made active keeps test_SecondOrg out of the rows", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const former = n.member("test_SecondFormerAdmin")
@@ -741,8 +722,7 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
 
   // Decision 136: only an active admin counts. With the active admin's stage left out, test_ExampleWorks keeps only
   // test_WorksInvitee, whose stage is pending, and becomes a row; read as "any stage but revoked", it would stay out.
-  it.effect("the pending stage counts for nothing: test_ExampleWorks with only its pending admin is a row", () =>
-    Effect.gen(function* () {
+  it.effect("the pending stage counts for nothing: test_ExampleWorks with only its pending admin is a row", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const unstaged = dropped(graph, n.member("test_WorksAdmin"), n.inv("membershipStatus"))
@@ -765,8 +745,7 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
   // no type is neither. The revoked admin made active is the near miss, typed, which keeps test_SecondOrg out.
   it.effect(
     "a node with a member's properties and no Member type, or a grant's and no Grant type, is not counted",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
         const n = yield* partyNames
         const graph = yield* fixtureGraph(stewardship.fixture)
         const former = n.member("test_SecondFormerAdmin")
@@ -788,8 +767,7 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
       })
   )
 
-  it.effect("planted: without the stage, the revoked admin still counts, and test_SecondOrg is no row", () =>
-    Effect.gen(function* () {
+  it.effect("planted: without the stage, the revoked admin still counts, and test_SecondOrg is no row", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const stageless = plantedStewardship(
@@ -802,8 +780,7 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("planted: started from the memberships, the tenant with no members is missed", () =>
-    Effect.gen(function* () {
+  it.effect("planted: started from the memberships, the tenant with no members is missed", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const fromMemberships = plantedStewardship(
@@ -815,8 +792,7 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("planted: started from the organizations, test_FlourMill, which is no tenant, is a row", () =>
-    Effect.gen(function* () {
+  it.effect("planted: started from the organizations, test_FlourMill, which is no tenant, is a row", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const fromOrganizations = plantedStewardship(
@@ -829,8 +805,7 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("planted: any role counts, so test_SecondOrg's active editor stands in for an admin", () =>
-    Effect.gen(function* () {
+  it.effect("planted: any role counts, so test_SecondOrg's active editor stands in for an admin", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const anyRole = plantedStewardship("inv:grantsRole inv:MemberRoleScheme-admin .", "inv:grantsRole ?role .")
@@ -839,8 +814,7 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("planted: an admin of any tenant counts for every tenant once the membership's tenant is not read", () =>
-    Effect.gen(function* () {
+  it.effect("planted: an admin of any tenant counts for every tenant once the membership's tenant is not read", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const graph = yield* fixtureGraph(stewardship.fixture)
       const anyTenant = plantedStewardship(
         `inv:membershipIn ?tenant ;
@@ -867,8 +841,7 @@ const withoutWorkspaceClause = (query: string) => {
 // A Sutton member holds no grant (decision 131), so the membership below, naming a workspace beside a grant, is a plant
 // made in the test, as report 18 section 10 says of CQ-P07's; the same membership naming none is the near miss.
 describe("gate 8, a membership that names a source's workspace (decision 154)", () => {
-  it.effect("CQ-P06: test_RaviWorks naming a workspace is no row; without the clause, or the link, it is one", () =>
-    Effect.gen(function* () {
+  it.effect("CQ-P06: test_RaviWorks naming a workspace is no row; without the clause, or the link, it is one", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const n = yield* names
       const p = yield* partyNames
@@ -890,8 +863,7 @@ describe("gate 8, a membership that names a source's workspace (decision 154)", 
 
   it.effect(
     "CQ-P07: an active admin naming a workspace keeps test_SecondOrg a row; without the clause, or the link, it is none",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
         const p = yield* partyNames
         const graph = yield* fixtureGraph(stewardship.fixture)
         const empty = p.data("test_EmptyOrg", "Tenant", "test_EmptyOrg")
@@ -962,8 +934,7 @@ const contactRows = Effect.map(contactNames, (c) => ({
 }))
 
 describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which purpose", () => {
-  it.effect("test_Pat billing at test_Bakery and receiving at test_Mill, test_Sam at test_Bakery with no purpose", () =>
-    Effect.gen(function* () {
+  it.effect("test_Pat billing at test_Bakery and receiving at test_Mill, test_Sam at test_Bakery with no purpose", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
       const rows = yield* asked(graph, contacts.query, contactsVariables)
@@ -973,8 +944,7 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
 
   // Report 04: joining the purpose on the person or on the point alone mixes the accounts, since both of test_Pat's
   // assignments name one person and one point.
-  it.effect("must-fail: the purpose read through the person, or through the point, lists each at both accounts", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: the purpose read through the person, or through the point, lists each at both accounts", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
@@ -999,8 +969,7 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
     })
   )
 
-  it.effect("an assignment with no purpose is listed under none; with the purpose required it is missing", () =>
-    Effect.gen(function* () {
+  it.effect("an assignment with no purpose is listed under none; with the purpose required it is missing", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
       const required = plantedContacts(ownPurpose, "?assignment inv:servesPurpose ?purpose .")
@@ -1010,8 +979,7 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
   )
 
   // Each type step: the node left untyped loses its rows, and the query with that step taken out lists them again.
-  it.effect("an assignment, account, person or point that is not typed so is no row, each by its own type step", () =>
-    Effect.gen(function* () {
+  it.effect("an assignment, account, person or point that is not typed so is no row, each by its own type step", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
@@ -1038,8 +1006,7 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
     })
   )
 
-  it.effect("must-fail: an assignment that states no tenant is no row", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: an assignment that states no tenant is no row", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
@@ -1053,8 +1020,7 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
   // Decision 159: the tenant's record of the person gives the point, which both of test_Pat's assignments name; the
   // query reads neither the record nor its link (report 18 section 10). Decision 140: each record is one of a source
   // that records a contact's purpose, test_Ledger, never Sutton's.
-  it.effect("the point is the email field of the person's record, and the answer stands without the records", () =>
-    Effect.gen(function* () {
+  it.effect("the point is the email field of the person's record, and the answer stands without the records", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
@@ -1081,8 +1047,7 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
 
   // Decisions 126 and 140: no contact assignment is made for a Sutton record, so sutton-party.ttl, which states a
   // contact, its company and its points, gives CQ-P03 no row.
-  it.effect("must-fail: sutton-party.ttl, a source that records no contact's purpose, gives no row", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: sutton-party.ttl, a source that records no contact's purpose, gives no row", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const graph = yield* fixtureGraph(suttonParty)
       expect(A.some(graph, withPredicate(c.inv("contactAt")))).toBe(true)
@@ -1093,8 +1058,7 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
   )
 
   // Decision 12: Party is never typed directly, so the account's type step needs the walk even on the graph as typed.
-  it.effect("the walk: the same rows one subclass down, and its bare twin finds no account typed a Party", () =>
-    Effect.gen(function* () {
+  it.effect("the walk: the same rows one subclass down, and its bare twin finds no account typed a Party", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const graph = yield* fixtureGraph(contacts.fixture)
       const rows = yield* asked(graph, contacts.query, contactsVariables)
       const below = yield* asked(movedDown(graph), contacts.query, contactsVariables)
@@ -1179,16 +1143,14 @@ const placementFaults: {
 })
 
 describe("gate 8, sutton-party.ttl: each record states what the coverage table places on it", () => {
-  it.effect("near miss: the committed file has no fault", () =>
-    Effect.gen(function* () {
+  it.effect("near miss: the committed file has no fault", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const s = yield* suttonNames
       const graph = yield* fixtureGraph(suttonParty)
       expect(placementFaults(graph, s)).toStrictEqual([])
     })
   )
 
-  it.effect("planted: each misplacement is one fault, a flag on the contact's record first (decision 168)", () =>
-    Effect.gen(function* () {
+  it.effect("planted: each misplacement is one fault, a flag on the contact's record first (decision 168)", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const s = yield* suttonNames
       const graph = yield* fixtureGraph(suttonParty)
       const flag = (subject: string, key: string, value: string) =>
@@ -1266,8 +1228,7 @@ const absentAsFalse = Str.replace(
 const vendorFlagOnly = Str.replace("          inv:isCustomer false ;\n", "")
 
 describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to", () => {
-  it.effect("each tenant's co-packer, read on its own record; for one tenant, its rows alone", () =>
-    Effect.gen(function* () {
+  it.effect("each tenant's co-packer, read on its own record; for one tenant, its rows alone", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const rows = yield* asked(graph, trading.query, tradingVariables)
@@ -1281,8 +1242,7 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
     })
   )
 
-  it.effect("must-fail: with isCustomer removed from test_CoPacker's record, its row is missing", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: with isCustomer removed from test_CoPacker's record, its row is missing", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const less = dropped(graph, n.record("test_WorksCoPacker"), n.inv("isCustomer"))
@@ -1292,8 +1252,7 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
     })
   )
 
-  it.effect("must-fail: test_SharedCo, a customer of one tenant and a vendor of the other, is listed for neither", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: test_SharedCo, a customer of one tenant and a vendor of the other, is listed for neither", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const shared = n.organization("test_SharedCo")
@@ -1312,8 +1271,7 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
     })
   )
 
-  it.effect("must-fail: the record of a person, both flags true, is never listed as an organization", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: the record of a person, both flags true, is never listed as an organization", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const trader = n.individual("test_SoleTrader")
@@ -1329,8 +1287,7 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
     })
   )
 
-  it.effect("its fixture states each record's three source keys and one capturedAt, its latest read", () =>
-    Effect.gen(function* () {
+  it.effect("its fixture states each record's three source keys and one capturedAt, its latest read", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const records = A.map(
@@ -1365,8 +1322,7 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
 })
 
 describe("gate 8, CQ-P02: the organizations a tenant's record says hold no trading role", () => {
-  it.effect("only a record that states both flags false: the dormant company here, the open company there", () =>
-    Effect.gen(function* () {
+  it.effect("only a record that states both flags false: the dormant company here, the open company there", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(roleless.fixture)
       const rows = yield* asked(graph, roleless.query, tradingVariables)
@@ -1380,8 +1336,7 @@ describe("gate 8, CQ-P02: the organizations a tenant's record says hold no tradi
 
   it.effect(
     "must-fail: the open reading, no flag stated, is not listed, whatever the other tenant's record states",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
         const n = yield* partyNames
         const graph = yield* fixtureGraph(roleless.fixture)
         const open = n.organization("test_OpenCo")
@@ -1403,8 +1358,7 @@ describe("gate 8, CQ-P02: the organizations a tenant's record says hold no tradi
 
   it.effect(
     "must-fail: with the dormant company's isVendor false removed, its record is open and its row is gone",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
         const n = yield* partyNames
         const graph = yield* fixtureGraph(roleless.fixture)
         const less = dropped(graph, n.record("test_WorksDormantCo"), n.inv("isVendor"))
@@ -1414,8 +1368,7 @@ describe("gate 8, CQ-P02: the organizations a tenant's record says hold no tradi
       })
   )
 
-  it.effect("must-fail: the record of a person, both flags false, is never listed as an organization", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: the record of a person, both flags false, is never listed as an organization", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(roleless.fixture)
       const retiree = n.individual("test_Retiree")
@@ -1435,8 +1388,7 @@ describe("gate 8, CQ-P02: the organizations a tenant's record says hold no tradi
     })
   )
 
-  it.effect("must-fail: the buyer, isCustomer true and isVendor false, holds a trading role and is not listed", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: the buyer, isCustomer true and isVendor false, holds a trading role and is not listed", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(roleless.fixture)
       const buyer = n.organization("test_BuyerCo")
@@ -1456,8 +1408,7 @@ describe("gate 8, CQ-P02: the organizations a tenant's record says hold no tradi
 })
 
 describe("gate 8, CQ-P09's party half: a party record held by no tenant, or by two", () => {
-  it.effect("one violation each for the record held by none and the record held by two", () =>
-    Effect.gen(function* () {
+  it.effect("one violation each for the record held by none and the record held by two", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(tenancy.fixture)
       const rows = yield* asked(graph, tenancy.query, tenancyVariables)
@@ -1468,8 +1419,7 @@ describe("gate 8, CQ-P09's party half: a party record held by no tenant, or by t
     })
   )
 
-  it.effect("must-fail: with the only inTenant of the record held once removed, it is a violation too", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: with the only inTenant of the record held once removed, it is a violation too", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(tenancy.fixture)
       const less = dropped(graph, n.record("test_HeldOnce"), n.inv("inTenant"))
@@ -1483,8 +1433,7 @@ describe("gate 8, CQ-P09's party half: a party record held by no tenant, or by t
     })
   )
 
-  it.effect("near miss: each record given exactly one tenant gives no row, beside the three records it reads", () =>
-    Effect.gen(function* () {
+  it.effect("near miss: each record given exactly one tenant gives no row, beside the three records it reads", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(tenancy.fixture)
       const twice = n.record("test_HeldTwice")
@@ -1702,8 +1651,7 @@ const idsHeld: {
 describe("gate 8, CQ-P04: the pairs of a tenant's records decided to be one party", () => {
   it.effect(
     'test_AcmeA and test_AcmeB, by test_Dana at 09:00, on the evidence "same tax id"; the second tenant none',
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
         const n = yield* partyNames
         const graph = yield* fixtureGraph(identity.fixture)
         const inForce = yield* pairInForce
@@ -1713,8 +1661,7 @@ describe("gate 8, CQ-P04: the pairs of a tenant's records decided to be one part
       })
   )
 
-  it.effect("must-fail: a reversed decision gives no row, and the reversal alone hides test_AcmeE and test_AcmeF", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: a reversed decision gives no row, and the reversal alone hides test_AcmeE and test_AcmeF", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const reversed = [n.record("test_AcmeE"), n.record("test_AcmeF")]
@@ -1741,8 +1688,7 @@ describe("gate 8, CQ-P04: the pairs of a tenant's records decided to be one part
     })
   )
 
-  it.effect("must-fail: the second tenant's decisions add no row to the first's answer and hide none of it", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: the second tenant's decisions add no row to the first's answer and hide none of it", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const rows = yield* asked(graph, identity.query, identityVariables)
@@ -1777,8 +1723,7 @@ describe("gate 8, CQ-P04: the pairs of a tenant's records decided to be one part
 
   it.effect(
     "must-fail: a decision the other tenant holds neither reverses this tenant's pair nor joins its records",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
         const n = yield* partyNames
         const graph = yield* fixtureGraph(identity.fixture)
         const rows = yield* asked(graph, identity.query, identityVariables)
@@ -1825,8 +1770,7 @@ describe("gate 8, CQ-P04: the pairs of a tenant's records decided to be one part
 
   // Decision 179: C and D share only a name, "Acme Industrial", which no other record states; sharing it makes them no
   // pair. Only a decision of the tenant's does.
-  it.effect("must-fail: test_AcmeC and test_AcmeD, two records that share only a name, give no pair", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: test_AcmeC and test_AcmeD, two records that share only a name, give no pair", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const undecided = [n.record("test_AcmeC"), n.record("test_AcmeD")]
@@ -1871,8 +1815,7 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("must-fail: test_Decision1 finding different parties gives no row", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: test_Decision1 finding different parties gives no row", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const decision = n.decision("test_Decision1")
@@ -1886,8 +1829,7 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("the evidence is read through citesEvidence and evidenceText; without the link the row has none", () =>
-    Effect.gen(function* () {
+  it.effect("the evidence is read through citesEvidence and evidenceText; without the link the row has none", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const evidence = n.evidence("test_SameTaxId")
@@ -1906,8 +1848,7 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("must-fail: a decision pairing a record of one tenant with a record of the other gives no row", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: a decision pairing a record of one tenant with a record of the other gives no row", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const rows = yield* asked(graph, identity.query, identityVariables)
@@ -1973,8 +1914,7 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("must-fail: a later decision about one record of the pair and a third leaves the pair in force", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: a later decision about one record of the pair and a third leaves the pair in force", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const inForce = yield* pairInForce
@@ -2017,8 +1957,7 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("must-fail: a node that states a decision's properties and no type is no decision", () =>
-    Effect.gen(function* () {
+  it.effect("must-fail: a node that states a decision's properties and no type is no decision", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const rows = yield* asked(graph, identity.query, identityVariables)
@@ -2051,8 +1990,7 @@ SELECT ?a ?b WHERE {
 
   it.effect(
     "the fixture states what the question does not read: tenants, source keys and deciders (report 18 section 10)",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
         const n = yield* partyNames
         const graph = yield* fixtureGraph(identity.fixture)
         expect(holdingFaults(graph, n.inv)).toStrictEqual([])
@@ -2105,8 +2043,7 @@ SELECT ?a ?b WHERE {
 describe("gate 8, CQ-P05: no identity is stated by the construct CQ-P05 asks for", () => {
   // Decision 179: test_AcmeC and test_AcmeD share the name "Acme Industrial", and the ASK stays false: a shared name
   // states no identity.
-  it.effect("on CQ-P04's fixture the ASK answers false: two records that share only a name are two records", () =>
-    Effect.gen(function* () {
+  it.effect("on CQ-P04's fixture the ASK answers false: two records that share only a name are two records", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const owl = yield* ontologyGraph
@@ -2119,8 +2056,7 @@ describe("gate 8, CQ-P05: no identity is stated by the construct CQ-P05 asks for
 
   it.effect(
     "must-fail: CQ-P05's statement added and test_Decision1 removed, CQ-P04 has no row and the ASK is true",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
         const n = yield* partyNames
         const graph = yield* fixtureGraph(identity.fixture)
         const stated = yield* fixtureGraph(sameness.fixture)
@@ -2144,8 +2080,7 @@ describe("gate 8, CQ-P05: no identity is stated by the construct CQ-P05 asks for
 })
 
 describe("gate 8, the guards on the fixture's two parts", () => {
-  it.effect("guard 1: the hand-written text states nothing the lift states", () =>
-    Effect.gen(function* () {
+  it.effect("guard 1: the hand-written text states nothing the lift states", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
       const { written, lifted } = yield* parts
       expect(lifted).toHaveLength(14)
       expect(linesOf(overreach(written, lifted))).toStrictEqual([])
@@ -2171,8 +2106,7 @@ describe("gate 8, the guards on the fixture's two parts", () => {
 
   it.effect(
     "guard 1 reports a hand-written grant, tenant link and type on lifted nodes, and passes a type on another",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
         const { written, lifted } = yield* parts
         const n = yield* names
         const grant = `${n.raviWorks}/role`
@@ -2195,8 +2129,7 @@ describe("gate 8, the guards on the fixture's two parts", () => {
   // for one the lift states. Subject and predicate together tell them apart.
   it.effect(
     "guard 1 reports a hand-written tenant name and passes the person's, whose predicate the lift uses too",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
         const { written, lifted } = yield* parts
         const n = yield* names
         const name = n.inv("name")
@@ -2219,8 +2152,7 @@ describe("gate 8, the guards on the fixture's two parts", () => {
       })
   )
 
-  it.effect("guard 2: the graph less the hand-written triples is the lift of the two rows, triple for triple", () =>
-    Effect.gen(function* () {
+  it.effect("guard 2: the graph less the hand-written triples is the lift of the two rows, triple for triple", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
       const { context, graph, written, lifted } = yield* parts
       const decoded = yield* Effect.forEach(threadRows, (row) => S.decodeUnknownEffect(Member)(row), { concurrency: 1 })
       const direct = yield* Effect.forEach(decoded, (value) => lift(context, Member, value), { concurrency: 1 })
@@ -2237,8 +2169,7 @@ describe("gate 8, the guards on the fixture's two parts", () => {
   // 12's twenty-nine, so with one left out guard 3 reports its own.
   it.effect(
     "guard 3 reads every hand-written fixture text: with CQ-P06's alone or left out, a property is unshown",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
         const { context } = yield* parts
         expect(A.map(handWrittenFixtures, ([name]) => name)).toStrictEqual([
           "CQ-P06.fixture.ttl",
@@ -2393,8 +2324,7 @@ describe("gate 8, the guards on the fixture's two parts", () => {
       })
   )
 
-  it.effect("guard 3: every property whose evidence is the fixture is stated by the hand-written texts", () =>
-    Effect.gen(function* () {
+  it.effect("guard 3: every property whose evidence is the fixture is stated by the hand-written texts", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
       const { context } = yield* parts
       const n = yield* names
       const texts = yield* Effect.forEach(
@@ -2415,24 +2345,21 @@ describe("gate 8, the guards on the fixture's two parts", () => {
 })
 
 describe("the question runner", () => {
-  it.effect("refuses a query that does not parse, as a value", () =>
-    Effect.gen(function* () {
+  it.effect("refuses a query that does not parse, as a value", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly (readonly string[])[] | LiftRefused | TurtleRefused> {
       const graph = yield* threadGraph()
       const refusal = yield* Effect.flip(ask(graph, "SELECT ?member WHERE {", ["member"]))
       expect(refusal.reason).toContain("error at 1:23")
     })
   )
 
-  it.effect("answers a query that parses and matches nothing with no rows, not with a refusal", () =>
-    Effect.gen(function* () {
+  it.effect("answers a query that parses and matches nothing with no rows, not with a refusal", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const rows = yield* ask(graph, "SELECT ?member WHERE { ?member <https://example.org/none> ?nothing }", ["member"])
       expect(rows).toStrictEqual([])
     })
   )
 
-  it.effect("refuses an ASK as a table, so a yes is never read as rows", () =>
-    Effect.gen(function* () {
+  it.effect("refuses an ASK as a table, so a yes is never read as rows", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly (readonly string[])[] | LiftRefused | TurtleRefused> {
       const graph = yield* threadGraph()
       const refusal = yield* Effect.flip(ask(graph, "ASK { ?member ?p ?o }", ["member"]))
       expect(refusal.reason).toBe("the query returned no table of solutions")
@@ -2444,8 +2371,7 @@ describe("the boolean runner", () => {
   const holds = "ASK { ?member ?p ?o }"
   const fails = "ASK { ?member <https://example.org/none> ?nothing }"
 
-  it.effect("answers an ASK with its boolean: true when the pattern has a solution, false when it has none", () =>
-    Effect.gen(function* () {
+  it.effect("answers an ASK with its boolean: true when the pattern has a solution, false when it has none", Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const yes = yield* askWhether(graph, holds)
       const no = yield* askWhether(graph, fails)
@@ -2453,8 +2379,7 @@ describe("the boolean runner", () => {
     })
   )
 
-  it.effect("refuses a SELECT, whose rows are no yes or no, and a query that does not parse, as values", () =>
-    Effect.gen(function* () {
+  it.effect("refuses a SELECT, whose rows are no yes or no, and a query that does not parse, as values", Effect.fnUntraced(function* (): Effect.fn.Return<void, boolean | S.SchemaError | LiftRefused | TurtleRefused> {
       const graph = yield* threadGraph()
       const select = yield* Effect.flip(askWhether(graph, "SELECT ?member WHERE { ?member ?p ?o }"))
       expect(select.reason).toBe("the query returned no boolean: it is not an ASK")

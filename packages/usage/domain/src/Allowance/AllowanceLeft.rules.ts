@@ -8,16 +8,11 @@
  * @packageDocumentation
  */
 
-import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
-import { dayMs } from "./Allowance.state.ts"
 import type { AllowanceTodayState } from "./AllowanceToday.view.ts"
-
-/** The UTC day a time falls on, as whole days since 1970-01-01: the number the allowance counts against. */
-export const dayOf = (at: DateTime.DateTime): number => Math.floor(DateTime.toEpochMillis(at) / dayMs)
 
 /**
  * How many of the day's calls are left on `today` (a day number from `dayOf`): all of them when the state's day is

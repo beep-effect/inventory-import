@@ -25,7 +25,7 @@ import { takeEarly } from "@inventory/client/Early"
 import { Api } from "../../api/v1/Api.contract.ts"
 import { apiPrefix } from "../../api/v1/Version.data.ts"
 import { devToolsLayer } from "./DevTools.layer.ts"
-import { UsageClientLive } from "./Models.runtime.ts"
+import { CatalogClientLive, UsageClientLive, catalogLiveReads } from "./Models.runtime.ts"
 import { ofThisPage } from "./OfThisPage.rules.ts"
 import { browserTelemetry } from "./Telemetry.layer.ts"
 
@@ -82,10 +82,20 @@ export const appRuntime = ManagedRuntime.make(
       Layer.effect(AccessClient, Effect.service(ApiClient)),
       Layer.effect(CatalogClient, Effect.service(ApiClient))
     ).pipe(Layer.provideMerge(ApiClient.layer)),
-    // Each model's member client over its WebSocket protocol (./Models.runtime.ts), the usage model's first (web-02).
+    // The Usage and Catalog member clients share the browser runtime.
     UsageClientLive,
+    CatalogClientLive,
     devToolsLayer
   ).pipe(Layer.provideMerge(browserTelemetry))
+)
+
+// One runtime under hot reload (development only; a production build has no `import.meta.hot`): when Vite runs this
+// module again after an edit, the runtime it replaces is disposed first, so its DevTools socket and its model
+// WebSocket close instead of living on beside the new ones.
+O.map(O.fromUndefinedOr(import.meta.hot), (hot) =>
+  hot.dispose(() => {
+    Effect.runForkWith(Context.empty())(appRuntime.disposeEffect)
+  })
 )
 
 /**
@@ -96,4 +106,9 @@ export const appLayer = Layer.effectContext(appRuntime.contextEffect)
 
 // The catalog screens start uploads and prefetch outside any component, so they are bound to this runtime here, once,
 // before anything of theirs runs.
-configureCatalog({ ...makeApi(appRuntime, CatalogClient), runtime: appRuntime, apiPrefix })
+configureCatalog({
+  ...makeApi(appRuntime, CatalogClient),
+  runtime: appRuntime,
+  apiPrefix,
+  model: O.some(catalogLiveReads)
+})

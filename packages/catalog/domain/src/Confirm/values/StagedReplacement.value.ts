@@ -1,0 +1,51 @@
+/**
+ * A replacement as the staged plan keeps it: what the person reviewed against, with the `Item` aggregate's version of
+ * that item when the plan was staged. The one thing not to break: the version is captured once, at staging, and never
+ * read again, so a batch that replaces the item names the version the person saw and an edit made since is refused,
+ * not overwritten. It stays out of the confirm digest (`ConfirmReplacement` is what the screen was shown).
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
+
+import { Version } from "../../Item/ItemText.schema.ts"
+import { ConfirmReplacement } from "./ConfirmReplacement.value.ts"
+
+/**
+ * **Details**
+ *
+ * The row, the stored item and its legacy revision as `ConfirmReplacement` has them, and `version`: the id of the
+ * change that made the item's record when the plan was staged, as the `Item` aggregate holds it. None when no `Item`
+ * instance held the item then (an item stored only by the legacy path).
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class StagedReplacement extends S.Opaque<StagedReplacement, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...ConfirmReplacement.fields,
+    version: S.OptionFromNullOr(Version).pipe(
+      S.annotateKey({ description: "The Item aggregate's version of the item when the plan was staged; none if none" }),
+      S.withDecodingDefaultTypeKey(Effect.succeedNone)
+    )
+  }).annotate({ description: "A replacement in the staged plan, with the item's version when it was staged" })
+) {}
+
+/**
+ * The encoded side of `StagedReplacement`: a missing version is `null`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace StagedReplacement {
+  export interface Encoded {
+    readonly row: RowId.Encoded
+    readonly itemId: string
+    readonly revision: number
+    readonly version?: Version.Encoded | null
+  }
+}
