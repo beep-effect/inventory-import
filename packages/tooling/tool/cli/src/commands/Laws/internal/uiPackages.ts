@@ -8,7 +8,8 @@
  *   `web`, the `client` or the `review` kit, or whose family is `ui-system` (the kit and the form package: their
  *   layer, `library`, is also modeling's, so the family tells them apart); and an app's `src/web/`, never its
  *   `src/server`, `src/api` or `src/build`, where the app has one. A package's whole folder is UI, its tests included;
- *   a law that reads only `src/` or leaves tests out says so itself.
+ *   a law that reads only `src/` or leaves tests out says so itself. An app's UI is `src/web/` alone, so its web tests
+ *   (`apps/inventory/test/web/`) are not UI files here, while a UI package's `test/` is.
  * - Vendored: the kit's `src/components/` and `src/hooks/`, from the shadcn registry. The six house-written files
  *   inside them stay there and are exempt by path with the rest (explorations/ideal-architecture/decisions/
  *   2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay.md), so the list is the two folders whole.
@@ -60,9 +61,11 @@ export const vendoredPathspecs: ReadonlyArray<string> = A.map(kitVendored, (fold
 export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (folder) => Str.startsWith(folder)(file))
 
 /**
- * The folders of screen code the fast-refresh ban reads, from the root: the app's `src/web/` and the four packages the
- * build names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`), each under `src/`. It is the
- * build's list, not every UI package: the client and the form package hold no screen.
+ * The folders of screen code the fast-refresh ban reads, from the root: the app's `src/web/` and four packages, each
+ * under `src/`. It is that law's own list as of 2026-11-30, written out, not derived from `uiPackages`: the build's
+ * `screenPackages` (`apps/inventory/vite.config.ts`) names five packages, the form package
+ * (`packages/foundation/ui-system/form`, which holds `FormHook.component.tsx`) among them, and this list does not read
+ * it, nor the client. Whether it should is a change to what the law finds, left for its own pull request.
  */
 export const screenFolders: ReadonlyArray<string> = [
   "apps/inventory/src/web/",

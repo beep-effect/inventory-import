@@ -14,6 +14,8 @@ import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Digest from "effect/crypto/Digest"
 
+import { expectTypeOf } from "vitest"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { UiComponent } from "../src/commands/Laws/internal/uiComponentsCode.ts"
@@ -146,6 +148,47 @@ export function G() { return <div /> }
         none
       ])
     )
+  })
+
+  it("reads every depth when asked: a component declared inside a function, in the order declared, never exported", () => {
+    const source = `export function Outer() {
+  function Inner() { return <b /> }
+  const Row = () => <tr />
+  const label = () => <i />
+  return <Inner />
+}
+const Later = () => {
+  const Cell = memo(() => <td />)
+  return <Cell />
+}
+`
+    const atAnyDepth = Result.map(
+      uiComponentsIn({ file: "a.tsx", source, depth: "any" }),
+      A.map((one) => [one.name, one.line, one.exports.length] as const)
+    )
+    expect(atAnyDepth).toEqual(
+      Result.succeed([
+        ["Outer", 1, 1],
+        ["Inner", 2, 0],
+        ["Row", 3, 0],
+        ["Later", 7, 0],
+        ["Cell", 8, 0]
+      ])
+    )
+    expect(names(source)).toEqual(Result.succeed(["Outer", "Later"]))
+  })
+
+  it("names each case of its unions in their namespaces", () => {
+    const named = PropsType.cases.Named.make({ name: "AProps", written: "AProps" })
+    expectTypeOf(named).toEqualTypeOf<PropsType.Named>()
+    expectTypeOf(ComponentExport.cases.Default.make({})).toEqualTypeOf<ComponentExport.Default>()
+    expectTypeOf<PropsType.Encoded>().toEqualTypeOf<
+      PropsType.Named.Encoded | PropsType.Inline.Encoded | PropsType.Other.Encoded | PropsType.None.Encoded
+    >()
+    expectTypeOf<ComponentExport.Encoded>().toEqualTypeOf<
+      ComponentExport.Named.Encoded | ComponentExport.Default.Encoded
+    >()
+    expect(named.name).toBe("AProps")
   })
 
   it("refuses to read a file that does not parse, never passing it as one with no component", () => {

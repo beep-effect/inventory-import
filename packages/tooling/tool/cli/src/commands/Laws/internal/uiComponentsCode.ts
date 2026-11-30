@@ -4,7 +4,9 @@
  * break: a component is found by its shape and its name, never by what its file is called or exports, so every law
  * that reads it counts the same components.
  *
- * A component is declared at the top of the module, exported or not:
+ * A component is declared at the top of the module, exported or not, or, when the caller asks for every depth
+ * (`depth: "any"`), inside a function too (`function Outer() { function Inner() { return <b /> } … }`), where it is
+ * never exported:
  *
  * - a function declaration with a capitalised name and JSX in its body (`function Panel() { return <div /> }`);
  * - a `const` with a capitalised name bound to an arrow or a function expression with JSX in its body;
@@ -16,14 +18,18 @@
  * (`PageHeaderProps`, `ListTableProps<Row>`, `React.ComponentProps<"div">`), an inline type literal, another type (an
  * intersection, a union), or none. A `forwardRef` whose function's first parameter has no type takes its second type
  * argument (`forwardRef<HTMLDivElement, PanelProps>`), where the props are written. Nothing else counts: a lower-case
- * render helper, a capitalised value with no JSX (`lazyScreen(…)`, an atom, a schema class) and a function declared
- * inside another are not components here.
+ * render helper, a capitalised value with no JSX (`lazyScreen(…)`, an atom, a schema class) and, at the default depth
+ * (`"top"`), a function declared inside another are not components here. A capitalised function whose own body draws
+ * no JSX is not one either, even where it is rendered as an element: `ThemeProvider` (it returns its children) and the
+ * screens' `EventDate`, `ConfirmedDate`, `DecisionDate`, `ActiveCell` and `LotTrackedCell` (they return text) on
+ * 2026-11-30.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -41,6 +47,27 @@ import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/uiComponentsCode")
+
+/**
+ * How deep a module is read for components: its top-level statements only, or every function's body too.
+ *
+ * @category schemas
+ */
+export const ComponentDepth = LiteralKit(["top", "any"]).pipe(
+  $I.annoteSchema("ComponentDepth", { description: "How deep a module is read for components" })
+)
+
+/**
+ * The decoded value of `ComponentDepth`.
+ *
+ * @category models
+ */
+export type ComponentDepth = typeof ComponentDepth.Type
+
+/** The encoded value of `ComponentDepth`, written out. */
+export declare namespace ComponentDepth {
+  export type Encoded = "top" | "any"
+}
 
 /**
  * How a component is declared: a function declaration, a `const` bound to a function, or a `const` bound to `memo(…)`
@@ -81,9 +108,24 @@ export const ComponentExport = S.TaggedUnion({
  */
 export type ComponentExport = typeof ComponentExport.Type
 
-/** The encoded value of `ComponentExport`, written out. */
+/** The encoded value of `ComponentExport`, written out, and each of its cases. */
 export declare namespace ComponentExport {
-  export type Encoded = { readonly _tag: "Named"; readonly as: string } | { readonly _tag: "Default" }
+  /** A named export, under the name it is exported as. */
+  export type Named = Extract<ComponentExport, { readonly _tag: "Named" }>
+  export namespace Named {
+    export interface Encoded {
+      readonly _tag: "Named"
+      readonly as: string
+    }
+  }
+  /** The default export. */
+  export type Default = Extract<ComponentExport, { readonly _tag: "Default" }>
+  export namespace Default {
+    export interface Encoded {
+      readonly _tag: "Default"
+    }
+  }
+  export type Encoded = Named.Encoded | Default.Encoded
 }
 
 /**
@@ -112,13 +154,41 @@ export const PropsType = S.TaggedUnion({
  */
 export type PropsType = typeof PropsType.Type
 
-/** The encoded value of `PropsType`, written out. */
+/** The encoded value of `PropsType`, written out, and each of its cases. */
 export declare namespace PropsType {
-  export type Encoded =
-    | { readonly _tag: "Named"; readonly name: string; readonly written: string }
-    | { readonly _tag: "Inline"; readonly written: string }
-    | { readonly _tag: "Other"; readonly written: string }
-    | { readonly _tag: "None" }
+  /** A named type, a qualified one with its dots. */
+  export type Named = Extract<PropsType, { readonly _tag: "Named" }>
+  export namespace Named {
+    export interface Encoded {
+      readonly _tag: "Named"
+      readonly name: string
+      readonly written: string
+    }
+  }
+  /** An inline type literal. */
+  export type Inline = Extract<PropsType, { readonly _tag: "Inline" }>
+  export namespace Inline {
+    export interface Encoded {
+      readonly _tag: "Inline"
+      readonly written: string
+    }
+  }
+  /** Another type: an intersection, a union, ... */
+  export type Other = Extract<PropsType, { readonly _tag: "Other" }>
+  export namespace Other {
+    export interface Encoded {
+      readonly _tag: "Other"
+      readonly written: string
+    }
+  }
+  /** No type on the first parameter. */
+  export type None = Extract<PropsType, { readonly _tag: "None" }>
+  export namespace None {
+    export interface Encoded {
+      readonly _tag: "None"
+    }
+  }
+  export type Encoded = Named.Encoded | Inline.Encoded | Other.Encoded | None.Encoded
 }
 
 /**
@@ -330,26 +400,56 @@ const declarationsOf = (source: string) => {
   }
 }
 
+/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
+const heldBy = (statement: Node): O.Option<Node> =>
+  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+    ? child(statement, "declaration")
+    : O.some(statement)
+
+/** Found components in the order they are declared. */
+const byStart: Order.Order<Declared> = Order.mapInput(Order.Number, (found: Declared) => found.start)
+
 /**
- * Every component a module's tree declares, in the order they are declared.
+ * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "top"`,
+ * the default), or at any depth (`"any"`), a component declared inside a function then included, with no export.
  *
  * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
  */
 export const uiComponentsOf = ({
   program,
-  source
+  source,
+  depth = "top"
 }: {
   readonly program: Node
   readonly source: string
+  readonly depth?: ComponentDepth
 }): ReadonlyArray<UiComponent> => {
   const body = nodes(program["body"])
   const lineAt = linesOf(source)
   const exportsOf = exportsIn(body)
-  return A.map(A.flatMap(body, declarationsOf(source)), (found) =>
+  const declared = declarationsOf(source)
+  const top = A.map(A.flatMap(body, declared), (found) => ({
+    ...found,
+    inline: A.appendAll(found.inline, exportsOf(found.name))
+  }))
+  const topStarts = A.map(A.getSomes(A.map(body, heldBy)), (declaration) => declaration.start)
+  const inner =
+    depth === "any"
+      ? A.flatMap(
+          A.filter(
+            nodesOf(program),
+            (node) =>
+              (node.type === "FunctionDeclaration" || node.type === "VariableDeclaration") &&
+              !A.contains(topStarts, node.start)
+          ),
+          declared
+        )
+      : A.empty<Declared>()
+  return A.map(A.sort(A.appendAll(top, inner), byStart), (found) =>
     UiComponent.make({
       name: found.name,
       declared: found.declared,
-      exports: A.appendAll(found.inline, exportsOf(found.name)),
+      exports: found.inline,
       line: lineAt(found.start),
       props: found.props
     })
@@ -364,10 +464,12 @@ export const uiComponentsOf = ({
  */
 export const uiComponentsIn = ({
   file,
-  source
+  source,
+  depth = "top"
 }: {
   readonly file: string
   readonly source: string
+  readonly depth?: ComponentDepth
 }): Result.Result<ReadonlyArray<UiComponent>, Stopped> => {
   const deep = unreadable(source)
   if (P.isNotUndefined(deep)) return Result.fail(deep)
@@ -375,6 +477,6 @@ export const uiComponentsIn = ({
   if (O.isSome(parsed.failed)) return Result.fail(parsed.failed.value)
   return O.match(parsed.program, {
     onNone: () => Result.succeed(A.empty<UiComponent>()),
-    onSome: (program) => Result.succeed(uiComponentsOf({ program, source }))
+    onSome: (program) => Result.succeed(uiComponentsOf({ program, source, depth }))
   })
 }
