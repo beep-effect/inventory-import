@@ -29,7 +29,7 @@ status: draft
 - **A registry component's features go onto the screen's own components.** Sorting, filters, column view and search
   belong on the table the screen already uses, not in a second table. Check: one table component per screen.
 - **A prop named `on<X>` is a function**, one the component calls when something happens (`onSave`, `onRetry`); a prop
-  that takes an atom is named for the atom, never `on<X>` (Benjamin, 2026-11-29, explorations/module-taxonomy, "four
+  that takes an atom is named for the atom, never `on<X>` (my rule, 2026-11-29, explorations/module-taxonomy, "four
   smaller conventions join the ui-grammar goal"). Check: `bun run event-props:check` (`bun run beep laws event-props`)
   refuses, in the UI packages' source, a prop named `on<X>` whose declared type is an atom or anything else that is not
   a function; its ledger names the review region's `onState` and `onAct`, renamed in step 10 of goals/ui-grammar.

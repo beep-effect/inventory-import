@@ -13,7 +13,9 @@
  *   there;
  * - a component's first parameter's type, as the components' finder gives it (`uiComponentsCode.ts`, at any depth):
  *   an inline type literal, the literals of an intersection or a union, and a type the file itself declares under any
- *   name, followed through its aliases.
+ *   name, followed through its aliases;
+ * - in either, the first type argument of `Readonly<…>`, `Partial<…>`, `Required<…>` and `PropsWithChildren<…>`
+ *   (`React.PropsWithChildren<…>` too), the usual ways to write a readonly or children-carrying props literal.
  *
  * A member's type passes when it is a function type, a type literal or an interface with a call signature, or a union
  * of functions with `undefined` or `null` (an optional prop's `?` is no part of its type). A type the file declares is
@@ -21,11 +23,14 @@
  * `Atom.Atom`, `Atom.Writable`, `Atom.AtomRuntime` and `Atom.AtomResultFn` of `effect/reactivity/Atom`, `AtomRef`,
  * `ReadonlyRef` and `Collection` of `effect/reactivity/AtomRef`, and `ScopedAtom` of `@effect/atom-react/ScopedAtom`,
  * through the namespace the file imports the module as or a name it picks out of it; and when it is something else that
- * is not a function: a keyword (`boolean`, `string`, `unknown`), a literal, an array, a tuple, a type literal or an
- * interface with no call signature.
+ * is not a function: a keyword (`boolean`, `string`, `unknown`), a literal, an array (`T[]`, `ReadonlyArray<T>`,
+ * `Array<T>`), a tuple, a type literal or an interface with no call signature, and a global generic that is never
+ * called (`Record`, `Promise`, `ReadonlySet`, `ReadonlyMap` and the rest of `neverCallable`). `Readonly<T>`,
+ * `NonNullable<T>`, `Partial<T>` and `Required<T>` are judged by their `T`. A name the file declares itself is its own
+ * type, never the global one.
  *
  * What it does not see, each passed: a name the file does not declare (a type imported from another file, such as
- * `React.MouseEventHandler`, or a global one), a type parameter, `typeof x`, a mapped or conditional type, and a chain
+ * `React.MouseEventHandler`, or a global one outside the two lists above), a type parameter, `typeof x`, a mapped or conditional type, and a chain
  * longer than 8 steps. Not one prop named `on<X>` in the UI packages' source had such a type on 2026-11-30, so passing
  * them lets nothing through today; refusing them would ask for a function type written out where an imported handler
  * type says the same. Not read either: an object type that is not a props type (a state's fields, `Draft.onScreen`; an
@@ -128,7 +133,56 @@ export const isEventName = (name: string): boolean => /^on[A-Z]/.test(name)
 const isPropsName = (name: string): boolean => Str.endsWith("Props")(name)
 
 /** What a type is, for the rule: a function, an atom, something else, or a type the law cannot read. */
-type Verdict = "function" | "atom" | "not-function" | "unread"
+const Verdict = LiteralKit(["function", "atom", "not-function", "unread"]).pipe(
+  $I.annoteSchema("Verdict", { description: "What a prop's type is: a function, an atom, another type, or unread" })
+)
+
+/** The decoded value of `Verdict`. */
+type Verdict = typeof Verdict.Type
+
+/**
+ * The global generics that are never a function, whatever they hold: a prop of one of these is refused when the file
+ * does not declare a type of that name itself.
+ */
+const neverCallable: ReadonlyArray<string> = [
+  "Array",
+  "ReadonlyArray",
+  "Record",
+  "Promise",
+  "PromiseLike",
+  "Set",
+  "ReadonlySet",
+  "Map",
+  "ReadonlyMap",
+  "WeakSet",
+  "WeakMap"
+]
+
+/** The global generics a type is judged through: what their first type argument is, they are. */
+const typeWrappers: ReadonlyArray<string> = ["Readonly", "NonNullable", "Partial", "Required"]
+
+/** The global generics a props shape is read through: the members of their first type argument are the props. */
+const propsWrappers: ReadonlyArray<string> = ["Readonly", "Partial", "Required", "PropsWithChildren"]
+
+/** A reference's own name: `Readonly` for `Readonly<…>`, `""` for a qualified one (`React.Foo`). */
+const bareName = (reference: Node): string =>
+  O.match(child(reference, "typeName"), {
+    onNone: () => "",
+    onSome: (typeName) => (typeName.type === "Identifier" ? nameOf(typeName) : "")
+  })
+
+/** Whether a reference is `React.PropsWithChildren<…>`, a namespace's `PropsWithChildren` written qualified. */
+const isQualifiedChildren = (reference: Node): boolean =>
+  O.exists(
+    child(reference, "typeName"),
+    (typeName) =>
+      typeName.type === "TSQualifiedName" &&
+      O.exists(child(typeName, "right"), (right) => nameOf(right) === "PropsWithChildren")
+  )
+
+/** A reference's first type argument (`T` of `Readonly<T>`). */
+const firstArgument = (reference: Node): O.Option<Node> =>
+  O.flatMap(child(reference, "typeArguments"), (args) => A.head(nodes(args["params"])))
 
 /** The names an import binds to an atom type: a namespace (`Atom`) by its module, and a name picked out of one. */
 interface AtomNames {
@@ -318,7 +372,12 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
     }
     if (type.type === "TSTypeReference") {
       if (O.exists(child(type, "typeName"), isAtom)) return "atom"
-      return O.match(declaredBy(type), { onNone: () => "unread", onSome: (node) => ofDeclared(node, steps - 1) })
+      const own = declaredBy(type)
+      if (O.isSome(own)) return ofDeclared(own.value, steps - 1)
+      const name = bareName(type)
+      if (A.contains(typeWrappers, name))
+        return O.match(firstArgument(type), { onNone: () => "unread", onSome: (inner) => judge(inner, steps - 1) })
+      return A.contains(neverCallable, name) ? "not-function" : "unread"
     }
     if (type.type === "TSIndexedAccessType") {
       const object = O.flatMap(child(type, "objectType"), (objectType) =>
@@ -358,8 +417,13 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
         onNone: () => [],
         onSome: (inner) => propsMembers(inner, steps - 1)
       })
-    if (node.type === "TSTypeReference")
-      return O.match(declaredBy(node), { onNone: () => [], onSome: (next) => propsMembers(next, steps - 1) })
+    if (node.type === "TSTypeReference") {
+      const own = declaredBy(node)
+      if (O.isSome(own)) return propsMembers(own.value, steps - 1)
+      return A.contains(propsWrappers, bareName(node)) || isQualifiedChildren(node)
+        ? O.match(firstArgument(node), { onNone: () => [], onSome: (inner) => propsMembers(inner, steps - 1) })
+        : []
+    }
     return []
   }
 

@@ -152,7 +152,7 @@ interface ListProps {
   onA: boolean
   onB: string
   onC: "open"
-  onD: ReadonlyArray<string> | string[]
+  onD: ReadonlyArray<string>
   onE: readonly string[]
   onF: { readonly at: number }
   onG: [number, number]
@@ -175,6 +175,56 @@ interface Shape { readonly at: number }
       "10 onI not-function",
       "11 onJ not-function",
       "12 onK not-function"
+    ])
+  })
+
+  it("refuses an array and a global generic that is never called, judges Readonly<T> by its T, and reads the file's own name first", () => {
+    const source = `import * as Atom from "effect/reactivity/Atom"
+type ItemProps = {
+  onA: string[]
+  onB: Array<string>
+  onC: Record<string, number>
+  onD: Promise<void>
+  onE: ReadonlySet<string>
+  onF: ReadonlyMap<string, number>
+  onG: Readonly<Atom.Writable<number>>
+  onH: Readonly<string[]>
+  onI: NonNullable<(() => void) | undefined>
+  onJ: Partial<Ready>
+  onK: Box
+}
+interface Ready { (): void }
+interface Box { readonly at: number }
+`
+    expect(at(source)).toEqual([
+      "3 onA not-function",
+      "4 onB not-function",
+      "5 onC not-function",
+      "6 onD not-function",
+      "7 onE not-function",
+      "8 onF not-function",
+      "9 onG atom",
+      "10 onH not-function",
+      "13 onK not-function"
+    ])
+    expect(at("interface Record { (): void }\ntype ItemProps = { onA: Record }\n")).toEqual([])
+  })
+
+  it("reads the props literal inside Readonly, Partial, Required and PropsWithChildren, bare or React.-qualified", () => {
+    const source = `import type * as React from "react"
+import type { PropsWithChildren } from "react"
+export function A(props: Readonly<{ onA: boolean }>) { return <div /> }
+export function B(props: React.PropsWithChildren<{ onB: string }>) { return <div /> }
+export function C(props: PropsWithChildren<{ onC: number; onFine: () => void }>) { return <div /> }
+type DProps = Partial<{ onD: boolean }>
+type EProps = Required<Readonly<{ onE: string }>>
+`
+    expect(at(source)).toEqual([
+      "3 onA not-function",
+      "4 onB not-function",
+      "5 onC not-function",
+      "6 onD not-function",
+      "7 onE not-function"
     ])
   })
 

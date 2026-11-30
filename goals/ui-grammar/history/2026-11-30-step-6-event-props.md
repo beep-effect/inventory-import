@@ -28,11 +28,15 @@ critic of the design asked, with its reading in `Laws/internal/eventPropsCode.ts
 - **Which types pass**: a function type, a type literal or an interface with a call signature, a union of functions
   with `undefined`, `null` or `void`, an alias the file declares (followed up to 8 steps), and `Props["onSave"]` into a
   type the file declares. A method signature (`onSave(): void`) is a function by its form and is not read.
+  `Readonly<T>`, `NonNullable<T>`, `Partial<T>` and `Required<T>` are judged by their `T`, and a props literal inside
+  `Readonly<…>`, `Partial<…>`, `Required<…>` or `PropsWithChildren<…>` (`React.` too) is read as the props.
 - **Which are refused**: an atom of `effect/reactivity/Atom` (`Atom`, `Writable`, `AtomRuntime`, `AtomResultFn`), of
   `effect/reactivity/AtomRef` (`AtomRef`, `ReadonlyRef`, `Collection`) or `ScopedAtom` of
   `@effect/atom-react/ScopedAtom`, through the namespace the file imports or a name it picks out, with words that say
   to name the prop for the atom; and any other type that is not a function (a keyword, a literal, an array, a tuple,
-  an object type, a `readonly` array, an interface with no call signature, a prop with no type).
+  an object type, a `readonly` array, `ReadonlyArray<T>`, a global generic that is never called such as `Record`,
+  `Promise` or `ReadonlyMap`, an interface with no call signature, a prop with no type). A name the file declares
+  itself is its own type, never the global one.
 
 ## What it leaves out, and the choice made there
 
@@ -46,7 +50,8 @@ would ask a later file to write out a function type that an imported handler typ
 choice (`passes a type the file does not declare`).
 
 Not props, and not read: a state's fields (`Draft.onScreen`), the review region's atom family input (`RegionInput`'s
-`onState` and `onAct` in `ReviewRegion.atoms.ts`, renamed with the props in step 10), TanStack Form's `errorMap`
+`onState` and `onAct` in `ReviewRegion.atoms.ts:119` and `:123`: step 10 renames them by hand with the props, since
+the law does not see them and nothing holds them once `props.ts` leaves the ledger), TanStack Form's `errorMap`
 (`onSubmit`, `onServer`), object literals (`O.match(x, { onNone, onSome })`, `onHand` data), names that only start
 with `on` (`onboarding`, `online`), and the vendored kit's props.
 
@@ -66,6 +71,11 @@ every one of its tests passes as it was. The lines changed, for the props-types 
 
 What counts as a component (`isCapitalised`, `drawsJsx`, `wrapperOf`, `fromDeclarator`'s rules) was not touched.
 
+The props-types lane edits the same file. Merged with it, its fourth builder of a `Declared` (the
+`declared: "value"` case) and its rewritten wrapped case need the field too: `propsNode: O.none()` for the value case,
+and `propsNodeOf(…)` with the same arguments as its `props` for the wrapped case. A keep-both alone does not
+type-check.
+
 ## The ledger
 
 Its first run on this branch found 2 props in 1 file, the design's census exactly:
@@ -80,7 +90,7 @@ main's (`internal/ledger.ts`). Step 10 renames both props and takes the line off
 
 ## What was proven
 
-`packages/tooling/tool/cli/test/EventProps.test.ts` (20 tests), and the law's sentences in `test/Findings.test.ts`.
+`packages/tooling/tool/cli/test/EventProps.test.ts` (22 tests), and the law's sentences in `test/Findings.test.ts`.
 Each of these was broken once, seen to fail a test, and restored:
 
 - `Writable` taken off the atom types: the `.ts` props test and the atom-types test fail.
@@ -96,6 +106,9 @@ Each of these was broken once, seen to fail a test, and restored:
 - Tests, files outside `src/` and the vendored folders read: the which-files test fails, once each.
 - The ledger's standing ignored: the gained-a-place and lowered tests fail.
 - The finder's `forwardRef` props node lost: a finder test and the props-node test fail.
+- After review: the never-called globals not refused, the `Readonly<T>` family not judged by its `T`, the file's own
+  name not read before the global one, and the props wrappers (bare, then `React.`-qualified) not read: each fails
+  the globals test or the wrappers test.
 
 The real files: `props.ts` gives exactly `54 onState atom` and `61 onAct atom`, and the pilot passes:
 `packages/catalog/web/src/Notices/` (every file), `PageHeader.component.tsx` and `Views.component.tsx`.
@@ -106,8 +119,10 @@ with the two lines at `props.ts:54` and `:61`.
 ## Not checked
 
 - The CI step that runs the ledgered laws again against the last passing push (`.github/workflows/ci.yml`, "The
-  bans' ledgers against the last passing push") names eight laws by hand; this law was not added to it, as no law
-  since those eight has been.
+  bans' ledgers against the last passing push") now names `//#event-props:check` too, as the waits law joined it when
+  it came; the step itself was not run, since it runs only in CI.
+- An interface that extends an atom type (`interface W extends Atom.Writable<number> {}`) is refused as not a
+  function, with the words for any other type, not the atom's: the law does not read `extends`. None exists today.
 - The law is not in `bun run beep hook idioms`, so an edit is not answered at once; `bun run check` runs it.
 - A component whose props are a type another file declares under a name not ending `Props` is read only where that
   file declares it as `...Props`: none was found, and no test covers a two-file case.
