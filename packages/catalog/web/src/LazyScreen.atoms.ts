@@ -6,7 +6,7 @@
  * "lazy-screen-missing-chunk" in `explorations/observability/decisions/`).
  *
  * It lives in this package because it may import both `@inventory/client` (the words, `loadChunk`) and
- * `@inventory/ui` (the alert); the app's pages take it from here. The filters inside `packages/ui` and the review
+ * `@inventory/ui` (the alert); the app's pages take it from here. The filters inside the kit and the review
  * package's phone drawer cannot, and stay `React.lazy`.
  *
  * @packageDocumentation
