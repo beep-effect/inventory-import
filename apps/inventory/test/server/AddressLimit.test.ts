@@ -7,6 +7,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -187,6 +188,16 @@ layer(AddressLimit.counting(() => Effect.succeed(false)))("a count over the limi
 layer(AddressLimit.counting(() => Effect.fail(CounterFailed.make({ cause: "the binding is down" }))))(
   "a count that fails",
   (it) => {
-    it.effect("lets the request on", () => Effect.map(taken, (within) => expect(within).toBe(true)))
+    it.effect("lets the request on, and logs that the count failed with its cause", () =>
+      Effect.gen(function* () {
+        const within = yield* taken
+        const lines = yield* TestConsole.logLines
+        expect(within).toBe(true)
+        expect(A.drop(lines, 1)).toEqual([
+          "The address limit could not be counted; the request went on",
+          "the binding is down"
+        ])
+      })
+    )
   }
 )
