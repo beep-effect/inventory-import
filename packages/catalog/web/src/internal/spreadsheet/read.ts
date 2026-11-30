@@ -52,11 +52,18 @@ type Sniffed = Data.TaggedEnum<{
 }>
 const Sniffed = Data.taggedEnum<Sniffed>()
 
-const startsWith = (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean =>
+const startsWith: {
+  (prefix: ReadonlyArray<number>): (bytes: Uint8Array) => boolean
+  (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean
+} = dual(2, (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean =>
   A.every(prefix, (byte, i) => bytes[i] === byte)
+)
 
 /** True when `bytes` contain `text` as ASCII (a zip entry's name). */
-const contains = (bytes: Uint8Array, text: "[Content_Types].xml"): boolean => {
+const contains: {
+  (text: "[Content_Types].xml"): (bytes: Uint8Array) => boolean
+  (bytes: Uint8Array, text: "[Content_Types].xml"): boolean
+} = dual(2, (bytes: Uint8Array, text: "[Content_Types].xml"): boolean => {
   const needle = new TextEncoder().encode(text)
   const leading = O.fromUndefinedOr(needle[0])
   if (O.isNone(leading)) return false
@@ -70,7 +77,7 @@ const contains = (bytes: Uint8Array, text: "[Content_Types].xml"): boolean => {
     return true
   }
   return false
-}
+})
 
 const zip = [0x50, 0x4b, 0x03, 0x04]
 const ole = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
@@ -82,13 +89,17 @@ const others: ReadonlyArray<readonly [ReadonlyArray<number>, string]> = [
   [[0x50, 0x4b, 0x05, 0x06], "an empty zip archive"]
 ]
 
-const refuse = (fileName: string, what: string, how: O.Option<string>): Sniffed =>
+const refuse: {
+  (what: string, how: O.Option<string>): (fileName: string) => Sniffed
+  (fileName: string, what: string, how: O.Option<string>): Sniffed
+} = dual(3, (fileName: string, what: string, how: O.Option<string>): Sniffed =>
   Sniffed.Refuse({
     error: O.match(how, {
       onNone: () => fileProblem.notASpreadsheet({ fileName, is: what }),
       onSome: (todo) => fileProblem.notASpreadsheet({ fileName, is: what, todo })
     })
   })
+)
 
 /** Inspection text from the file header; it is never written back into a reviewed cell. */
 const FileHeader = S.Trim.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
@@ -132,7 +143,10 @@ export const sniff: {
 })
 
 /** What an archive is to the person: a workbook to read, or the sentence that says what it is instead. */
-const archiveKind = (fileName: string, bytes: Uint8Array, container: XlsxContainer): Sniffed => {
+const archiveKind: {
+  (fileName: string, container: XlsxContainer): (bytes: Uint8Array) => Sniffed
+  (bytes: Uint8Array, fileName: string, container: XlsxContainer): Sniffed
+} = dual(3, (bytes: Uint8Array, fileName: string, container: XlsxContainer): Sniffed => {
   const workbook = (): Sniffed => Sniffed.Xlsx()
   const olderOffice = (): Sniffed => refuse(fileName, "an older Office document", O.none())
   return XlsxContainer.match(container, {
@@ -161,13 +175,16 @@ const archiveKind = (fileName: string, bytes: Uint8Array, container: XlsxContain
     otherOle: olderOffice,
     notAnArchive: olderOffice
   })
-}
+})
 
 /**
  * The reader a sniffed file goes to, or the problem that says why it goes to none. Every case is named: a new kind
  * of file is a compile error here, never a file read by the wrong reader.
  */
-const formatOf = (fileName: string, sniffed: Sniffed): Effect.Effect<"csv" | "xlsx", FileProblem> =>
+const formatOf: {
+  (fileName: string): (sniffed: Sniffed) => Effect.Effect<"csv" | "xlsx", FileProblem>
+  (sniffed: Sniffed, fileName: string): Effect.Effect<"csv" | "xlsx", FileProblem>
+} = dual(2, (sniffed: Sniffed, fileName: string): Effect.Effect<"csv" | "xlsx", FileProblem> =>
   Sniffed.$match(sniffed, {
     Csv: (): Effect.Effect<"csv" | "xlsx", FileProblem> => Effect.succeed("csv"),
     Xlsx: (): Effect.Effect<"csv" | "xlsx", FileProblem> => Effect.succeed("xlsx"),
@@ -175,6 +192,7 @@ const formatOf = (fileName: string, sniffed: Sniffed): Effect.Effect<"csv" | "xl
     Archive: () => Effect.fail(fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" })),
     Refuse: ({ error }) => Effect.fail(error)
   })
+)
 
 const extensionOf = (fileName: string): O.Option<string> =>
   O.flatMap(O.fromNullOr(/\.([^.]+)$/.exec(fileName)), (parts) => O.flatMap(O.fromUndefinedOr(parts[1]), readExtension))
@@ -216,9 +234,9 @@ export const readSpreadsheet = Effect.fn("readSpreadsheet")(function* (
   const first = sniff(fileName, bytes)
   // An archive is looked inside by the workbook reader, which is fetched only now: a CSV never downloads it.
   const sniffed = Sniffed.$is("Archive")(first)
-    ? archiveKind(fileName, bytes, (yield* Effect.promise(() => import("./xlsx.ts"))).containerOf(bytes))
+    ? archiveKind(bytes, fileName, (yield* Effect.promise(() => import("./xlsx.ts"))).containerOf(bytes))
     : first
-  const format = yield* formatOf(fileName, sniffed)
+  const format = yield* formatOf(sniffed, fileName)
   const limit = maxFileBytes[format]
   if (file.size > limit) {
     const what = format === "csv" ? "CSV files" : "workbooks"

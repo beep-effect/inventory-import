@@ -7,7 +7,7 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -142,7 +142,10 @@ const leaving = (): boolean => {
 const settle = Effect.sleep("15 millis")
 const out = decisionFromFlags({ out: true })
 
-const person = (id: string, organizationId: string) =>
+const person: {
+  (organizationId: string): (id: string) => O.Option<Member>
+  (id: string, organizationId: string): O.Option<Member>
+} = dual(2, (id: string, organizationId: string): O.Option<Member> =>
   O.some(
     Member.make({
       id: MemberId.make(id),
@@ -152,14 +155,18 @@ const person = (id: string, organizationId: string) =>
       organizationName: DisplayName.make(organizationId)
     })
   )
+)
 const dana = person("mem_dana", "org_prairie")
 
 /** Where one member's waiting rows of one import are kept, by this tab (its id is in the tab's own storage). */
-const keyOf = (id: ImportId, memberId: string, organizationId: string) => {
+const keyOf: {
+  (memberId: string, organizationId: string): (id: ImportId) => string
+  (id: ImportId, memberId: string, organizationId: string): string
+} = dual(3, (id: ImportId, memberId: string, organizationId: string): string => {
   const tab = browser.tab["inventory:tab"]
   assertDefined(tab)
   return progressKey({ organizationId, memberId, screen: `import:${id}:waiting:${tab}` })
-}
+})
 
 /**
  * One page of the app, on the shared storage: the server answers each save only when the test says, and refuses it as
@@ -169,105 +176,147 @@ const keyOf = (id: ImportId, memberId: string, organizationId: string) => {
  * (`support/session.ts`), asked and answered by its rules.
  */
 const serverStart = { signedOut: false, removed: false, in: "org_prairie", view: O.none<ImportView>() }
-const page = (
-  id: ImportId,
-  signedIn: typeof dana,
-  server: MutableRef.MutableRef<{
-    readonly signedOut: boolean
-    readonly removed: boolean
-    /** The organization a read that answers not found looked in: the session's, which another tab may have switched. */
-    readonly in: string
-    readonly view: O.Option<ImportView>
-    readonly askHangs?: boolean
-  }>,
-  session: O.Option<ReturnType<typeof sessionStandIn>>
-) => {
-  const saves: Array<{ readonly payload: SaveRequest; readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure> }> =
-    []
-  // The confirms sent; the server never answers one.
-  const commits: Array<ConfirmRequest> = []
-  const who = Atom.make(signedIn)
-  const asking = Atom.make(false).pipe(Atom.keepAlive)
-  const asked = { times: 0 }
-  const held: MutableRef.MutableRef<{ readonly registry: AtomRegistry.AtomRegistry | undefined }> = MutableRef.make<{
-    readonly registry: AtomRegistry.AtomRegistry | undefined
-  }>({ registry: undefined })
-  const registry = registryFor({
-    ...registryStart,
-    endpoints: {
-      imports: {
-        get: () =>
-          server.current.removed
-            ? Effect.fail(
-                ImportNotFound.make({
-                  reason: "It is gone.",
-                  organizationId: OrganizationId.make(server.current.in)
-                })
-              )
-            : O.match(server.current.view, {
-                onNone: () => Deferred.await(Deferred.makeUnsafe<ImportView>()),
-                onSome: Effect.succeed
-              }),
-        decide: (request: { readonly payload: SaveRequest }) =>
-          Effect.suspend((): Effect.Effect<SaveAnswer, SaveFailure | NotSignedIn> => {
-            const answer = Deferred.makeUnsafe<SaveAnswer, SaveFailure>()
-            saves.push({ payload: request.payload, answer })
-            if (server.current.signedOut) return Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
-            return Deferred.await(answer)
-          }),
-        commit: (request: { readonly payload: ConfirmRequest }) =>
-          Effect.suspend(() => {
-            commits.push(request.payload)
-            return Deferred.await(Deferred.makeUnsafe<ImportView>())
-          }),
-        open: () => Effect.succeed(OpenImports.make({ views: [], older: 0 })),
-        remove: () => Effect.void
-      }
-    },
-    ...O.match(session, {
-      onNone: () => ({
-        signedIn: O.some(
-          Atom.readable(
-            (get) => get(who),
-            () => {
-              asked.times += 1
-              if (server.current.askHangs === true) held.current.registry?.set(asking, true)
-            }
-          )
-        ),
-        asked: O.some(asking)
-      }),
-      onSome: (session) => ({ signedIn: O.some(session.signedIn), asked: O.some(session.asked) })
-    })
-  })
-  held.current = { ...held.current, registry: registry }
-  return {
-    registry,
-    saves,
-    commits,
-    who,
-    asking,
-    asked,
-    /** The Review step is drawn over this view. */
-    open: (view: ImportView) => {
-      registry.set(importView(id), view)
-      registry.mount(importViewShown(id))
-      registry.mount(reviewLocal(id))
-      return registry.mount(followDraft(id))
-    },
-    decide: (rowId: string) => registry.set(draftEvents(id), DraftEvent.Decided({ changes: { [rowId]: O.some(out) } })),
-    answer: (n: number, revision: number) => {
-      const requiredEntry1 = A.get(saves, n)
-      assertTrue(O.isSome(requiredEntry1), "expected saves[n]")
-      return Deferred.succeed(requiredEntry1.value.answer, {
-        revision,
-        changed: true,
-        notApplied: [],
-        decidedSince: []
+
+type Page = {
+  registry: AtomRegistry.AtomRegistry
+  saves: { readonly payload: SaveRequest; readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure> }[]
+  commits: ConfirmRequest[]
+  who: Atom.Writable<O.Option<Member>, O.Option<Member>>
+  asking: Atom.Writable<boolean, boolean>
+  asked: { times: number }
+  open: (view: ImportView) => () => void
+  decide: (rowId: string) => void
+  answer: (n: number, revision: number) => Effect.Effect<boolean>
+}
+const page: {
+  (
+    signedIn: typeof dana,
+    server: MutableRef.MutableRef<{
+      readonly signedOut: boolean
+      readonly removed: boolean
+      /** The organization a read that answers not found looked in: the session's, which another tab may have switched. */
+      readonly in: string
+      readonly view: O.Option<ImportView>
+      readonly askHangs?: boolean
+    }>,
+    session: O.Option<ReturnType<typeof sessionStandIn>>
+  ): (id: ImportId) => Page
+  (
+    id: ImportId,
+    signedIn: typeof dana,
+    server: MutableRef.MutableRef<{
+      readonly signedOut: boolean
+      readonly removed: boolean
+      /** The organization a read that answers not found looked in: the session's, which another tab may have switched. */
+      readonly in: string
+      readonly view: O.Option<ImportView>
+      readonly askHangs?: boolean
+    }>,
+    session: O.Option<ReturnType<typeof sessionStandIn>>
+  ): Page
+} = dual(
+  4,
+  (
+    id: ImportId,
+    signedIn: typeof dana,
+    server: MutableRef.MutableRef<{
+      readonly signedOut: boolean
+      readonly removed: boolean
+      /** The organization a read that answers not found looked in: the session's, which another tab may have switched. */
+      readonly in: string
+      readonly view: O.Option<ImportView>
+      readonly askHangs?: boolean
+    }>,
+    session: O.Option<ReturnType<typeof sessionStandIn>>
+  ): Page => {
+    const saves: Array<{ readonly payload: SaveRequest; readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure> }> =
+      []
+    // The confirms sent; the server never answers one.
+    const commits: Array<ConfirmRequest> = []
+    const who = Atom.make(signedIn)
+    const asking = Atom.make(false).pipe(Atom.keepAlive)
+    const asked = { times: 0 }
+    const held: MutableRef.MutableRef<{ readonly registry: AtomRegistry.AtomRegistry | undefined }> = MutableRef.make<{
+      readonly registry: AtomRegistry.AtomRegistry | undefined
+    }>({ registry: undefined })
+    const registry = registryFor({
+      ...registryStart,
+      endpoints: {
+        imports: {
+          get: () =>
+            server.current.removed
+              ? Effect.fail(
+                  ImportNotFound.make({
+                    reason: "It is gone.",
+                    organizationId: OrganizationId.make(server.current.in)
+                  })
+                )
+              : O.match(server.current.view, {
+                  onNone: () => Deferred.await(Deferred.makeUnsafe<ImportView>()),
+                  onSome: Effect.succeed
+                }),
+          decide: (request: { readonly payload: SaveRequest }) =>
+            Effect.suspend((): Effect.Effect<SaveAnswer, SaveFailure | NotSignedIn> => {
+              const answer = Deferred.makeUnsafe<SaveAnswer, SaveFailure>()
+              saves.push({ payload: request.payload, answer })
+              if (server.current.signedOut) return Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
+              return Deferred.await(answer)
+            }),
+          commit: (request: { readonly payload: ConfirmRequest }) =>
+            Effect.suspend(() => {
+              commits.push(request.payload)
+              return Deferred.await(Deferred.makeUnsafe<ImportView>())
+            }),
+          open: () => Effect.succeed(OpenImports.make({ views: [], older: 0 })),
+          remove: () => Effect.void
+        }
+      },
+      ...O.match(session, {
+        onNone: () => ({
+          signedIn: O.some(
+            Atom.readable(
+              (get) => get(who),
+              () => {
+                asked.times += 1
+                if (server.current.askHangs === true) held.current.registry?.set(asking, true)
+              }
+            )
+          ),
+          asked: O.some(asking)
+        }),
+        onSome: (session) => ({ signedIn: O.some(session.signedIn), asked: O.some(session.asked) })
       })
+    })
+    held.current = { ...held.current, registry: registry }
+    return {
+      registry,
+      saves,
+      commits,
+      who,
+      asking,
+      asked,
+      /** The Review step is drawn over this view. */
+      open: (view: ImportView) => {
+        registry.set(importView(id), view)
+        registry.mount(importViewShown(id))
+        registry.mount(reviewLocal(id))
+        return registry.mount(followDraft(id))
+      },
+      decide: (rowId: string) =>
+        registry.set(draftEvents(id), DraftEvent.Decided({ changes: { [rowId]: O.some(out) } })),
+      answer: (n: number, revision: number) => {
+        const requiredEntry1 = A.get(saves, n)
+        assertTrue(O.isSome(requiredEntry1), "expected saves[n]")
+        return Deferred.succeed(requiredEntry1.value.answer, {
+          revision,
+          changed: true,
+          notApplied: [],
+          decidedSince: []
+        })
+      }
     }
   }
-}
+)
 
 describe("the waiting rows this browser keeps", () => {
   it.live("are cleared under the member who decided them when the save answers after a switch of organization", () =>

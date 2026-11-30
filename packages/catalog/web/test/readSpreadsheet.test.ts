@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -20,16 +21,29 @@ import { sayError } from "@inventory/client/SayError"
 import { readBytes } from "./support/fixture.ts"
 
 const bytesOf = (path: string): Uint8Array<ArrayBuffer> => readBytes(new URL(`./${path}`, import.meta.url))
-const fixture = (name: string, as: string): File => new File([bytesOf(`fixtures/spreadsheet/${name}`)], as)
-const textFile = (text: string, name: string): File => new File([text], name)
+const fixture: {
+  (as: string): (name: string) => File
+  (name: string, as: string): File
+} = dual(2, (name: string, as: string): File => new File([bytesOf(`fixtures/spreadsheet/${name}`)], as))
+const textFile: {
+  (name: string): (text: string) => File
+  (text: string, name: string): File
+} = dual(2, (text: string, name: string): File => new File([text], name))
 
-const noteOf = (table: SpreadsheetTable, kind: NoteKind): O.Option<Note> =>
+const noteOf: {
+  (kind: NoteKind): (table: SpreadsheetTable) => O.Option<Note>
+  (table: SpreadsheetTable, kind: NoteKind): O.Option<Note>
+} = dual(2, (table: SpreadsheetTable, kind: NoteKind): O.Option<Note> =>
   A.findFirst(table.notes, (note) => note.kind === kind)
-const rowAt = (table: SpreadsheetTable, rowNumber: number): Row => {
+)
+const rowAt: {
+  (rowNumber: number): (table: SpreadsheetTable) => Row
+  (table: SpreadsheetTable, rowNumber: number): Row
+} = dual(2, (table: SpreadsheetTable, rowNumber: number): Row => {
   const row = A.filter(table.rows, (r) => r.rowNumber === rowNumber)[0]
   assertDefined(row)
   return row
-}
+})
 const texts = (row: Row): ReadonlyArray<string> => A.map(row.cells, (cell) => cell.text)
 const rowNumbers = (table: SpreadsheetTable): ReadonlyArray<number> => A.map(table.rows, (row) => row.rowNumber)
 

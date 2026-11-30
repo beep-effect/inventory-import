@@ -11,11 +11,13 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
@@ -92,7 +94,18 @@ const memberOf = (member: string) =>
 /** The Review step of one import opened in a page of its own: a refresh is another page on the same storage. */
 const visitStart: { readonly member: string; readonly saves: "taken" | "lost"; readonly reads: "answered" | "silent" } =
   { member: "mem_dana", saves: "taken", reads: "silent" }
-const visit = (id: ImportId, options: typeof visitStart) => {
+
+type Visit = {
+  registry: AtomRegistry.AtomRegistry
+  sent: SaveRequest[]
+  open: (revision: number, decisions: SavedDecisions) => void
+  state: () => ReviewState
+  run: (action: Action) => ReviewState
+}
+const visit: {
+  (options: typeof visitStart): (id: ImportId) => Visit
+  (id: ImportId, options: typeof visitStart): Visit
+} = dual(2, (id: ImportId, options: typeof visitStart): Visit => {
   const server: MutableRef.MutableRef<{ readonly revision: number; readonly decisions: SavedDecisions }> =
     MutableRef.make<{ readonly revision: number; readonly decisions: SavedDecisions }>({ revision: 0, decisions: {} })
   const sent: Array<SaveRequest> = []
@@ -145,7 +158,7 @@ const visit = (id: ImportId, options: typeof visitStart) => {
       return next
     }
   }
-}
+})
 
 const labels = (state: ReviewState) => A.map(state.undo, (step) => step.label)
 

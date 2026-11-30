@@ -2,13 +2,15 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
@@ -58,13 +60,19 @@ const stage = (file: File): Effect.Effect<StagedTable> =>
     Effect.map(readSpreadsheet({ onProgress: () => {}, sheet: O.none(), file }), (table) => stageTable({ table }))
   )
 
+type SampleRows = { current: Review; decisions: SavedDecisions; rows: ReadonlyArray<ReviewRow> }
+
 // As the screen opens a file: the draft a new import starts with (the rules' own fixes held back as proposals).
-const sampleRows = (name: string, storedItems: ReadonlyArray<ItemFields>) =>
+const sampleRows: {
+  (storedItems: ReadonlyArray<ItemFields>): (name: string) => Effect.Effect<SampleRows>
+  (name: string, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<SampleRows>
+} = dual(2, (name: string, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<SampleRows> =>
   Effect.map(stage(sample(name)), (table) => {
     const decisions = firstDecisions({ table, choices: [], mode: "propose", itemsOf: itemsOfRow })
     const current = review({ ...noHistory, table, choices: [], decisions, storedItems })
     return { current, decisions, rows: toRegionRows(current, decisions) }
   })
+)
 
 describe("who is behind a suggestion", () => {
   it("names the model only when the caller says a model made it", () => {
@@ -198,13 +206,17 @@ const kinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({ id: "unknown", label: "Not in system", tone: "blocker", fixable: false })
 ]
 const columns: ReadonlyArray<ReviewColumn> = [ReviewColumn.make({ display: identity, id: "name", label: "Name" })]
-const row = (line: number, extra: Partial<Parameters<typeof ReviewRow.make>[0]>): ReviewRow =>
+const row: {
+  (extra: Partial<Parameters<typeof ReviewRow.make>[0]>): (line: number) => ReviewRow
+  (line: number, extra: Partial<Parameters<typeof ReviewRow.make>[0]>): ReviewRow
+} = dual(2, (line: number, extra: Partial<Parameters<typeof ReviewRow.make>[0]>): ReviewRow =>
   ReviewRow.make({
     id: `row-${line}`,
     line,
     cells: { name: `Item ${line}` },
     ...extra
   })
+)
 const unknownItem = (line: number) =>
   row(line, {
     problem: O.some(Problem.make({ kind: "unknown", reason: O.some(`Item ${line} is not in the system yet.`) }))

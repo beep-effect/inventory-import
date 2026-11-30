@@ -12,6 +12,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { vi } from "vitest"
@@ -37,8 +38,21 @@ const listed = (values: ReadonlyArray<readonly [string, number]>) =>
   A.map(values, ([value, count]) => ({ value, count }))
 const nothing = { min: O.none<number>(), max: O.none<number>() }
 
+type Facets = {
+  total: number
+  category: { value: string; count: number }[]
+  uom: { value: string; count: number }[]
+  isActive: { value: string; count: number }[]
+  lotTracked: { value: string; count: number }[]
+  unitCost: { min: O.Option<number>; max: O.Option<number> }
+  quantityOnHand: { min: O.Option<number>; max: O.Option<number> }
+}
+
 /** A filters' answer with these categories; the rest is what an empty organization has. */
-const facets = (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]) => ({
+const facets: {
+  (cost: readonly [number, number]): (categories: ReadonlyArray<readonly [string, number]>) => Facets
+  (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): Facets
+} = dual(2, (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): Facets => ({
   total: A.reduce(categories, 0, (sum, [, count]) => sum + count),
   category: listed(categories),
   uom: listed([["EA", 3]]),
@@ -46,7 +60,7 @@ const facets = (categories: ReadonlyArray<readonly [string, number]>, cost: read
   lotTracked: listed([]),
   unitCost: { min: O.some(cost[0]), max: O.some(cost[1]) },
   quantityOnHand: nothing
-})
+}))
 
 describe("the Items table's columns", () => {
   it.live("keep every cell and heading when the filters' answer differs, and the filters offer the new values", () =>

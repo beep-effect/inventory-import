@@ -11,6 +11,7 @@ import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -90,10 +91,16 @@ export interface ReviewLocal {
 export const reviewLocal = perKey((_id: ImportId) => Atom.make<ReviewLocal>({ state: O.none(), suggested: O.none() }))
 
 /** The view's answer, once there is one. */
-const viewOf = (get: Atom.AtomContext, id: ImportId): O.Option<ImportView> => AsyncResult.value(get(importView(id)))
+const viewOf: {
+  (id: ImportId): (get: Atom.AtomContext) => O.Option<ImportView>
+  (get: Atom.AtomContext, id: ImportId): O.Option<ImportView>
+} = dual(2, (get: Atom.AtomContext, id: ImportId): O.Option<ImportView> => AsyncResult.value(get(importView(id))))
 
 /** True when the two are the same object or hold the same values. */
-const sameValues = (before: unknown, next: unknown): boolean => before === next || Eq.equals(before, next)
+const sameValues: {
+  (next: unknown): (before: unknown) => boolean
+  (before: unknown, next: unknown): boolean
+} = dual(2, (before: unknown, next: unknown): boolean => before === next || Eq.equals(before, next))
 
 /**
  * What the review is worked out from, besides the decisions: kept as the same object while those parts of the view
@@ -180,13 +187,32 @@ const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
   A.every(accepts, (taken) => taken.kind === "accept")
 
 /** The scope this browser keeps one import's review under, for the person signed in; none while nobody is. */
-const scopeFor = (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>, id: ImportId) =>
-  signedIn.pipe(
-    O.map((actor) => ({ organizationId: actor.organizationId, memberId: actor.id, screen: `import:${id}` }))
-  )
+const scopeFor: {
+  (
+    id: ImportId
+  ): (
+    signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>
+  ) => O.Option<{ organizationId: string; memberId: string; screen: string }>
+  (
+    signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>,
+    id: ImportId
+  ): O.Option<{ organizationId: string; memberId: string; screen: string }>
+} = dual(
+  2,
+  (
+    signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>,
+    id: ImportId
+  ): O.Option<{ organizationId: string; memberId: string; screen: string }> =>
+    signedIn.pipe(
+      O.map((actor) => ({ organizationId: actor.organizationId, memberId: actor.id, screen: `import:${id}` }))
+    )
+)
 
 /** A confirm ends the draft and its undo history: nothing of either comes back on the next visit. */
-const forget = (registry: AtomRegistry.AtomRegistry, id: ImportId): void => {
+const forget: {
+  (id: ImportId): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, id: ImportId): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, id: ImportId): void => {
   const scope = scopeFor(registry.get(member), id)
   registry.set(progressOf(scope), O.none())
   O.map(scope, (scope) =>
@@ -194,7 +220,7 @@ const forget = (registry: AtomRegistry.AtomRegistry, id: ImportId): void => {
       dropFile(scope).pipe(Effect.ignore({ log: "Debug", message: "The kept file could not be removed" }))
     )
   )
-}
+})
 
 /**
  * When the server last answered a write of each import's draft from this tab (a save or a confirm, made or not): what
@@ -204,22 +230,29 @@ const forget = (registry: AtomRegistry.AtomRegistry, id: ImportId): void => {
  */
 const lastAnswered = perKey((_id: ImportId) => Atom.make<O.Option<DateTime.Utc>>(O.none()).pipe(Atom.keepAlive))
 /** The server answered a write of this import: recorded before the machine hears of it. */
-const answered = (registry: AtomRegistry.AtomRegistry, id: ImportId): void =>
+const answered: {
+  (id: ImportId): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, id: ImportId): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, id: ImportId): void =>
   registry.set(lastAnswered(id), O.some(DateTime.nowUnsafe()))
+)
 
 /**
  * Does `then` once who is signed in is known: at once, or, while the session is being asked again (after a write was
  * refused for nobody signed in, or a switch), when it has answered. The page's member until then is what it last knew,
  * which may not be whose cookie the request would carry.
  */
-const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry, then: () => void): void => {
+const onceSignedInKnown: {
+  (then: () => void): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, then: () => void): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, then: () => void): void => {
   if (!registry.get(whoIsSignedInAsked)) return then()
   const stop = registry.subscribe(whoIsSignedInAsked, (asked) => {
     if (asked) return
     stop()
     then()
   })
-}
+})
 
 /**
  * Does what the machine asks: sends, asks, puts the person's own save into the view, starts the region again. `owner`
@@ -416,7 +449,10 @@ const perform = (input: {
 }
 
 /** A view of the import as the machine reads it: a picture, whether it can be decided, its confirms and its matches. */
-const arrivedFrom = (view: ImportView, waiting: boolean): DraftEvent =>
+const arrivedFrom: {
+  (waiting: boolean): (view: ImportView) => DraftEvent
+  (view: ImportView, waiting: boolean): DraftEvent
+} = dual(2, (view: ImportView, waiting: boolean): DraftEvent =>
   DraftEvent.ViewArrived({
     revision: view.revision,
     decisions: view.decisions,
@@ -427,6 +463,7 @@ const arrivedFrom = (view: ImportView, waiting: boolean): DraftEvent =>
     matches: A.map(view.choices, (choice) => choice.at),
     takenBack: A.map(view.takenBack, (taken) => ({ revision: taken.revision, rows: taken.rows }))
   })
+)
 
 /** Keeps what waits of one import's draft in this browser, as it stands now, with its file's name where it is known. */
 const keeping = ({ id, registry }: { readonly registry: AtomRegistry.AtomRegistry; readonly id: ImportId }): void =>
@@ -522,8 +559,14 @@ export const shownDecisions = perKey((id: ImportId) =>
 const takeBackKey = (taken: MatchTakeBack): string => `${taken.revision}:${taken.field}:${taken.kind}`
 
 /** Where the member signed in keeps what they dismissed of one import's take-backs; none while nobody is. */
-const dismissedKey = (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>, id: ImportId) =>
-  O.map(signedIn, (actor) => dismissalsKey({ actor, id }))
+const dismissedKey: {
+  (id: ImportId): (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>) => O.Option<string>
+  (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>, id: ImportId): O.Option<string>
+} = dual(
+  2,
+  (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>, id: ImportId): O.Option<string> =>
+    O.map(signedIn, (actor) => dismissalsKey({ actor, id }))
+)
 
 /**
  * The decisions matches took back that this screen names for one import (Benjamin, 2026-11-20, G1, G5, G6, G7: "the
@@ -704,7 +747,12 @@ export const followDraft = perKey((id: ImportId) =>
 )
 
 /** Where this browser keeps one import's review for the person signed in: the undo history behind the decisions. */
-const progressFor = (get: <A>(atom: Atom.Atom<A>) => A, id: ImportId) => progressOf(scopeFor(get(member), id))
+const progressFor: {
+  (id: ImportId): (get: <A>(atom: Atom.Atom<A>) => A) => ReturnType<typeof progressOf>
+  (get: <A>(atom: Atom.Atom<A>) => A, id: ImportId): ReturnType<typeof progressOf>
+} = dual(2, (get: <A>(atom: Atom.Atom<A>) => A, id: ImportId): ReturnType<typeof progressOf> =>
+  progressOf(scopeFor(get(member), id))
+)
 
 const stateHeld = perKey((id: ImportId) => Atom.map(reviewLocal(id), (local) => local.state))
 

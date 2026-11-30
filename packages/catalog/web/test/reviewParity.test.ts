@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -14,6 +15,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import {
   firstDecisions,
   itemsOfRow,
@@ -31,6 +33,7 @@ import {
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import type { Outcome } from "@inventory/review/ReviewDraft"
 import { fixableBy } from "@inventory/review/ReviewDraft"
 import {
   Action,
@@ -43,6 +46,7 @@ import {
   viewRows,
   waitingGroups
 } from "@inventory/review/ReviewDraft"
+import type { RowView } from "@inventory/review/ReviewTypes"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
@@ -67,8 +71,18 @@ const stage = (file: File): Effect.Effect<StagedTable> =>
     Effect.map(readSpreadsheet({ onProgress: () => {}, sheet: O.none(), file }), (table) => stageTable({ table }))
   )
 
+type Screen = {
+  derive: () => { current: Review; rows: ReadonlyArray<ReviewRow>; views: ReadonlyArray<RowView> }
+  readonly decisions: SavedDecisions
+  press(action: Action): Outcome
+  agree(): { current: Review; views: ReadonlyArray<RowView> }
+}
+
 /** One screen: the decisions the server would be sent, and the region's own state, kept in step. */
-const screen = (table: StagedTable, mode: "propose" | "apply", storedItems: ReadonlyArray<ItemFields>) => {
+const screen: {
+  (mode: "propose" | "apply", storedItems: ReadonlyArray<ItemFields>): (table: StagedTable) => Screen
+  (table: StagedTable, mode: "propose" | "apply", storedItems: ReadonlyArray<ItemFields>): Screen
+} = dual(3, (table: StagedTable, mode: "propose" | "apply", storedItems: ReadonlyArray<ItemFields>): Screen => {
   const input = { ...noHistory, table, choices: [], storedItems }
   const check = recheckRow(input)
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
@@ -127,7 +141,7 @@ const screen = (table: StagedTable, mode: "propose" | "apply", storedItems: Read
       return { current, views }
     }
   }
-}
+})
 
 describe("the screen and the server apply decisions the same way", () => {
   for (const mode of ["propose", "apply"] as const) {

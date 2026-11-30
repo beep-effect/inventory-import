@@ -10,7 +10,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Data from "effect/Data"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
@@ -37,18 +39,35 @@ const nothing = decisionFromFlags({})
 const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 const acceptedOut = decisionFromFlags({ out: true, accepted: ["unitCost"] })
 
-const play = (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped =>
+const play: {
+  (events: ReadonlyArray<DraftEvent>): (from: Draft) => Stepped
+  (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped
+} = dual(2, (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped =>
   A.reduce(events, { draft: from, effects: Array<Stepped["effects"][number]>() } satisfies Stepped, (before, event) => {
     const next = step(before.draft, event)
     return { draft: next.draft, effects: [...before.effects, ...next.effects] }
   })
-const view = (revision: number, decisions: SavedDecisions) =>
+)
+const view: {
+  (decisions: SavedDecisions): (revision: number) => Data.TaggedEnum.Value<DraftEvent, "ViewArrived">
+  (revision: number, decisions: SavedDecisions): Data.TaggedEnum.Value<DraftEvent, "ViewArrived">
+} = dual(2, (revision: number, decisions: SavedDecisions): Data.TaggedEnum.Value<DraftEvent, "ViewArrived"> =>
   DraftEvent.ViewArrived({ waiting: false, matches: [], takenBack: [], revision, decisions, open: true, confirms: 0 })
+)
 const at4 = (decisions: SavedDecisions) =>
   play(emptyDraft, [DraftEvent.Opened({ kept: O.none() }), view(4, decisions)]).draft
-const decide = (rowId: string, decision: O.Option<Decision>) => DraftEvent.Decided({ changes: { [rowId]: decision } })
-const answered = (id: number, revision: number) =>
+const decide: {
+  (decision: O.Option<Decision>): (rowId: string) => Data.TaggedEnum.Value<DraftEvent, "Decided">
+  (rowId: string, decision: O.Option<Decision>): Data.TaggedEnum.Value<DraftEvent, "Decided">
+} = dual(2, (rowId: string, decision: O.Option<Decision>): Data.TaggedEnum.Value<DraftEvent, "Decided"> =>
+  DraftEvent.Decided({ changes: { [rowId]: decision } })
+)
+const answered: {
+  (revision: number): (id: number) => Data.TaggedEnum.Value<DraftEvent, "SaveAnswered">
+  (id: number, revision: number): Data.TaggedEnum.Value<DraftEvent, "SaveAnswered">
+} = dual(2, (id: number, revision: number): Data.TaggedEnum.Value<DraftEvent, "SaveAnswered"> =>
   DraftEvent.SaveAnswered({ id, revision, changed: true, notApplied: [], decidedSince: [] })
+)
 const sends = (stepped: Stepped) => A.filter(stepped.effects, DraftEffect.$is("Send"))
 const sideStart = Side.make({
   decision: O.none(),
@@ -60,7 +79,10 @@ const sideStart = Side.make({
   overtaken: false,
   refused: O.none()
 })
-const closed = (decision: O.Option<Decision>, parts: Side): Side => Side.make({ ...parts, decision })
+const closed: {
+  (decision: O.Option<Decision>): (parts: Side) => Side
+  (parts: Side, decision: O.Option<Decision>): Side
+} = dual(2, (parts: Side, decision: O.Option<Decision>): Side => Side.make({ ...parts, decision }))
 const lineOfA = (sides: ReadonlyArray<Side>): Waiting => ({
   rows: {},
   lines: { a: { sides, theirs: O.none() } },
@@ -69,17 +91,21 @@ const lineOfA = (sides: ReadonlyArray<Side>): Waiting => ({
 })
 const takeUp = (kept: Waiting) => DraftEvent.TakenUp({ here: false, kept })
 const pick = (keep: Keep) => DraftEvent.Settled({ picks: [{ rowId: "a", keep }] })
-const wordsOfA = (draft: Draft, canDecide: boolean) =>
+const wordsOfA: {
+  (canDecide: boolean): (draft: Draft) => O.Option<{ text: string; labels: string[] }>
+  (draft: Draft, canDecide: boolean): O.Option<{ text: string; labels: string[] }>
+} = dual(2, (draft: Draft, canDecide: boolean): O.Option<{ text: string; labels: string[] }> =>
   O.map(R.get(linesShown(draft), "a"), (line) => {
     const { actions, text } = lineWords({ rowId: "a", line, canDecide })
     return { text, labels: A.map(actions, (action) => action.label) }
   })
+)
 
 describe("a line while this tab's own decision of its row is on its way", () => {
   // This tab keeps row a (on its way); a closed tab had left it out; somebody else accepts a proposal on it meanwhile.
   const asking = play(at4({}), [
     decide("a", O.some(kept)),
-    takeUp(lineOfA([closed(O.some(out), { ...sideStart })])),
+    takeUp(lineOfA([closed({ ...sideStart }, O.some(out))])),
     view(5, { a: accepted })
   ])
 
@@ -107,7 +133,7 @@ describe("a line while this tab's own decision of its row is on its way", () => 
 
   it("is left out of a press for many, which says how many it covers", () => {
     const line = (going: O.Option<O.Option<Decision>>): LineShown => ({
-      sides: [closed(O.some(out), { ...sideStart, here: true, overtaken: true })],
+      sides: [closed({ ...sideStart, here: true, overtaken: true }, O.some(out))],
       theirs: O.some(kept).pipe(O.some),
       going,
       since: true
@@ -129,7 +155,7 @@ describe("a line while this tab's own decision of its row is on its way", () => 
 
 describe("a closed tab's refused decision of a row", () => {
   it("lets the confirm go once she has decided that row again and it is saved", () => {
-    const refused = closed(O.some(out), { ...sideStart, refused: O.some("Your role was changed.") })
+    const refused = closed({ ...sideStart, refused: O.some("Your role was changed.") }, O.some(out))
     const decided = play(at4({}), [takeUp(lineOfA([refused])), decide("a", O.some(kept))])
     // While her decision is on its way the refused one is still on the line: she sees it as she decides.
     expect(R.has(decided.draft.lines, "a")).toBe(true)
@@ -139,7 +165,7 @@ describe("a closed tab's refused decision of a row", () => {
   })
 
   it("decided again and refused in this tab too: both are on the line, nothing is sent, the confirm waits", () => {
-    const refused = closed(O.some(out), { ...sideStart, refused: O.some("Your role was changed.") })
+    const refused = closed({ ...sideStart, refused: O.some("Your role was changed.") }, O.some(out))
     const decided = play(at4({}), [takeUp(lineOfA([refused])), decide("a", O.some(kept))])
     const again = step(decided.draft, DraftEvent.SaveRefused({ id: 1, reason: "Your role was changed." }))
     expect(O.map(R.get(again.draft.lines, "a"), (line) => A.map(line.sides, (side) => side.decision))).toEqual(
@@ -152,7 +178,7 @@ describe("a closed tab's refused decision of a row", () => {
 describe("a member who can only view", () => {
   it("is offered no pick of a closed tab's decision, nor of this tab's, nor one press that sends many", () => {
     const line: LineShown = {
-      sides: [closed(O.some(kept), { ...sideStart, here: true }), closed(O.some(out), { ...sideStart })],
+      sides: [closed({ ...sideStart, here: true }, O.some(kept)), closed({ ...sideStart }, O.some(out))],
       theirs: O.some(O.some(accepted)),
       going: O.none(),
       since: true
@@ -169,7 +195,7 @@ describe("the confirm and a row that waits", () => {
   it("sends the row first where what it stands over is not the picture the confirm names, and confirms after", () => {
     // Her kept of row a waits over an accept a match took back since: the picture holds what the match left (left
     // out), which the screen explains, but the server must judge the row before a confirm names that picture.
-    const side: Side = { ...closed(O.some(kept), { ...sideStart, seen: [O.some(acceptedOut)] }), here: true }
+    const side: Side = { ...closed({ ...sideStart, seen: [O.some(acceptedOut)] }, O.some(kept)), here: true }
     const draft: Draft = {
       ...at4({ a: out }),
       matches: [4],
@@ -187,7 +213,7 @@ describe("the confirm and a row that waits", () => {
   it("refused for an accept taken back, a row left with nothing goes as a put-back where the server holds more", () => {
     // Row a is kept on the server; she accepted a proposal on it instead, and the confirm carried that.
     const side: Side = {
-      ...closed(O.some(accepted), { ...sideStart, seen: [O.some(kept)], madeOn: 4 }),
+      ...closed({ ...sideStart, seen: [O.some(kept)], madeOn: 4 }, O.some(accepted)),
       here: true,
       live: true
     }

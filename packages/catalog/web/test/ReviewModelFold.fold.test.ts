@@ -112,13 +112,20 @@ const toServer = (decision: ReviewDecision): RowDecision =>
 /** One decision as the region holds it. */
 const toRegion = (decision: RowDecision): ReviewDecision =>
   O.getOrThrow(R.get(toRegionDecisions({ row: decision }), "row"))
-const sameDecision = (one: ReviewDecision, other: ReviewDecision): boolean => sameStored(toServer(one), toServer(other))
+const sameDecision: {
+  (other: ReviewDecision): (one: ReviewDecision) => boolean
+  (one: ReviewDecision, other: ReviewDecision): boolean
+} = dual(2, (one: ReviewDecision, other: ReviewDecision): boolean => sameStored(toServer(one), toServer(other)))
 
 /** A value typed in a column, as the model's patch: the answer for a stored item is a patch of its own. */
-const typedIn = (column: string, value: string): Patch =>
+const typedIn: {
+  (value: string): (column: string) => Patch
+  (column: string, value: string): Patch
+} = dual(2, (column: string, value: string): Patch =>
   column === storedChoice && (value === "keep" || value === "replace")
     ? Patch.cases.stored.make({ kind: "stored", choice: value })
     : Patch.cases.edit.make({ kind: "edit", column, value })
+)
 
 /** Every staged row starts with no undo recorded; a taken undo replaces both fields together. */
 class LastUndo extends S.Opaque<LastUndo, { readonly brand: unique symbol }>()(
@@ -135,12 +142,20 @@ class LastUndo extends S.Opaque<LastUndo, { readonly brand: unique symbol }>()(
 ) {}
 
 /** One patch on a row's decision, as the model lays it. */
-const applyPatch = (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision =>
+const applyPatch: {
+  (patch: Patch): (before: O.Option<ReviewDecision>) => ReviewDecision
+  (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision
+} = dual(2, (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision =>
   toRegion(ReviewFold.applyPatch(O.map(before, toServer), patch))
+)
 
 /** A decision equal to another, a row with none counting as one that says nothing. */
-const holdsAlready = (before: O.Option<ReviewDecision>, after: ReviewDecision): boolean =>
+const holdsAlready: {
+  (after: ReviewDecision): (before: O.Option<ReviewDecision>) => boolean
+  (before: O.Option<ReviewDecision>, after: ReviewDecision): boolean
+} = dual(2, (before: O.Option<ReviewDecision>, after: ReviewDecision): boolean =>
   O.match(before, { onNone: () => ReviewDecision.isEmpty(after), onSome: (d) => sameDecision(d, after) })
+)
 
 /** A row's own decision, as the region holds it, and the change that recorded it. */
 interface Own {
@@ -160,11 +175,18 @@ const asModel = (instances: Instances): ReviewFold.Instances =>
   })
 
 /** What one row reads as, by the model's fold. */
-const foldRow = (instances: Instances, row: string): O.Option<ReviewDecision> =>
+const foldRow: {
+  (row: string): (instances: Instances) => O.Option<ReviewDecision>
+  (instances: Instances, row: string): O.Option<ReviewDecision>
+} = dual(2, (instances: Instances, row: string): O.Option<ReviewDecision> =>
   O.map(ReviewFold.foldRow(asModel(instances), row), toRegion)
+)
 
 /** A group in force over the row came after its own decision: the row is not as its own instance has it. */
-const coveredIn = (instances: Instances, row: string): boolean => ReviewFold.coveredIn(asModel(instances), row)
+const coveredIn: {
+  (row: string): (instances: Instances) => boolean
+  (instances: Instances, row: string): boolean
+} = dual(2, (instances: Instances, row: string): boolean => ReviewFold.coveredIn(asModel(instances), row))
 
 /** Every row's decision, read through its groups by the model's fold. */
 const fold = (instances: Instances): Readonly<Record<string, ReviewDecision>> =>
@@ -288,7 +310,10 @@ const patchesFor = (input: {
 }
 
 /** Recorded as one group act: the group presses always; accept and leave out when they change several rows. */
-const isGroupAct = (action: Action, rows: number): boolean =>
+const isGroupAct: {
+  (rows: number): (action: Action) => boolean
+  (action: Action, rows: number): boolean
+} = dual(2, (action: Action, rows: number): boolean =>
   Action.match(action, {
     acceptGroup: () => true,
     chooseGroup: () => true,
@@ -302,6 +327,7 @@ const isGroupAct = (action: Action, rows: number): boolean =>
     undo: () => false,
     redo: () => false
   })
+)
 
 /** The written rows split by the exact patch each got. */
 const partsOf = (unit: Unit): ReadonlyArray<Part> =>
@@ -1556,8 +1582,12 @@ const flagsOf = (decisions: Readonly<Record<string, ReviewDecision>>) => R.map(d
 const typedSku = ReviewDecision.make({ edits: { sku: "HB-8" } })
 const typeUom = (value: string) => Patch.cases.edit.make({ kind: "edit", column: "uom", value })
 const acceptUom = Patch.cases.accept.make({ kind: "accept", column: "uom", lift: false })
-const groupOf = (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit =>
+const groupOf: {
+  (parts: ReadonlyArray<Part>, undoneAt: number): (change: number) => GroupUnit
+  (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit
+} = dual(3, (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit =>
   GroupUnit.make({ change, undoneAt, parts })
+)
 
 it("the fold: a row's own decision is what it reads as when no group is over it", () => {
   const instances: Instances = { own: { "row-1": { change: 3, decision: typedSku } }, groups: [] }
@@ -1603,19 +1633,35 @@ it("the fold: of two groups over a row the later is laid over the earlier, and i
 // saved decision names only fields, so made-up columns would be refused where the fold saves them.
 const [fieldProposed, fieldTyped, fieldApplied] = fields
 const why = Why.make({ basis: "the file's other rows" })
-const unitFix = (column: string, to: string, group?: string) =>
+const unitFix: {
+  (to: string, options: { readonly group?: string }): (column: string) => Fix
+  (column: string, to: string, options: { readonly group?: string }): Fix
+} = dual(3, (column: string, to: string, { group }: { readonly group?: string }): Fix =>
   Fix.make({ column, to, kind: "unit", confidence: O.none(), group: O.fromNullishOr(group), why })
-const plainRow = (id: string, line: number) =>
+)
+const plainRow: {
+  (line: number): (id: string) => ReviewRow
+  (id: string, line: number): ReviewRow
+} = dual(2, (id: string, line: number): ReviewRow =>
   ReviewRow.make({ id, line, cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" } })
-const groupedRow = (id: string, line: number, to: string) =>
+)
+const groupedRow: {
+  (line: number, to: string): (id: string) => ReviewRow
+  (id: string, line: number, to: string): ReviewRow
+} = dual(3, (id: string, line: number, to: string): ReviewRow =>
   ReviewRow.make({
     id,
     line,
     cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
     problem: O.some(
-      Problem.make({ kind: "unit", column: O.some(fieldProposed), fix: O.some(unitFix(fieldProposed, to, "g")) })
+      Problem.make({
+        kind: "unit",
+        column: O.some(fieldProposed),
+        fix: O.some(unitFix(fieldProposed, to, { group: "g" }))
+      })
     )
   })
+)
 
 it.effect("the fold equals `act` on a group only when the group's rows are split by exactly what each got", () =>
   Effect.gen(function* () {
@@ -1761,22 +1807,37 @@ const groupPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> => {
  * there is one to put back, so histories grow deep and are walked back; otherwise a press on one row for four in ten
  * and one on several rows for two in ten (or the other kind, when the screen offers none of the first).
  */
-const pressFor = (
-  pick: number,
-  history: Person["steps"],
-  views: ReadonlyArray<RowView>,
-  focus: ReadonlyArray<string>
-): O.Option<Action> => {
-  const turn = pick % 100
-  if (turn < 30 && A.isReadonlyArrayNonEmpty(history.undo)) return O.some({ type: "undo" as const })
-  if (turn < 40 && A.isReadonlyArrayNonEmpty(history.redo)) return O.some({ type: "redo" as const })
-  const onFocus = rowPresses(A.filter(views, (view) => A.contains(focus, view.row.id)))
-  const one = A.isReadonlyArrayNonEmpty(onFocus) ? onFocus : rowPresses(views)
-  const several = groupPresses(views)
-  const first = turn < 80 ? one : several
-  const actions = A.isReadonlyArrayNonEmpty(first) ? first : turn < 80 ? several : one
-  return A.get(actions, Math.floor(pick / 100) % Math.max(actions.length, 1))
-}
+const pressFor: {
+  (
+    history: Person["steps"],
+    views: ReadonlyArray<RowView>,
+    focus: ReadonlyArray<string>
+  ): (pick: number) => O.Option<Action>
+  (
+    pick: number,
+    history: Person["steps"],
+    views: ReadonlyArray<RowView>,
+    focus: ReadonlyArray<string>
+  ): O.Option<Action>
+} = dual(
+  4,
+  (
+    pick: number,
+    history: Person["steps"],
+    views: ReadonlyArray<RowView>,
+    focus: ReadonlyArray<string>
+  ): O.Option<Action> => {
+    const turn = pick % 100
+    if (turn < 30 && A.isReadonlyArrayNonEmpty(history.undo)) return O.some({ type: "undo" as const })
+    if (turn < 40 && A.isReadonlyArrayNonEmpty(history.redo)) return O.some({ type: "redo" as const })
+    const onFocus = rowPresses(A.filter(views, (view) => A.contains(focus, view.row.id)))
+    const one = A.isReadonlyArrayNonEmpty(onFocus) ? onFocus : rowPresses(views)
+    const several = groupPresses(views)
+    const first = turn < 80 ? one : several
+    const actions = A.isReadonlyArrayNonEmpty(first) ? first : turn < 80 ? several : one
+    return A.get(actions, Math.floor(pick / 100) % Math.max(actions.length, 1))
+  }
+)
 
 /** What one run did, for the tests that say how far the sequences went. */
 interface Walked {
@@ -1842,7 +1903,10 @@ interface Walked {
  * with two people, two in ten are sent from a screen behind the other person's last act, and two in ten from one
  * behind every act of theirs since the presser's own last change.
  */
-const howFor = (pick: number, people: "one" | "two"): How => ({
+const howFor: {
+  (people: "one" | "two"): (pick: number) => How
+  (pick: number, people: "one" | "two"): How
+} = dual(2, (pick: number, people: "one" | "two"): How => ({
   redo: "same",
   rows: Math.floor(pick / 1000) % 10 < 3 ? "written" : "changed",
   screen:
@@ -1851,7 +1915,7 @@ const howFor = (pick: number, people: "one" | "two"): How => ({
       : Math.floor(pick / 10_000) % 10 < 2
         ? "behindOne"
         : "behindAll"
-})
+}))
 
 /**
  * Presses one seeded sequence on the messy sample, sends it, runs the story and folds every reading. With one person
@@ -2031,8 +2095,12 @@ const nothingYet: Tally = {
   behindUndoneSince: 0,
   behindGroupUndos: 0
 }
-const addUp = (tally: Tally, walked: Walked): Tally =>
+const addUp: {
+  (walked: Walked): (tally: Tally) => Tally
+  (tally: Tally, walked: Walked): Tally
+} = dual(2, (tally: Tally, walked: Walked): Tally =>
   R.map(tally, (n, key) => (key === "mostInForce" || key === "deepest" ? Math.max(n, walked[key]) : n + walked[key]))
+)
 
 // The run is the same on every machine: a fixed seed and a fixed run count give the same sequences, and nothing in a
 // walk reads the clock or races. So each tally below is the number the seed gives, asserted exactly.
@@ -2303,7 +2371,11 @@ it.effect(
           line: 14,
           cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
           problem: O.some(
-            Problem.make({ kind: "unit", column: O.some(fieldProposed), fix: O.some(unitFix(fieldProposed, "X", "g")) })
+            Problem.make({
+              kind: "unit",
+              column: O.some(fieldProposed),
+              fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
+            })
           )
         })
       ]
@@ -2407,9 +2479,13 @@ it.effect(
           id: "row-1",
           line: 1,
           cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
-          applied: [unitFix(fieldApplied, "X")],
+          applied: [unitFix(fieldApplied, "X", {})],
           problem: O.some(
-            Problem.make({ kind: "unit", column: O.some(fieldProposed), fix: O.some(unitFix(fieldProposed, "X", "g")) })
+            Problem.make({
+              kind: "unit",
+              column: O.some(fieldProposed),
+              fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
+            })
           )
         })
       ]

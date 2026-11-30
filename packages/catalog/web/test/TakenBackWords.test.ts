@@ -12,8 +12,10 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
@@ -82,8 +84,19 @@ const taken = [
   StaleAccept.make({ rowId: "row-9", field: "unitCost", kind: "stored" }, { disableChecks: true })
 ]
 
+type World = {
+  registry: AtomRegistry.AtomRegistry
+  saves: Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>[]
+  confirms: Deferred.Deferred<ImportView, AcceptsTakenBack>[]
+  happened: (event: DraftEvent) => void
+  shownHere: () => SavedDecisions
+}
+
 /** The Review step on one import at revision 10: each save and confirm answers only when the test says. */
-const world = (id: ImportId, parts: Partial<ImportView>) => {
+const world: {
+  (parts: Partial<ImportView>): (id: ImportId) => World
+  (id: ImportId, parts: Partial<ImportView>): World
+} = dual(2, (id: ImportId, parts: Partial<ImportView>): World => {
   const saves: Array<Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>> = []
   const confirms: Array<Deferred.Deferred<ImportView, AcceptsTakenBack>> = []
   const registry = registryWith({
@@ -112,7 +125,7 @@ const world = (id: ImportId, parts: Partial<ImportView>) => {
     return expectedSome1.value
   }
   return { registry, saves, confirms, happened, shownHere }
-}
+})
 
 /** One match's take-backs as the view carries them, read through the contract's schema. */
 const takenBack = [

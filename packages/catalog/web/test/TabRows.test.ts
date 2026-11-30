@@ -14,13 +14,14 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
@@ -36,6 +37,7 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
+import type * as ReviewDraft from "../src/ReviewDraft.atoms.ts"
 import { noticeWords } from "../src/internal/notices.ts"
 import { TabIdentity } from "./support/TabIdentity.schema.ts"
 import { WebLocks } from "./support/webLocks.adapter.ts"
@@ -204,11 +206,40 @@ const dana = O.some(
 /** The kept entries of one import's waiting rows, by key: one per tab. */
 const entriesOf = (id: ImportId) => R.filter(browser.kept, (_value, key) => Str.includes(`${id}%3Awaiting`)(key))
 
+type Tab = {
+  readonly id: string
+  session: Record<string, string>
+  saves: SaveRequest[]
+  registry: AtomRegistry.AtomRegistry
+  review: typeof ReviewDraft
+  open: (id: ImportId) => () => void
+  decide: (id: ImportId, rowId: string, to: typeof out) => void
+  lines: (id: ImportId) => Record<
+    string,
+    {
+      sides: (readonly [O.Option<SavedDecisions[string]>, boolean])[]
+      going: O.Option<O.Option<SavedDecisions[string]>>
+      theirs: O.Option<O.Option<SavedDecisions[string]>>
+    }
+  >
+  says: () => string[]
+  dismiss: () => void
+  openAddress: (id: ImportId) => void
+  readsAgain: (id: ImportId) => void
+  asks: () => false
+  mountsAskAgain: () => () => void
+  remove: (id: ImportId) => void
+  close: () => void
+}
+
 /**
  * A tab: the app's modules loaded afresh, with this tab's own storage (empty for a new tab, kept for a reload). As the
  * app does at page start, it reads its id and holds its lock, whoever is signed in (`signedIn` none: the sign-in page).
  */
-const tab = (own: Record<string, string>, signedIn: O.Option<Member>) =>
+const tab: {
+  (signedIn: O.Option<Member>): (own: Record<string, string>) => Effect.Effect<Tab>
+  (own: Record<string, string>, signedIn: O.Option<Member>): Effect.Effect<Tab>
+} = dual(2, (own: Record<string, string>, signedIn: O.Option<Member>): Effect.Effect<Tab> =>
   Effect.promise(() => {
     vi.resetModules()
     browser.session.current = { ...browser.session.current, now: own }
@@ -335,6 +366,7 @@ const tab = (own: Record<string, string>, signedIn: O.Option<Member>) =>
       }
     })
   )
+)
 
 /** A new import's server: nothing decided, open, at revision 4. */
 const freshServer = (): void => {

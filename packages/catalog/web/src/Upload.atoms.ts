@@ -140,7 +140,10 @@ const retrying = <A, E>(effect: Effect.Effect<A, E>) =>
 export const uploadState = keptOfMember((): UploadState => UploadState.cases.Idle.make({}))
 
 /** Says where the upload stands, in the registry it was started from (the tab's one). */
-const set = (registry: AtomRegistry.AtomRegistry, next: UploadState) => {
+const set: {
+  (next: UploadState): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, next: UploadState): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, next: UploadState): void => {
   registry.set(uploadState, next)
   if (UploadState.isAnyOf(["Preparing", "Cancelling"])(next)) {
     registry.update(
@@ -150,7 +153,7 @@ const set = (registry: AtomRegistry.AtomRegistry, next: UploadState) => {
   }
   // While the rows are saving, fetch the review's code, so it is ready when the import is.
   if (UploadState.guards.Saving(next)) void import("./ReviewStep.screen.tsx")
-}
+})
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
 export type UploadEnd = Data.TaggedEnum<{
