@@ -11,8 +11,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
+import { Confidence } from "../../Import/values/Confidence.value.ts"
 import { maxNameLength } from "../../Item/values/ItemFields.value.ts"
 import { Category } from "../../values/Category.value.ts"
 import { Field } from "../../values/Field.value.ts"
@@ -23,11 +22,12 @@ import { SuggestionBy, suggestedByModel, suggestedByRule } from "./SuggestionBy.
 import { SuggestionKind } from "./SuggestionKind.value.ts"
 
 const suggestionId = SuggestionId.pipe(S.annotateKey({ description: "The suggestion's id" }))
-const suggestionConfidence = LiteralKit(["medium", "low"]).pipe(
+const SuggestionConfidence = Confidence.pick(["medium", "low"]).pipe(
   S.annotateKey({
     description: "How sure it is, set by the guard from the file's rows, never by the model: medium at most"
   })
 )
+type SuggestionConfidence = typeof SuggestionConfidence.Type
 const suggestionBasis = S.String.pipe(
   S.annotateKey({ description: "One sentence of evidence, written by code from the file's rows" })
 )
@@ -39,7 +39,7 @@ const rowSuggestion = {
   from: S.String.pipe(S.annotateKey({ description: "The cell exactly as the file has it" })),
   to: S.String.pipe(S.annotateKey({ description: "The suggested value", examples: ["Nylon Coil"] })),
   by: SuggestionBy,
-  confidence: suggestionConfidence,
+  confidence: SuggestionConfidence,
   basis: suggestionBasis
 }
 
@@ -67,7 +67,7 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
     ),
     heading: S.String.pipe(S.annotateKey({ description: "That file column's heading" })),
     by: SuggestionBy,
-    confidence: suggestionConfidence,
+    confidence: SuggestionConfidence,
     basis: suggestionBasis
   }).annotate({
     identifier: "ColumnSuggestion",
@@ -138,25 +138,9 @@ export declare namespace Suggestion {
 
 /** A suggestion before it is stored: everything but its id. */
 export type NewSuggestion =
-  | {
-      readonly kind: "name" | "category"
-      readonly rowId: RowId
-      readonly rowNumber: number
-      readonly from: string
-      readonly to: string
-      readonly by: SuggestionBy
-      readonly confidence: "medium" | "low"
-      readonly basis: string
-    }
-  | {
-      readonly kind: "column"
-      readonly field: Field
-      readonly column: number
-      readonly heading: string
-      readonly by: SuggestionBy
-      readonly confidence: "medium" | "low"
-      readonly basis: string
-    }
+  | Omit<S.Struct.Type<typeof NameSuggestion.fields>, "id">
+  | Omit<S.Struct.Type<typeof CategorySuggestion.fields>, "id">
+  | Omit<S.Struct.Type<typeof ColumnSuggestion.fields>, "id">
 
 /** The field a suggestion is for: its own for a column, and the one its kind names for a row's cell. */
 export const suggestionField = (suggestion: NewSuggestion): Field =>
@@ -189,7 +173,7 @@ export type StoredSuggestionRow = {
   readonly column: O.Option<number>
   readonly by: SuggestionByKind
   readonly model: O.Option<string>
-  readonly confidence: "medium" | "low"
+  readonly confidence: SuggestionConfidence
   readonly basis: string
 }
 

@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -17,6 +18,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk, UploadStart, chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { StagedCell, shownText } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
@@ -26,6 +28,12 @@ import { UploadHead, maxNotes } from "@inventory/catalog-contract/Staging/values
 const runs = { arbitrary: { runs: 200 } }
 
 describe("a staged row", () => {
+  it("uses a cell's display text when present, even when it is empty", () => {
+    expect(shownText(StagedCell.make({ text: "45306", shown: O.none() }))).toBe("45306")
+    expect(shownText(StagedCell.make({ text: "45306", shown: O.some("2024-01-15") }))).toBe("2024-01-15")
+    expect(shownText(StagedCell.make({ text: "45306", shown: O.some("") }))).toBe("")
+  })
+
   it.prop(
     "is numbered as Excel numbers it, so its row id names it and reads back its number",
     [Arbitrary.schema(StagedRow)],
@@ -192,5 +200,28 @@ describe("the start of an upload", () => {
       expect(S.is(lastSeq)(start.chunkCount)).toBe(start.chunkCount < maxStagedRows)
     },
     runs
+  )
+})
+
+describe("an upload chunk payload", () => {
+  it.effect("accepts the adjacent valid sequence numbers and batch sizes at both bounds", () =>
+    Effect.gen(function* () {
+      const row = StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "AB-3", shown: O.none() })] })
+      const wireRow = yield* S.encodeEffect(StagedRow)(row)
+      const one = { seq: 0, rows: [wireRow] }
+      const decode = S.decodeEffect(UploadChunk)
+      const first = yield* decode(one)
+      expect(first).toEqual(UploadChunk.make({ seq: 0, rows: [row] }))
+      const last = yield* decode({ ...one, seq: 49_999 })
+      expect(last).toEqual(UploadChunk.make({ seq: 49_999, rows: [row] }))
+      const full = yield* decode({ ...one, rows: A.replicate(wireRow, 500) })
+      expect(full).toEqual(UploadChunk.make({ seq: 0, rows: A.replicate(row, 500) }))
+
+      const decodeOption = S.decodeUnknownOption(UploadChunk)
+      assertNone(decodeOption({ ...one, seq: -1 }))
+      assertNone(decodeOption({ ...one, seq: 50_000 }))
+      assertNone(decodeOption({ ...one, rows: [] }))
+      assertNone(decodeOption({ ...one, rows: A.replicate(wireRow, 501) }))
+    })
   )
 })

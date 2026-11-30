@@ -11,6 +11,7 @@ import { Instant } from "@inventory/kernel/Text"
 
 import { personName } from "../../internal/Described.ts"
 import { ImportId } from "../../values/ImportId.id.ts"
+import { ImportStatus } from "./ImportStatus.value.ts"
 
 /**
  * One import that was confirmed at least once, as a list shows it so the person can open its result again: the file,
@@ -21,7 +22,7 @@ export class PastImport extends S.Opaque<PastImport, { readonly brand: unique sy
     id: ImportId.annotateKey({ description: "The import's id: its result is at `/?import=<id>&step=result`" }),
     fileName: S.String.annotateKey({ description: "The file it came from", examples: ["items_messy.csv"] }),
     rowCount: S.Int.annotateKey({ description: "The rows of the file", examples: [200] }),
-    status: S.Literals(["open", "imported", "takenBack"]).annotateKey({
+    status: ImportStatus.annotateKey({
       description:
         "imported: confirmed and in force; takenBack: its last confirm was taken back; open: confirmed once, then opened again to finish the rows it left out"
     }),
@@ -43,7 +44,7 @@ export declare namespace PastImport {
     readonly id: string
     readonly fileName: string
     readonly rowCount: number
-    readonly status: "open" | "imported" | "takenBack"
+    readonly status: ImportStatus.Encoded
     readonly confirmedByName: string
     readonly confirmedAt: string
     readonly items: number

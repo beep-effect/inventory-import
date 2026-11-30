@@ -8,18 +8,57 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { ImportResult, resultCounts } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { Instant } from "@inventory/kernel/Text"
 
 const runs = { arbitrary: { runs: 200 } }
 
 const counts = ["created", "updated", "already", "notImported", "takenBack"] as const
 
 describe("an import's result", () => {
+  it.effect("counts five distinct frequencies and reads the same counts back from the wire", () =>
+    Effect.gen(function* () {
+      const row = { rowNumber: 1, part: O.none<number>(), sku: "AB-3", name: "Bolts" }
+      const rows = [
+        RowOutcome.cases.created.make(row),
+        ...A.replicate(RowOutcome.cases.updated.make(row), 2),
+        ...A.replicate(RowOutcome.cases.already.make({ ...row, reason: "Already in stock" }), 3),
+        ...A.replicate(
+          RowOutcome.cases.notImported.make({
+            ...row,
+            reason: "Left out",
+            decidedBy: decidedByPerson(O.none())
+          }),
+          4
+        ),
+        ...A.replicate(RowOutcome.cases.takenBack.make(row), 5)
+      ]
+      const expected = { created: 1, updated: 2, already: 3, notImported: 4, takenBack: 5 }
+      expect(resultCounts(rows)).toEqual(expected)
+      const importedAt = yield* S.decodeEffect(Instant)("2026-01-05T00:00:00.000Z")
+      const result = ImportResult.make({
+        importedBy: "Stock editor",
+        importedAt,
+        fixed: { rows: 0, cells: 0 },
+        rows,
+        ...expected
+      })
+      const wire = yield* S.encodeEffect(ImportResult)(result)
+      const decoded = yield* S.decodeEffect(ImportResult)(wire)
+      expect(decoded).toMatchObject(expected)
+      expect(decoded.created + decoded.updated + decoded.already + decoded.notImported + decoded.takenBack).toBe(15)
+      expect(decoded.rows).toHaveLength(15)
+    })
+  )
+
   it.prop(
     "is refused when any one count is off by one from its rows, either way",
     [Arbitrary.schema(ImportResult)],

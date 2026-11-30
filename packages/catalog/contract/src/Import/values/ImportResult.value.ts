@@ -25,11 +25,11 @@ const RowCount = S.Natural
  * @example resultCounts([]) // { created: 0, updated: 0, already: 0, notImported: 0, takenBack: 0 }
  */
 export const resultCounts = (rows: ReadonlyArray<RowOutcome>) => ({
-  created: A.filter(rows, RowOutcome.isAnyOf(["created"])).length,
-  updated: A.filter(rows, RowOutcome.isAnyOf(["updated"])).length,
-  already: A.filter(rows, RowOutcome.isAnyOf(["already"])).length,
-  notImported: A.filter(rows, RowOutcome.isAnyOf(["notImported"])).length,
-  takenBack: A.filter(rows, RowOutcome.isAnyOf(["takenBack"])).length
+  created: A.countBy(rows, RowOutcome.isAnyOf(["created"])),
+  updated: A.countBy(rows, RowOutcome.isAnyOf(["updated"])),
+  already: A.countBy(rows, RowOutcome.isAnyOf(["already"])),
+  notImported: A.countBy(rows, RowOutcome.isAnyOf(["notImported"])),
+  takenBack: A.countBy(rows, RowOutcome.isAnyOf(["takenBack"]))
 })
 
 const resultFields = {

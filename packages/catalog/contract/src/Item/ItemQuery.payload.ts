@@ -15,6 +15,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
@@ -187,10 +188,7 @@ const countsOf: {
   (valueOf: (item: FacetItem) => string): (items: ReadonlyArray<FacetItem>) => Listed
   (items: ReadonlyArray<FacetItem>, valueOf: (item: FacetItem) => string): Listed
 } = dual(2, (items: ReadonlyArray<FacetItem>, valueOf: (item: FacetItem) => string): Listed =>
-  A.map(A.dedupe(A.map(items, valueOf)), (value) => ({
-    value,
-    count: A.filter(items, (item) => valueOf(item) === value).length
-  }))
+  A.map(R.toEntries(A.groupBy(items, valueOf)), ([value, group]) => ({ value, count: group.length }))
 )
 
 const rangeOf = (ends: ReadonlyArray<number>): Range => {

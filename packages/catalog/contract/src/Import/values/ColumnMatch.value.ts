@@ -9,6 +9,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { nullAsNone } from "@inventory/kernel/Wire"
 
 import { Field } from "../../values/Field.value.ts"
@@ -49,7 +51,18 @@ export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading
     identifier: "ColumnMatch",
     description: "How one field is filled: from which file column, and how that was settled"
   }),
-  S.toTaggedUnion("how")
+  S.toTaggedUnion("how"),
+  withStatics((Cases) => {
+    type Cases = typeof Cases.Type
+    return {
+      matchedColumn: (match: Cases): O.Option<ColumnPick> =>
+        Cases.match(match, {
+          heading: (byHeading) => O.some(byHeading.column),
+          person: (byPerson) => byPerson.column,
+          none: () => O.none()
+        })
+    }
+  })
 )
 /** The decoded value of `ColumnMatch`: how one field is filled. */
 export type ColumnMatch = typeof ColumnMatch.Type
@@ -66,12 +79,7 @@ export declare namespace ColumnMatch {
  *
  * @example matchedColumn(match) // O.some({ index: 3, header: "Unit", examples: ["EA", "BX"] })
  */
-export const matchedColumn = (match: ColumnMatch): O.Option<ColumnPick> =>
-  ColumnMatch.match(match, {
-    heading: (byHeading) => O.some(byHeading.column),
-    person: (byPerson) => byPerson.column,
-    none: () => O.none()
-  })
+export const matchedColumn = ColumnMatch.matchedColumn
 
 /** A field filled by the column whose heading names it. */
 export const matchedByHeading = (match: { readonly field: Field; readonly column: ColumnPick }): ColumnMatch =>

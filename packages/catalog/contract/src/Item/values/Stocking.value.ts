@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { IsoDate } from "./IsoDate.value.ts"
 
@@ -52,7 +53,14 @@ class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbo
  */
 export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactive, Discontinued)).pipe(
   S.annotate({ identifier: "Stocking", description: "Whether the item is in use, and since when it is not stocked" }),
-  S.toTaggedUnion("kind")
+  S.toTaggedUnion("kind"),
+  withStatics((Cases) => {
+    type Cases = typeof Cases.Type
+    return {
+      discontinuedOn: (stocking: Cases): O.Option<string> =>
+        Cases.guards.discontinued(stocking) ? O.some(stocking.on) : O.none()
+    }
+  })
 )
 /** The decoded value of `Stocking`. */
 export type Stocking = typeof Stocking.Type
@@ -86,8 +94,7 @@ export const stockingOf = (stored: {
   })
 
 /** True when the item is in use. */
-export const isActive = (stocking: Stocking): boolean => Stocking.guards.active(stocking)
+export const isActive = Stocking.guards.active
 
 /** The day the item stopped being stocked, when it did. */
-export const discontinuedOn = (stocking: Stocking): O.Option<string> =>
-  Stocking.guards.discontinued(stocking) ? O.some(stocking.on) : O.none()
+export const discontinuedOn = Stocking.discontinuedOn

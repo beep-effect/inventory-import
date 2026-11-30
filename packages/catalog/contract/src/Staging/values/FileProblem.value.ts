@@ -11,13 +11,15 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 /**
  * The ways a file can be wrong as a whole. `wrongType`: not a .csv or .xlsx, whatever its name says. `empty`: no
  * values, or column names with no rows under them. `noHeaderRow`: no row reads as column names. `tooLarge`: over a
  * limit (bytes, rows, columns, or a cell too long to store). `unreadable`: damaged, cut short, or locked with a
  * password. `incomplete`: part of it did not reach the server whole.
  */
-export const FileProblemKind = S.Literals([
+export const FileProblemKind = LiteralKit([
   "wrongType",
   "empty",
   "noHeaderRow",
@@ -37,15 +39,16 @@ export declare namespace FileProblemKind {
  * not an error: the reader fails with it in the browser, and a server step answers it as the failure of a
  * `StagingOutcome`.
  */
-export class FileProblem extends S.TaggedClass<FileProblem, { readonly brand: unique symbol }>()(
-  "FileProblem",
-  {
+export class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("FileProblem", {
     kind: FileProblemKind,
     fileName: S.String.annotateKey({ description: "The file's name, as the person chose it" }),
     problem: S.String.annotateKey({ description: "What is wrong with the file, in a sentence that names it" }),
     todo: S.String.annotateKey({ description: "What the person can do about it, in a sentence" })
-  },
-  { description: "A file that cannot be staged, said for the person: what is wrong, and what to do about it" }
+  }).annotate({
+    identifier: "FileProblem",
+    description: "A file that cannot be staged, said for the person: what is wrong, and what to do about it"
+  })
 ) {}
 
 /** The encoded value of `FileProblem`, written out. */

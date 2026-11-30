@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -24,11 +24,13 @@ import {
   RowDecision,
   RowDecisionFlags,
   decisionFromFlags,
+  decisionOf,
   decisionToFlags,
   editsInFieldOrder
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 const runs = { arbitrary: { runs: 200 } }
 // A save always carries what its rows waited over, and each decision in it is drawn under the decision's own checks,
@@ -137,8 +139,8 @@ describe("a row's typed values", () => {
           Order.mapInput(Order.Number, ([rank]: readonly [number, readonly [string, string]]) => rank)
         )
         const shuffled = [...A.map(ranked, ([, entry]) => entry), ...A.drop(entries, ranks.length)]
-        const again: RowDecision = { ...decision, edits: R.fromEntries(shuffled) }
-        const backwards: RowDecision = { ...decision, edits: R.fromEntries(A.reverse(entries)) }
+        const again = decisionOf({ ...decision, edits: R.fromEntries(shuffled) })
+        const backwards = decisionOf({ ...decision, edits: R.fromEntries(A.reverse(entries)) })
         const text = yield* S.encodeEffect(DecisionText)(decision)
         for (const other of [again, backwards]) {
           expect(sameDecision(decision, other)).toBe(true)
@@ -176,7 +178,7 @@ describe("a row's typed values", () => {
         expect(written.reverted).toEqual(decision.reverted)
         for (const list of ["accepted", "reverted"] as const) {
           if (decision[list].length < 2) continue
-          const turned: RowDecision = { ...decision, [list]: A.reverse(decision[list]) }
+          const turned = decisionOf({ ...decision, [list]: A.reverse(decision[list]) })
           expect(sameDecision(decision, turned)).toBe(false)
           const turnedText = yield* S.encodeEffect(DecisionText)(turned)
           const text = yield* S.encodeEffect(DecisionText)(decision)
@@ -208,29 +210,30 @@ describe("the decisions of a draft", () => {
     drawnWithWaits
   )
 
-  // Each is generated valid, then given a row it also sets to clear, or a row it already clears to clear again.
+  const setId = RowId.make("row-7")
+  const clearId = RowId.make("row-8")
+  const decision = decisionOf({ accepted: ["uom"] })
   for (const [name, schema] of [
     ["a save", SaveRequest],
     ["a change of decisions", DecisionDelta],
     ["a confirm", ConfirmRequest]
   ] as const) {
-    it.prop(
-      `${name} that clears a row it also sets, or clears one twice, is refused`,
-      [Arbitrary.schema(schema)],
-      ([request]) => {
-        expect(S.is(schema)(request)).toBe(true)
-        const set = A.head(R.keys(request.set))
-        if (A.isReadonlyArrayNonEmpty(R.keys(request.set))) {
-          assertTrue(O.isSome(set), "expected the tested value to be present")
-          expect(S.is(schema)({ ...request, clear: [...request.clear, set.value] })).toBe(false)
+    it.effect(`${name} refuses a row cleared twice or also set`, () =>
+      Effect.gen(function* () {
+        const wire = yield* S.encodeEffect(RowDecision)(decision)
+        const baseline = {
+          madeOn: { [setId]: 2 },
+          revision: 2,
+          set: { [setId]: wire },
+          clear: [clearId]
         }
-        const cleared = A.head(request.clear)
-        if (A.isReadonlyArrayNonEmpty(request.clear)) {
-          assertTrue(O.isSome(cleared), "expected the tested value to be present")
-          expect(S.is(schema)({ ...request, clear: [...request.clear, cleared.value] })).toBe(false)
-        }
-      },
-      drawnWithWaits
+        const decode = S.decodeUnknownOption(schema)
+        const valid = yield* S.decodeEffect(schema)(baseline)
+        expect(valid.set).toEqual({ [setId]: decision })
+        expect(valid.clear).toEqual([clearId])
+        assertNone(decode({ ...baseline, clear: [clearId, setId] }))
+        assertNone(decode({ ...baseline, clear: [clearId, clearId] }))
+      })
     )
   }
 })
