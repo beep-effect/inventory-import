@@ -13,7 +13,7 @@
 import { once } from "node:events"
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -24,6 +24,7 @@ import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import type { AnyFieldApi, AnyFormApi } from "@tanstack/react-form"
 import { FieldApi, FormApi } from "@tanstack/react-form"
@@ -49,6 +50,7 @@ import * as NativeSelect from "@inventory/ui/components/native-select"
 import * as Switch from "@inventory/ui/components/switch"
 import * as Textarea from "@inventory/ui/components/textarea"
 
+import { errorMessage } from "../src/internal/errorMessage.ts"
 import { $FormId } from "../src/internal/identity.ts"
 import type { SupplierValues } from "./fixtures/Supplier.form.ts"
 import { SupplierForm, supplierAcross } from "./fixtures/Supplier.form.ts"
@@ -182,11 +184,9 @@ describe("a choice", () => {
         labelOf: (choice) => (choice === "US" ? "United States" : "Canada")
       })
     )
-    expect(worded).toContain(
-      '<option data-slot="native-select-option" class="bg-[Canvas] text-[CanvasText]" value="US"'
+    expect(worded).toMatch(
+      /<option\b[^>]*\bvalue="US"[^>]*>United States<\/option><option\b[^>]*\bvalue="CA"[^>]*>Canada<\/option>/
     )
-    expect(worded).toContain(">United States</option>")
-    expect(worded).toContain(">Canada</option>")
     const plain = drawn(
       country,
       React.createElement(ChoiceField<"US" | "CA">, { label: "Country", choices: ["US", "CA"] })
@@ -254,33 +254,26 @@ describe("changes made through bound controls", () => {
 
 describe("what is wrong with the whole form", () => {
   /** The form's alert, drawn in the form it reads, as `form.AppForm` draws it. */
+  const renderProblem = (form: AnyFormApi, props?: React.ComponentProps<typeof FormProblem>): string =>
+    ReactDOMServer.renderToStaticMarkup(
+      React.createElement(formContext.Provider, { value: form }, React.createElement(FormProblem, props))
+    )
+
   const alerted = (problems: Problems): string => {
     const { form } = opened()
     supplierForm.put(form, "onSubmit", problems)
-    return ReactDOMServer.renderToStaticMarkup(
-      React.createElement(
-        formContext.Provider,
-        { value: form },
-        React.createElement(FormProblem, { title: "Not saved" })
-      )
-    )
+    return renderProblem(form, { title: "Not saved" })
   }
 
   it("uses the first recognizable raw form error, including an inherited message", () => {
     const render = (errors: { readonly first: unknown; readonly second: unknown }): string => {
-      const form = new FormApi({
-        ...supplierForm.options(base),
-        onSubmitMeta: {}
-      })
-      onTestFinished(form.mount())
+      const { form } = opened()
       const holder: ErrorsHolder = form
       holder.setErrorMap({
         onSubmit: { form: errors.first, fields: {} },
         onServer: { form: errors.second, fields: {} }
       })
-      return ReactDOMServer.renderToStaticMarkup(
-        React.createElement(formContext.Provider, { value: form }, React.createElement(FormProblem, {}))
-      )
+      return renderProblem(form)
     }
     const inherited = new Error()
     Object.setPrototypeOf(inherited, new Error("Inherited message."))
@@ -291,6 +284,10 @@ describe("what is wrong with the whole form", () => {
     expect(render({ first: { message: 42 }, second: { message: "Second sentence." } })).toContain("Second sentence.")
     expect(render({ first: "First sentence.", second: { message: 42 } })).toContain("First sentence.")
     expect(render({ first: { message: 42 }, second: {} })).toBe("")
+  })
+
+  it("generates valid raw error messages", () => {
+    new TestSchema.Asserts(errorMessage.schema).arbitrary().verifyGeneration({ seed: 1 })
   })
 
   it("draws a failure on our side with its reference on a line of its own under the sentence", () => {
@@ -328,9 +325,7 @@ describe("what is wrong with the whole form", () => {
         form: FormSentence.makeOption({ sentence: "Invalid email or password", reference: O.some("7c6f") })
       })
     )
-    const markup = ReactDOMServer.renderToStaticMarkup(
-      React.createElement(formContext.Provider, { value: form }, React.createElement(FormProblem, {}))
-    )
+    const markup = renderProblem(form)
     expect(markup).toContain('role="alert"')
     expect(markup).toContain('data-slot="field-error"')
     expect(markup).toContain(
@@ -500,7 +495,10 @@ describe("focus on a refused Save", () => {
     "moves nothing on a Save that goes through",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const drawing = yield* leadTimeFirst({})
-      yield* pressed(drawing)
+      const { registry } = yield* pressed(drawing)
+      const result = registry.get(supplierForm.submit)
+      assertTrue(AsyncResult.isSuccess(result))
+      expect(result.waiting).toBe(false)
       expect(happened.steps).toEqual([])
     })
   )

@@ -122,7 +122,7 @@ export declare namespace Problems {
 export const noProblems: Problems = Problems.make({})
 
 /** A sentence about the form as a whole, with no reference, and no box. */
-export const saidOfForm = (sentence: string): Problems => Problems.make({ form: O.some(plainSentence(sentence)) })
+export const saidOfForm = (sentence: string): Problems => Problems.make({ form: FormSentence.makeOption({ sentence }) })
 
 /** Whether anything is wrong. */
 export const hasProblems = Problems.hasProblems
@@ -151,7 +151,10 @@ export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
         A.reduce(issues, { form: noProblems.form, fields: noProblems.fields }, (problems, issue) => {
           const path = boxPath(O.match(O.fromNullishOr(issue.path), { onNone: A.empty, onSome: identity }))
           if (Str.isEmpty(path)) {
-            return { ...problems, form: O.orElse(problems.form, () => O.some(plainSentence(issue.message))) }
+            return {
+              ...problems,
+              form: O.orElse(problems.form, () => FormSentence.makeOption({ sentence: issue.message }))
+            }
           }
           return R.has(problems.fields, path)
             ? problems
@@ -179,11 +182,10 @@ class NormalizedFieldProblem extends S.Opaque<NormalizedFieldProblem, { readonly
   }).pipe($I.annoteSchema("NormalizedFieldProblem", { description: "A refusal put on a box by its path" }))
 ) {}
 
+type FieldProblemInput = S.Struct.MakeIn<typeof NormalizedFieldProblem.fields>
+
 /** A problem a definition puts on one field of its own form: the path is checked against the form's fields. */
-export interface FieldProblem<Values> {
-  readonly path: DeepKeys<Values>
-  readonly message: NormalizedFieldProblem["message"]
-}
+export type FieldProblem<Values> = FieldProblemInput & { readonly path: DeepKeys<Values> }
 
 type Tagged = { readonly _tag: string }
 
@@ -206,12 +208,8 @@ const mappedFields: {
   // Typed for the lookup, as `installRejectionSentences` of `@inventory/client` is: the entry under a tag is given
   // only a failure of that tag, as `Refused` types it, which a lookup by the tag read at run time cannot show the
   // compiler.
-  (
-    error: Tagged,
-    refused: Readonly<
-      Record<string, (error: Tagged) => ReadonlyArray<Pick<NormalizedFieldProblem, "path" | "message">>>
-    >
-  ) => Match.value(error).pipe(Match.tags(refused), Match.option)
+  (error: Tagged, refused: Readonly<Record<string, (error: Tagged) => ReadonlyArray<FieldProblemInput>>>) =>
+    Match.value(error).pipe(Match.tags(refused), Match.option)
 )
 
 type HasBlank<Field> = Field extends { readonly from: infer From }
@@ -531,13 +529,15 @@ const shownOn: {
   (problems: Problems): (form: ErrorsHolder) => Problems
   (form: ErrorsHolder, problems: Problems): Problems
 } = dual(2, (form: ErrorsHolder, problems: Problems): Problems => {
-  const onScreen = (_: string, path: string): boolean => P.hasProperty(form.fieldInfo, path)
-  const strays = R.values(R.filter(problems.fields, (sentence, path) => !onScreen(sentence, path)))
+  const [fields, absent] = R.partition(problems.fields, (sentence, path) =>
+    P.hasProperty(form.fieldInfo, path) ? Result.succeed(sentence) : Result.fail(sentence)
+  )
+  const strays = R.values(absent)
   return Problems.make({
     form: O.orElse(problems.form, () =>
-      A.isReadonlyArrayNonEmpty(strays) ? O.some(plainSentence(A.join(strays, " "))) : O.none()
+      A.isReadonlyArrayNonEmpty(strays) ? FormSentence.makeOption({ sentence: A.join(strays, " ") }) : O.none()
     ),
-    fields: R.filter(problems.fields, onScreen)
+    fields
   })
 })
 

@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
-import { assertDefined, assertFailure, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertNone, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -25,7 +25,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
 
-import type { FieldProblem, FormDefinition } from "@inventory/form/Form"
+import type { ErrorsHolder, FieldProblem, FormDefinition } from "@inventory/form/Form"
 import {
   FormSentence,
   Problems,
@@ -58,11 +58,11 @@ class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symb
   {
     issues: S.Array(
       S.Struct({
-        path: S.Array(S.String.annotate({ description: "A segment of the box path" })).annotateKey({
+        path: S.Array(S.String.annotateKey({ description: "A segment of the box path" })).annotateKey({
           description: "The box the refusal is about"
         }),
         message: S.String.annotateKey({ description: "What to change in the box" })
-      }).annotate({ description: "A refusal about one box" })
+      }).annotateKey({ description: "A refusal about one box" })
     ).annotateKey({ description: "Every refusal the server reports by box" })
   },
   $I.annote("BadRequest", { description: "The server refused the supplier and gave issues by path" })
@@ -169,6 +169,7 @@ describe("a form opens from its schema", () => {
     expectTypeOf<{ readonly revision: number; readonly country: "US" }>().toExtend<Initial>()
     expectTypeOf<FieldProblem<SupplierValues>["path"]>().toExtend<keyof SupplierValues>()
     expectTypeOf<"missing">().not.toExtend<FieldProblem<SupplierValues>["path"]>()
+    expectTypeOf<"supplier.name">().toExtend<FieldProblem<{ readonly supplier: SupplierValues }>["path"]>()
   })
 })
 
@@ -442,6 +443,23 @@ describe("a refusal put back on the form", () => {
     })
   )
 
+  it("keeps the form sentence and the mounted field when other fields are absent", () => {
+    const setErrorMap = vi.fn<ErrorsHolder["setErrorMap"]>()
+    const form: ErrorsHolder = { fieldInfo: { name: {} }, setErrorMap }
+    const sentence = plainSentence("Try again.")
+    supplierForm.put(
+      form,
+      "onSubmit",
+      Problems.make({
+        form: O.some(sentence),
+        fields: { closedOn: "Check the date.", name: "Check the name.", country: "Check the country." }
+      })
+    )
+    expect(setErrorMap.mock.calls).toStrictEqual([
+      [{ onSubmit: { form: sentence, fields: { name: "Check the name." } } }]
+    ])
+  })
+
   it.effect(
     "says any other failure of the form, in the app's words",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
@@ -578,11 +596,12 @@ describe("the atoms' side", () => {
 })
 
 describe("form schemas", () => {
-  it("generates valid sentences, problems, unreadable submissions, and supplier payloads", () => {
+  it("generates valid sentences, problems, unreadable submissions, and supplier payloads and forms", () => {
     new TestSchema.Asserts(FormSentence).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(Problems).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(Unreadable).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(Supplier).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(SupplierForm).arbitrary().verifyGeneration({ seed: 1 })
   })
 
   it.prop("generates a closure date exactly when the supplier is closed", [Supplier], ([supplier]) => {
@@ -592,9 +611,9 @@ describe("form schemas", () => {
   it("keeps constructor defaults out of decoding", () => {
     expect(FormSentence.make({ sentence: "Try again." })).toEqual({ sentence: "Try again.", reference: O.none() })
     expect(Problems.make({})).toEqual({ form: O.none(), fields: {} })
-    expect(S.decodeUnknownOption(FormSentence)({ sentence: "Try again." })).toEqual(O.none())
-    expect(S.decodeUnknownOption(Problems)({ fields: {} })).toEqual(O.none())
-    expect(S.decodeUnknownOption(Problems)({ form: O.none() })).toEqual(O.none())
+    assertNone(S.decodeUnknownOption(FormSentence)({ sentence: "Try again." }))
+    assertNone(S.decodeUnknownOption(Problems)({ fields: {} }))
+    assertNone(S.decodeUnknownOption(Problems)({ form: O.none() }))
   })
 
   it("documents the unreadable error and its problems key", () => {
@@ -602,13 +621,19 @@ describe("form schemas", () => {
     expect(S.resolveAnnotationsKey(Unreadable.fields.problems)?.description).toBe("Why the draft could not be read")
   })
 
+  it("documents the refusal issue and path segment as collection elements", () => {
+    const issue = BadRequest.fields.issues.value
+    expect(S.resolveAnnotationsKey(issue)?.description).toBe("A refusal about one box")
+    expect(S.resolveAnnotationsKey(issue.fields.path.value)?.description).toBe("A segment of the box path")
+  })
+
   it("rejects contradictory standing and date pairs", () => {
     const closed = { ...supplierDetails, standing: "closed", closedOn: O.none() } as const
     const active = { ...supplierDetails, standing: "active", closedOn: O.some("2026-03-04") } as const
-    expect(S.decodeOption(Supplier)(closed)).toEqual(O.none())
-    expect(S.decodeOption(Supplier)(active)).toEqual(O.none())
-    expect(Supplier.cases.closed.fields.closedOn.makeOption(closed.closedOn)).toEqual(O.none())
-    expect(Supplier.cases.active.fields.closedOn.makeOption(active.closedOn)).toEqual(O.none())
+    assertNone(S.decodeOption(Supplier)(closed))
+    assertNone(S.decodeOption(Supplier)(active))
+    assertNone(Supplier.cases.closed.fields.closedOn.makeOption(closed.closedOn))
+    assertNone(Supplier.cases.active.fields.closedOn.makeOption(active.closedOn))
   })
 
   it("preserves the overlong-name sentence when reading draft text", () => {
