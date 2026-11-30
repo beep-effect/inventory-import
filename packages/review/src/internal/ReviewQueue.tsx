@@ -9,6 +9,7 @@ import { useAtom, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -165,16 +166,26 @@ export const decided = (progress: {
 }
 
 // Decide how an absent cell is drawn only where the screen needs text.
-const cellText = (cells: TotalCells, column: string): string =>
+const cellText: {
+  (column: string): (cells: TotalCells) => string
+  (cells: TotalCells, column: string): string
+} = dual(2, (cells: TotalCells, column: string): string =>
   O.match(TotalCells.text(cells, column), { onNone: () => "", onSome: (text) => text })
+)
 
-const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
+const nameOf: {
+  (first: O.Option<ReviewColumn>): (view: RowView) => string
+  (view: RowView, first: O.Option<ReviewColumn>): string
+} = dual(2, (view: RowView, first: O.Option<ReviewColumn>): string => {
   const name = O.match(first, { onNone: () => "", onSome: (column) => cellText(view.cells, column.id) })
   return Str.isEmpty(name) ? `Row ${rowName(view.row)}` : name
-}
+})
 
 /** One line of context under the name: the columns the caller marked, with their labels; a code in its own face. */
-const contextOf = (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): React.ReactNode =>
+const contextOf: {
+  (columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): (view: RowView) => React.ReactNode
+  (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): React.ReactNode
+} = dual(3, (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): React.ReactNode =>
   A.map(
     A.take(
       A.filter(
@@ -191,6 +202,7 @@ const contextOf = (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: st
       </React.Fragment>
     )
   )
+)
 
 const first = { "data-first-action": "" }
 

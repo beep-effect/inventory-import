@@ -1,5 +1,5 @@
 import * as A from "effect/Array"
-import { identity, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -67,8 +67,12 @@ export const problemKinds: ReadonlyArray<ProblemKind> = [
 
 const units = ["pcs", "kg", "m", "L"] as const
 
-const matched = (source: string, samples: ReadonlyArray<string>, by: "name" | "model") =>
+const matched: {
+  (samples: ReadonlyArray<string>, by: "name" | "model"): (source: string) => ColumnMatch.Matched
+  (source: string, samples: ReadonlyArray<string>, by: "name" | "model"): ColumnMatch.Matched
+} = dual(3, (source: string, samples: ReadonlyArray<string>, by: "name" | "model"): ColumnMatch.Matched =>
   ColumnMatch.cases.matched.make({ source, by, samples })
+)
 
 export const columns: ReadonlyArray<ReviewColumn> = [
   ReviewColumn.make({

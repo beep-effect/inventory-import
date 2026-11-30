@@ -199,16 +199,32 @@ type Parts = {
 }
 
 /** True when two lists hold the very same things in the same order. */
-const sameList = <T>(before: ReadonlyArray<T>, next: ReadonlyArray<T>): boolean =>
-  before.length === next.length && A.every(before, (item, index) => Object.is(item, next[index]))
+const sameList: {
+  <T>(next: ReadonlyArray<T>): (before: ReadonlyArray<T>) => boolean
+  <T>(before: ReadonlyArray<T>, next: ReadonlyArray<T>): boolean
+} = dual(
+  2,
+  <T>(before: ReadonlyArray<T>, next: ReadonlyArray<T>): boolean =>
+    before.length === next.length && A.every(before, (item, index) => Object.is(item, next[index]))
+)
 
-const sameParts = (before: Parts, next: Parts): boolean =>
-  sameList(before.columns, next.columns) && sameList(before.under, next.under) && sameList(before.folded, next.folded)
+const sameParts: {
+  (next: Parts): (before: Parts) => boolean
+  (before: Parts, next: Parts): boolean
+} = dual(
+  2,
+  (before: Parts, next: Parts): boolean =>
+    sameList(before.columns, next.columns) && sameList(before.under, next.under) && sameList(before.folded, next.folded)
+)
 
-const sameSeen = (before: O.Option<Seen>, next: O.Option<Seen>): boolean =>
+const sameSeen: {
+  (next: O.Option<Seen>): (before: O.Option<Seen>) => boolean
+  (before: O.Option<Seen>, next: O.Option<Seen>): boolean
+} = dual(2, (before: O.Option<Seen>, next: O.Option<Seen>): boolean =>
   O.isSome(before) && O.isSome(next)
     ? before.value.startIndex === next.value.startIndex && before.value.endIndex === next.value.endIndex
     : O.isNone(before) && O.isNone(next)
+)
 
 /** A group heading whose accept can lead: a rule's fix waiting, taken in one press (no choice to make). */
 const canLeadLine = (line: Line): line is Extract<Line, { readonly type: "group" }> =>

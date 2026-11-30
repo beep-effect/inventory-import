@@ -2,7 +2,7 @@ import { it as fx } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -16,6 +16,7 @@ import { Csv } from "@beep/csv/Csv"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
 import { ReviewDecision, kept as keptPlace } from "@inventory/review/ReviewDecision"
+import type { Outcome } from "@inventory/review/ReviewDraft"
 import { totalCells } from "@inventory/review/ReviewDraft"
 import { fixableBy, leftOutForKept } from "@inventory/review/ReviewDraft"
 import {
@@ -55,7 +56,7 @@ import {
   weakGuess,
   whyWords
 } from "@inventory/review/ReviewDraft"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
+import type { ReviewState, RowView } from "@inventory/review/ReviewTypes"
 import { Act, CellMark, Entry, GroupPatches, GroupRows, Patch } from "@inventory/review/ReviewTypes"
 import { Choice, Problem, ReviewRow, SavedDecisions } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
@@ -69,8 +70,12 @@ const noun = ["item", "items"] as const
 
 const views = (state: ReviewState) =>
   viewRows({ columns, fixable: fixableBy([]), rejects: false, rows, state, recheck: O.some(recheck) })
-const run = (state: ReviewState, action: Action) =>
+const run: {
+  (action: Action): (state: ReviewState) => Outcome
+  (state: ReviewState, action: Action): Outcome
+} = dual(2, (state: ReviewState, action: Action): Outcome =>
   act({ columns, fixable: fixableBy([]), rejects: false, rows, state, action, recheck: O.some(recheck) })
+)
 const after = (...actions: ReadonlyArray<Action>): ReviewState =>
   A.reduce(actions, emptyState, (state, action) => run(state, action).state)
 const firstOf = (kind: string): ReviewRow => {
@@ -78,11 +83,14 @@ const firstOf = (kind: string): ReviewRow => {
   assertTrue(O.isSome(row), `no ${kind} row in the gallery file`)
   return row.value
 }
-const viewOf = (state: ReviewState, rowId: string) => {
+const viewOf: {
+  (rowId: string): (state: ReviewState) => RowView
+  (state: ReviewState, rowId: string): RowView
+} = dual(2, (state: ReviewState, rowId: string): RowView => {
   const view = A.findFirst(views(state), (candidate) => candidate.row.id === rowId)
   assertTrue(O.isSome(view), `no row ${rowId}`)
   return view.value
-}
+})
 
 describe("counts", () => {
   it("opens with 42 needing the person, 136 ready and 17 rule fixes in force", () => {
