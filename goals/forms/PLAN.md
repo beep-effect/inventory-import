@@ -8,13 +8,13 @@ from: explorations/ideal-architecture
 # Forms plan
 
 [Specification and acceptance checks](SPEC.md) ·
-[The experiment's note](../../scratchpad/experiments/effect-tanstack-react-form/NOTE.md)
+[The experiment's note](history/2026-11-29-the-experiment.md)
 
 | Step | What | Finish and record | Status |
 | --- | --- | --- | --- |
 | 0. Benjamin reads the design | The experiment's pull request: the note, `Form.ts`, `ItemEdit.form.ts` | A rule's place is answered (round four of the note: a codec for each field, and `across`). Left: the pull request merged | done [notes](history/2026-11-29-step-1-kit-move.md) |
 | 1. The kit moves | `git mv packages/ui packages/foundation/ui-system/ui`; the workspace globs, the lint profiles, the `@source` lines, the documents | `bun run check`; the app opened once in the browser | done [notes](history/2026-11-29-step-1-kit-move.md) |
-| 2. `@inventory/form` | The experiment's `Form.ts` and `Form.screen.tsx` as a package at `packages/foundation/ui-system/form`, under the repository's lint (no React state hook of our own, imports by path); the lint's exception named; the kind `form` added to `Kinds.schema.ts` (module-taxonomy decision 37); `resolve.dedupe` not needed in a workspace package | Its tests; `bun run scratch:graduate effect-tanstack-react-form` | todo |
+| 2. `@inventory/form` | The experiment's `Form.ts` and `Form.screen.tsx` as a package at `packages/foundation/ui-system/form`, under the repository's lint (no React state hook of our own, imports by path); the lint's exception named; the kind `form` added to `Kinds.schema.ts` (module-taxonomy decision 37); `resolve.dedupe` not needed in a workspace package | Its tests; `bun run scratch:graduate effect-tanstack-react-form` | done [notes](history/2026-11-29-step-2-form-package.md) |
 | 3. Add person | The smallest form: two boxes in a dialog, a refusal as data | Seen on screen: a bad email on Save, the refusal on its box | todo |
 | 4. Sign-in and sign-up | Four boxes, two modes, Better Auth's failures through the words | Seen on screen in both modes | todo |
 | 5. Dimensions and Vendors | The cell popovers; Vendors is the first array of boxes (`mode: "array"`) | Parity tests against `readDimensions` and `readVendors`; seen on screen | todo |
