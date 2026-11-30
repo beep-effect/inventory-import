@@ -39,7 +39,7 @@ import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { nextMicrotask, onceEnded, perKey } from "@inventory/client/Api"
+import { nextMicrotask, onceEnded, perKey, registryOf } from "@inventory/client/Api"
 import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
 import { pageRuntime } from "@inventory/client/PageRuntime"
 import { failureOf, isTransient, sayError, toastError } from "@inventory/client/SayError"
@@ -141,9 +141,6 @@ export const reviewInput = perKey((id: ImportId) =>
   })
 )
 export type ReviewInput = Omit<Parameters<typeof review>[0], "decisions">
-
-/** The registry these atoms live in, for what answers later. */
-const registryOf = Atom.readable((get) => get.registry)
 
 /** A write with nothing to read. */
 const noValue = (): void => undefined

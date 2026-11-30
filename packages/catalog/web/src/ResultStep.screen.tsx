@@ -25,7 +25,7 @@ import { outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOu
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import { answerOf, invalidate, perKey } from "@inventory/client/Api"
+import { answerOf, invalidate, perKey, press, registryOf } from "@inventory/client/Api"
 import { toastCause } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { whenShort } from "@inventory/ui/Dates"
@@ -209,34 +209,45 @@ export function ResultStep(props: {
   const [chosen, choose] = useAtom(chosenFilter(view.id))
   const filter = filterOf({ view, result, chosen })
   const setFilter = (next: Filter) => choose(O.some(next))
+  const registry = useAtomValue(registryOf)
   const reopening = useAtomValue(reopenImport).waiting
-  const reopenNow = useAtomSet(reopenImport, { mode: "promiseExit" })
   const reopen = () =>
-    void reopenNow(view.id).then((exit) => {
-      if (Exit.isSuccess(exit)) navigate(importAddress(exit.value.id, "review"), { replace: false })
-      else toastCause(exit.cause, { lead: O.none() })
+    press({
+      registry,
+      write: reopenImport,
+      value: view.id,
+      ended: (exit) =>
+        Exit.match(exit, {
+          onSuccess: (reopened) => navigate(importAddress(reopened.id, "review"), { replace: false }),
+          onFailure: (cause) => toastCause(cause, { lead: O.none() })
+        })
     })
   const saveNow = useAtomSet(saveNotImported)
   const takingBack = useAtomValue(takeBackImport).waiting
-  const takeBackNow = useAtomSet(takeBackImport, { mode: "promiseExit" })
   const takeBack = () =>
-    void takeBackNow(view).then((exit) => {
-      if (Exit.isFailure(exit)) {
-        toastCause(exit.cause, { lead: O.none() })
-        invalidate(catalogKeys.import(view.id))
-        return
-      }
-      const done = exit.value
-      const last = O.filter(A.last(done.history), ImportEvent.guards.TakenBack)
-      toast.success(
-        O.match(last, {
-          // The event's numbers are the whole take-back's, over every confirm it undid.
-          onSome: (event) =>
-            `Took back ${items(event.removed)} from ${done.fileName}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}`,
-          onNone: () => `${done.fileName} has nothing left to take back`
+    press({
+      registry,
+      write: takeBackImport,
+      value: view,
+      ended: (exit) =>
+        Exit.match(exit, {
+          onFailure: (cause) => {
+            toastCause(cause, { lead: O.none() })
+            invalidate(catalogKeys.import(view.id))
+          },
+          onSuccess: (done) => {
+            const last = O.filter(A.last(done.history), ImportEvent.guards.TakenBack)
+            toast.success(
+              O.match(last, {
+                // The event's numbers are the whole take-back's, over every confirm it undid.
+                onSome: (event) =>
+                  `Took back ${items(event.removed)} from ${done.fileName}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}`,
+                onNone: () => `${done.fileName} has nothing left to take back`
+              })
+            )
+            setFilter("takenBack")
+          }
         })
-      )
-      setFilter("takenBack")
     })
   const shown = useAtomValue(shownRows(view.id))
   const views: ReadonlyArray<readonly [Filter, string, number]> = [
