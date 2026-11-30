@@ -43,6 +43,8 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
 }> {
   const page = openPage({ ...pageStart(), kept })
   vi.resetModules()
+  // The page normally binds Catalog at startup. File selection runs on that runtime outside the registry.
+  yield* Effect.promise(() => import("../../src/web/lib/Api.runtime.ts"))
   const [root, atomReact, step, fileUpload, members] = yield* Effect.all(
     [
       Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),

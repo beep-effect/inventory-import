@@ -26,6 +26,7 @@ import { ModelAllowanceGateway, ModelCallsUsedUp } from "@inventory/usage-contra
 
 import { AiCheck, Api, SystemStatus } from "../api/v1/Api.contract.ts"
 import { aiStatusOf } from "./Model.layer.ts"
+import { finishingWrites } from "./WhenLeft.rules.ts"
 
 /** All endpoints of a group registered with the middleware declared by their contract. */
 type Implemented<Group extends HttpApiGroup.Constraint> = HttpApiBuilder.Handlers<
@@ -80,7 +81,7 @@ const SystemHandlers = HttpApiBuilder.group(
     Effect.Services<typeof systemEndpoints>
   > {
     const endpoints = yield* systemEndpoints
-    return handlers.handleAll(endpoints)
+    return handlers.handleAll(finishingWrites(endpoints, Api.groups.system.endpoints))
   })
 )
 
@@ -94,7 +95,7 @@ const ActivityHandlers = HttpApiBuilder.group(
     Effect.Services<typeof activityEndpoints>
   > {
     const endpoints = yield* activityEndpoints
-    return handlers.handleAll(endpoints)
+    return handlers.handleAll(finishingWrites(endpoints, Api.groups.activity.endpoints))
   })
 )
 const IdentityHandlers = HttpApiBuilder.group(
@@ -106,7 +107,7 @@ const IdentityHandlers = HttpApiBuilder.group(
     Effect.Services<typeof identityEndpoints>
   > {
     const endpoints = yield* identityEndpoints
-    return handlers.handleAll(endpoints)
+    return handlers.handleAll(finishingWrites(endpoints, Api.groups.identity.endpoints))
   })
 )
 const PeopleHandlers = HttpApiBuilder.group(
@@ -118,7 +119,7 @@ const PeopleHandlers = HttpApiBuilder.group(
     Effect.Services<typeof peopleEndpoints>
   > {
     const endpoints = yield* peopleEndpoints
-    return handlers.handleAll(endpoints)
+    return handlers.handleAll(finishingWrites(endpoints, Api.groups.people.endpoints))
   })
 )
 
@@ -133,7 +134,7 @@ const ImportHandlers = HttpApiBuilder.group(
     Effect.Services<typeof importsEndpoints>
   > {
     const endpoints = yield* importsEndpoints
-    return handlers.handleAll(endpoints)
+    return handlers.handleAll(finishingWrites(endpoints, Api.groups.imports.endpoints))
   })
 )
 const ItemHandlers = HttpApiBuilder.group(
@@ -145,7 +146,7 @@ const ItemHandlers = HttpApiBuilder.group(
     Effect.Services<typeof itemsEndpoints>
   > {
     const endpoints = yield* itemsEndpoints
-    return handlers.handleAll(endpoints)
+    return handlers.handleAll(finishingWrites(endpoints, Api.groups.items.endpoints))
   })
 )
 const AssistantHandlers = HttpApiBuilder.group(
@@ -157,7 +158,7 @@ const AssistantHandlers = HttpApiBuilder.group(
     Effect.Services<typeof assistantEndpoints>
   > {
     const endpoints = yield* assistantEndpoints
-    return handlers.handleAll(endpoints)
+    return handlers.handleAll(finishingWrites(endpoints, Api.groups.assistant.endpoints))
   })
 )
 

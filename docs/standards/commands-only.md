@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Commands only
-description: Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check with a ledger that only shrinks holds it, and an edit hook refuses a new script as it is written.
+description: Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check refuses every one outside two named exceptions, and an edit hook refuses a new script as it is written.
 tags: [effect, engineering]
 status: draft
 ---
@@ -51,10 +51,9 @@ refuses three kinds of place:
 3. **Inline script in a workflow** (`.github/workflows/`): a step that uses `actions/github-script`, a `run:` with
    `node -e`, `bun -e` or `python -c`, and a `run:` block of more than 5 lines, blank lines and comments not counted.
 
-**The ledger** (`ledgers/scripts.json`: in each package for its files, and at the root for the workflows, the root `package.json` and `vendor/`) names each file that held such a place on
-2026-11-29 and how many. A number only falls: a listed file that gains a place is refused, a file not listed is
-refused for its first, and a port removes its line in the commit that deletes the script. The ledger is deleted when
-it is empty.
+**No ledger.** The law opened on 2026-11-29 with a ledger of the places then in the tree, 64 in 35 files; each was
+ported to a command (`goals/commands-only`), and the ledger was deleted empty. Every place outside the exceptions
+below is refused, in any file.
 
 **The exceptions** are in the law's source, each with its reason, and each is my decision, written in
 [the decision log](../../explorations/ideal-architecture/DECISIONS.md) with its date:
@@ -64,7 +63,7 @@ it is empty.
 | `.agents/skills/` | Vendored skills, kept as published |
 | `apps/inventory/public/theme-init.js` | The browser runs it before the bundle; it cannot be a command |
 
-An agent that believes it needs a script asks me through the dialog; it does not add an exception or a ledger line.
+An agent that believes it needs a script asks me through the dialog; it does not add an exception.
 
 ## The hook
 

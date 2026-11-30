@@ -33,7 +33,6 @@ import { nextMicrotask, perKey } from "@inventory/client/Api"
 import type { LockRefused } from "@inventory/client/Locks"
 import { heldLocks, holdLock } from "@inventory/client/Locks"
 import { member } from "@inventory/client/MemberAtoms"
-import { pageRuntime } from "@inventory/client/PageRuntime"
 import { browserWindow, sharedStorage, storageText } from "@inventory/client/Storage"
 import { browserLocks, lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
 import { kept } from "@inventory/review/Kept"
@@ -612,7 +611,7 @@ const entriesToSend = Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive)
  * session's answer and this read, finds nothing there and says nothing of them. Any other answer, or none, leaves them.
  */
 const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: Owner }): void => {
-  pageRuntime().runFork(
+  catalogRuntime().runFork(
     call((api) => api.imports.get({ params: { id } })).pipe(
       Effect.asVoid,
       Effect.catchCause((cause) =>

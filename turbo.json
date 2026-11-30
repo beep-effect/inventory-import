@@ -668,6 +668,23 @@
       ],
       "outputs": []
     },
+    // A scope opened by hand has the guard that closes it on every exit (`beep laws scopes`).
+    "//#scopes:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every package with screens is in both lists Tailwind reads class names from (`beep laws screens`).
     "//#screens:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
@@ -935,8 +952,10 @@
     // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
     // What the build reads from the environment is in its hash: which of wrangler's environments it builds for, the
     // bundle report's switch, and the mark Alchemy sets when it runs the build itself.
+    // Its `tsc -b` type-checks the tests too, so like `check` it waits for `//#encoded:write`: the drift tests are
+    // git-ignored, and one left by another branch would otherwise be checked as it stands.
     "build": {
-      "dependsOn": ["transit"],
+      "dependsOn": ["transit", "//#encoded:write"],
       "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
       "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
     },

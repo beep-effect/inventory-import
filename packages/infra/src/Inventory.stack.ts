@@ -209,7 +209,7 @@ export const inventory = Effect.gen(function* () {
     rootDir: app,
     main: "src/server/worker.main.ts",
     // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
-    compatibility: { date: "2026-11-01", flags: ["nodejs_compat"] },
+    compatibility: { date: "2026-11-01", flags: ["nodejs_compat", "enable_request_signal"] },
     assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
     observability: O.match(destinations, {
       onNone: () => ({ enabled: true, headSamplingRate }),

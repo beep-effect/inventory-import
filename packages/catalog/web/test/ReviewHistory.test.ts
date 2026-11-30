@@ -9,12 +9,15 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -27,6 +30,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { libraryClockFaked, settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -77,7 +81,6 @@ const browser = vi.hoisted(() => {
 /** What the server answers a save with. */
 type Saved = SaveAnswer
 
-const settle = Effect.sleep("15 millis")
 const out = decisionFromFlags({ out: true })
 
 const memberOf = (member: string) =>
@@ -95,6 +98,21 @@ const memberOf = (member: string) =>
 const visitStart: { readonly member: string; readonly saves: "taken" | "lost"; readonly reads: "answered" | "silent" } =
   { member: "mem_dana", saves: "taken", reads: "silent" }
 
+/**
+ * The library's wall clock faked, and set to the test's time, for the rest of the test. A visit opens the step on a
+ * picture the page gave the import's read, stamped on our clock (`apiNow`: the test's, which stands at 0). `Atom.swr`
+ * judges its age with `Date.now()` (`effect/reactivity/Atom.ts:2532`), which on the wall clock makes it decades old:
+ * the read would be asked again at once, which a page that has just been given the picture never does. Faked at the
+ * test's time, it is as fresh as on the page. Yielded before any visit.
+ */
+const libraryClockAtTestTime: Effect.Effect<void, never, Scope.Scope> = Effect.andThen(
+  libraryClockFaked,
+  Effect.flatMap(Clock.currentTimeMillis, (now) => Effect.sync(() => vi.setSystemTime(now)))
+)
+
+/** A visit's options, with the test's clock (`testTime`) its page runs on: nothing here waits for real. */
+type VisitOptions = typeof visitStart & { readonly time: Layer.Layer<never> }
+
 type Visit = {
   readonly registry: AtomRegistry.AtomRegistry
   readonly sent: ReadonlyArray<SaveRequest>
@@ -103,14 +121,15 @@ type Visit = {
   readonly run: (action: Action) => ReviewState
 }
 const visit: {
-  (options: typeof visitStart): (id: ImportId) => Visit
-  (id: ImportId, options: typeof visitStart): Visit
-} = dual(2, (id: ImportId, options: typeof visitStart): Visit => {
+  (options: VisitOptions): (id: ImportId) => Visit
+  (id: ImportId, options: VisitOptions): Visit
+} = dual(2, (id: ImportId, options: VisitOptions): Visit => {
   const server: MutableRef.MutableRef<{ readonly revision: number; readonly decisions: SavedDecisions }> =
     MutableRef.make<{ readonly revision: number; readonly decisions: SavedDecisions }>({ revision: 0, decisions: {} })
   const sent: Array<SaveRequest> = []
   const registry = registryFor({
     ...registryStart,
+    time: O.some(options.time),
     endpoints: {
       imports: {
         // A read of the import never answers, unless the test says the server answers it with what it holds.
@@ -163,11 +182,13 @@ const visit: {
 const labels = (state: ReviewState) => A.map(state.undo, (step) => step.label)
 
 describe("the undo history kept in the browser", () => {
-  it.live(
+  it.effect(
     "is written with every decision, and comes back after a refresh while it ends at the server's decisions",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      yield* libraryClockAtTestTime
+      const time = yield* testTime
       const id = importNo(60)
-      const first = visit(id, { ...visitStart })
+      const first = visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
       expect(labels(first.state())).toEqual([])
@@ -179,7 +200,7 @@ describe("the undo history kept in the browser", () => {
       expect(R.keys(browser.kept)).toHaveLength(1)
 
       // A refresh: another page, the same browser. The server holds the two decisions the person made.
-      const again = visit(id, { ...visitStart })
+      const again = visit(id, { ...visitStart, time })
       again.open(12, { "row-2": out, "row-3": out })
       yield* settle
       expect(labels(again.state())).toEqual(labels(left))
@@ -189,18 +210,20 @@ describe("the undo history kept in the browser", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "is not used when the server's decisions were changed on another screen: a new history starts from them",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      yield* libraryClockAtTestTime
+      const time = yield* testTime
       const id = importNo(61)
-      const first = visit(id, { ...visitStart })
+      const first = visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
       first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
       yield* settle
 
       // Somebody else has since put row 2 back and left row 3 out: the kept history ends somewhere else.
-      const again = visit(id, { ...visitStart })
+      const again = visit(id, { ...visitStart, time })
       again.open(13, { "row-3": out })
       yield* settle
       expect(labels(again.state())).toEqual([])
@@ -208,12 +231,14 @@ describe("the undo history kept in the browser", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "does not decide what comes back: rows the server never took come back over what it holds, and are sent again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      yield* libraryClockAtTestTime
+      const time = yield* testTime
       const id = importNo(63)
       // The network loses the save: row 2 is on the screen, kept in this browser, and not on the server.
-      const first = visit(id, { ...visitStart, saves: "lost" })
+      const first = visit(id, { ...visitStart, saves: "lost", time })
       first.open(10, {})
       yield* settle
       first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
@@ -221,7 +246,7 @@ describe("the undo history kept in the browser", () => {
       expect(first.sent).toEqual([{ madeOn: { "row-2": 10 }, over: {}, set: { "row-2": out }, clear: [] }])
 
       // A refresh. Somebody else has left row 3 out meanwhile: the server holds that, and not row 2.
-      const again = visit(id, { ...visitStart, reads: "answered" })
+      const again = visit(id, { ...visitStart, reads: "answered", time })
       again.open(13, { "row-3": out })
       yield* settle
       // Both are on the screen: what the server holds, with the person's waiting row over it.
@@ -238,17 +263,19 @@ describe("the undo history kept in the browser", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "is one person's: another member opening the same import in this browser starts with none of the undo history (the waiting rows: KeptRows.test.ts)",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      yield* libraryClockAtTestTime
+      const time = yield* testTime
       const id = importNo(62)
-      const first = visit(id, { ...visitStart })
+      const first = visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
       first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
       yield* settle
 
-      const other = visit(id, { ...visitStart, member: "mem_lee" })
+      const other = visit(id, { ...visitStart, member: "mem_lee", time })
       other.open(11, { "row-2": out })
       yield* settle
       expect(labels(other.state())).toEqual([])

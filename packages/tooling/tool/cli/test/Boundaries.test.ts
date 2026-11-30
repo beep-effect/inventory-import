@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
@@ -497,6 +498,49 @@ describe("laws boundaries", () => {
         `err:   packages/shop/domain/package.json exports ./Stock/*.view: a domain's pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a domain (Kinds.schema.ts)`,
         `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-domain/Item/ItemStore.port, a .port.ts file: a web package never loads one ${may}`,
         `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-domain/Stock/Restock.view, a .policy.ts file: a web package never loads one ${may}`
+      ])
+    })
+  )
+
+  // A regression pin, not a test of the batch: the UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29)
+  // widened heldBy, which this law never reads, and left importedBy and exportedBy as they were. This passes on the
+  // registry before the batch too; it fails only if a later change to those two fields stops the app loading these
+  // kinds from a web package or lets a domain open one. Kinds.test.ts and BlockFiles.test.ts prove the new holders.
+  it.effect(
+    "still lets the app load a web package's component, value, browser, hook, runtime and main files, and still keeps a domain from opening a hook",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const context = (
+        layer: string,
+        dependencies: Record<string, string> = {},
+        exports: Record<string, string> = {}
+      ) =>
+        json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
+      const opened = ["component", "value", "browser", "hook", "runtime", "main"]
+      const report = yield* inTree(
+        {
+          ...base,
+          "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
+          "packages/shop/domain/package.json": context(
+            "domain",
+            {},
+            { "./package.json": "./package.json", "./*.hook": "./src/*.hook.ts" }
+          ),
+          "packages/shop/web/package.json": context(
+            "web",
+            {},
+            R.fromEntries(A.map(opened, (kind) => [`./*.${kind}`, `./src/*.${kind}.ts`] as const))
+          ),
+          "apps/till/package.json": pkg("@x/till", {}, { dependencies: { "@x/shop-web": "workspace:*" } }),
+          "apps/till/src/main.ts":
+            'import "@x/shop-web/Items/ItemsTable.component"\nimport "@x/shop-web/Items/values/Filter.value"\n' +
+            'import "@x/shop-web/Items/Clipboard.browser"\nimport "@x/shop-web/Items/Items.hook"\n' +
+            'import "@x/shop-web/Shop.runtime"\nimport "@x/shop-web/Reader.main"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        `err:   packages/shop/domain/package.json exports ./*.hook: a domain's pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a domain (Kinds.schema.ts)`
       ])
     })
   )

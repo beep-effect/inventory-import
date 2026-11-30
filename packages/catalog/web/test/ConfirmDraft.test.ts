@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -30,6 +31,7 @@ import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { settle, testTime } from "@inventory/client/TestWorld"
 
 import { DraftEvent } from "../src/Draft.state.ts"
 import {
@@ -41,7 +43,7 @@ import {
   reviewLocal,
   shownDecisions
 } from "../src/ReviewDraft.atoms.ts"
-import { importNo, registryWith, viewAt } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 
 // The page: where the person is taken, and what is said to them.
 const page = vi.hoisted(() => {
@@ -76,15 +78,18 @@ type Saved = {
   readonly decidedSince: ReadonlyArray<DecidedSince>
 }
 
-const settle = Effect.sleep("15 millis")
 const out = decisionFromFlags({ out: true })
 const kept = decisionFromFlags({ kept: true })
 
 /** What the server refuses a confirm with. */
 type Refusal = DraftMoved | AcceptsTakenBack | AlreadyImported
 
-/** A server for one import: every request answers only when the test says so, and is kept as it was sent. */
-const world = (id: ImportId) => {
+/**
+ * A server for one import: every request answers only when the test says so, and is kept as it was sent. Every
+ * runtime keeps `time` (the test's clock), so nothing here waits for real: `settle` lets the work finish.
+ */
+const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<never> }) => {
+  const { id, time } = options
   const gets: Array<Deferred.Deferred<ImportView>> = []
   const saves: Array<{
     readonly delta: Omit<SaveRequest, "madeOn">
@@ -93,24 +98,28 @@ const world = (id: ImportId) => {
   }> = []
   const confirms: Array<{ readonly payload: ConfirmRequest; readonly answer: Deferred.Deferred<ImportView, Refusal> }> =
     []
-  const registry = registryWith({
-    imports: {
-      get: () => {
-        const answer = Deferred.makeUnsafe<ImportView>()
-        gets.push(answer)
-        return Deferred.await(answer)
-      },
-      decide: (request: { readonly payload: SaveRequest }) => {
-        const answer = Deferred.makeUnsafe<Saved, HttpApiError.InternalServerErrorProblem>()
-        // What it was made on is kept beside the rows, so a test of the rows reads the rows.
-        const { madeOn, ...delta } = request.payload
-        saves.push({ delta, madeOn, answer })
-        return Deferred.await(answer)
-      },
-      commit: (request: { readonly payload: ConfirmRequest }) => {
-        const answer = Deferred.makeUnsafe<ImportView, Refusal>()
-        confirms.push({ payload: request.payload, answer })
-        return Deferred.await(answer)
+  const registry = registryFor({
+    ...registryStart,
+    time: O.some(time),
+    endpoints: {
+      imports: {
+        get: () => {
+          const answer = Deferred.makeUnsafe<ImportView>()
+          gets.push(answer)
+          return Deferred.await(answer)
+        },
+        decide: (request: { readonly payload: SaveRequest }) => {
+          const answer = Deferred.makeUnsafe<Saved, HttpApiError.InternalServerErrorProblem>()
+          // What it was made on is kept beside the rows, so a test of the rows reads the rows.
+          const { madeOn, ...delta } = request.payload
+          saves.push({ delta, madeOn, answer })
+          return Deferred.await(answer)
+        },
+        commit: (request: { readonly payload: ConfirmRequest }) => {
+          const answer = Deferred.makeUnsafe<ImportView, Refusal>()
+          confirms.push({ payload: request.payload, answer })
+          return Deferred.await(answer)
+        }
       }
     }
   })
@@ -145,12 +154,16 @@ const world = (id: ImportId) => {
   }
 }
 
+/** The server for one import, on the clock of the `it.effect` test that asks for it. */
+const world = (id: ImportId): Effect.Effect<ReturnType<typeof worldOn>> =>
+  Effect.map(testTime, (time) => worldOn({ id, time }))
+
 describe("a confirm", () => {
-  it.live(
+  it.effect(
     "waits for the save that is out, then names the revision that save left and carries nothing else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(31)
-      const t = world(id)
+      const t = yield* world(id)
       yield* settle
       t.decide("row-1")
       yield* settle
@@ -172,11 +185,11 @@ describe("a confirm", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "refused because the draft moved on is said on the screen, asks for the newer picture, and is not sent again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(32)
-      const t = world(id)
+      const t = yield* world(id)
       yield* settle
       page.went.length = 0
       page.said.length = 0
@@ -249,11 +262,11 @@ describe("a confirm", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "refused because somebody else confirmed it is said, and the import is asked again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(33)
-      const t = world(id)
+      const t = yield* world(id)
       yield* settle
       t.decide("row-1")
       yield* settle
@@ -283,11 +296,11 @@ describe("a confirm", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "a save answered without an accept says so, and the row shows its proposal open again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(35)
-      const t = world(id)
+      const t = yield* world(id)
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
@@ -308,11 +321,11 @@ describe("a confirm", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "refused for an accept made before its column was matched again: nothing was imported, the accept is named, the button is free at once, and a row that was only that accept writes nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(36)
-      const t = world(id)
+      const t = yield* world(id)
       yield* settle
       page.said.length = 0
       const accepted = decisionFromFlags({ accepted: ["unitCost"] })
