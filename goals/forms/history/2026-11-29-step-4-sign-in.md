@@ -121,4 +121,35 @@ page now carries (`SignedIn.component.tsx`'s header names the measure, a phone's
 
 ## Seen on screen
 
-Filled in by the orchestrating session.
+Headless browser, the dev server of this branch on port 5174, a fresh database, after the merge of main, "Sign
+out" from Dana Whitfield's menu, 2026-11-29.
+
+Sign in:
+
+- Both boxes empty, Sign in: "Give your email." under Email, "Give your password." under Password, both marked;
+  focus was in Email.
+- Typed `dana` with no click: Email read "Email was not accepted. Check it and try again." Typed on to
+  `dana@example-works.test`: its sentence and mark went. `wrongpassword1` in Password: its mark went.
+- Sign in: a red line under the boxes, "Invalid email or password"; neither box marked.
+- ` dana@example-works.test ` with spaces around it and `local-test-password`, Enter in Password: the Import page,
+  signed in as Dana Whitfield, Admin, Example Works (test).
+- Signed out, the test account button "Sign in as Marcus Oyelaran": the Import page as Marcus Oyelaran, Editor.
+
+Create an account:
+
+- "Create an account" after the refused sign-in: the email and password typed were kept, the red line was gone.
+- All four boxes emptied, Create account: "Give your name.", "Give your email.", "Give your password.", "Give the
+  organization a name.", all four marked; focus was in Your name.
+- Three spaces in Your name and two in Organization name: each kept its sentence and mark. `short` in Password:
+  "Use at least 12 characters."
+- Rosa Lindqvist, `marcus@example-works.test`, `a long new password`, Lindqvist Tools: every mark went. Create
+  account: the red line "User already exists. Use another email."; no box marked (step 4a moves it to Email).
+- "I already have an account": the email and password were kept, the line gone. "Create an account" again: the
+  name and organization were still there.
+- Email changed to `rosa@lindqvist-tools.test`, Create account: the Import page as Rosa Lindqvist, Admin, Lindqvist
+  Tools.
+
+Seen and not mended: after a refusal from the sign-in service, pressed with the mouse, focus was on the page's
+body: the button is disabled while it waits, as in Add person. Not seen: the 429 sentence, the spinner on a
+button (each answer came too fast to read it), a defect's sentence with its reference, the dark theme, a phone's
+width.
