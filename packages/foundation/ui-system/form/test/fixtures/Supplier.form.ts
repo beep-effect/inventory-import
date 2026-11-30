@@ -20,56 +20,81 @@ import * as Str from "effect/String"
 
 import { across, fieldCodec } from "@inventory/form/Form"
 
+import { $FormId } from "../../src/internal/identity.ts"
+
+const $I = $FormId.create("test/fixtures/Supplier.form")
+
 /** The longest name a supplier may have. */
 export const maxNameLength = 40
 
-/** The name as typed, 1 to 40 characters. */
-export const NameField = fieldCodec(S.String)({
-  read: (text) =>
-    Str.isEmpty(text)
-      ? Result.fail("Name is empty. Every supplier needs a name.")
-      : text.length > maxNameLength
-        ? Result.fail(`Name is longer than ${maxNameLength} characters. Shorten it.`)
-        : Result.succeed(text),
-  show: identity
-})
+const SupplierName = S.String.check(
+  S.isMinLength(1, { message: "Name is empty. Every supplier needs a name." }),
+  S.isMaxLength(maxNameLength, { message: `Name is longer than ${maxNameLength} characters. Shorten it.` })
+).pipe($I.annoteSchema("SupplierName", { description: "A supplier name of one to forty characters" }))
 
-/** The lead time, a whole number of days: an empty box is refused, never read as 0. */
-export const LeadDaysField = fieldCodec(S.Int)({
+const LeadDaysText = S.String.check(S.isPattern(/^\d+$/)).pipe(
+  $I.annoteSchema("LeadDaysText", { description: "Lead time as whole days written in digits" })
+)
+
+const ClosedDate = S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}$/)).pipe(
+  $I.annoteSchema("ClosedDate", { description: "A closure date written as year, month and day" })
+)
+
+const NameField = fieldCodec(SupplierName)({ read: Result.succeed, show: identity }).pipe(
+  $I.annoteSchema("NameField", { description: "The name as typed" })
+)
+
+const LeadDaysField = fieldCodec(S.Int)({
   read: (text) =>
     Str.isEmpty(text)
       ? Result.fail("Lead time is empty. Write it as digits, for example 14.")
-      : /^\d+$/.test(text)
+      : S.is(LeadDaysText)(text)
         ? Result.succeed(Number(text))
         : Result.fail("Lead time is not a whole number of days. Write it as digits, for example 14."),
   show: (days) => `${days}`
-})
+}).pipe($I.annoteSchema("LeadDaysField", { description: "The lead time as typed" }))
 
-/** The day the supplier closed, when it has; none when the box is empty. */
-export const ClosedOnField = fieldCodec(S.Option(S.String))({
+const ClosedOnField = fieldCodec(S.Option(ClosedDate))({
   read: (text) =>
     Str.isEmpty(text)
       ? Result.succeed(O.none())
-      : /^\d{4}-\d{2}-\d{2}$/.test(text)
+      : S.is(ClosedDate)(text)
         ? Result.succeed(O.some(text))
         : Result.fail("Closed on is not a date. Write it as year, month and day: 2026-03-04."),
   show: (closedOn) => O.match(closedOn, { onNone: () => "", onSome: identity })
-})
+}).pipe($I.annoteSchema("ClosedOnField", { description: "The closure date as typed, if given" }))
 
 /** The countries a supplier is in. */
 const Country = S.Literals(["US", "CA"])
 
-/** A supplier as it is sent: its standing worked out from the two boxes about it. */
-export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol }>()(
-  S.Struct({
-    revision: S.Int.annotateKey({ description: "The revision the form was opened on" }),
-    name: S.String.annotateKey({ description: "The name" }),
-    country: Country.annotateKey({ description: "The country" }),
-    leadDays: S.Int.annotateKey({ description: "The lead time, in days" }),
-    standing: S.Literals(["active", "inactive", "closed"]).annotateKey({ description: "Whether it is bought from" }),
-    closedOn: S.Option(S.String).annotateKey({ description: "The day it closed, when it has" })
-  })
-) {}
+const supplierDetails = {
+  revision: S.Int.annotateKey({ description: "The revision the form was opened on" }),
+  name: SupplierName.annotateKey({ description: "The name" }),
+  country: Country.annotateKey({ description: "The country" }),
+  leadDays: S.Int.annotateKey({ description: "The lead time, in days" })
+}
+
+const NoClosure = S.Option(ClosedDate).pipe(
+  S.refine(O.isNone, $I.annote("NoClosure", { description: "A supplier that has no closure date" })),
+  S.annotateKey({ description: "No date until the supplier closes" })
+)
+
+const Closure = S.Option(ClosedDate).pipe(
+  S.refine(O.isSome, $I.annote("Closure", { description: "A supplier with a closure date" })),
+  S.annotateKey({ description: "The day the supplier closed" })
+)
+
+/** The supplier as sent, with the closure date governed by its standing. */
+export const Supplier = S.Union([
+  S.Struct({ ...supplierDetails, standing: S.tag("active"), closedOn: NoClosure }),
+  S.Struct({ ...supplierDetails, standing: S.tag("inactive"), closedOn: NoClosure }),
+  S.Struct({ ...supplierDetails, standing: S.tag("closed"), closedOn: Closure })
+]).pipe(
+  $I.annoteSchema("Supplier", { description: "A supplier and its standing as sent from the form" }),
+  S.toTaggedUnion("standing")
+)
+
+export type Supplier = typeof Supplier.Type
 
 /** What each field reads into, before the two about standing become one value. */
 class SupplierFields extends S.Opaque<SupplierFields, { readonly brand: unique symbol }>()(
@@ -83,7 +108,7 @@ class SupplierFields extends S.Opaque<SupplierFields, { readonly brand: unique s
       S.withConstructorDefault(Effect.succeed(true))
     ),
     closedOn: ClosedOnField.annotateKey({ description: "The closed date, as typed" })
-  })
+  }).pipe($I.annoteSchema("SupplierFields", { description: "The supplier fields after reading each box" }))
 ) {}
 
 /**
@@ -92,16 +117,25 @@ class SupplierFields extends S.Opaque<SupplierFields, { readonly brand: unique s
  */
 export const SupplierForm = SupplierFields.pipe(
   S.decodeTo(
-    Supplier,
+    S.toType(Supplier),
     SchemaTransformation.transform({
-      decode: ({ active, ...read }: SupplierFields): Supplier.Encoded => ({
-        ...read,
-        standing: O.match(read.closedOn, { onNone: () => (active ? "active" : "inactive"), onSome: () => "closed" })
-      }),
-      encode: ({ standing, ...sent }: Supplier.Encoded): SupplierFields =>
+      decode: ({ active, closedOn, ...read }: SupplierFields): Supplier =>
+        O.match(closedOn, {
+          onNone: () => {
+            const closing = NoClosure.make(O.none())
+            return active
+              ? Supplier.cases.active.make({ ...read, closedOn: closing })
+              : Supplier.cases.inactive.make({ ...read, closedOn: closing })
+          },
+          onSome: (date) => Supplier.cases.closed.make({ ...read, closedOn: Closure.make(O.some(date)) })
+        }),
+      encode: ({ standing, ...sent }: Supplier): SupplierFields =>
         SupplierFields.make({ ...sent, active: standing === "active" })
     })
-  )
+  ),
+  $I.annoteSchema("SupplierForm", {
+    description: "The supplier form from draft text and choices to a submitted supplier"
+  })
 )
 
 /** The supplier the form sends. */
@@ -124,14 +158,31 @@ export type SupplierValues = SupplierForm.Encoded
 
 /** `Supplier` as it is encoded. */
 export declare namespace Supplier {
-  export interface Encoded {
-    readonly revision: number
-    readonly name: string
-    readonly country: "US" | "CA"
-    readonly leadDays: number
-    readonly standing: "active" | "inactive" | "closed"
-    readonly closedOn: O.Option<string>
-  }
+  export type Encoded =
+    | {
+        readonly revision: number
+        readonly name: string
+        readonly country: "US" | "CA"
+        readonly leadDays: number
+        readonly standing: "active"
+        readonly closedOn: O.Option<string>
+      }
+    | {
+        readonly revision: number
+        readonly name: string
+        readonly country: "US" | "CA"
+        readonly leadDays: number
+        readonly standing: "inactive"
+        readonly closedOn: O.Option<string>
+      }
+    | {
+        readonly revision: number
+        readonly name: string
+        readonly country: "US" | "CA"
+        readonly leadDays: number
+        readonly standing: "closed"
+        readonly closedOn: O.Option<string>
+      }
 }
 
 /** The rule over two fields: read from what was typed, so it is said with the fields' own problems. */

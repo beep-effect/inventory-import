@@ -15,7 +15,6 @@ import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -36,16 +35,24 @@ import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
 
 import * as Form from "./Form.ts"
+import { $FormId } from "./internal/identity.ts"
+
+const $I = $FormId.create("FormHook")
 
 export const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()
 
+const ErrorMessage = S.Union([
+  S.String,
+  S.declare(
+    (error): error is { readonly message: string } => P.hasProperty(error, "message") && P.isString(error.message)
+  ).pipe(
+    $I.annoteSchema("MessageError", { description: "An error with a string message, including inherited messages" })
+  )
+]).pipe($I.annoteSchema("ErrorMessage", { description: "An error TanStack can show as a sentence" }))
+
 /** An error as a sentence: a refusal's own, or a schema issue's message. */
 const sentence = (error: unknown): O.Option<string> =>
-  P.isString(error)
-    ? O.some(error)
-    : P.hasProperty(error, "message") && P.isString(error.message)
-      ? O.some(error.message)
-      : O.none()
+  O.map(S.decodeUnknownOption(ErrorMessage)(error), (value) => (P.isString(value) ? value : value.message))
 
 /** The first thing wrong with the box this is drawn in, as TanStack holds it. */
 const useProblem = (): O.Option<string> => {
@@ -122,7 +129,7 @@ const openedOn = ({
   readonly put: (form: Form.ErrorsHolder) => void
 }): void => {
   put(form)
-  if (!R.isEmptyRecord(problems.fields)) queueMicrotask(() => focusFirstMarked(form))
+  if (Form.Problems.hasFields(problems)) queueMicrotask(() => focusFirstMarked(form))
 }
 
 /**
@@ -290,11 +297,9 @@ export const SwitchField = (props: { readonly label: string }) => {
   )
 }
 
-const isFormSentence = S.is(Form.FormSentence)
-
 /** An error of the whole form as a sentence: the layer's own, with its reference, or a schema's, with none. */
 const formSentence = (error: unknown): O.Option<Form.FormSentence> =>
-  isFormSentence(error) ? O.some(error) : O.map(sentence(error), Form.plainSentence)
+  Form.FormSentence.is(error) ? O.some(error) : O.map(sentence(error), Form.plainSentence)
 
 /**
  * What is wrong that no one box holds: a refusal the server gave of the whole form, or a failure, with the reference

@@ -65,6 +65,7 @@ export class FormSentence extends S.Opaque<FormSentence, { readonly brand: uniqu
   S.Struct({
     sentence: S.String.pipe($I.annoteKey("FormSentence.sentence", { description: "What happened, and what to do" })),
     reference: S.Option(S.String).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
       $I.annoteKey("FormSentence.reference", { description: "The reference of a failure on our side, if any" })
     )
   }).pipe(
@@ -72,7 +73,9 @@ export class FormSentence extends S.Opaque<FormSentence, { readonly brand: uniqu
       description: "A sentence said of a whole form, with the reference of a failure on our side"
     })
   )
-) {}
+) {
+  static readonly is = S.is(FormSentence)
+}
 
 /** `FormSentence` as it is encoded. */
 export declare namespace FormSentence {
@@ -83,15 +86,17 @@ export declare namespace FormSentence {
 }
 
 /** A sentence of the form with no reference: a refusal, or what a schema said of no box. */
-export const plainSentence = (sentence: string): FormSentence => FormSentence.make({ sentence, reference: O.none() })
+export const plainSentence = (sentence: string): FormSentence => FormSentence.make({ sentence })
 
 /** What is wrong with a form: a sentence for the form as a whole, and one for each box, by the box's path. */
 export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol }>()(
   S.Struct({
     form: S.Option(FormSentence).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
       $I.annoteKey("Problems.form", { description: "What is wrong that no one box holds" })
     ),
     fields: S.Record(S.String, S.String).pipe(
+      S.withConstructorDefault(Effect.succeed({})),
       $I.annoteKey("Problems.fields", { description: "What to change in a box, by the box's path" })
     )
   }).pipe(
@@ -99,7 +104,11 @@ export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol
       description: "Every reason a form cannot be sent, said where it can be repaired"
     })
   )
-) {}
+) {
+  static readonly hasFields = (problems: Problems): boolean => !R.isEmptyRecord(problems.fields)
+
+  static readonly hasProblems = (problems: Problems): boolean => O.isSome(problems.form) || Problems.hasFields(problems)
+}
 
 /** `Problems` as it is encoded. */
 export declare namespace Problems {
@@ -110,14 +119,13 @@ export declare namespace Problems {
 }
 
 /** A form with nothing wrong. */
-export const noProblems: Problems = Problems.make({ form: O.none(), fields: {} })
+export const noProblems: Problems = Problems.make({})
 
 /** A sentence about the form as a whole, with no reference, and no box. */
-export const saidOfForm = (sentence: string): Problems =>
-  Problems.make({ form: O.some(plainSentence(sentence)), fields: {} })
+export const saidOfForm = (sentence: string): Problems => Problems.make({ form: O.some(plainSentence(sentence)) })
 
 /** Whether anything is wrong. */
-export const hasProblems = (problems: Problems): boolean => O.isSome(problems.form) || !R.isEmptyRecord(problems.fields)
+export const hasProblems = Problems.hasProblems
 
 /** One issue as a schema or a server reports it: where, and what to do. Standard Schema's own issue. */
 export type PathIssue = StandardSchemaV1Issue
@@ -137,17 +145,19 @@ export const boxPath = (path: ReadonlyArray<PropertyKey | { readonly key: Proper
 
 /** Issues as `Problems`: the first sentence said of each box, and the first said of no box as the form's. */
 export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
-  A.reduce(issues, noProblems, (problems, issue) => {
-    const path = boxPath(O.match(O.fromNullishOr(issue.path), { onNone: A.empty, onSome: identity }))
-    return Str.isEmpty(path)
-      ? Problems.make({
-          form: O.orElse(problems.form, () => O.some(plainSentence(issue.message))),
-          fields: problems.fields
+  A.isReadonlyArrayEmpty(issues)
+    ? noProblems
+    : Problems.make(
+        A.reduce(issues, { form: noProblems.form, fields: noProblems.fields }, (problems, issue) => {
+          const path = boxPath(O.match(O.fromNullishOr(issue.path), { onNone: A.empty, onSome: identity }))
+          if (Str.isEmpty(path)) {
+            return { ...problems, form: O.orElse(problems.form, () => O.some(plainSentence(issue.message))) }
+          }
+          return R.has(problems.fields, path)
+            ? problems
+            : { ...problems, fields: R.set(problems.fields, path, issue.message) }
         })
-      : R.has(problems.fields, path)
-        ? problems
-        : Problems.make({ form: problems.form, fields: R.set(problems.fields, path, issue.message) })
-  })
+      )
 
 const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
 
@@ -162,10 +172,17 @@ export interface Words {
   readonly issues: (error: unknown) => O.Option<ReadonlyArray<PathIssue>>
 }
 
+class NormalizedFieldProblem extends S.Opaque<NormalizedFieldProblem, { readonly brand: unique symbol }>()(
+  S.Struct({
+    path: S.String.pipe($I.annoteKey("NormalizedFieldProblem.path", { description: "The box's path" })),
+    message: S.String.pipe($I.annoteKey("NormalizedFieldProblem.message", { description: "What to change in the box" }))
+  }).pipe($I.annoteSchema("NormalizedFieldProblem", { description: "A refusal put on a box by its path" }))
+) {}
+
 /** A problem a definition puts on one field of its own form: the path is checked against the form's fields. */
 export interface FieldProblem<Values> {
   readonly path: DeepKeys<Values>
-  readonly message: string
+  readonly message: NormalizedFieldProblem["message"]
 }
 
 type Tagged = { readonly _tag: string }
@@ -192,7 +209,7 @@ const mappedFields: {
   (
     error: Tagged,
     refused: Readonly<
-      Record<string, (error: Tagged) => ReadonlyArray<{ readonly path: string; readonly message: string }>>
+      Record<string, (error: Tagged) => ReadonlyArray<Pick<NormalizedFieldProblem, "path" | "message">>>
     >
   ) => Match.value(error).pipe(Match.tags(refused), Match.option)
 )
@@ -241,9 +258,15 @@ export interface Across<Values> {
  * What was typed could not be read: the problems, each on its field. The failure of a submit that never reached
  * its Effect. A screen does not meet it: TanStack Form validates before it submits.
  */
-export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: unique symbol }>()("Unreadable", {
-  problems: Problems
-}) {}
+export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: unique symbol }>()(
+  "Unreadable",
+  {
+    problems: S.Opaque<Problems>()(
+      Problems.pipe($I.annoteKey("Unreadable.problems", { description: "Why the draft could not be read" }))
+    )
+  },
+  $I.annote("Unreadable", { description: "A submission whose draft could not be read" })
+) {}
 
 /** `Unreadable` as it is encoded. */
 export declare namespace Unreadable {
@@ -306,15 +329,20 @@ const define =
     const brokenAcross = (values: Values): ReadonlyArray<PathIssue> =>
       A.getSomes(A.map(rules, (rule) => O.map(rule.problem(values), (message) => ({ path: [rule.path], message }))))
 
-    /** What was typed, read: what is sent, or every problem at once, a rule over two fields with the fields' own. */
-    const read = (values: Values): Result.Result<Payload, Problems> => {
-      const across = brokenAcross(values)
+    const evaluate = (input: {
+      readonly values: unknown
+      readonly across: ReadonlyArray<PathIssue>
+    }): Result.Result<Payload, ReadonlyArray<PathIssue>> => {
+      const { values, across } = input
       return Result.match(decode(values), {
-        onFailure: (error) => Result.fail(problemsOf([...formatIssue(error.issue).issues, ...across])),
-        onSuccess: (payload) =>
-          A.isReadonlyArrayNonEmpty(across) ? Result.fail(problemsOf(across)) : Result.succeed(payload)
+        onFailure: (error) => Result.fail([...formatIssue(error.issue).issues, ...across]),
+        onSuccess: (payload) => (A.isReadonlyArrayNonEmpty(across) ? Result.fail(across) : Result.succeed(payload))
       })
     }
+
+    /** What was typed, read: what is sent, or every problem at once, a rule over two fields with the fields' own. */
+    const read = (values: Values): Result.Result<Payload, Problems> =>
+      Result.mapError(evaluate({ values, across: brokenAcross(values) }), problemsOf)
 
     /**
      * `read` as the Standard Schema TanStack Form validates with. A rule's path is a field's whole path, as TanStack
@@ -324,21 +352,23 @@ const define =
       "~standard": {
         version: 1,
         vendor: "inventory-form",
-        validate: (values) => {
-          const across = isTyped(values) ? brokenAcross(values) : A.empty<PathIssue>()
-          return Result.match(decode(values), {
-            onFailure: (error) => ({ issues: [...formatIssue(error.issue).issues, ...across] }),
-            onSuccess: (value) => (A.isReadonlyArrayNonEmpty(across) ? { issues: across } : { value })
+        validate: (values) =>
+          Result.match(evaluate({ values, across: isTyped(values) ? brokenAcross(values) : A.empty() }), {
+            onFailure: (issues) => ({ issues }),
+            onSuccess: (value) => ({ value })
           })
-        }
       }
     }
 
     const mapped = (error: unknown): O.Option<Problems> =>
       O.map(mappedFields(error, refused), (fields) =>
         Problems.make({
-          form: O.none(),
-          fields: R.fromEntries(A.map(fields, (field) => [field.path, field.message] as const))
+          fields: R.fromEntries(
+            A.map(fields, (field) => {
+              const { path, message } = NormalizedFieldProblem.make(field)
+              return [path, message] as const
+            })
+          )
         })
       )
 
@@ -351,8 +381,7 @@ const define =
         onNone: () => noProblems,
         onSome: (said) =>
           Problems.make({
-            form: O.some(FormSentence.make({ sentence: said.sentence, reference: said.reference })),
-            fields: {}
+            form: O.some(FormSentence.make({ sentence: said.sentence, reference: said.reference }))
           })
       })
 
