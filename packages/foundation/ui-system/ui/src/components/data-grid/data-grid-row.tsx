@@ -15,7 +15,7 @@
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -71,7 +71,10 @@ export const DataGridRowContext = React.createContext<DataGridRowContextValue | 
 type RowRef = (node: HTMLDivElement | null) => void
 
 /** What files row `index`'s element in the grid's map while it is on screen. */
-function fileRow(rowMapRef: RowMapRef, index: number): RowRef {
+const fileRow: {
+  (index: number): (rowMapRef: RowMapRef) => RowRef
+  (rowMapRef: RowMapRef, index: number): RowRef
+} = dual(2, (rowMapRef: RowMapRef, index: number): RowRef => {
   return (node) => {
     if (node) {
       MutableHashMap.set(rowMapRef.current, index, node)
@@ -79,7 +82,7 @@ function fileRow(rowMapRef: RowMapRef, index: number): RowRef {
       MutableHashMap.remove(rowMapRef.current, index)
     }
   }
-}
+})
 
 /**
  * The rows' ref callbacks, one for each grid's map, index and caller's ref, kept while a row with them is on screen, so
@@ -90,20 +93,26 @@ const rowRefs = drawnRefs<HTMLDivElement>(0)
 
 type Cleanup = () => void
 
-function setRef(ref: React.Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup | undefined {
+const setRef: {
+  (value: HTMLDivElement | null): (ref: React.Ref<HTMLDivElement>) => Cleanup | undefined
+  (ref: React.Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup | undefined
+} = dual(2, (ref: React.Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup | undefined => {
   if (typeof ref === "function") {
     const cleanup = ref(value)
     return typeof cleanup === "function" ? cleanup : undefined
   }
   if (ref !== null) ref.current = value
   return undefined
-}
+})
 
 /**
  * The row's own ref and the caller's, as one ref callback, as Radix's `useComposedRefs` gave. A cleanup one of them
  * returns runs when the row goes; a ref that returned none is set to null.
  */
-function composedRefOf(ref: React.Ref<HTMLDivElement> | undefined, own: RowRef): React.RefCallback<HTMLDivElement> {
+const composedRefOf: {
+  (own: RowRef): (ref: React.Ref<HTMLDivElement> | undefined) => React.RefCallback<HTMLDivElement>
+  (ref: React.Ref<HTMLDivElement> | undefined, own: RowRef): React.RefCallback<HTMLDivElement>
+} = dual(2, (ref: React.Ref<HTMLDivElement> | undefined, own: RowRef): React.RefCallback<HTMLDivElement> => {
   if (ref === null || ref === undefined) return own
   const refs: ReadonlyArray<React.Ref<HTMLDivElement>> = [ref, own]
   return (node) => {
@@ -116,7 +125,7 @@ function composedRefOf(ref: React.Ref<HTMLDivElement> | undefined, own: RowRef):
       }
     }
   }
-}
+})
 
 interface DataGridRowProps<TData extends RowData> extends React.ComponentProps<"div"> {
   row: Row<DataGridFeatures, TData>
@@ -169,44 +178,59 @@ interface RowState<TData extends RowData> {
   isRowSelected: boolean
 }
 
-function selectRowState<TData extends RowData>(
-  table: Table<DataGridFeatures, TData>,
-  state: TableState<DataGridFeatures>,
-  row: Row<DataGridFeatures, TData>,
-  rowIndex: number
-): RowState<TData> {
-  const rowId = row.id
-  const activeRange = state.cellSelection[state.cellSelection.length - 1]
-  const editingCell = state.editingCell
-  const activeSearchMatch = table.getActiveSearchMatch()
-  const cellSelectionBounds =
-    table.options.enableSingleCellSelection || table.getHasCellRangeSelection()
-      ? table.getCellSelectionBounds()
-      : EMPTY_CELL_SELECTION_BOUNDS
-  const isRowSelected = !!state.rowSelection[rowId]
-  const currentRow = table.getRowModel().rows[rowIndex]
+const selectRowState: {
+  <TData extends RowData>(
+    state: TableState<DataGridFeatures>,
+    row: Row<DataGridFeatures, TData>,
+    rowIndex: number
+  ): (table: Table<DataGridFeatures, TData>) => RowState<TData>
+  <TData extends RowData>(
+    table: Table<DataGridFeatures, TData>,
+    state: TableState<DataGridFeatures>,
+    row: Row<DataGridFeatures, TData>,
+    rowIndex: number
+  ): RowState<TData>
+} = dual(
+  4,
+  <TData extends RowData>(
+    table: Table<DataGridFeatures, TData>,
+    state: TableState<DataGridFeatures>,
+    row: Row<DataGridFeatures, TData>,
+    rowIndex: number
+  ): RowState<TData> => {
+    const rowId = row.id
+    const activeRange = state.cellSelection[state.cellSelection.length - 1]
+    const editingCell = state.editingCell
+    const activeSearchMatch = table.getActiveSearchMatch()
+    const cellSelectionBounds =
+      table.options.enableSingleCellSelection || table.getHasCellRangeSelection()
+        ? table.getCellSelectionBounds()
+        : EMPTY_CELL_SELECTION_BOUNDS
+    const isRowSelected = !!state.rowSelection[rowId]
+    const currentRow = table.getRowModel().rows[rowIndex]
 
-  return {
-    visibleCells: (currentRow?.id === rowId ? currentRow : row).getVisibleCells(),
-    columnSizing: state.columnSizing,
-    rowHeight: state.rowHeight,
-    focusedColumnId:
-      state.focusedHeaderColumnId === null && activeRange?.anchorRowId === rowId ? activeRange.anchorColumnId : null,
-    editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
-    cellSelectionKey:
-      !isRowSelected && getHasKeys(state.rowSelection) ? "" : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
-    searchMatchColumns: O.match(MutableHashMap.get(table.getSearchMatchesByRowId(), rowId), {
-      onNone: () => null,
-      onSome: identity
-    }),
-    activeSearchColumnId: activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
-    presenceColumns: O.match(MutableHashMap.get(table.getCellPresenceByRowId(), rowId), {
-      onNone: () => null,
-      onSome: identity
-    }),
-    isRowSelected
+    return {
+      visibleCells: (currentRow?.id === rowId ? currentRow : row).getVisibleCells(),
+      columnSizing: state.columnSizing,
+      rowHeight: state.rowHeight,
+      focusedColumnId:
+        state.focusedHeaderColumnId === null && activeRange?.anchorRowId === rowId ? activeRange.anchorColumnId : null,
+      editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
+      cellSelectionKey:
+        !isRowSelected && getHasKeys(state.rowSelection) ? "" : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
+      searchMatchColumns: O.match(MutableHashMap.get(table.getSearchMatchesByRowId(), rowId), {
+        onNone: () => null,
+        onSome: identity
+      }),
+      activeSearchColumnId: activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
+      presenceColumns: O.match(MutableHashMap.get(table.getCellPresenceByRowId(), rowId), {
+        onNone: () => null,
+        onSome: identity
+      }),
+      isRowSelected
+    }
   }
-}
+)
 
 function getHasKeys(object: object) {
   for (const _ in object) return true

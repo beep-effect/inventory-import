@@ -124,28 +124,36 @@ export interface OptimisticWrite<Input, A, E, R> {
 const pressCount = Atom.make(0).pipe(Atom.keepAlive)
 
 /** Reads one changed read again and waits until it has answered; a failure to read is the read's own to show. */
-const readAgain = (
-  registry: AtomRegistry.AtomRegistry,
-  read: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>
-): Effect.Effect<void> =>
-  Effect.callback<void>((resume) => {
-    registry.refresh(read)
-    let answered = false
-    let stop: (() => void) | undefined
-    stop = registry.subscribe(
-      read,
-      (result) => {
-        if (result.waiting || answered) return
-        answered = true
-        stop?.()
-        resume(Effect.void)
-      },
-      { immediate: true }
-    )
-    // Answered before the subscription was returned (a read already held): let it go now.
-    if (answered) stop()
-    return Effect.sync(() => stop?.())
-  })
+const readAgain: {
+  (
+    read: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>
+  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<void>
+  (registry: AtomRegistry.AtomRegistry, read: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>): Effect.Effect<void>
+} = dual(
+  2,
+  (
+    registry: AtomRegistry.AtomRegistry,
+    read: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>
+  ): Effect.Effect<void> =>
+    Effect.callback<void>((resume) => {
+      registry.refresh(read)
+      let answered = false
+      let stop: (() => void) | undefined
+      stop = registry.subscribe(
+        read,
+        (result) => {
+          if (result.waiting || answered) return
+          answered = true
+          stop?.()
+          resume(Effect.void)
+        },
+        { immediate: true }
+      )
+      // Answered before the subscription was returned (a read already held): let it go now.
+      if (answered) stop()
+      return Effect.sync(() => stop?.())
+    })
+)
 
 /**
  * One optimistic write as an atom: set it to the input. Its value is the latest press's result; every press runs to

@@ -12,6 +12,7 @@ import { assertDefined, assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -34,7 +35,10 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
   "@inventory/client/test/SignOut.atoms.test/RowServer"
 ) {}
 
-const someone = (id: string, organization: string) =>
+const someone: {
+  (organization: string): (id: string) => O.Option<Member>
+  (id: string, organization: string): O.Option<Member>
+} = dual(2, (id: string, organization: string): O.Option<Member> =>
   O.some(
     Member.make({
       id: MemberId.make(id),
@@ -44,6 +48,7 @@ const someone = (id: string, organization: string) =>
       organizationName: DisplayName.make(organization)
     })
   )
+)
 
 const world = () => {
   const signedIn = Atom.make(someone("mem_dana", "org_prairie"))

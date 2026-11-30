@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -81,7 +82,10 @@ type ItemsQuestion = {
  * page past the last goes to the last, instead of "Page 999 of 8" over an empty table. Said in the address, so the
  * table and the question agree; done where the answer is read, never after a render.
  */
-const correctAddress = (asked: ItemsQuestion["query"], pageCount: O.Option<number>) => {
+const correctAddress: {
+  (pageCount: O.Option<number>): (asked: ItemsQuestion["query"]) => void
+  (asked: ItemsQuestion["query"], pageCount: O.Option<number>): void
+} = dual(2, (asked: ItemsQuestion["query"], pageCount: O.Option<number>): void => {
   if (window.location.pathname !== "/items") return
   const next = new URLSearchParams(window.location.search)
   const before = next.toString()
@@ -96,7 +100,7 @@ const correctAddress = (asked: ItemsQuestion["query"], pageCount: O.Option<numbe
   const after = next.toString()
   if (after !== before)
     navigate(`${window.location.pathname}${Str.isEmpty(after) ? "" : `?${after}`}`, { replace: true })
-}
+})
 
 /**
  * The page of items the address asks for. One read whose question comes from the address: when the question changes

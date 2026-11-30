@@ -9,6 +9,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -27,10 +28,18 @@ import {
   replaySentence
 } from "../src/commands/Check/CheckReplay.schema.ts"
 
-const run = (name: string, conclusion: O.Option<string>, completed_at: O.Option<string>) =>
+const run: {
+  (conclusion: O.Option<string>, completed_at: O.Option<string>): (name: string) => CheckRun
+  (name: string, conclusion: O.Option<string>, completed_at: O.Option<string>): CheckRun
+} = dual(3, (name: string, conclusion: O.Option<string>, completed_at: O.Option<string>): CheckRun =>
   CheckRun.make({ name, conclusion, completed_at })
-const row = (job: ProfileJob, pull: number, skips: boolean, conclusion: O.Option<string>) =>
+)
+const row: {
+  (pull: number, skips: boolean, conclusion: O.Option<string>): (job: ProfileJob) => ReplayRow
+  (job: ProfileJob, pull: number, skips: boolean, conclusion: O.Option<string>): ReplayRow
+} = dual(4, (job: ProfileJob, pull: number, skips: boolean, conclusion: O.Option<string>): ReplayRow =>
   ReplayRow.make({ pull, commit: `${pull}abcdef0123456789`, job, skips, conclusion })
+)
 
 describe("a job's check on a commit", () => {
   it.effect("is decoded from a page of GitHub's answer, a check still running among them", () =>

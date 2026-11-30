@@ -2,7 +2,7 @@
 type: Goal
 title: "Infra"
 description: "@beep/infra declares the app's Cloudflare resources and the repository's GitHub settings as Alchemy stacks; sign-up is closed with a first-admin path; the seed rows leave the migration. Built and checked on this machine only: it stops before the first step that touches anything outside it."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -54,10 +54,12 @@ the 1Password reference for `TYPESAFE_AI_API_KEY` is never resolved and is given
 
 ## Where it stands
 
-Every acceptance line holds on this machine. The goal stays active: the deploy and what it settles are in
-[PLAN](PLAN.md), "What cannot be known until the first apply" and "What Benjamin does by hand".
+Done on 2026-11-29. Every acceptance line held on this machine, and production has answered since 2026-11-25.
+What the first applies settled, and the two things left in Benjamin's accounts (Always Use HTTPS, production's model
+key), are in [PLAN](PLAN.md), "Current blocker" and "What the applies showed".
 
 ## Decisions
 
 In [the exploration's DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md): "infra I1" to "infra I9",
-"infra brief", "order of work after xlsx".
+"infra brief", "order of work after xlsx". Closed by [infra closes, with three checks listed as not
+verified](../../explorations/ideal-architecture/decisions/2026-11-29-infra-closes-with-three-checks-not-verified.md) (2026-11-29).

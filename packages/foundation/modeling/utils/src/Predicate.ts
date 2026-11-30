@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/Predicate.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/Predicate.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Predicate helpers and re-exports for structural runtime checks.
  *
@@ -122,8 +122,6 @@ const makeChainRefinement =
     A.every(refinements, (refinement) => refinement(self));
 
 /**
- * Re-export of all helpers from `effect/Predicate`.
- *
  * **Example** (Import Predicate helpers)
  *
  * ```ts
@@ -147,8 +145,10 @@ export * from "effect/Predicate";
  * ```ts
  * import * as P from "@beep/utils/Predicate"
  *
- * const value = new Proxy({}, { ownKeys: () => { throw new Error("blocked") } })
- * console.log(P.hasInspectableObjectShape(value))
+ * // A revoked proxy fails every trap with a TypeError.
+ * const { proxy, revoke } = Proxy.revocable({}, {})
+ * revoke()
+ * console.log(P.hasInspectableObjectShape(proxy)) // false
  * ```
  *
  * @category utilities

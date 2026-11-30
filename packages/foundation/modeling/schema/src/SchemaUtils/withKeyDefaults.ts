@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/schema/src/SchemaUtils/withKeyDefaults.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/schema/src/SchemaUtils/withKeyDefaults.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Schema fields that attach the same default value for constructor
  * creation and missing-key decoding.
@@ -7,10 +7,10 @@
  * @since 0.0.0
  */
 
-import { $SchemaId } from "@beep/identity/packages";
 import * as A from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as S from "effect/Schema";
+import { $SchemaId } from "../internal/SchemaId.ts";
 
 const $I = $SchemaId.create("SchemaUtils/withKeyDefaults");
 

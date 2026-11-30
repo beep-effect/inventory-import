@@ -1,0 +1,343 @@
+/**
+ * `Import.predict` against the memory host: for any run of an import's acts, sent by an editor, a viewer or a member of
+ * another organization, each act predicted from the state and cursor the member's screen reads is what the host then
+ * does with the same send: the same events at the same numbers and the state after them, or the same rejection. A
+ * screen shows a press's change from `predict` (`makeModelAtoms`' `predicted`), so a prediction that differs from the
+ * host shows the person something that will not happen. Said plainly: a property test over generated runs, not a
+ * proof.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
+
+import type { ClientOf } from "@alchemy.run/domain/Api"
+import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
+import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
+
+import type { Session } from "../src/Actor/Session.middleware.ts"
+import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
+import { CatalogServerApi } from "../src/CatalogServer.api.ts"
+import type { ImportCommand } from "../src/Import/commands/ImportCommand.union.ts"
+import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
+import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
+
+const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
+
+/** Who may send an act: an editor of the import's organization, a viewer of it, and an admin of another. */
+const actors = {
+  ana: Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }),
+  priya: Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }),
+  elena: Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
+}
+
+type Who = keyof typeof actors
+
+/**
+ * Who sends an act, as a number a run is generated with: Ana four times in six, so a run gets past its first refusal,
+ * then Priya and Elena.
+ */
+const Sender = S.Int.check(S.isBetween({ minimum: 0, maximum: 5 }))
+const whoOf = (sender: number): Who => (sender < 4 ? "ana" : sender === 4 ? "priya" : "elena")
+
+/**
+ * How far a number a screen sends is from the one the state holds: one behind, the same three times in five, one
+ * ahead. A screen that is behind or ahead is refused; only the same is taken.
+ */
+const Off = S.Int.check(S.isBetween({ minimum: 0, maximum: 4 }))
+const offOf = (off: number): number => (off === 0 ? -1 : off === 4 ? 1 : 0)
+const Small = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
+
+/** One act of the run, with what its command is made from. */
+const Step = S.TaggedUnion({
+  Stage: { who: Sender, rows: Small },
+  Match: { who: Sender, inB: S.Boolean, saw: Off, opening: Off },
+  Suggest: { who: Sender },
+  Confirm: {
+    who: Sender,
+    seen: Off,
+    planAt: Off,
+    asShown: S.Boolean,
+    created: Small,
+    updated: Small,
+    already: Small,
+    addsUp: S.Boolean
+  },
+  TakeBack: { who: Sender, seen: Off, kept: Small, keptReplaced: Small },
+  Reopen: { who: Sender, seen: Off },
+  Remove: { who: Sender, seen: Off }
+})
+type Step = typeof Step.Type
+
+/** The acts after Ana stages the file: up to eight, anyone's, in any order. */
+const Rest = S.Array(Step).check(S.isMaxLength(8))
+
+type Clients = {
+  readonly member: ClientOf<typeof CatalogMemberApi>
+  readonly server: ClientOf<typeof CatalogServerApi>
+}
+
+/** What sending an act can fail with: each command's refusals, and what its Api adds. */
+type Refused =
+  | Effect.Error<ReturnType<Clients["server"]["StageImport"]>>
+  | Effect.Error<ReturnType<Clients["member"]["MatchColumn"]>>
+  | Effect.Error<ReturnType<Clients["server"]["RecordSuggestion"]>>
+  | Effect.Error<ReturnType<Clients["server"]["ConfirmImport"]>>
+  | Effect.Error<ReturnType<Clients["server"]["TakeBackImport"]>>
+  | Effect.Error<ReturnType<Clients["member"]["ReopenImport"]>>
+  | Effect.Error<ReturnType<Clients["server"]["RemoveImport"]>>
+
+/** What reading the import back can fail with, an import not there for Ana included. */
+type ReadFailed =
+  | Effect.Error<ReturnType<Clients["member"]["ImportStatus"]["snapshot"]>>
+  | Effect.Error<ReturnType<Clients["member"]["ImportStatus"]["list"]>>
+  | Effect.Error<ReturnType<Clients["member"]["ImportStatus"]["get"]>>
+  | Cause.NoSuchElementError
+
+/** What one act is: its command, as `predict` takes it, and its send through the Api that serves it. */
+interface Act {
+  readonly command: ImportCommand
+  readonly send: (clients: Clients, options: SendOptions) => Effect.Effect<Sent, Refused>
+}
+
+/**
+ * How each act is sent: under the id its prediction was made with, and `strong`, so it answers once the view has
+ * applied it. A read is judged on the key's state before any wait for `atLeast` (`@alchemy.run/domain/src/Api.ts`,
+ * `judgedRead`), and the organization is in the state: a read that overtakes the staging is refused.
+ */
+interface SendOptions {
+  readonly commandId: string
+  readonly consistency: "strong"
+}
+
+/** The part of a command's answer the test reads: what it committed. */
+interface Sent {
+  readonly commits: ReadonlyArray<{ readonly stream: string; readonly version: number }>
+}
+
+/** The import's numbers a screen reads them by; an import not staged, or removed, has none. */
+interface Numbers {
+  readonly changes: number
+  readonly rows: number
+  readonly matching: number
+  readonly confirms: number
+}
+const numbersOf = (state: ImportState.State): Numbers =>
+  ImportState.guards.Unstaged(state) || ImportState.guards.Removed(state)
+    ? { changes: 0, rows: 0, matching: 0, confirms: 0 }
+    : { changes: state.changes, rows: state.rows, matching: state.matching, confirms: state.confirms }
+
+/** The act a step makes, on the state the sender's screen holds. */
+const actOf: {
+  (state: ImportState.State): (step: Step) => Act
+  (step: Step, state: ImportState.State): Act
+} = dual(2, (step: Step, state: ImportState.State): Act => {
+  const { changes, confirms, matching, rows } = numbersOf(state)
+  const last = (off: number): number => changes + offOf(off)
+  return Step.match(step, {
+    Stage: ({ rows }): Act => {
+      const input = { importId, fileName: "items.csv", rows, columns: columnsByHeading }
+      return { command: StageImport.Command.make(input), send: (c, o) => c.server.StageImport(input, o) }
+    },
+    Match: ({ inB, opening, saw }): Act => {
+      const input = {
+        importId,
+        columns: inB ? skuInB : skuInA,
+        saw: matching + offOf(saw),
+        opening: confirms + offOf(opening)
+      }
+      return { command: MatchColumn.Command.make(input), send: (c, o) => c.member.MatchColumn(input, o) }
+    },
+    Suggest: (): Act => {
+      const input = { importId }
+      return { command: RecordSuggestion.Command.make(input), send: (c, o) => c.server.RecordSuggestion(input, o) }
+    },
+    Confirm: ({ addsUp, already, asShown, created, planAt, seen, updated }): Act => {
+      const rest = rows - created - updated - already
+      const input = {
+        importId,
+        seen: last(seen),
+        planAt: last(planAt),
+        shown: "plan-1",
+        plan: asShown ? "plan-1" : "plan-2",
+        created,
+        updated,
+        already,
+        notImported: addsUp && rest >= 0 ? rest : 1
+      }
+      return { command: ConfirmImport.Command.make(input), send: (c, o) => c.server.ConfirmImport(input, o) }
+    },
+    TakeBack: ({ kept, keptReplaced, seen }): Act => {
+      const input = { importId, seen: last(seen), kept, keptReplaced }
+      return { command: TakeBackImport.Command.make(input), send: (c, o) => c.server.TakeBackImport(input, o) }
+    },
+    Reopen: ({ seen }): Act => {
+      const input = { importId, seen: last(seen) }
+      return { command: ReopenImport.Command.make(input), send: (c, o) => c.member.ReopenImport(input, o) }
+    },
+    Remove: ({ seen }): Act => {
+      const input = { importId, seen: last(seen) }
+      return { command: RemoveImport.Command.make(input), send: (c, o) => c.server.RemoveImport(input, o) }
+    }
+  })
+})
+
+/** The model on a memory host of its own, and a client of each Api for each of the three. */
+const hosted: Effect.Effect<Readonly<Record<Who, Clients>>, never, Scope.Scope> = Effect.gen(function* () {
+  const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(InMemory.make().layer)))
+  const clientsAs = Effect.fnUntraced(function* (
+    session: Layer.Layer<Session>
+  ): Effect.fn.Return<Clients, never, Scope.Scope> {
+    const over = Layer.merge(session, Layer.succeedContext(model))
+    const member = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
+    const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
+    return {
+      member: Context.get(member, CatalogMemberApi.Client),
+      server: Context.get(server, CatalogServerApi.Client)
+    }
+  })
+  return {
+    ana: yield* clientsAs(sessionAs(actors.ana)),
+    priya: yield* clientsAs(sessionAs(actors.priya)),
+    elena: yield* clientsAs(sessionAs(actors.elena))
+  }
+})
+
+/**
+ * Every act of a run, each predicted from what Ana's screen holds and then sent: what the host does is what was
+ * predicted. Answers how many acts were taken.
+ */
+const sameAsTheHost = Effect.fnUntraced(function* (
+  steps: ReadonlyArray<Step>
+): Effect.fn.Return<number, ReadFailed, Scope.Scope> {
+  const clients = yield* hosted
+  const ana = clients.ana.member
+  let last: O.Option<Sent["commits"]> = O.none()
+  let accepted = 0
+  yield* Effect.forEach(
+    steps,
+    Effect.fnUntraced(function* (step, index): Effect.fn.Return<void, ReadFailed> {
+      // What Ana's screen holds: the view's state and cursor once it has every write so far.
+      const held = yield* O.match(last, {
+        onNone: () => Effect.succeed({ state: Import.definition.initial, cursor: 0 }),
+        onSome: (commits) =>
+          ana.ImportStatus.snapshot(importId, { atLeast: commits }).pipe(
+            Effect.flatMap(({ cursor, state }) =>
+              Effect.map(Effect.fromOption(O.fromNullOr(state)), (state) => ({ state, cursor }))
+            )
+          )
+      })
+      const act = actOf(step, held.state)
+      const commandId = `step-${index}`
+      const now = yield* DateTime.now
+      const prediction = Import.predict(held.state, act.command, {
+        now,
+        version: held.cursor,
+        commandId,
+        context: Context.make(CurrentActor, actors[whoOf(step.who)])
+      })
+      const sent = yield* Effect.result(act.send(clients[whoOf(step.who)], { commandId, consistency: "strong" }))
+      if ("rejection" in prediction) {
+        expect(sent).toEqual(Result.fail(prediction.rejection))
+        return
+      }
+      // A prediction the model cannot make here is a failure too: every `decide` of an import runs synchronously.
+      expect("events" in prediction ? "Accepted" : prediction).toBe("Accepted")
+      if (!("events" in prediction)) return
+      const receipt = yield* Result.match(sent, {
+        onFailure: (refused) => Effect.die(refused),
+        onSuccess: Effect.succeed
+      })
+      accepted += 1
+      last = O.some(receipt.commits)
+      const recorded = yield* ana.ImportStatus.list(importId, { atLeast: receipt.commits, after: held.cursor })
+      expect(A.map(recorded.entries, ({ event }) => event)).toEqual(prediction.events)
+      expect(A.map(recorded.entries, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
+        A.map(prediction.envelopes, (envelope) => [envelope.seq, envelope.commandId])
+      )
+      const after = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
+      expect(after).toEqual(prediction.state)
+    }),
+    { concurrency: 1, discard: true }
+  )
+  return accepted
+})
+
+describe("Import.predict, against the memory host", () => {
+  it.effect(
+    "an import staged, matched, confirmed, taken back, opened again and removed: each as predicted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      ConsistencyTimeout | ImportNotFound | Cause.NoSuchElementError | NotPermitted | NotSignedIn | RpcClientError,
+      Scope.Scope
+    > {
+      const accepted = yield* sameAsTheHost([
+        Step.cases.Stage.make({ who: 0, rows: 3 }),
+        Step.cases.Match.make({ who: 0, inB: false, saw: 2, opening: 2 }),
+        // The same columns again: taken, with nothing recorded.
+        Step.cases.Match.make({ who: 0, inB: false, saw: 2, opening: 2 }),
+        Step.cases.Confirm.make({
+          who: 0,
+          seen: 2,
+          planAt: 2,
+          asShown: true,
+          created: 2,
+          updated: 1,
+          already: 0,
+          addsUp: true
+        }),
+        // Nothing kept, so nothing stays in force and the import can be removed.
+        Step.cases.TakeBack.make({ who: 0, seen: 2, kept: 0, keptReplaced: 0 }),
+        Step.cases.Reopen.make({ who: 0, seen: 2 }),
+        Step.cases.Remove.make({ who: 0, seen: 2 })
+      ])
+      expect(accepted).toBe(7)
+    }, Effect.scoped)
+  )
+
+  it.effect.prop(
+    "an act predicted from what the screen holds is what the host does with the same send",
+    { rows: Small, rest: Rest },
+    Effect.fnUntraced(function* ({
+      rest,
+      rows
+    }): Effect.fn.Return<
+      void,
+      ConsistencyTimeout | ImportNotFound | Cause.NoSuchElementError | NotPermitted | NotSignedIn | RpcClientError,
+      Scope.Scope
+    > {
+      const accepted = yield* sameAsTheHost([Step.cases.Stage.make({ who: 0, rows }), ...rest])
+      // Ana's staging is always taken, so every run compares at least one accepted act.
+      expect(accepted).toBeGreaterThan(0)
+    }, Effect.scoped),
+    { arbitrary: { runs: 60 } }
+  )
+})

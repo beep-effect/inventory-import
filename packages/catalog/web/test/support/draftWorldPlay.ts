@@ -201,7 +201,10 @@ export interface Play {
  * nothing (a return to the tab while a read is already out), so a run of forty commands is up to forty things that
  * happened.
  */
-const enabledIn = (world: World, may: Play): ReadonlyArray<ReadonlyArray<Command>> => {
+const enabledIn: {
+  (may: Play): (world: World) => ReadonlyArray<ReadonlyArray<Command>>
+  (world: World, may: Play): ReadonlyArray<ReadonlyArray<Command>>
+} = dual(2, (world: World, may: Play): ReadonlyArray<ReadonlyArray<Command>> => {
   const { draft } = world.current
   const reading = draft.onScreen && O.isSome(draft.held)
   const seen = regionShows(world)
@@ -272,7 +275,7 @@ const enabledIn = (world: World, may: Play): ReadonlyArray<ReadonlyArray<Command
     when(may.elsewhere && !world.current.server.open, C.SomeoneReopens.make({}))
   ]
   return A.filter(kinds, A.isReadonlyArrayNonEmpty)
-}
+})
 
 /** The review opened on an import with these decisions, as the page opens it: the view read first, then the step. */
 export const opened = (decisions: SavedDecisions): World => {
@@ -333,7 +336,10 @@ const shortest = (commands: ReadonlyArray<Command>): ReadonlyArray<Command> => {
  * Draws each command from what is enabled when its turn comes, then checks the whole ordering. A failure is thrown
  * under its shortest ordering, as words, with what did not hold.
  */
-const playIn = (choices: Choices, may: Play): void => {
+const playIn: {
+  (may: Play): (choices: Choices) => void
+  (choices: Choices, may: Play): void
+} = dual(2, (choices: Choices, may: Play): void => {
   const world = opened({})
   const commands: Array<Command> = []
   for (const [kind, which] of choices) {
@@ -362,7 +368,7 @@ const playIn = (choices: Choices, may: Play): void => {
       )}\n${reason.value}`
     )
   })
-}
+})
 
 /** What one event does to the world: the draft steps, and the world does what it asks. */
 export const dispatch: {

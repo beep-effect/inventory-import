@@ -1,6 +1,7 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/schema/test/collectAnnotationsAt.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/schema/test/collectAnnotationsAt.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { collectAnnotationsAt } from "@beep/schema/SchemaUtils/collectAnnotationsAt";
 import { it } from "@effect/vitest";
+import { throwInTest } from "@beep/test-throw";
 import { describe, expect } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
@@ -147,9 +148,7 @@ describe("collectAnnotationsAt", () => {
   });
 
   it("propagates errors thrown by a Suspend thunk", () => {
-    const Broken = S.suspend((): S.Codec<string> => {
-      throw new Error("boom");
-    });
+    const Broken = S.suspend((): S.Codec<string> => throwInTest(new Error("boom")));
 
     expect(() => collectAnnotationsAt(Broken, "traversalLabel")).toThrow("boom");
   });

@@ -45,8 +45,9 @@ can do about it.
   upload and read no error words.
 - **A defect reads as a server error does**: "Something went wrong on our side. It may not have gone through. Reload
   the page to see what is stored before trying again." A defect in the browser may also mean the action did not go
-  through, so it never says "try again" first. Its text and stack go to the console as the whole cause, never to the
-  screen. Check: `packages/client/test/SayError.test.ts`, "saying a cause".
+  through, so it never says "try again" first. Its text and stack never reach the screen: in development the whole
+  cause goes to the console, and a deployed page's console says only that there was a defect, its tag and its
+  reference. Check: `packages/client/test/SayError.test.ts`, "saying a cause".
 - **A failure on our side has a reference, on a line of its own** (Benjamin, 2026-11-29): under the sentence,
   "Reference" and the whole trace id, 32 characters, in a toast and in an alert alike (`referenceLine(said)` for a
   text, `ReferenceLine` from `@inventory/ui/ReferenceLine` for a screen). Only the "on our side" sentence carries one:
@@ -99,10 +100,12 @@ can do about it.
   `@inventory/catalog-web/LazyScreen`, never `React.lazy`: one that did not load draws `NewerVersion` in its place, not
   a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk`), never `void import(…)`: one
   that does not load is logged at Debug, and no rejection goes unhandled. `React.lazy` stays only where a package
-  cannot import both the client and the UI: the data-table filters in `packages/ui` and the review's phone drawer.
+  cannot import both the client and the UI: the two data-table filters in `packages/foundation/ui-system/ui` and the
+  review's phone drawer.
   Check: `packages/client/test/SayError.test.ts` ("a chunk of the page's code that did not load, and a file moved on
   disk"), `packages/catalog/web/test/ReaderWorker.test.ts` and `packages/catalog/web/test/LazyScreen.test.ts`;
-  `rg 'React\.lazy\(|void import\(' apps packages --glob '!**/test/**'` names only those three places.
+  `rg 'React\.lazy\(' apps packages --glob '!**/test/**'` names only those three calls, and the same search for
+  `void import\(` names no code.
 - **A routine refusal is one log line with no stack** (Benjamin, 2026-11-29): a 403, a 404 or a 409 is the app
   working, not a bug. Every error class with a 4xx `httpApiStatus` declares its level, `[ErrorReporter.severity]`:
   Warn for a 409 and a 429, Info for the rest. The server's reporter (`apps/inventory/src/server/Observability.layer.ts`,
@@ -123,6 +126,13 @@ can do about it.
   `app.not_signed_in.cause`, and the person reads "You are signed in as someone else in this browser. Reload to carry
   on as them." for the second. Check: `packages/client/test/SayError.test.ts`, "says who is not signed in by its
   cause".
+- **A stale page says so before it reloads** (Benjamin, 2026-11-29): a page opened for one member, once the browser's
+  session is somebody else's or has ended, shows that sentence over the page with a Reload button and stays as it is
+  until the person presses it (`stalePage` and `reloadStalePage` in `@inventory/access-web/Session`, drawn by
+  `StalePage` in the app's frame). Until then it asks and writes nothing as whoever is signed in now. The person's own
+  sign-out, sign-in as another account and switch of organization still go at once. Check:
+  `apps/inventory/test/web/session.test.ts`, "says so first, and is left only when the person presses Reload"; change
+  the session in another tab, press a page, and read the sentence.
 - **A confirm or take-back that fails on our side leaves an Activity entry** (Benjamin, 2026-11-29): "Import failed,
   nothing was written" or "Take-back failed, nothing was changed", with the file's name, who tried and the reference
   (the request's trace id, `Activity.reference`; none when no span is there), and no count. Only a defect writes it:

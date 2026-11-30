@@ -12,6 +12,7 @@
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
+import { dual } from "effect/Function"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { Cell, RowData } from "@tanstack/react-table"
@@ -214,9 +215,12 @@ function DataGridCustomCellContentImpl<TData extends RowData>({
 
 // A cell's row and column as one key that reads back to exactly the two ids, whatever they hold: the row id's length
 // comes first, so a separator inside an id cannot move the split (`getCellKey` joins them with a separator).
-function cellPairKey(rowId: string, columnId: string) {
+const cellPairKey: {
+  (columnId: string): (rowId: string) => string
+  (rowId: string, columnId: string): string
+} = dual(2, (rowId: string, columnId: string): string => {
   return `${rowId.length}:${rowId}${columnId}`
-}
+})
 
 function cellPairOf(key: string) {
   const colon = key.indexOf(":")
@@ -228,25 +232,38 @@ function cellPairOf(key: string) {
 // something reads it and lets go with its finalizer: one family per table, keyed by the cell's row and column.
 const cellUpdates = new WeakMap<object, (pairKey: string) => Atom.Atom<number>>()
 
-function cellUpdatesOf<TData extends RowData>(
-  table: Cell<DataGridFeatures, TData>["table"],
-  rowId: string,
-  columnId: string
-) {
-  let family = cellUpdates.get(table)
-  if (family === undefined) {
-    family = Atom.family((pairKey: string) => {
-      const position = cellPairOf(pairKey)
-      return Atom.readable((get) => {
-        let count = 0
-        get.addFinalizer(table.subscribeCell(position.rowId, position.columnId, () => get.setSelf(++count)))
-        return count
+const cellUpdatesOf: {
+  (
+    rowId: string,
+    columnId: string
+  ): <TData extends RowData>(table: Cell<DataGridFeatures, TData>["table"]) => Atom.Atom<number>
+  <TData extends RowData>(
+    table: Cell<DataGridFeatures, TData>["table"],
+    rowId: string,
+    columnId: string
+  ): Atom.Atom<number>
+} = dual(
+  3,
+  <TData extends RowData>(
+    table: Cell<DataGridFeatures, TData>["table"],
+    rowId: string,
+    columnId: string
+  ): Atom.Atom<number> => {
+    let family = cellUpdates.get(table)
+    if (family === undefined) {
+      family = Atom.family((pairKey: string) => {
+        const position = cellPairOf(pairKey)
+        return Atom.readable((get) => {
+          let count = 0
+          get.addFinalizer(table.subscribeCell(position.rowId, position.columnId, () => get.setSelf(++count)))
+          return count
+        })
       })
-    })
-    cellUpdates.set(table, family)
+      cellUpdates.set(table, family)
+    }
+    return family(cellPairKey(rowId, columnId))
   }
-  return family(cellPairKey(rowId, columnId))
-}
+)
 
 // Live updates patch rows in place, so the `cell` prop never changes; this
 // re-renders on each update and skips the compiler, which would cache on it.

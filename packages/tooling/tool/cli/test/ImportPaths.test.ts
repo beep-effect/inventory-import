@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 
 import { RepairLeft, faultSentence, leftSentence } from "../src/commands/Laws/EffectImports.schema.ts"
@@ -45,11 +46,23 @@ const layout: Layout = {
 }
 
 // The statements are put together from two halves, so the rule does not read this file's fixtures as its imports.
-const from = (clause: string, source: string) => `import ${clause} from "${source}"`
+const from: {
+  (source: string): (clause: string) => string
+  (clause: string, source: string): string
+} = dual(2, (clause: string, source: string): string => `import ${clause} from "${source}"`)
 const lines = (all: ReadonlyArray<string>) => `${A.join(all, "\n")}\n`
-const said = (file: string, source: string) =>
+const said: {
+  (source: string): (file: string) => ReadonlyArray<string>
+  (file: string, source: string): ReadonlyArray<string>
+} = dual(2, (file: string, source: string): ReadonlyArray<string> =>
   A.map(judgePaths(layout)(file, source), (hit) => faultSentence(hit.fault))
-const written = (file: string, source: string) => repairPaths(layout)(file, source)
+)
+type Written = { readonly text: string; readonly left: ReadonlyArray<RepairLeft> }
+
+const written: {
+  (source: string): (file: string) => Written
+  (file: string, source: string): Written
+} = dual(2, (file: string, source: string): Written => repairPaths(layout)(file, source))
 
 describe("laws imports, IM-4: a test imports its package by name", () => {
   const test = "packages/review/test/Kept.test.ts"

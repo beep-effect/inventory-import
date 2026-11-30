@@ -45,7 +45,9 @@ export class IdentityApi extends HttpApiGroup.make("identity")
         "Open: it answers for nobody too, so the page can show sign-in without a failed request. Always 200; `status` says whether nobody is signed in, someone is signed in but in no organization, or a member is ready to act."
       ),
     HttpApiEndpoint.get("members", "/members", {
-      success: S.Array(Member).annotate({ description: "Every member of the caller's organization" })
+      success: S.Array(
+        S.suspend(() => Member).annotateKey({ description: "One member of the caller's organization" })
+      ).annotate({ description: "Every member of the caller's organization" })
     })
       .middleware(Identity)
       .annotate(OpenApi.Summary, "The people in the actor's organization")
@@ -78,7 +80,9 @@ const memberId = {
 export class PeopleApi extends HttpApiGroup.make("people")
   .add(
     HttpApiEndpoint.get("list", "/", {
-      success: S.Array(Person).annotate({ description: "Every member of the caller's organization" })
+      success: S.Array(
+        S.suspend(() => Person).annotateKey({ description: "One person on the organization's People page" })
+      ).annotate({ description: "Every member of the caller's organization" })
     })
       .annotate(OpenApi.Summary, "List the people of the caller's organization")
       .annotate(
