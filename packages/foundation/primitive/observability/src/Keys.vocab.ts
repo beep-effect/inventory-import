@@ -67,6 +67,7 @@ export const SpanKey = LiteralKit([
   "gen_ai.response.model",
   "gen_ai.usage.input_tokens",
   "gen_ai.usage.output_tokens",
+  "gen_ai.token.type",
   "app.ai.purpose",
   "app.ai.prompt",
   "app.ai.answered_by",
@@ -85,6 +86,7 @@ export const SpanKey = LiteralKit([
   "auth.signed_in",
   "http.request.method",
   "http.response.status_code",
+  "http.response.status_class",
   "http.route"
 ]).pipe(
   $I.annoteSchema("SpanKey", {
@@ -155,8 +157,11 @@ export const MetricLabel = LiteralKit([
   "app.ai.purpose",
   "app.ai.fallback",
   "gen_ai.request.model",
+  "gen_ai.token.type",
   "import.result",
   "import.row.outcome",
+  "http.request.method",
+  "http.response.status_class",
   "http.route"
 ]).pipe(
   $I.annoteSchema("MetricLabel", {

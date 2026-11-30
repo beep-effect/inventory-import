@@ -18,6 +18,7 @@ import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFie
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 
+import type * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
@@ -61,8 +62,11 @@ export interface DraftStoreShape {
   }
   /** The facts earlier inputs of the import wrote, in any order. */
   readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>>
-  /** What the import's review is compared against. */
-  readonly compared: (importId: ImportKey) => Effect.Effect<DraftCompared>
+  /** What the review is compared against, including the upload when its committed staging is being projected. */
+  readonly compared: (input: {
+    readonly importId: ImportKey
+    readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
+  }) => Effect.Effect<DraftCompared>
   /** What is written of the import: its start, rows, take-backs and place. */
   readonly read: (importId: ImportKey) => Effect.Effect<DraftRead>
   /**
