@@ -87,7 +87,7 @@ export const a = String(cause)
 export const b = String(failure.cause)
 export const c = \`could not be read: \${cause}\`
 `
-    expect(stringed("packages/x/src/a.ts", source)).toEqual([7, 8, 9])
+    expect(stringed("packages/x/src/a.ts", source)).toEqual([8, 9, 10])
   })
 
   it("passes Formatter.format, String of another name, and a test", () => {
