@@ -8,11 +8,12 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { vi } from "vitest"
+import { onTestFinished, vi } from "vitest"
 
-import { HideChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { FilterChange, HideChange, SortChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import {
   Applied,
@@ -23,7 +24,7 @@ import {
   readConversation,
   writeConversation
 } from "@inventory/catalog-web/Conversation"
-import { Patch } from "@inventory/catalog-web/TableViewState"
+import { Patch, Sort, ViewFilter, ViewState } from "@inventory/catalog-web/TableViewState"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 /** The global `localStorage` the conversation reads, over `kept`. */
@@ -137,4 +138,61 @@ describe("the assistant's conversation as this browser keeps it", () => {
       vi.unstubAllGlobals()
     }
   })
+})
+
+it("undoes a request in reverse and keeps a later sort and the saved removal flags", () => {
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  keptIn({})
+  const restore = Patch.to.schema.fields.filterRestore.schema.cases.Column
+  const filter = (value: string) => ViewFilter.make({ id: "name", filterId: "name-0", operator: "iLike", value })
+  const filtered = (input: {
+    readonly text: string
+    readonly previous: ReadonlyArray<ViewFilter>
+    readonly removed: boolean
+  }) =>
+    Applied.make({
+      change: FilterChange.make({ kind: "filter", column: "name", operator: "iLike", values: [input.text] }),
+      label: `Filter by ${input.text}`,
+      patch: Patch.make({ filterRestore: restore.make({ column: "name", filters: input.previous }) }),
+      removed: input.removed
+    })
+  const first = filtered({ text: "bolt", previous: [], removed: false })
+  const removed = filtered({ text: "washer", previous: [filter("bolt")], removed: true })
+  const last = filtered({ text: "nut", previous: [filter("washer")], removed: false })
+  const cost = Sort.make({ id: "unitCost", desc: true })
+  const appliedSort = Applied.make({
+    change: SortChange.make({ kind: "sort", column: "name", direction: "asc" }),
+    label: "Sort by name",
+    patch: Patch.make({ sorting: O.some([]) })
+  })
+  const later = Applied.make({
+    change: SortChange.make({ kind: "sort", column: "unitCost", direction: "desc" }),
+    label: "Sort by cost",
+    patch: Patch.make({ sorting: O.some([Sort.make({ id: "name", desc: false })]) })
+  })
+  const request = Entry.make({
+    id: "ask-1",
+    prompt: "Find fasteners",
+    outcome: "applied",
+    answeredBy: O.none(),
+    note: O.none(),
+    reason: O.none(),
+    applied: [first, removed, last, appliedSort]
+  })
+  const laterRequest = Entry.make({ ...request, id: "ask-2", prompt: "Sort by cost", applied: [later] })
+  const view = ViewState.make({ sorting: [cost], search: "", filters: [filter("nut")], visibility: {} })
+  const { entry, next } = Entry.undo({ entry: request, now: view, before: [], after: [later.change] })
+  expect(next).toEqual(ViewState.make({ ...view, filters: [] }))
+  writeConversation(key, Conversation.make({ entries: [entry, laterRequest] }))
+  expect(
+    A.map(readConversation(key).entries, ({ undone, applied }) => ({
+      undone,
+      removed: A.map(applied, (one) => one.removed)
+    }))
+  ).toEqual([
+    { undone: true, removed: [true, true, true, true] },
+    { undone: false, removed: [false] }
+  ])
 })

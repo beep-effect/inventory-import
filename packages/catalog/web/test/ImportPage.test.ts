@@ -17,7 +17,6 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as React from "react"
-import * as ReactDOMStatic from "react-dom/static"
 import { vi } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -30,6 +29,8 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { emptyTable } from "./support/catalog.ts"
 import { importNo, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
+import type { RenderBodyFailed, RenderFailed } from "./support/render.ts"
+import { rendered } from "./support/render.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 const id = importNo(98)
@@ -98,14 +99,7 @@ const readsAnswer = settle.pipe(Effect.andThen(TestClock.adjust("4 millis")), Ef
 /** What the page draws now, as a browser would be given it. */
 const drawn = (registry: AtomRegistry.AtomRegistry) =>
   Effect.sync(() => mounted.mockClear()).pipe(
-    Effect.andThen(
-      Effect.promise(() =>
-        ReactDOMStatic.prerender(
-          React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))
-        )
-      )
-    ),
-    Effect.flatMap(({ prelude }) => Effect.promise(() => new Response(prelude).text()))
+    Effect.andThen(rendered(React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))))
   )
 
 const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
@@ -131,7 +125,7 @@ const inStepBox = (html: string) =>
 describe("the import page", () => {
   it.effect(
     "keeps the step drawn, the same one, when a later read fails, also while it is asked once more",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
       const t = yield* world(pageStart)
       yield* readsAnswer
       const before = yield* drawn(t.registry)
@@ -155,7 +149,7 @@ describe("the import page", () => {
 
   it.effect(
     "draws nothing from before for an import found gone, also while it is asked once more",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
       const t = yield* world(pageStart)
       yield* readsAnswer
       t.server.current = { ...t.server.current, answer: notFound }
@@ -172,7 +166,7 @@ describe("the import page", () => {
 
   it.effect(
     "says a first read that failed in the step's place",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
       const t = yield* world(down)
       yield* readsAnswer
       const html = yield* drawn(t.registry)
@@ -182,7 +176,7 @@ describe("the import page", () => {
 
   it.effect(
     "follows the import being removed, and what could not be read being read again, on any of its steps",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
       const t = yield* world(pageStart)
       yield* readsAnswer
       yield* drawn(t.registry)

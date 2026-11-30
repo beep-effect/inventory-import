@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
+import { beforeEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
@@ -15,9 +15,10 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
+import type { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { itemsTableConfig } from "@inventory/catalog-web/ItemsPage"
-import { settle } from "@inventory/client/TestWorld"
+import { libraryClockFaked, libraryTimePasses, settle } from "@inventory/client/TestWorld"
 import { location } from "@inventory/ui/Route"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
@@ -82,12 +83,7 @@ const typed = (value: string): ColumnFilterItem => ({
 
 describe("the Items table's address", () => {
   beforeEach(() => {
-    vi.useFakeTimers()
     browser.go(null, "", "/items?page=3")
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
   })
 
   it("a sort writes the order and goes back to page one", () => {
@@ -131,37 +127,52 @@ describe("the Items table's address", () => {
     leave()
   })
 
-  it("a typed filter waits for a pause of 300 ms, showing what was typed meanwhile", () => {
-    const { store, leave } = table(true)
-    store.onColumnFiltersChange([typed("was")])
-    store.onColumnFiltersChange([typed("wash")])
-    expect(here()).toBe("/items?page=3")
-    expect(store.now().columnFilters).toEqual([typed("wash")])
-    vi.advanceTimersByTime(299)
-    expect(here()).toBe("/items?page=3")
-    vi.advanceTimersByTime(1)
-    expect(here()).toBe("/items?name=wash")
-    expect(store.now().columnFilters).toEqual([typed("wash")])
-    leave()
-  })
+  it.effect(
+    "a typed filter waits for a pause of 300 ms, showing what was typed meanwhile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The data table library uses one-timer for its filter debounce.
+      yield* libraryClockFaked
+      const { store, leave } = table(true)
+      store.onColumnFiltersChange([typed("was")])
+      store.onColumnFiltersChange([typed("wash")])
+      expect(here()).toBe("/items?page=3")
+      expect(store.now().columnFilters).toEqual([typed("wash")])
+      yield* libraryTimePasses("299 millis")
+      expect(here()).toBe("/items?page=3")
+      yield* libraryTimePasses("1 millis")
+      expect(here()).toBe("/items?name=wash")
+      expect(store.now().columnFilters).toEqual([typed("wash")])
+      leave()
+    })
+  )
 
-  it("a change of page writes a waiting filter first, then the page", () => {
-    const { store, leave } = table(true)
-    store.onColumnFiltersChange([typed("wash")])
-    store.onPaginationChange({ pageIndex: 1, pageSize: 20 })
-    expect(here()).toBe("/items?name=wash&page=2")
-    vi.advanceTimersByTime(1000)
-    expect(here()).toBe("/items?name=wash&page=2")
-    leave()
-  })
+  it.effect(
+    "a change of page writes a waiting filter first, then the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The data table library uses one-timer for its filter debounce.
+      yield* libraryClockFaked
+      const { store, leave } = table(true)
+      store.onColumnFiltersChange([typed("wash")])
+      store.onPaginationChange({ pageIndex: 1, pageSize: 20 })
+      expect(here()).toBe("/items?name=wash&page=2")
+      yield* libraryTimePasses("1000 millis")
+      expect(here()).toBe("/items?name=wash&page=2")
+      leave()
+    })
+  )
 
-  it("a filter waiting when the table leaves the screen is never written", () => {
-    const { store, leave } = table(true)
-    store.onColumnFiltersChange([typed("wash")])
-    leave()
-    vi.advanceTimersByTime(1000)
-    expect(here()).toBe("/items?page=3")
-  })
+  it.effect(
+    "a filter waiting when the table leaves the screen is never written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The data table library uses one-timer for its filter debounce.
+      yield* libraryClockFaked
+      const { store, leave } = table(true)
+      store.onColumnFiltersChange([typed("wash")])
+      leave()
+      yield* libraryTimePasses("1000 millis")
+      expect(here()).toBe("/items?page=3")
+    })
+  )
 
   it("kept in the table's own atoms, two changes in one tick both land and the address is left alone", () => {
     const { store, leave } = table(false)
@@ -208,3 +219,34 @@ describe("the Items server answer corrects an out-of-range address", () => {
     )
   }
 })
+
+it.effect(
+  "sends the bookmarked search, category, sort and page size to the Items endpoint",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    browser.go(null, "", "/items?search=washer&category=components&sort=unitCost.desc&perPage=50")
+    const queries: Array<ItemQueryParams> = []
+    const registry = yield* registryOnTestClock({
+      ...registryStart,
+      endpoints: {
+        items: {
+          page: ({ query }) =>
+            Effect.sync(() => {
+              queries.push(query)
+              return ItemPage.make({ data: [], pageCount: 1, total: 0 })
+            })
+        }
+      }
+    })
+    registry.mount(itemsPage)
+    yield* settle
+    expect(queries).toMatchObject([
+      {
+        page: 1,
+        perPage: 50,
+        search: "washer",
+        sort: [{ id: "unitCost", desc: true }],
+        filters: [{ id: "category", value: ["components"], operator: "inArray" }]
+      }
+    ])
+  })
+)

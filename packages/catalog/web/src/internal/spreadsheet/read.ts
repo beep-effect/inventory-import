@@ -222,10 +222,12 @@ const looksLikeTable = (table: SpreadsheetTable): boolean => {
 class FileMetadata extends S.Opaque<FileMetadata, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.annotateKey({ description: "The filename provided by the browser" }),
-    size: S.ByteSizeFromNumber.annotateKey({ description: "The size provided by the browser in bytes" })
+    size: S.Finite.check(S.isGreaterThan(0)).pipe(
+      S.decodeTo(S.ByteSize, SchemaTransformation.byteSizeFromNumber),
+      S.annotateKey({ description: "The size provided by the browser in bytes" })
+    )
   }).annotate({ description: "Native file metadata used to admit a spreadsheet before reading its body" })
 ) {}
-const HasData = S.ByteSize.check(S.makeFilter((size) => !ByteSize.isZero(size), { expected: "a file containing data" }))
 
 /**
  * Reads a chosen .csv or .xlsx into one table the rest of the app imports from. Fails with a `FileProblem` that
@@ -237,8 +239,11 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   input: ReadSpreadsheetInput
 ): Effect.fn.Return<SpreadsheetTable, FileProblem | FileMoved | ChunkNotLoaded> {
   const { file } = input
-  const { name: fileName, size } = yield* S.decodeEffect(FileMetadata)({ name: file.name, size: file.size }).pipe(
-    Effect.orDie
+  const metadata = { name: file.name, size: file.size }
+  const { name: fileName, size } = yield* S.decodeEffect(FileMetadata)(metadata).pipe(
+    Effect.catch((error) =>
+      metadata.size === 0 ? Effect.fail(fileProblem.emptyFile({ fileName: metadata.name })) : Effect.die(error)
+    )
   )
   if (ByteSize.isGreaterThan(size, ByteSize.bytes(maxFileBytes.csv))) {
     return yield* Effect.fail(
@@ -250,7 +255,6 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
       })
     )
   }
-  yield* S.decodeEffect(HasData)(size).pipe(Effect.mapError(() => fileProblem.emptyFile({ fileName })))
   const buffer = yield* fileBytes(file)
   const bytes = new Uint8Array(buffer)
   const first = sniff(fileName, bytes)

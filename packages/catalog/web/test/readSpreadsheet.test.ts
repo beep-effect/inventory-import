@@ -6,7 +6,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { CsvFormat } from "@inventory/catalog-domain/Reading/values/CsvFormat.value"
 import type { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
@@ -606,3 +607,40 @@ describe("The sample files", () => {
     })
   )
 })
+
+it.effect(
+  "reads only positive byte counts at or below the CSV admission limit",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
+    for (const size of [0, 1, maxFileBytes.csv, maxFileBytes.csv + 1]) {
+      // Keep the metadata edge independent of parser load and large fixture allocations.
+      const file = textFile("SKU,Name\nB1,Bolt\n", "stock.csv")
+      const read = file.arrayBuffer.bind(file)
+      let calls = 0
+      Object.defineProperty(file, "size", { value: size })
+      file.arrayBuffer = () => {
+        calls += 1
+        return read()
+      }
+      if (size === 0) {
+        const refused = yield* problemOf({ file, sheet: O.none(), onProgress: () => {} })
+        expect(refused).toEqual(fileProblem.emptyFile({ fileName: file.name }))
+        expect(calls).toBe(0)
+      } else if (size > maxFileBytes.csv) {
+        const refused = yield* problemOf({ file, sheet: O.none(), onProgress: () => {} })
+        expect(refused).toEqual(
+          fileProblem.tooManyBytes({
+            fileName: file.name,
+            bytes: size,
+            limitBytes: maxFileBytes.csv,
+            what: "files"
+          })
+        )
+        expect(calls).toBe(0)
+      } else {
+        const table = yield* readSpreadsheet({ file, sheet: O.none(), onProgress: () => {} }).pipe(Effect.orDie)
+        expect(table.rows).toHaveLength(1)
+        expect(calls).toBe(1)
+      }
+    }
+  })
+)

@@ -36,6 +36,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import {
   RowDecision as DecisionValue,
@@ -76,15 +79,6 @@ export declare namespace Picture {
  * part of the row's decision it was (an accept when not said); `field` the field whose column was matched again.
  */
 export type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-
-/** A row of a save the server did not write: it waited, and what the server holds of it now is none of its `over`. */
-class DisputedRow extends S.Opaque<DisputedRow, { readonly brand: unique symbol }>()(
-  S.Struct({ rowId: S.String, theirs: S.Option(DecisionValue) }).annotate({
-    description: "A save refused because the server holds another decision"
-  })
-) {}
-export type DecidedSince = Omit<DisputedRow, "brand">
-type DisputedRowEncoded = { readonly rowId: string; readonly theirs: O.Option<DecisionValue.Encoded> }
 
 /** For each of the person's rows, the revision of the picture its decision was made on, as a save names it. */
 export type MadeOn = Readonly<Record<string, number>>
@@ -178,11 +172,15 @@ export declare namespace Keep {
 }
 
 /** One pick on one row's line. */
-class LineSelection extends S.Opaque<LineSelection, { readonly brand: unique symbol }>()(
+export class LinePick extends S.Opaque<LinePick, { readonly brand: unique symbol }>()(
   S.Struct({ rowId: S.String, keep: Keep }).annotate({ description: "One choice for one row’s decision line" })
 ) {}
-export type LinePick = Omit<LineSelection, "brand">
-type LinePickEncoded = { readonly rowId: string; readonly keep: Keep.Encoded }
+export declare namespace LinePick {
+  export interface Encoded {
+    readonly rowId: string
+    readonly keep: Keep.Encoded
+  }
+}
 
 /**
  * Decisions of the person's to be named, row by row: one of each row, beside it whatever else of the same row was alive
@@ -256,8 +254,8 @@ export declare namespace Flight {
 export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
   S.Struct({
     rows: S.Record(S.String, Side),
-    owed: S.Array(S.String),
-    closedAt: S.Int
+    owed: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    closedAt: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0)))
   }).annotate({ description: "A save that stopped being awaited and the rows it still owes" })
 ) {}
 export declare namespace Stray {
@@ -305,6 +303,16 @@ class MatchTakeBackAt extends S.Opaque<MatchTakeBackAt, { readonly brand: unique
 ) {}
 export type TakenBackAt = Omit<MatchTakeBackAt, "brand">
 type TakenBackAtEncoded = { readonly revision: number; readonly rows: ReadonlyArray<string> }
+
+/** The phase of a confirm from the press through the server answer. */
+export const ConfirmPhase = LiteralKit(["idle", "waiting", "out"]).annotate({
+  identifier: "ConfirmPhase",
+  description: "No confirm, waiting for a save, or a confirm sent to the server"
+})
+export type ConfirmPhase = typeof ConfirmPhase.Type
+export declare namespace ConfirmPhase {
+  export type Encoded = "idle" | "waiting" | "out"
+}
 
 /**
  * One import's draft on this screen. What the screen shows is `held`, with the person's own changes over it in the
@@ -367,7 +375,7 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
      * Where the person's confirm is: not pressed; `waiting` for their save that is out to be answered; or `out`, sent
      * with the rows in `flight`. While it waits, a picture that arrives from anywhere but that save holds it back.
      */
-    confirm: S.Literals(["idle", "waiting", "out"]).pipe(S.withConstructorDefault(Effect.succeed("idle" as const))),
+    confirm: ConfirmPhase.pipe(S.withConstructorDefault(Effect.succeed(ConfirmPhase.Enum.idle))),
     /**
      * The last confirm was not made because the import had changed since the picture it was pressed on: said on the
      * screen until the person confirms again (`HeldBack`).
@@ -416,7 +424,32 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(Effect.succeed({}))
     )
   }).annotate({ description: "The catalog review draft on one screen" })
-) {}
+) {
+  /** The rows that are out. */
+  static flying(draft: Draft): Sides {
+    return O.match(draft.flight, { onNone: () => ({}), onSome: (flight) => flight.rows })
+  }
+
+  /** The rows an answer said the server holds, over the picture held. */
+  static landedRows(draft: Draft): RowChanges {
+    return O.match(draft.landed, { onNone: () => ({}), onSome: (landed) => landed.rows })
+  }
+
+  /** The revision of the picture held, or 0 before one is. */
+  static heldAt(draft: Draft): number {
+    return O.match(draft.held, { onNone: () => 0, onSome: (held) => held.revision })
+  }
+
+  /** The decisions of the picture held. */
+  static heldDecisions(draft: Draft): SavedDecisions {
+    return O.match(draft.held, { onNone: (): SavedDecisions => ({}), onSome: (held) => held.decisions })
+  }
+
+  /** The decisions the server is known to hold: the picture held, with what answers have said since over it. */
+  static known(draft: Draft): SavedDecisions {
+    return over(Draft.heldDecisions(draft), Draft.landedRows(draft))
+  }
+}
 export declare namespace Draft {
   export interface Encoded {
     readonly held: O.Option<Picture.Encoded>
@@ -439,7 +472,7 @@ export declare namespace Draft {
     readonly matching: boolean
     readonly typed: string
     readonly onScreen: boolean
-    readonly confirm: "idle" | "waiting" | "out"
+    readonly confirm: ConfirmPhase.Encoded
     readonly heldBack: O.Option<HeldBack.Encoded>
     readonly stopped: number
     readonly pressedOn: SavedDecisions.Encoded
@@ -483,7 +516,7 @@ export const DraftEvent = S.TaggedUnion({
     revision: S.Int,
     changed: S.Boolean,
     notApplied: S.Array(StaleAccept),
-    decidedSince: S.Array(S.Struct(DisputedRow.fields))
+    decidedSince: DecidedSince.pipe(S.toType, S.Array)
   },
   /** The save did not get through (the network, a server error): the rows are not lost, and wait. */
   SaveFailed: { id: S.Int },
@@ -500,7 +533,7 @@ export const DraftEvent = S.TaggedUnion({
    */
   SaveRefused: { id: S.Int, reason: S.String },
   /** The person settled lines: which answer of each row stands. A refused decision is never sent by it. */
-  Settled: { picks: S.Array(S.Struct(LineSelection.fields)) },
+  Settled: { picks: S.Array(LinePick) },
   /**
    * A picture of the import arrived: a read, a match's answer, a card's Continue. `open`: whether the import can
    * still be decided; a picture of one that cannot ends the draft.
@@ -573,7 +606,7 @@ export declare namespace DraftEvent {
       readonly revision: number
       readonly changed: boolean
       readonly notApplied: ReadonlyArray<StaleAccept.Encoded>
-      readonly decidedSince: ReadonlyArray<DisputedRowEncoded>
+      readonly decidedSince: ReadonlyArray<DecidedSince>
     }
   }
   export type SaveFailed = Extract<DraftEvent, { readonly _tag: "SaveFailed" }>
@@ -608,7 +641,7 @@ export declare namespace DraftEvent {
   export namespace Settled {
     export interface Encoded {
       readonly _tag: "Settled"
-      readonly picks: ReadonlyArray<LinePickEncoded>
+      readonly picks: ReadonlyArray<LinePick.Encoded>
     }
   }
   export type ViewArrived = Extract<DraftEvent, { readonly _tag: "ViewArrived" }>
@@ -989,15 +1022,21 @@ export const notSaved = (draft: Draft): number =>
  *
  * @example startAgain(draft).unsent // {}
  */
-export const startAgain = (draft: Draft): Draft => ({
-  ...emptyDraft,
-  epoch: draft.epoch + 1,
-  lastId: draft.lastId,
-  // What this tab sent of a row and may be on the server is still so on the next visit.
-  sentBefore: draft.sentBefore,
-  // Whoever lets a draft go with a save out accounts for its rows (kept, or named); `closing` says which it did not.
-  strays: O.match(draft.flight, {
-    onNone: () => draft.strays,
-    onSome: (flight) => ({ ...draft.strays, [flight.id]: { rows: flight.rows, owed: [], closedAt: 0 } })
-  })
-})
+export const startAgain = (draft: Draft): Draft =>
+  Draft.make(
+    {
+      epoch: draft.epoch + 1,
+      lastId: draft.lastId,
+      // What this tab sent of a row and may be on the server is still so on the next visit.
+      sentBefore: draft.sentBefore,
+      // Whoever lets a draft go with a save out accounts for its rows (kept, or named); `closing` says which it did not.
+      strays: O.match(draft.flight, {
+        onNone: () => draft.strays,
+        onSome: (flight) => ({
+          ...draft.strays,
+          [flight.id]: Stray.make({ rows: flight.rows }, { disableChecks: true })
+        })
+      })
+    },
+    { disableChecks: true }
+  )

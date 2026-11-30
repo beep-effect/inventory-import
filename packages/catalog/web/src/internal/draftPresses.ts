@@ -11,16 +11,13 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Draft, LinePick, RowDecision, Stepped, Waiting } from "../Draft.state.ts"
-import { DraftEffect, Keep, Said, eachDecision, hasDecision, only, sameDecision } from "../Draft.state.ts"
+import type { LinePick, RowDecision, Stepped, Waiting } from "../Draft.state.ts"
+import { Draft, DraftEffect, Keep, Said, eachDecision, hasDecision, only, sameDecision } from "../Draft.state.ts"
 import { Line, Side } from "../Draft.state.ts"
 import type { Book } from "./draftHolds.ts"
 import {
   editing,
-  flying,
-  heldAt,
   isHeld,
-  known,
   knownOf,
   latest,
   overBound,
@@ -42,9 +39,9 @@ export const deciding: {
   (draft: Draft, book: Book, rowId: string, decision: O.Option<RowDecision>): void
   (book: Book, rowId: string, decision: O.Option<RowDecision>): (draft: Draft) => void
 } = dual(4, (draft: Draft, book: Book, rowId: string, decision: O.Option<RowDecision>): void => {
-  const at = heldAt(draft)
+  const at = Draft.heldAt(draft)
   const theirs = knownOf(draft, rowId)
-  const out = R.get(flying(draft), rowId)
+  const out = R.get(Draft.flying(draft), rowId)
   const waits = R.get(book.unsent, rowId)
   // The decision this one rests on: the one the screen showed, where it is hers and not on the server yet.
   const rests = O.orElse(
@@ -116,7 +113,7 @@ export const picking: {
 } = dual(3, (draft: Draft, book: Book, { keep, rowId }: LinePick): void => {
   // This tab's decision of the row is on its way: its answer may change what the server holds, and a pick made now
   // could be undone by it. The line's picks wait for that answer (`lineWords`), and a press made anyway does nothing.
-  if (R.has(flying(draft), rowId)) return
+  if (R.has(Draft.flying(draft), rowId)) return
   const line = R.get(book.lines, rowId)
   const sides = sidesOf(book, rowId)
   // What the sides let go may have put on the server: this tab's, and what a closed tab sent whose fate is not known.
@@ -181,7 +178,7 @@ const takingUp: {
   (book: Book, draft: Draft, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): void => {
     const { here, kept, rowId } = row
     const own = latest(book, rowId)
-    const out = R.get(flying(draft), rowId)
+    const out = R.get(Draft.flying(draft), rowId)
     const line = sidesOf(book, rowId)
     const asHere = (side: Side): Side => ({ ...side, here: here && side.here && O.isNone(own), live: false })
     const waits = A.map(A.fromOption(R.get(kept.rows, rowId)), asHere)
@@ -217,7 +214,7 @@ export const takingUpAll: {
   if (outlived) {
     return {
       draft,
-      effects: A.map(A.fromOption(againstImport(theirs, known(draft))), (what) =>
+      effects: A.map(A.fromOption(againstImport(theirs, Draft.known(draft))), (what) =>
         DraftEffect.cases.Say.make({ what: Said.cases.Outlived.make(what) })
       )
     }

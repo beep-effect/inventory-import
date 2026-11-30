@@ -16,11 +16,16 @@ import { vi } from "vitest"
 
 import { restoreReviewFocus } from "../src/internal/browser.ts"
 
-const focusEvents = Effect.fnUntraced(function* (): Effect.fn.Return<() => void, never, Scope.Scope> {
+const focusEvents = Effect.fnUntraced(function* (): Effect.fn.Return<(onImport: boolean) => void, never, Scope.Scope> {
   const document = new EventTarget()
-  class ImportButton {
+  class Element {
+    readonly onImport: boolean
+    constructor(onImport: boolean) {
+      this.onImport = onImport
+    }
+
     hasAttribute(name: string): boolean {
-      return name === "data-import-button"
+      return this.onImport && name === "data-import-button"
     }
   }
   yield* Effect.addFinalizer(() =>
@@ -29,10 +34,10 @@ const focusEvents = Effect.fnUntraced(function* (): Effect.fn.Return<() => void,
     })
   )
   vi.stubGlobal("document", document)
-  vi.stubGlobal("HTMLElement", ImportButton)
-  return () => {
+  vi.stubGlobal("HTMLElement", Element)
+  return (onImport) => {
     const restored = new Event("focusin")
-    Object.defineProperty(restored, "target", { value: new ImportButton() })
+    Object.defineProperty(restored, "target", { value: new Element(onImport) })
     document.dispatchEvent(restored)
   }
 })
@@ -43,10 +48,10 @@ it.effect(
     const restore = yield* focusEvents()
     const row = vi.fn()
     const handoff = yield* Effect.forkScoped(restoreReviewFocus(row), { startImmediately: true })
-    restore()
+    restore(true)
     const result = yield* Fiber.join(handoff)
     expect(result).toEqual(O.some(undefined))
-    restore()
+    restore(true)
     expect(row).toHaveBeenCalledTimes(1)
   })
 )
@@ -60,7 +65,22 @@ it.effect(
     yield* TestClock.adjust(Duration.seconds(1))
     const result = yield* Fiber.join(handoff)
     expect(result).toEqual(O.none())
-    restore()
+    restore(true)
     expect(row).not.toHaveBeenCalled()
+  })
+)
+
+it.effect(
+  "leaves focus alone after the first focus target is an ordinary control",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const restore = yield* focusEvents()
+    const row = vi.fn()
+    const handoff = yield* Effect.forkScoped(restoreReviewFocus(row), { startImmediately: true })
+    yield* TestClock.adjust(Duration.millis(100))
+    restore(false)
+    restore(true)
+    expect(row).not.toHaveBeenCalled()
+    const result = yield* Fiber.join(handoff)
+    expect(result).toEqual(O.some(undefined))
   })
 )

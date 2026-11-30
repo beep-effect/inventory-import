@@ -10,7 +10,6 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -64,7 +63,7 @@ import { catalogKeys } from "./Catalog.data.ts"
 import type { Client } from "./Catalog.runtime.ts"
 import { apiPrefixOf, call, catalogRuntime, fork } from "./Catalog.runtime.ts"
 import { OpenWorkbook, importTable, importView, openWorkbook } from "./Imports.atoms.ts"
-import { UploadState, rowsOf } from "./Upload.state.ts"
+import { UploadFailureStep, UploadState, rowsOf } from "./Upload.state.ts"
 import {
   ReadMessage,
   ReadRequest,
@@ -163,18 +162,26 @@ const set: {
 })
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
-export type UploadEnd = Data.TaggedEnum<{
-  readonly Arrived: {}
-  readonly Cancelled: {}
-  /** The file itself cannot be staged: reading it again would find the same. */
-  readonly Refused: {}
-  /** Reading the file or saving its rows failed; a save may work when tried again. */
-  readonly Failed: { readonly step: "read" | "save" }
-  /** The page is older than the server: after a reload the file is read again from where it is kept. */
-  readonly Outdated: {}
-}>
-/** Builds and tells apart how an upload ended. */
-export const UploadEnd = Data.taggedEnum<UploadEnd>()
+export const UploadEnd = S.TaggedUnion({
+  Arrived: {},
+  Cancelled: {},
+  Refused: {},
+  Failed: { step: UploadFailureStep },
+  Outdated: {}
+}).annotate({
+  identifier: "UploadEnd",
+  description: "The outcome reported to the caller when an upload ends"
+})
+/** The decoded upload outcome. */
+export type UploadEnd = typeof UploadEnd.Type
+export declare namespace UploadEnd {
+  export type Encoded =
+    | { readonly _tag: "Arrived" }
+    | { readonly _tag: "Cancelled" }
+    | { readonly _tag: "Refused" }
+    | { readonly _tag: "Failed"; readonly step: UploadFailureStep.Encoded }
+    | { readonly _tag: "Outdated" }
+}
 
 /**
  * The upload under way: its fiber, the server's id for it once the server has one, who started it and who to tell
@@ -492,7 +499,7 @@ const start = (input: {
       stop()
       set(registry, UploadState.cases.Idle.make({}))
       // As a save that failed: the chosen file stays kept for the organization it was chosen in, for Continue there.
-      onEnd(UploadEnd.Failed({ step: "save" }))
+      onEnd(UploadEnd.cases.Failed.make({ step: UploadFailureStep.Enum.save }))
       void toast.error(`${file.name} was not uploaded`, {
         description:
           "You changed organization while it was on its way. It is kept for the one you chose it in: switch back there and continue it."
@@ -593,7 +600,7 @@ const start = (input: {
     stop()
     if (Exit.isSuccess(exit)) {
       set(registry, UploadState.cases.Idle.make({}))
-      onEnd(UploadEnd.Arrived())
+      onEnd(UploadEnd.cases.Arrived.make({}))
       arrive({ registry, file, done: exit.value, startedAs, leaving })
       Deferred.doneUnsafe(ended, Exit.void)
       return
@@ -616,25 +623,25 @@ const start = (input: {
     }
     // The file's own problem is said as data: what is wrong with it and what to do.
     if (S.is(FileProblem)(error)) {
-      onEnd(UploadEnd.Refused())
+      onEnd(UploadEnd.cases.Refused.make({}))
       set(registry, UploadState.cases.Refused.make({ problem: error }))
       return
     }
     // The page is older than the server: said with a Reload button, and the chosen file kept, so saved progress offers
     // Continue once the person has reloaded. The page never reloads by itself.
     if (S.is(ChunkNotLoaded)(error)) {
-      onEnd(UploadEnd.Outdated())
+      onEnd(UploadEnd.cases.Outdated.make({}))
       set(registry, UploadState.cases.Outdated.make({ fileName: file.name }))
       return
     }
     // The file changed on disk: it is read from the disk again only when chosen again, so it is not kept to continue.
     const read = S.is(ReadFailed)(error) || S.is(FileMoved)(error)
-    onEnd(UploadEnd.Failed({ step: read ? "read" : "save" }))
+    onEnd(UploadEnd.cases.Failed.make({ step: read ? UploadFailureStep.Enum.read : UploadFailureStep.Enum.save }))
     set(
       registry,
       UploadState.cases.Failed.make({
         fileName: file.name,
-        step: read ? "read" : "save",
+        step: read ? UploadFailureStep.Enum.read : UploadFailureStep.Enum.save,
         message: S.is(ReadFailed)(error) ? error.message : sayError(error, { fields: {} }).sentence
       })
     )
@@ -663,7 +670,7 @@ const cancel = (registry: AtomRegistry.AtomRegistry): void => {
           )
           registry.set(uploadRunning, O.none())
           current.stop()
-          current.onEnd(UploadEnd.Cancelled())
+          current.onEnd(UploadEnd.cases.Cancelled.make({}))
           return discard({ registry, startedAs: current.startedAs, uploadId })
         })
       ),

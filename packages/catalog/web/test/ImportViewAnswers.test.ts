@@ -18,7 +18,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { vi } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { OpenImports, PastImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -28,7 +28,15 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { importView, matchColumn, suggestFixes, takeBackImport } from "@inventory/catalog-web/Imports"
+import {
+  importView,
+  matchColumn,
+  openImports,
+  pastImports,
+  reopenImport,
+  suggestFixes,
+  takeBackImport
+} from "@inventory/catalog-web/Imports"
 import { settle } from "@inventory/client/TestWorld"
 
 import { itemsPage } from "../src/Items.atoms.ts"
@@ -180,5 +188,56 @@ it.effect(
     expect(AsyncResult.value(registry.get(read))).toEqual(O.some(after))
     expect(registry.get(takeBackImport).waiting).toBe(false)
     expect(reads).toBe(2)
+  })
+)
+
+it.effect(
+  "keeps the confirmed view until reopening answers and then refreshes both import lists",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const confirmed = viewAt({ revision: 10, status: "imported" })
+    const reopened = viewAt({ revision: 11, status: "open", decisions: { "row-1": decisionFromFlags({ out: true }) } })
+    const answer = yield* Deferred.make<ImportView>()
+    const asked: Array<typeof importId> = []
+    let openReads = 0
+    let pastReads = 0
+    const registry = yield* registryOnTestClock({
+      ...registryStart,
+      endpoints: {
+        imports: {
+          get: () => Effect.succeed(confirmed),
+          open: () =>
+            Effect.sync(() => {
+              openReads += 1
+              return OpenImports.make({ views: [], older: 0 })
+            }),
+          past: () =>
+            Effect.sync(() => {
+              pastReads += 1
+              return PastImports.make({ imports: [], older: 0 })
+            }),
+          reopen: ({ params }) =>
+            Effect.suspend(() => {
+              asked.push(params.id)
+              return Deferred.await(answer)
+            })
+        }
+      }
+    })
+    const read = importView(importId)
+    registry.mount(read)
+    registry.mount(openImports)
+    registry.mount(pastImports)
+    registry.mount(reopenImport)
+    yield* settle
+    registry.set(reopenImport, importId)
+    yield* settle
+    expect(asked).toEqual([importId])
+    expect(registry.get(reopenImport).waiting).toBe(true)
+    expect(AsyncResult.value(registry.get(read))).toEqual(O.some(confirmed))
+    expect([openReads, pastReads]).toEqual([1, 1])
+    yield* Deferred.succeed(answer, reopened)
+    yield* settle
+    expect(AsyncResult.value(registry.get(read))).toEqual(O.some(reopened))
+    expect([openReads, pastReads]).toEqual([2, 2])
   })
 )

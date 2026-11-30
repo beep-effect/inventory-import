@@ -183,7 +183,18 @@ const assistantPending = perKey((_conversation: string) => Atom.make<O.Option<st
 const noPending = Atom.make<O.Option<string>>(O.none())
 
 /** A drawing of one table's assistant: another number each time the assistant comes on screen. */
-export type AssistantScreen = { readonly table: string; readonly drawing: number }
+class AssistantScreen extends S.Opaque<AssistantScreen, { readonly brand: unique symbol }>()(
+  S.Struct({ table: S.String, drawing: S.Int }).annotate({
+    identifier: "AssistantScreen",
+    description: "One drawing of a table's assistant"
+  })
+) {}
+declare namespace AssistantScreen {
+  export interface Encoded {
+    readonly table: string
+    readonly drawing: number
+  }
+}
 
 /** Counts the drawings of every assistant, so no two are the same. */
 const drawings = Atom.make(0).pipe(Atom.keepAlive)
@@ -203,7 +214,7 @@ export const assistantPresent = perKey((table: string) =>
       const registry = get.registry
       registry.update(drawings, (n) => n + 1)
       const drawing = registry.get(drawings)
-      registry.set(assistantScreen(table), O.some({ table, drawing }))
+      registry.set(assistantScreen(table), AssistantScreen.makeOption({ table, drawing }))
       get.addFinalizer(() =>
         registry.update(assistantScreen(table), (now) =>
           O.exists(now, (drawn) => drawn.drawing === drawing) ? O.none() : now
@@ -215,19 +226,31 @@ export const assistantPresent = perKey((table: string) =>
 )
 
 /** Where a request was asked from: who was signed in to which organization, and which drawing of the assistant. */
-export interface AskedFrom {
-  readonly member: string
-  readonly screen: O.Option<AssistantScreen>
+class AskedFrom extends S.Opaque<AskedFrom, { readonly brand: unique symbol }>()(
+  S.Struct({ member: S.String, screen: S.Option(AssistantScreen) }).annotate({
+    identifier: "AskedFrom",
+    description: "The member and drawing in effect when the assistant was asked"
+  })
+) {}
+declare namespace AskedFrom {
+  export interface Encoded {
+    readonly member: string
+    readonly screen: O.Option<AssistantScreen.Encoded>
+  }
 }
+
+export type { AskedFrom, AssistantScreen }
 
 /** Where a request asked now would be asked from. */
 export const askingFrom: {
   (table: string): (registry: AtomRegistry.AtomRegistry) => AskedFrom
   (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom
-} = dual(2, (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom => ({
-  member: registry.get(memberKey),
-  screen: registry.get(assistantScreen(table))
-}))
+} = dual(2, (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom =>
+  AskedFrom.make({
+    member: registry.get(memberKey),
+    screen: registry.get(assistantScreen(table))
+  })
+)
 
 /**
  * True when an answer may still change the table: the same person is signed in to the same organization, and the
@@ -509,19 +532,9 @@ export function TableAssistant(props: {
 
   // The request's changes are taken back last first, each as if the person removed it.
   const undo = (id: string) =>
-    update(id, (entry, now) => {
-      const after = laterThan(id, entry.applied.length)
-      let next = now
-      const applied = A.map(entry.applied, (a) => Applied.make(a))
-      for (const { one, i } of A.reverse(A.map(applied, (one, i) => ({ one, i })))) {
-        if (one.removed) continue
-        if (!overtaken(one.change, after)) {
-          next = takeBack(next, one, [...earlierThan(id, 0), ...A.take(applied, i)])
-        }
-        applied[i] = Applied.make({ ...one, removed: true })
-      }
-      return { entry: Entry.make({ ...entry, undone: true, applied }), next }
-    })
+    update(id, (entry, now) =>
+      Entry.undo({ entry, now, before: earlierThan(id, 0), after: laterThan(id, entry.applied.length) })
+    )
 
   const suggestions = suggestionsFor(props.columns)
   const latest = O.orElse(pending, () => O.map(A.last(conversation.entries), (entry) => entry.prompt))

@@ -51,7 +51,7 @@ import { giveView, openImports as openImportsRead, pastImports, removeImport } f
 import { NewerVersion } from "./NewerVersion.screen.tsx"
 import { pastImportColumnsShortAtom, pastImportRows } from "./PastImports.screen.tsx"
 import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
-import { UploadState, fileNameOf, isBusy, isStoppable, progressOf } from "./Upload.state.ts"
+import { UploadFailureStep, UploadState, fileNameOf, isBusy, isStoppable, progressOf } from "./Upload.state.ts"
 import { data, droppedFiles, inputInPicker, query } from "./internal/browser.ts"
 import { leftToDecide } from "./internal/format.tsx"
 import { resultOf } from "./internal/result.ts"
@@ -394,16 +394,17 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
       file,
       sheet: O.none(),
       // A save that failed keeps the file, for Continue; any other ending lets it go.
-      onEnd: UploadEnd.$match({
-        Arrived: () => clear(),
-        Cancelled: () => clear(),
-        Refused: () => clear(),
-        Failed: ({ step }) => {
-          if (step === "read") clear()
-        },
-        // Kept: after the reload, Continue reads it again from this browser.
-        Outdated: () => {}
-      })
+      onEnd: (end) =>
+        UploadEnd.match(end, {
+          Arrived: () => clear(),
+          Cancelled: () => clear(),
+          Refused: () => clear(),
+          Failed: ({ step }) => {
+            if (UploadFailureStep.is.read(step)) clear()
+          },
+          // Kept: after the reload, Continue reads it again from this browser.
+          Outdated: () => {}
+        })
     })
   }
   // A file whose upload stopped with the page. Not offered once an import of it exists: a reload while the server

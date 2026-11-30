@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -18,13 +19,14 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
+import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
 import { active, discontinued, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import type { ItemBoxes } from "@inventory/catalog-web/ItemEdit"
 import {
+  ItemBoxes,
   activeAndDiscontinued,
   boxesOf,
   costUnread,
@@ -288,3 +290,19 @@ describe("the item form's sentences", () => {
     })
   )
 })
+
+it.effect(
+  "generates only counts for quantity and optional reorder point",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
+    const quantities = yield* Arbitrary.sampleEffect(Arbitrary.schema(ItemBoxes.fields.quantityOnHand), {
+      seed: 42,
+      count: 40
+    })
+    const reorder = yield* Arbitrary.sampleEffect(Arbitrary.schema(ItemBoxes.fields.reorderPoint), {
+      seed: 42,
+      count: 40
+    })
+    expect(A.every(quantities, S.is(Count))).toBe(true)
+    expect(A.every(reorder, S.is(S.Option(Count)))).toBe(true)
+  })
+)

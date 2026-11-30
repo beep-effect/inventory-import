@@ -341,7 +341,7 @@ describe("an upload", () => {
       t.chunk(1)
       yield* settle
       expect([t.sent, browser.said]).toEqual([["begin", "chunk"], ["items.csv was not uploaded"]])
-      expect(A.map(t.ended, UploadEnd.$is("Failed"))).toEqual([true])
+      expect(A.map(t.ended, UploadEnd.guards.Failed)).toEqual([true])
     })
   )
 
@@ -399,7 +399,7 @@ describe("an upload, when the person presses another organization", () => {
       yield* settle
       // Done before the switch: nothing more is read or sent, and what was staged is deleted.
       expect([ended(switching), t.reader.ended.current, t.sent]).toEqual([true, true, ["begin", "chunk", "discard"]])
-      expect([t.state(), browser.said, A.map(t.ended, UploadEnd.$is("Failed"))]).toEqual([
+      expect([t.state(), browser.said, A.map(t.ended, UploadEnd.guards.Failed)]).toEqual([
         UploadState.cases.Idle.make({}),
         ["items.csv was not uploaded"],
         [true]
@@ -545,7 +545,7 @@ describe("an upload whose reader failed", () => {
         Effect.sync(() => stops({ reader: t.reader, event: new Event("error") })).pipe(Effect.andThen(settle))
       )
       expect(t.state()).toEqual(UploadState.cases.Outdated.make({ fileName: "items.csv" }))
-      expect(A.map(t.ended, UploadEnd.$is("Outdated"))).toEqual([true])
+      expect(A.map(t.ended, UploadEnd.guards.Outdated)).toEqual([true])
       expect(A.filter(lines, Str.includes("The file reader stopped"))).toEqual([])
       expect(A.filter(lines, Str.includes("The reader's code did not load")).length).toBe(1)
     })
@@ -580,7 +580,7 @@ describe("an upload whose reader failed", () => {
           message: "The file was moved or changed, choose it again."
         })
       )
-      expect(t.ended).toEqual([UploadEnd.Failed({ step: "read" })])
+      expect(t.ended).toEqual([UploadEnd.cases.Failed.make({ step: "read" })])
     })
   )
 })
@@ -594,14 +594,20 @@ describe("Cancel upload", () => {
       yield* settle
       expect(UploadState.guards.Saving(t.state())).toBe(true)
       t.registry.set(cancelUpload, undefined)
+      t.registry.set(cancelUpload, undefined)
       yield* settle
       expect(UploadState.guards.Cancelling(t.state())).toBe(true)
+      t.registry.set(cancelUpload, undefined)
+      yield* settle
       expect(t.reader.terminations.current).toBe(1)
       expect(t.discarded).toEqual([uploadId])
       expect(browser.said).toEqual([])
       yield* Deferred.succeed(t.deleted, undefined)
       yield* settle
       expect(UploadState.guards.Idle(t.state())).toBe(true)
+      expect(t.ended).toEqual([UploadEnd.cases.Cancelled.make({})])
+      expect(t.discarded).toEqual([uploadId])
+      expect(t.reader.terminations.current).toBe(1)
       expect(browser.said).toEqual(["Cancelled. Nothing from items.csv was saved."])
     })
   )
@@ -648,7 +654,7 @@ describe("Cancel upload", () => {
       expect(t.discarded).toEqual([])
       yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
       yield* settle
-      expect(A.map(t.ended, UploadEnd.$is("Arrived"))).toEqual([true])
+      expect(A.map(t.ended, UploadEnd.guards.Arrived)).toEqual([true])
     })
   )
 })

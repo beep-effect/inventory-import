@@ -202,7 +202,7 @@ const state = useAtomValue(uploadState)   // Idle -> Reading -> Saving -> Prepar
 const start = useAtomSet(startUpload)
 const cancel = useAtomSet(cancelUpload)
 start({ file, onEnd })                    // returns at once; `onEnd` hears how it ended (an `UploadEnd`: Arrived,
-                                          // Cancelled, Refused or Failed, told apart with `UploadEnd.$match`).
+                                          // Cancelled, Refused, Failed or Outdated, told apart with `UploadEnd.match`).
                                           // Another sheet of a workbook: `start({ file, sheet })`
 // "Refused": state.problem is the file's FileProblem (what is wrong, what to do)
 // "Failed": the reader or the sending broke; the state says so in words

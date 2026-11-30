@@ -162,7 +162,7 @@ describe("staging an upload", () => {
 
       yield* advanceToRetry({ delay: 400, attempts, stage: "finish", before: 1 })
       yield* advanceToRetry({ delay: 800, attempts, stage: "finish", before: 2 })
-      expect(ended).toEqual([UploadEnd.Arrived()])
+      expect(ended).toEqual([UploadEnd.cases.Arrived.make({})])
       expect(discards).toEqual([])
     })
   )
@@ -178,7 +178,7 @@ describe("staging an upload", () => {
       yield* advanceToRetry({ delay: 400, attempts, stage: "finish", before: 1 })
       yield* advanceToRetry({ delay: 800, attempts, stage: "finish", before: 2 })
       yield* advanceToRetry({ delay: 1_600, attempts, stage: "finish", before: 3 })
-      expect(ended).toEqual([UploadEnd.Failed({ step: "save" })])
+      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "save" })])
       yield* TestClock.adjust(3_200)
       yield* settle
       expect(attempts).toEqual({ begin: 1, chunk: 1, finish: 4 })
@@ -193,7 +193,7 @@ describe("staging an upload", () => {
         stage === "finish" ? O.some(refused) : O.none()
       )
       yield* settle
-      expect(ended).toEqual([UploadEnd.Failed({ step: "save" })])
+      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "save" })])
       yield* TestClock.adjust(2_800)
       yield* settle
       expect(attempts).toEqual({ begin: 1, chunk: 1, finish: 1 })

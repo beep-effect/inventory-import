@@ -11,8 +11,10 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Draft, DraftEvent, Named, Side, Stepped, TakenBackAt } from "../Draft.state.ts"
+import type { DraftEvent, Named, Side, Stepped, TakenBackAt } from "../Draft.state.ts"
 import {
+  ConfirmPhase,
+  Draft,
   DraftEffect,
   Picture,
   Said,
@@ -27,7 +29,7 @@ import {
   typedSkus
 } from "../Draft.state.ts"
 import { holdingBack, reached } from "./draftConfirm.ts"
-import { editing, heldAt, holdsNothing, known, latest, noneLiveSince, overBound, shown } from "./draftHolds.ts"
+import { editing, holdsNothing, latest, noneLiveSince, overBound, shown } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
 import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./draftNaming.ts"
 import { sending, waiting } from "./draftSends.ts"
@@ -36,7 +38,11 @@ import { sending, waiting } from "./draftSends.ts"
 
 /** A draft nobody looks at keeps nothing once the server has everything. */
 export const letGo = (draft: Draft): Draft =>
-  !draft.onScreen && holdsNothing(draft) && draft.confirm === "idle" && O.isSome(draft.held) && O.isNone(draft.leftOver)
+  !draft.onScreen &&
+  holdsNothing(draft) &&
+  draft.confirm === ConfirmPhase.Enum.idle &&
+  O.isSome(draft.held) &&
+  O.isNone(draft.leftOver)
     ? startAgain(draft)
     : draft
 
@@ -110,7 +116,7 @@ const following: {
     onNone: () => {
       const landed = O.filter(draft.landed, (rows) => rows.at > picture.revision)
       const after = { ...draft, held: O.some(picture), landed }
-      return only({ ...after, typed: typedSkus(known(after)) })
+      return only({ ...after, typed: typedSkus(Draft.known(after)) })
     },
     onSome: (held) => {
       // An earlier answer that arrives late never replaces a later one.
@@ -137,7 +143,7 @@ const following: {
           // A confirm held back already: this is the newer picture, read, with the rows it decides otherwise.
           O.isSome(draft.heldBack)
             ? reached(after)
-            : draft.confirm === "waiting"
+            : draft.confirm === ConfirmPhase.Enum.waiting
               ? A.isReadonlyArrayNonEmpty(apart)
                 ? // A newer picture from elsewhere holds the confirm back: it is the newer picture, read.
                   holdingBack(after, { until: picture.revision, accepts: [] })
@@ -158,11 +164,14 @@ export const arriving: {
   const picture = Picture.make({ revision, decisions }, { disableChecks: true })
   // A picture older than what an answer has said already is late: the import was opened again since, or it says
   // nothing new.
-  const knownAt = Math.max(heldAt(draft), O.match(draft.landed, { onNone: () => 0, onSome: (landed) => landed.at }))
+  const knownAt = Math.max(
+    Draft.heldAt(draft),
+    O.match(draft.landed, { onNone: () => 0, onSome: (landed) => landed.at })
+  )
   if (!event.open && revision < knownAt) return only(draft)
   // The confirm that is out is this screen's own: its answer says whether it is the one that closed the import.
   if (!event.open) {
-    return draft.confirm === "out"
+    return draft.confirm === ConfirmPhase.Enum.out
       ? only({ ...draft, closedSeen: O.some(picture), confirms: O.some(confirms) })
       : closing(draft, picture)
   }
@@ -215,7 +224,7 @@ export const arriving: {
     confirms: O.some(confirms),
     matches: A.dedupe([...reopened.matches, ...event.matches]),
     takenBack: event.takenBack,
-    waitsForPicture: reopened.waitsForPicture && !(isAnswer && revision >= heldAt(reopened)),
+    waitsForPicture: reopened.waitsForPicture && !(isAnswer && revision >= Draft.heldAt(reopened)),
     // A closed picture seen while the confirm was out, and since outdated by this open one (the import was opened
     // again): the confirm's answer no longer ends the draft on it.
     closedSeen: O.filter(reopened.closedSeen, (seen) => seen.revision > revision)

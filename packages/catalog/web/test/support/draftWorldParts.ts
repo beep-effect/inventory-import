@@ -22,8 +22,8 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import { step } from "../../src/Draft.rules.ts"
-import type { Draft, LinePick, RowChanges, Side } from "../../src/Draft.state.ts"
-import { DraftEffect, DraftEvent, Keep, Named, Said, over, sameDecision } from "../../src/Draft.state.ts"
+import type { Draft, RowChanges, Side } from "../../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, LinePick, Named, Said, over, sameDecision } from "../../src/Draft.state.ts"
 import { linesShown, shown } from "../../src/internal/draftHolds.ts"
 import { waiting } from "../../src/internal/draftSends.ts"
 import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"
@@ -808,7 +808,7 @@ export const pickOn: {
     onSome: (line) => {
       const { actions } = lineWords({ rowId: row, line, canDecide: true })
       const action = which === "theirs" ? A.last(actions) : A.get(actions, which === "first" ? 0 : 1)
-      return O.match(action, { onNone: A.empty, onSome: (one) => [{ rowId: row, keep: one.keep }] })
+      return O.match(action, { onNone: A.empty, onSome: (one) => [LinePick.make({ rowId: row, keep: one.keep })] })
     }
   })
 )

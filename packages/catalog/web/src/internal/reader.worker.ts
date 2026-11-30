@@ -13,7 +13,9 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -23,6 +25,7 @@ import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/U
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { stringify } from "@inventory/ui/Json"
 
 import { ReadMessage, ReadRequest, ReaderCause, StagedRows } from "./protocol.ts"
@@ -67,8 +70,36 @@ export const throttleProgress = (sample: () => bigint) => {
   }
 }
 
+// Staging schemas have only named fields and array indexes. Report the schema path and issue, without input.
+const stagingIssue = SchemaIssue.makeFormatterStandardSchemaV1({
+  leafHook: (issue) => issue._tag,
+  checkHook: (issue) => issue.filter.annotations?.expected
+})
+const encodingDefect = ({
+  stage,
+  error
+}: {
+  readonly stage: string
+  readonly error: S.SchemaError
+}): Effect.Effect<never> => {
+  const reason = A.head(stagingIssue(error.issue).issues)
+  const detail = O.match(reason, {
+    onNone: () => "invalid encoded value",
+    onSome: ({ message, path }) => {
+      const field = O.map(O.fromUndefinedOr(path), (parts) =>
+        A.join(
+          A.map(parts, (part) => (P.isString(part) || P.isNumber(part) ? `${part}` : "?")),
+          "."
+        )
+      )
+      return O.match(field, { onNone: () => message, onSome: (at) => `${at}: ${message}` })
+    }
+  })
+  return Effect.die(Invariant.make({ message: `Could not encode staged ${stage} (${detail})` }))
+}
+
 /** The table read: refused, or its head and chunks posted to the page, in its schema's encoded form. */
-const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.Return<void, Cause.NoSuchElementError> {
+const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.Return<void> {
   const { rows, ...stagedHead } = stageTable({ table })
   const problem = stagingProblem({
     fileName: stagedHead.fileName,
@@ -79,11 +110,16 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   // Keep the staging refusals above ahead of encoding, as for chunks below.
   // The complete head crosses in its schema's encoded form, just as the chunks do. Rows the reader made always encode:
   // a head or a chunk that does not is the reader's own failure, not the file's, and crashes with its stack.
-  const head = yield* S.encodeOption(StagedHead, { disableChecks: true })(
+  const head = yield* S.encodeEffect(StagedHead, { disableChecks: true })(
     StagedHead.make(stagedHead, { disableChecks: true })
-  ).pipe(Effect.fromOption)
-  const chunks = yield* O.all(A.map(uploadChunks({ rows }), (chunk) => S.encodeOption(StagedRows)(chunk))).pipe(
-    Effect.fromOption
+  ).pipe(Effect.catch((error) => encodingDefect({ stage: "head", error })))
+  const chunks = yield* Effect.forEach(
+    uploadChunks({ rows }),
+    (chunk, index) =>
+      S.encodeEffect(StagedRows)(chunk).pipe(
+        Effect.catch((error) => encodingDefect({ stage: `chunk ${index}`, error }))
+      ),
+    { concurrency: 1 }
   )
   // The server refuses a chunk or a head over this size with the same words; saying it here sends nothing.
   if (stringify(head).length > maxChunkChars) {
@@ -104,7 +140,7 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   )
   A.forEach(chunks, (chunk, seq) => post(ReadMessage.Chunk({ seq, rows: chunk })))
   post(ReadMessage.Done())
-}, Effect.orDie)
+})
 
 /**
  * Reads the file and tells the page how it went. What is the file's (its problem, a move on disk) and a chunk of the

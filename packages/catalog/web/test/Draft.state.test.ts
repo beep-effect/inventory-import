@@ -14,6 +14,7 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -21,7 +22,18 @@ import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAcce
 
 import { step } from "../src/Draft.rules.ts"
 import type { Draft } from "../src/Draft.state.ts"
-import { DraftEffect, DraftEvent, Keep, Named, Said, Side, Waiting, emptyDraft, notSaved } from "../src/Draft.state.ts"
+import {
+  DraftEffect,
+  DraftEvent,
+  Keep,
+  LinePick,
+  Named,
+  Said,
+  Side,
+  Waiting,
+  emptyDraft,
+  notSaved
+} from "../src/Draft.state.ts"
 import { shown } from "../src/internal/draftHolds.ts"
 import { waiting } from "../src/internal/draftSends.ts"
 import type { World } from "./support/draftWorld.ts"
@@ -1580,11 +1592,17 @@ describe("a save's answer that comes after its draft closed", () => {
       return { draft: next.draft, effects: [...before.effects, ...next.effects] }
     })
   const sends = (effects: ReadonlyArray<DraftEffect>) => A.filter(effects, DraftEffect.guards.Send)
-  const answer = (
-    id: number,
-    revision: number,
-    decidedSince: ReadonlyArray<{ readonly rowId: string; readonly theirs: O.Option<SavedDecisions[string]> }>
-  ) => DraftEvent.cases.SaveAnswered.make({ id, revision, changed: false, notApplied: [], decidedSince })
+  const answer = (id: number, revision: number, decidedSince: ReadonlyArray<DecidedSince>) =>
+    DraftEvent.cases.SaveAnswered.make({ id, revision, changed: false, notApplied: [], decidedSince })
+  it("keeps both decoded disputed decisions in a save answer", () => {
+    const disputes = [
+      DecidedSince.make({ rowId: "row-1", theirs: O.some(kept) }),
+      DecidedSince.make({ rowId: "row-2", theirs: O.none() })
+    ]
+    const event = answer(2, 9, disputes)
+    expect(event.decidedSince).toEqual(disputes)
+  })
+
   /** Row a left out on revision 4, its save failed and sent again (id 2), and the import closed at 6 while it was out. */
   const closedWithSaveOut = (closedHolds: SavedDecisions): ReadonlyArray<DraftEvent> => [
     DraftEvent.cases.Opened.make({ kept: O.none() }),
@@ -1635,7 +1653,7 @@ describe("a save's answer that comes after its draft closed", () => {
       ),
       DraftEvent.cases.Decided.make({ changes: { a: O.some(acceptName) } }),
       DraftEvent.cases.SaveAnswered.make({ id: 3, revision: 8, changed: true, notApplied: [], decidedSince: [] }),
-      answer(2, 5, [{ rowId: "a", theirs: O.some(kept) }])
+      answer(2, 5, [DecidedSince.make({ rowId: "a", theirs: O.some(kept) })])
     ])
     expect([named.draft.lines, shown(named.draft)]).toEqual([{}, { a: acceptName }])
     // The closed picture held her decision, so nothing named it; she decided the row again in the reopened import, and
@@ -1656,7 +1674,7 @@ describe("a save's answer that comes after its draft closed", () => {
       ),
       DraftEvent.cases.Decided.make({ changes: { a: O.some(acceptName) } }),
       DraftEvent.cases.SaveAnswered.make({ id: 3, revision: 8, changed: true, notApplied: [], decidedSince: [] }),
-      answer(2, 8, [{ rowId: "a", theirs: O.some(acceptName) }])
+      answer(2, 8, [DecidedSince.make({ rowId: "a", theirs: O.some(acceptName) })])
     ])
     expect([held.draft.lines, shown(held.draft)]).toEqual([{}, { a: acceptName }])
   })
@@ -1702,7 +1720,7 @@ describe("a save's answer that comes after its draft closed", () => {
         },
         { disableChecks: true }
       ),
-      answer(1, 7, [{ rowId: "a", theirs: O.some(kept) }])
+      answer(1, 7, [DecidedSince.make({ rowId: "a", theirs: O.some(kept) })])
     ]
     const before = played(events)
     expect(
@@ -1714,7 +1732,7 @@ describe("a save's answer that comes after its draft closed", () => {
     const picked = step(
       before.draft,
       DraftEvent.cases.Settled.make({
-        picks: [{ rowId: "a", keep: Keep.cases.Side.make({ decision: O.some(accepted) }) }]
+        picks: [LinePick.make({ rowId: "a", keep: Keep.cases.Side.make({ decision: O.some(accepted) }) })]
       })
     )
     expect(A.map(sends(picked.effects), (send) => send.madeOn)).toEqual([{ a: 4 }])
@@ -1726,7 +1744,7 @@ describe("a save's answer that comes after its draft closed", () => {
       const named = played([
         ...closedWithSaveOut({ a: kept }),
         DraftEvent.cases.LeftOverNamed.make({}),
-        answer(2, revision, [{ rowId: "a", theirs: O.some(kept) }])
+        answer(2, revision, [DecidedSince.make({ rowId: "a", theirs: O.some(kept) })])
       ])
       expect(named.draft.leftOver).toEqual(O.none())
     }
@@ -1749,7 +1767,7 @@ describe("a save's answer that comes after its draft closed", () => {
     expect(
       A.filter(reopened.effects, (effect) => DraftEffect.guards.Say(effect) && Said.guards.Outlived(effect.what))
     ).toHaveLength(1)
-    const late = step(reopened.draft, answer(2, 8, [{ rowId: "a", theirs: O.some(kept) }]))
+    const late = step(reopened.draft, answer(2, 8, [DecidedSince.make({ rowId: "a", theirs: O.some(kept) })]))
     expect([late.draft.lines, late.draft.unsent]).toEqual([{}, {}])
   })
 
@@ -1795,7 +1813,7 @@ describe("a save's answer that comes after its draft closed", () => {
         { disableChecks: true }
       ),
       // Her save was judged at 9: somebody had decided the row since.
-      answer(1, 9, [{ rowId: "a", theirs: O.some(kept) }])
+      answer(1, 9, [DecidedSince.make({ rowId: "a", theirs: O.some(kept) })])
     ]
     const gap = played(events)
     expect([R.keys(gap.draft.lines), R.keys(gap.draft.unsent), R.get(shown(gap.draft), "a")]).toEqual([
@@ -1825,7 +1843,7 @@ describe("a save's answer that comes after its draft closed", () => {
         },
         { disableChecks: true }
       ),
-      answer(2, 5, [{ rowId: "a", theirs: O.some(kept) }])
+      answer(2, 5, [DecidedSince.make({ rowId: "a", theirs: O.some(kept) })])
     ])
     expect([late.draft.lines, late.draft.unsent]).toEqual([{}, {}])
   })
@@ -1894,7 +1912,7 @@ describe("a save's answer that comes after its draft closed", () => {
           leftOver: O.none()
         }
       }),
-      answer(1, 9, [{ rowId: "a", theirs: O.some(accepted) }])
+      answer(1, 9, [DecidedSince.make({ rowId: "a", theirs: O.some(accepted) })])
     ]
     const late = played(events)
     const sides = (draft: Draft) =>
@@ -1903,7 +1921,7 @@ describe("a save's answer that comes after its draft closed", () => {
         (side) => side.decision
       )
     expect([A.map(sends(late.effects), (send) => send.id), sides(late.draft)]).toEqual([[1, 2], [O.some(out)]])
-    const both = played([...events, answer(2, 9, [{ rowId: "a", theirs: O.some(accepted) }])])
+    const both = played([...events, answer(2, 9, [DecidedSince.make({ rowId: "a", theirs: O.some(accepted) })])])
     expect([sides(both.draft), both.draft.unsent]).toEqual([[O.some(kept), O.some(out)], {}])
   })
 
@@ -1950,7 +1968,7 @@ describe("a save's answer that comes after its draft closed", () => {
         },
         { disableChecks: true }
       ),
-      answer(1, 7, [{ rowId: "a", theirs: O.some(accepted) }])
+      answer(1, 7, [DecidedSince.make({ rowId: "a", theirs: O.some(accepted) })])
     ])
     expect([waited.draft.lines, waited.draft.unsent]).toEqual([{}, {}])
   })

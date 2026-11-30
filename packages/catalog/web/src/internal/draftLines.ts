@@ -10,13 +10,11 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Draft } from "../Draft.state.ts"
-import { Side } from "../Draft.state.ts"
+import { Draft, Side } from "../Draft.state.ts"
 import { eachDecision, sameDecision } from "../Draft.state.ts"
 import type { Book } from "./draftHolds.ts"
 import {
   editing,
-  flying,
   holdsNothing,
   isHeld,
   knownOf,
@@ -72,7 +70,7 @@ const linedRow: {
   (book: Book, rowId: string): (draft: Draft) => void
 } = dual(3, (draft: Draft, book: Book, rowId: string): void => {
   const theirs = knownOf(draft, rowId)
-  const out = R.has(flying(draft), rowId)
+  const out = R.has(Draft.flying(draft), rowId)
   const waits = R.get(book.unsent, rowId)
   // A row that waits and that the server holds already is never sent again.
   if (O.exists(waits, (side) => !side.live && !out && isHeld(draft, rowId, side))) {

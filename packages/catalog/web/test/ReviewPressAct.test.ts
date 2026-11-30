@@ -7,6 +7,7 @@
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
@@ -16,6 +17,7 @@ import { RequestId } from "@inventory/kernel/Ids"
 import { ReviewDecision } from "@inventory/review/ReviewDecision"
 import { Act, ActPart, Patch } from "@inventory/review/ReviewTypes"
 
+import type { QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
 import { queueReviewPress } from "../src/internal/reviewPressAct.ts"
 
 const at = {
@@ -84,5 +86,24 @@ it.effect(
       patch: '[{"kind":"stored","choice":"keep"},{"kind":"leaveOut"}]',
       rows: '[["row-2"],["row-3"]]'
     })
+  })
+)
+
+it.effect(
+  "fails through the schema channel when a press step exceeds the command bound",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, QueuedReviewAct> {
+    const press = Act.cases.row.make(
+      {
+        type: "row",
+        step: Str.repeat(65)("x"),
+        row: "row-2",
+        label: "Replace the item",
+        decision: ReviewDecision.make({ edits: { [storedChoice]: "replace" } })
+      },
+      { disableChecks: true }
+    )
+    const error = yield* Effect.flip(queueReviewPress({ ...at, press }))
+    expect(error).toBeInstanceOf(S.SchemaError)
+    expect(error.message).toContain("step")
   })
 )

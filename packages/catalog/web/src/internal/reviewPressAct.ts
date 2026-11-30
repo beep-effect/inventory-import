@@ -51,7 +51,7 @@ export const queueReviewPress = (input: {
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
       const rowId = yield* S.decodeEffect(RowId)(row)
       const flags = yield* S.encodeEffect(FlagsText)(toServerDecision(decision))
-      const command = DecideRow.Command.make({
+      const command = yield* DecideRow.Command.makeEffect({
         importId: input.importId,
         row: rowId,
         step,
@@ -64,7 +64,7 @@ export const queueReviewPress = (input: {
         covered: input.covered,
         asItReads: input.asItReads,
         flags
-      })
+      }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
       return QueuedReviewAct.make({ commandId: input.commandId, command })
     }),
     group: Effect.fn("ReviewPress.group")(function* ({
@@ -75,7 +75,7 @@ export const queueReviewPress = (input: {
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
       const patch = yield* S.encodeEffect(GroupPatches)(A.map(parts, ({ patch }) => modelPatch(patch)))
       const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, ({ rows }) => rows))
-      const command = DecideGroup.Command.make({
+      const command = yield* DecideGroup.Command.makeEffect({
         importId: input.importId,
         step,
         label,
@@ -85,7 +85,7 @@ export const queueReviewPress = (input: {
         patch,
         rows,
         count
-      })
+      }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
       return QueuedReviewAct.make({ commandId: input.commandId, command })
     })
   })

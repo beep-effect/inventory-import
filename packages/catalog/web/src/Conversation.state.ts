@@ -20,7 +20,8 @@ import { browserStorage } from "@inventory/client/Storage"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { progressKey } from "@inventory/review/SavedProgress"
 
-import { Patch } from "./internal/view.ts"
+import type { ViewState } from "./internal/view.ts"
+import { Patch, overtaken, takeBack } from "./internal/view.ts"
 
 /** One change a request made, what it says, what takes it back, and whether the person removed it. */
 export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }>()(
@@ -53,7 +54,24 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
     applied: S.Array(Applied).pipe(S.withConstructorDefault(Effect.succeed([]))),
     undone: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false)))
   }).annotate({ description: "A request and its recorded outcome" })
-) {}
+) {
+  /** Take back a request's changes while keeping any later changes still in force. */
+  static undo(input: {
+    readonly entry: Entry
+    readonly now: ViewState
+    readonly before: ReadonlyArray<Applied>
+    readonly after: ReadonlyArray<ViewChange>
+  }): { readonly entry: Entry; readonly next: ViewState } {
+    const { entry, now, before, after } = input
+    const next = A.reduceRight(entry.applied, now, (view, one, index) =>
+      one.removed || overtaken(one.change, after)
+        ? view
+        : takeBack(view, one, [...before, ...A.take(entry.applied, index)])
+    )
+    const applied = A.map(entry.applied, (one) => (one.removed ? one : Applied.make({ ...one, removed: true })))
+    return { entry: Entry.make({ ...entry, undone: true, applied }), next }
+  }
+}
 export declare namespace Entry {
   export interface Encoded {
     readonly id: string

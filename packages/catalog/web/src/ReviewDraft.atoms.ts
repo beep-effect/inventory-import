@@ -41,7 +41,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { apiNow, nextMicrotask, onceEnded, perKey, registryOf } from "@inventory/client/Api"
-import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
+import { askWhoIsSignedIn, member, onceSignedInKnown } from "@inventory/client/MemberAtoms"
 import { failureOf, isTransient, sayError, toastError } from "@inventory/client/SayError"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -73,7 +73,7 @@ import {
 } from "./Draft.atoms.ts"
 import { step } from "./Draft.rules.ts"
 import type { RowChanges, StaleAccept } from "./Draft.state.ts"
-import { DraftEffect, DraftEvent, Named, Said, changesBetween, notSaved } from "./Draft.state.ts"
+import { ConfirmPhase, DraftEffect, DraftEvent, Named, Said, changesBetween, notSaved } from "./Draft.state.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import { changeView, importTable, importView, importViewShown, putConfirmed, viewWith } from "./Imports.atoms.ts"
 import { linesShown, shown } from "./internal/draftHolds.ts"
@@ -253,23 +253,6 @@ const answered: {
 )
 
 /**
- * Does `then` once who is signed in is known: at once, or, while the session is being asked again (after a write was
- * refused for nobody signed in, or a switch), when it has answered. The page's member until then is what it last knew,
- * which may not be whose cookie the request would carry.
- */
-const onceSignedInKnown: {
-  (then: () => void): (registry: AtomRegistry.AtomRegistry) => void
-  (registry: AtomRegistry.AtomRegistry, then: () => void): void
-} = dual(2, (registry: AtomRegistry.AtomRegistry, then: () => void): void => {
-  if (!registry.get(whoIsSignedInAsked)) return then()
-  const stop = registry.subscribe(whoIsSignedInAsked, (asked) => {
-    if (asked) return
-    stop()
-    then()
-  })
-})
-
-/**
  * Does what the machine asks: sends, asks, puts the person's own save into the view, starts the region again. `owner`
  * is the member the draft's rows belonged to when the machine asked: a save or a confirm goes only as that member.
  */
@@ -291,12 +274,13 @@ const perform = (input: {
     // signed in is being asked again, the save waits for the answer, and that answer decides.
     // A row that waited names what it may be written over (`over`), and the server says which were decided since.
     Send: ({ delta, id: sent, madeOn, over }) =>
-      onceSignedInKnown(registry, () => {
-        if (!signedInAs({ registry, owner })) return happened(DraftEvent.cases.SaveSignedOut.make({ id: sent }))
-        // Its bounds are checked as the save is encoded, as before.
-        const payload = SaveRequest.make({ madeOn, over, ...delta }, { disableChecks: true })
-        catalogRuntime().runFork(
-          callWrite((api) => api.imports.decide({ params: { id }, payload })).pipe(
+      catalogRuntime().runFork(
+        Effect.gen(function* () {
+          yield* onceSignedInKnown(registry)
+          if (!signedInAs({ registry, owner })) return happened(DraftEvent.cases.SaveSignedOut.make({ id: sent }))
+          // Its bounds are checked as the save is encoded, as before.
+          const payload = SaveRequest.make({ madeOn, over, ...delta }, { disableChecks: true })
+          yield* callWrite((api) => api.imports.decide({ params: { id }, payload })).pipe(
             onceEnded((exit) =>
               Exit.match(exit, {
                 onSuccess: ({ changed, decidedSince, notApplied, revision }) => {
@@ -333,8 +317,8 @@ const perform = (input: {
               })
             )
           )
-        )
-      }),
+        })
+      ),
     // Said only when the machine says so: an answer it no longer waits for is not told to anybody.
     Say: ({ what }) =>
       Said.match(what, {
@@ -449,17 +433,18 @@ const perform = (input: {
     // after it): with that member not signed in, nothing is sent, nothing is imported, and the rows wait, kept for
     // them. While who is signed in is being asked again, the confirm waits for the answer, and that answer decides.
     Confirm: ({ delta, id: sent, madeOn, revision }) =>
-      onceSignedInKnown(registry, () => {
-        if (!signedInAs({ registry, owner })) {
-          const another = anotherThan({ registry, owner })
-          void toast.error(another ? "Not imported: someone else is signed in" : "Not imported: you are signed out", {
-            description:
-              "Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as yourself."
-          })
-          return happened(DraftEvent.cases.ConfirmFailed.make({ id: sent }))
-        }
-        catalogRuntime().runFork(
-          call((api) =>
+      catalogRuntime().runFork(
+        Effect.gen(function* () {
+          yield* onceSignedInKnown(registry)
+          if (!signedInAs({ registry, owner })) {
+            const another = anotherThan({ registry, owner })
+            void toast.error(another ? "Not imported: someone else is signed in" : "Not imported: you are signed out", {
+              description:
+                "Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as yourself."
+            })
+            return happened(DraftEvent.cases.ConfirmFailed.make({ id: sent }))
+          }
+          yield* call((api) =>
             api.imports.commit({
               params: { id },
               // Its bounds are checked as the confirm is encoded, as before.
@@ -503,8 +488,8 @@ const perform = (input: {
               })
             )
           )
-        )
-      })
+        })
+      )
   })
 }
 
@@ -688,7 +673,10 @@ export const dismissTakeBack = perKey((id: ImportId) =>
 
 /** True from the press of the confirm button until the server has answered it, or it is held back. */
 export const confirmingImport = perKey((id: ImportId) =>
-  Atom.map(draftOf(id), (draft) => draft.confirm !== "idle" || O.exists(draft.heldBack, (why) => !why.read))
+  Atom.map(
+    draftOf(id),
+    (draft) => draft.confirm !== ConfirmPhase.Enum.idle || O.exists(draft.heldBack, (why) => !why.read)
+  )
 )
 
 /** The lines above the review: the rows that wait for the person to say which decision stands, or let one go. */

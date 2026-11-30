@@ -9,10 +9,8 @@ import * as R from "effect/Record"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
 import {
   reasonShown,
@@ -23,7 +21,6 @@ import {
 } from "@inventory/catalog-web/ImportReview"
 import { leftToDecide } from "@inventory/catalog-web/ImportWords"
 import { costText, dimensionsCellText, vendorsCellText } from "@inventory/catalog-web/ItemText"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import {
   Primary,
   act,
@@ -50,15 +47,7 @@ import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource"
 // about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, money
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
 // own (`packages/review/test/ReviewLayout.test.ts`, "the table fits at 1440").
-import { readBytes } from "./support/fixture.ts"
-
-const sample = (name: string): File =>
-  new File([readBytes(new URL(`./fixtures/samples/${name}`, import.meta.url))], name)
-
-const stage = (file: File): Effect.Effect<StagedTable> =>
-  Effect.orDie(
-    Effect.map(readSpreadsheet({ onProgress: () => {}, sheet: O.none(), file }), (table) => stageTable({ table }))
-  )
+import { sample, stage } from "./support/files.ts"
 
 type SampleRows = {
   readonly current: Review

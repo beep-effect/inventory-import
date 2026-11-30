@@ -43,8 +43,8 @@ import { Button } from "@inventory/ui/components/button"
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { catalogRuntime } from "./Catalog.runtime.ts"
-import type { HeldBack, LinePick } from "./Draft.state.ts"
-import { DraftEvent } from "./Draft.state.ts"
+import type { HeldBack } from "./Draft.state.ts"
+import { DraftEvent, LinePick } from "./Draft.state.ts"
 import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
 import { matchColumn, suggestFixes } from "./Imports.atoms.ts"
 import {
@@ -549,7 +549,7 @@ function LinesOf(props: {
                   key={action.label}
                   variant="outline"
                   size="xs"
-                  onClick={() => props.onSettle([{ rowId: line.rowId, keep: action.keep }])}
+                  onClick={() => props.onSettle([LinePick.make({ rowId: line.rowId, keep: action.keep })])}
                 >
                   {action.label}
                 </Button>

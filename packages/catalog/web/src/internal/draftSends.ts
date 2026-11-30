@@ -11,9 +11,9 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Draft, RowDecision, Side, Sides, Stepped } from "../Draft.state.ts"
-import { DraftEffect, Flight, Waiting, deltaOf, eachDecision, only } from "../Draft.state.ts"
-import { changeLatest, changesOf, editing, flying, latest, noSides, noneLive, overBound } from "./draftHolds.ts"
+import type { RowDecision, Side, Sides, Stepped } from "../Draft.state.ts"
+import { Draft, DraftEffect, Flight, Waiting, deltaOf, eachDecision, only } from "../Draft.state.ts"
+import { changeLatest, changesOf, editing, latest, noSides, noneLive, overBound } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
 import { firstSent, matchWithin, oldestOf } from "./draftParts.ts"
 
@@ -130,7 +130,7 @@ export const waiting = (draft: Draft): O.Option<Waiting> => {
       })
     )
   }
-  const { lines, unsent: rows } = landingUnknown(draft, flying(draft))
+  const { lines, unsent: rows } = landingUnknown(draft, Draft.flying(draft))
   return R.isEmptyReadonlyRecord(rows) && R.isEmptyReadonlyRecord(lines)
     ? O.none()
     : O.some(Waiting.make({ rows, lines, confirms: draft.confirms, leftOver: O.none() }, { disableChecks: true }))

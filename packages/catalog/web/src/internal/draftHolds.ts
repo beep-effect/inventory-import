@@ -13,8 +13,8 @@ import * as R from "effect/Record"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
-import type { Draft, RowChanges, RowDecision, Sides } from "../Draft.state.ts"
-import { Line, Side } from "../Draft.state.ts"
+import type { RowChanges, RowDecision, Sides } from "../Draft.state.ts"
+import { Draft, Line, Side } from "../Draft.state.ts"
 import { hasDecision, over, sameDecision, settled } from "../Draft.state.ts"
 import { partsOf, withParts } from "./draftParts.ts"
 
@@ -24,31 +24,15 @@ export const noRows: RowChanges = {}
 /** The person's decisions, without when and over what they were made. */
 export const changesOf = (sides: Sides): RowChanges => R.map(sides, (side) => side.decision)
 
-/** The rows that are out. */
-export const flying = (draft: Draft): Sides =>
-  O.match(draft.flight, { onNone: () => noSides, onSome: (flight) => flight.rows })
-
-/** The rows an answer said the server holds, over the picture held. */
-export const landedRows = (draft: Draft): RowChanges =>
-  O.match(draft.landed, { onNone: () => noRows, onSome: (landed) => landed.rows })
-
-/** The revision of the picture held, or 0 before one is. */
-export const heldAt = (draft: Draft): number =>
-  O.match(draft.held, { onNone: () => 0, onSome: (held) => held.revision })
-
-/** The decisions of the picture held. */
-export const heldDecisions = (draft: Draft): SavedDecisions =>
-  O.match(draft.held, { onNone: (): SavedDecisions => ({}), onSome: (held) => held.decisions })
-
-/** The decisions the server is known to hold: the picture held, with what answers have said since over it. */
-export const known = (draft: Draft): SavedDecisions => over(heldDecisions(draft), landedRows(draft))
-
 /** What the server is known to hold of one row. */
 export const knownOf: {
   (draft: Draft, rowId: string): O.Option<RowDecision>
   (rowId: string): (draft: Draft) => O.Option<RowDecision>
 } = dual(2, (draft: Draft, rowId: string): O.Option<RowDecision> =>
-  O.match(R.get(landedRows(draft), rowId), { onNone: () => R.get(heldDecisions(draft), rowId), onSome: identity })
+  O.match(R.get(Draft.landedRows(draft), rowId), {
+    onNone: () => R.get(Draft.heldDecisions(draft), rowId),
+    onSome: identity
+  })
 )
 
 /** The revision what is known of a row was said at: by an answer since the picture held, or by that picture. */
@@ -57,11 +41,11 @@ export const rowSaidAt: {
   (rowId: string): (draft: Draft) => number
 } = dual(2, (draft: Draft, rowId: string): number =>
   O.match(draft.landed, {
-    onNone: () => heldAt(draft),
+    onNone: () => Draft.heldAt(draft),
     onSome: (landed) =>
       R.has(landed.rows, rowId)
         ? O.match(R.get(landed.said, rowId), { onNone: () => landed.at, onSome: identity })
-        : heldAt(draft)
+        : Draft.heldAt(draft)
   })
 )
 
@@ -262,14 +246,14 @@ export const overBound = 50
 
 /** The person's changes that are not in a picture the screen has read yet, the latest over the earliest. */
 export const mine = (draft: Draft): RowChanges => ({
-  ...landedRows(draft),
-  ...changesOf(flying(draft)),
+  ...Draft.landedRows(draft),
+  ...changesOf(Draft.flying(draft)),
   ...changesOf(draft.unsent),
   ...R.getSomes(R.map(draft.lines, (_line, rowId) => O.map(shownSide(draft, rowId), (side) => side.decision)))
 })
 
 /** What the screen shows: the server's decisions as held, with the person's own changes over them. */
-export const shown = (draft: Draft): SavedDecisions => over(heldDecisions(draft), mine(draft))
+export const shown = (draft: Draft): SavedDecisions => over(Draft.heldDecisions(draft), mine(draft))
 
 /**
  * A line as the screen draws it, with this tab's decision of the row that is on its way (`going`: the line's picks wait
@@ -287,7 +271,7 @@ export interface LineShown extends Pick<Line, "sides" | "theirs"> {
 export const linesShown = (draft: Draft): Readonly<Record<string, LineShown>> =>
   R.map(draft.lines, (line, rowId) => ({
     ...line,
-    going: O.map(R.get(flying(draft), rowId), (side) => side.decision),
+    going: O.map(R.get(Draft.flying(draft), rowId), (side) => side.decision),
     // Said as somebody else's or another tab's only against a decision of this tab's that does not stand over it, over
     // a picture that says what the matches took back: with none, this tab may have written it itself, and the line
     // says what is saved. An answer newer than the picture held says what is stored, not what a match in between took
@@ -296,7 +280,7 @@ export const linesShown = (draft: Draft): Readonly<Record<string, LineShown>> =>
       const own = A.filter(line.sides, (side) => side.here && Side.isGood(side))
       return (
         O.isSome(draft.held) &&
-        rowSaidAt(draft, rowId) <= heldAt(draft) &&
+        rowSaidAt(draft, rowId) <= Draft.heldAt(draft) &&
         A.isReadonlyArrayNonEmpty(own) &&
         !A.some(own, (side) =>
           ownEarlier(

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -82,8 +83,8 @@ class StoredPatch extends S.Opaque<StoredPatch, { readonly brand: unique symbol 
   S.Struct({
     sorting: Sort.pipe(
       S.Array,
-      S.OptionFromOptionalKey,
       S.annotateKey({ description: "The previous order of the table" }),
+      S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
     column: S.String.annotateKey({ description: "The column whose prior filters are restored" }).pipe(
@@ -92,14 +93,14 @@ class StoredPatch extends S.Opaque<StoredPatch, { readonly brand: unique symbol 
     ),
     columnFilters: ViewFilter.pipe(
       S.Array,
-      S.OptionFromOptionalKey,
       S.annotateKey({ description: "The previous filters on the column named by this patch" }),
+      S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
     filters: ViewFilter.pipe(
       S.Array,
-      S.OptionFromOptionalKey,
       S.annotateKey({ description: "The previous filters on all columns, which take precedence over one column" }),
+      S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
     visibility: S.Record(S.String, S.Boolean).pipe(
@@ -423,11 +424,10 @@ export const takeBack: {
   (kept: Kept, earlier: ReadonlyArray<Kept>): (state: ViewState) => ViewState
   (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState
 } = dual(3, (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState => {
-  const patches: Array<Patch> = [kept.patch]
-  for (const before of A.reverse(earlier)) {
-    if (!overtaken(kept.change, [before.change])) continue
-    if (!before.removed) break
-    patches.unshift(before.patch)
-  }
-  return revertAll(state, patches)
+  const removed = Iterable.filter(A.reverse(earlier), (before) => overtaken(kept.change, [before.change]))
+  return Iterable.reduce(
+    Iterable.takeWhile(removed, (before) => before.removed),
+    revert(state, kept.patch),
+    (next, before) => revert(next, before.patch)
+  )
 })

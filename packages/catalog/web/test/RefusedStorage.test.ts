@@ -9,10 +9,13 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import type * as Scope from "effect/Scope"
 import * as Atom from "effect/reactivity/Atom"
 
-import { vi } from "vitest"
+import { onTestFinished, vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
@@ -45,6 +48,13 @@ const windows = [
 ] as const
 
 const inWindow = (storage: () => unknown) => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
+  onTestFinished(() => {
+    if (P.isUndefined(descriptor)) Reflect.deleteProperty(globalThis, "localStorage")
+    else Object.defineProperty(globalThis, "localStorage", descriptor)
+    vi.unstubAllGlobals()
+    expect(Object.getOwnPropertyDescriptor(globalThis, "localStorage")).toEqual(descriptor)
+  })
   vi.stubGlobal("window", {
     get localStorage() {
       return storage()
@@ -69,44 +79,45 @@ describe.each(windows)("when %s", (_, { storage }) => {
     inWindow(storage)
     expect(readConversation("assistant")).toEqual(emptyConversation)
     expect(() => writeConversation("assistant", emptyConversation)).not.toThrow()
-    vi.unstubAllGlobals()
   })
 
-  it("no gone tab's rows are taken up, and the question before leaving counts none", () => {
-    inWindow(storage)
-    const registry = registryFor({
-      ...registryStart,
-      endpoints: {},
-      signedIn: dana.pipe((who) => Atom.make(who), O.some)
+  it.live(
+    "no gone tab's rows are taken up, and the question before leaving counts none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      inWindow(storage)
+      const registry = yield* registryFor({
+        ...registryStart,
+        endpoints: {},
+        signedIn: dana.pipe((who) => Atom.make(who), O.some)
+      })
+      const taken: Array<unknown> = []
+      takeUpGoneTabs({ registry, id: importId, take: (kept) => taken.push(kept) })
+      expect(taken).toEqual([])
+      expect(() => registry.get(askBeforeLeaving)).not.toThrow()
     })
-    const taken: Array<unknown> = []
-    takeUpGoneTabs({ registry, id: importId, take: (kept) => taken.push(kept) })
-    expect(taken).toEqual([])
-    expect(() => registry.get(askBeforeLeaving)).not.toThrow()
-    registry.dispose()
-    vi.unstubAllGlobals()
-  })
+  )
 
-  it("a notice for another tab is not kept, and this tab's notices are none", () => {
-    inWindow(storage)
-    const registry = registryFor({
-      ...registryStart,
-      endpoints: {},
-      signedIn: dana.pipe((who) => Atom.make(who), O.some)
+  it.live(
+    "a notice for another tab is not kept, and this tab's notices are none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      inWindow(storage)
+      const registry = yield* registryFor({
+        ...registryStart,
+        endpoints: {},
+        signedIn: dana.pipe((who) => Atom.make(who), O.some)
+      })
+      const expectedSome1 = dana
+      assertTrue(O.isSome(expectedSome1), "expected dana")
+      const of = expectedSome1.value
+      leaveTakenUp({
+        registry,
+        of,
+        tab: "other-tab",
+        from: { id: importId, fileName: O.none() },
+        rows: ["r1"],
+        named: false
+      })
+      expect(registry.get(notices)).toEqual([])
     })
-    const expectedSome1 = dana
-    assertTrue(O.isSome(expectedSome1), "expected dana")
-    const of = expectedSome1.value
-    leaveTakenUp({
-      registry,
-      of,
-      tab: "other-tab",
-      from: { id: importId, fileName: O.none() },
-      rows: ["r1"],
-      named: false
-    })
-    expect(registry.get(notices)).toEqual([])
-    registry.dispose()
-    vi.unstubAllGlobals()
-  })
+  )
 })

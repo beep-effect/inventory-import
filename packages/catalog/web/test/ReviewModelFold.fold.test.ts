@@ -1,7 +1,6 @@
 import { expect, it } from "@effect/vitest"
 import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -409,12 +408,12 @@ class ComparedRow extends S.Opaque<ComparedRow, { readonly brand: unique symbol 
 const regionTexts = (decisions: Readonly<Record<string, ReviewDecision>>) => textsOf(toServerDecisions(decisions))
 
 /** What a press sent: nothing, one row's act, or one group act. */
-type Sent = Data.TaggedEnum<{
-  readonly Nothing: {}
-  readonly RowAct: { readonly row: string; readonly change: number }
-  readonly GroupAct: { readonly step: string; readonly change: number }
-}>
-const Sent = Data.taggedEnum<Sent>()
+const Sent = S.TaggedUnion({
+  Nothing: {},
+  RowAct: { row: S.String, change: S.Int },
+  GroupAct: { step: S.String, change: S.Int }
+}).annotate({ identifier: "Sent", description: "What a model press sent to the server" })
+type Sent = typeof Sent.Type
 
 /** What an undo sent came to: taken, or refused with one of the two rejections a live screen can meet. */
 type Undid = "taken" | "GroupedAfter" | "NotYourStep"
@@ -770,7 +769,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
         noChange += 1
         if (covered) noChangeCovered += 1
         steps.push(Story.then(Row.ref(`${importId}/${row}`)), Story.then(life))
-        return Sent.Nothing()
+        return Sent.cases.Nothing.make({})
       }
       recording(actor)
       changes += 1
@@ -805,7 +804,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
         )
       )
       own = R.set(own, row, A.append(stack, { level: levelOf({ change, by: actor.memberId, step, flags }), decision }))
-      return Sent.RowAct({ row, change })
+      return Sent.cases.RowAct.make({ row, change })
     })
   )
 
@@ -1003,7 +1002,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
       topGroup = change
       lastGroup = change
       touchedGroups = A.append(touchedGroups, step)
-      return Sent.GroupAct({ step, change })
+      return Sent.cases.GroupAct.make({ step, change })
     }, Effect.orDie)
   )
 
@@ -1080,7 +1079,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     decideGroup,
     /** Takes back what a press sent: a row's act by UndoRowStep.Command, a group act by UndoGroup.Command. */
     undo: (actor: Actor, step: string, sent: Sent, screen: Screen): Undid =>
-      Sent.$match(sent, {
+      Sent.match(sent, {
         Nothing: (): Undid => "taken",
         RowAct: ({ row, change }) => undoRow(actor, step, row, change, screen),
         GroupAct: (group) => undoGroup(actor, group.step, screen)
@@ -1403,7 +1402,7 @@ const liveReview = (input: {
         how.rows === "written"
           ? unit
           : A.filter(unit, (written) => !holdsAlready(HashMap.get(decisions, written.row), after(written)))
-      if (!A.isReadonlyArrayNonEmpty(sending)) return Sent.Nothing()
+      if (!A.isReadonlyArrayNonEmpty(sending)) return Sent.cases.Nothing.make({})
       if (isGroupAct(action, sending.length)) {
         return yield* input.side.decideGroup(partsOf(sending), { actor, step, screen: how.screen })
       }
@@ -1455,7 +1454,7 @@ const liveReview = (input: {
           action: pressed,
           ...checking
         })
-      let pressed: Pressed = { kind: "new", sent: Sent.Nothing(), answer: true, undid: "taken", rows: [] }
+      let pressed: Pressed = { kind: "new", sent: Sent.cases.Nothing.make({}), answer: true, undid: "taken", rows: [] }
       if (action.type === "undo") {
         O.map(O.all([A.last(person.undo), A.last(person.steps.undo)]), ([done, taken]) => {
           const answer = stands(rowsOf(taken), O.some(done.after))
@@ -2153,7 +2152,7 @@ const walk: {
           countAnswer({ kind, answer, undid })
           if (undid !== "taken") return
           if (kind === "redo") redos += 1
-          Sent.$match(sent, {
+          Sent.match(sent, {
             Nothing: () => undefined,
             RowAct: () => {
               if (kind === "undo") {
@@ -2630,7 +2629,7 @@ it.effect(
     const side = modelSide({ rows: rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching: walkStart.touching })
     const changeOf = (sent: Sent): number =>
-      Sent.$match(sent, { Nothing: () => 0, RowAct: ({ change }) => change, GroupAct: ({ change }) => change })
+      Sent.match(sent, { Nothing: () => 0, RowAct: ({ change }) => change, GroupAct: ({ change }) => change })
     // Dana types KG in row-1; Ana then sets the whole group to its proposal, row-1 included.
     const typed = yield* live.press(dana, {
       action: { type: "edit", rowId: "row-1", column: fieldTyped, value: "KG" },

@@ -80,7 +80,7 @@ import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { CatalogApiClient, CatalogBinding, CatalogClientShape } from "@inventory/catalog-web/Catalog"
+import type { CatalogApiClient, CatalogClientShape } from "@inventory/catalog-web/Catalog"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
 import { apiRuntime, forgetReads, provideApi } from "@inventory/client/Api"
 import { makeApi } from "@inventory/client/ApiRuntime"
@@ -166,43 +166,16 @@ type RegistryInput = {
   readonly writesRetried: boolean
 }
 
-/** The live registry: every runtime on Effect's own clock. */
-const liveRegistry = (options: {
-  readonly input: RegistryInput
-  readonly client: CatalogApiClient
-}): AtomRegistry.AtomRegistry => {
-  const { client, input } = options
-  const run: CatalogBinding["call"] = (use) => use(client)
-  const callWrite =
-    input.writesRetried === true ? makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient).callWrite : run
-  const runtime = ManagedRuntime.make(Layer.empty)
-  configureCatalog({
-    call: run,
-    callWrite,
-    fork: (use) => runtime.runFork(use(client)),
-    runtime,
-    apiPrefix: "/api/v1",
-    model: O.none()
-  })
-  return AtomRegistry.make({
-    initialValues: [
-      provideApi(catalogLayer(client)),
-      ...O.toArray(O.map(input.signedIn, provideMember)),
-      ...O.toArray(O.map(input.asked, provideWhoIsSignedInAsked))
-    ],
-    ...R.getSomes({ defaultIdleTTL: input.idleTTL })
-  })
-}
-
 /**
  * The registry on `time`: the three runtimes `configureCatalog` binds and the atoms' API runtime, each with `time`
  * merged in. The API runtime is held as in `@inventory/client/TestWorld` so an answer a test gives before
  * anything is read is stamped on the test's clock.
  */
-const timedRegistry = (options: {
+const catalogRegistry = (options: {
   readonly input: RegistryInput
   readonly client: CatalogApiClient
   readonly time: Layer.Layer<never>
+  readonly live: boolean
 }): { readonly registry: AtomRegistry.AtomRegistry; readonly dispose: Effect.Effect<void> } => {
   const { client, input, time } = options
   // The calls are the app's own `makeApi`, over a runtime of the stand-in and the test's time.
@@ -211,9 +184,9 @@ const timedRegistry = (options: {
   const runtime = ManagedRuntime.make(time)
   const callWrite = input.writesRetried === true ? api.callWrite : api.call
   configureCatalog({
-    call: api.call,
-    callWrite,
-    fork: api.fork,
+    call: options.live ? (use) => use(client) : api.call,
+    callWrite: options.live && !input.writesRetried ? (use) => use(client) : callWrite,
+    fork: options.live ? (use) => runtime.runFork(use(client)) : api.fork,
     runtime,
     apiPrefix: "/api/v1",
     model: O.none()
@@ -231,7 +204,7 @@ const timedRegistry = (options: {
     registry,
     // Finish the interrupted calls' handlers while they can still reach the registry.
     dispose: runtime.disposeEffect.pipe(
-      Effect.andThen(apiCalls.disposeEffect),
+      Effect.ensuring(apiCalls.disposeEffect),
       Effect.andThen(settle),
       Effect.ensuring(
         Effect.sync(() => {
@@ -247,8 +220,18 @@ const timedRegistry = (options: {
   }
 }
 
-export const registryFor = (input: RegistryInput): AtomRegistry.AtomRegistry =>
-  liveRegistry({ input, client: catalogClientWith(input.endpoints) })
+/** A scoped registry whose runtimes use Effect's live clock. */
+export const registryFor = Effect.fnUntraced(function* (
+  input: RegistryInput
+): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
+  const fixture = yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      catalogRegistry({ input, client: catalogClientWith(input.endpoints), time: Layer.empty, live: true })
+    ),
+    (fixture) => fixture.dispose
+  )
+  return fixture.registry
+})
 
 /** Shares an explicitly chosen clock and disposes its timed registry when the caller's scope closes. */
 export const registryOnTime = Effect.fnUntraced(function* (
@@ -256,7 +239,7 @@ export const registryOnTime = Effect.fnUntraced(function* (
 ): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
   const fixture = yield* Effect.acquireRelease(
     Effect.sync(() =>
-      timedRegistry({ input: options, client: catalogClientWith(options.endpoints), time: options.time })
+      catalogRegistry({ input: options, client: catalogClientWith(options.endpoints), time: options.time, live: false })
     ),
     (fixture) => fixture.dispose
   )
@@ -270,10 +253,6 @@ export const registryOnTestClock = Effect.fnUntraced(function* (
   const time = yield* testTime
   return yield* registryOnTime({ ...input, time })
 })
-
-/** A registry whose catalog client answers with `endpoints`, which lets an atom go the moment nobody reads it. */
-export const registryWith = (endpoints: EndpointStandIns): AtomRegistry.AtomRegistry =>
-  registryFor({ ...registryStart, endpoints })
 
 /** The id an import has when a test needs only one. */
 export const importId = ImportId.make("00000000-0000-4000-8000-000000000001")

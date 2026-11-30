@@ -23,8 +23,19 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import { step } from "../src/Draft.rules.ts"
-import type { Draft, Stepped } from "../src/Draft.state.ts"
-import { DraftEffect, DraftEvent, Keep, Line, Picture, Side, Waiting, emptyDraft } from "../src/Draft.state.ts"
+import type { Stepped } from "../src/Draft.state.ts"
+import {
+  Draft,
+  DraftEffect,
+  DraftEvent,
+  Keep,
+  Line,
+  LinePick,
+  Picture,
+  Side,
+  Waiting,
+  emptyDraft
+} from "../src/Draft.state.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
 import { shown } from "../src/internal/draftHolds.ts"
 import { decisionsIn } from "../src/internal/draftNaming.ts"
@@ -116,7 +127,7 @@ const entry = (parts: Partial<Waiting>): Waiting =>
   })
 const lineOfA = (sides: ReadonlyArray<Side>): Waiting => entry({ lines: { a: Line.make({ sides, theirs: O.none() }) } })
 const takeUp = (kept: Waiting) => DraftEvent.cases.TakenUp.make({ here: false, kept })
-const pick = (keep: Keep) => DraftEvent.cases.Settled.make({ picks: [{ rowId: "a", keep }] })
+const pick = (keep: Keep) => DraftEvent.cases.Settled.make({ picks: [LinePick.make({ rowId: "a", keep })] })
 
 /** Row a's line as the screen reads it: each side's decision, whether it is this tab's and refused; and theirs. */
 const lineOf = (draft: Draft) =>
@@ -633,22 +644,22 @@ describe("pictures that come late or show what she saw", () => {
   })
 
   it("a decision pressed on a screen that showed what the server holds stands over it: she saw it, and is not asked", () => {
-    // Her own kept of row b, never sent, waits beside a picture that holds the same (somebody kept it too).
-    const own: Side = {
+    // Her own kept of row row-2, never sent, waits beside a picture that holds the same (somebody kept it too).
+    const own = Side.make({
       ...closed({ ...closedStart }, O.some(kept)),
       here: true,
       madeOn: 4,
       seen: [O.none(), O.some(accepted)]
-    }
-    const draft: Draft = {
+    })
+    const draft = Draft.make({
       ...at4({}),
-      held: O.some(Picture.make({ revision: 5, decisions: { b: kept } }, { disableChecks: true })),
-      unsent: { b: own }
-    }
-    const pressed = step(draft, decide("b", O.some(accepted)))
-    expect([R.has(pressed.draft.lines, "b"), O.map(lastSend(pressed), (send) => send.over)]).toEqual([
+      held: O.some(Picture.make({ revision: 5, decisions: { "row-2": kept } }, { disableChecks: true })),
+      unsent: { "row-2": own }
+    })
+    const pressed = step(draft, decide("row-2", O.some(accepted)))
+    expect([R.has(pressed.draft.lines, "row-2"), O.map(lastSend(pressed), (send) => send.over)]).toEqual([
       false,
-      O.some({ b: [O.none(), O.some(accepted), O.some(kept)] })
+      O.some({ "row-2": [O.none(), O.some(accepted), O.some(kept)] })
     ])
   })
 })

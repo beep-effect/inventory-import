@@ -184,7 +184,7 @@ export const quiet = (world: World): void => {
   }
 }
 
-const tos = ["out", "kept", "accepted", "acceptedOut", "empty", "nothing"] as const
+const tos = Command.cases.Decide.fields.to.literals
 
 /** What a run may include besides deciding, saving, reading and settling lines. */
 export interface Play {

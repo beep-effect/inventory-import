@@ -10,8 +10,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Draft, DraftEvent, RowChanges, RowDecision, Sides, Stepped } from "../Draft.state.ts"
-import { Line, Picture, Side } from "../Draft.state.ts"
+import type { DraftEvent, RowChanges, RowDecision, Sides, Stepped } from "../Draft.state.ts"
+import { ConfirmPhase, Draft, Line, Picture, Side } from "../Draft.state.ts"
 import {
   DraftEffect,
   Said,
@@ -29,10 +29,6 @@ import {
   changeLatest,
   changesOf,
   editing,
-  flying,
-  heldAt,
-  known,
-  landedRows,
   latest,
   linesShown,
   noneLive,
@@ -57,7 +53,7 @@ export const failing: {
   O.match(outWith(draft, id), {
     onNone: () => only(withoutStray(draft, id)),
     onSome: (rows) => ({
-      draft: { ...landingUnknown(draft, rows), confirm: "idle" },
+      draft: { ...landingUnknown(draft, rows), confirm: ConfirmPhase.Enum.idle },
       effects: [DraftEffect.cases.Say.make({ what: said })]
     })
   })
@@ -105,7 +101,7 @@ const landing: {
 } = dual(3, (draft: Draft, rows: RowChanges, at: number): Draft => ({
   ...noneLive(draft),
   landed: O.some({
-    rows: { ...landedRows(draft), ...rows },
+    rows: { ...Draft.landedRows(draft), ...rows },
     at: Math.max(at, O.match(draft.landed, { onNone: () => 0, onSome: (landed) => landed.at })),
     said: {
       ...O.match(draft.landed, { onNone: () => ({}), onSome: (landed) => landed.said }),
@@ -176,7 +172,10 @@ export const answeringStray: {
               for (const { rowId, theirs } of since) {
                 // A decision of hers made in this tab since stands in its place. A closed tab's, taken up and waiting
                 // or on its way, does not: the two are sides of one line, as when a tab is taken up beside this one's.
-                const standing = [...A.fromOption(latest(book, rowId)), ...A.fromOption(R.get(flying(moved), rowId))]
+                const standing = [
+                  ...A.fromOption(latest(book, rowId)),
+                  ...A.fromOption(R.get(Draft.flying(moved), rowId))
+                ]
                 if (A.some(standing, (side) => side.here)) continue
                 O.map(R.get(stray.rows, rowId), (one) => {
                   // As it was sent, on the revisions it was made on (a side is never re-dated). Not written, so it put
@@ -200,7 +199,7 @@ export const answeringStray: {
             })
       // What it says the server holds is kept over an older picture until the newer one is read: of the rows it wrote,
       // and of those somebody decided since, so a line it draws still stands over what is known until then.
-      return O.isNone(next.held) || event.revision <= heldAt(next)
+      return O.isNone(next.held) || event.revision <= Draft.heldAt(next)
         ? only(next)
         : { draft: landing(next, { ...stored, ...decided }, event.revision), effects: [DraftEffect.cases.Ask.make({})] }
     }
@@ -299,7 +298,7 @@ export const answering: {
   })
   // A SKU the person typed may belong to an item that is already there: ask the server which are, once it has the
   // SKU. What is still on its way or unsent is not asked about yet: the answer would not have it.
-  const typed = typedSkus(known(moved.draft))
+  const typed = typedSkus(Draft.known(moved.draft))
   const effects: ReadonlyArray<DraftEffect> = [
     ...moved.effects,
     ...(A.isReadonlyArrayNonEmpty(notApplied)
@@ -309,7 +308,8 @@ export const answering: {
     ...(typed === draft.typed ? none : [DraftEffect.cases.Ask.make({})])
   ]
   const next = lined({ ...moved.draft, typed })
-  if (next.confirm !== "waiting") return then(then({ draft: next, effects }, sending), (after) => only(letGo(after)))
+  if (next.confirm !== ConfirmPhase.Enum.waiting)
+    return then(then({ draft: next, effects }, sending), (after) => only(letGo(after)))
   // The confirm that waited for this save goes now, on the picture the save left, when that picture is the person's
   // own doing: moved on by this save alone, or not moved at all, and no picture later than the save's own came while
   // it waited. Otherwise the import changed in between, and the confirm is held back: read already when the later
@@ -318,7 +318,7 @@ export const answering: {
   const own = O.isNone(next.landed) && !A.isReadonlyArrayNonEmpty(notApplied) && !later
   if (own || !R.isEmptyReadonlyRecord(next.lines)) {
     return then(then({ draft: next, effects }, confirming), (after) =>
-      after.confirm === "idle" ? sending(after) : only(after)
+      after.confirm === ConfirmPhase.Enum.idle ? sending(after) : only(after)
     )
   }
   const heldBack = holdingBack(next, { until: revision, accepts: notApplied })

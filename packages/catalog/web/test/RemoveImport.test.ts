@@ -24,8 +24,7 @@ import { settle, testTime } from "@inventory/client/TestWorld"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { draftOf } from "../src/Draft.atoms.ts"
-import type { Draft } from "../src/Draft.state.ts"
-import { Side, emptyDraft, startAgain } from "../src/Draft.state.ts"
+import { Draft, Side, emptyDraft, startAgain } from "../src/Draft.state.ts"
 import { emptyTable } from "./support/catalog.ts"
 import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
@@ -148,7 +147,7 @@ describe("removing an open import", () => {
         overtaken: false,
         refused: O.none()
       })
-      const waits: Draft = { ...emptyDraft, unsent: { "row-2": side } }
+      const waits = Draft.make({ ...emptyDraft, unsent: { "row-2": side } })
       const book = O.some(
         OpenWorkbook.make({
           file: new File([], "a.xlsx"),

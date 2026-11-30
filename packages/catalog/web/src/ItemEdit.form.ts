@@ -18,14 +18,15 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
+import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
-import { readCount, readDate, readDecimal } from "@inventory/catalog-domain/Review/CellReading.rules"
+import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import { across, fieldCodec } from "@inventory/form/Form"
@@ -111,19 +112,19 @@ const DescriptionField = fieldCodec(S.Option(S.String))({
 })
 
 /** A cost typed as digits, read as the import reads a cell: the digits it holds. */
-const CostField = fieldCodec(UnitCost)({
-  read: (text) => orSay(readDecimal(text), costUnread),
-  show: identity
+const CostField = fieldCodec(S.toType(UnitCost))({
+  read: (text) => orSay(readUnitCost(text), costUnread),
+  show: costDigits
 })
 
 /** The quantity on hand: an empty box is refused, never read as 0. */
-const QuantityField = fieldCodec(S.Finite)({
+const QuantityField = fieldCodec(Count)({
   read: (text) => (isBlank(text) ? Result.fail(quantityEmpty) : orSay(readCount(text), quantityUnread)),
   show: (quantity) => `${quantity}`
 })
 
 /** The reorder point; none when the box is empty. */
-const ReorderPointField = fieldCodec(S.Option(S.Finite))({
+const ReorderPointField = fieldCodec(S.Option(Count))({
   read: emptyOr({ read: readCount, sentence: reorderUnread }),
   show: shownOrBlank
 })
@@ -204,53 +205,18 @@ export declare namespace EditedItem {
   }
 }
 
-/** None as the wire writes it. */
-const orNull = <A>(value: O.Option<A>): A | null => O.match(value, { onNone: () => null, onSome: identity })
-
 /**
  * The item editor's boxes read into the values that are sent. Its encoded side is what the form holds; the edit's own
  * schema then checks what was read, as the server will. Active and the discontinued date become one stocking.
  */
 export const ItemEditForm = ItemBoxes.pipe(
   S.decodeTo(
-    EditedItem,
+    S.toType(EditedItem),
     SchemaTransformation.transformEffect({
-      decode: (read: ItemBoxes): Effect.Effect<EditedItem.Encoded> =>
-        Effect.succeed({
-          name: read.name,
-          description: orNull(read.description),
-          category: read.category,
-          uom: read.uom,
-          unitCost: costDigits(read.unitCost),
-          quantityOnHand: read.quantityOnHand,
-          reorderPoint: orNull(read.reorderPoint),
-          stocking: O.match(read.discontinuedOn, {
-            onNone: (): Stocking.Encoded => ({ kind: read.isActive ? "active" : "inactive" }),
-            onSome: (on): Stocking.Encoded => ({ kind: "discontinued", on })
-          }),
-          lotTracked: read.lotTracked,
-          firstReceivedOn: orNull(read.firstReceivedOn)
-        }),
-      encode: (edited: EditedItem.Encoded) =>
-        S.decodeEffect(UnitCost)(edited.unitCost).pipe(
-          Effect.mapBoth({
-            onFailure: (error) => error.issue,
-            onSuccess: (unitCost) =>
-              ItemBoxes.make({
-                name: edited.name,
-                description: O.fromNullOr(edited.description),
-                category: edited.category,
-                uom: edited.uom,
-                unitCost,
-                quantityOnHand: edited.quantityOnHand,
-                reorderPoint: O.fromNullOr(edited.reorderPoint),
-                isActive: edited.stocking.kind === "active",
-                lotTracked: edited.lotTracked,
-                firstReceivedOn: O.fromNullOr(edited.firstReceivedOn),
-                discontinuedOn: edited.stocking.kind === "discontinued" ? O.some(edited.stocking.on) : O.none()
-              })
-          })
-        )
+      decode: ({ isActive, discontinuedOn, ...read }: ItemBoxes) =>
+        EditedItem.makeEffect({ ...read, stocking: stockingOf({ isActive, discontinuedOn }) }),
+      encode: ({ stocking, ...edited }: EditedItem) =>
+        ItemBoxes.makeEffect({ ...edited, isActive: isActive(stocking), discontinuedOn: discontinuedOn(stocking) })
     })
   )
 )
@@ -324,9 +290,18 @@ export const keepChangedBoxes: {
 export type ItemSaveFailure = Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere
 
 /** What the item editor's Save hands on: the values read, and what was typed, for "Edit again" if it is refused. */
-export interface ItemSaving {
-  readonly edited: EditedItem
-  readonly typed: ItemBoxes.Encoded
+export class ItemSaving extends S.Opaque<ItemSaving, { readonly brand: unique symbol }>()(
+  S.Struct({ edited: EditedItem, typed: S.toEncoded(ItemBoxes) }).annotate({
+    identifier: "ItemSaving",
+    description: "An edit read from the form and the exact boxes submitted"
+  })
+) {}
+
+export declare namespace ItemSaving {
+  export interface Encoded {
+    readonly edited: EditedItem.Encoded
+    readonly typed: ItemBoxes.Encoded
+  }
 }
 
 /**
@@ -337,5 +312,6 @@ export interface ItemSaving {
 export const itemEditForm = catalogForms.make({
   schema: ItemEditForm,
   across: itemAcross,
-  submit: (edited, { values }): Effect.Effect<ItemSaving, ItemSaveFailure> => Effect.succeed({ edited, typed: values })
+  submit: (edited, { values }): Effect.Effect<ItemSaving, ItemSaveFailure> =>
+    Effect.succeed(ItemSaving.make({ edited, typed: values }))
 })

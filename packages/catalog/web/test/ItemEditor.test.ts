@@ -44,7 +44,15 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { EditorState, editItem, itemEditor, openEditor, saveEditor, saveOut } from "../src/ItemEditor.atoms.ts"
+import {
+  EditorState,
+  ItemSave,
+  editItem,
+  itemEditor,
+  openEditor,
+  saveEditor,
+  saveOut
+} from "../src/ItemEditor.atoms.ts"
 import { itemsPage } from "../src/Items.atoms.ts"
 import { emptyFacets, registryOnTestClock, registryStart } from "./support/catalog.ts"
 
@@ -132,7 +140,7 @@ const typed = itemEditForm.blank({
 })
 const edit = ItemEdit.make({ ...item, name: "Hex bolt M6 × 16", revision: 3 })
 const opened = { ...typed, name: item.name, unitCost: "0.19" }
-const save = { base: item, edit, opened, typed }
+const save = ItemSave.make({ base: item, edit, opened, typed })
 
 /** What the server refuses a save with: a role taken away, or someone else's save in between. */
 type Refusal = Forbidden | ItemChanged | HttpApiError.BadRequestProblem
@@ -468,7 +476,7 @@ describe("an item edited again after its save has answered, before the table is 
       yield* settle
       const toastsBefore = page.toasts.length
 
-      registry.set(editItem(itemId), { ...save, base: rowShown() })
+      registry.set(editItem(itemId), ItemSave.make({ ...save, base: rowShown() }))
       yield* settle
       expect(registry.get(saveOut(itemId))).toBe(true)
       yield* TestClock.adjust("1 millis")
@@ -494,7 +502,7 @@ describe("an item edited again after its save has answered, before the table is 
         Open: (editor) => Effect.succeed(editor.base)
       })
       const again = ItemEdit.make({ ...base, name: "Hex bolt M6 × 20", revision: base.revision })
-      registry.set(editItem(itemId), { ...save, base: StoredItem.make(base), edit: again })
+      registry.set(editItem(itemId), ItemSave.make({ ...save, base: StoredItem.make(base), edit: again }))
       yield* settle
       yield* TestClock.adjust("1 millis")
       yield* settle

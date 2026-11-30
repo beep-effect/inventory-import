@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
@@ -26,11 +27,12 @@ import { vi } from "vitest"
 import { throwInTest } from "@beep/test-throw"
 
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 
 import type { ReadRequest } from "../src/internal/protocol.ts"
-import { ReadMessage, ReaderCause, isLast } from "../src/internal/protocol.ts"
+import { ReadMessage, ReaderCause, StagedRows, isLast } from "../src/internal/protocol.ts"
 
 // The worker's global scope: what it posts is what the page would receive, and each handler its module sets is kept.
 const scope = vi.hoisted(() => {
@@ -112,15 +114,46 @@ const csvFile = () => new File(["SKU,Item\nBRK-040,Steel bracket\n"], "items.csv
 
 describe("the reader worker", () => {
   it.effect(
-    "reads a file it can read, as before",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    "posts the decoded head and one row of the CSV in order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const said = yield* readIn({ csv: "built", file: csvFile() })
-      const kinds = [
-        ReadMessage.$is("Head")(said[0]),
-        ReadMessage.$is("Chunk")(said[1]),
-        ReadMessage.$is("Done")(said[2])
-      ]
-      expect([said.length, ...kinds]).toEqual([3, true, true, true])
+      const [headMessage, chunkMessage, done] = said
+      assertTrue(ReadMessage.$is("Head")(headMessage), "expected the staged head")
+      assertTrue(ReadMessage.$is("Chunk")(chunkMessage), "expected a staged chunk")
+      expect(ReadMessage.$is("Done")(done)).toBe(true)
+      expect(said).toHaveLength(3)
+      const head = yield* S.decodeEffect(StagedHead)(headMessage.head)
+      const rows = yield* S.decodeEffect(StagedRows)(chunkMessage.rows)
+      expect(head.fileName).toBe("items.csv")
+      expect(A.map(head.columns, (column) => column.label)).toEqual(["SKU", "Item"])
+      expect(headMessage.chunkSizes).toEqual([1])
+      expect(chunkMessage.seq).toBe(0)
+      expect(rows).toEqual([
+        {
+          rowNumber: 2,
+          cells: [
+            { text: "BRK-040", shown: O.none() },
+            { text: "Steel bracket", shown: O.none() }
+          ]
+        }
+      ])
+    })
+  )
+
+  it.effect(
+    "reports the failing chunk encoder without including the cell in the crash",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const text = Str.repeat(3_000)("private text")
+      const file = new File([`SKU,Item\nBRK-040,${text}\n`], "items.csv")
+      const said = yield* readIn({ csv: "built", file })
+      const crashed = onlyOne({ said, tag: "Crashed" })
+      const cause = yield* S.decodeEffect(ReaderCause)(crashed.cause)
+      expect(Cause.hasDies(cause)).toBe(true)
+      expect(Cause.pretty(cause)).toContain("Could not encode staged chunk 0")
+      expect(Cause.pretty(cause)).not.toContain("private text")
+      expect(crashed.message).toBe(
+        '"items.csv" could not be read. Try again, and reload the page if it keeps happening.'
+      )
     })
   )
 

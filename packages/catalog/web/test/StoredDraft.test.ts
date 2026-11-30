@@ -12,11 +12,12 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { vi } from "vitest"
+import { beforeEach, vi } from "vitest"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { thisTab } from "@inventory/client/TabAtoms"
@@ -95,10 +96,9 @@ const out = decisionFromFlags({ out: true })
 const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 
 /** A page of the app for Dana, on a browser that kept nothing yet. */
-const page = (): AtomRegistry.AtomRegistry => {
-  for (const key of R.keys(browser.kept)) delete browser.kept[key]
-  return registryFor({ ...registryStart, endpoints: {}, signedIn: dana.pipe((who) => Atom.make(who), O.some) })
-}
+const page = Effect.fnUntraced(function* (): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
+  return yield* registryFor({ ...registryStart, endpoints: {}, signedIn: dana.pipe((who) => Atom.make(who), O.some) })
+})
 
 const waiting = Waiting.make({
   rows: {
@@ -117,43 +117,58 @@ const ownKey = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-800
 const goneKey = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting%3Atab-gone"
 const olderKey = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting"
 
-describe("one tab's waiting rows", () => {
-  it("are kept under the member's scope, then import:<id>:waiting:<tab>", () => {
-    const registry = page()
-    claimDraft({ registry, id: importId })
-    expect(keptWaiting({ registry, id: importId })).toEqual(O.none())
-    keepWaiting({ registry, id: importId, waits: O.some(waiting), fileName: O.some("items_messy.csv") })
-    expect(browser.kept).toEqual({ [ownKey]: waitingText })
-    registry.dispose()
-  })
+beforeEach(() => {
+  for (const key of R.keys(browser.kept)) delete browser.kept[key]
+})
 
-  it("kept under that key, are what the tab reads back after a reload", () => {
-    const registry = page()
-    browser.kept[ownKey] = waitingText
-    expect(keptWaiting({ registry, id: importId })).toEqual(O.some(waiting))
-    registry.dispose()
-  })
+describe("one tab's waiting rows", () => {
+  it.live(
+    "are kept under the member's scope, then import:<id>:waiting:<tab>",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const registry = yield* page()
+      claimDraft({ registry, id: importId })
+      expect(keptWaiting({ registry, id: importId })).toEqual(O.none())
+      keepWaiting({ registry, id: importId, waits: O.some(waiting), fileName: O.some("items_messy.csv") })
+      expect(browser.kept).toEqual({ [ownKey]: waitingText })
+    })
+  )
+
+  it.live(
+    "kept under that key, are what the tab reads back after a reload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const registry = yield* page()
+      browser.kept[ownKey] = waitingText
+      expect(keptWaiting({ registry, id: importId })).toEqual(O.some(waiting))
+    })
+  )
 })
 
 describe("rows another page kept", () => {
-  it("under the older key with no tab, are taken up where the browser has no locks", () => {
-    const registry = page()
-    browser.kept[olderKey] = waitingText
-    browser.kept[goneKey] = waitingText
-    const taken: Array<Waiting> = []
-    takeUpGoneTabs({ registry, id: importId, take: (kept) => taken.push(kept) })
-    // Without locks no tab can be told gone: only the older page's entry is taken, and erased.
-    expect(taken).toEqual([waiting])
-    expect(R.keys(browser.kept)).toEqual([goneKey])
-    registry.dispose()
-  })
+  it.live(
+    "under the older key with no tab, are taken up where the browser has no locks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const registry = yield* page()
+      browser.kept[olderKey] = waitingText
+      browser.kept[goneKey] = waitingText
+      const taken: Array<Waiting> = []
+      takeUpGoneTabs({ registry, id: importId, take: (kept) => taken.push(kept) })
+      // Without locks no tab can be told gone: only the older page's entry is taken, and erased.
+      expect(taken).toEqual([waiting])
+      expect(R.keys(browser.kept)).toEqual([goneKey])
+    })
+  )
 
   it.live(
     "under another tab's key, are claimed by a lock named inventory-kept: and the key",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          delete browser.navigator["locks"]
+        })
+      )
       browser.navigator["locks"] = browser.locks
       browser.asked.length = 0
-      const registry = page()
+      const registry = yield* page()
       // The tab's id is its own once it holds its lock.
       expect(registry.get(thisTab)).toEqual(O.none())
       browser.kept[goneKey] = waitingText
@@ -164,38 +179,49 @@ describe("rows another page kept", () => {
         "inventory-kept:progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting%3Atab-gone"
       ])
       expect(registry.get(thisTab)).toEqual(O.some("tab-here"))
-      registry.dispose()
-      delete browser.navigator["locks"]
     })
   )
 })
 
 describe("the take-backs a member dismissed", () => {
-  it("are kept under import:<id>:takenBack, as a bare list", () => {
-    const key = dismissalsKey({ actor: { organizationId: "org_prairie", id: "mem_dana" }, id: importId })
-    expect(key).toBe("progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack")
-    const registry = page()
-    registry.set(takeBackDismissals(key), O.some(["4:unitCost:accept"]))
-    expect(browser.kept).toEqual({ [key]: `["4:unitCost:accept"]` })
-    registry.dispose()
-  })
+  it.live(
+    "are kept under import:<id>:takenBack, as a bare list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const key = dismissalsKey({ actor: { organizationId: "org_prairie", id: "mem_dana" }, id: importId })
+      expect(key).toBe("progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack")
+      const registry = yield* page()
+      registry.set(takeBackDismissals(key), O.some(["4:unitCost:accept"]))
+      expect(browser.kept).toEqual({ [key]: `["4:unitCost:accept"]` })
+    })
+  )
 
-  it("kept as a bare list, are read back after a reload", () => {
-    const key = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack"
-    const registry = page()
-    browser.kept[key] = `["4:unitCost:accept"]`
-    expect(registry.get(takeBackDismissals(key))).toEqual(O.some(["4:unitCost:accept"]))
-    registry.dispose()
-  })
+  it.live(
+    "kept as a bare list, are read back after a reload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const key = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack"
+      const registry = yield* page()
+      browser.kept[key] = `["4:unitCost:accept"]`
+      expect(registry.get(takeBackDismissals(key))).toEqual(O.some(["4:unitCost:accept"]))
+    })
+  )
 })
 
 describe("the review's saved progress", () => {
-  it("is kept under import:<id>", () => {
-    const registry = page()
-    registry.set(reviewUntickedAt(importId)(0), { "group-1": ["row-1"] })
-    expect(R.keys(browser.kept)).toEqual([
-      "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001"
-    ])
-    registry.dispose()
-  })
+  it.live(
+    "is kept under import:<id> and restored after a reload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const unticked = { "group-1": ["row-1"] }
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const registry = yield* page()
+          registry.set(reviewUntickedAt(importId)(0), unticked)
+        })
+      )
+      expect(R.keys(browser.kept)).toEqual([
+        "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001"
+      ])
+      const reopened = yield* page()
+      expect(reopened.get(reviewUntickedAt(importId)(0))).toEqual(unticked)
+    })
+  )
 })

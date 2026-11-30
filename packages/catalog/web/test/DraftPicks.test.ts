@@ -22,8 +22,8 @@ import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAcce
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 import { step } from "../src/Draft.rules.ts"
-import type { Draft, Stepped } from "../src/Draft.state.ts"
-import { DraftEffect, DraftEvent, Keep, Line, Side, Waiting, emptyDraft } from "../src/Draft.state.ts"
+import type { Stepped } from "../src/Draft.state.ts"
+import { Draft, DraftEffect, DraftEvent, Keep, Line, LinePick, Side, Waiting, emptyDraft } from "../src/Draft.state.ts"
 import { noticeWords } from "../src/Notices/Notices.rules.ts"
 import { Notice } from "../src/Notices/values/Notice.value.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
@@ -94,7 +94,7 @@ const lineOfA = (sides: ReadonlyArray<Side>): Waiting =>
     leftOver: O.none()
   })
 const takeUp = (kept: Waiting) => DraftEvent.cases.TakenUp.make({ here: false, kept })
-const pick = (keep: Keep) => DraftEvent.cases.Settled.make({ picks: [{ rowId: "a", keep }] })
+const pick = (keep: Keep) => DraftEvent.cases.Settled.make({ picks: [LinePick.make({ rowId: "a", keep })] })
 type LineWords = { readonly text: string; readonly labels: ReadonlyArray<string> }
 
 const wordsOfA: {
@@ -203,40 +203,48 @@ describe("a member who can only view", () => {
 
 describe("the confirm and a row that waits", () => {
   it("sends the row first where what it stands over is not the picture the confirm names, and confirms after", () => {
-    // Her kept of row a waits over an accept a match took back since: the picture holds what the match left (left
+    // Her kept of row-1 waits over an accept a match took back since: the picture holds what the match left (left
     // out), which the screen explains, but the server must judge the row before a confirm names that picture.
-    const side: Side = { ...closed({ ...sideStart, seen: [O.some(acceptedOut)] }, O.some(kept)), here: true }
-    const draft: Draft = {
-      ...at4({ a: out }),
+    const side = Side.make({
+      ...closed(Side.make({ ...sideStart, seen: [O.some(acceptedOut)] }), O.some(kept)),
+      here: true
+    })
+    const draft = Draft.make({
+      ...at4({ "row-1": out }),
       matches: [4],
-      takenBack: [{ revision: 4, rows: ["a"] }],
-      unsent: { a: side }
-    }
+      takenBack: [{ revision: 4, rows: ["row-1"] }],
+      unsent: { "row-1": side }
+    })
     const pressed = step(draft, DraftEvent.cases.ConfirmPressed.make({}))
     expect([
       A.map(pressed.effects, DraftEffect.guards.Send),
       pressed.draft.confirm,
       A.map(sends(pressed), (send) => send.over)
-    ]).toEqual([[true], "waiting", [{ a: [O.some(acceptedOut)] }]])
+    ]).toEqual([[true], "waiting", [{ "row-1": [O.some(acceptedOut)] }]])
   })
 
   it("refused for an accept taken back, a row left with nothing goes as a put-back where the server holds more", () => {
-    // Row a is kept on the server; she accepted a proposal on it instead, and the confirm carried that.
-    const side: Side = {
-      ...closed({ ...sideStart, seen: [O.some(kept)], madeOn: 4 }, O.some(accepted)),
+    // Row row-1 is kept on the server; she accepted a proposal on it instead, and the confirm carried that.
+    const side = Side.make({
+      ...closed(Side.make({ ...sideStart, seen: [O.some(kept)], madeOn: 4 }), O.some(accepted)),
       here: true,
       live: true
-    }
-    const confirmed = step({ ...at4({ a: kept }), unsent: { a: side } }, DraftEvent.cases.ConfirmPressed.make({}))
+    })
+    const confirmed = step(
+      Draft.make({ ...at4({ "row-1": kept }), unsent: { "row-1": side } }),
+      DraftEvent.cases.ConfirmPressed.make({})
+    )
     expect(A.map(confirmed.effects, DraftEffect.guards.Confirm)).toEqual([true])
     const stale = step(
       confirmed.draft,
       DraftEvent.cases.ConfirmStale.make({
         id: confirmed.draft.lastId,
-        accepts: [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "accept" as const }, { disableChecks: true })]
+        accepts: [
+          StaleAccept.make({ rowId: "row-1", field: "unitCost", kind: "accept" as const }, { disableChecks: true })
+        ]
       })
     )
-    expect(A.map(sends(stale), (send) => send.delta)).toEqual([{ set: { a: nothing }, clear: [] }])
+    expect(A.map(sends(stale), (send) => send.delta)).toEqual([{ set: { "row-1": nothing }, clear: [] }])
   })
 })
 

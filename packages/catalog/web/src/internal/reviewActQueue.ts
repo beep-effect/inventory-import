@@ -7,16 +7,25 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import type { RequestId } from "@inventory/kernel/Ids"
 
-import type { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
-import { ReviewActEntry, ReviewActState } from "./QueuedReviewAct.schema.ts"
+import { QueuedReviewAct, ReviewActEntry, ReviewActState } from "./QueuedReviewAct.schema.ts"
 
 /** The act to send and the queue with that act marked sent. Persist the latter before sending the former. */
-export interface ReviewActSend {
-  readonly act: QueuedReviewAct
-  readonly queue: ReadonlyArray<ReviewActEntry>
+export class ReviewActSend extends S.Opaque<ReviewActSend, { readonly brand: unique symbol }>()(
+  S.Struct({ act: QueuedReviewAct, queue: S.Array(ReviewActEntry) }).annotate({
+    identifier: "ReviewActSend",
+    description: "A claimed act and the queue with that act marked sent"
+  })
+) {}
+
+export declare namespace ReviewActSend {
+  export interface Encoded {
+    readonly act: QueuedReviewAct.Encoded
+    readonly queue: ReadonlyArray<ReviewActEntry.Encoded>
+  }
 }
 
 /** Claim the oldest waiting act only when this tab has no send in flight. */
@@ -24,14 +33,15 @@ export const sendNextAct = (queue: ReadonlyArray<ReviewActEntry>): O.Option<Revi
   if (A.some(queue, (entry) => ReviewActState.is.sent(entry.state))) return O.none()
   return O.map(
     A.findFirst(queue, (entry) => ReviewActState.is.waiting(entry.state)),
-    ({ act }) => ({
-      act,
-      queue: A.map(queue, (entry) =>
-        entry.act.commandId === act.commandId
-          ? ReviewActEntry.make({ ...entry, state: ReviewActState.Enum.sent })
-          : entry
-      )
-    })
+    ({ act }) =>
+      ReviewActSend.make({
+        act,
+        queue: A.map(queue, (entry) =>
+          entry.act.commandId === act.commandId
+            ? ReviewActEntry.make({ ...entry, state: ReviewActState.Enum.sent })
+            : entry
+        )
+      })
   )
 }
 
