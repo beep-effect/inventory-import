@@ -116,7 +116,8 @@ const request = openRequest({
   title: O.some("feat: the demo"),
   bodyFile: O.some("body.md"),
   base: "main",
-  draft: false
+  draft: false,
+  sweep: false
 })
 
 const BODY = "## What changed\n\nThe demo plan.\n\nGenerated with Claude Code\n"
@@ -219,6 +220,54 @@ prFixtures("pr open", (it) => {
         ).toBe(true)
       })
     )
+  )
+
+  it.effect("a sweep opens labelled `sweep` while no other sweep is open", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onBranch({ branch: "chore/sweep", pushed: true })
+        yield* repo.write(repo.join(repo.root, "body.md"), BODY)
+        const { result, github } = yield* withStandIns([], openPr(openRequest({ ...request, sweep: true })))
+        const created = yield* Ref.get(github.created)
+        const sweeps = yield* Ref.get(github.sweeps)
+        expect(prOutcomeIs.Opened(result)).toBe(true)
+        expect(A.map(created, (made) => made.labels)).toEqual([["sweep"]])
+        expect(A.map(sweeps, (pr) => pr.headRefName)).toEqual(["chore/sweep"])
+      })
+    )
+  )
+
+  it.effect(
+    "refuses a second sweep while one is open, naming it, and opens nothing; a plain pull request still opens",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onBranch({ branch: "chore/second-sweep", pushed: true })
+          yield* repo.write(repo.join(repo.root, "body.md"), BODY)
+          const other = pullRequest({ number: 41, body: BODY, head: "chore/first-sweep" })
+          const { result: refused, github } = yield* standingIn({
+            open: [other],
+            table: SESSION.table,
+            scenario: (github) =>
+              Ref.set(github.sweeps, [other]).pipe(
+                Effect.andThen(openPr(openRequest({ ...request, sweep: true })).pipe(Effect.flip))
+              )
+          })
+          expect(refused.message).toBe(
+            "pr open: #41 (chore/first-sweep) is the sweep open now, and one sweep is open at a time (docs/standards/sweeps.md). Open this one once it has merged or closed: https://github.com/example/repo/pull/41"
+          )
+          const none = yield* Ref.get(github.created)
+          expect(none).toEqual([])
+          const plain = yield* openPr(request).pipe(withEnv(SESSION.env))
+          expect(prOutcomeIs.Opened(plain)).toBe(true)
+          const created = yield* Ref.get(github.created)
+          expect(A.map(created, (made) => made.labels)).toEqual([[]])
+        })
+      )
   )
 
   it.effect("refuses a branch origin does not have, naming the push, and opens nothing", () =>
@@ -433,7 +482,7 @@ const recordingGitHub = Effect.fn("test.recordingGitHub")(function* (stdout: str
 })
 
 const body = '--looks-like-a-flag\nA "quoted" line\n\nLast line.\n'
-const creation = newPullRequest({ title: "A change", body, base: "main", head: "work", draft: true })
+const creation = newPullRequest({ title: "A change", body, base: "main", head: "work", draft: true, labels: ["sweep"] })
 
 describe("GitHubLive", () => {
   it.effect("patches the requested pull request with the entire body on stdin", () =>
@@ -476,7 +525,9 @@ describe("GitHubLive", () => {
               "main",
               "--head",
               "work",
-              "--draft"
+              "--draft",
+              "--label",
+              "sweep"
             ],
             stdin: O.some(body)
           }
