@@ -22,6 +22,7 @@
     "./CellDrafts": "./src/internal/cellDrafts.ts",
     "./ItemsPage": "./src/ItemsPage.screen.tsx",
     "./ItemEditor": "./src/ItemEditor.screen.tsx",
+    "./ItemEdit": "./src/ItemEdit.form.ts",
     "./TableAssistant": "./src/TableAssistant.screen.tsx",
     "./Imports": "./src/Imports.atoms.ts",
     "./Upload": "./src/Upload.atoms.ts",

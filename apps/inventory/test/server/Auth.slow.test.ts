@@ -13,10 +13,12 @@ import { D1Binding } from "@beep/d1/D1"
 
 import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
+import type { ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { ViewOutcome } from "@inventory/catalog-contract/Assistant/View.read"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
+import type { TestFetch } from "./support/app.ts"
 import { TestDatabase, browser, settingsLayer, signInApp, signInStart, testSettings } from "./support/app.ts"
 
 // Sign-in end to end: real requests through the Worker's own composition (`makeApp`, the session identity, Better
@@ -39,8 +41,9 @@ const begin = (fileName: string) => ({ key: `key-${fileName}`, head: head(fileNa
 
 // Starting workerd through the platform proxy took 8.8 to 10.2 s on a busy machine: past Vitest's 10 s hook default.
 layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Better Auth", (it) => {
-  it.effect("signs up a new person, who then creates an organization and is its admin", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "signs up a new person, who then creates an organization and is its admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const ada = browser("10.0.0.1")
       const signUp = yield* ada.send("/api/auth/sign-up/email", {
         method: "POST",
@@ -85,8 +88,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("refuses a short password and a second account for the same email", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a short password and a second account for the same email",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const someone = browser("10.0.0.2")
       const short = yield* someone.send("/api/auth/sign-up/email", {
         method: "POST",
@@ -111,8 +115,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("answers the session once for the page: nobody, with the test accounts offered", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answers the session once for the page: nobody, with the test accounts offered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const stranger = browser("10.0.0.20")
       const state = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
       expect(state.status).toBe(200)
@@ -154,8 +159,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("signs in a seeded person, whose session resolves to their member, organization and role", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "signs in a seeded person, whose session resolves to their member, organization and role",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const priya = browser("10.0.0.3")
       const wrong = yield* priya.send("/api/auth/sign-in/email", {
         method: "POST",
@@ -188,8 +194,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("refuses a viewer every write and the model check, and an editor an admin action, on the server", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a viewer every write and the model check, and an editor an admin action, on the server",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const priya = browser("10.0.0.4")
       yield* priya.signIn("priya@example-works.test")
       const write = yield* priya.send("/api/v1/imports/uploads", {
@@ -237,8 +244,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("keeps one organization's people and data from another's", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps one organization's people and data from another's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const dana = browser("10.0.0.6")
       yield* dana.signIn("dana@example-works.test")
       const begun = yield* dana.send("/api/v1/imports/uploads", {
@@ -305,8 +313,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("switches a person in two organizations, with the role they have in each", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "switches a person in two organizations, with the role they have in each",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const dana = browser("10.0.0.8")
       yield* dana.signIn("dana@example-works.test")
       expect(
@@ -342,8 +351,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("refuses what a page sends for its member once somebody else is signed in in the same browser", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses what a page sends for its member once somebody else is signed in in the same browser",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const tabs = browser("10.0.0.22")
       yield* tabs.signIn("dana@example-works.test")
       const dana = { "x-page-member": "mem_dana/org_prairie" }
@@ -383,8 +393,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("refuses a rename through Better Auth's update-user, so a name cannot change under a decision", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a rename through Better Auth's update-user, so a name cannot change under a decision",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const dana = browser("10.0.0.21")
       yield* dana.signIn("dana@example-works.test")
       const before = yield* dana.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
@@ -401,8 +412,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("signs out, and the session ends at once: the old cookie no longer works anywhere", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "signs out, and the session ends at once: the old cookie no longer works anywhere",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const elena = browser("10.0.0.9")
       yield* elena.signIn("elena@sample-supply.test")
       const cookie = elena.cookie()
@@ -416,8 +428,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("answers a request with no session with the typed 401, whatever header it sends", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answers a request with no session with the typed 401, whatever header it sends",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const stranger = browser("10.0.0.10")
       const me = yield* stranger.send("/api/v1/identity/me", {
         method: "GET",
@@ -442,8 +455,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("answers the table assistant for any signed-in member, by the rules with no key, writing nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answers the table assistant for any signed-in member, by the rules with no key, writing nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ViewRefusal, TestFetch> {
       const priya = browser("10.0.0.14")
       yield* priya.signIn("priya@example-works.test")
       const before = (yield* priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json.length
@@ -471,8 +485,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("refuses sign-in and sign-out sent from another site, and a foreign callback address", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses sign-in and sign-out sent from another site, and a foreign callback address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       // Our check, before Better Auth's: a sign-in the browser says came from another site.
       const elsewhere = browser("10.0.0.15")
       const crossSite = yield* elsewhere.send("/api/auth/sign-in/email", {
@@ -518,8 +533,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     })
   )
 
-  it.effect("limits sign-in attempts from one address to 10 a minute", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "limits sign-in attempts from one address to 10 a minute",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const guesser = browser("10.0.0.11")
       const statuses: Array<number> = []
       for (let attempt = 0; attempt < 11; attempt++) {
@@ -542,8 +558,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
 })
 
 layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" })("a production build", (it) => {
-  it.effect("sets Secure, __Secure- prefixed, HttpOnly cookies and offers no test accounts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "sets Secure, __Secure- prefixed, HttpOnly cookies and offers no test accounts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const marcus = browser("10.1.0.1")
       const signIn = yield* marcus.signIn("marcus@example-works.test")
       expect(signIn.status).toBe(200)
@@ -567,8 +584,9 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
 layer(settingsLayer({ ...testSettings, BETTER_AUTH_SECRET: "" }), { timeout: "60 seconds" })(
   "without BETTER_AUTH_SECRET",
   (it) => {
-    it.effect("a production build refuses to start, and says how to set one", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a production build refuses to start, and says how to set one",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const started = yield* Effect.gen(function* () {
           return signIn({ database: yield* D1Binding, production: true, backgroundTasks: O.none(), rateLimit: true })
         }).pipe(Layer.unwrap, Layer.provide(TestDatabase), Layer.build, Effect.scoped, Effect.exit)
@@ -586,8 +604,9 @@ layer(settingsLayer({ ...testSettings, BETTER_AUTH_SECRET: "" }), { timeout: "60
 layer(signInApp({ ...signInStart, settings: { BETTER_AUTH_URL: "https://app.example.test" } }), {
   timeout: "60 seconds"
 })("with BETTER_AUTH_URL set", (it) => {
-  it.effect("trusts that origin only, and its https makes the cookies Secure", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "trusts that origin only, and its https makes the cookies Secure",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const there = { origin: "https://app.example.test" }
       const dana = browser("10.2.0.1")
       const signIn = yield* dana.send("/api/auth/sign-in/email", {

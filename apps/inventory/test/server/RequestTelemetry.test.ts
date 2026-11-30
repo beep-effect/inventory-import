@@ -88,8 +88,8 @@ it.live("gives each request its own exporters, and closes them after the answer,
     Effect.gen(function* () {
       const exports: Array<Exported> = []
       const served = yield* serving(
-        O.some((scope) =>
-          Effect.gen(function* () {
+        O.some(
+          Effect.fnUntraced(function* (scope): Effect.fn.Return<Tracer.Tracer> {
             const spans: Array<string> = []
             const ended = MutableRef.make(0)
             const closed = MutableRef.make(false)

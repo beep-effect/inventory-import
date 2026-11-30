@@ -1,19 +1,20 @@
 /**
  * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the boolean
- * words are `HashSet`s and the object URLs a table made a `MutableHashSet` for each table; `Option` and `Result` stand
+ * words are `HashSet`s and the object URLs a table made a `MutableHashSet` for each table; `Option` and `Effect` stand
  * for upstream's `try` statements, as marked below.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as MutableHashSet from "effect/MutableHashSet"
-// Local change: `Option` and `Result`, for the `try` statements upstream has here (none in this repository).
+// Local change: `Option` and `Effect`, for the `try` statements upstream has here.
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type {
@@ -95,29 +96,17 @@ export function stringifyUnknown(value: unknown): string {
 }
 
 /**
- * Local change: what a callback the grid is given (an upload, a delete, a new row, a copy) ends with, as a `Result`,
- * so its failure is handled where upstream has a `try` statement. The callback is called at once, inside the event
- * that asked for it, as upstream's was: a clipboard call keeps the person's gesture. Only its end is turned: a
- * callback that throws at once fails the same way as one whose promise is rejected, and `onFailure` turns what it
- * threw into the failure the caller handles.
+ * Local change: grid callbacks may finish inline or return an Effect. Both a synchronous throw and a typed
+ * failure reach the caller's existing notice. Callbacks start inside the event that asked for them.
  */
-type Settled<T, E> = Promise<Result.Result<T, E>>
-type SettleRun<T> = () => T | Promise<T>
-
 export const settle: {
-  <E>(onFailure: (error: unknown) => E): <T>(run: SettleRun<T>) => Settled<T, E>
-  <T, E>(run: SettleRun<T>, onFailure: (error: unknown) => E): Settled<T, E>
-} = dual(2, <T, E>(run: SettleRun<T>, onFailure: (error: unknown) => E): Settled<T, E> => {
-  const started = Result.try({ try: run, catch: onFailure })
-  if (Result.isFailure(started)) return Promise.resolve(Result.fail(started.failure))
-  const running = started.success
-  return Promise.resolve()
-    .then(() => running)
-    .then(
-      (value) => Result.succeed(value),
-      (error: unknown) => Result.fail(onFailure(error))
-    )
-})
+  (fallback: string): <T>(run: () => T | Effect.Effect<T, string>) => Effect.Effect<T, string>
+  <T>(run: () => T | Effect.Effect<T, string>, fallback: string): Effect.Effect<T, string>
+} = dual(2, <T>(run: () => T | Effect.Effect<T, string>, fallback: string): Effect.Effect<T, string> =>
+  Effect.try({ try: run, catch: (error) => (P.isError(error) ? error.message : fallback) }).pipe(
+    Effect.flatMap((running) => (Effect.isEffect(running) ? running : Effect.succeed(running)))
+  )
+)
 
 export function getIsFileCellData(item: unknown): item is FileCellData {
   return !!item && typeof item === "object" && "id" in item && "name" in item && "size" in item && "type" in item
