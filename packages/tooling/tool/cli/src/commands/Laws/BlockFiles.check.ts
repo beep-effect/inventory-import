@@ -807,8 +807,8 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
     O.match(
       layerOf({
         dir: repo.relative(workspace.dir, repo.root),
-        family: workspace.manifest.beep?.family,
-        layer: workspace.manifest.beep?.layer
+        family: O.flatMap(workspace.manifest.beep, (block) => block.family),
+        layer: O.flatMap(workspace.manifest.beep, (block) => block.layer)
       }),
       {
         onNone: () => Result.failVoid,

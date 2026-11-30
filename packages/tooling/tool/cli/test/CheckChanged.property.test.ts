@@ -1,7 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
+import { vi } from "vitest"
+
+import { Repo } from "../src/Repo.service.ts"
+import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
 import {
   ChangedCheckInput,
   ChangedCheckPlan,
@@ -10,6 +18,7 @@ import {
   changedCheckArguments,
   changedCheckPlan
 } from "../src/commands/Check/CheckChanged.schema.ts"
+import { inTree, json, onMain } from "./support/tree.ts"
 
 const leaf = CheckPackage.make({ name: "@x/leaf", scripts: ["check", "lint", "test"], dependencies: [] })
 const model = CheckPackage.make({ name: "@x/model", scripts: ["test", "prove"], dependencies: [] })
@@ -23,7 +32,114 @@ const input = ChangedCheckInput.make({
   globalChange: false
 })
 
+const dispatchedFor = ({
+  file,
+  selected
+}: {
+  readonly file: string
+  readonly selected: ReadonlyArray<{ readonly name: string }>
+}) =>
+  inTree(
+    {
+      "package.json": json({
+        name: "root",
+        workspaces: ["packages/*"],
+        scripts: { check: "turbo run check //#defaults:check //#assertions:check" }
+      }),
+      "packages/leaf/package.json": json({ name: "@x/leaf", scripts: { test: "true", prove: "true" } }),
+      "packages/model/package.json": json({ name: "@x/model", scripts: { test: "true", prove: "true" } }),
+      "bin/turbo": A.join(
+        [
+          "#!/bin/sh",
+          'if [ "$1" = ls ]; then',
+          "  printf '%s\n' \"$@\" > selected.txt",
+          `  printf '%s' '${json({ packages: { items: selected } })}'`,
+          "else",
+          "  printf '%s\n' \"$@\" > dispatched.txt",
+          "fi"
+        ],
+        "\n"
+      )
+    },
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      yield* onMain()
+      const base = yield* repo.run("git", ["rev-parse", "HEAD"])
+      expect(base.code).toBe(0)
+      const commit = (message: string) =>
+        repo.run("git", [
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.test",
+          "-c",
+          "commit.gpgsign=false",
+          "commit",
+          "-q",
+          "--allow-empty",
+          "-m",
+          message
+        ])
+      expect((yield* repo.run("git", ["switch", "-q", "main"])).code).toBe(0)
+      expect((yield* commit("main advanced")).code).toBe(0)
+      expect((yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])).code).toBe(0)
+      expect((yield* repo.run("git", ["switch", "-q", "work"])).code).toBe(0)
+      expect((yield* commit("work advanced")).code).toBe(0)
+      const bin = repo.join(repo.root, "bin")
+      const executable = yield* repo.run("chmod", ["+x", repo.join(bin, "turbo")])
+      expect(executable.code).toBe(0)
+      yield* repo.write(repo.join(repo.root, file), "{}")
+      const oldPath = yield* Config.String("PATH")
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          vi.stubEnv("PATH", `${bin}:${oldPath}`)
+        }),
+        () => checkChanged([]),
+        () =>
+          Effect.sync(() => {
+            vi.unstubAllEnvs()
+          })
+      )
+      const dispatched = yield* repo.text(repo.join(repo.root, "dispatched.txt"))
+      const listed = yield* repo.text(repo.join(repo.root, "selected.txt"))
+      return { base: Str.trim(base.stdout), run: Str.split("\n")(dispatched), ls: Str.split("\n")(listed) }
+    })
+  )
+
 describe("changed check planner", () => {
+  it.effect("dispatches every package's own tests and proofs when a shared root file is untracked", () =>
+    Effect.gen(function* () {
+      const { run: args } = yield* dispatchedFor({ file: "tsconfig.base.json", selected: [] })
+      expect(A.take(args, 9)).toEqual([
+        "run",
+        "check",
+        "lint",
+        "//#defaults:check",
+        "//#assertions:check",
+        "@x/leaf#test",
+        "@x/leaf#prove",
+        "@x/model#test",
+        "@x/model#prove"
+      ])
+    })
+  )
+
+  it.effect("dispatches tests and proofs only for the workspace selected by Turbo", () =>
+    Effect.gen(function* () {
+      const {
+        base,
+        ls,
+        run: args
+      } = yield* dispatchedFor({ file: "packages/leaf/edited.ts", selected: [{ name: "@x/leaf" }] })
+      expect(ls).toContain(`--filter=[${base}]`)
+      expect(args).toContain(`--filter=...[${base}]`)
+      expect(args).toContain("@x/leaf#test")
+      expect(args).toContain("@x/leaf#prove")
+      expect(args).not.toContain("@x/model#test")
+      expect(args).not.toContain("@x/model#prove")
+    })
+  )
+
   it("forwards turbo flags when Bun consumed the separator, preserving explicit separators and CLI help", () => {
     expect(changedCheckArguments(["check", "changed", "--filter=@x/a", "--force"])).toEqual([
       "check",

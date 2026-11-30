@@ -25,6 +25,9 @@ what was stored, not from what was meant to be.
 - **A second load of the same file says what is already there**, counted from the stored records, never from the
   file's rows that match one. Check: load the sample twice; "already there" equals the stored count, and nothing new
   is stored.
+- **A Confirm that fails on our side is in Activity too**: "Import failed, nothing was written", with the file's name,
+  who tried and the reference, and nothing of it is stored; a take-back the same, "Take-back failed, nothing was
+  changed" (`docs/standards/errors.md`). Check: `apps/inventory/test/server/FailedWrites.slow.test.ts`.
 - **The tester's check**: on a copy with nothing imported yet, press nothing but Confirm, then write three numbers
   side by side: rows in the file, what the result says, what is stored. Then again with every question answered. A
   difference is a finding. Check: the `qa` report has both rows of three.

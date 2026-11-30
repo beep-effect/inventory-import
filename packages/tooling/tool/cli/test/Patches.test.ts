@@ -1,3 +1,17 @@
+import { describe, expect, it } from "@effect/vitest"
+import { assertFailure, assertNone } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 /**
  * The patches commands on a small repository written for each case: a package `left` with one patch, as a package
  * from a registry (its resolution is a version) and as a package kept as a file (its resolution is the file). git
@@ -5,18 +19,12 @@
  *
  * @packageDocumentation
  */
-
-import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as Str from "effect/String"
-
-import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
+import {
+  patchHeader,
+  patchInventory,
+  patchPreparation,
+  patchReadGuards
+} from "../src/commands/Patches/Patches.schema.ts"
 import { readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
 import { patchesBuild, patchesBuildSentence } from "../src/commands/Patches/PatchesBuild.task.ts"
 import { patchesCarry, patchesCarrySentence } from "../src/commands/Patches/PatchesCarry.task.ts"
@@ -32,9 +40,9 @@ import {
   withoutPatches,
   withoutSome
 } from "../src/commands/Patches/PatchesProve.task.ts"
-import { readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.task.ts"
+import { applyEach, inTempFolder, readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.task.ts"
 import type { Tree } from "./support/tree.ts"
-import { inTree, json, printed } from "./support/tree.ts"
+import { inTree, json, printed, repoRunLayer } from "./support/tree.ts"
 
 const header = (appliesTo: string, fields: Readonly<Record<string, string>> = {}) =>
   A.join(
@@ -125,7 +133,8 @@ const checked = Effect.map(patchesCheck(), (findings) => printed(render(patchesC
 describe("a patch's header", () => {
   it("is the fields above the diff, a line that starts with a space continuing the one above", () => {
     const read = readPatch(patch("1.0.0"))
-    expect(O.getOrUndefined(read.header)).toMatchObject({
+    expect(patchReadGuards.Complete(read)).toBe(true)
+    expect(O.getOrUndefined(patchHeader(read))).toMatchObject({
       package: "left",
       appliesTo: "1.0.0",
       upstream: "not yet reported",
@@ -138,12 +147,9 @@ describe("a patch's header", () => {
 
   it("names each field that is missing or empty, and says when there is no header at all", () => {
     const partly = readPatch(`Package: left\nWhy:\n${diff("a", "b")}`)
-    expect([partly.hasHeader, O.isNone(partly.header), partly.missing]).toEqual([
-      true,
-      true,
-      ["Applies-to", "Upstream", "Why", "Remove-when", "Test"]
-    ])
-    expect(readPatch(diff("a", "b")).hasHeader).toBe(false)
+    expect(patchReadGuards.Incomplete(partly)).toBe(true)
+    expect(partly).toMatchObject({ missing: ["Applies-to", "Upstream", "Why", "Remove-when", "Test"] })
+    expect(patchReadGuards.Absent(readPatch(diff("a", "b")))).toBe(true)
   })
 
   it("is carried to another resolution by its one line", () => {
@@ -391,7 +397,9 @@ describe("patches carry", () => {
     return {
       lines,
       registered: Str.includes('"left@vendor/left-bbb.tgz":"packages/patches/left.patch"')(manifest),
-      appliesTo: A.flatMap(sets, (set) => A.map(set.patches, (file) => O.map(file.read.header, (h) => h.appliesTo))),
+      appliesTo: A.flatMap(sets, (set) =>
+        A.map(set.patches, (file) => O.map(patchHeader(file.read), (h) => h.appliesTo))
+      ),
       built
     }
   })
@@ -537,14 +545,18 @@ describe("a package with one patch left out, for a proof", () => {
   const second = header("vendor/left-aaa.tgz") + otherDiff("x", "y")
   const without = Effect.fnUntraced(function* (
     out: string
-  ): Effect.fn.Return<readonly [string, string, ReadonlyArray<string>], RepoError, Repo> {
+  ): Effect.fn.Return<readonly [string, string, ReadonlyArray<string> | string], RepoError, Repo> {
     const repo = yield* Repo
     const { sets } = yield* readPatches()
     const into = repo.join(repo.root, "proof/node_modules/left")
     const made = yield* withoutSome(O.getOrThrow(A.head(sets)), "left", "vendor/left-aaa.tgz", [out], into)
     const index = yield* repo.text(repo.join(into, "index.js"))
     const other = yield* repo.text(repo.join(into, "other.js"))
-    return [index, other, A.map(made.refused, (file) => file.name)] as const
+    return [
+      index,
+      other,
+      patchPreparation.isAttempted(made) ? A.map(made.refused, (file) => file.name) : made.reason
+    ] as const
   })
   const tree = (files: Tree) =>
     kept(
@@ -598,3 +610,65 @@ describe("a package without its patches, for a proof", () => {
     })
   )
 })
+
+it.effect("removes the temporary directory after success and failure and preserves the callback outcome", () =>
+  inTree(
+    {},
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const used = yield* inTempFolder((dir) =>
+        Effect.map(repo.exists(dir), (exists) => ({ dir, exists, value: "result" }))
+      )
+      expect([used.exists, used.value]).toEqual([true, "result"])
+      const remains = yield* repo.exists(used.dir)
+      expect(remains).toBe(false)
+
+      const acquired = yield* Ref.make("")
+      const failed = yield* inTempFolder((dir) =>
+        Ref.set(acquired, dir).pipe(Effect.andThen(Effect.fail("callback failed")))
+      ).pipe(Effect.result)
+      assertFailure(failed, "callback failed")
+      const dir = yield* Ref.get(acquired)
+      expect(dir).not.toBe("")
+      const left = yield* repo.exists(dir)
+      expect(left).toBe(false)
+    })
+  )
+)
+
+it.effect.each([true, false])("stops after the first refusal when one occurs (%s)", (refuse) =>
+  inTree(
+    registry({
+      "packages/patches/left/02-middle.patch": patch("1.0.0"),
+      "packages/patches/left/03-last.patch": patch("1.0.0")
+    }),
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const { sets } = yield* readPatches()
+      const set = yield* Effect.fromOption(A.head(sets))
+      const calls = yield* Ref.make<ReadonlyArray<ReadonlyArray<string>>>([])
+      const runner = repoRunLayer((_, args) =>
+        Ref.update(calls, A.append(args)).pipe(
+          Effect.as(
+            toolAnswer({
+              bytes: new Uint8Array(),
+              stdout: "",
+              stderr: "middle patch refused\nmore details\n",
+              code: refuse && A.some(args, Str.endsWith("/02-middle.patch")) ? 1 : 0
+            })
+          )
+        )
+      )
+      const context = yield* Layer.build(runner)
+      const found = yield* applyEach(set, repo.root).pipe(Effect.provideContext(context))
+      if (refuse) {
+        const middle = yield* Effect.fromOption(A.get(set.patches, 1))
+        expect(found).toEqual(patchInventory.refused({ patch: middle, said: "middle patch refused" }))
+      } else {
+        assertNone(found)
+      }
+      const recorded = yield* Ref.get(calls)
+      expect(recorded).toEqual(A.map(A.take(set.patches, refuse ? 2 : 3), (patch) => ["apply", patch.absolute]))
+    })
+  )
+)

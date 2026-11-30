@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 
@@ -21,7 +22,10 @@ const firstText = "0000-01-01T00:00:00.000Z"
 const lastText = "9999-12-31T23:59:59.999Z"
 
 /** Text compared code unit by code unit, as SQLite's BINARY collation and a plain sort do. */
-const textOrder = (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0)
+const textOrder: {
+  (b: string): (a: string) => -1 | 0 | 1
+  (a: string, b: string): -1 | 0 | 1
+} = dual(2, (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0))
 
 const assertYearRangeRefusal = Effect.fnUntraced(function* (input: unknown): Effect.fn.Return<void, DateTime.Utc> {
   const refused = yield* S.decodeUnknownEffect(Instant)(input).pipe(Effect.flip)

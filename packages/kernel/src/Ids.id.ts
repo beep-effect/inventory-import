@@ -166,3 +166,33 @@ export type RequestId = typeof RequestId.Type
 export declare namespace RequestId {
   export type Encoded = string
 }
+
+/**
+ * The trace id of a request: 32 lowercase hex digits, as Effect makes one for every request (`Tracer.ts`, a native
+ * span's `traceId` is `Hex.random(32)`) and as a W3C `traceparent` carries one. It is the reference a person quotes
+ * for a failure on our side: every log line of the request carries it, and with telemetry on it opens the trace.
+ *
+ * @category ids
+ */
+export const TraceId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
+  S.brand("TraceId"),
+  $I.annoteSchema("TraceId", {
+    description: "The trace id of a request, the reference a person quotes for a failure on our side"
+  })
+)
+
+/**
+ * A `TraceId` as code holds it.
+ *
+ * @category ids
+ */
+export type TraceId = typeof TraceId.Type
+
+/**
+ * `TraceId` on the wire: its text, without the brand.
+ *
+ * @category models
+ */
+export declare namespace TraceId {
+  export type Encoded = string
+}

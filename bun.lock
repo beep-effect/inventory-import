@@ -30,7 +30,6 @@
         "@beep/d1": "workspace:*",
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
-        "@beep/unsafe-assert": "workspace:*",
         "@dnd-kit/core": "catalog:",
         "@dnd-kit/modifiers": "catalog:",
         "@dnd-kit/sortable": "catalog:",
@@ -233,6 +232,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@beep/csv": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
@@ -610,6 +610,7 @@
         "@beep/schema": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
+        "@types/compression": "1.8.1",
         "@types/node": "catalog:",
         "typescript": "catalog:",
         "vitest": "catalog:",
@@ -619,6 +620,7 @@
       "name": "@inventory/review",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/csv": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/unsafe-assert": "workspace:*",
@@ -715,6 +717,7 @@
   "patchedDependencies": {
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch",
+    "@types/compression@1.8.1": "packages/patches/types-compression.patch",
   },
   "overrides": {
     "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-449ba5c.tgz",

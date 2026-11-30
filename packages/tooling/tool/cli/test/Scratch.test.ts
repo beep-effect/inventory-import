@@ -870,6 +870,16 @@ describe("scratch", () => {
     expect(O.isSome(readNote(windows))).toBe(true)
   })
 
+  it("defaults omitted libraries and normalizes commas, whitespace and empty entries", () => {
+    const blank = note("2026-11-22", "service", "")
+    const omitted = Str.replace("libraries: \n", "")(blank)
+    expect(readNote(omitted)).toEqual(readNote(blank))
+    expect(O.map(readNote(blank), (found) => found.libraries)).toEqual(O.some([]))
+    expect(
+      O.map(readNote(note("2026-11-22", "service", "  zod,,  effect, ,zod, ")), (found) => found.libraries)
+    ).toEqual(O.some(["zod", "effect", "zod"]))
+  })
+
   it("a line of the log reads back as what was written, and a name becomes a type's", () => {
     const lines = [
       "- 2026-11-01 xlsx-dates: graduated to packages/foundation/modeling/xlsx/src/Dates.ts. Serial 60 is not a day.",

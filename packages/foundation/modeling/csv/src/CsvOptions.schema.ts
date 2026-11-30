@@ -146,18 +146,13 @@ export declare namespace CsvEncodingName {
 }
 
 /**
- * Decide the encoding from a byte-order mark, then from whether the first `window` bytes are valid UTF-8.
+ * Decide the encoding from a byte-order mark, then from whether the bytes are valid UTF-8.
  *
  * @category models
  */
 export class CsvDetectEncoding extends S.Opaque<CsvDetectEncoding, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("detect"),
-    window: S.ByteSize.pipe(
-      S.annotateKey({ description: "How many leading bytes a stream decides from" }),
-      S.withConstructorDefault(Effect.sync(() => ByteSize.kibibytes(64))),
-      S.withDecodingDefaultTypeKey(Effect.sync(() => ByteSize.kibibytes(64)))
-    )
+    kind: S.tag("detect")
   }).pipe($I.annoteSchema("CsvDetectEncoding", { description: "Decide the encoding from the bytes" }))
 ) {}
 
@@ -165,7 +160,6 @@ export class CsvDetectEncoding extends S.Opaque<CsvDetectEncoding, { readonly br
 export declare namespace CsvDetectEncoding {
   export interface Encoded {
     readonly kind: "detect"
-    readonly window?: ByteSize.ByteSize
   }
 }
 

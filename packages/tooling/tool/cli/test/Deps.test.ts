@@ -1,15 +1,20 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import type { PackageManager } from "../src/commands/Deps/Deps.task.ts"
 import {
+  SyncpackFile,
   asksIn,
+  dependencyVersion,
   depsSentence,
   depsUpdate,
   heldBecause,
@@ -285,6 +290,44 @@ describe("deps update", () => {
       move: O.some("`bun run alchemy:repin -- main`")
     })
     expect(heldBecause("Patched at install")).toEqual({ reason: "Patched at install", move: O.none() })
+  })
+
+  it("decodes missing, blank, and compound hold labels without losing an explicitly empty move", () => {
+    const config = S.decodeOption(SyncpackFile)({
+      updateGroups: [
+        {},
+        { label: " " },
+        { label: " Wait. To move: " },
+        { label: " Wait. To move: first To move: next " }
+      ]
+    })
+    assertSome(
+      O.map(config, (file) => A.map(file.updateGroups, (group) => group.label)),
+      [
+        { reason: "held in .syncpackrc.json, with no reason written", move: O.none() },
+        { reason: "", move: O.none() },
+        { reason: "Wait.", move: O.some("") },
+        { reason: "Wait.", move: O.some("first To move: next") }
+      ]
+    )
+  })
+
+  const { parts: Version } = dependencyVersion
+  it.effect.prop("round-trips generated comparable version parts", [Arbitrary.schema(Version)], ([version]) =>
+    Effect.gen(function* () {
+      const encoded = yield* S.encodeEffect(dependencyVersion.fromString)(version)
+      const decoded = yield* S.decodeEffect(dependencyVersion.fromString)(encoded)
+      expect(decoded).toEqual(version)
+      expect(
+        A.every(version.numbers, (number) => number >= 0 && (Number.isInteger(number) || number === Infinity))
+      ).toBe(true)
+    })
+  )
+
+  it("preserves leading zeros, prerelease text, and positive overflow in parsed versions", () => {
+    expect(() => Version.make({ numbers: [1, 2, 3], pre: O.some("") })).toThrow()
+    expect(versionOf("001.02.3-beta.04")).toMatchObject(O.some({ numbers: [1, 2, 3], pre: O.some("beta.04") }))
+    expect(versionOf(`${Str.repeat(310)("9")}.0.0`)).toMatchObject(O.some({ numbers: [Infinity, 0, 0], pre: O.none() }))
   })
 
   it("reads how a dependency is written, and which version came later", () => {
