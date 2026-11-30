@@ -1,6 +1,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -23,9 +24,18 @@ class Greeting extends S.Opaque<Greeting, { readonly brand: unique symbol }>()(
   S.Struct({ greeting: S.String }).annotate({ description: "A greeting from the test model" })
 ) {}
 
-const requests = MutableRef.make<ReadonlyArray<ModelPrompt>>([])
-const spans = MutableRef.make<ReadonlyArray<Tracer.Span>>([])
-const router = Layer.sync(OpenRouter, () => {
+export interface RouterRecordsShape {
+  readonly requests: MutableRef.MutableRef<ReadonlyArray<ModelPrompt>>
+  readonly spans: MutableRef.MutableRef<ReadonlyArray<Tracer.Span>>
+}
+
+class RouterRecords extends Context.Service<RouterRecords, RouterRecordsShape>()(
+  "@inventory/catalog-host/test/Answerer.test/RouterRecords"
+) {}
+
+const router = Layer.syncContext(() => {
+  const requests = MutableRef.make<ReadonlyArray<ModelPrompt>>([])
+  const spans = MutableRef.make<ReadonlyArray<Tracer.Span>>([])
   const status: OpenRouterShape["status"] = ModelStatus.cases.on.make({
     model: ModelId.make("test/first"),
     fallbackModels: [ModelId.make("test/fallback")]
@@ -56,43 +66,57 @@ const router = Layer.sync(OpenRouter, () => {
       }
     }, Effect.orDie)
   )
-  return OpenRouter.of({ status, generateObject })
-})
-
-layer(AnswererOpenRouter.pipe(Layer.provideMerge(router)))("the catalog's model request", (it) => {
-  it.effect(
-    "passes equivalent prompt options and records the same span attributes at both entry points",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AiUnavailable, OpenRouter | Answerer> {
-      const driver = yield* OpenRouter
-      const answerer = yield* Answerer
-      const fields = { name: "greeting", prompt: "Say hello." }
-      const supplied = { system: "Be concise.", maxOutputTokens: 15 }
-      const decoded = { system: O.some(supplied.system), maxOutputTokens: O.some(supplied.maxOutputTokens) }
-      const absent = { system: O.none(), maxOutputTokens: O.none() }
-      const flatAbsent = yield* askModel(driver, { ...fields, schema: Greeting })
-      const domainAbsent = yield* answerer.ask(ModelQuestion.make({ ...fields, ...absent }), Greeting)
-      const flatPresent = yield* askModel(driver, { ...fields, ...supplied, schema: Greeting })
-      const domainPresent = yield* answerer.ask(ModelQuestion.make({ ...fields, ...decoded }), Greeting)
-      const expected = {
-        value: Greeting.make({ greeting: "Hello" }),
-        answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: "test/fallback", fallback: true })
-      }
-      expect([flatAbsent, domainAbsent, flatPresent, domainPresent]).toEqual([expected, expected, expected, expected])
-      expect(MutableRef.get(requests)).toEqual([
-        { ...fields, ...absent },
-        { ...fields, ...absent },
-        { ...fields, ...decoded },
-        { ...fields, ...decoded }
-      ])
-      expect(answerer.status).toBe("on")
-      expect(
-        A.map(MutableRef.get(spans), (span) => [
-          span.name,
-          span.attributes.get("app.ai.prompt"),
-          span.attributes.get("app.ai.answered_by"),
-          span.attributes.get("app.outcome")
-        ])
-      ).toEqual(A.makeBy(4, () => ["Model.ask", "greeting", "Model", "ok"]))
-    })
+  return Context.make(OpenRouter, OpenRouter.of({ status, generateObject })).pipe(
+    Context.add(RouterRecords, { requests, spans })
   )
 })
+
+layer(AnswererOpenRouter.pipe(Layer.provideMerge(router)), { buildPerTest: true })(
+  "the catalog's model request",
+  (it) => {
+    it.effect(
+      "passes equivalent prompt options and records the same span attributes at both entry points",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AiUnavailable, OpenRouter | Answerer | RouterRecords> {
+        const { requests, spans } = yield* RouterRecords
+        expect([MutableRef.get(requests), MutableRef.get(spans)]).toEqual([[], []])
+        const driver = yield* OpenRouter
+        const answerer = yield* Answerer
+        const fields = { name: "greeting", prompt: "Say hello." }
+        const supplied = { system: "Be concise.", maxOutputTokens: 15 }
+        const decoded = { system: O.some(supplied.system), maxOutputTokens: O.some(supplied.maxOutputTokens) }
+        const absent = { system: O.none(), maxOutputTokens: O.none() }
+        const flatAbsent = yield* askModel(driver, { ...fields, schema: Greeting })
+        const domainAbsent = yield* answerer.ask(ModelQuestion.make({ ...fields, ...absent }), Greeting)
+        const flatPresent = yield* askModel(driver, { ...fields, ...supplied, schema: Greeting })
+        const domainPresent = yield* answerer.ask(ModelQuestion.make({ ...fields, ...decoded }), Greeting)
+        const expected = {
+          value: Greeting.make({ greeting: "Hello" }),
+          answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: "test/fallback", fallback: true })
+        }
+        expect([flatAbsent, domainAbsent, flatPresent, domainPresent]).toEqual([expected, expected, expected, expected])
+        expect(MutableRef.get(requests)).toEqual([
+          { ...fields, ...absent },
+          { ...fields, ...absent },
+          { ...fields, ...decoded },
+          { ...fields, ...decoded }
+        ])
+        expect(answerer.status).toBe("on")
+        expect(
+          A.map(MutableRef.get(spans), (span) => [
+            span.name,
+            span.attributes.get("app.ai.prompt"),
+            span.attributes.get("app.ai.answered_by"),
+            span.attributes.get("app.outcome")
+          ])
+        ).toEqual(A.makeBy(4, () => ["Model.ask", "greeting", "Model", "ok"]))
+      })
+    )
+    it.effect(
+      "starts a second layer with no recorded requests or spans",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, RouterRecords> {
+        const { requests, spans } = yield* RouterRecords
+        expect([MutableRef.get(requests), MutableRef.get(spans)]).toEqual([[], []])
+      })
+    )
+  }
+)

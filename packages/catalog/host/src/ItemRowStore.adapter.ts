@@ -29,6 +29,7 @@ import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 import type { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -151,12 +152,16 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
         ],
         Replaced: ({ copy, fields, version }) => [
           record(fields, version),
-          pending(sql`INSERT INTO itemRowCopy
-            (organizationId, item, stream, seq, importId, confirm, replacedById, fields, version, replacedBy, restored)
-            SELECT ${organizationId}, ${item}, ${place.stream}, ${place.seq}, ${copy.importId}, ${copy.confirm},
-              ${copy.by}, ${copy.fields}, ${copy.version}, ${copy.replacedBy}, ${copy.restored ? 1 : 0}
-            WHERE ${fresh}
-            ON CONFLICT (organizationId, item, stream, seq) DO NOTHING`)
+          D1.statement({
+            Request: S.Struct({ ...ReplacedCopy.fields, restored: S.BooleanFromBit }),
+            Result: NoRows,
+            execute: (copy) => sql`INSERT INTO itemRowCopy
+              (organizationId, item, stream, seq, importId, confirm, replacedById, fields, version, replacedBy, restored)
+              SELECT ${organizationId}, ${item}, ${place.stream}, ${place.seq}, ${copy.importId}, ${copy.confirm},
+                ${copy.by}, ${copy.fields}, ${copy.version}, ${copy.replacedBy}, ${copy.restored}
+              WHERE ${fresh}
+              ON CONFLICT (organizationId, item, stream, seq) DO NOTHING`
+          })(copy)
         ],
         // The copy is marked against the version the row is on before the restore, so it goes first.
         Restored: ({ importId, fields, version }) => [

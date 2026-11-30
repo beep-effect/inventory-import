@@ -31,17 +31,14 @@ const runs = { arbitrary: { runs: 200 } }
 
 const anItem = Arbitrary.schema(ItemInsert)
 
-/** A row as the item table holds one: a SKU, the key it is compared by, and a count on hand. */
-class TableRow extends S.Opaque<TableRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    sku: S.String,
-    skuKey: S.String,
-    quantityOnHand: S.Int.check(S.isGreaterThanOrEqualTo(0))
-  })
-) {}
-
-/** The bound text as json_each reads it: the rows of a JSON array, or none when it is not one the table can hold. */
-const rowsOf = S.decodeOption(S.fromJsonString(S.NonEmptyArray(TableRow)))
+const readBoundRows = S.decodeEffect(S.fromJsonString(S.Array(S.Unknown)))
+const encodeItem = S.encodeEffect(ItemInsert)
+const assertPiece = Effect.fnUntraced(function* (items: ItemsPiece): Effect.fn.Return<void, S.SchemaError> {
+  const text = yield* S.encodeEffect(ItemsPiece)(items)
+  const rows = yield* readBoundRows(text)
+  const expected = yield* Effect.forEach(items, (item) => encodeItem(ItemInsert.make(item)), { concurrency: 1 })
+  expect(rows).toEqual(expected)
+})
 
 /**
  * Text long enough to reach a piece's limit, written as one character repeated: its bytes as JSON are known from the
@@ -176,18 +173,17 @@ describe("the items a confirm writes", () => {
     runs
   )
 
+  it.effect("binds distinct items and quantities in the supplied order", () =>
+    assertPiece([
+      ItemInsert.make({ ...item, sku: "ZZZ-0100", quantityOnHand: 19 }),
+      ItemInsert.make({ ...item, sku: "AAA-0100", quantityOnHand: 3 })
+    ])
+  )
+
   it.effect.prop(
-    "a piece bound to the insert is a JSON array of rows the item table can hold, each keyed by its own SKU",
+    "a bound piece preserves every field of each individually encoded item in order",
     [Arbitrary.schema(ItemsPiece)],
-    Effect.fnUntraced(function* ([items]): Effect.fn.Return<void, S.SchemaError> {
-      const text = yield* S.encodeEffect(ItemsPiece)(items)
-      const rows = rowsOf(text)
-      expect(O.map(rows, A.length)).toEqual(O.some(items.length))
-      assertTrue(O.isSome(rows), "expected the tested value to be present")
-      {
-        A.forEach(rows.value, (row) => expect(row.skuKey).toBe(skuKey({ sku: row.sku })))
-      }
-    }),
+    ([items]) => assertPiece(items),
     runs
   )
 

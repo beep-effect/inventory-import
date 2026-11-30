@@ -376,12 +376,22 @@ class NotImportedOutcome extends S.Opaque<NotImportedOutcome, { readonly brand: 
   })
 ) {}
 
+const notImportedPlace = { ...outcomePlace, status: S.tag(outcomeStatuses.Enum.notImported), reason: OutcomeReason }
+const notImportedColumns = S.Union([
+  S.Struct({
+    ...notImportedPlace,
+    decidedBy: S.tag(DecidedByKind.Enum.person),
+    decidedByName: S.OptionFromNullOr(DisplayName)
+  }),
+  S.Struct({ ...notImportedPlace, decidedBy: S.tag(DecidedByKind.Enum.nobody), decidedByName: S.Null })
+]).pipe(S.toTaggedUnion("decidedBy"))
+
 /**
  * The review's verdict before the confirm knows whether the item landed. Its write codec supplies the flat columns
  * for each status, including the empty reason and null attribution on items the confirm will write.
  */
 export const OutcomeInsert = outcomeStatuses
-  .mapMembers(([ready, update, already, notImported]) => [
+  .mapMembers(([ready, update, already]) => [
     S.Struct({ ...outcomePlace, status: ready, ...noReason }).pipe(
       S.decodeTo(
         S.toType(ReadyOutcome),
@@ -409,34 +419,22 @@ export const OutcomeInsert = outcomeStatuses
         })
       )
     ),
-    S.Union([
-      S.Struct({
-        ...outcomePlace,
-        status: notImported,
-        reason: OutcomeReason,
-        decidedBy: S.Literal("person"),
-        decidedByName: S.OptionFromNullOr(DisplayName)
-      }),
-      S.Struct({
-        ...outcomePlace,
-        status: notImported,
-        reason: OutcomeReason,
-        decidedBy: S.Literal("nobody"),
-        decidedByName: S.Null
-      })
-    ]).pipe(
+    notImportedColumns.pipe(
       S.decodeTo(
         S.toType(NotImportedOutcome),
         SchemaTransformation.transform({
-          decode: ({ decidedBy, decidedByName, ...row }) =>
+          decode: (row) =>
             NotImportedOutcome.make({
               ...row,
-              decidedBy: decidedBy === "person" ? decidedByPerson(decidedByName) : decidedByNobody
+              decidedBy: notImportedColumns.match(row, {
+                person: ({ decidedByName }) => decidedByPerson(decidedByName),
+                nobody: () => decidedByNobody
+              })
             }),
           encode: ({ decidedBy, ...row }) =>
             DecidedBy.match(decidedBy, {
-              person: ({ name }) => ({ ...row, decidedBy: "person" as const, decidedByName: name }),
-              nobody: () => ({ ...row, decidedBy: "nobody" as const, decidedByName: null })
+              person: ({ name }) => ({ ...row, decidedBy: DecidedByKind.Enum.person, decidedByName: name }),
+              nobody: () => ({ ...row, decidedBy: DecidedByKind.Enum.nobody, decidedByName: null })
             })
         })
       )
@@ -515,6 +513,20 @@ export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
   })
 }
 
+/** Reads the part of a split row. SQL uses zero for a row that is one item. */
+export const optionalPart = (part: S.Codec<number, number>) =>
+  part.pipe(
+    S.decodeTo(
+      part.pipe(S.toType, S.Option),
+      SchemaTransformation.transform({
+        decode: (value) => (value === 0 ? O.none() : O.some(value)),
+        encode: O.match({ onNone: () => oneItemPart, onSome: identity })
+      })
+    )
+  )
+
+const OutcomePart = optionalPart(Part)
+
 /**
  * What the confirms did with one item of the file, as `importOutcome` holds it, read as any version of the app wrote
  * it: the stored row is a boundary. A created, replaced or taken-back row holds no reason (`''`) and nobody; a reason
@@ -525,6 +537,7 @@ export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
 export class OutcomeRow extends S.Opaque<OutcomeRow, { readonly brand: unique symbol }>()(
   S.Struct({
     ...outcomePlace,
+    part: OutcomePart,
     outcome: OutcomeKind,
     reason: StoredReason,
     decidedBy: S.OptionFromNullOr(DecidedByKind),
@@ -545,32 +558,7 @@ export declare namespace OutcomeRow {
   }
 }
 
-/** Reads the part of a split row. SQL uses zero for a row that is one item. */
-export const optionalPart = (part: S.Codec<number, number>) =>
-  part.pipe(
-    S.decodeTo(
-      part.pipe(S.toType, S.Option),
-      SchemaTransformation.transform({
-        decode: (value) => (value === 0 ? O.none() : O.some(value)),
-        encode: O.match({ onNone: () => oneItemPart, onSome: identity })
-      })
-    )
-  )
-
-const OutcomePart = optionalPart(Part)
-
-class OutcomeColumns extends S.Opaque<OutcomeColumns, { readonly brand: unique symbol }>()(
-  S.Struct({ ...OutcomeRow.fields, part: OutcomePart }).annotate({
-    description: "The stored outcome columns with the unsplit part decoded as absent"
-  })
-) {}
-
-const outcomeWithPart = (
-  row: Pick<
-    OutcomeColumns,
-    "rowNumber" | "part" | "sku" | "name" | "outcome" | "reason" | "decidedBy" | "decidedByName"
-  >
-): RowOutcome =>
+const outcomeWithPart = (row: OutcomeRow): RowOutcome =>
   outcomeOf({
     rowNumber: row.rowNumber,
     part: row.part,
@@ -583,12 +571,8 @@ const outcomeWithPart = (
       : decidedByNobody
   })
 
-/** What the result says of one stored outcome row, including the person who left it out when recorded. */
-export const storedOutcome = (row: OutcomeRow): RowOutcome =>
-  outcomeWithPart({ ...row, part: S.decodeOption(OutcomePart)(row.part).pipe(O.flatten) })
-
 /** The outcome projection used by SQL, from the same permissive columns as OutcomeRow. */
-export const OutcomeRead = OutcomeColumns.pipe(
+export const OutcomeRead = OutcomeRow.pipe(
   S.decodeTo(S.toType(RowOutcome), {
     decode: SchemaGetter.transform(outcomeWithPart),
     encode: SchemaGetter.forbiddenEncoding

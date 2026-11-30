@@ -18,6 +18,8 @@ import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.va
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { MemberId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 
 import { editor, stores } from "./support/database.ts"
 import { head } from "./support/imports.ts"
@@ -36,7 +38,67 @@ const rowsAt = (last: string) => [
 ]
 const encodeRows = S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))
 
-layer(stores, { timeout: "60 seconds" })("D1 staged uploads", (it) => {
+const otherMember = Member.make({ ...editor, id: MemberId.make("mem_dana"), name: "Dana Whitfield", role: "admin" })
+
+layer(stores)("D1 staged uploads", (it) => {
+  it.effect(
+    "keeps the first upload for a member's key and lets another member use it independently",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError,
+      ImportStore | SqlClient.SqlClient
+    > {
+      const store = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const key = UploadKey.make("10000000-0000-4000-8000-000000000005")
+      const different = StagedHead.make({
+        ...head,
+        fileName: "other-headings.csv",
+        columns: [StagedColumn.make({ index: 0, letter: "A", label: "Name" })]
+      })
+      const original = yield* store.beginUpload(head, editor, key, { rowCount: 1, chunkCount: 1 })
+      const retry = yield* store.beginUpload(different, editor, key, { rowCount: 2, chunkCount: 2 })
+      const other = yield* store.beginUpload(different, otherMember, key, { rowCount: 2, chunkCount: 2 })
+      assertTrue(Result.isSuccess(original), "the original upload must start")
+      assertTrue(Result.isSuccess(other), "the other member's upload must start")
+      assertSuccess(retry, original.success)
+      expect(other.success).not.toBe(original.success)
+      const stored = yield* sql`SELECT id, headJson, rowCount, chunkCount FROM importUpload
+        WHERE organizationId = ${editor.organizationId} AND requestKey = ${key} ORDER BY actorId DESC`
+      const originalJson = yield* S.encodeEffect(StagedHeadJson)(head)
+      const differentJson = yield* S.encodeEffect(StagedHeadJson)(different)
+      expect(stored).toEqual([
+        { id: original.success, headJson: originalJson, rowCount: 1, chunkCount: 1 },
+        { id: other.success, headJson: differentJson, rowCount: 2, chunkCount: 2 }
+      ])
+    })
+  )
+
+  it.effect(
+    "keeps an owner's staged chunk when another member tries to discard its upload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore> {
+      const store = yield* ImportStore
+      const begun = yield* store.beginUpload(head, editor, UploadKey.make("10000000-0000-4000-8000-000000000006"), {
+        rowCount: 1,
+        chunkCount: 1
+      })
+      assertTrue(Result.isSuccess(begun), "the upload must start")
+      const upload = yield* store.findUpload(begun.success, editor)
+      assertTrue(O.isSome(upload), "the owner's upload must exist")
+      const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "ABC-123", shown: O.none() })] })]
+      const staged = yield* store.putChunk(upload.value, editor, 0, rows)
+      const discarded = yield* store.discardUpload(begun.success, otherMember)
+      const finished = yield* store.finishUpload(upload.value, editor, 0)
+      assertSuccess(staged, undefined)
+      expect(discarded).toBe(false)
+      expect(finished).toBe(true)
+      const draft = yield* store.find(begun.success, editor.organizationId)
+      assertTrue(O.isSome(draft), "the finished upload must have a draft")
+      const table = yield* store.table(draft.value, editor.organizationId)
+      expect(table.rows).toEqual(rows)
+    })
+  )
+
   it.effect(
     "stores headings at the character limit and refuses one more without inserting the upload",
     Effect.fnUntraced(function* (): Effect.fn.Return<

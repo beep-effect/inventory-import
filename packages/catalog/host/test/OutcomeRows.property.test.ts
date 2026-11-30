@@ -30,8 +30,7 @@ import {
   Part,
   RowNumber,
   StoredReason,
-  outcomeInsertOf,
-  storedOutcome
+  outcomeInsertOf
 } from "@inventory/catalog-host/ImportRows"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -64,6 +63,37 @@ class StoredByAnyVersion extends S.Opaque<StoredByAnyVersion, { readonly brand: 
 const readable = (name: string): boolean => /\S/.test(name) && name.length <= 200
 
 describe("the outcome rows a confirm stores", () => {
+  it.effect(
+    "preserves the flat SQL attribution for each valid not-imported case",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const columns = {
+        status: "notImported",
+        rowNumber: 2,
+        part: 0,
+        sku: "ABC-1234",
+        name: "Bracket",
+        reason: "Left out"
+      } as const
+      const variants = [
+        { ...columns, decidedBy: "person", decidedByName: "Dana Whitfield" },
+        { ...columns, decidedBy: "person", decidedByName: null },
+        { ...columns, decidedBy: "nobody", decidedByName: null }
+      ] as const
+      const encoded = yield* Effect.forEach(
+        variants,
+        (variant) => S.decodeEffect(OutcomeInsert)(variant).pipe(Effect.flatMap(S.encodeEffect(OutcomeInsert))),
+        { concurrency: 1 }
+      )
+      expect(encoded).toEqual(variants)
+      const refused = S.decodeUnknownOption(OutcomeInsert)({
+        ...columns,
+        decidedBy: "nobody",
+        decidedByName: "Dana Whitfield"
+      })
+      expect(refused).toEqual(O.none())
+    })
+  )
+
   it.effect.prop(
     "every planned row is written, with a reason exactly when its item is not, and a name exactly when a person left it out",
     [Arbitrary.schema(PlannedRow)],
@@ -94,7 +124,7 @@ describe("the outcome rows a confirm stores", () => {
       const columns = yield* S.encodeEffect(StoredByAnyVersion)(stored)
       const read = yield* S.decodeEffect(OutcomeRow)(columns)
       const shown = yield* S.decodeEffect(OutcomeRead)(columns)
-      expect(shown).toEqual(storedOutcome(read))
+      expect(read.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
       expect([shown.outcome, shown.rowNumber, shown.sku, shown.name]).toEqual([
         stored.outcome,
         stored.rowNumber,

@@ -1,5 +1,8 @@
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
@@ -7,6 +10,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
@@ -20,13 +24,20 @@ import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { databaseServices, editor } from "./support/database.ts"
 import { startDraft } from "./support/imports.ts"
 
-const attempts = MutableRef.make(0)
-const beforeBatch = MutableRef.make(O.none<Effect.Effect<void, D1Error>>())
+export interface FaultControlShape {
+  readonly attempts: MutableRef.MutableRef<number>
+  readonly beforeBatch: MutableRef.MutableRef<O.Option<Effect.Effect<void, D1Error>>>
+}
+
+class FaultControl extends Context.Service<FaultControl, FaultControlShape>()(
+  "@inventory/catalog-host/test/MatchRetry.slow.test/FaultControl"
+) {}
 
 // Advance the actual SQL revision just before selected batches, or inject the same failure a driver can report.
-const controlled = Layer.effect(
-  D1,
+const controlled = Layer.effectContext(
   Effect.gen(function* () {
+    const attempts = MutableRef.make(0)
+    const beforeBatch = MutableRef.make(O.none<Effect.Effect<void, D1Error>>())
     const original = yield* D1
     const run: D1Shape["run"] = original.run
     const batch: D1Shape["batch"] = (queries) =>
@@ -39,20 +50,23 @@ const controlled = Layer.effect(
           }
         })
       )
-    return D1.of({ run, batch })
+    return Context.make(D1, D1.of({ run, batch })).pipe(Context.add(FaultControl, { attempts, beforeBatch }))
   })
 )
 
-const fixture = ImportStoreD1.pipe(Layer.provide(controlled), Layer.provideMerge(databaseServices))
+const fixture = ImportStoreD1.pipe(Layer.provideMerge(controlled), Layer.provideMerge(databaseServices))
 const move = { field: "sku", column: O.some(0) } as const
-layer(fixture, { timeout: "60 seconds" })("D1 column match retries", (it) => {
+layer(fixture, { buildPerTest: true })("D1 column match retries", (it) => {
   it.effect(
     "replans after a lost guard, exhausts after six guarded attempts and lets a D1 failure die once",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      never,
-      ImportStore | SqlClient.SqlClient | SecureRandom.SecureRandom
+      SqlError.SqlError,
+      ImportStore | SqlClient.SqlClient | SecureRandom.SecureRandom | FaultControl
     > {
+      const { attempts, beforeBatch } = yield* FaultControl
+      expect(MutableRef.get(attempts)).toBe(0)
+      expect(MutableRef.get(beforeBatch)).toEqual(O.none())
       const imports = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
       const racingEdit = (id: ImportId) =>
@@ -96,8 +110,35 @@ layer(fixture, { timeout: "60 seconds" })("D1 column match retries", (it) => {
       const defect = yield* imports
         .matchColumn(readFail.value, editor, move, "Must also never land", noComparison)
         .pipe(Effect.exit)
-      expect([Exit.hasDies(defect), MutableRef.get(attempts)]).toEqual([true, 1])
-      MutableRef.set(beforeBatch, O.none())
+      assertTrue(Exit.isFailure(defect), "the injected driver failure must die")
+      assertExitFailure(defect, Cause.annotate(Cause.die(failure), Cause.annotations(defect.cause)))
+      expect(MutableRef.get(attempts)).toBe(1)
+
+      const afterBusy = yield* imports.find(alwaysEdit, editor.organizationId)
+      const afterFailure = yield* imports.find(fail, editor.organizationId)
+      assertTrue(O.isSome(afterBusy), "the exhausted draft must still exist")
+      assertTrue(O.isSome(afterFailure), "the failed draft must still exist")
+      const choices = yield* imports.choices(after.value)
+      expect(
+        O.flatMap(
+          A.findFirst(choices, (choice) => choice.field === "sku"),
+          (choice) => choice.column
+        )
+      ).toEqual(move.column)
+      expect(after.value.choicesJson).not.toBe(readOnce.value.choicesJson)
+      expect(afterBusy.value.choicesJson).toBe(readAlways.value.choicesJson)
+      expect(afterFailure.value.choicesJson).toBe(readFail.value.choicesJson)
+      const activity = yield* sql`SELECT detail FROM activity
+        WHERE organizationId = ${editor.organizationId} AND action = 'Matched a column'`
+      expect(activity).toEqual([{ detail: "Matched once" }])
+    })
+  )
+  it.effect(
+    "starts a second layer with no fault and no attempts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FaultControl> {
+      const { attempts, beforeBatch } = yield* FaultControl
+      expect(MutableRef.get(attempts)).toBe(0)
+      expect(MutableRef.get(beforeBatch)).toEqual(O.none())
     })
   )
 })

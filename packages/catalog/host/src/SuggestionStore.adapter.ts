@@ -23,9 +23,8 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { D1 } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import {
   suggestionFromStored,
   suggestionToStored
@@ -62,7 +61,7 @@ class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
     column: S.OptionFromNullOr(S.Int),
     by: SuggestionByKind,
     model: S.OptionFromNullOr(S.String),
-    confidence: LiteralKit(["medium", "low"]),
+    confidence: Suggestion.cases.column.fields.confidence,
     basis: S.String
   }).annotate({ description: "A suggestion as its table holds it: the row id is empty, not null, for a column" })
 ) {}

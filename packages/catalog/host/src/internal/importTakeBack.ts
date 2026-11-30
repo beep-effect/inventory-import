@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 
@@ -217,32 +218,38 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       const confirms = yield* findBatches(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
       // One take-back can reverse several confirms of the import. It is one event, and its numbers are the sums
       // over every confirm it reversed, so "removed" is every item that take-back removed, not the last confirm's.
-      const sameTakeBack = (row: (typeof confirms)[number]) =>
-        A.filter(confirms, (other) => O.exists(other.takeBackId, (id) => O.contains(row.takeBackId, id)))
-      const firstOf = (row: (typeof confirms)[number]): boolean =>
-        O.exists(A.head(sameTakeBack(row)), (first) => first.id === row.id)
-      const events = A.flatMap(confirms, (row): ReadonlyArray<ImportEvent> => [
-        ImportEvent.cases.Confirmed.make({
-          batchId: row.id,
-          by: row.confirmedByName,
-          at: row.confirmedAt,
-          created: row.created,
-          updated: row.updated,
-          already: row.already,
-          notImported: row.notImported
-        }),
-        // A take-back stamps who and when in one statement: an event is said only when both are stored.
-        ...(O.isNone(row.takenBackAt) || O.isNone(row.takenBackByName) || !firstOf(row)
-          ? []
-          : [
-              ImportEvent.cases.TakenBack.make({
-                batchId: row.id,
-                by: row.takenBackByName.value,
-                at: row.takenBackAt.value,
-                ...sumTakeBackHistory(sameTakeBack(row))
-              })
-            ])
-      ])
+      const groups = A.groupBy(
+        A.getSomes(A.map(confirms, (row) => O.map(row.takeBackId, (id) => ({ id, row })))),
+        ({ id }) => id
+      )
+      const events = A.flatMap(confirms, (row): ReadonlyArray<ImportEvent> => {
+        const group = O.flatMap(row.takeBackId, (id) => R.get(groups, id))
+        return [
+          ImportEvent.cases.Confirmed.make({
+            batchId: row.id,
+            by: row.confirmedByName,
+            at: row.confirmedAt,
+            created: row.created,
+            updated: row.updated,
+            already: row.already,
+            notImported: row.notImported
+          }),
+          // A take-back stamps who and when in one statement: an event is said only when both are stored.
+          ...(O.isNone(row.takenBackAt) ||
+          O.isNone(row.takenBackByName) ||
+          O.isNone(group) ||
+          group.value[0].row !== row
+            ? []
+            : [
+                ImportEvent.cases.TakenBack.make({
+                  batchId: row.id,
+                  by: row.takenBackByName.value,
+                  at: row.takenBackAt.value,
+                  ...sumTakeBackHistory(A.map(group.value, ({ row }) => row))
+                })
+              ])
+        ]
+      })
       return A.sort(
         events,
         Order.mapInput(DateTime.Order, (event: ImportEvent) => event.at)

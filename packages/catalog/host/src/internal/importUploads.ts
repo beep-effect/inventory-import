@@ -6,8 +6,8 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Result from "effect/Result"
@@ -175,8 +175,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       if (json.length > maxChunkChars) {
         return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "cells" }))
       }
-      const started = yield* Clock.currentTimeMillis
-      yield* run(
+      const [elapsed] = yield* run(
         insertChunk({
           org: actor.organizationId,
           actor: actor.id,
@@ -185,9 +184,8 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
           rowCount: rows.length,
           rows: json
         })
-      )
-      const stored = yield* Clock.currentTimeMillis
-      yield* Meter.put(uploadPieceDuration, {}, stored - started)
+      ).pipe(Effect.timed)
+      yield* Meter.put(uploadPieceDuration, {}, Duration.toMillis(elapsed))
       return Result.succeed(undefined)
     }, chunkSpan)
   )

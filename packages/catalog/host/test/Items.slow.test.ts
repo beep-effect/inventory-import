@@ -2,6 +2,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -16,12 +17,13 @@ import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payloa
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
-import { active, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { active, discontinued, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { itemsEndpoints } from "@inventory/catalog-host/Http"
+import { EditRequest } from "@inventory/catalog-host/ItemStoreD1"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -32,7 +34,7 @@ import { confirm, startDraft } from "./support/imports.ts"
 const item = ItemFields.make({
   sku: "ABC-0001",
   name: "Oak Shelf",
-  description: O.some("Fits 50% offcuts"),
+  description: O.some("Fits 50% offcuts and bracket kits"),
   category: "components",
   uom: "EA",
   unitCost: BigDecimal.fromStringUnsafe("2"),
@@ -106,7 +108,20 @@ type ItemsNeeds = ImportStore | ItemStore | CurrentActor
 
 const skus = (page: ItemPage) => A.map(page.data, (item) => item.sku)
 
-layer(fixture, { timeout: "60 seconds" })("the D1 Items endpoints", (it) => {
+layer(fixture)("the D1 Items endpoints", (it) => {
+  it.effect(
+    "orders by search relevance until an explicit SKU sort is selected",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const search = "bracket"
+      const relevance = yield* items.page({ query: ItemQueryParams.make({ ...query, search }) })
+      const sort = [ItemSort.make({ id: "sku", desc: false })]
+      const bySku = yield* items.page({ query: ItemQueryParams.make({ ...query, search, sort }) })
+      expect(skus(relevance)).toEqual(["ABC-0002", "ABC-0001"])
+      expect(skus(bySku)).toEqual(["ABC-0001", "ABC-0002"])
+    })
+  )
+
   it.effect(
     "requires a search hit and at least one filter in an OR group",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
@@ -187,7 +202,10 @@ layer(fixture, { timeout: "60 seconds" })("the D1 Items endpoints", (it) => {
       const cases: ReadonlyArray<{ readonly filter: ItemFilter.Encoded; readonly expected: ReadonlyArray<string> }> = [
         { filter: { id: "description", variant: "text", operator: "eq", value: "" }, expected: all },
         { filter: { id: "description", variant: "text", operator: "eq", value: " " }, expected: [] },
-        { filter: { id: "description", variant: "text", operator: "eq", value: ["Fits 50% offcuts"] }, expected: all },
+        {
+          filter: { id: "description", variant: "text", operator: "eq", value: ["Fits 50% offcuts and bracket kits"] },
+          expected: all
+        },
         {
           filter: { id: "description", variant: "text", operator: "isEmpty", value: ["ignored"] },
           expected: ["ABC-0003"]
@@ -310,6 +328,45 @@ layer(fixture, { timeout: "60 seconds" })("the D1 Items endpoints", (it) => {
         unitCost: { min: O.none(), max: O.none() },
         quantityOnHand: { min: O.none(), max: O.none() }
       })
+    })
+  )
+
+  it.effect(
+    "binds the stocking and lot flags with the discontinued date beside the other editable columns",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const variants = [
+        { stocking: active, lotTracked: false },
+        { stocking: inactive, lotTracked: true },
+        { stocking: discontinued("2026-10-15"), lotTracked: false }
+      ]
+      const encoded = yield* Effect.forEach(
+        variants,
+        (variant) =>
+          S.encodeEffect(EditRequest)(
+            EditRequest.make({
+              org: editor.organizationId,
+              actor: editor.id,
+              name: editor.name,
+              id: "item",
+              activity: "edit",
+              at: DateTime.makeUnsafe("2026-11-30T12:00:00.000Z"),
+              edit: ItemEdit.make({ ...item, ...variant, revision: 3 })
+            })
+          ),
+        { concurrency: 1 }
+      )
+      expect(
+        A.map(encoded, ({ edit: { revision, columns } }) => [
+          revision,
+          columns.isActive,
+          columns.lotTracked,
+          columns.discontinuedOn
+        ])
+      ).toEqual([
+        [3, 1, 0, null],
+        [3, 0, 1, null],
+        [3, 0, 0, "2026-10-15"]
+      ])
     })
   )
 

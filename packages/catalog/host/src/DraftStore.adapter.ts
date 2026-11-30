@@ -238,14 +238,14 @@ export const DraftStoreD1 = Layer.effect(
     const pendingTable = Effect.fn("DraftStore.pendingTable")(function* (input: {
       readonly scope: Scope
       readonly by: string
-    }): Effect.fn.Return<O.Option<StagedTable>, D1Error | S.SchemaError> {
+    }): Effect.fn.Return<O.Option<StagedTable>, D1Error> {
       const {
         scope: { organizationId, importId },
         by
       } = input
       const upload = D1.statement({
         Request: S.Void,
-        Result: S.Array(Upload),
+        Result: S.Array(S.Struct({ ...Upload.fields, headJson: StagedHeadJson })),
         execute: () => sql`SELECT id, fileName, headJson, rowCount, chunkCount FROM importUpload
           WHERE organizationId = ${organizationId} AND id = ${importId} AND actorId = ${by}`
       })
@@ -260,8 +260,9 @@ export const DraftStoreD1 = Layer.effect(
       const [uploads, chunks] = yield* batch([upload(undefined), pieces(undefined)])
       const pending = A.head(uploads)
       if (O.isNone(pending)) return O.none()
-      const head = yield* S.decodeEffect(StagedHeadJson)(pending.value.headJson)
-      return O.some(StagedTable.make({ ...head, rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) }))
+      return O.some(
+        StagedTable.make({ ...pending.value.headJson, rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) })
+      )
     })
 
     const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(function* ({

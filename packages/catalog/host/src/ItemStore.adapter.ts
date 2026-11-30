@@ -31,7 +31,6 @@ import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import * as Span from "@beep/observability/Span"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -43,7 +42,7 @@ import { ItemFilterVariant } from "@inventory/catalog-contract/Item/values/ItemF
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
-import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
 import type { WordMatch } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { phrase, plan, searchWords, wordsToCheck } from "@inventory/catalog-domain/Item/ItemSearch.rules"
@@ -136,24 +135,37 @@ const numericFilter = (amount: S.Codec<number, string>) => {
 const costFilter = numericFilter(CostAmount)
 const quantityFilter = numericFilter(QuantityAmount)
 
+const operandWith =
+  <Value extends S.Constraint>(value: Value) =>
+  <const Operator extends FilterOperator>(operator: Operator) =>
+    S.Struct({ operator: S.tag(operator), value })
+
+const operators = FilterOperator.Enum
+const scalarOperand = operandWith(S.NonEmptyString)
+const listOperand = operandWith(S.NonEmptyArray(S.String))
+const rangeOperand = operandWith(S.Tuple([S.String, S.String]))
 const FilterOperand = S.Union([
-  ...LiteralKit(["isEmpty", "isNotEmpty"]).mapMembers(([empty, filled]) => [
-    S.Struct({ operator: empty }),
-    S.Struct({ operator: filled })
-  ]).members,
-  ...LiteralKit(["iLike", "notILike", "eq", "ne", "lt", "lte", "gt", "gte"]).mapMembers((members) =>
-    A.map(members, (operator) => S.Struct({ operator, value: S.NonEmptyString }))
-  ).members,
-  ...LiteralKit(["inArray", "notInArray"]).mapMembers(([included, excluded]) => [
-    S.Struct({ operator: included, value: S.NonEmptyArray(S.String) }),
-    S.Struct({ operator: excluded, value: S.NonEmptyArray(S.String) })
-  ]).members,
-  S.Struct({ operator: S.Literal("isBetween"), value: S.Tuple([S.String, S.String]) })
+  S.Struct({ operator: S.tag(operators.isEmpty) }),
+  S.Struct({ operator: S.tag(operators.isNotEmpty) }),
+  scalarOperand(operators.iLike),
+  scalarOperand(operators.notILike),
+  scalarOperand(operators.eq),
+  scalarOperand(operators.ne),
+  scalarOperand(operators.lt),
+  scalarOperand(operators.lte),
+  scalarOperand(operators.gt),
+  scalarOperand(operators.gte),
+  listOperand(operators.inArray),
+  listOperand(operators.notInArray),
+  rangeOperand(operators.isBetween)
 ])
   .annotate({ description: "An operator paired with the operand shape it needs" })
   .pipe(S.toTaggedUnion("operator"))
 type FilterOperand = typeof FilterOperand.Type
 const readOperand = S.decodeUnknownOption(FilterOperand)
+const emptyOperand = FilterOperand.isAnyOf(["isEmpty", "isNotEmpty"])
+const equalOperand = FilterOperand.isAnyOf(["eq", "ne"])
+const arrayOperand = FilterOperand.isAnyOf(["inArray", "notInArray"])
 const readFlag = S.decodeOption(
   S.String.pipe(S.decodeTo(S.Union([S.Literal("true").transform(1), S.Literal("false").transform(0)])))
 )
@@ -169,7 +181,7 @@ const StringList = S.String.pipe(S.Array, S.fromJsonString).annotate({
 const PageCount = S.Array(S.Struct({ n: S.Int })).annotate({
   description: "COUNT(*) of the filtered items"
 })
-const Counts = S.Array(S.Struct({ value: S.String, n: S.Int })).annotate({
+const Counts = S.Array(S.Struct({ value: S.String, count: S.Int })).annotate({
   description: "Each value in use and how many items have it"
 })
 const Totals = S.Array(
@@ -197,6 +209,37 @@ class AsTyped extends S.Opaque<AsTyped, { readonly brand: unique symbol }>()(
   })
 ) {}
 
+const { revision: editRevision, stocking: _stocking, lotTracked: _lotTracked, ...editFields } = ItemEdit.fields
+class EditColumns extends S.Opaque<EditColumns, { readonly brand: unique symbol }>()(
+  S.Struct({
+    revision: editRevision,
+    columns: S.Struct({
+      ...editFields,
+      isActive: S.BooleanFromBit,
+      lotTracked: S.BooleanFromBit,
+      discontinuedOn: S.OptionFromNullOr(S.String)
+    })
+  }).pipe(S.annotate({ description: "Editable item columns and the revision their write must match" }))
+) {}
+
+const itemEditProjection = EditColumns.pipe(
+  S.decodeTo(
+    S.toType(ItemEdit),
+    SchemaTransformation.transform({
+      decode: ({ revision, columns: { isActive, discontinuedOn, ...columns } }) =>
+        ItemEdit.make({ ...columns, revision, stocking: stockingOf({ isActive, discontinuedOn }) }),
+      encode: ({ revision, stocking, ...columns }) =>
+        EditColumns.make(
+          {
+            revision,
+            columns: { ...columns, isActive: isActive(stocking), discontinuedOn: discontinuedOn(stocking) }
+          },
+          { disableChecks: true }
+        )
+    })
+  )
+)
+
 // The values an edit compares with what is stored.
 export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -206,7 +249,7 @@ export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique 
     id: S.String,
     activity: S.String,
     at: D1Instant,
-    edit: ItemEdit
+    edit: itemEditProjection
   }).annotate({ description: "One edit of one item, by whom, with the revision it was made on" })
 ) {}
 
@@ -218,7 +261,22 @@ export declare namespace EditRequest {
     readonly id: string
     readonly activity: string
     readonly at: D1Instant.Encoded
-    readonly edit: ItemEdit.Encoded
+    readonly edit: {
+      readonly revision: ItemEdit.Encoded["revision"]
+      readonly columns: {
+        readonly name: ItemEdit.Encoded["name"]
+        readonly description: ItemEdit.Encoded["description"]
+        readonly category: ItemEdit.Encoded["category"]
+        readonly uom: ItemEdit.Encoded["uom"]
+        readonly unitCost: ItemEdit.Encoded["unitCost"]
+        readonly quantityOnHand: ItemEdit.Encoded["quantityOnHand"]
+        readonly reorderPoint: ItemEdit.Encoded["reorderPoint"]
+        readonly firstReceivedOn: ItemEdit.Encoded["firstReceivedOn"]
+        readonly isActive: 0 | 1
+        readonly lotTracked: 0 | 1
+        readonly discontinuedOn: string | null
+      }
+    }
   }
 }
 
@@ -352,7 +410,7 @@ export const ItemStoreD1 = Layer.effect(
       D1.statement({
         Request: OrganizationId,
         Result: Counts,
-        execute: (org) => sql`SELECT ${sql(column)} AS value, COUNT(*) AS n FROM item WHERE organizationId = ${org}
+        execute: (org) => sql`SELECT ${sql(column)} AS value, COUNT(*) AS count FROM item WHERE organizationId = ${org}
           GROUP BY ${sql(column)} ORDER BY ${sql(column)}`
       })
     // Active and lot tracked are stored as 1 and 0 and offered as "true" and "false", the words a filter sends back.
@@ -360,7 +418,9 @@ export const ItemStoreD1 = Layer.effect(
       D1.statement({
         Request: OrganizationId,
         Result: Counts,
-        execute: (org) => sql`SELECT CASE WHEN ${sql(column)} = 1 THEN 'true' ELSE 'false' END AS value, COUNT(*) AS n
+        execute: (
+          org
+        ) => sql`SELECT CASE WHEN ${sql(column)} = 1 THEN 'true' ELSE 'false' END AS value, COUNT(*) AS count
           FROM item WHERE organizationId = ${org} GROUP BY ${sql(column)} ORDER BY ${sql(column)} DESC`
       })
     const totals = D1.statement({
@@ -379,22 +439,20 @@ export const ItemStoreD1 = Layer.effect(
 
     // Name, SKU and description. "Is not" and "does not contain" include an item with no description: it does not contain the
     // text either.
-    const textCondition = (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment> => {
-      const { operator } = operand
-      if (operator === "isEmpty" || operator === "isNotEmpty") return emptyCondition(column, operator)
-      if (operator !== "iLike" && operator !== "notILike" && operator !== "eq" && operator !== "ne") return O.none()
-      const { value } = operand
-      return FilterOperator.matchOrElse(
-        operator,
+    const textCondition = (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment> =>
+      FilterOperand.matchOrElse(
+        operand,
         {
-          iLike: () => O.some(sql`(${column} LIKE ${containsPattern(value)} ESCAPE '\\')`),
-          notILike: () => O.some(sql`(${column} IS NULL OR ${column} NOT LIKE ${containsPattern(value)} ESCAPE '\\')`),
-          eq: () => O.some(sql`(${column} = ${value})`),
-          ne: () => O.some(sql`(${column} IS NOT ${value})`)
+          isEmpty: ({ operator }) => emptyCondition(column, operator),
+          isNotEmpty: ({ operator }) => emptyCondition(column, operator),
+          iLike: ({ value }) => O.some(sql`(${column} LIKE ${containsPattern(value)} ESCAPE '\\')`),
+          notILike: ({ value }) =>
+            O.some(sql`(${column} IS NULL OR ${column} NOT LIKE ${containsPattern(value)} ESCAPE '\\')`),
+          eq: ({ value }) => O.some(sql`(${column} = ${value})`),
+          ne: ({ value }) => O.some(sql`(${column} IS NOT ${value})`)
         },
         () => O.none<Statement.Fragment>()
       )
-    }
 
     // A list is one JSON parameter read with json_each, so fifty units are one bound value of D1's hundred.
     const selectCondition = Effect.fn("Items.selectCondition")(function* ({
@@ -405,11 +463,11 @@ export const ItemStoreD1 = Layer.effect(
       readonly operand: FilterOperand
     }): Effect.fn.Return<O.Option<Statement.Fragment>> {
       const { operator } = operand
-      if (operator === "isEmpty" || operator === "isNotEmpty") return emptyCondition(column, operator)
-      if (operator === "eq" || operator === "ne") {
+      if (emptyOperand(operand)) return emptyCondition(column, operator)
+      if (equalOperand(operand)) {
         return O.some(operator === "eq" ? sql`(${column} = ${operand.value})` : sql`(${column} <> ${operand.value})`)
       }
-      if (operator !== "inArray" && operator !== "notInArray") return O.none()
+      if (!arrayOperand(operand)) return O.none()
       const json = yield* S.encodeEffect(StringList)(operand.value).pipe(Effect.orDie)
       return O.some(
         operator === "inArray"
@@ -421,12 +479,12 @@ export const ItemStoreD1 = Layer.effect(
     // Unknown flags are dropped. Both flags in a list cover every item.
     const flagCondition = (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment> => {
       const { operator } = operand
-      if (operator === "eq" || operator === "ne") {
+      if (equalOperand(operand)) {
         return O.map(readFlag(operand.value), (flag) =>
           operator === "eq" ? sql`(${column} = ${flag})` : sql`(${column} <> ${flag})`
         )
       }
-      if (operator !== "inArray" && operator !== "notInArray") return O.none()
+      if (!arrayOperand(operand)) return O.none()
       const flags = A.dedupe(A.getSomes(A.map(operand.value, (value) => readFlag(value))))
       if (!A.isReadonlyArrayNonEmpty(flags)) return O.none()
       return O.some(
@@ -442,9 +500,9 @@ export const ItemStoreD1 = Layer.effect(
       read: typeof costFilter
     ): O.Option<Statement.Fragment> => {
       const { operator } = operand
-      if (operator === "isEmpty") return O.some(sql`(${column} IS NULL)`)
-      if (operator === "isNotEmpty") return O.some(sql`(${column} IS NOT NULL)`)
-      if (operator === "isBetween") {
+      if (FilterOperand.guards.isEmpty(operand)) return O.some(sql`(${column} IS NULL)`)
+      if (FilterOperand.guards.isNotEmpty(operand)) return O.some(sql`(${column} IS NOT NULL)`)
+      if (FilterOperand.guards.isBetween(operand)) {
         const ends = read.range(operand.value)
         return O.flatMap(ends, ([from, to]) => {
           const clauses = [
@@ -454,7 +512,7 @@ export const ItemStoreD1 = Layer.effect(
           return A.isReadonlyArrayNonEmpty(clauses) ? O.some(sql`(${sql.and(clauses)})`) : O.none()
         })
       }
-      if (operator === "inArray" || operator === "notInArray") return O.none()
+      if (arrayOperand(operand)) return O.none()
       return O.flatMap(read.amount(operand.value), (cents) =>
         FilterOperator.matchOrElse(
           operator,
@@ -617,10 +675,10 @@ export const ItemStoreD1 = Layer.effect(
       const summary = answered.value
       return {
         total: summary.total,
-        category: A.map(category, (row) => ({ value: row.value, count: row.n })),
-        uom: A.map(uom, (row) => ({ value: row.value, count: row.n })),
-        isActive: A.map(isActive, (row) => ({ value: row.value, count: row.n })),
-        lotTracked: A.map(lotTracked, (row) => ({ value: row.value, count: row.n })),
+        category,
+        uom,
+        isActive,
+        lotTracked,
         quantityOnHand: { min: summary.quantityMin, max: summary.quantityMax },
         unitCost: { min: summary.costMin, max: summary.costMax }
       }
@@ -631,31 +689,16 @@ export const ItemStoreD1 = Layer.effect(
       Result: ItemRow,
       execute: ({ org, id }) => sql`SELECT ${itemColumns(sql)} FROM item WHERE organizationId = ${org} AND id = ${id}`
     })
-    // Use the same bound values when comparing the edited columns and when writing them.
-    const editColumns = (edit: ItemEdit.Encoded) =>
-      R.toEntries({
-        name: edit.name,
-        description: edit.description,
-        category: edit.category,
-        uom: edit.uom,
-        unitCost: edit.unitCost,
-        quantityOnHand: edit.quantityOnHand,
-        reorderPoint: edit.reorderPoint,
-        isActive: Stocking.guards.active(edit.stocking) ? 1 : 0,
-        lotTracked: edit.lotTracked ? 1 : 0,
-        firstReceivedOn: edit.firstReceivedOn,
-        discontinuedOn: Stocking.guards.discontinued(edit.stocking) ? edit.stocking.on : null
-      } satisfies Partial<Record<keyof ItemRow, string | number | null>>)
     // True while the item is at the revision the edit was made on and holds something other than the edit says.
     const editable = (r: EditRequest.Encoded) => sql`EXISTS (SELECT 1 FROM item
       WHERE organizationId = ${r.org} AND id = ${r.id} AND revision = ${r.edit.revision}
-        AND ${sql.or(A.map(editColumns(r.edit), ([column, value]) => sql`${sql(column)} IS NOT ${value}`))})`
+        AND ${sql.or(A.map(R.toEntries(r.edit.columns), ([column, value]) => sql`${sql(column)} IS NOT ${value}`))})`
     // The audit line first, while the condition can still be true, then the change under the same condition.
     const editedLine = D1.statement({
       Request: EditRequest,
       Result: NoRows,
       execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Edited an item', sku || ' ' || ${r.edit.name},
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Edited an item', sku || ' ' || ${r.edit.columns.name},
           ${r.at}
         FROM item WHERE organizationId = ${r.org} AND id = ${r.id} AND ${editable(r)}`
     })
@@ -663,7 +706,7 @@ export const ItemStoreD1 = Layer.effect(
       Request: EditRequest,
       Result: S.Array(ItemRow),
       execute: (r) => sql`UPDATE item SET
-          ${sql.join(", ", false)(A.map(editColumns(r.edit), ([column, value]) => sql`${sql(column)} = ${value}`))},
+          ${sql.join(", ", false)(A.map(R.toEntries(r.edit.columns), ([column, value]) => sql`${sql(column)} = ${value}`))},
           revision = revision + 1, updatedById = ${r.actor}, updatedBy = ${r.name}, updatedAt = ${r.at}
         WHERE organizationId = ${r.org} AND id = ${r.id} AND ${editable(r)}
         RETURNING ${itemColumns(sql)}`
