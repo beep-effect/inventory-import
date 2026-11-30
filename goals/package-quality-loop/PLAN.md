@@ -103,7 +103,8 @@ Filled as the loop runs. Each holds the package, the file and line, the finding,
 
 86 from wave A, each with its file, line and proposed change in [held.md](held.md): csv 22, ui 20, xlsx 19,
 vocabulary 10, openrouter 8, better-auth 5, d1 2. Each would change what a person sees or what the code does (the
-verifier's call, not checked one by one); none was changed.
+verifier's call, not checked one by one); none was changed. Ten of csv's closed on 2026-11-29, when the code they
+were in (the streaming channels and `Csv.decodeSchema`) was deleted, so 76 remain, csv 12.
 
 ### Rule bodies the lock holds
 

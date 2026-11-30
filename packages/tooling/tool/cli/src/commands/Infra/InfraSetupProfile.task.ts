@@ -29,6 +29,7 @@ import {
   theApp
 } from "./InfraSetup.rules.ts"
 import type { Account, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
+import { updateFound } from "./InfraSetup.schema.ts"
 import { accountOf, accountSaid, profileOf } from "./InfraSetupSteps.rules.ts"
 import { Workstation } from "./Workstation.service.ts"
 
@@ -285,10 +286,9 @@ const profileAccountChecked: {
         )
       }
     }
-    const checked: Found = {
-      ...found,
+    const checked = updateFound(found, {
       held: role === "preview" ? { ...found.held, preview: held } : { ...found.held, production: held }
-    }
+    })
     yield* workstation.say(
       `Alchemy: profile "${name}" deploys into ${accountSaid(checked, role)}, the account named for ${role === "preview" ? "the previews" : "production"}.`
     )

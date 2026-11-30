@@ -23,6 +23,7 @@ import * as Flag from "effect/cli/Flag"
 import { CheckFailed } from "../../Cli.errors.ts"
 import { emit } from "../../Report.schema.ts"
 import { databaseDump } from "./DatabaseDump.task.ts"
+import { setupOptions } from "./InfraSetup.schema.ts"
 import type { SetupSize } from "./InfraSetup.task.ts"
 import { setup } from "./InfraSetup.task.ts"
 import { planCheck, planSentence } from "./PlanCheck.check.ts"
@@ -86,7 +87,7 @@ export const infraSetupCommand = Command.make("setup", flags, (args) =>
       ...(args.staging ? ["staging" as const] : []),
       ...(args.production ? ["production" as const] : [])
     ]
-    return yield* setup({
+    const options = setupOptions({
       sizes,
       dryRun: args.dryRun,
       user: O.getOrElse(args.user, () => user),
@@ -97,6 +98,7 @@ export const infraSetupCommand = Command.make("setup", flags, (args) =>
       productionProfile: args.productionProfile,
       approver: args.approver
     })
+    return yield* setup(options)
   }).pipe(
     Effect.catchTags({
       SetupStopped: (stopped) => Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({})))),

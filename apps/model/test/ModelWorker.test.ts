@@ -18,6 +18,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
@@ -32,6 +33,7 @@ import type { Internals } from "@alchemy.run/domain/Model"
 import type { HttpEffect } from "alchemy/Http"
 import type { MemoryDB } from "better-auth/adapters/memory"
 
+import type { MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -95,7 +97,10 @@ const vic = {
 } as const
 
 /** A member as the directory holds them, signed in as the account `userId`. */
-const membershipOf = (member: typeof dana | typeof vic, userId: string) => ({
+const membershipOf: {
+  (userId: string): (member: typeof dana | typeof vic) => MemoryMembership.Encoded
+  (member: typeof dana | typeof vic, userId: string): MemoryMembership.Encoded
+} = dual(2, (member: typeof dana | typeof vic, userId: string): MemoryMembership.Encoded => ({
   member: Member.make({
     id: MemberId.make(member.memberId),
     name: `Member ${member.memberId}`,
@@ -106,13 +111,19 @@ const membershipOf = (member: typeof dana | typeof vic, userId: string) => ({
   userId: O.some(UserId.make(userId)),
   joinedAt: O.none(),
   removed: false
-})
+}))
 
 /**
  * The Worker's own composition on the memory host, on the Worker's own session lookup (`sessionsOver`) over the
  * model's Better Auth on `store` and a member directory that holds `memberships`.
  */
-const signedInWorker = (store: MemoryDB, memberships: ReadonlyArray<ReturnType<typeof membershipOf>>) =>
+const signedInWorker = ({
+  store,
+  memberships
+}: {
+  readonly store: MemoryDB
+  readonly memberships: ReadonlyArray<MemoryMembership.Encoded>
+}) =>
   bindingTo(
     workerOn({
       platform: Domain.InMemory,
@@ -211,7 +222,7 @@ describe("the model's Worker", () => {
         function* (): Effect.fn.Return<void, UsageCallError, RpcMiddleware.ForClient<Session> | Scope.Scope> {
           const store = authStore()
           const signedIn = yield* signedInMember(store, dana)
-          const client = yield* signedInWorker(store, [membershipOf(dana, signedIn.userId)])
+          const client = yield* signedInWorker({ store, memberships: [membershipOf(dana, signedIn.userId)] })
           const withCookie = { headers: { cookie: signedIn.cookie } }
           const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
@@ -239,7 +250,7 @@ describe("the model's Worker", () => {
         > {
           const store = authStore()
           const signedIn = yield* signedInMember(store, dana)
-          const client = yield* signedInWorker(store, [membershipOf(dana, signedIn.userId)])
+          const client = yield* signedInWorker({ store, memberships: [membershipOf(dana, signedIn.userId)] })
           const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
@@ -270,7 +281,7 @@ describe("the model's Worker", () => {
         function* (): Effect.fn.Return<void, UsageCallError, RpcMiddleware.ForClient<Session> | Scope.Scope> {
           const store = authStore()
           const signedIn = yield* signedInMember(store, vic)
-          const client = yield* signedInWorker(store, [membershipOf(vic, signedIn.userId)])
+          const client = yield* signedInWorker({ store, memberships: [membershipOf(vic, signedIn.userId)] })
           const withCookie = { headers: { cookie: signedIn.cookie } }
           const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)

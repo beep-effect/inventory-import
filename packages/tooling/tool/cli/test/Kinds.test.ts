@@ -83,12 +83,18 @@ describe("the registry of kinds", () => {
   })
 
   it("reads a workspace's layer from its folder, then its own word, then its family's", () => {
-    expect(layerOf({ dir: "apps/inventory", family: undefined, layer: undefined })).toEqual(O.some("app"))
-    expect(layerOf({ dir: "packages/catalog/domain", family: "catalog", layer: "domain" })).toEqual(O.some("domain"))
-    expect(layerOf({ dir: "packages/drivers/d1", family: "drivers", layer: undefined })).toEqual(O.some("driver"))
-    expect(layerOf({ dir: "packages/tooling/tool/cli", family: "tooling", layer: undefined })).toEqual(O.some("tool"))
-    expect(layerOf({ dir: "scratchpad", family: undefined, layer: undefined })).toEqual(O.none())
-    expect(layerOf({ dir: "packages/odd", family: "odd", layer: "nothing" })).toEqual(O.none())
+    expect(layerOf({ dir: "apps/inventory", family: O.none(), layer: O.none() })).toEqual(O.some("app"))
+    expect(layerOf({ dir: "packages/catalog/domain", family: O.some("catalog"), layer: O.some("domain") })).toEqual(
+      O.some("domain")
+    )
+    expect(layerOf({ dir: "packages/drivers/d1", family: O.some("drivers"), layer: O.none() })).toEqual(
+      O.some("driver")
+    )
+    expect(layerOf({ dir: "packages/tooling/tool/cli", family: O.some("tooling"), layer: O.none() })).toEqual(
+      O.some("tool")
+    )
+    expect(layerOf({ dir: "scratchpad", family: O.none(), layer: O.none() })).toEqual(O.none())
+    expect(layerOf({ dir: "packages/odd", family: O.some("odd"), layer: O.some("nothing") })).toEqual(O.none())
   })
 
   it("does not ask a file vendored from beep-effect", () => {

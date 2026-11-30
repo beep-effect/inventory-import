@@ -158,7 +158,7 @@ a comment is never rewritten whole: the command names what differs and leaves th
 stays. A `./` path that names nothing beside its file is a problem, never a repoint at the root's file of that name.
 
 Every rule reads the root and each package's own folder, not the folders below it: a project or a configuration file
-in a package's subfolder (`apps/inventory/scripts/tsconfig.json`) is not checked, and a solution file keeps the
+in a package's subfolder (`apps/inventory/cli/tsconfig.json`) is not checked, and a solution file keeps the
 reference a person gave it.
 
 The rest of what repeats the workspaces is held elsewhere: the two stylesheet lists by `bun run beep laws screens`,

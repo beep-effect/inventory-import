@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import { Columns } from "../../Import/values/Columns.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
+import { Label } from "../../values/Label.value.ts"
 import { Patch } from "../../values/Patch.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { Rows } from "../../values/Rows.value.ts"
@@ -46,6 +47,10 @@ export const DraftFact = S.TaggedUnion({
   Own: {
     row: RowKey.pipe(S.annotateKey({ description: "The row acted on" })),
     act: Change.pipe(S.annotateKey({ description: "The change of the act" })),
+    step: Step.annotateKey({ description: "The step of the act" }),
+    label: Label.annotateKey({ description: "The label of the act" }),
+    actor: S.String.annotateKey({ description: "The member who acted" }),
+    redoes: Change.pipe(S.annotateKey({ description: "The undone change this act redoes" }), S.OptionFromOptionalKey),
     holds: Change.pipe(S.annotateKey({ description: "The change of the decision the row holds after it; 0 for none" })),
     by: S.String.pipe(S.annotateKey({ description: "The member who made that decision" })),
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching that decision was made on" })),
@@ -56,6 +61,7 @@ export const DraftFact = S.TaggedUnion({
     change: Change.pipe(S.annotateKey({ description: "The change that recorded it" })),
     by: S.String.pipe(S.annotateKey({ description: "The member who made it" })),
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
+    label: Label.annotateKey({ description: "The label of the group decision" }),
     patch: Patch.pipe(S.annotateKey({ description: "What it does to each of its rows, as one text" })),
     rows: Rows.pipe(S.annotateKey({ description: "The rows it names, as one text" }))
   },
@@ -65,7 +71,8 @@ export const DraftFact = S.TaggedUnion({
   },
   Counted: {
     change: Change.pipe(S.annotateKey({ description: "A change the import counted" })),
-    group: S.Boolean.pipe(S.annotateKey({ description: "Whether it counted an act on a group, not its undo" }))
+    group: S.Boolean.pipe(S.annotateKey({ description: "Whether it counted an act on a group, not its undo" })),
+    redoes: Change.pipe(S.annotateKey({ description: "The undone change this group redoes" }), S.OptionFromOptionalKey)
   },
   Stood: {
     change: Change.pipe(S.annotateKey({ description: "The change from which the import stood so" })),
@@ -101,6 +108,10 @@ export declare namespace DraftFact {
       readonly _tag: "Own"
       readonly row: string
       readonly act: number
+      readonly step: string
+      readonly label: string
+      readonly actor: string
+      readonly redoes?: number
       readonly holds: number
       readonly by: string
       readonly madeOn: number
@@ -115,6 +126,7 @@ export declare namespace DraftFact {
       readonly change: number
       readonly by: string
       readonly madeOn: number
+      readonly label: string
       readonly patch: string
       readonly rows: string
     }
@@ -133,6 +145,7 @@ export declare namespace DraftFact {
       readonly _tag: "Counted"
       readonly change: number
       readonly group: boolean
+      readonly redoes?: number
     }
   }
   export type Stood = Extract<DraftFact, { readonly _tag: "Stood" }>

@@ -1,11 +1,3 @@
-/**
- * The footer's rules on their own: what a pull request shows (golden text), what a title becomes before it may be
- * shown, where the footer goes in a body and what is kept around it, the JSON twin read back, and how a stamp merges
- * the current session into the sessions already there.
- *
- * @packageDocumentation
- */
-
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -16,6 +8,14 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { StampContext } from "../src/commands/Pr/Provenance.rules.ts"
+/**
+ * The footer's rules on their own: what a pull request shows (golden text), what a title becomes before it may be
+ * shown, where the footer goes in a body and what is kept around it, the JSON twin read back, and how a stamp merges
+ * the current session into the sessions already there.
+ *
+ * @packageDocumentation
+ */
+import { stampContext } from "../src/commands/Pr/Provenance.rules.ts"
 import {
   findFooter,
   inlineText,
@@ -44,17 +44,18 @@ const facts = (fields: Partial<Parameters<typeof SessionFacts.make>[0]> = {}) =>
     ...fields
   })
 
-const context = (fields: Partial<StampContext> = {}): StampContext => ({
-  pr: O.some(42),
-  branch: "quality/step-5-transitions",
-  workspace: "inventory-import",
-  packets: O.some(packetsOf(["goals/quality/PLAN.md"])),
-  facts: facts(),
-  role: "opened",
-  titles: true,
-  now: at(0),
-  ...fields
-})
+const context = (fields: Partial<StampContext> = {}): StampContext =>
+  stampContext({
+    pr: O.some(42),
+    branch: "quality/step-5-transitions",
+    workspace: "inventory-import",
+    packets: O.some(packetsOf(["goals/quality/PLAN.md"])),
+    facts: facts(),
+    role: "opened",
+    titles: true,
+    now: at(0),
+    ...fields
+  })
 
 const footerOf = (sessions: ReadonlyArray<Session>, fields: Partial<Parameters<typeof Footer.make>[0]> = {}) =>
   Footer.make({
@@ -350,6 +351,8 @@ describe("merging the current session", () => {
     expect(
       A.map(
         packetsOf([
+          "unknown/quality/PLAN.md",
+          "goals/Invalid slug/PLAN.md",
           "goals/b/PLAN.md",
           "goals/README.md",
           "explorations/a/x/y.md",

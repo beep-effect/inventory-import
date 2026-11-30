@@ -34,10 +34,28 @@ export class Event extends Domain.Event(
     by: S.String,
     actor: S.String,
     flags: S.String,
+    redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" }),
     madeOn: S.Int
   },
   { description: "One act on one row was taken: what the row now holds, whose it is, and who acted" }
 ) {}
+
+/** The encoded ActCounted event, including the optional Redo marker. */
+export declare namespace Event {
+  export interface Encoded {
+    readonly _tag: "ActCounted"
+    readonly change: number
+    readonly step: string
+    readonly row: string
+    readonly label: string
+    readonly holds: number
+    readonly by: string
+    readonly actor: string
+    readonly flags: string
+    readonly madeOn: number
+    readonly redoes?: number | undefined
+  }
+}
 
 /**
  * Moves an open import's change number to the act's; any other state is left as it was.

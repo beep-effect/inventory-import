@@ -1,5 +1,4 @@
 {
-  "apps/inventory/scripts/grid-keys.mjs": 23,
   "apps/inventory/src/web/lib/Otlp.layer.ts": 2,
   "apps/inventory/test/server/Pwned.test.ts": 3,
   "apps/inventory/test/web/gridCallbacks.test.ts": 2,

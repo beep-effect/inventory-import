@@ -79,6 +79,7 @@ describe("laws model-inputs", () => {
             "packages/shop/turbo.json": json({ tasks: { verify: { inputs: ["src/**/*.model.ts"] } } }),
             "packages/shop/src/Shop.model.ts":
               'import { a } from "./A.js"\nimport { b } from "../lib/B.ts"\nexport type D = typeof import("./D.ts")\nimport { m } from "./Missing.ts"\n',
+            "packages/shop/src/A.js": "export const a = 0\n",
             "packages/shop/src/A.ts": "export const a = 1\n",
             "packages/shop/lib/B.ts": "export const b = 1\n",
             "packages/shop/src/D.ts": "export const d = 1\n"
