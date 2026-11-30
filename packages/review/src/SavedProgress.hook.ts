@@ -16,7 +16,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import type { ProgressScope } from "./SavedProgress.schema.ts"
+import type { ProgressScope, UntickedRows } from "./SavedProgress.schema.ts"
 import { SavedProgress, progressKey } from "./SavedProgress.schema.ts"
 import { fileDatabase } from "./internal/browser.ts"
 import { keptRuntime } from "./internal/keptStore.ts"
@@ -45,19 +45,25 @@ const openFiles = Effect.callback<IDBDatabase, FileNotKept>((resume) => {
 })
 
 /** One request in its own transaction, answered once the transaction is complete (written, not only queued). */
-const inFiles = <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>) =>
-  Effect.acquireUseRelease(
-    openFiles,
-    (db) =>
-      Effect.callback<A, FileNotKept>((resume) => {
-        const transaction = db.transaction(files, mode)
-        const request = use(transaction.objectStore(files))
-        transaction.oncomplete = () => resume(Effect.succeed(request.result))
-        transaction.onerror = () => resume(Effect.fail(FileNotKept.make()))
-        transaction.onabort = () => resume(Effect.fail(FileNotKept.make()))
-      }),
-    (db) => Effect.sync(() => db.close())
-  )
+const inFiles: {
+  <A>(use: (store: IDBObjectStore) => IDBRequest<A>): (mode: IDBTransactionMode) => Effect.Effect<A, FileNotKept>
+  <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>): Effect.Effect<A, FileNotKept>
+} = dual(
+  2,
+  <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>): Effect.Effect<A, FileNotKept> =>
+    Effect.acquireUseRelease(
+      openFiles,
+      (db) =>
+        Effect.callback<A, FileNotKept>((resume) => {
+          const transaction = db.transaction(files, mode)
+          const request = use(transaction.objectStore(files))
+          transaction.oncomplete = () => resume(Effect.succeed(request.result))
+          transaction.onerror = () => resume(Effect.fail(FileNotKept.make()))
+          transaction.onabort = () => resume(Effect.fail(FileNotKept.make()))
+        }),
+      (db) => Effect.sync(() => db.close())
+    )
+)
 
 /** Keeps the chosen file for one scope, replacing the one kept before. */
 export const saveFile: {
@@ -142,6 +148,16 @@ export const progressWith = (input: {
   })
 }
 
+/** Reads and writes fix-group ticks in the same scoped progress as the rest of the review. */
+export const progressUnticked = (scope: Atom.Atom<O.Option<ProgressScope>>): Atom.Writable<UntickedRows> =>
+  Atom.writable(
+    (get) => O.match(get(progressOf(get(scope))), { onNone: () => ({}), onSome: (progress) => progress.unticked }),
+    (ctx, unticked) => {
+      const at = progressOf(ctx.get(scope))
+      ctx.set(at, progressWith({ before: ctx.get(at), change: { step: "review", unticked } }))
+    }
+  )
+
 /**
  * Whether the browser would not keep the file chosen under one key (`FileNotKept`): true from the save that failed
  * until the file is let go or another is kept. Under the empty key for no scope, where nothing is kept or said.
@@ -174,11 +190,12 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
     )
   }
 
-  const file = (): Promise<O.Option<File>> =>
-    O.match(scope, {
-      onNone: () => Promise.resolve(O.none<File>()),
-      onSome: (scope) => browserRuntime.runPromise(loadFileForResume(scope))
-    })
+  // Read on the page's runtime and handed to `use`: none where nothing is kept, there is no scope, or storage refused.
+  const file = (use: (file: O.Option<File>) => void): void => {
+    browserRuntime.runFork(
+      O.match(scope, { onNone: () => Effect.succeed(O.none<File>()), onSome: loadFileForResume }).pipe(Effect.map(use))
+    )
+  }
 
   const clear = () => {
     if (O.isNone(scope)) return
@@ -194,7 +211,7 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
 
 /**
  * One screen's saved progress for the person signed in. `saved` is what is kept now; `save` merges a change and
- * writes it at once; `keepFile` stores the chosen file; `file` reads it back; `clear` removes all of it (on Confirm,
+ * writes it at once; `keepFile` stores the chosen file; `file` reads it back and hands it on; `clear` removes all of it (on Confirm,
  * or "Start again"). Where the browser keeps nothing (a private window, a full disk) the progress lasts for the
  * visit and the file is not kept: `notKept` is true for as long as that holds, for the screen to say, a Warn line is
  * logged, and the upload goes on. With no

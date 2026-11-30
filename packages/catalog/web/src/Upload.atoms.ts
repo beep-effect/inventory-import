@@ -22,11 +22,12 @@ import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
@@ -98,7 +99,8 @@ type UploadError =
 
 /**
  * Sends one request of an upload as whoever started it, or not at all: held while who is signed in is being asked
- * (again), and never sent as anybody else. Asked of every try, a retry included.
+ * (again), and never sent as anybody else. Asked of every try, a retry included. Each is sent with the page's
+ * registry, so it names the member its page is for, as every other request does (Benjamin, 2026-11-29).
  */
 const asStarter = (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -110,7 +112,9 @@ const asStarter = (input: {
       Effect.andThen((): Effect.Effect<void, LeftBehind> =>
         registry.get(memberKey) === startedAs ? Effect.void : Effect.fail(LeftBehind.make({}))
       ),
-      Effect.andThen(request)
+      // An upload runs outside any atom, so nothing else hands its requests the page's registry, and without it the
+      // API's client names no member (`ofThisPage`): the server would judge the file as whoever the cookie names.
+      Effect.andThen(Effect.provideService(request, AtomRegistry.AtomRegistry, registry))
     )
 }
 
@@ -241,8 +245,8 @@ const crashedSentence = (fileName: string) => `"${fileName}" could not be read. 
 
 /** The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker. */
 const reader = (request: ReadRequest) =>
-  Stream.callback<ReadMessage>((queue) =>
-    Effect.gen(function* () {
+  Stream.callback<ReadMessage>(
+    Effect.fnUntraced(function* (queue): Effect.fn.Return<Worker, never, Scope.Scope> {
       const wire = yield* S.encodeEffect(ReadRequest)(request).pipe(Effect.orDie)
       return yield* Effect.acquireRelease(
         Effect.sync(() => {

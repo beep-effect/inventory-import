@@ -4,6 +4,7 @@ import { assertFailure } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -45,16 +46,28 @@ import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
-const pkg = (name: string, dir: string, dependencies: ReadonlyArray<string> = []) =>
+type PackageOptions = { readonly dependencies?: ReadonlyArray<string> }
+
+const pkg: {
+  (dir: string, options: PackageOptions): (name: string) => AffectsPackage
+  (name: string, dir: string, options: PackageOptions): AffectsPackage
+} = dual(3, (name: string, dir: string, { dependencies = [] }: PackageOptions): AffectsPackage =>
   AffectsPackage.make({ name, dir, dependencies })
-const leaf = pkg("@x/leaf", "packages/leaf")
-const middle = pkg("@x/middle", "packages/middle", ["@x/leaf", "effect"])
-const web = pkg("@x/web", "packages/web", ["@x/middle"])
-const nested = pkg("@x/nested", "packages/web/nested")
-const other = pkg("@x/other", "packages/other", ["@x/leaf"])
+)
+const leaf = pkg("@x/leaf", "packages/leaf", {})
+const middle = pkg("@x/middle", "packages/middle", { dependencies: ["@x/leaf", "effect"] })
+const web = pkg("@x/web", "packages/web", { dependencies: ["@x/middle"] })
+const nested = pkg("@x/nested", "packages/web/nested", {})
+const other = pkg("@x/other", "packages/other", { dependencies: ["@x/leaf"] })
 const graph = [leaf, middle, web, nested, other]
-const verdict = (changedFiles: ReadonlyArray<string>, subjects: ReadonlyArray<string> = ["@x/web"]) =>
+type VerdictOptions = { readonly subjects?: ReadonlyArray<string> }
+
+const verdict: {
+  (options: VerdictOptions): (changedFiles: ReadonlyArray<string>) => AffectsVerdict
+  (changedFiles: ReadonlyArray<string>, options: VerdictOptions): AffectsVerdict
+} = dual(2, (changedFiles: ReadonlyArray<string>, { subjects = ["@x/web"] }: VerdictOptions): AffectsVerdict =>
   affectsVerdict(AffectsInput.make({ base: "1234567890abcdef", subjects, packages: graph, changedFiles }))
+)
 
 const matchesOf = (answer: AffectsVerdict) => answer.matches
 const unknownOf = (answer: AffectsVerdict) => answer.unknownSubjects
@@ -74,32 +87,32 @@ describe("check affects, on a small graph", () => {
   })
 
   it("selects a subject's own file", () => {
-    const answer = verdict(["packages/web/src/Screen.tsx"])
+    const answer = verdict(["packages/web/src/Screen.tsx"], {})
     expect(answer.run).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/web, a subject")
   })
   it("selects a file of a workspace the subject depends on two steps down, and says so", () => {
-    const answer = verdict(["packages/leaf/src/Rule.ts"])
+    const answer = verdict(["packages/leaf/src/Rule.ts"], {})
     expect(answer.run).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/leaf, which a subject depends on")
     expect(answer.reached).toEqual(["@x/web", "@x/middle", "@x/leaf"])
   })
   it("skips a workspace that depends on a subject's dependency but is not one, and a file outside every workspace", () => {
-    const answer = verdict(["packages/other/src/Other.ts", "docs/guide.md"])
+    const answer = verdict(["packages/other/src/Other.ts", "docs/guide.md"], {})
     expect(answer.run).toBe(false)
     expect(answer.sentence).toBe(
       "skips: none of 2 changed files since 12345678 is in the 3 workspaces it reaches or on the always-run list."
     )
   })
   it("reads a file as the innermost workspace's: a nested workspace is not its parent folder's", () => {
-    expect(verdict(["packages/web/nested/src/Deep.ts"]).run).toBe(false)
-    expect(verdict(["packages/web/nested/src/Deep.ts"], ["@x/nested"]).run).toBe(true)
+    expect(verdict(["packages/web/nested/src/Deep.ts"], {}).run).toBe(false)
+    expect(verdict(["packages/web/nested/src/Deep.ts"], { subjects: ["@x/nested"] }).run).toBe(true)
   })
   it("selects what every install reads: the lockfile, a kept package, a patch and bun's settings", () => {
     for (const file of ["bun.lock", "vendor/alchemy/a.tgz", "packages/patches/a.patch", "bunfig.toml"]) {
-      expect(verdict([file]).matches[0]?.why).toMatch(/^every install reads /)
+      expect(verdict([file], {}).matches[0]?.why).toMatch(/^every install reads /)
     }
-    expect(verdict(["vendorish/file"]).run).toBe(false)
+    expect(verdict(["vendorish/file"], {}).run).toBe(false)
   })
   it("selects what decides a skip: a workspace's manifest, a workflow and the commands that answer", () => {
     for (const file of [
@@ -108,18 +121,18 @@ describe("check affects, on a small graph", () => {
       ".github/workflows/deploy.yml",
       "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
     ]) {
-      expect(verdict([file]).matches[0]?.why, file).toMatch(/^a skip is decided by /)
+      expect(verdict([file], {}).matches[0]?.why, file).toMatch(/^a skip is decided by /)
     }
   })
   it("runs and says why when a subject names no workspace, so a rename never turns the job off", () => {
-    const answer = verdict(["packages/leaf/src/Rule.ts"], ["@x/web", "@x/renamed"])
+    const answer = verdict(["packages/leaf/src/Rule.ts"], { subjects: ["@x/web", "@x/renamed"] })
     expect(answer.run).toBe(true)
     expect(unknownOf(answer)).toEqual(["@x/renamed"])
     expect(matchesOf(answer)[0]?.file).toBe("packages/leaf/src/Rule.ts")
     expect(answer.sentence).toContain("no workspace is named @x/renamed")
   })
   it("skips an empty change", () => {
-    expect(verdict([]).run).toBe(false)
+    expect(verdict([], {}).run).toBe(false)
   })
 })
 

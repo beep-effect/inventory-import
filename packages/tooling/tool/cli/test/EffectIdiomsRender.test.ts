@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as SemVer from "effect/SemVer"
 
@@ -25,15 +26,35 @@ import type { IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schem
 
 const VERSION = SemVer.make({ major: 4, minor: 1, patch: 7 })
 
-const entry = (
-  specifier: string,
-  needs: A.NonEmptyReadonlyArray<EffectNeed>,
-  summary: O.Option<string>,
-  overlay: O.Option<string>
-) => EffectModuleEntry.make({ specifier, packageName: "effect", version: VERSION, summary, needs, overlay })
+const entry: {
+  (
+    needs: A.NonEmptyReadonlyArray<EffectNeed>,
+    summary: O.Option<string>,
+    overlay: O.Option<string>
+  ): (specifier: string) => EffectModuleEntry
+  (
+    specifier: string,
+    needs: A.NonEmptyReadonlyArray<EffectNeed>,
+    summary: O.Option<string>,
+    overlay: O.Option<string>
+  ): EffectModuleEntry
+} = dual(
+  4,
+  (
+    specifier: string,
+    needs: A.NonEmptyReadonlyArray<EffectNeed>,
+    summary: O.Option<string>,
+    overlay: O.Option<string>
+  ): EffectModuleEntry =>
+    EffectModuleEntry.make({ specifier, packageName: "effect", version: VERSION, summary, needs, overlay })
+)
 
-const fileNamed = (files: ReadonlyArray<IdiomIndexFile>, name: string): IdiomIndexFile =>
+const fileNamed: {
+  (name: string): (files: ReadonlyArray<IdiomIndexFile>) => IdiomIndexFile
+  (files: ReadonlyArray<IdiomIndexFile>, name: string): IdiomIndexFile
+} = dual(2, (files: ReadonlyArray<IdiomIndexFile>, name: string): IdiomIndexFile =>
   O.getOrThrow(A.findFirst(files, (file) => file.file === name))
+)
 
 describe("effect module index rendering", () => {
   it("escapes table cells and names slice files", () => {

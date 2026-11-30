@@ -1,43 +1,58 @@
 /**
  * The browser's seam to a model's Api (`@alchemy.run/domain`) as atoms, with no model in it: a web package passes the
  * key of the client the app's layer provides (`UsageApi.Client`), as it passes its HTTP client's key to `makeApiAtoms`,
- * and gets back that kit's reads and writes over it plus the two a model adds. The rules this file protects: one press
+ * and gets back that kit's reads and writes over it plus what a model adds. The rules this file protects: one press
  * is one command, with one command id made at the press and sent again unchanged on every resend of it, so a resend
  * after a lost answer is given the first receipt and decides nothing twice (node_modules/@alchemy.run/domain/src/Api.ts,
- * `CommandOptions.commandId`); and a watched key is one member's: it is opened on a client made for the page's member
- * alone (`LiveReads`), which the app builds with the member's id in the socket's address, and closed the moment the
- * page's member changes, so no socket stays open for an account the page left and the new member starts from nothing
- * instead of seeing the last one's state. Its pushed changes reach the screen with nothing asked again.
+ * `CommandOptions.commandId`); a press shows the model's own prediction of it at once (the aggregate's `predict`,
+ * folded by the view's `evolve`), never interrupts another, is taken back the moment it is refused, and leaves the
+ * screen only when the view delivers the entry its command id made, so the screen never steps back to what it held
+ * before; a read after a write waits for that write by its receipt (`atLeast`), the receipts kept for the member who
+ * pressed and sent only to the reads under the keys the command names, each read dropping one once it has answered
+ * with it; and a watched key is one member's: it is opened on a client made for the page's member alone
+ * (`LiveReads`), which the app builds with the member's id in the socket's address, and closed the moment the page's
+ * member changes, so no socket stays open for an account the page left and the new member starts from nothing instead
+ * of seeing the last one's state. Its pushed changes reach the screen with nothing asked again.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
 import type * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
+import * as Hash from "effect/Hash"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as Reactivity from "effect/reactivity/Reactivity"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { RequestId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
-import type { ApiAtoms, Query, QueryOptions } from "./Api.atoms.ts"
-import { apiRuntime, invalidate, makeApiAtoms, makeHolds, perKey } from "./Api.atoms.ts"
+import type { ApiAtoms, Keeping, Query, QueryOptions } from "./Api.atoms.ts"
+import { apiRuntime, invalidate, keepUnwatched, later, makeApiAtoms, makeHolds, perKey } from "./Api.atoms.ts"
 import { newRequestId } from "./ApiRuntime.runtime.ts"
 import { askedAgainWhenBack } from "./Connection.atoms.ts"
 import type { NotSentElsewhere } from "./Member.atoms.ts"
 import {
+  keptOfMember,
   member as memberAtom,
   memberKey,
   readAsPageMember,
@@ -45,6 +60,10 @@ import {
   sentAsPageMember
 } from "./Member.atoms.ts"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
+import type { Commit } from "./internal/receipt.schema.ts"
+import { Committed } from "./internal/receipt.schema.ts"
+
+export { Commit } from "./internal/receipt.schema.ts"
 
 /**
  * What a press sends beside its input: the command's id, made once at the press. The library takes it as
@@ -71,27 +90,179 @@ export interface LiveReads<Id, R> {
 export type Watched<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E | Cause.NoSuchElementError>>
 
 /**
+ * A view key's state and the cursor it is valid at, as its `watch` sends it (the library's `Read.ViewSnapshot`): `state`
+ * is `null` for a key with nothing in it yet, `cursor` is the `seq` of the last entry the key had when it was read, and
+ * `position` is the address of the last fact the key applied (the stream it was written to and its `seq` there, as a
+ * command's receipt names its commit), `null` before it applied one.
+ */
+export interface Snapshot<S> {
+  readonly state: S | null
+  readonly cursor: number
+  readonly position: { readonly stream: string; readonly seq: number } | null
+}
+
+/**
+ * A frame of a view key's `events`, as far as the kit reads it: an entry, with the id of the command that made it and
+ * its `seq` (the library's `View.Entry`), or the marker that the history has been sent (`Read.CaughtUp`).
+ */
+export type Frame =
+  | { readonly envelope: { readonly commandId: string; readonly seq: number } }
+  | { readonly _tag: "CaughtUp" }
+
+/**
+ * What a model says a command would do, decided on the screen (the library's `Aggregate.Prediction`, as
+ * `<Aggregate>.predict` gives it): the events it would record, each with the envelope the server would stamp; or a
+ * rejection; or that only the server can tell. Only `Accepted` changes what the screen shows; the command is sent
+ * whatever it says, and the server decides.
+ */
+export type Prediction<Ev, Env> =
+  | { readonly _tag: "Accepted"; readonly events: ReadonlyArray<Ev>; readonly envelopes: ReadonlyArray<Env> }
+  | { readonly _tag: "Rejected" }
+  | { readonly _tag: "Unpredictable" }
+
+/**
+ * What a prediction is given beside the state and the input, as the server gives `decide` (the library's
+ * `PredictOptions`, less `context`): the time, the key's version, the press's command id, and the page's member, from
+ * whom the web package builds the actor its command's middleware would provide (`context`).
+ */
+export interface PredictAt {
+  readonly now: DateTime.Utc
+  readonly version: number
+  readonly commandId: string
+  readonly member: O.Option<Member>
+}
+
+/**
+ * How one press changes what one view key shows until the server settles it, made from a `Predicting`
+ * (`predicted` or `byHand`) and given to a command as its `shows`. Its parts are the command's to call.
+ */
+export interface PendingChange<Input> {
+  /** Puts the press's change on the key it is about, if the screen holds that key's state now. */
+  readonly put: (
+    registry: AtomRegistry.AtomRegistry,
+    input: Input,
+    pressed: { readonly sent: Sent; readonly now: DateTime.Utc }
+  ) => void
+  /** The press has answered: a failure takes its change off at once; a success says what it committed. */
+  readonly answered: (
+    registry: AtomRegistry.AtomRegistry,
+    input: Input,
+    sent: Sent,
+    exit: Exit.Exit<unknown, unknown>
+  ) => void
+}
+
+/**
+ * How a web package follows one view with each press's predicted change on top: the view's `watch` and `events` for
+ * a key (`(api, key) => api.ImportStatus.watch(key)`, `(api, key) => api.ImportStatus.events(key)`), and the view's own
+ * fold of one event (`(key, state, event, envelope) => ImportStatus.evolve(state, { name, event, source, envelope })`,
+ * the library's static `View.evolve`), so a predicted event changes the screen as the server's view will.
+ */
+export interface PredictedRead<Client, K, S, Ev, Env, E, E2> {
+  readonly watch: (client: Client, key: K) => Stream.Stream<Snapshot<S>, E>
+  readonly events: (client: Client, key: K) => Stream.Stream<Frame, E2>
+  readonly fold: (key: K, state: S | null, event: Ev, envelope: Env) => S | null
+}
+
+/** One view followed with the presses still on their way shown on top. */
+export interface Predicting<K, S, Ev, Env, E> {
+  /**
+   * The key's snapshot with every change still on its way applied on top, in the order they were pressed, and marked
+   * waiting while there is one. Screens read this atom.
+   */
+  readonly shown: (key: K) => Watched<Snapshot<S>, E>
+  /** The command ids of the presses whose change the key still shows, oldest first. */
+  readonly pending: (key: K) => Atom.Atom<ReadonlyArray<string>>
+  /**
+   * A command an aggregate decides: its change is the model's own prediction, run on the state the screen shows
+   * (`(state, input, at) => Import.predict(state ?? initial, command, { ...at, context })`). `Rejected` and
+   * `Unpredictable` show nothing.
+   */
+  readonly predicted: <Input>(spec: {
+    readonly key: (input: Input) => K
+    readonly predict: (state: S | null, input: Input, at: PredictAt) => Prediction<Ev, Env>
+  }) => PendingChange<Input>
+  /** A command with no `predict` (a Decision's): its change given by hand, as an optimistic write gives it. */
+  readonly byHand: <Input>(spec: {
+    readonly key: (input: Input) => K
+    readonly apply: (state: S | null, input: Input) => S | null
+  }) => PendingChange<Input>
+}
+
+/** How a model command behaves beyond its send. */
+export interface CommandOptions<Input> {
+  /**
+   * What it changes: the HTTP reads under these keys are asked again when it succeeds, and the model reads under them
+   * (`queried`) wait for its receipt.
+   */
+  readonly reactivityKeys: O.Option<Reactivity.KeysInput>
+  /** What the screen shows of a press until the server settles it, made by a `Predicting`. */
+  readonly shows: O.Option<PendingChange<Input>>
+}
+
+/** How a model's read behaves beyond its request. */
+export interface QueriedOptions {
+  /** What it shows: a command that names one of these keys has its receipt waited for by this read. */
+  readonly reactivityKeys: Reactivity.KeysInput
+  /** How long it is kept while nobody looks (`Keeping`). */
+  readonly keep: Keeping
+}
+
+/** A model's read: the HTTP kit's `Query`, and what it still owes the writes it waits for. */
+export interface Queried<A, E> extends Query<A, E> {
+  /** The receipts this read will send as `atLeast` the next time it is asked, oldest first. */
+  readonly receiptsOf: (registry: AtomRegistry.AtomRegistry) => ReadonlyArray<Commit>
+  /**
+   * Asks it again by itself after a failure that may pass (`liveReadMayPass`: the transport, or the store still behind
+   * the write it waited for, `ConsistencyTimeout`), while a screen mounts this (`askedAgainWhenBack`).
+   */
+  readonly back: Atom.Atom<void>
+}
+
+/**
  * The atoms one web package makes against a model's client: the HTTP kit's, its `query` asking a read the model
- * refused for want of a member again as the page's member (`readAsPageMember`), and a model's command and watch.
+ * refused for want of a member again as the page's member (`readAsPageMember`), and a model's command, read, watch and
+ * predicted view.
  */
 export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
   /**
    * A command, sent by setting the atom to its input. Every press runs on its own with its own command id (`Sent`),
    * made before the send and kept for it: a failure that may pass is sent again, twice at most, with that same id, so
    * the model gives the first receipt instead of deciding again. A refusal is never sent again, except one for want of
-   * a member, which is sent again as the page's member or not at all (`sentAsPageMember`). When it succeeds the
-   * reads under `reactivityKeys` (the HTTP reads that show what it changed) are asked again.
+   * a member, which is sent again as the page's member or not at all (`sentAsPageMember`). Its change (`shows`) is on
+   * screen from the press until the view delivers the entry its command id made, and is taken off at once when it
+   * fails. When it succeeds its receipt is kept for the page's member under `reactivityKeys`, for the model reads
+   * under them to wait for, and the HTTP reads under them are asked again.
    */
   readonly command: <Input>() => {
-    (options: {
-      readonly reactivityKeys: O.Option<Reactivity.KeysInput>
-    }): <A, E>(
+    (
+      options: CommandOptions<Input>
+    ): <A, E>(
       self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>
     ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     <A, E>(
       self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>,
-      options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
+      options: CommandOptions<Input>
     ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
+  }
+  /**
+   * A model's query (or a view's or stream's read that takes `atLeast`), as the HTTP kit's `query` holds it, asked
+   * with the receipts it owes: `self` passes `atLeast` on (`(api, get, atLeast) => api.ItemsPage(input, { atLeast })`).
+   * It owes a receipt of every command of the page's member that named one of its `reactivityKeys` and has not yet
+   * been answered by this read; each is dropped from this read's list once it answered with it, and stays for every
+   * other read that has not. A read that is not under a command's keys is not made to wait for it. A read refused for
+   * want of a member is asked again as the page's member (`readAsPageMember`).
+   */
+  readonly queried: {
+    (
+      options: QueriedOptions
+    ): <A, E>(
+      self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>
+    ) => Queried<A, E>
+    <A, E>(
+      self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>,
+      options: QueriedOptions
+    ): Queried<A, E>
   }
   /**
    * One key of a view, followed: `self` opens the view's `watch` for the key (`(api, key) => api.Allowance.watch(key)`),
@@ -108,14 +279,78 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
    * minute (`askedAgainWhenBack`); a refusal is never opened again.
    */
   readonly watched: <K, A, E>(self: (client: Client, key: K) => Stream.Stream<A, E>) => (key: K) => Watched<A, E>
+  /**
+   * One view followed as `watched` follows it, with each press still on its way shown on top (`Predicting`), and its
+   * `events` followed beside it to see each press settled. Called once per view, at module level.
+   */
+  readonly predicted: <K, S, Ev, Env, E, E2>(
+    read: PredictedRead<Client, K, S, Ev, Env, E, E2>
+  ) => Predicting<K, S, Ev, Env, E>
 }
 
+/** A receipt kept for the page's member, under the keys its command named, until it is old. */
+interface Owed {
+  readonly id: number
+  readonly keys: Reactivity.KeysInput
+  readonly receipt: Commit
+  readonly at: number
+}
+
+/** One press's change on the key it is about, until the server settles it. */
+interface Pending<S> {
+  readonly commandId: string
+  readonly member: string
+  /** How many events it predicted: the key's version moves on by as many for a press made after it. */
+  readonly events: number
+  readonly apply: (state: S | null) => S | null
+  /** What the server committed for it, once it has answered: none before. */
+  readonly committed: ReadonlyArray<Commit>
+}
+
+/** One key as `Reactivity` files it: as text when it is a string, a number, a bigint or a boolean, else its hash. */
+const hashOfKey = (key: unknown): string | number =>
+  P.isString(key) || P.isNumber(key) || P.isBigInt(key) || P.isBoolean(key) ? String(key) : Hash.hash(key)
+
+/** Whether keys are a list, not a record of ids by name. */
+const isList = (keys: Reactivity.KeysInput): keys is ReadonlyArray<unknown> => A.isArray(keys)
+
 /**
- * The HTTP kit's atoms and a model's command and watch, for the key of one model's client, run on `apiRuntime`. A web
- * package calls it once, at module level, with the client's key the app's layer provides (`SomeApi.Client`) and how
- * a member's live reads reach the model (`LiveReads`). That layer gives the model's protocol the kit's
- * `modelHttpClient` (`@inventory/client/Http`), so a 503, a 502 or a 429 from the edge fails as its status, which a
- * command sends again, and not as an unreadable answer.
+ * Every name `Reactivity` files a list of keys under (effect/reactivity/Reactivity.ts, `keysToHashes`): each key of a
+ * list; a record's every name, and each of its ids under its name.
+ */
+const hashesOf = (keys: Reactivity.KeysInput): HashSet.HashSet<string | number> =>
+  isList(keys)
+    ? HashSet.fromIterable(A.map(keys, hashOfKey))
+    : HashSet.fromIterable(
+        A.flatMap(R.toEntries(keys), ([name, ids]) => [name, ...A.map(ids, (id) => `${name}:${hashOfKey(id)}`)])
+      )
+
+/**
+ * Whether a write under `written` is one a read under `read` shows: some key of the two is the same, as the tab's
+ * `invalidate` would ask that read again.
+ */
+const concerns: {
+  (written: Reactivity.KeysInput): (read: Reactivity.KeysInput) => boolean
+  (read: Reactivity.KeysInput, written: Reactivity.KeysInput): boolean
+} = dual(2, (read: Reactivity.KeysInput, written: Reactivity.KeysInput): boolean => {
+  const writes = hashesOf(written)
+  return HashSet.some(hashesOf(read), (key) => HashSet.has(writes, key))
+})
+
+/** Whether a prediction is the events the command would record (`Accepted`). */
+const isAccepted = <Ev, Env>(
+  prediction: Prediction<Ev, Env>
+): prediction is Extract<Prediction<Ev, Env>, { readonly events: ReadonlyArray<Ev> }> => "envelopes" in prediction
+
+/** Numbers each receipt kept, so a read can say which it has answered with. */
+let receiptsKept = 0
+
+/**
+ * The HTTP kit's atoms and a model's command, read, watch and predicted view, for the key of one model's client, run
+ * on `apiRuntime`. A web package calls it once, at module level, with the client's key the app's layer provides
+ * (`SomeApi.Client`) and how a member's live reads reach the model (`LiveReads`). That layer gives the model's
+ * protocol the kit's `modelHttpClient` (`@inventory/client/Http`), so a 503, a 502 or a 429 from the edge fails as its
+ * status, which a command sends again, and not as an unreadable answer.
  */
 export const makeModelAtoms: {
   <Id, R>(live: LiveReads<Id, R>): <Client>(tag: Context.Key<Id, Client>) => ModelAtoms<Id, Client>
@@ -123,38 +358,134 @@ export const makeModelAtoms: {
 } = dual(2, <Id, Client, R>(tag: Context.Key<Id, Client>, live: LiveReads<Id, R>): ModelAtoms<Id, Client> => {
   const api = makeApiAtoms(tag)
   const client = Effect.service(tag)
+  // The receipts of the page's member's commands, in the page's registry: another member starts with none.
+  const owed = keptOfMember((): ReadonlyArray<Owed> => [])
+  /** Keeps a command's receipt for the reads under `keys`, dropping those old enough for no read to wait on. */
+  const keepReceipt = (
+    registry: AtomRegistry.AtomRegistry,
+    kept: { readonly keys: Reactivity.KeysInput; readonly answer: unknown; readonly at: number }
+  ): void => {
+    const { keys, answer, at } = kept
+    if (!S.is(Committed)(answer)) return
+    const receipts = A.map(answer.commits, (receipt) => {
+      receiptsKept += 1
+      return { id: receiptsKept, keys, receipt, at }
+    })
+    registry.update(owed, (now) =>
+      A.appendAll(
+        A.filter(now, (one) => at - one.at < keepUnwatched),
+        receipts
+      )
+    )
+  }
   const command = <Input>() =>
     dual<
-      (options: {
-        readonly reactivityKeys: O.Option<Reactivity.KeysInput>
-      }) => <A, E>(
+      (
+        options: CommandOptions<Input>
+      ) => <A, E>(
         self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>
       ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>,
       <A, E>(
         self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>,
-        options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
+        options: CommandOptions<Input>
       ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     >(
       2,
       <A, E>(
         self: (client: Client, input: Input, sent: Sent) => Effect.Effect<A, E>,
-        options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
+        options: CommandOptions<Input>
       ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere> =>
         apiRuntime.fn<Input>()(
-          (input) => {
-            // The id is made here, once per press, outside what `send` sends again.
-            // Refused for want of a member, sent again as the page's member or not at all (`sentAsPageMember`).
-            const sent = Effect.sync(newRequestId).pipe(
-              Effect.flatMap((commandId) => api.send((c) => sentAsPageMember(self(c, input, { commandId }))))
-            )
-            return O.match(options.reactivityKeys, {
-              onNone: () => sent,
-              onSome: (keys) => Effect.tap(sent, () => Effect.sync(() => invalidate(keys)))
-            })
-          },
+          (input) =>
+            Effect.flatMap(
+              Effect.all([Effect.service(AtomRegistry.AtomRegistry), DateTime.now], { concurrency: 1 }),
+              ([registry, now]) => {
+                // The id is made here, once per press, outside what `send` sends again.
+                const sent: Sent = { commandId: newRequestId() }
+                // Shown at once: the screen changes the moment the person acts.
+                O.map(options.shows, (shows) => shows.put(registry, input, { sent, now }))
+                // Refused for want of a member, sent again as the page's member or not at all (`sentAsPageMember`).
+                return api
+                  .send((c) => sentAsPageMember(self(c, input, sent)))
+                  .pipe(
+                    Effect.tap((answer) =>
+                      Effect.flatMap(Clock.currentTimeMillis, (at) =>
+                        Effect.sync(() =>
+                          O.map(options.reactivityKeys, (keys) => {
+                            keepReceipt(registry, { keys, answer, at })
+                            invalidate(keys)
+                          })
+                        )
+                      )
+                    ),
+                    Effect.onExit((exit) =>
+                      Effect.sync(() => O.map(options.shows, (shows) => shows.answered(registry, input, sent, exit)))
+                    )
+                  )
+              }
+            ),
           { concurrent: true }
         )
     )
+  const queried = dual<
+    (
+      options: QueriedOptions
+    ) => <A, E>(
+      self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>
+    ) => Queried<A, E>,
+    <A, E>(
+      self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>,
+      options: QueriedOptions
+    ) => Queried<A, E>
+  >(
+    2,
+    <A, E>(
+      self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>,
+      options: QueriedOptions
+    ): Queried<A, E> => {
+      // The receipts this read has answered with, in each registry.
+      const answered = Atom.make(HashSet.empty<number>()).pipe(Atom.keepAlive)
+      const stillOwed = (registry: AtomRegistry.AtomRegistry): ReadonlyArray<Owed> => {
+        const done = registry.get(answered)
+        return A.filter(
+          registry.get(owed),
+          (one) => !HashSet.has(done, one.id) && concerns(options.reactivityKeys, one.keys)
+        )
+      }
+      const read = api.query(
+        (c, get) => {
+          const registry = get.registry
+          const waits = stillOwed(registry)
+          // A read refused for want of a member is asked again as the page's member (`readAsPageMember`).
+          return readAsPageMember(
+            self(
+              c,
+              get,
+              A.map(waits, (one) => one.receipt)
+            )
+          ).pipe(
+            Effect.tap(() =>
+              Effect.sync(() =>
+                later(registry, () =>
+                  registry.update(answered, HashSet.union(HashSet.fromIterable(A.map(waits, (one) => one.id))))
+                )
+              )
+            )
+          )
+        },
+        { reactivityKeys: O.some(options.reactivityKeys), keep: options.keep }
+      )
+      const back = askedAgainWhenBack({
+        read,
+        askAgain: (registry) => registry.refresh(read),
+        mayPass: liveReadMayPass
+      })
+      return Object.assign(read, {
+        receiptsOf: (registry: AtomRegistry.AtomRegistry) => A.map(stillOwed(registry), (one) => one.receipt),
+        back
+      })
+    }
+  )
   const watched = <K, A, E>(self: (client: Client, key: K) => Stream.Stream<A, E>): ((key: K) => Watched<A, E>) =>
     perKey((key: K) =>
       watchOne((who) =>
@@ -167,6 +498,150 @@ export const makeModelAtoms: {
         )
       )
     )
+  const predicted = <K, S, Ev, Env, E, E2>(
+    view: PredictedRead<Client, K, S, Ev, Env, E, E2>
+  ): Predicting<K, S, Ev, Env, E> => {
+    const base = watched(view.watch)
+    // Each command id the key's entries carry, with the entry's `seq`: how a press is known to be settled.
+    const seen = watched((c: Client, key: K) =>
+      Stream.scan(
+        view.events(c, key),
+        () => HashMap.empty<string, number>(),
+        (made: HashMap.HashMap<string, number>, frame) =>
+          "envelope" in frame ? HashMap.set(made, frame.envelope.commandId, frame.envelope.seq) : made
+      )
+    )
+    // The presses on their way, per key, in each registry: another page's are never here.
+    const changes = perKey((_key: K) => Atom.make<ReadonlyArray<Pending<S>>>([]).pipe(Atom.keepAlive))
+    const takeOff = (registry: AtomRegistry.AtomRegistry, key: K, commandIds: ReadonlyArray<string>): void =>
+      registry.update(
+        changes(key),
+        A.filter((change) => !A.contains(commandIds, change.commandId))
+      )
+    // The page's member's presses still shown: a press is settled once the key's entries carry its command id and the
+    // snapshot shown has reached that entry, or once the snapshot has applied what the press committed (a press the
+    // server recorded nothing for makes no entry), so the screen never steps back to what it held before the press.
+    const live = perKey((key: K) =>
+      Atom.readable((get): ReadonlyArray<Pending<S>> => {
+        const snapshot = AsyncResult.value(get(base(key)))
+        const carried = AsyncResult.value(get(seen(key)))
+        const member = get(memberKey)
+        const settled = (change: Pending<S>): boolean =>
+          O.exists(
+            O.flatMap(carried, (made) => HashMap.get(made, change.commandId)),
+            (seq) => O.exists(snapshot, (shown) => shown.cursor >= seq)
+          ) ||
+          O.exists(snapshot, (shown) =>
+            A.some(change.committed, (commit) =>
+              O.exists(
+                O.fromNullOr(shown.position),
+                (position) => position.stream === commit.stream && position.seq >= commit.version
+              )
+            )
+          )
+        const mine = A.filter(get(changes(key)), (change) => change.member === member)
+        const done = A.filter(mine, settled)
+        if (A.isReadonlyArrayNonEmpty(done)) {
+          const registry = get.registry
+          later(registry, () =>
+            takeOff(
+              registry,
+              key,
+              A.map(done, (change) => change.commandId)
+            )
+          )
+        }
+        return A.filter(mine, (change) => !settled(change))
+      })
+    )
+    const shown = perKey((key: K): Watched<Snapshot<S>, E> =>
+      Atom.readable(
+        (get) => {
+          const pending = get(live(key))
+          const value = get(base(key))
+          if (A.isReadonlyArrayEmpty(pending)) return value
+          return value.pipe(
+            AsyncResult.map((snapshot): Snapshot<S> => ({
+              ...snapshot,
+              state: A.reduce(pending, snapshot.state, (now, change) => change.apply(now))
+            })),
+            AsyncResult.waiting
+          )
+        },
+        (refresh) => refresh(base(key))
+      )
+    )
+    const pending = perKey((key: K) =>
+      Atom.map(
+        live(key),
+        A.map((change) => change.commandId)
+      )
+    )
+    /** A change made at the press, from what the key shows then: none when the screen holds no state of it. */
+    const putOn = (
+      registry: AtomRegistry.AtomRegistry,
+      key: K,
+      made: (snapshot: Snapshot<S>, version: number) => O.Option<Omit<Pending<S>, "member" | "committed">>
+    ): void => {
+      // Only a key the screen holds is read: reading one it does not would open its watch for nothing.
+      if (!registry.getNodes().has(shown(key))) return
+      O.map(
+        O.flatMap(AsyncResult.value(registry.get(shown(key))), (snapshot) =>
+          made(snapshot, snapshot.cursor + A.reduce(registry.get(live(key)), 0, (sum, change) => sum + change.events))
+        ),
+        (change) =>
+          registry.update(changes(key), A.append({ ...change, member: registry.get(memberKey), committed: [] }))
+      )
+    }
+    const answeredOf =
+      <Input>(keyOf: (input: Input) => K): PendingChange<Input>["answered"] =>
+      (registry, input, sent, exit) => {
+        // Refused, or failed on its way: taken back at once, while any other press still on its way keeps showing.
+        if (Exit.isFailure(exit)) return takeOff(registry, keyOf(input), [sent.commandId])
+        // Taken: what it committed, so a press the server recorded nothing for is settled once the view has applied
+        // its stream's version.
+        O.map(O.liftPredicate(exit.value, S.is(Committed)), (receipt) =>
+          registry.update(
+            changes(keyOf(input)),
+            A.map((change) =>
+              change.commandId === sent.commandId ? { ...change, committed: receipt.commits } : change
+            )
+          )
+        )
+      }
+    return {
+      shown,
+      pending,
+      predicted: (spec) => ({
+        put: (registry, input, { sent, now }) =>
+          putOn(registry, spec.key(input), (snapshot, version) => {
+            const prediction = spec.predict(snapshot.state, input, {
+              now,
+              version,
+              commandId: sent.commandId,
+              member: registry.get(memberAtom)
+            })
+            if (!isAccepted(prediction)) return O.none()
+            const key = spec.key(input)
+            const steps = A.zip(prediction.events, prediction.envelopes)
+            return O.some({
+              commandId: sent.commandId,
+              events: prediction.events.length,
+              apply: (state: S | null) =>
+                A.reduce(steps, state, (now, [event, envelope]) => view.fold(key, now, event, envelope))
+            })
+          }),
+        answered: answeredOf(spec.key)
+      }),
+      byHand: (spec) => ({
+        put: (registry, input, { sent }) =>
+          putOn(registry, spec.key(input), () =>
+            O.some({ commandId: sent.commandId, events: 0, apply: (state: S | null) => spec.apply(state, input) })
+          ),
+        answered: answeredOf(spec.key)
+      })
+    }
+  }
   // A read of the model refused for want of a member is asked again as the page's member (`readAsPageMember`).
   const query = dual<
     (
@@ -176,7 +651,7 @@ export const makeModelAtoms: {
   >(2, <A, E>(self: (client: Client, get: Atom.AtomContext) => Effect.Effect<A, E>, options: QueryOptions) =>
     api.query((c, get) => readAsPageMember(self(c, get)), options)
   )
-  return { ...api, query, command, watched }
+  return { ...api, query, command, queried, watched, predicted }
 })
 
 /**

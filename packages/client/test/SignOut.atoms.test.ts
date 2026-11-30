@@ -4,6 +4,11 @@
  * tab starts from the skeleton and never sees the first one's rows. A switch of organization keeps the person's reads
  * for the organization they left, so switching back shows its rows at once.
  *
+ * On the test's clock (`./TestWorld.fixture`): the server's answer and the hold of a read nobody looks at move only with
+ * `TestClock.adjust`. Each test also crosses a time a library reads from the wall clock: the registry's idle sweep
+ * (`setTimeout` and `Date.now()` in `effect/reactivity/AtomRegistry.ts`), which is what lets a read go once nothing
+ * holds it. That clock is faked with vi for the test's own run (`libraryClockFaked`) and moved by hand where it says so.
+ *
  * @packageDocumentation
  */
 
@@ -11,19 +16,22 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
-import { forgetReads, heldReadMembers, makeApiAtoms, provideApi } from "@inventory/client/Api"
+import { forgetReads, heldReadMembers, makeApiAtoms } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { answersAfter, libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
 interface RowServerShape {
@@ -34,7 +42,13 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
   "@inventory/client/test/SignOut.atoms.test/RowServer"
 ) {}
 
-const someone = (id: string, organization: string) =>
+/** Moves the test's clock by `by`, then lets what the answers woke run (`later`'s writes). */
+const pass = (by: Duration.Input): Effect.Effect<void> => Effect.andThen(TestClock.adjust(by), settle)
+
+const someone: {
+  (organization: string): (id: string) => O.Option<Member>
+  (id: string, organization: string): O.Option<Member>
+} = dual(2, (id: string, organization: string): O.Option<Member> =>
   O.some(
     Member.make({
       id: MemberId.make(id),
@@ -44,22 +58,24 @@ const someone = (id: string, organization: string) =>
       organizationName: DisplayName.make(organization)
     })
   )
+)
 
-const world = () => {
+const world = Effect.gen(function* () {
+  // The library's wall clock, for the idle sweep, faked before the registry sets any timer.
+  yield* libraryClockFaked
   const signedIn = Atom.make(someone("mem_dana", "org_prairie"))
   // Who the server's session says is asking, as the cookie tells it; set when someone signs in.
   let session = "mem_dana in org_prairie"
-  // The rows of whoever asks, after a moment, as a server answers.
+  // The rows of whoever asks, 20 ms of the test's clock after the request reached it, as a server answers.
   const layer = Layer.sync(RowServer, () => {
-    const rows: RowServerShape["rows"] = Effect.sleep("20 millis").pipe(
-      Effect.andThen(Effect.sync(() => `rows of ${session}`))
-    )
+    const rows: RowServerShape["rows"] = answersAfter("20 millis")(Effect.sync(() => `rows of ${session}`))
     return RowServer.of({ rows })
   })
   const rows = makeApiAtoms(RowServer).query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.none() })
-  const registry = AtomRegistry.make({
-    initialValues: [provideApi(layer), provideMember(signedIn)],
-    defaultIdleTTL: 50
+  const registry = yield* registryOnTestClock({
+    api: layer,
+    initialValues: [provideMember(signedIn)],
+    idleTTL: O.some(50)
   })
   const seen = () => registry.get(rows).pipe(AsyncResult.value, assertedValue)
   // Every answer the registry still holds, anywhere.
@@ -76,26 +92,28 @@ const world = () => {
     registry.set(signedIn, who)
   }
   return { registry, rows, seen, heldValues, signIn }
-}
+})
 
 describe("signing out", () => {
-  it.live("lets go of every read held, and the next person starts from the skeleton", () =>
+  it.effect("lets go of every read held, and the next person starts from the skeleton", () =>
     Effect.gen(function* () {
-      const t = world()
+      const t = yield* world
       const leave = t.registry.mount(t.rows)
-      yield* Effect.sleep("100 millis")
+      yield* pass("20 millis")
       expect(t.seen()).toBe("rows of mem_dana in org_prairie")
 
-      // Dana leaves the screen: her rows are kept for her.
+      // Dana leaves the screen: her rows are kept for her. Past the registry's idle sweep (50 ms, library's clock), so
+      // what keeps them is the read's own hold, not a node the registry has not swept yet.
       leave()
-      yield* Effect.sleep("150 millis")
+      yield* libraryTimePasses("150 millis")
       expect(heldReadMembers()).toContain("mem_dana/org_prairie")
       expect(t.heldValues()).toContain("rows of mem_dana in org_prairie")
 
-      // She signs out: nothing of hers is held any more, in the held map or the registry.
+      // She signs out: nothing of hers is held any more, in the held map or the registry. Past the idle sweep again
+      // (library's clock), which drops what nothing holds.
       t.signIn(O.none())
       forgetReads()
-      yield* Effect.sleep("150 millis")
+      yield* libraryTimePasses("150 millis")
       expect(heldReadMembers()).toEqual([])
       expect(t.heldValues()).not.toContain("rows of mem_dana in org_prairie")
 
@@ -105,25 +123,28 @@ describe("signing out", () => {
       t.registry.mount(t.rows)
       for (let i = 0; i < 10; i++) {
         seen.push(AsyncResult.value(t.registry.get(t.rows)))
-        yield* Effect.sleep("10 millis")
+        yield* pass("10 millis")
       }
       const first = seen[0]
       assertDefined(first)
       assertNone(first)
-      expect(seen).not.toContain("rows of mem_dana in org_prairie")
+      expect(seen).not.toContainEqual(O.some("rows of mem_dana in org_prairie"))
       expect(t.seen()).toBe("rows of mem_marcus in org_prairie")
     })
   )
 
-  it.live("a switch of organization keeps the rows of the one left, shown at once on the way back", () =>
+  it.effect("a switch of organization keeps the rows of the one left, shown at once on the way back", () =>
     Effect.gen(function* () {
-      const t = world()
+      const t = yield* world
       t.registry.mount(t.rows)
-      yield* Effect.sleep("100 millis")
+      yield* pass("20 millis")
       expect(t.seen()).toBe("rows of mem_dana in org_prairie")
       t.signIn(someone("mem_dana_northline", "org_northline"))
-      yield* Effect.sleep("100 millis")
+      yield* pass("20 millis")
       expect(t.seen()).toBe("rows of mem_dana_northline in org_northline")
+      // Past the registry's idle sweep (50 ms, library's clock): what shows her prairie rows on the way back is the
+      // read's own hold, not a node the registry has not swept yet.
+      yield* libraryTimePasses("100 millis")
       t.signIn(someone("mem_dana", "org_prairie"))
       // At once: the rows she had there, while they are asked again.
       expect(t.seen()).toBe("rows of mem_dana in org_prairie")

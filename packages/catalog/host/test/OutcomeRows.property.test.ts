@@ -244,7 +244,10 @@ const saidByHand = (cell: string): string =>
   cell.length > maxSaid ? `"${firstUnits(cell, maxSaid)}…" (${thousands.format(cell.length)} characters)` : `"${cell}"`
 
 /** A problem as a past version wrote it, its cell whole or said as the review says one. */
-const written = (problem: AnyProblem, cut: boolean): string =>
+const written: {
+  (cut: boolean): (problem: AnyProblem) => string
+  (problem: AnyProblem, cut: boolean): string
+} = dual(2, (problem: AnyProblem, cut: boolean): string =>
   AnyProblem.match(problem, {
     quoted: (quoted) => {
       const cell = A.join(
@@ -259,11 +262,16 @@ const written = (problem: AnyProblem, cut: boolean): string =>
         ? `2 vendors are marked preferred (${named.vendor}${vendorSentences[named.sentence]}`
         : `Vendor ${named.sentence === "noCost" ? 1 : 2} (${named.vendor}${vendorSentences[named.sentence]}`
   })
-const reasonOf = (problems: ReadonlyArray<AnyProblem>, cut: boolean): string =>
+)
+const reasonOf: {
+  (cut: boolean): (problems: ReadonlyArray<AnyProblem>) => string
+  (problems: ReadonlyArray<AnyProblem>, cut: boolean): string
+} = dual(2, (problems: ReadonlyArray<AnyProblem>, cut: boolean): string =>
   A.join(
     A.map(problems, (problem) => written(problem, cut)),
     " "
   )
+)
 
 // The pairing read before, kept as the oracle a new reading must never fall below: quotes paired by where they stand,
 // a cell running to the last closing quote before the next quote that only opens.

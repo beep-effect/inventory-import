@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { clipped } from "@inventory/catalog-host/ImportRows"
@@ -18,7 +19,10 @@ const Text = S.Array(S.Literals(["a", "é", " ", "😀", "𝟘"])).check(S.isMax
 const Max = S.Int.check(S.isBetween({ minimum: 2, maximum: 40 }))
 
 /** The longest run of whole characters from the start that leaves one unit for "…", then "…"; or the text itself. */
-const cutByHand = (text: string, max: number): string =>
+const cutByHand: {
+  (max: number): (text: string) => string
+  (text: string, max: number): string
+} = dual(2, (text: string, max: number): string =>
   text.length <= max
     ? text
     : `${
@@ -28,6 +32,7 @@ const cutByHand = (text: string, max: number): string =>
             : { kept: `${cut.kept}${character}`, full: false }
         ).kept
       }…`
+)
 
 describe("text cut short", () => {
   it.prop(

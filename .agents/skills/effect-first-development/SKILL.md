@@ -173,3 +173,17 @@ contains `effect-tsgo`; `bun run beep refs provision` provisions it from
 Everything above is beep-effect's skill as copied. What this repository adds, on failures, logs and telemetry, is in
 [references/observability-here.md](references/observability-here.md); its rules and checks are in
 `docs/standards/errors.md`.
+
+Three of the laws above read differently here (decision "guidance-home", 2026-11-29):
+
+- **Rule 8** holds, with a limit on its last sentence. `cause: S.Defect({ includeStack: true })` is for an error both
+  of whose ends are ours: worker to page, a wrapped driver error that is only logged, a cause kept for the console.
+  A schema encoded into an HTTP response body keeps `S.Defect()` or no cause at all, so no body holds a stack
+  (the reference, "A stack between our own ends").
+- **Rule 26** does not hold here. A CLI's root says its own ending once and tells `runMain` to print nothing:
+  `program.pipe(Effect.tapCause(sayEnding), BunRuntime.runMain({ disableErrorReporting: true }))` in the repository's
+  CLI, and the app's CLI likewise with its own words. `runMain` alone would print a second record of what a rule's
+  findings, a hook's refusal or a `RepoError` already said (the reference, "A crash's record").
+- **Rule 36** holds, and goes further. `Effect.die` takes an `Invariant` (`@inventory/kernel/Invariant`) or another
+  tagged error, never a text (`bun run die:check`), and what the person is meant to read is a typed failure with its
+  words in `sayError` (the reference, "A broken invariant").

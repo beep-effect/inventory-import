@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -24,6 +25,7 @@ import * as Headers from "effect/http/Headers"
 import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -36,13 +38,12 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import { modelsOn } from "@inventory/model-app/Models"
-import { usageWorker } from "@inventory/model-app/UsageHost"
+import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
 import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
 import type { ModelBinding } from "../../src/server/Models.service.ts"
-import { ModelAllowanceOverUsage, Models } from "../../src/server/Models.service.ts"
+import { ModelAllowanceOverUsage, Models, modelRoutePrefix } from "../../src/server/Models.service.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),
@@ -100,7 +101,7 @@ const bindingTo = Effect.fnUntraced(function* (
   seen: MutableRef.MutableRef<ReadonlyArray<Seen>>
 ): Effect.fn.Return<ModelBinding, never, Scope.Scope> {
   const hosted = yield* Layer.build(modelsOn({ platform: Domain.InMemory, sessions: lookupSeeing(seen) }))
-  const worker = yield* Effect.provideContext(usageWorker, hosted)
+  const worker = yield* Effect.provideContext(modelsWorker, hosted)
   return answeredBy(worker.fetch)
 })
 
@@ -203,6 +204,28 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
       const gateway = yield* gatewayOver(binding)
       const exit = yield* take.pipe(answering({}), Effect.provideContext(gateway), Effect.exit)
       expect(Exit.hasDies(exit)).toBe(true)
+    }, Effect.scoped)
+  )
+
+  // The gateway's 502 says nothing of the model to the page; the log says why, with the platform's own cause.
+  it.effect(
+    "answers a page's call to a model Worker that cannot be reached with a 502, and logs why with its cause",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const context = yield* Layer.build(Models.overBinding(unreachable))
+      const models = Context.get(context, Models)
+      const request = HttpServerRequest.fromWeb(
+        new Request(`http://localhost${modelRoutePrefix}/usage/member`, {
+          method: "POST",
+          headers: { cookie: anasCookie }
+        })
+      )
+      const answer = yield* models.member({ model: "usage", request, pageMember: O.none() })
+      const lines = yield* TestConsole.logLines
+      expect(answer.status).toBe(502)
+      expect(A.drop(lines, 1)).toEqual([
+        "The model's Worker did not answer over the binding",
+        new TypeError("Network connection lost.")
+      ])
     }, Effect.scoped)
   )
 })

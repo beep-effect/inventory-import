@@ -1,6 +1,1 @@
-{
-  ".github/workflows/ci.yml": 7,
-  ".github/workflows/deploy.yml": 2,
-  ".github/workflows/fallow.yml": 2,
-  ".github/workflows/proofs-nightly.yml": 5
-}
+{}

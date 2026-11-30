@@ -1,16 +1,20 @@
 /**
  * A model small enough to hold the kit's model atoms to their word, declared here because this package may not import a
  * context's domain (the boundaries law): one aggregate with a command, one that dies and one behind a session of its own
- * that can be refused, one view with a middleware and a rejection, and the Api over them. Nothing in the app is shaped
- * like it; it stands for any model's Api.
+ * that can be refused, one view with a middleware and a rejection whose state is the aggregate's own (so the
+ * aggregate's `predict` runs on what a screen holds of it), one projection that writes each counter's total into a store
+ * of its own, two queries over that store (one that waits for the projection, one that does not), and the Api over
+ * them. Nothing in the app is shaped like it; it stands for any model's Api.
  *
  * @packageDocumentation
  */
 
 import * as Clock from "effect/Clock"
+import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -20,6 +24,8 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as Domain from "@alchemy.run/domain"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+
+import { answersAfter } from "./TestWorld.fixture"
 
 export const CounterId = S.String.pipe(S.brand("CounterId")).annotate({ description: "The counter one row is about" })
 export type CounterId = typeof CounterId.Type
@@ -48,7 +54,12 @@ export const CounterIds = {
   lost: CounterId.make("c-lost"),
   taken: CounterId.make("c-taken"),
   overdrawn: CounterId.make("c-overdrawn"),
-  nobody: CounterId.make("c-nobody")
+  nobody: CounterId.make("c-nobody"),
+  predicted: CounterId.make("c-predicted"),
+  refusedBeside: CounterId.make("c-refused-beside"),
+  predictedRefused: CounterId.make("c-predicted-refused"),
+  behind: CounterId.make("c-behind"),
+  nothing: CounterId.make("c-nothing")
 } as const
 
 export class Bumped extends Domain.Event("Bumped", {
@@ -103,7 +114,8 @@ export class Counter extends Domain.Aggregate("Counter", {
   commands: [Bump, Break, Take],
   keyOf: (command) => command.counterId,
   decide: {
-    Bump: (counter, command) => [Bumped.make({ total: counter.total + command.by })],
+    // A bump by nothing records nothing.
+    Bump: (counter, command) => (command.by === 0 ? [] : [Bumped.make({ total: counter.total + command.by })]),
     Take: Effect.fn("Counter.Take")(function* (counter, command): Effect.fn.Return<ReadonlyArray<Bumped>, BelowZero> {
       if (counter.total - command.by < 0) return yield* BelowZero.make({ total: counter.total })
       return [Bumped.make({ total: counter.total - command.by })]
@@ -138,13 +150,77 @@ export const CounterTotalLive = CounterTotal.toLayer(
   )
 )
 
-export class Counting extends Domain.Model("Counting", { aggregates: [Counter], views: [CounterTotal] }) {}
+/** Where the projection writes each counter's total, and what the queries read: a store the model does not own. */
+export interface CounterRowStoreShape {
+  /** Writes a counter's total. */
+  readonly write: (row: { readonly counterId: string; readonly total: number }) => Effect.Effect<void>
+  /** A counter's total as the store holds it: 0 before its first row. */
+  readonly read: (counterId: string) => Effect.Effect<number>
+}
+export class CounterRowStore extends Context.Service<CounterRowStore, CounterRowStoreShape>()(
+  "@inventory/client/test/Counting.fixture/CounterRowStore"
+) {}
+
+/** The store in memory, one per host. */
+const counterRowsMemory = Layer.sync(CounterRowStore, () => {
+  const rows = MutableHashMap.empty<string, number>()
+  const write: CounterRowStoreShape["write"] = (row) =>
+    Effect.sync(() => MutableHashMap.set(rows, row.counterId, row.total))
+  // A counter with no row yet has a total of 0, as the aggregate starts.
+  const read: CounterRowStoreShape["read"] = (counterId) =>
+    Effect.sync(() => O.match(MutableHashMap.get(rows, counterId), { onNone: () => 0, onSome: (total) => total }))
+  return CounterRowStore.of({ write, read })
+})
+
+/** Each counter's total, written into the store after the command, as a projection writes a table. */
+export class CounterRows extends Domain.Projection("CounterRows", { from: [Counter], key: Counter, on: [Bumped] }) {}
+
+const CounterRowsLive = CounterRows.toLayer(
+  Effect.gen(function* () {
+    const store = yield* CounterRowStore
+    return (batch) =>
+      Effect.forEach(batch, (input) => store.write({ counterId: input.key.id, total: input.event.total }), {
+        concurrency: 1,
+        discard: true
+      })
+  })
+)
+
+/** A counter's total as the store holds it, once the store has the writes named in `atLeast`. */
+export class CounterRow extends Domain.Query("CounterRow", {
+  input: { counterId: CounterId.annotateKey({ description: "The counter whose row is read" }) },
+  success: S.Int,
+  waitsFor: [CounterRows]
+}) {}
+
+/** The same read with nothing to wait for: `atLeast` is ignored. */
+export class CounterRowUnwaited extends Domain.Query("CounterRowUnwaited", {
+  input: { counterId: CounterId.annotateKey({ description: "The counter whose row is read" }) },
+  success: S.Int
+}) {}
+
+const CounterRowLive = CounterRow.toLayer(
+  Effect.map(Effect.service(CounterRowStore), (store) => (input) => store.read(input.counterId))
+)
+const CounterRowUnwaitedLive = CounterRowUnwaited.toLayer(
+  Effect.map(Effect.service(CounterRowStore), (store) => (input) => store.read(input.counterId))
+)
+
+export class Counting extends Domain.Model("Counting", {
+  aggregates: [Counter],
+  views: [CounterTotal],
+  projections: [CounterRows],
+  queries: [CounterRow, CounterRowUnwaited]
+}) {}
 
 export class CountingApi extends Domain.Api("CountingApi", { model: Counting }) {}
 
 /** The model hosted on `platform` (the library's memory host, or one made with its control in hand). */
 export const countingOn = (platform: typeof Domain.InMemory) =>
-  Counting.layer(CounterTotalLive).pipe(Layer.provide(platform))
+  Counting.layer(Layer.mergeAll(CounterTotalLive, CounterRowsLive, CounterRowLive, CounterRowUnwaitedLive)).pipe(
+    Layer.provide(counterRowsMemory),
+    Layer.provide(platform)
+  )
 
 /** The model hosted in memory, as one Layer for every client a test connects. */
 export const CountingHost = countingOn(Domain.InMemory)
@@ -159,7 +235,8 @@ export const judging = (holds: O.Option<Duration.Duration>) => {
     Judged,
     Effect.fn(function* (effect): Effect.fn.Return<RpcMiddleware.SuccessValue, Types.unhandled> {
       // Judged a moment after it is asked, as a server's session lookup is: a read's first state never comes at once.
-      yield* Effect.sleep("5 millis")
+      // 5 ms on the clock of the host's runtime, which is the test's own when the test builds the host (`answersAfter`).
+      yield* answersAfter("5 millis")(Effect.void)
       MutableRef.update(judged, (count) => count + 1)
       yield* O.match(holds, {
         onNone: () => Effect.void,

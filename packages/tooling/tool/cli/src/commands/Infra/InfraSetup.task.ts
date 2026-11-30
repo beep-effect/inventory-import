@@ -214,28 +214,29 @@ const outside = Effect.fn("InfraSetup.outside")(function* (
   const files = envFilesFor(nodeEnv)
   const inFiles = yield* Effect.forEach(
     files,
-    (file) =>
-      Effect.gen(function* () {
-        const path = repo.join(repo.root, file)
-        const text = (yield* repo.exists(path)) ? yield* repo.text(path) : ""
-        return { file, names: namesIn(text) }
-      }),
+    Effect.fnUntraced(function* (file): Effect.fn.Return<
+      { readonly file: string; readonly names: ReadonlyArray<string> },
+      RepoError
+    > {
+      const path = repo.join(repo.root, file)
+      const text = (yield* repo.exists(path)) ? yield* repo.text(path) : ""
+      return { file, names: namesIn(text) }
+    }),
     { concurrency: 1 }
   )
   const placed = yield* Effect.forEach(
     names,
-    (name) =>
-      Effect.gen(function* () {
-        const where = A.flatMap(inFiles, (one) => (A.contains(one.names, name) ? [`the root ${one.file}`] : []))
-        if (A.isReadonlyArrayNonEmpty(where)) return [`${name} (${A.join(where, ", ")})`]
-        const inShell = yield* Config.option(Config.Redacted(name))
-          .parse(shell)
-          .pipe(
-            Effect.map(O.isSome),
-            Effect.orElseSucceed(() => false)
-          )
-        return inShell ? [`${name} (your shell)`] : []
-      }),
+    Effect.fnUntraced(function* (name): Effect.fn.Return<ReadonlyArray<string>> {
+      const where = A.flatMap(inFiles, (one) => (A.contains(one.names, name) ? [`the root ${one.file}`] : []))
+      if (A.isReadonlyArrayNonEmpty(where)) return [`${name} (${A.join(where, ", ")})`]
+      const inShell = yield* Config.option(Config.Redacted(name))
+        .parse(shell)
+        .pipe(
+          Effect.map(O.isSome),
+          Effect.orElseSucceed(() => false)
+        )
+      return inShell ? [`${name} (your shell)`] : []
+    }),
     { concurrency: 1 }
   )
   const set = A.flatten(placed)
@@ -644,8 +645,12 @@ const tokenChecked = Effect.gen(function* () {
   return O.some(said.success.hostname)
 })
 
-const opFailed = (what: string, said: string) =>
+const opFailed: {
+  (said: string): (what: string) => Effect.Effect<never, SetupStopped, never>
+  (what: string, said: string): Effect.Effect<never, SetupStopped, never>
+} = dual(2, (what: string, said: string): Effect.Effect<never, SetupStopped, never> =>
   stop(`1Password: ${what} failed: ${Str.trim(said)}. Nothing was written to ${opEnvFile}.`)
+)
 
 /** The owner's own references file as it stands, or nothing when he has none. */
 const ownText = Effect.gen(function* () {
@@ -890,18 +895,29 @@ const deploy: {
   })
 )
 
-const perform = (
-  options: SetupOptions,
-  found: Found
-): ((step: Step) => Effect.Effect<Found, SetupStopped | RepoError, Workstation | Repo>) =>
-  Step.match({
-    PreviewPassword: () => previewPassword(options, found),
-    Cloudflare: (step) => cloudflare(step.roles, options, found),
-    Profile: (step) => profile(step, options, found),
-    StateStore: (step) => stateStore(step.role, options, found),
-    GitHubLogin: () => gitHubLogin(options, found),
-    Deploy: (step) => deploy(step.target, options, found)
-  })
+const perform: {
+  (
+    options: SetupOptions
+  ): (found: Found) => (step: Step) => Effect.Effect<Found, SetupStopped | RepoError, Workstation | Repo>
+  (
+    found: Found,
+    options: SetupOptions
+  ): (step: Step) => Effect.Effect<Found, SetupStopped | RepoError, Workstation | Repo>
+} = dual(
+  2,
+  (
+    found: Found,
+    options: SetupOptions
+  ): ((step: Step) => Effect.Effect<Found, SetupStopped | RepoError, Workstation | Repo>) =>
+    Step.match({
+      PreviewPassword: () => previewPassword(options, found),
+      Cloudflare: (step) => cloudflare(step.roles, options, found),
+      Profile: (step) => profile(step, options, found),
+      StateStore: (step) => stateStore(step.role, options, found),
+      GitHubLogin: () => gitHubLogin(options, found),
+      Deploy: (step) => deploy(step.target, options, found)
+    })
+)
 
 /**
  * Runs the setup: a dry run prints its steps and starts nothing; a real run refuses anything but a person at a
@@ -963,7 +979,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
     () => initialFound({ previewByToken, previewSubdomain }),
     (found, step, index) =>
       workstation.say(`\nStep ${index + 1} of ${steps.length}: ${stepTitle(step)}.`).pipe(
-        Effect.andThen(perform(options, found)(step)),
+        Effect.andThen(perform(found, options)(step)),
         // A stop inside a step says what stopped it; what the steps before it made is still there.
         Effect.catchTag("SetupStopped", (stopped) =>
           stop(

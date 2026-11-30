@@ -887,6 +887,25 @@ it.effect("an act made on an older matching is refused, whatever it decides", ()
   )
 )
 it.effect(
+  "a confirm is refused until the screen has the match: Dana matches a column, and Ana's screen confirms without it, then with a plan built before it, then with it",
+  () =>
+    story(
+      Story.given(life, staged),
+      Story.provide(CurrentActor, dana),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: uomUnit, saw: 0, opening: 0 })),
+      Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUnit, by: "dana" })),
+      // Ana's screen has not received change 1: what she would confirm was read before the match took anything back.
+      Story.provide(CurrentActor, ana),
+      Story.when(confirm({ seen: 0, planAt: 0 })),
+      Story.rejected(ReviewMovedOn.make({ last: 1 })),
+      // It has the match, and the plan was staged before it.
+      Story.when(confirm({ seen: 1, planAt: 0 })),
+      Story.rejected(PlanBehind.make({ last: 1 })),
+      Story.when(confirm({ seen: 1, planAt: 1 })),
+      Story.then(life, confirmed(2))
+    )
+)
+it.effect(
   "the same decision made again on a newer matching is a change, and made on the older one it is refused: Ana keeps row 12, Dana matches a column, and Ana keeps it again",
   () =>
     story(

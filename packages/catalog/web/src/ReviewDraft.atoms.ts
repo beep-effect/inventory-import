@@ -8,7 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as DateTime from "effect/DateTime"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
@@ -38,7 +38,7 @@ import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { perKey } from "@inventory/client/Api"
+import { apiNow, perKey } from "@inventory/client/Api"
 import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
 import { isTransient, sayError, toastError } from "@inventory/client/SayError"
 import { thisTab } from "@inventory/client/TabAtoms"
@@ -46,9 +46,9 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { hasRole } from "@inventory/kernel/Role"
 import { restored, saved } from "@inventory/review/ReviewDraft"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
-import type { ProgressScope } from "@inventory/review/SavedProgress"
+import type { ProgressScope, UntickedRows } from "@inventory/review/SavedProgress"
 import { restoredReview, storedReview } from "@inventory/review/SavedProgress"
-import { dropFile, progressOf, progressWith } from "@inventory/review/SavedProgressHook"
+import { dropFile, progressOf, progressUnticked, progressWith } from "@inventory/review/SavedProgressHook"
 import { navigate } from "@inventory/ui/Route"
 
 import { call, callWrite, catalogRuntime } from "./Catalog.runtime.ts"
@@ -225,12 +225,15 @@ const forget: {
  * than it was first sent.
  */
 const lastAnswered = perKey((_id: ImportId) => Atom.make<O.Option<DateTime.Utc>>(O.none()).pipe(Atom.keepAlive))
-/** The server answered a write of this import: recorded before the machine hears of it. */
+/**
+ * The server answered a write of this import: recorded before the machine hears of it, on the clock a read stamps its
+ * request with (`apiNow`), since the two are compared.
+ */
 const answered: {
   (id: ImportId): (registry: AtomRegistry.AtomRegistry) => void
   (registry: AtomRegistry.AtomRegistry, id: ImportId): void
 } = dual(2, (registry: AtomRegistry.AtomRegistry, id: ImportId): void =>
-  registry.set(lastAnswered(id), O.some(DateTime.nowUnsafe()))
+  registry.set(lastAnswered(id), O.some(apiNow(registry)))
 )
 
 /**
@@ -836,5 +839,19 @@ export const reviewStateAt = perKey((id: ImportId) =>
     )
   })
 )
+
+/** The current region keeps its fix-group ticks with the rest of this import's saved progress. */
+export const reviewUntickedAt = perKey((id: ImportId) => {
+  const source = progressUnticked(Atom.map(member, (signedIn) => scopeFor(signedIn, id)))
+  return perKey((epoch: number) => {
+    const read = whileCurrent({ id, epoch, source })
+    return Atom.writable(
+      (get) => get(read),
+      (ctx, next: UntickedRows) => {
+        if (ctx.get(regionEpoch(id)) === epoch) ctx.set(source, next)
+      }
+    )
+  })
+})
 
 export { draftOf }

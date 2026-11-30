@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -21,12 +22,14 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 
 import {
+  FormSentence,
   Problems,
   boxPath,
   formState,
   hasProblems,
   makeForms,
   noProblems,
+  plainSentence,
   problemsOf,
   saidOfForm
 } from "@inventory/form/Form"
@@ -44,13 +47,33 @@ class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symb
 
 class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>()("Offline", {}) {}
 
+/** A failure on our side: the app's words give it a reference. */
+class Down extends S.TaggedError<Down, { readonly brand: unique symbol }>()("Down", { reference: S.String }) {}
+
+const downSaid = "It may not have gone through. Reload the page to see what is stored."
+const downReference = "7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c"
+
 const forms = makeForms({
-  say: (error) =>
-    S.is(Offline)(error)
-      ? "You are offline. Nothing was saved."
-      : P.isString(error)
-        ? `Something went wrong: ${error}.`
-        : "Something went wrong.",
+  say: (cause) =>
+    cause.pipe(
+      Cause.findErrorOption,
+      O.match({
+        onSome: (error) =>
+          S.is(Down)(error)
+            ? { sentence: downSaid, reference: O.some(error.reference) }
+            : plainSentence(S.is(Offline)(error) ? "You are offline. Nothing was saved." : "Something went wrong."),
+        onNone: () =>
+          cause.pipe(
+            Cause.findDefect,
+            Result.match({
+              onFailure: () => "Something went wrong.",
+              onSuccess: (defect) => (P.isString(defect) ? `Something went wrong: ${defect}.` : "Something went wrong.")
+            }),
+            plainSentence
+          )
+      }),
+      O.some
+    ),
   issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
 })
 
@@ -59,18 +82,20 @@ const sent: Array<string> = []
 const supplierForm = forms.make({
   schema: SupplierForm,
   across: supplierAcross,
-  submit: (supplier, { values }): Effect.Effect<string, NameTaken | BadRequest | Offline> =>
+  submit: (supplier, { values }): Effect.Effect<string, NameTaken | BadRequest | Offline | Down> =>
     values.name === "Taken"
       ? Effect.fail(NameTaken.make({ taken: values.name }))
       : values.name === "Long"
         ? Effect.fail(BadRequest.make({ issues: [{ path: ["closedOn"], message: "Write the closed date again." }] }))
         : values.name === "Offline"
           ? Effect.fail(Offline.make({}))
-          : Effect.sync(() => {
-              const said = `${supplier.name}: ${supplier.leadDays} days, ${supplier.standing}, at revision ${supplier.revision}`
-              sent.push(said)
-              return said
-            }),
+          : values.name === "Down"
+            ? Effect.fail(Down.make({ reference: downReference }))
+            : Effect.sync(() => {
+                const said = `${supplier.name}: ${supplier.leadDays} days, ${supplier.standing}, at revision ${supplier.revision}`
+                sent.push(said)
+                return said
+              }),
   refused: { NameTaken: (error) => [{ path: "name", message: `${error.taken} is another supplier's name.` }] }
 })
 
@@ -186,7 +211,9 @@ describe("issues as problems", () => {
       { path: ["name"], message: "Name is taken." },
       { path: [], message: "Try again." }
     ])
-    expect(problems).toEqual(Problems.make({ form: O.some("Reload the page."), fields: { name: "Shorten the name." } }))
+    expect(problems).toEqual(
+      Problems.make({ form: O.some(plainSentence("Reload the page.")), fields: { name: "Shorten the name." } })
+    )
     expect(hasProblems(problems)).toBe(true)
     expect(hasProblems(saidOfForm("Try again."))).toBe(true)
     expect(hasProblems(noProblems)).toBe(false)
@@ -217,8 +244,9 @@ const submitted = Effect.fn("submitted")(function* (values: SupplierValues): Eff
 })
 
 describe("TanStack Form with the definition as its validator", () => {
-  it.effect("shows nothing while the form is filled in, every problem on Save, then follows what is typed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "shows nothing while the form is filled in, every problem on Save, then follows what is typed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = mounted(bad)
       form.setFieldValue("leadDays", "abc")
       expect(form.state.errorMap.onDynamic).toBeUndefined()
@@ -237,8 +265,9 @@ describe("TanStack Form with the definition as its validator", () => {
     })
   )
 
-  it.effect("hands the submit the decoded record, read once from what was typed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "hands the submit the decoded record, read once from what was typed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form, registry } = yield* submitted(good)
       const said = "Acme Foam: 14 days, active, at revision 3"
       expect(form.state.isSubmitSuccessful).toBe(true)
@@ -253,8 +282,9 @@ describe("TanStack Form with the definition as its validator", () => {
 describe("a refusal put back on the form", () => {
   const named = (name: string) => submitted(supplierForm.blank({ ...base, name }))
 
-  it.effect("puts a failure the definition mapped on the box it named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "puts a failure the definition mapped on the box it named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = yield* named("Taken")
       expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
       expect(form.state.errorMap.onSubmit).toBeUndefined()
@@ -262,22 +292,41 @@ describe("a refusal put back on the form", () => {
     })
   )
 
-  it.effect("says the server's issue of the form when its box is not on screen, never dropping it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says the server's issue of the form when its box is not on screen, never dropping it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = yield* named("Long")
-      expect(form.state.errorMap.onSubmit).toBe("Write the closed date again.")
+      expect(form.state.errorMap.onSubmit).toEqual(plainSentence("Write the closed date again."))
     })
   )
 
-  it.effect("says any other failure of the form, in the app's words", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says any other failure of the form, in the app's words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = yield* named("Offline")
-      expect(form.state.errorMap.onSubmit).toBe("You are offline. Nothing was saved.")
+      expect(form.state.errorMap.onSubmit).toEqual(plainSentence("You are offline. Nothing was saved."))
     })
   )
 
-  it.effect("clears a refusal's sentence when the box is corrected", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says a failure on our side of the form with its reference, which a refusal never has",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { form } = yield* named("Down")
+      expect(form.state.errorMap.onSubmit).toEqual(
+        FormSentence.make({ sentence: downSaid, reference: O.some(downReference) })
+      )
+      expect(supplierForm.refusal(Cause.fail(Down.make({ reference: downReference })))).toEqual(
+        Problems.make({
+          form: O.some(FormSentence.make({ sentence: downSaid, reference: O.some(downReference) })),
+          fields: {}
+        })
+      )
+    })
+  )
+
+  it.effect(
+    "clears a refusal's sentence when the box is corrected",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { form } = yield* named("Taken")
       form.setFieldValue("name", "Acme Foam")
       expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBeUndefined()
@@ -291,7 +340,7 @@ describe("a refusal put back on the form", () => {
     )
   })
 
-  it("says a defect of the form, handing the app's words the defect itself", () => {
+  it("says a defect of the form, handing the app's words the cause it came in", () => {
     expect(supplierForm.refusal(Cause.die("boom"))).toEqual(saidOfForm("Something went wrong: boom."))
   })
 

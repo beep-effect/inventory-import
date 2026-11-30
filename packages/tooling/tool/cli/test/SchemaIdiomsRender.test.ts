@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
@@ -23,19 +24,34 @@ import {
   sliceOfEntry
 } from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 
-const codec = (name: string, decoded: string, encoded: string, summary: O.Option<string>) =>
+const codec: {
+  (decoded: string, encoded: string, summary: O.Option<string>): (name: string) => SchemaIndexCodec
+  (name: string, decoded: string, encoded: string, summary: O.Option<string>): SchemaIndexCodec
+} = dual(4, (name: string, decoded: string, encoded: string, summary: O.Option<string>): SchemaIndexCodec =>
   SchemaIndexCodec.make({ name, decoded, encoded, summary, category: O.some("schemas") })
+)
 
 const check = ({ name, input }: { readonly name: string; readonly input: string }) =>
   SchemaIndexCheck.make({ name, input, summary: O.some(`${name} summary.`), category: O.none() })
 
-const combinator = (name: string, category: O.Option<string>) =>
+const combinator: {
+  (category: O.Option<string>): (name: string) => SchemaIndexCombinator
+  (name: string, category: O.Option<string>): SchemaIndexCombinator
+} = dual(2, (name: string, category: O.Option<string>): SchemaIndexCombinator =>
   SchemaIndexCombinator.make({ name, summary: O.none(), category })
+)
 
-const getter = (name: string, category: O.Option<string>) =>
+const getter: {
+  (category: O.Option<string>): (name: string) => SchemaGetterEntry
+  (name: string, category: O.Option<string>): SchemaGetterEntry
+} = dual(2, (name: string, category: O.Option<string>): SchemaGetterEntry =>
   SchemaGetterEntry.make({ module: "SchemaGetter", name, summary: O.some(`${name} summary.`), category })
+)
 
-const hint = (line: number, wire: "string" | "number") =>
+const hint: {
+  (wire: "string" | "number"): (line: number) => SchemaIdiomHint
+  (line: number, wire: "string" | "number"): SchemaIdiomHint
+} = dual(2, (line: number, wire: "string" | "number"): SchemaIdiomHint =>
   SchemaIdiomHint.make({
     line,
     field: `field${line}`,
@@ -45,6 +61,7 @@ const hint = (line: number, wire: "string" | "number") =>
     wire,
     shipped: wire === "number" ? ["Port"] : ["URLFromString", "Other"]
   })
+)
 
 describe("schema index rendering", () => {
   it("shortens single-member object types and long type text", () => {

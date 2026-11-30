@@ -9,7 +9,7 @@
 
 import { RegistryContext } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -91,6 +91,7 @@ const load = (options: Parameters<typeof openPage>[0]) =>
     Effect.tap(() => settle),
     Effect.map((loaded) => {
       const registry = loaded.root.rootRegistry({ api: Layer.empty })
+      withPerson({ registry, session: loaded.session })
       const onPurpose: Array<string> = []
       window.addEventListener(loaded.route.leavingApp, () => onPurpose.push("left on purpose"))
       const who = () => registry.get(loaded.member.memberKey)
@@ -106,6 +107,25 @@ const load = (options: Parameters<typeof openPage>[0]) =>
     }),
     Effect.tap(() => settle)
   )
+
+/**
+ * Whether the person presses Reload the moment the page says it is no longer theirs. True for the tests that hold
+ * what a left page leaves behind; the stale page's own tests turn it off and press themselves.
+ */
+const pressesAtOnce = MutableRef.make(true)
+
+/** The person at the page: Reload is pressed as soon as it is offered, while `pressesAtOnce` says so. */
+const withPerson = (page: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly session: typeof import("@inventory/access-web/Session")
+}): void => {
+  page.registry.subscribe(page.session.stalePage, (stale) => {
+    O.map(
+      O.filter(stale, () => MutableRef.get(pressesAtOnce)),
+      () => page.registry.set(page.session.reloadStalePage, undefined)
+    )
+  })
+}
 
 /** The same page, with its first answer given. */
 const loadAs: {
@@ -195,6 +215,40 @@ describe("who is signed in, asked again", () => {
         expect(A.filter(members, (who) => who !== "mem_dana/org_prairie")).toEqual([])
       }
     })
+  )
+
+  it.live(
+    "says so first, and is left only when the person presses Reload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      MutableRef.set(pressesAtOnce, false)
+      yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(pressesAtOnce, true)))
+      const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
+      const { NotSignedIn } = yield* Effect.promise(() => import("@inventory/kernel/AccessError"))
+      for (const [answer, sentence] of [
+        [
+          signedInAs({ who: "marcus", organization: "prairie" }),
+          "You are signed in as someone else in this browser. Reload to carry on as them."
+        ],
+        [nobody, "Reload the page. If it happens again, sign in again."]
+      ] as const) {
+        const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
+        t.ask()
+        yield* settle
+        t.page.asked[1]?.answer(answer, 200)
+        yield* settle
+        const stale = t.registry.get(t.session.stalePage)
+        assertTrue(O.isSome(stale))
+        // Not left, still Dana's, and nothing is certain: nothing is written as whoever is signed in now.
+        expect([t.page.left, t.who(), t.asked()]).toEqual([[], "mem_dana/org_prairie", true])
+        const said = sayError(NotSignedIn.make({ reason: "Not this page's member.", cause: stale.value.cause }), {
+          fields: {}
+        })
+        expect([said.title, said.sentence]).toEqual(["We could not tell who you are", sentence])
+        t.registry.set(t.session.reloadStalePage, undefined)
+        yield* settle
+        expect([t.page.left, t.onPurpose]).toEqual([["/"], ["left on purpose"]])
+      }
+    }, Effect.scoped)
   )
 
   it.live("a page the browser brings back after it was left is loaded again", () =>
@@ -379,6 +433,8 @@ describe("a write pressed on the page", () => {
       })
       const save = api.makeApiAtoms(SaveServer).write<void>()((one) => one.save, { reactivityKeys: O.none() })
       const registry = root.rootRegistry({ api: layer })
+      const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
+      withPerson({ registry, session: sessionAtoms })
       yield* settle
       page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
       yield* settle
@@ -410,9 +466,9 @@ describe("what is typed, chosen or open", () => {
   it.live("is one member's: kept when the same member is asked again, and gone in another organization", () =>
     Effect.gen(function* () {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
-      const [people, activity, upload, uploading, assistant, machine] = yield* Effect.all(
+      const [addPerson, activity, upload, uploading, assistant, machine] = yield* Effect.all(
         [
-          Effect.promise(() => import("@inventory/access-web/People")),
+          Effect.promise(() => import("@inventory/access-web/AddPerson")),
           Effect.promise(() => import("../../src/web/pages/ActivityPage.screen.tsx")),
           Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
           Effect.promise(() => import("@inventory/catalog-web/Upload")),
@@ -429,9 +485,7 @@ describe("what is typed, chosen or open", () => {
         return () => registry.get(atom) === value
       }
       const states = [
-        held(people.addOpen, true),
-        held(people.addEmail, "wen@example.com"),
-        held(people.addRole, "viewer"),
+        held(addPerson.addOpen, true),
         held(activity.chosenView, O.some("events" as const)),
         held(upload.uploadProblem, O.some("items.csv is no longer kept in this browser.")),
         held(assistant.assistantOf("Items"), { open: true, prompt: "Only oak" }),
@@ -591,6 +645,8 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
   const rows = atoms.query((one) => one.rows, { keep: "unwatched", reactivityKeys: O.none() })
   const save = atoms.write<void>()((one) => one.save, { reactivityKeys: O.none() })
   const registry = root.rootRegistry({ api: layer })
+  const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
+  withPerson({ registry, session: sessionAtoms })
   yield* settle
   page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
   yield* settle
@@ -934,6 +990,8 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     reactivityKeys: O.none()
   })
   const registry = root.rootRegistry({ api: layer })
+  const sessionAtoms = yield* Effect.promise(() => import("@inventory/access-web/Session"))
+  withPerson({ registry, session: sessionAtoms })
   yield* settle
   page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
   yield* settle

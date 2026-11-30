@@ -11,6 +11,7 @@ import type * as M0 from "@inventory/form/Form"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
+    expectTypeOf<M0.FormSentence.Encoded>().toEqualTypeOf<typeof M0.FormSentence.Encoded>()
     expectTypeOf<M0.Problems.Encoded>().toEqualTypeOf<typeof M0.Problems.Encoded>()
     expectTypeOf<M0.Unreadable.Encoded>().toEqualTypeOf<typeof M0.Unreadable.Encoded>()
   })

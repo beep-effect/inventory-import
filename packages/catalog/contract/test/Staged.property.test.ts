@@ -10,9 +10,11 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -89,15 +91,19 @@ describe("a staged head", () => {
 })
 
 /** This many copies of a note: none for 0 (`A.makeBy` makes one at least). */
-const copies = (count: number, note: StagedNote): ReadonlyArray<StagedNote> =>
+const copies: {
+  (count: number): (note: StagedNote) => ReadonlyArray<StagedNote>
+  (note: StagedNote, count: number): ReadonlyArray<StagedNote>
+} = dual(2, (note: StagedNote, count: number): ReadonlyArray<StagedNote> =>
   count === 0 ? [] : A.makeBy(count, () => note)
+)
 
 describe("a staged head's notes", () => {
   it.prop(
     "an upload sends at most the most a file may carry: that many is accepted, one more refused",
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
     ([head, note]) => {
-      const full = [...head.notes, ...copies(maxNotes - head.notes.length, note)]
+      const full = [...head.notes, ...copies(note, maxNotes - head.notes.length)]
       expect(full.length).toBe(1000)
       expect(S.is(UploadHead)({ ...head, notes: full })).toBe(true)
       expect(S.is(UploadHead)({ ...head, notes: [...full, note] })).toBe(false)
@@ -110,7 +116,7 @@ describe("a staged head's notes", () => {
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
     ([head, note]) =>
       Effect.gen(function* () {
-        const stored = StagedHead.make({ ...head, notes: [...head.notes, ...copies(maxNotes + 1, note)] })
+        const stored = StagedHead.make({ ...head, notes: [...head.notes, ...copies(note, maxNotes + 1)] })
         const json = yield* S.encodeEffect(StagedHeadJson)(stored)
         const read = yield* S.decodeEffect(StagedHeadJson)(json)
         expect(read.notes.length).toBe(head.notes.length + 1001)
@@ -131,6 +137,25 @@ describe("a staged head's notes", () => {
     { arbitrary: { runs: 5 } }
   )
 })
+
+/** The start of an upload of a CSV with two columns, as the browser sends it: 1,200 rows in three pieces. */
+const start = {
+  key: "upload-1",
+  head: {
+    fileName: "items.csv",
+    kind: "csv",
+    sheet: null,
+    headerRowNumber: 1,
+    columns: [
+      { index: 0, letter: "A", label: "SKU" },
+      { index: 1, letter: "B", label: "Name" }
+    ],
+    notes: []
+  },
+  rowCount: 1200,
+  chunkCount: 3
+}
+const starts = new TestSchema.Asserts(UploadStart)
 
 describe("the start of an upload", () => {
   it.prop(
@@ -161,7 +186,7 @@ describe("the start of an upload", () => {
     "is refused when its file carries more notes than an upload may send",
     [Arbitrary.schema(UploadStart), Arbitrary.schema(StagedNote)],
     ([start, note]) => {
-      const notes = [...start.head.notes, ...copies(maxNotes + 1 - start.head.notes.length, note)]
+      const notes = [...start.head.notes, ...copies(note, maxNotes + 1 - start.head.notes.length)]
       expect(S.is(UploadStart)({ ...start, head: { ...start.head, notes } })).toBe(false)
     },
     { arbitrary: { runs: 20 } }
@@ -178,6 +203,29 @@ describe("the start of an upload", () => {
         expect(A.map(issues, (issue) => issue.path)).toEqual([["chunkCount"]])
       }),
     runs
+  )
+
+  it.effect("is sent and read back as itself, for every start the browser can announce", () =>
+    starts.verifyRoundTripEffect(runs.arbitrary)
+  )
+
+  // The words are this repository's own, in the 400 the browser gets: the pieces, the rows, and why.
+  it.effect("refuses three pieces for two rows, saying why on the number of pieces", () =>
+    starts
+      .decoding()
+      .failEffect(
+        { ...start, rowCount: 2, chunkCount: 3 },
+        `3 pieces cannot carry 2 rows: each carries one row at least and ${chunkRows} at most\n  at ["chunkCount"]`
+      )
+  )
+
+  it.effect("refuses two pieces for 1,200 rows, saying why on the number of pieces", () =>
+    starts
+      .decoding()
+      .failEffect(
+        { ...start, rowCount: 1200, chunkCount: 2 },
+        `2 pieces cannot carry 1200 rows: each carries one row at least and ${chunkRows} at most\n  at ["chunkCount"]`
+      )
   )
 
   it.prop(

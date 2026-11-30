@@ -7,6 +7,7 @@
 "use client"
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 
 import { cn } from "cn"
 import * as React from "react"
@@ -292,7 +293,10 @@ function ChartLegendContent({
 }
 
 // Helper to extract item config from a payload.
-function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key: string) {
+const getPayloadConfigFromPayload: {
+  (payload: unknown, key: string): (config: ChartConfig) => ChartConfig[string] | undefined
+  (config: ChartConfig, payload: unknown, key: string): ChartConfig[string] | undefined
+} = dual(3, (config: ChartConfig, payload: unknown, key: string): ChartConfig[string] | undefined => {
   if (typeof payload !== "object" || payload === null) {
     return undefined
   }
@@ -315,6 +319,6 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
   }
 
   return configLabelKey in config ? config[configLabelKey] : config[key]
-}
+})
 
 export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, ChartStyle }

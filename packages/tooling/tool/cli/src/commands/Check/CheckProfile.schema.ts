@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -101,8 +102,18 @@ export declare namespace AlwaysRunPath {
   export type Encoded = File.Encoded | Folder.Encoded | Named.Encoded
 }
 
-const file = (path: string, why: AlwaysRunKind) => AlwaysRunPath.cases.File.make({ path, kind: why })
-const folder = (path: string, why: AlwaysRunKind) => AlwaysRunPath.cases.Folder.make({ path, kind: why })
+const file: {
+  (why: AlwaysRunKind): (path: string) => AlwaysRunPath.File
+  (path: string, why: AlwaysRunKind): AlwaysRunPath.File
+} = dual(2, (path: string, why: AlwaysRunKind): AlwaysRunPath.File =>
+  AlwaysRunPath.cases.File.make({ path, kind: why })
+)
+const folder: {
+  (why: AlwaysRunKind): (path: string) => AlwaysRunPath.Folder
+  (path: string, why: AlwaysRunKind): AlwaysRunPath.Folder
+} = dual(2, (path: string, why: AlwaysRunKind): AlwaysRunPath.Folder =>
+  AlwaysRunPath.cases.Folder.make({ path, kind: why })
+)
 
 /**
  * The always-run list, the only one. `install`: the root manifest and lockfile, the shared compiler and turbo

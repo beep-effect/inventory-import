@@ -296,7 +296,10 @@ export function makeJobs(): ReadonlyArray<Job> {
 }
 
 /** m or pcs, with the unit the file's other lines for this SKU use as the suggestion, and how many say so. */
-const unitChoices = (target: Line, all: ReadonlyArray<Line>): ReadonlyArray<Choice> => {
+const unitChoices: {
+  (all: ReadonlyArray<Line>): (target: Line) => ReadonlyArray<Choice>
+  (target: Line, all: ReadonlyArray<Line>): ReadonlyArray<Choice>
+} = dual(2, (target: Line, all: ReadonlyArray<Line>): ReadonlyArray<Choice> => {
   const others = A.filter(
     all,
     (entry) => entry.sku === target.sku && entry.line !== target.line && entry.unit !== "length"
@@ -315,7 +318,7 @@ const unitChoices = (target: Line, all: ReadonlyArray<Line>): ReadonlyArray<Choi
       : Choice.make({ value: "m", label: "m" }),
     Choice.make({ value: "pcs", label: "pcs" })
   ]
-}
+})
 
 /** The region's rows: one per line that needs the person, for the jobs that are not left out. */
 export const questionRows = dual<
@@ -355,7 +358,10 @@ export function recheckLine(input: { readonly cells: Readonly<Record<string, str
 }
 
 /** Whether the person's decision settles a line's question, and how: the page counts from this, not the region. */
-const answerOf = (entry: Line, decision: O.Option<RowDecision>): "open" | "answered" | "out" =>
+const answerOf: {
+  (decision: O.Option<RowDecision>): (entry: Line) => "open" | "answered" | "out"
+  (entry: Line, decision: O.Option<RowDecision>): "open" | "answered" | "out"
+} = dual(2, (entry: Line, decision: O.Option<RowDecision>): "open" | "answered" | "out" =>
   O.match(entry.problem, {
     onNone: () => "answered",
     onSome: (problem) =>
@@ -382,6 +388,7 @@ const answerOf = (entry: Line, decision: O.Option<RowDecision>): "open" | "answe
         }
       })
   })
+)
 
 const JobStatus = LiteralKit(["ready", "waiting", "out"]).pipe(
   $I.annoteSchema("JobStatus", { description: "Where a job stands after reviewing its lines" })

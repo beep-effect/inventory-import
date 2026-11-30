@@ -12,6 +12,8 @@ import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -20,8 +22,9 @@ import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
-import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api"
 import {
   NotSentElsewhere,
   answeredFor,
@@ -37,7 +40,12 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-const someone = (id: string, organization: string) =>
+import { registryOnTestClock, settle } from "./TestWorld.fixture"
+
+const someone: {
+  (organization: string): (id: string) => O.Option<Member>
+  (id: string, organization: string): O.Option<Member>
+} = dual(2, (id: string, organization: string): O.Option<Member> =>
   O.some(
     Member.make({
       id: MemberId.make(id),
@@ -47,10 +55,9 @@ const someone = (id: string, organization: string) =>
       organizationName: DisplayName.make(organization)
     })
   )
+)
 const dana = someone("mem_dana", "org_prairie")
 const marcus = someone("mem_marcus", "org_prairie")
-
-const settle = Effect.sleep("10 millis")
 
 interface SaveServerShape {
   /** One save, sent as the person who pressed it. */
@@ -60,8 +67,8 @@ class SaveServer extends Context.Service<SaveServer, SaveServerShape>()(
   "@inventory/client/test/SignedIn.atoms.test/SaveServer"
 ) {}
 
-/** A page with one write, sent as the app's client sends it, and what the server got. */
-const world = () => {
+/** A page with one write, sent as the app's client sends it, and what the server got, on the test's clock. */
+const world = Effect.gen(function* () {
   const who = Atom.make(dana).pipe(Atom.keepAlive)
   const asked = Atom.make(false).pipe(Atom.keepAlive)
   const got: Array<string> = []
@@ -79,17 +86,19 @@ const world = () => {
   const save = makeApiAtoms(SaveServer).write<string>()({
     reactivityKeys: O.none()
   })((server, what) => server.save(what))
-  const registry = AtomRegistry.make({
-    initialValues: [provideApi(layer), provideMember(who), provideWhoIsSignedInAsked(asked)]
+  const registry = yield* registryOnTestClock({
+    api: layer,
+    initialValues: [provideMember(who), provideWhoIsSignedInAsked(asked)],
+    idleTTL: O.none()
   })
   registry.mount(save)
   return { registry, who, asked, got, save }
-}
+})
 
 describe("a write pressed while who is signed in is asked again", () => {
-  it.live("waits for the answer, and goes once it is the member who pressed it", () =>
+  it.effect("waits for the answer, and goes once it is the member who pressed it", () =>
     Effect.gen(function* () {
-      const t = world()
+      const t = yield* world
       t.registry.set(t.asked, true)
       t.registry.set(t.save, "a name")
       yield* settle
@@ -100,9 +109,9 @@ describe("a write pressed while who is signed in is asked again", () => {
     })
   )
 
-  it.live("is not sent as somebody else: it fails, saying why", () =>
+  it.effect("is not sent as somebody else: it fails, saying why", () =>
     Effect.gen(function* () {
-      const t = world()
+      const t = yield* world
       t.registry.set(t.asked, true)
       t.registry.set(t.save, "a name")
       yield* settle
@@ -118,9 +127,9 @@ describe("a write pressed while who is signed in is asked again", () => {
     })
   )
 
-  it.live("goes at once when nothing is asked", () =>
+  it.effect("goes at once when nothing is asked", () =>
     Effect.gen(function* () {
-      const t = world()
+      const t = yield* world
       t.registry.set(t.save, "a name")
       yield* settle
       expect(t.got).toEqual(["a name"])
@@ -162,7 +171,7 @@ describe("state of a screen that is not drawn for a moment", () => {
 })
 
 describe("state kept for the page", () => {
-  it.live("leaves memory the moment the member changes, though nothing reads it", () =>
+  it.effect("leaves memory the moment the member changes, though nothing reads it", () =>
     Effect.gen(function* () {
       const who = Atom.make(dana).pipe(Atom.keepAlive)
       const typed = keptOfMember(() => "")
@@ -190,9 +199,9 @@ describe("a session's answer, as a page takes it", () => {
     )
   }
 
-  it.live("is the page's while the member is the same, the page had nobody, or the person chose it", () =>
+  it.effect("is the page's while the member is the same, the page had nobody, or the person chose it", () =>
     Effect.gen(function* () {
-      const taken = yield* Effect.all(
+      const taking = yield* Effect.all(
         [
           take(dana, someone("mem_dana", "org_prairie"), false),
           take(O.none(), marcus, false),
@@ -200,21 +209,27 @@ describe("a session's answer, as a page takes it", () => {
           take(dana, someone("mem_dana_northline", "org_northline"), true)
         ],
         { concurrency: 1 }
-      )
+      ).pipe(Effect.forkChild)
+      // Time enough for each take's 5 ms, one after the other, so one that never answers ends as no answer.
+      yield* TestClock.adjust("20 millis")
+      const taken = yield* Fiber.join(taking)
       expect(A.map(taken, ({ answer, left }) => [O.isSome(answer), left])).toEqual(A.makeBy(4, () => [true, []]))
     })
   )
 
-  it.live("leaves the page, which never hears it, when it is anybody else, another organization or nobody", () =>
+  it.effect("leaves the page, which never hears it, when it is anybody else, another organization or nobody", () =>
     Effect.gen(function* () {
-      const taken = yield* Effect.all(
+      const taking = yield* Effect.all(
         [
           take(dana, marcus, false),
           take(dana, someone("mem_dana", "org_northline"), false),
           take(dana, O.none(), false)
         ],
         { concurrency: 1 }
-      )
+      ).pipe(Effect.forkChild)
+      // Each take waits its 5 ms for an answer that never comes, one after the other.
+      yield* TestClock.adjust("15 millis")
+      const taken = yield* Fiber.join(taking)
       expect(A.map(taken, ({ answer, left }) => [O.isSome(answer), left])).toEqual(A.makeBy(3, () => [false, ["left"]]))
     })
   )

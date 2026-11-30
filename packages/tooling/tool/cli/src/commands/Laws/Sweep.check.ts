@@ -26,6 +26,7 @@ import { err, out } from "../../Report.schema.ts"
 import {
   dualGeneratorsSpec,
   dualPlainSpec,
+  fnGenSpec,
   fnReturnSpec,
   opaqueStructsSpec,
   schemaTypesSpec,
@@ -44,11 +45,12 @@ const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
 
 /**
  * The laws the sweep reads; each ledger it emptied is deleted, and the law then allows only its exceptions. The
- * widened dual law's ledger is the one still held (goals/dual-everywhere), so `laws lower` lowers it.
+ * wrapped generators' ledger is the one still held (goals/fn-gen-everywhere), so `laws lower` lowers it.
  */
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,
   fnReturnSpec,
+  fnGenSpec,
   dualSpec,
   dualGeneratorsSpec,
   dualPlainSpec,

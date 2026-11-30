@@ -19,9 +19,10 @@
  * What is not read, each by name and by Benjamin's decision (`throwLeftOut`, explorations/ideal-architecture/
  * DECISIONS.md, "2026-11-29 — no `throw` statement, repository wide"): `.agents/` and `scratchpad/`, as for the `try`
  * law; the kit's vendored components and hooks (`packages/foundation/ui-system/ui/src/components/`, `packages/foundation/ui-system/ui/src/hooks/`), which
- * stage D leaves out of every Effect rule, whose throws fire only on a mistake the first render shows; the four
- * packages vendored from beep-effect (read from `VendorSubset.data.ts`), which beep-effect owns and which are not
- * edited here; and the helper's own file, which holds the one throw a test double may need.
+ * stage D leaves out of every Effect rule, whose throws fire only on a mistake the first render shows; the kit's
+ * defect helper, the one throw of the four packages vendored from beep-effect, which beep-effect owns and which is not
+ * edited here (explorations/ideal-architecture/decisions/2026-11-29-the-throw-law-reads-the-vendored-kit.md); and the
+ * test helper's own file, which holds the one throw a test double may need.
  *
  * @packageDocumentation
  */
@@ -36,7 +37,6 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { packages as kitPackages } from "../Vendor/VendorSubset.data.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
 import type { ThrowForm } from "./internal/throwCode.ts"
@@ -48,6 +48,12 @@ const $I = $RepoCliId.create("commands/Laws/Throw.rules")
 export const throwHelperFile = "packages/foundation/testing/test-throw/src/throwInTest.ts"
 
 /**
+ * The vendored kit's one `throw`: the defect its builders raise when misused while a module is being defined, a misuse
+ * no type can refuse. beep-effect owns it; every other vendored file is read.
+ */
+export const kitDefectFile = "packages/foundation/modeling/identity/src/Defect.ts"
+
+/**
  * What is not read, each from the root: a folder with its closing slash, a file by its whole path. Anything else git
  * would commit is read, a new folder included.
  */
@@ -56,7 +62,7 @@ export const throwLeftOut: ReadonlyArray<string> = [
   `${scratchpadFolder}/`,
   "packages/foundation/ui-system/ui/src/components/",
   "packages/foundation/ui-system/ui/src/hooks/",
-  ...A.map(kitPackages, ({ dir }) => `${dir}/`),
+  kitDefectFile,
   throwHelperFile
 ]
 

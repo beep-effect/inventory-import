@@ -1,5 +1,6 @@
 /**
- * Every exported schema generates only values it accepts (schema-first rule SF-7).
+ * Every exported schema generates only values it accepts (schema-first rule SF-7), and the provider's cost rounds a
+ * half-millionth of a dollar up.
  *
  * @packageDocumentation
  */
@@ -8,9 +9,11 @@ import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
@@ -35,7 +38,10 @@ import { attemptCodecs, providerCodecs } from "../src/internal/plan.ts"
 const runs = { arbitrary: { runs: 50 } }
 
 /** `schema` generates only values it accepts. */
-const generatesOnlyValid = <Schema extends S.Top>(name: string, schema: Schema) =>
+const generatesOnlyValid: {
+  (name: string): <Schema extends S.Top>(schema: Schema) => void
+  <Schema extends S.Top>(schema: Schema, name: string): void
+} = dual(2, <Schema extends S.Top>(schema: Schema, name: string): void =>
   it.prop(
     name,
     [Arbitrary.schema(schema)],
@@ -44,25 +50,34 @@ const generatesOnlyValid = <Schema extends S.Top>(name: string, schema: Schema) 
     },
     runs
   )
+)
 
 describe("every schema generates only valid values", () => {
-  generatesOnlyValid("AttemptTimedOut", attemptCodecs.timedOut)
-  generatesOnlyValid("ModelId", ModelId)
-  generatesOnlyValid("ModelName", ModelName)
-  generatesOnlyValid("OffReason", OffReason)
-  generatesOnlyValid("ModelAccess", ModelAccess)
-  generatesOnlyValid("ModelUnavailable", ModelUnavailable)
-  generatesOnlyValid("ModelStatus", ModelStatus)
-  generatesOnlyValid("ModelTrouble", ModelTrouble)
-  generatesOnlyValid("ModelPrompt", ModelPrompt)
-  generatesOnlyValid("ProviderCostUsd", providerCodecs.costUsd)
-  generatesOnlyValid("ProviderErrorBody", providerCodecs.errorBody)
-  generatesOnlyValid("ReportedTokenCount", ReportedTokenCount)
-  generatesOnlyValid("ReportedTokenTotals", ReportedTokenTotals)
-  generatesOnlyValid("ModelUsage", ModelUsage)
-  generatesOnlyValid("ModelAnswered", ModelAnswered)
-  generatesOnlyValid("ModelPolicy", ModelPolicy)
-  generatesOnlyValid("OpenRouterSettings", OpenRouterSettings)
+  generatesOnlyValid(attemptCodecs.timedOut, "AttemptTimedOut")
+  generatesOnlyValid(ModelId, "ModelId")
+  generatesOnlyValid(ModelName, "ModelName")
+  generatesOnlyValid(OffReason, "OffReason")
+  generatesOnlyValid(ModelAccess, "ModelAccess")
+  generatesOnlyValid(ModelUnavailable, "ModelUnavailable")
+  generatesOnlyValid(ModelStatus, "ModelStatus")
+  generatesOnlyValid(ModelTrouble, "ModelTrouble")
+  generatesOnlyValid(ModelPrompt, "ModelPrompt")
+  generatesOnlyValid(providerCodecs.costUsd, "ProviderCostUsd")
+  generatesOnlyValid(providerCodecs.errorBody, "ProviderErrorBody")
+  generatesOnlyValid(ReportedTokenCount, "ReportedTokenCount")
+  generatesOnlyValid(ReportedTokenTotals, "ReportedTokenTotals")
+  generatesOnlyValid(ModelUsage, "ModelUsage")
+  generatesOnlyValid(ModelAnswered, "ModelAnswered")
+  generatesOnlyValid(ModelPolicy, "ModelPolicy")
+  generatesOnlyValid(OpenRouterSettings, "OpenRouterSettings")
+})
+
+describe("the provider's cost", () => {
+  // The day's model spend is counted in millionths, read from the provider's dollars through a float: an exact
+  // half-millionth is the tie the rounding decides, and it rounds up.
+  it.effect("reads half a millionth of a dollar as one millionth", () =>
+    new TestSchema.Asserts(providerCodecs.costUsd).decoding().succeedEffect(0.0000005, 1)
+  )
 })
 
 describe("provider token totals", () => {

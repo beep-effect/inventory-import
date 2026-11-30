@@ -20,6 +20,10 @@ can do about it.
 - **Every problem is said at once**, not one per attempt: a form names every field that is wrong, a file every row's
   problems with their columns and values; a refused request's `400` lists every wrong field. Check: in the record editor
   (Records page), an empty Name and a price with three decimals are both named after one press.
+- **A refused Save puts focus on the first marked box** (Benjamin, 2026-11-29, decision "where focus goes when a form
+  refuses a save"), in the order the boxes are on screen, whether the form's own check or the server refused it; a
+  problem said only of the form moves no focus. Every form on `@inventory/form` does it (`focusFirstMarked`). Check:
+  in Add person, press Add with the Email box empty and type at once: the letters land in Email.
 - **Problems in a person's data are data**: they come back as data the screen shows on their rows, never as a request
   error (an import's upload steps answer 200 with a `StagingOutcome`, and its review gives every row its reason).
   Request errors stay for what is not the person's data: signed out, not allowed, a record that is gone, the server
@@ -45,8 +49,9 @@ can do about it.
   upload and read no error words.
 - **A defect reads as a server error does**: "Something went wrong on our side. It may not have gone through. Reload
   the page to see what is stored before trying again." A defect in the browser may also mean the action did not go
-  through, so it never says "try again" first. Its text and stack go to the console as the whole cause, never to the
-  screen. Check: `packages/client/test/SayError.test.ts`, "saying a cause".
+  through, so it never says "try again" first. Its text and stack never reach the screen: in development the whole
+  cause goes to the console, and a deployed page's console says only that there was a defect, its tag and its
+  reference. Check: `packages/client/test/SayError.test.ts`, "saying a cause".
 - **A failure on our side has a reference, on a line of its own** (Benjamin, 2026-11-29): under the sentence,
   "Reference" and the whole trace id, 32 characters, in a toast and in an alert alike (`referenceLine(said)` for a
   text, `ReferenceLine` from `@inventory/ui/ReferenceLine` for a screen). Only the "on our side" sentence carries one:
@@ -99,10 +104,12 @@ can do about it.
   `@inventory/catalog-web/LazyScreen`, never `React.lazy`: one that did not load draws `NewerVersion` in its place, not
   a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk`), never `void import(…)`: one
   that does not load is logged at Debug, and no rejection goes unhandled. `React.lazy` stays only where a package
-  cannot import both the client and the UI: the data-table filters in `packages/ui` and the review's phone drawer.
+  cannot import both the client and the UI: the two data-table filters in `packages/foundation/ui-system/ui` and the
+  review's phone drawer.
   Check: `packages/client/test/SayError.test.ts` ("a chunk of the page's code that did not load, and a file moved on
   disk"), `packages/catalog/web/test/ReaderWorker.test.ts` and `packages/catalog/web/test/LazyScreen.test.ts`;
-  `rg 'React\.lazy\(|void import\(' apps packages --glob '!**/test/**'` names only those three places.
+  `rg 'React\.lazy\(' apps packages --glob '!**/test/**'` names only those three calls, and the same search for
+  `void import\(` names no code.
 - **A routine refusal is one log line with no stack** (Benjamin, 2026-11-29): a 403, a 404 or a 409 is the app
   working, not a bug. Every error class with a 4xx `httpApiStatus` declares its level, `[ErrorReporter.severity]`:
   Warn for a 409 and a 429, Info for the rest. The server's reporter (`apps/inventory/src/server/Observability.layer.ts`,
@@ -123,6 +130,13 @@ can do about it.
   `app.not_signed_in.cause`, and the person reads "You are signed in as someone else in this browser. Reload to carry
   on as them." for the second. Check: `packages/client/test/SayError.test.ts`, "says who is not signed in by its
   cause".
+- **A stale page says so before it reloads** (Benjamin, 2026-11-29): a page opened for one member, once the browser's
+  session is somebody else's or has ended, shows that sentence over the page with a Reload button and stays as it is
+  until the person presses it (`stalePage` and `reloadStalePage` in `@inventory/access-web/Session`, drawn by
+  `StalePage` in the app's frame). Until then it asks and writes nothing as whoever is signed in now. The person's own
+  sign-out, sign-in as another account and switch of organization still go at once. Check:
+  `apps/inventory/test/web/session.test.ts`, "says so first, and is left only when the person presses Reload"; change
+  the session in another tab, press a page, and read the sentence.
 - **A confirm or take-back that fails on our side leaves an Activity entry** (Benjamin, 2026-11-29): "Import failed,
   nothing was written" or "Take-back failed, nothing was changed", with the file's name, who tried and the reference
   (the request's trace id, `Activity.reference`; none when no span is there), and no count. Only a defect writes it:

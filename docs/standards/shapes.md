@@ -84,8 +84,25 @@ export const pageOf = Effect.fn("Items.pageOf")(function* (
 })
 ```
 
+A function that returns `Effect.gen(…)` is a generator too, written the long way round, and is written `Effect.fn` or
+`Effect.fnUntraced` the same way (Benjamin's standing rule; [generators are Effect.fn](../../explorations/ideal-architecture/decisions/2026-11-29-generators-are-effect-fn.md)):
+`Effect.fn("name")` for a named step, `Effect.fnUntraced` for a callback or a loop. A `.pipe(…)` after the gen moves
+to the generator's own pipeables, which are given the call's values after the effect.
+
+```ts
+// Not: const attempt = (triesLeft: number): Effect.Effect<Saved> => Effect.gen(function* () { … }).pipe(Effect.orDie)
+const attempt: (triesLeft: number) => Effect.Effect<Saved> = Effect.fnUntraced(
+  function* (triesLeft: number): Effect.fn.Return<Saved, SchemaError> { … },
+  Effect.orDie
+)
+```
+
+A value is not a function: `const run = Effect.gen(function* () { … })` stays as it is.
+
 Check: `bun run beep laws fn-return` (`fn-return:check`) refuses a generator handed to `Effect.fn` or
-`Effect.fnUntraced` whose return type is not `Effect.fn.Return<…>`. A function that is not a generator is not read.
+`Effect.fnUntraced` whose return type is not `Effect.fn.Return<…>`, and a function that is not a generator but returns
+`Effect.gen(…)`, chained or not. Its second half keeps a ledger, `packages/tooling/tool/cli/ledgers/fn-gen.json`, of the
+tests' `it.effect(…, () => Effect.gen(…))`, which only falls until goals/fn-gen-everywhere deletes it.
 
 ## SH-3. Every named generator, and every named function at module scope, of two values or more is dual
 
@@ -124,8 +141,8 @@ const servedIn: {
 
 Check: `bun run beep laws dual` (`dual:check`) holds this with three readers: the older rule on helpers that name
 their subject `self`, `cause`, `error` or `input`, R3's named generators, and the widened rule's plain functions. The
-first two keep no ledger: goals/shape-rules emptied and deleted them. The widened rule's ledger
-(`packages/tooling/tool/cli/ledgers/dual.json`) only falls until goals/dual-everywhere deletes it.
+first two keep no ledger: goals/shape-rules emptied and deleted them. The widened rule keeps none either:
+goals/dual-everywhere emptied and deleted its ledger on 2026-11-29.
 
 ## The laws' lists
 
