@@ -55,13 +55,18 @@
       ],
       "outputs": []
     },
-    // Every block of a model is in the file its ending names, a file with a block's ending holds only that block, and
-    // `.command.ts` and `.external.ts` are kept for their block (`beep laws block-files`).
+    // Every block of a model is in the file its ending names, a file with a block's ending holds only that block,
+    // `.command.ts` and `.external.ts` are kept for their block, and in a UI package src/internal/ holds identity.ts
+    // and nothing else, but in the files its ledger names (`beep laws block-files`). It reads the app too.
     "//#block-files:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
       "inputs": [
-        "packages/**/package.json",
-        "packages/**/src/**/*.{ts,tsx}",
+        "{apps,packages}/**/package.json",
+        "{apps,packages}/**/src/**/*.{ts,tsx,mts,cts}",
+        "packages/**/test/**/*.{ts,tsx,mts,cts}",
         "!**/node_modules/**",
+        "**/ledgers/block-files.json",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []

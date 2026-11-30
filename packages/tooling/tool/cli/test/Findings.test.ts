@@ -16,6 +16,7 @@ import { expectTypeOf } from "vitest"
 
 import type { Line } from "../src/Report.schema.ts"
 import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import { BlockFilesFinding, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
 import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import {
@@ -78,6 +79,71 @@ const members: {
       }
     })
 )
+
+members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSentence, {
+  Held: [
+    BlockFilesFinding.cases.Held.make({ files: 1306, packages: 34, listed: 88 }),
+    "out: block-files:check OK  1306 files in 34 packages, each ending a kind its layer holds and each block in the file its ending names, but the 88 files ledgers/block-files.json lists, each at its number"
+  ],
+  Refused: [
+    BlockFilesFinding.cases.Refused.make({}),
+    "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
+  ],
+  Misplaced: [
+    BlockFilesFinding.cases.Misplaced.make({
+      file: "packages/shop/domain/src/Shop.rules.ts",
+      line: 2,
+      name: "Shop",
+      block: "Domain.Aggregate",
+      write: "rename the file to Shop.aggregate.ts"
+    }),
+    "err:   packages/shop/domain/src/Shop.rules.ts:2 declares Shop with Domain.Aggregate: rename the file to Shop.aggregate.ts"
+  ],
+  Unfilled: [
+    BlockFilesFinding.cases.Unfilled.make({
+      file: "packages/shop/domain/src/Watch.policy.ts",
+      ending: ".policy.ts",
+      block: "Domain.Policy",
+      write: "declare its Domain.Policy here, or give the file the ending of what it holds"
+    }),
+    "err:   packages/shop/domain/src/Watch.policy.ts ends .policy.ts, which is kept for Domain.Policy, and declares none: declare its Domain.Policy here, or give the file the ending of what it holds"
+  ],
+  Unread: [
+    BlockFilesFinding.cases.Unread.make({ file: "packages/shop/domain/src/Odd.view.ts", why: "Unexpected token" }),
+    "err:   packages/shop/domain/src/Odd.view.ts could not be read, so its blocks were not checked: Unexpected token"
+  ],
+  Unshaped: [
+    BlockFilesFinding.cases.Unshaped.make({
+      file: "packages/shop/web/src/Items.rules.ts",
+      line: 1,
+      says: "imports Event by name from ./Opened.event.ts",
+      write: "import the file whole"
+    }),
+    "err:   packages/shop/web/src/Items.rules.ts:1 imports Event by name from ./Opened.event.ts: import the file whole"
+  ],
+  Unkind: [
+    BlockFilesFinding.cases.Unkind.make({
+      file: "packages/review/src/internal/parts.tsx",
+      says: "sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else",
+      write: "move it to the folder of its module and give it the ending of its kind"
+    }),
+    "err:   packages/review/src/internal/parts.tsx sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else: move it to the folder of its module and give it the ending of its kind"
+  ],
+  Standing: [
+    BlockFilesFinding.cases.Standing.make({
+      file: "packages/review/src/internal/parts.tsx",
+      grew: false,
+      words: "is listed in ledgers/block-files.json but breaks the rule no more: take its line off"
+    }),
+    "err:   packages/review/src/internal/parts.tsx  is listed in ledgers/block-files.json but breaks the rule no more: take its line off"
+  ],
+  Ledger: [
+    BlockFilesFinding.cases.Ledger.make({
+      said: "packages/review/src/internal/sizing.ts  is in packages/review/ledgers/block-files.json but not on main: a ledger only loses files. Fix the file instead"
+    }),
+    "err:   packages/review/src/internal/sizing.ts  is in packages/review/ledgers/block-files.json but not on main: a ledger only loses files. Fix the file instead"
+  ]
+})
 
 members<DeprecatedApisFinding>("laws deprecated-apis", DeprecatedApisFinding, deprecatedApisSentence, {
   Clean: [
