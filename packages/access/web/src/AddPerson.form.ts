@@ -12,7 +12,6 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -80,13 +79,7 @@ class AddPersonFields extends S.Opaque<AddPersonFields, { readonly brand: unique
  * email as typed, and the role chosen.
  */
 export const AddPersonForm = AddPersonFields.pipe(
-  S.decodeTo(
-    S.toType(AddPerson),
-    SchemaTransformation.transform({
-      decode: (fields: AddPersonFields): AddPerson => AddPerson.make({ email: fields.email, role: fields.role }),
-      encode: (sent: AddPerson): AddPersonFields => AddPersonFields.make(sent)
-    })
-  ),
+  S.decodeTo(S.toType(AddPerson)),
   $I.annoteSchema("AddPersonForm", { description: "The Add person form, read into the AddPerson that is sent" })
 )
 

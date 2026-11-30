@@ -7,8 +7,8 @@
  */
 
 import { RegistryContext } from "@effect/atom-react"
-import { describe, expect, it, layer } from "@effect/vitest"
-import { assertDefined, assertFailure, assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assert, describe, expect, it, layer } from "@effect/vitest"
+import { assertDefined, assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
@@ -21,6 +21,7 @@ import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as References from "effect/References"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -46,8 +47,11 @@ import { vi } from "vitest"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthRefused, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 
-import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { SignIn } from "@inventory/access-web/SignIn"
+import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
+import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
 import {
   SignInForm,
   SignUpForm,
@@ -64,7 +68,11 @@ import {
 import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 import { Problems, noProblems, plainSentence, saidOfForm } from "@inventory/form/Form"
 import { drawnIn } from "@inventory/form/FormHook"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { DisplayName } from "@inventory/kernel/Text"
 import * as Buttons from "@inventory/ui/components/button"
+import * as Cards from "@inventory/ui/components/card"
+import * as Inputs from "@inventory/ui/components/input"
 
 import { createOrganization } from "../src/internal/firstOrganization.ts"
 /** Problems said on boxes, none of the form. */
@@ -76,11 +84,15 @@ import { makeRegistry, mount } from "./Fixtures.ts"
 
 const $I = $AccessWebId.create("SignInTest")
 
-const providerCreate = vi.hoisted(() => vi.fn<BetterAuthClient["createOrganization"]>())
+const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
+  providerCreate: vi.fn<BetterAuthClient["createOrganization"]>(),
+  providerSignIn: vi.fn<BetterAuthClient["signIn"]>(),
+  providerPreload: vi.fn<() => Effect.Effect<void>>()
+}))
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
-    preload: Effect.void,
-    signIn: () => Effect.void,
+    preload: Effect.suspend(() => providerPreload()),
+    signIn: providerSignIn,
     signUp: () => Effect.void,
     signOut: Effect.void,
     setActiveOrganization: () => Effect.void,
@@ -752,6 +764,175 @@ describe("signing up, through a stand-in for Better Auth", () => {
   )
 })
 
+const drawOn = (registry: AtomRegistry.AtomRegistry) => (screen: React.ReactNode) =>
+  ReactDOMServer.renderToStaticMarkup(React.createElement(RegistryContext.Provider, { value: registry }, screen))
+
+const signInFeatures = (signUp: SignUpOffer) =>
+  SignInFeatures.make({ signUp, pwnedPasswordCheck: false, testAccounts: O.none() })
+
+it.effect.each([
+  { offer: "unknown", features: O.none<SignInFeatures>() },
+  { offer: SignUpOffer.Enum.closed, features: O.some(signInFeatures(SignUpOffer.Enum.closed)) },
+  { offer: SignUpOffer.Enum.invited, features: O.some(signInFeatures(SignUpOffer.Enum.invited)) },
+  { offer: SignUpOffer.Enum.open, features: O.some(signInFeatures(SignUpOffer.Enum.open)) }
+] as const)(
+  "offers account creation according to $offer features",
+  Effect.fnUntraced(function* ({
+    offer,
+    features
+  }: {
+    readonly offer: SignUpOffer | "unknown"
+    readonly features: O.Option<SignInFeatures>
+  }): Effect.fn.Return<void, never, Scope.Scope> {
+    const registry = yield* makeRegistry()
+    const button = vi.spyOn(Buttons, "Button")
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        button.mockRestore()
+      })
+    )
+    const draw = () => drawOn(registry)(React.createElement(SignIn, { features }))
+
+    expect(draw()).toContain(">Sign in</h1>")
+    const offered = A.findFirst(button.mock.calls, ([props]) => props.children === "Create an account")
+    if (offer === "unknown" || offer === SignUpOffer.Enum.closed) {
+      assertNone(offered)
+      return
+    }
+    assert(O.isSome(offered), "Account creation button is offered")
+    const click = offered.value[0].onClick
+    assertDefined(click)
+    Reflect.apply(click, undefined, [])
+    const account = draw()
+    expect(account).toContain(">Create an account</h1>")
+    if (offer === SignUpOffer.Enum.invited) expect(account).toContain("For an email that has been invited.")
+    else expect(account).not.toContain("For an email that has been invited.")
+  })
+)
+
+it.effect(
+  "signs in as the second test account and says its refusal on the visible sign-up form",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const registry = yield* makeRegistry()
+    const button = vi.spyOn(Buttons, "Button")
+    const inForm = vi.spyOn(signInForm, "useForm")
+    const upForm = vi.spyOn(signUpForm, "useForm")
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        button.mockRestore()
+        inForm.mockRestore()
+        upForm.mockRestore()
+        providerSignIn.mockReset()
+      })
+    )
+    providerSignIn.mockImplementation(() =>
+      refusal({ status: O.some(401), sentence: O.some("Invalid email or password") })
+    )
+    yield* AtomRegistry.mount(registry, signInForm.submit)
+    const password = "local-test-password"
+    const accounts = [
+      TestAccount.make({
+        name: DisplayName.make("Dana"),
+        email: AccountEmail.make("dana@example.test"),
+        memberships: []
+      }),
+      TestAccount.make({
+        name: DisplayName.make("Marcus"),
+        email: AccountEmail.make("marcus@example.test"),
+        memberships: []
+      })
+    ]
+    const features = SignInFeatures.make({
+      ...signInFeatures(SignUpOffer.Enum.open),
+      testAccounts: TestAccountsOffer.makeOption({ accounts, password })
+    })
+    const draw = () => drawOn(registry)(React.createElement(SignIn, { features: O.some(features) }))
+    draw()
+    const inApi = inForm.mock.results[0]?.value
+    const upApi = upForm.mock.results[0]?.value
+    assertDefined(inApi)
+    assertDefined(upApi)
+    inForm.mockReturnValue(inApi)
+    upForm.mockReturnValue(upApi)
+    yield* mount(inApi.mount)
+    yield* mount(upApi.mount)
+
+    const switchButton = A.findFirst(button.mock.calls, ([props]) => props.children === "Create an account")
+    assert(O.isSome(switchButton), "Account creation button is present")
+    const switchForm = switchButton.value[0].onClick
+    assertDefined(switchForm)
+    Reflect.apply(switchForm, undefined, [])
+    button.mockClear()
+    const signUp = draw()
+    expect(signUp).toContain(">Create an account</h1>")
+    expect(signUp).toContain(" as Marcus</span>")
+    const testButtons = A.filter(button.mock.calls, ([props]) => props.variant === "outline" && props.size === "sm")
+    expect(testButtons).toHaveLength(2)
+    const second = A.get(testButtons, 1)
+    assert(O.isSome(second), "Second account button is present")
+    const click = second.value[0].onClick
+    assertDefined(click)
+    Reflect.apply(click, undefined, [])
+    yield* Effect.exit(AtomRegistry.getResult(registry, signInForm.submit, { suspendOnWaiting: true }))
+    expect(providerSignIn.mock.calls).toEqual([[Credentials.make({ email: "marcus@example.test", password })]])
+    expect(draw()).toContain("Invalid email or password")
+    expect(upApi.state.errors).toContainEqual(plainSentence("Invalid email or password"))
+    expect(inApi.state.errors).toEqual([])
+  })
+)
+
+it.effect(
+  "logs a preload defect once at Debug and leaves both forms clear",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const registry = yield* makeRegistry()
+    const inForm = vi.spyOn(signInForm, "useForm")
+    const upForm = vi.spyOn(signUpForm, "useForm")
+    const log = vi.fn()
+    const logged = yield* Deferred.make<void>()
+    const previous = pageRuntime()
+    const runtime = ManagedRuntime.make(
+      Layer.mergeAll(
+        Layer.succeed(References.MinimumLogLevel, "Debug"),
+        Logger.layer([
+          Logger.make(({ logLevel, message }) => {
+            log(logLevel, message)
+            Deferred.doneUnsafe(logged, Effect.void)
+          })
+        ])
+      )
+    )
+    installPageRuntime(runtime)
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        installPageRuntime(previous)
+        inForm.mockRestore()
+        upForm.mockRestore()
+        providerPreload.mockReset()
+      }).pipe(Effect.andThen(runtime.disposeEffect))
+    )
+    providerPreload.mockReturnValue(Effect.die(Invariant.make({ message: "Private preload rejection" })))
+    const capture = vi.fn<() => void>()
+    const Screen = () => {
+      const screen = SignIn({ features: O.none() })
+      assert(React.isValidElement<Pick<React.ComponentProps<"div">, "onPointerEnter">>(screen))
+      const enter = screen.props.onPointerEnter
+      assertDefined(enter)
+      capture.mockImplementation(() => Reflect.apply(enter, undefined, []))
+      return screen
+    }
+    drawOn(registry)(React.createElement(Screen))
+    capture()
+    yield* Deferred.await(logged)
+    expect(log.mock.calls).toEqual([["Debug", ["Better Auth preload failed"]]])
+    const inApi = inForm.mock.results[0]?.value
+    const upApi = upForm.mock.results[0]?.value
+    assertDefined(inApi)
+    assertDefined(upApi)
+    expect(inApi.state.errors).toEqual([])
+    expect(upApi.state.errors).toEqual([])
+  })
+)
+
 it.effect(
   "carries credentials both ways, keeps account details and clears the previous refusal when switching forms",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
@@ -900,8 +1081,37 @@ it.effect.each(["success", "refusal"])(
     yield* AtomRegistry.mount(registry, createOrganization)
     const onCreated = vi.fn()
     const name = "North Line"
-    registry.set(createOrganization, { name, onCreated })
+    const card = vi.spyOn(Cards, "CardContent")
+    const input = vi.spyOn(Inputs, "Input")
+    const button = vi.spyOn(Buttons, "Button")
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        card.mockRestore()
+        input.mockRestore()
+        button.mockRestore()
+      })
+    )
+    const draw = () => {
+      button.mockClear()
+      return drawOn(registry)(React.createElement(CreateOrganization, { onCreated, onSignOut: vi.fn() }))
+    }
+    draw()
+    const change = input.mock.lastCall?.[0].onChange
+    assertDefined(change)
+    Reflect.apply(change, undefined, [{ target: { value: name } }])
+    draw()
+    const form = card.mock.lastCall?.[0].children
+    assert(React.isValidElement<React.ComponentProps<"form">>(form))
+    expect(form.type).toBe("form")
+    const submit = form.props.onSubmit
+    assertDefined(submit)
+    Reflect.apply(submit, undefined, [{ preventDefault: vi.fn() }])
     const sent = yield* Deferred.await(arrived)
+    const waiting = draw()
+    const pendingButton = A.findFirst(button.mock.calls, ([props]) => props.type === "submit")
+    assert(O.isSome(pendingButton), "Pending submit button is present")
+    expect(pendingButton.value[0].disabled).toBe(true)
+    expect(waiting).toContain('aria-label="Loading"')
     expect(sent.slug).toMatch(/^north-line-[0-9a-f]{6}$/)
     expect(providerCreate.mock.calls).toEqual([[NewOrganization.make({ name, slug: sent.slug })]])
     expect(onCreated).not.toHaveBeenCalled()
@@ -913,7 +1123,15 @@ it.effect.each(["success", "refusal"])(
       Effect.result
     )
     if (outcome === "success") assertSuccess(result, undefined)
-    else assertFailure(result, refused)
+    else {
+      assertFailure(result, refused)
+      const settled = draw()
+      const enabledButton = A.findFirst(button.mock.calls, ([props]) => props.type === "submit")
+      assert(O.isSome(enabledButton), "Settled submit button is present")
+      expect(enabledButton.value[0].disabled).toBe(false)
+      expect(settled).toContain("Organization refused")
+      expect(settled).not.toContain('aria-label="Loading"')
+    }
     expect(onCreated).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0)
     expect(A.filter(spans, (name) => name === "SignIn.createOrganization")).toHaveLength(1)
   })

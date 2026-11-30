@@ -11,6 +11,8 @@ import type * as M0 from "@inventory/access-web/AddPerson"
 import type * as M1 from "@inventory/access-web/Session"
 import type * as M2 from "@inventory/access-web/SignInForm"
 
+import type * as M3 from "../src/internal/People.atoms.ts"
+
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
     expectTypeOf<M0.AddPersonForm.Encoded>().toEqualTypeOf<typeof M0.AddPersonForm.Encoded>()
@@ -22,6 +24,9 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M1.SwitchRefused.Encoded>().toEqualTypeOf<typeof M1.SwitchRefused.Encoded>()
     expectTypeOf<M2.SignInForm.Encoded>().toEqualTypeOf<typeof M2.SignInForm.Encoded>()
     expectTypeOf<M2.SignInRefused.Encoded>().toEqualTypeOf<typeof M2.SignInRefused.Encoded>()
+    expectTypeOf<M2.SignUpFieldRefused.Encoded>().toEqualTypeOf<typeof M2.SignUpFieldRefused.Encoded>()
     expectTypeOf<M2.SignUpForm.Encoded>().toEqualTypeOf<typeof M2.SignUpForm.Encoded>()
+    expectTypeOf<M3.RoleChange.Encoded>().toEqualTypeOf<typeof M3.RoleChange.Encoded>()
+    expectTypeOf<M3.Row.Encoded>().toEqualTypeOf<typeof M3.Row.Encoded>()
   })
 })

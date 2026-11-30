@@ -9,6 +9,7 @@
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -37,7 +38,11 @@ import { withPageContext } from "./internal/pageContext.ts"
 import { roleWords } from "./internal/roleWords.ts"
 
 /** Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. */
-const preloadAuth = Atom.fn((_: void) => withPageContext(betterAuthClient.preload))
+const preloadAuth = Atom.fn((_: void) =>
+  withPageContext(
+    betterAuthClient.preload.pipe(Effect.catchDefect(() => Effect.logDebug("Better Auth preload failed")))
+  )
+)
 
 /** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)"). */
 const membershipsOf = (account: TestAccount) =>

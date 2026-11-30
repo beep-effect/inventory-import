@@ -5,7 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertFailure, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -14,14 +14,43 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { AddPerson } from "@inventory/access-contract/People/People.payload"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { AddPersonForm } from "@inventory/access-web/AddPerson"
 import { SessionView, StaleAnotherMember, StaleNoSession, StalePage } from "@inventory/access-web/Session"
-import { SignInForm, SignUpForm } from "@inventory/access-web/SignInForm"
+import { SignInForm, SignUpFieldRefused, SignUpForm } from "@inventory/access-web/SignInForm"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
+
+import { RoleChange, Row } from "../src/internal/People.atoms.ts"
+
+it("generates valid People rows and role changes", () => {
+  new TestSchema.Asserts(Row).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(RoleChange).arbitrary().verifyGeneration()
+})
+
+it("documents the pending role write and the selected role", () => {
+  expect(S.resolveAnnotationsKey(Row.fields.saving)?.description).toBe("Whether this row's role write is pending.")
+  expect(S.resolveAnnotationsKey(RoleChange.fields.role)?.description).toBe("The new role selected for the write.")
+})
+
+it.effect(
+  "rejects blank field refusals and preserves the provider's original spacing",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const schema = new TestSchema.Asserts(SignUpFieldRefused)
+    const reason = "  Use another email.  "
+    const decoded = SignUpFieldRefused.make({ field: "email", reason })
+    const encoded = yield* S.encodeEffect(SignUpFieldRefused)(decoded)
+    expect(encoded.reason).toBe(reason)
+    yield* schema.decoding().failEffect({ ...encoded, reason: "" }, 'Expected a nonblank sentence\n  at ["reason"]')
+    yield* schema
+      .decoding()
+      .failEffect({ ...encoded, reason: " \t\n" }, 'Expected a nonblank sentence\n  at ["reason"]')
+    yield* schema.decoding().succeedEffect(encoded, decoded)
+  })
+)
 
 it("generates valid sign-in values", () => {
   new TestSchema.Asserts(SignInForm).arbitrary().verifyGeneration()
@@ -34,6 +63,17 @@ it("generates valid sign-up values", () => {
 it("generates valid Add person values", () => {
   new TestSchema.Asserts(AddPersonForm).arbitrary().verifyGeneration()
 })
+
+it.effect(
+  "encodes an Add person payload back to its form fields",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const email = AccountEmail.make("sam@example.test")
+    const schema = new TestSchema.Asserts(AddPersonForm)
+    const payload = AddPerson.make({ email, role: "editor" })
+    yield* schema.decoding().succeedEffect({ email: "  Sam@Example.test ", role: "editor" }, payload)
+    yield* schema.encoding().succeedEffect(payload, { email, role: "editor" })
+  })
+)
 
 it("generates valid stale-page values for both causes", () => {
   new TestSchema.Asserts(StalePage).arbitrary().verifyGeneration()
@@ -87,7 +127,7 @@ it.each(["actor", "email", "features", "organizations"] as const)("requires load
   const paths = S.decodeUnknownResult(SessionView)(incomplete).pipe(
     Result.mapError(({ issue }) => A.map(issuePaths(issue).issues, ({ path }) => path))
   )
-  expect(paths).toEqual(Result.fail([[key]]))
+  assertFailure(paths, [[key]])
 })
 
 const features = SignInFeatures.make({ pwnedPasswordCheck: false, testAccounts: O.none() })

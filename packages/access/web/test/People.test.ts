@@ -22,6 +22,7 @@ import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { addOpen, addPersonForm } from "@inventory/access-web/AddPerson"
 import { auditEvents } from "@inventory/access-web/AuditEvents"
 import { PeoplePage } from "@inventory/access-web/People"
 import { actor as signedIn } from "@inventory/access-web/Session"
@@ -30,10 +31,13 @@ import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
 import type { ListTable } from "@inventory/ui/ListTable"
+import * as Dialogs from "@inventory/ui/components/dialog"
+import { NativeSelect } from "@inventory/ui/components/native-select"
 
 import type { PersonRow } from "../src/internal/People.atoms.ts"
 import { changeRole, people, peopleRows, remove, setRole } from "../src/internal/People.atoms.ts"
-import { accessRegistry } from "./Fixtures.ts"
+import { submitForm } from "../src/internal/forms.ts"
+import { accessRegistry, mount } from "./Fixtures.ts"
 
 const toast = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast: { error: toast } }))
@@ -58,6 +62,18 @@ const sam = Person.make({
 })
 const reconciledSam = Person.make({ ...sam, name: "Samuel Okafor" })
 const danaAsEditor = Person.make({ ...dana, role: "editor" })
+const admin = Member.make({
+  id: dana.memberId,
+  name: DisplayName.make(dana.name),
+  role: "admin",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: DisplayName.make("Prairie Tools")
+})
+
+const drawPeople = (registry: AtomRegistry.AtomRegistry) =>
+  ReactDOMServer.renderToStaticMarkup(
+    React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(PeoplePage))
+  )
 
 const lastAdmin = LastAdmin.make({ reason: Sentence.make("This organization must have an admin.") })
 const encodeList = S.encodeEffect(S.toCodecJson(S.Array(Person)))
@@ -191,23 +207,26 @@ it.effect.each([
     readonly canEdit: boolean
   }): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     table.mockClear()
-    const actor = Member.make({
-      id: dana.memberId,
-      name: DisplayName.make(dana.name),
-      role,
-      organizationId: OrganizationId.make("org_prairie"),
-      organizationName: DisplayName.make("Prairie Tools")
-    })
+    const actor = Member.make({ ...admin, role })
     const withoutEmail = Person.make({ ...sam, memberId: MemberId.make("mem_lee"), name: "Lee", email: O.none() })
-    const body = yield* encodeList([sam, withoutEmail])
-    const network = HttpClient.make((request) =>
-      Effect.sync(() => HttpClientResponse.fromWeb(request, Response.json(body)))
+    const body = yield* encodeList([sam, dana, withoutEmail])
+    const arrived = yield* Deferred.make<string>()
+    const answer = yield* Deferred.make<Response>()
+    const network = HttpClient.make(
+      Effect.fnUntraced(function* (
+        request: HttpClientRequest.HttpClientRequest,
+        url: URL
+      ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
+        if (request.method === "GET") return HttpClientResponse.fromWeb(request, Response.json(body))
+        yield* Deferred.succeed(arrived, url.pathname)
+        const response = yield* Deferred.await(answer)
+        return HttpClientResponse.fromWeb(request, response)
+      })
     )
     const registry = yield* accessRegistry({ network, initialValues: [[signedIn, O.some(actor)]] })
+    yield* AtomRegistry.mount(registry, setRole)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }).pipe(Effect.orDie)
-    const page = ReactDOMServer.renderToStaticMarkup(
-      React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(PeoplePage))
-    )
+    const page = drawPeople(registry)
     const listed = table.mock.lastCall
     assertDefined(listed)
     const columns = registry.get(listed[0].columns)
@@ -225,16 +244,107 @@ it.effect.each([
     const removeColumn = A.findFirst(columns, ({ id }) => id === "actions")
     if (canEdit) {
       expect(page).toContain("Add a person")
-      expect(samRole).toMatchObject({ props: { "aria-label": "Role of Sam Okafor" } })
+      assert(React.isValidElement<React.ComponentProps<typeof NativeSelect>>(samRole), "Sam has a role selector")
+      expect(samRole.type).toBe(NativeSelect)
+      expect(samRole.props).toMatchObject({ "aria-label": "Role of Sam Okafor", disabled: false, value: "viewer" })
       assert(O.isSome(removeColumn), "Remove column is present")
       const { cell: removeCell } = removeColumn.value
       assert(O.isSome(removeCell), "Remove column has a cell")
       const removeButton = ReactDOMServer.renderToStaticMarkup(removeCell.value(samRow.value))
       expect(removeButton).toContain("Remove")
+
+      const change = samRole.props.onChange
+      assertDefined(change)
+      Reflect.apply(change, undefined, [{ target: { value: "editor" } }])
+      expect(registry.get(setRole).waiting).toBe(true)
+      const route = yield* Deferred.await(arrived)
+      expect(route).toBe("/api/v1/people/mem_sam/role")
+      const selectorFor = (person: Person) => {
+        const row = A.findFirst(registry.get(listed[0].rows), (row) => row.person.memberId === person.memberId)
+        assert(O.isSome(row), "The member is still listed")
+        const selector = roleCell.value(row.value)
+        assert(React.isValidElement<React.ComponentProps<typeof NativeSelect>>(selector), "The role is editable")
+        return selector.props
+      }
+      expect(selectorFor(sam)).toMatchObject({ value: "editor", disabled: true })
+      expect(selectorFor(dana)).toMatchObject({ value: "admin", disabled: false })
+
+      const refused = yield* encodeRefusal(lastAdmin)
+      yield* Deferred.succeed(answer, Response.json(refused, { status: 409 }))
+      const result = yield* AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true }).pipe(Effect.result)
+      assertFailure(result, lastAdmin)
+      expect(selectorFor(sam)).toMatchObject({ value: "viewer", disabled: false })
     } else {
       expect(page).not.toContain("Add a person")
       assertNone(removeColumn)
       expect(samRole).toBe("Viewer")
     }
+  })
+)
+
+it.effect(
+  "lets go of a pending add when the dialog closes and reopens with blank fields",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<ReturnType<typeof submitForm>>, Scope.Scope> {
+    const arrived = yield* Deferred.make<void>()
+    const network = HttpClient.make(
+      Effect.fnUntraced(function* (
+        request: HttpClientRequest.HttpClientRequest
+      ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
+        if (request.method === "GET") return HttpClientResponse.fromWeb(request, Response.json([]))
+        yield* Deferred.succeed(arrived, undefined)
+        return yield* Effect.never
+      })
+    )
+    const registry = yield* accessRegistry({ network, initialValues: [[signedIn, O.some(admin)]] })
+    yield* AtomRegistry.mount(registry, addOpen)
+    yield* AtomRegistry.mount(registry, addPersonForm.submit)
+    const originalDialog = Dialogs.Dialog
+    const dialog = vi
+      .spyOn(Dialogs, "Dialog")
+      .mockImplementation((props) =>
+        React.createElement(originalDialog, props, props.open === true ? props.children : null)
+      )
+    const content = vi
+      .spyOn(Dialogs, "DialogContent")
+      .mockImplementation(({ children }) => React.createElement(React.Fragment, null, children))
+    const form = vi.spyOn(addPersonForm, "useForm")
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        dialog.mockRestore()
+        content.mockRestore()
+        form.mockRestore()
+      })
+    )
+
+    drawPeople(registry)
+    const onOpenChange = dialog.mock.lastCall?.[0].onOpenChange
+    assertDefined(onOpenChange)
+    onOpenChange(true)
+    drawPeople(registry)
+    const first = form.mock.results[0]?.value
+    assertDefined(first)
+    yield* mount(first.mount)
+    first.setFieldValue("email", "sam@example.test")
+    first.setFieldValue("role", "viewer")
+    yield* submitForm(() => first.handleSubmit())
+    yield* Deferred.await(arrived)
+    expect(registry.get(addPersonForm.submit).waiting).toBe(true)
+
+    const close = dialog.mock.lastCall?.[0].onOpenChange
+    assertDefined(close)
+    close(false)
+    expect(registry.get(addOpen)).toBe(false)
+    expect(registry.get(addPersonForm.submit).waiting).toBe(false)
+    form.mockClear()
+    drawPeople(registry)
+    expect(form).not.toHaveBeenCalled()
+
+    const reopen = dialog.mock.lastCall?.[0].onOpenChange
+    assertDefined(reopen)
+    reopen(true)
+    drawPeople(registry)
+    const reopened = form.mock.results[0]?.value
+    assertDefined(reopened)
+    expect(reopened.state.values).toEqual({ email: "", role: "editor" })
   })
 )

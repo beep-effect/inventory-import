@@ -28,11 +28,20 @@ import { $AccessWebId } from "./identity.ts"
 const $I = $AccessWebId.create("People")
 
 /** A person as the table shows them: with whether their role is being saved. */
-class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
-  S.Struct({ person: Person, saving: S.Boolean }).pipe(
-    $I.annoteSchema("PersonRow", { description: "A person and whether their role is being saved." })
-  )
+export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
+  S.Struct({
+    person: Person,
+    saving: S.Boolean.pipe(S.annotateKey({ description: "Whether this row's role write is pending." }))
+  }).pipe($I.annoteSchema("PersonRow", { description: "A person and whether their role is being saved." }))
 ) {}
+
+/** The encoded table row. */
+export declare namespace Row {
+  export interface Encoded {
+    readonly person: Person.Encoded
+    readonly saving: boolean
+  }
+}
 
 /** A member and the saving state displayed beside their role. */
 export type PersonRow = Row
@@ -46,11 +55,20 @@ export const people = shown(
 const savingRoles = Atom.make(HashSet.empty<MemberId>())
 
 /** A role change the person made on one row. */
-class RoleChange extends S.Opaque<RoleChange, { readonly brand: unique symbol }>()(
-  S.Struct({ person: Person, role: Role }).pipe(
-    $I.annoteSchema("RoleChange", { description: "The role chosen for one person." })
-  )
+export class RoleChange extends S.Opaque<RoleChange, { readonly brand: unique symbol }>()(
+  S.Struct({
+    person: Person,
+    role: Role.pipe(S.annotateKey({ description: "The new role selected for the write." }))
+  }).pipe($I.annoteSchema("RoleChange", { description: "The role chosen for one person." }))
 ) {}
+
+/** The encoded selection of a new role. */
+export declare namespace RoleChange {
+  export interface Encoded {
+    readonly person: Person.Encoded
+    readonly role: Role.Encoded
+  }
+}
 
 /** What sending a role change can fail with: whatever the client's `setRole` fails with. */
 type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setRole"]>> | NotSentElsewhere

@@ -76,7 +76,6 @@ const BrowserEmail = S.String.check(
   )
 ).pipe($I.annoteSchema("BrowserEmail", { description: "An email the browser's own check of an email box takes." }))
 
-const fieldSentence = S.decodeOption(S.Trim.check(S.isNonEmpty()))
 const BlankText = S.String.pipe(S.withConstructorDefault(Effect.succeed("")))
 
 /** A name of spaces only gets the same sentence as an empty box. */
@@ -167,17 +166,37 @@ export declare namespace SignInRefused {
   }
 }
 
+const FieldSentence = S.String.check(
+  S.isPattern(/\S/, {
+    identifier: "NonblankFieldSentence",
+    title: "Nonblank field sentence",
+    description: "Contains a non-whitespace character.",
+    message: "Expected a nonblank sentence"
+  })
+).pipe($I.annoteSchema("FieldSentence", { description: "A provider sentence with its original spacing." }))
+
 /** Better Auth refused one box when making an account, in the sentence the person already reads. */
-class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>()(
+export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>()(
   "SignUpFieldRefused",
   {
     field: S.Literals(["email", "password"]).pipe(
       S.annotateKey({ description: "The sign-up box Better Auth refused" })
     ),
-    reason: S.String.pipe(S.annotateKey({ description: "Better Auth's sentence for the person" }))
+    reason: FieldSentence.pipe(S.annotateKey({ description: "Better Auth's sentence for the person" }))
   },
   $I.annote("SignUpFieldRefused", { description: "Better Auth refused a sign-up email or password." })
 ) {}
+
+/** The encoded refusal of a sign-up field. */
+export declare namespace SignUpFieldRefused {
+  export interface Encoded {
+    readonly _tag: "SignUpFieldRefused"
+    readonly field: "email" | "password"
+    readonly reason: string
+  }
+}
+
+const isFieldSentence = S.is(FieldSentence)
 
 /** A refusal of Better Auth's in the person's sentence. */
 const refusedOf = (refused: BetterAuthRefused): SignInRefused => SignInRefused.make({ reason: authSentence(refused) })
@@ -185,8 +204,7 @@ const refusedOf = (refused: BetterAuthRefused): SignInRefused => SignInRefused.m
 /** The codes Better Auth defines for a duplicate account and the Have I Been Pwned plugin's password refusal. */
 const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused => {
   const { status, code, sentence } = refused
-  if (O.contains(status, 429) || O.isNone(sentence) || O.isNone(fieldSentence(sentence.value)))
-    return refusedOf(refused)
+  if (O.contains(status, 429) || O.isNone(sentence) || !isFieldSentence(sentence.value)) return refusedOf(refused)
   if (O.contains(code, "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") || O.contains(code, "USER_ALREADY_EXISTS")) {
     return SignUpFieldRefused.make({ field: "email", reason: sentence.value })
   }
