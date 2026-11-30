@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -17,12 +18,16 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowsAbout, savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { UploadState, progressOf, rowsOf } from "@inventory/catalog-web/UploadMachine"
 
-const reading = (rowsRead: number, about: number | null): UploadState =>
+const reading: {
+  (about: number | null): (rowsRead: number) => UploadState
+  (rowsRead: number, about: number | null): UploadState
+} = dual(2, (rowsRead: number, about: number | null): UploadState =>
   UploadState.cases.Reading.make({
     fileName: "items.csv",
     rowsRead,
     rows: rowsOf({ rowsAbout: O.fromNullOr(about), exact: false })
   })
+)
 
 describe("progress", () => {
   const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 120_000 }))

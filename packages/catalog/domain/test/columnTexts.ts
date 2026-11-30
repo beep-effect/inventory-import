@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -23,8 +24,14 @@ import type { Columns } from "@inventory/catalog-domain/Import/values/Columns.va
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 
 const pick = (index: number): ColumnPick => ColumnPick.make({ index, header: `Column ${index}`, examples: [] })
-const byItsHeading = (field: Field, index: number): ColumnMatch => matchedByHeading({ field, column: pick(index) })
-const byHand = (field: Field, index: number): ColumnMatch => matchedByPerson({ field, column: O.some(pick(index)) })
+const byItsHeading: {
+  (index: number): (field: Field) => ColumnMatch
+  (field: Field, index: number): ColumnMatch
+} = dual(2, (field: Field, index: number): ColumnMatch => matchedByHeading({ field, column: pick(index) }))
+const byHand: {
+  (index: number): (field: Field) => ColumnMatch
+  (field: Field, index: number): ColumnMatch
+} = dual(2, (field: Field, index: number): ColumnMatch => matchedByPerson({ field, column: O.some(pick(index)) }))
 
 /** What the file's headings give: five fields a column each, the other ten none found. */
 const headings: ReadonlyArray<ColumnMatch> = [

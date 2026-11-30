@@ -35,8 +35,12 @@ export const withoutAccept = (value: Value): Value => O.map(value, (decision) =>
 export const hasAccept = (value: Value): boolean =>
   O.exists(value, (decision) => A.isReadonlyArrayNonEmpty(decision.accepted))
 
-const isIn = (values: ReadonlyArray<Value> | undefined, one: Value): boolean =>
+const isIn: {
+  (one: Value): (values: ReadonlyArray<Value> | undefined) => boolean
+  (values: ReadonlyArray<Value> | undefined, one: Value): boolean
+} = dual(2, (values: ReadonlyArray<Value> | undefined, one: Value): boolean =>
   A.some(O.match(O.fromUndefinedOr(values), { onNone: A.empty, onSome: identity }), (other) => sameDecision(other, one))
+)
 
 export const rowsOf = (delta: DecisionDelta): RowChanges => ({
   ...R.map(delta.set, (decision) => O.some(decision)),
@@ -168,7 +172,10 @@ export const keeps: {
 )
 
 /** Every row of a save or a confirm is a decision a tab of hers sent. */
-const sent = (world: World, rows: RowChanges): void => {
+const sent: {
+  (rows: RowChanges): (world: World) => void
+  (world: World, rows: RowChanges): void
+} = dual(2, (world: World, rows: RowChanges): void => {
   for (const [row, value] of R.toEntries(rows))
     updateWorld(world, {
       sentByHer: R.set(world.current.sentByHer, row, [
@@ -176,7 +183,7 @@ const sent = (world: World, rows: RowChanges): void => {
         value
       ])
     })
-}
+})
 
 /** True when the decision sent is the one made, or what is left of it without its accept. */
 export const isPartOf: {
@@ -300,7 +307,10 @@ export const arrive: {
 })
 
 /** The person can see these decisions from now on. */
-const sees = (world: World, decisions: SavedDecisions): void => {
+const sees: {
+  (decisions: SavedDecisions): (world: World) => void
+  (world: World, decisions: SavedDecisions): void
+} = dual(2, (world: World, decisions: SavedDecisions): void => {
   for (const row of ["a", "b", "c"]) {
     updateWorld(world, {
       couldSee: R.set(world.current.couldSee, row, [
@@ -309,7 +319,7 @@ const sees = (world: World, decisions: SavedDecisions): void => {
       ])
     })
   }
-}
+})
 
 /** A view is put into the tab's: never one of an earlier revision, and an ask that is out is issued again. */
 export const put: {
@@ -324,7 +334,10 @@ export const put: {
 })
 
 /** Only decisions the person made are sent, each as they made it or without a part the server took back. */
-const ownRows = (world: World, rows: RowChanges): void => {
+const ownRows: {
+  (rows: RowChanges): (world: World) => void
+  (world: World, rows: RowChanges): void
+} = dual(2, (world: World, rows: RowChanges): void => {
   for (const [row, value] of R.toEntries(rows)) {
     expect(
       A.some(O.match(R.get(world.current.made, row), { onNone: A.empty, onSome: identity }), (made) =>
@@ -358,9 +371,12 @@ const ownRows = (world: World, rows: RowChanges): void => {
       `row ${row} is sent while its line asks`
     ).toBe(false)
   }
-}
+})
 
-const perform = (world: World, effect: DraftEffect): void =>
+const perform: {
+  (effect: DraftEffect): (world: World) => void
+  (world: World, effect: DraftEffect): void
+} = dual(2, (world: World, effect: DraftEffect): void =>
   DraftEffect.$match(effect, {
     Say: ({ what }) => {
       updateWorld(world, { said: world.current.said + 1 })
@@ -439,6 +455,7 @@ const perform = (world: World, effect: DraftEffect): void =>
       })
     }
   })
+)
 
 /** Decisions the person is told are let go. */
 export const names: {
@@ -563,8 +580,13 @@ export const pending = (draft: Draft): ReadonlyArray<string> => [
 ]
 
 /** True when what goes of a row is no live press: it waited, or a closed tab's decision beside it did. */
-const hasWaited = (world: World, row: string): boolean =>
-  world.current.waited[row] === true || world.current.besideWaited[row] === true
+const hasWaited: {
+  (row: string): (world: World) => boolean
+  (world: World, row: string): boolean
+} = dual(
+  2,
+  (world: World, row: string): boolean => world.current.waited[row] === true || world.current.besideWaited[row] === true
+)
 
 /** Every row that waits is no live press from now on. */
 export const allWaited = (world: World): void => {

@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -29,10 +30,13 @@ import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 type Said = { readonly name: string; readonly description: O.Option<string> }
 
 /** A declaration's name and what its annotations say of it. */
-const said = (name: string, annotations: Domain.Annotations): Said => ({
+const said: {
+  (annotations: Domain.Annotations): (name: string) => Said
+  (name: string, annotations: Domain.Annotations): Said
+} = dual(2, (name: string, annotations: Domain.Annotations): Said => ({
   name,
   description: O.fromUndefinedOr(annotations.description)
-})
+}))
 
 /** The names of the declarations that carry no description. */
 const silent = (declared: ReadonlyArray<Said>) =>

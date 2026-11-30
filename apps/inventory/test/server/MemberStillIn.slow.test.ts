@@ -10,6 +10,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -20,6 +21,7 @@ import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirector
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -37,8 +39,12 @@ const Lookup = SessionLookupLive.pipe(
   Layer.provide(TestDatabase)
 )
 
-const memberNow = (id: string, organizationId: OrganizationId) =>
+const memberNow: {
+  (organizationId: OrganizationId): (id: string) => Effect.Effect<O.Option<Member>, never, SessionLookup>
+  (id: string, organizationId: OrganizationId): Effect.Effect<O.Option<Member>, never, SessionLookup>
+} = dual(2, (id: string, organizationId: OrganizationId): Effect.Effect<O.Option<Member>, never, SessionLookup> =>
   Effect.flatMap(SessionLookup, (sessions) => sessions.memberNow({ id: MemberId.make(id), organizationId }))
+)
 
 layer(Layer.merge(TypedApp, Lookup))("a member, as the session lookup finds them now", (it) => {
   it.effect("is found in their own organization with their record, and not in another one", () =>

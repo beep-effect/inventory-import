@@ -9,7 +9,11 @@ import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
@@ -66,7 +70,10 @@ const samples = [
 
 const whole = new Intl.NumberFormat()
 /** A number with its noun: "1 row", "1,200 rows". */
-const count = (n: number, noun: string): string => `${whole.format(n)} ${noun}${n === 1 ? "" : "s"}`
+const count: {
+  (noun: string): (n: number) => string
+  (n: number, noun: string): string
+} = dual(2, (n: number, noun: string): string => `${whole.format(n)} ${noun}${n === 1 ? "" : "s"}`)
 
 /** Where an upload stands, in words and numbers: "Reading 12,400 of about 50,000 rows". */
 const line = (state: UploadState): string => {
@@ -139,14 +146,17 @@ const carriesFiles = (event: DragEvent): boolean =>
  */
 const stepOnPage = (): O.Option<HTMLElement> => query({ selector: "[data-upload-step]", root: document })
 
-const giveStep = (step: HTMLElement, files: ReadonlyArray<File>): void => {
+const giveStep: {
+  (files: ReadonlyArray<File>): (step: HTMLElement) => void
+  (step: HTMLElement, files: ReadonlyArray<File>): void
+} = dual(2, (step: HTMLElement, files: ReadonlyArray<File>): void => {
   const input = query<HTMLInputElement>({ selector: 'input[type="file"]', root: step })
   if (O.isNone(input) || A.isReadonlyArrayEmpty(files)) return
   const transfer = new DataTransfer()
   for (const file of files) transfer.items.add(file)
   input.value.files = transfer.files
   input.value.dispatchEvent(new Event("change", { bubbles: true }))
-}
+})
 
 /**
  * Whether a file is being dragged over the page, and the page's one way to take a dropped file. dragenter and
@@ -427,11 +437,19 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
         O.some(`The sample ${sample.name} could not be loaded. Download it with the link beside it and choose it.`)
       )
     }
-    return request(sample.href)
-      .then((response) =>
-        response.ok ? response.blob().then((blob) => send(new File([blob], sample.name))) : unloaded()
+    catalogRuntime().runFork(
+      request(sample.href).pipe(
+        Effect.flatMap((response) =>
+          response.ok
+            ? Effect.map(
+                HttpClientResponse.fromWeb(HttpClientRequest.get(sample.href), response).arrayBuffer,
+                (bytes) => send(new File([bytes], sample.name))
+              )
+            : Effect.sync(unloaded)
+        ),
+        Effect.catch(() => Effect.sync(unloaded))
       )
-      .catch(unloaded)
+    )
   }
 
   const fileInput = () => inputInPicker(picker)
@@ -601,7 +619,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
                     variant="outline"
                     size="sm"
                     disabled={!props.canImport || busy}
-                    onClick={() => void takeSample(sample)}
+                    onClick={() => takeSample(sample)}
                   >
                     Use {sample.name}
                   </Button>

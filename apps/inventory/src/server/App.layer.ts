@@ -43,7 +43,7 @@ import * as Observability from "./Observability.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
 import { unsecuredAnswer, withSecurityHeaders } from "./Security.rules.ts"
-import { HttpTracing, OtlpProxyRoute, RequestMetrics } from "./Telemetry.layer.ts"
+import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from "./Telemetry.layer.ts"
 
 /**
  * How the reference page is set up. Every option is one Scalar reads; none loads anything from another origin.
@@ -100,6 +100,7 @@ export const makeRoutes = <E, R>(options: {
     OtlpProxyRoute,
     ModelRoute,
     RequestMetrics,
+    RequestReference,
     LimitedByAddress.pipe(Layer.provide(options.limit))
   ).pipe(
     Layer.provide(Handlers),

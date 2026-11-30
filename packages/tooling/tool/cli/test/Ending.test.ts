@@ -9,7 +9,10 @@ import * as TestConsole from "effect/testing/TestConsole"
 
 import { CheckFailed, HookRefused, RepoError } from "../src/Cli.errors.ts"
 import { endingText, sayEnding } from "../src/Ending.rules.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
+import { consoleLines } from "./support/console.ts"
+import { inTree } from "./support/tree.ts"
 
 // What the CLI prints at its root when a run fails (src/Ending.rules.ts, before runMain, which prints nothing). The
 // claims that would hurt most if wrong: a failure no command names ends the run with exit 1 and no word, a defect is
@@ -37,6 +40,16 @@ describe("the end of a failed run", () => {
       expect(lines.length).toBe(1)
       expect(lines[0]).toContain("The command broke")
       expect(lines[0]).toMatch(/\n\s+at /)
+    })
+  )
+
+  // The text bin.main.ts ends with, as the person reads it: standard error only, one line, no stack.
+  it.effect("prints a command's own sentence once, on standard error, and nothing for a rule's findings", () =>
+    Effect.gen(function* () {
+      yield* unread.pipe(Cause.fail, sayEnding)
+      yield* CheckFailed.make({}).pipe(Cause.fail, sayEnding)
+      const [logs, errors] = yield* consoleLines
+      expect([logs, errors]).toEqual([[], ["beep.json could not be read: it is not JSON."]])
     })
   )
 
@@ -76,4 +89,26 @@ describe("the end of a failed run", () => {
     expect(O.map(text, (text) => Str.includes("beep.json could not be read")(text))).toEqual(O.some(true))
     expect(O.map(text, (text) => Str.includes("The command broke")(text))).toEqual(O.some(true))
   })
+})
+
+const BIN = new URL("../src/bin.main.ts", import.meta.url).pathname
+
+// bin.main.ts's own wiring, which no test can call (it runs on import): `Effect.tapCause(sayEnding)` says the ending,
+// and `runMain({ disableErrorReporting: true })` says nothing more. Without the first a RepoError ends with no word;
+// without the second its sentence is printed twice.
+describe("the end of a failed run, as the binary prints it", () => {
+  it.effect(
+    "a command that could not do its work: its one sentence on standard error, once, nothing on standard output, exit 1",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          // `check run` with no command fails with a RepoError before it runs anything.
+          const ran = yield* repo.run("bun", [BIN, "check", "run"])
+          expect([ran.code, ran.stdout, ran.stderr]).toEqual([1, "", "Supply a command, for example turbo run check\n"])
+        })
+      ),
+    { timeout: 30_000 }
+  )
 })

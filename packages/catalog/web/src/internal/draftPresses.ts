@@ -174,27 +174,29 @@ export const picking: {
  * of it here, the row is as it was there; beside a decision or a line of this tab's, each is a side of the row's line,
  * unless it is the same decision.
  */
-const takingUp = (
-  draft: Draft,
-  book: Book,
-  row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }
-): void => {
-  const { here, kept, rowId } = row
-  const own = latest(book, rowId)
-  const out = R.get(flying(draft), rowId)
-  const line = sidesOf(book, rowId)
-  const asHere = (side: Side): Side => ({ ...side, here: here && side.here && O.isNone(own), live: false })
-  const waits = A.map(A.fromOption(R.get(kept.rows, rowId)), asHere)
-  const sides = A.map(sidesOf(kept, rowId), asHere)
-  if (O.isNone(own) && O.isNone(out) && !A.isReadonlyArrayNonEmpty(line)) {
-    putUnsent(book, rowId, A.head(waits))
-    putLine(book, rowId, sides)
-    return
+const takingUp: {
+  (draft: Draft, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): (book: Book) => void
+  (book: Book, draft: Draft, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): void
+} = dual(
+  3,
+  (book: Book, draft: Draft, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): void => {
+    const { here, kept, rowId } = row
+    const own = latest(book, rowId)
+    const out = R.get(flying(draft), rowId)
+    const line = sidesOf(book, rowId)
+    const asHere = (side: Side): Side => ({ ...side, here: here && side.here && O.isNone(own), live: false })
+    const waits = A.map(A.fromOption(R.get(kept.rows, rowId)), asHere)
+    const sides = A.map(sidesOf(kept, rowId), asHere)
+    if (O.isNone(own) && O.isNone(out) && !A.isReadonlyArrayNonEmpty(line)) {
+      putUnsent(book, rowId, A.head(waits))
+      putLine(book, rowId, sides)
+      return
+    }
+    // Beside this tab's own, which stays what it is until the line asks (`lined`): each is a side of the row's line, the
+    // same decision as this tab's too, so that it is still there if this tab decides the row again.
+    putLine(book, rowId, withSides(line, [...waits, ...sides]))
   }
-  // Beside this tab's own, which stays what it is until the line asks (`lined`): each is a side of the row's line, the
-  // same decision as this tab's too, so that it is still there if this tab decides the row again.
-  putLine(book, rowId, withSides(line, [...waits, ...sides]))
-}
+)
 
 /** What a tab kept, taken up: never dropped without a word. */
 export const takingUpAll: {
@@ -223,7 +225,7 @@ export const takingUpAll: {
   }
   const taken = editing(draft, (book) => {
     for (const rowId of A.dedupe([...R.keys(kept.rows), ...R.keys(kept.lines)])) {
-      takingUp(draft, book, { rowId, kept, here })
+      takingUp(book, draft, { rowId, kept, here })
     }
   })
   const next = { ...taken, confirms: O.orElse(taken.confirms, () => kept.confirms) }

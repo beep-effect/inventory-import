@@ -11,6 +11,7 @@ import { describe, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as S from "effect/Schema"
@@ -42,7 +43,10 @@ const keyed = {
 const sent = MutableRef.make<ReadonlyArray<string>>([])
 
 /** OpenRouter answering every request with `status` and `body`, recording what was sent. */
-const openRouterAnswering = (status: number, body: string) =>
+const openRouterAnswering: {
+  (body: string): (status: number) => Layer.Layer<HttpClient.HttpClient>
+  (status: number, body: string): Layer.Layer<HttpClient.HttpClient>
+} = dual(2, (status: number, body: string): Layer.Layer<HttpClient.HttpClient> =>
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request) =>
@@ -58,14 +62,19 @@ const openRouterAnswering = (status: number, body: string) =>
       })
     )
   )
+)
 
 const fromFallback = `{"id":"gen-1","model":"google/gemini-3.8-flash","created":1,"object":"chat.completion",
   "system_fingerprint":null,"choices":[{"index":0,"finish_reason":"stop",
   "message":{"role":"assistant","content":"{\\"greeting\\":\\"Hello from the fallback\\"}"}}],
   "usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15,"cost":0.00002}}`
 
-const modelOn = (status: number, body: string, settings: Record<string, string>) =>
+const modelOn: {
+  (body: string, settings: Record<string, string>): (status: number) => Layer.Layer<OpenRouter>
+  (status: number, body: string, settings: Record<string, string>): Layer.Layer<OpenRouter>
+} = dual(3, (status: number, body: string, settings: Record<string, string>): Layer.Layer<OpenRouter> =>
   modelLayer.pipe(Layer.provide(openRouterAnswering(status, body)), Layer.provide(settingsLayer(settings)))
+)
 
 describe("the model, as the app sees it", () => {
   layer(modelOn(200, "{}", { AI_MODEL: "test/model" }))("with no key", (it) => {
