@@ -59,17 +59,17 @@ tsconfig references, scripts) and the install. The app's dependencies, CI `--fil
 
 ## Acceptance
 
-- [ ] The empty shell passes the laws: one package of each family and layer, generated and checked
+- [x] The empty shell passes the laws: one package of each family and layer, generated and checked
       (`bun run --cwd packages/tooling/tool/cli test`, the slow project). A law that refuses goes to Benjamin.
-- [ ] Each family's file plan and manifest keys equal an existing sibling's (catalog's four layers, `d1`, `csv`, the
+- [x] Each family's file plan and manifest keys equal an existing sibling's (catalog's four layers, `d1`, `csv`, the
       CLI's neighbour, `ui`): the fast parity test.
-- [ ] `bun run beep create-package pricing --family context --layer domain --dry-run` prints the files and root edits
+- [x] `bun run beep create-package pricing --family context --layer domain --dry-run` prints the files and root edits
       and `git status` stays clean.
-- [ ] A real run in a scratch worktree, then `bun run check`, passes with no edit by hand; the run and its output are
-      in the plan.
-- [ ] A taken name, an existing folder, a singleton family, an app, a missing or unknown `--layer` or `--kind` are
+- [x] A real run in a scratch worktree, then `bun run check`, passes with no edit by hand; the run and its output are
+      in the plan (run in the goal's own worktree, then removed; PLAN.md, "The real run").
+- [x] A taken name, an existing folder, a singleton family, an app, a missing or unknown `--layer` or `--kind` are
       each refused with their sentence and nothing written: tests from each planted case.
-- [ ] `docs/standards/` has the rule, and `CLAUDE.md` and `docs/commands.md` name the command.
+- [x] `docs/standards/` has the rule, and `CLAUDE.md` and `docs/commands.md` name the command.
 
 ## Decisions
 

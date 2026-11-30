@@ -19,14 +19,13 @@ from: explorations/ideal-architecture
 | 3 | The empty-shell proof: a slow test generates each family and layer and runs the laws and the type-check on it | agent | done |
 | 4 | Registration: workspaces, `.fallowrc.jsonc`, the two screen lists, then `config-sync` and the install; `--dry-run` | agent | done |
 | 5 | The command on `Root.command.ts`; a real run in a scratch worktree, then `bun run check` | agent | done |
-| 6 | The standard, `CLAUDE.md`, `docs/commands.md`; the pull request | agent | todo |
+| 6 | The standard, `CLAUDE.md`, `docs/commands.md`; the pull request | agent | done |
 
 Not a step, and Benjamin's: merging the pull requests.
 
 ## Current blocker
 
-Benjamin's hold on local checks (2026-11-29): no `bun run check`, vitest or turbo run until it lifts. Step 3's
-slow test is not written, step 5's real run is not done, step 6 is not started.
+None. The pull request is the orchestrator's: it owns the branch, pushes it and opens it.
 
 ## The real run (step 5, 2026-11-29)
 
@@ -110,3 +109,6 @@ bun run check
   script and its project. The `defaults` law's exemptions name this repository's files, so a line saying one is not
   there is set aside, and only that line. A `new Map` planted in the identity template failed it on `laws
   collections`, so it fails on what it should.
+- The standard is `docs/standards/new-packages.md`, listed under "Look up when the task touches it" beside
+  "Commands only"; `CLAUDE.md` names the command in "Use what exists before building", and `docs/commands.md` lists it
+  after `config-sync`.
