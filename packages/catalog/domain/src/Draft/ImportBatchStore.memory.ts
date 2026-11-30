@@ -29,7 +29,7 @@ import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import type { ImportBatchStoreShape } from "./ImportBatchStore.port.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
-import { countsOf, doneByPlan, importedLine, rowCame, skippedOf } from "./ImportBatches.rules.ts"
+import { countsOf, importedLine, rowCame, skippedOf } from "./ImportBatches.rules.ts"
 import { BatchChange } from "./values/BatchChange.value.ts"
 import type { BatchConfirmed } from "./values/BatchConfirmed.value.ts"
 import { BatchLine } from "./values/BatchLine.value.ts"
@@ -169,8 +169,7 @@ type WrittenFrom = { readonly write: BatchWritten; readonly plan: ConfirmPlan }
 
 /**
  * A confirm's items written, made once: every row's outcome, the values changed, the counts and the line, each from
- * what the saga reports it did (`write.done`) against the confirm's plan (`plan`); with no report, the plan's own
- * numbers. A batch, or a staging, not recorded writes nothing.
+ * what the saga reports it did (`write.done`) against the confirm's plan (`plan`). A batch, or a staging, not recorded writes nothing.
  *
  * @category behavior
  * @since 0.0.0
@@ -180,7 +179,7 @@ export const writtenOnce: {
   (state: ImportBatchesState, from: WrittenFrom): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, from: WrittenFrom): ImportBatchesState => {
   const { write, plan } = from
-  const done = O.match(write.done, { onNone: () => doneByPlan(plan), onSome: identity })
+  const done = write.done
   return once(state, write.place, (now) =>
     O.match(
       O.zipWith(

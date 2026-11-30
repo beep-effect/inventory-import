@@ -1,6 +1,6 @@
 /**
- * What a confirm's rows came to once its items are written, from what the saga that wrote them reports (`WrittenDone`,
- * carried by `ItemsWritten`): the rules `ImportBatches`' stores follow, the memory twin in these functions and the D1
+ * What a confirm's rows came to once its items are written, from what the saga that wrote them reports
+ * (`ItemWriteTotals`, carried by `ItemsWritten`): the rules `ImportBatches`' stores follow, the memory twin in these functions and the D1
  * adapter in its SQL. The one thing not to break: every row of the plan gets exactly one outcome, so the outcomes add
  * up to the file's rows; a row the saga skipped is never counted created or updated.
  *
@@ -16,11 +16,10 @@ import type { DecidedBy } from "@inventory/catalog-contract/Import/values/Decide
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 
-import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
+import type { ItemWriteSkipReason, ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
+import type { RowKey } from "../values/RowKey.id.ts"
 import { BatchCounts } from "./values/ImportBatch.value.ts"
-import type { SkippedWhy } from "./values/WrittenDone.value.ts"
-import { WrittenDone } from "./values/WrittenDone.value.ts"
 
 /**
  * The reason of a ready row whose SKU was stored by someone else before its item was written: today's words.
@@ -63,16 +62,36 @@ export type RowCame = {
 }
 
 /**
- * Why the saga skipped `row` of the plan, if it did: the entry of `done.skipped` that names the row's id.
+ * What the saga reports it did, as `ItemsWritten` and the store's write carry it: `ItemWriteTotals`' fields.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type WriteTotals = Pick<ItemWriteTotals, "created" | "updated" | "skipped">
+
+/**
+ * The key the saga that writes a confirm's items names a row by when it skips it (`CreateItems`): the contract's row
+ * id, "row-7", or "row-8.2" for the second item of row 8, a part of 0 meaning none.
+ *
+ * @example skipKeyOf({ rowNumber: 8, part: 2 }) // "row-8.2"
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const skipKeyOf = (row: { readonly rowNumber: number; readonly part: number }): RowKey =>
+  rowId({ rowNumber: row.rowNumber, part: O.liftPredicate((part: number) => part > 0)(row.part) })
+
+/**
+ * Why the saga skipped `row` of the plan, if it did: the entry of `done.skipped` that names the row's key.
  *
  * @category behavior
  * @since 0.0.0
  */
 export const skippedOf: {
-  (row: PlannedRow): (done: WrittenDone) => O.Option<SkippedWhy>
-  (done: WrittenDone, row: PlannedRow): O.Option<SkippedWhy>
-} = dual(2, (done: WrittenDone, row: PlannedRow): O.Option<SkippedWhy> => {
-  const id = rowId({ rowNumber: row.rowNumber, part: O.some(row.part) })
+  (row: PlannedRow): (done: WriteTotals) => O.Option<ItemWriteSkipReason>
+  (done: WriteTotals, row: PlannedRow): O.Option<ItemWriteSkipReason>
+} = dual(2, (done: WriteTotals, row: PlannedRow): O.Option<ItemWriteSkipReason> => {
+  const id = skipKeyOf(row)
   return O.map(
     A.findFirst(done.skipped, (one) => one.row === id),
     (one) => one.why
@@ -94,9 +113,9 @@ export const skippedOf: {
  * @since 0.0.0
  */
 export const rowCame: {
-  (skipped: O.Option<SkippedWhy>): (row: PlannedRow) => RowCame
-  (row: PlannedRow, skipped: O.Option<SkippedWhy>): RowCame
-} = dual(2, (row: PlannedRow, skipped: O.Option<SkippedWhy>): RowCame => {
+  (skipped: O.Option<ItemWriteSkipReason>): (row: PlannedRow) => RowCame
+  (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame
+} = dual(2, (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame => {
   const written = (sku: string, outcome: "created" | "updated"): RowCame =>
     O.match(skipped, {
       onNone: (): RowCame => ({ outcome, reason: "", decidedBy: decidedByNobody }),
@@ -114,21 +133,6 @@ export const rowCame: {
 })
 
 /**
- * What a confirm did when the event says nothing more than that its items are written: the plan's own numbers, its
- * ready rows created and its update rows replaced, none skipped. It stands in until `ItemsWritten` carries what the
- * saga did (catalog-18).
- *
- * @category behavior
- * @since 0.0.0
- */
-export const doneByPlan = (plan: ConfirmPlan): WrittenDone =>
-  WrittenDone.make({
-    created: A.filter(plan.rows, PlannedRow.guards.ready).length,
-    updated: A.filter(plan.rows, PlannedRow.guards.update).length,
-    skipped: []
-  })
-
-/**
  * The batch's counts: created and updated as the saga reports them, already there and not imported counted from the
  * rows' outcomes.
  *
@@ -136,9 +140,9 @@ export const doneByPlan = (plan: ConfirmPlan): WrittenDone =>
  * @since 0.0.0
  */
 export const countsOf: {
-  (done: WrittenDone): (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>) => BatchCounts
-  (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>, done: WrittenDone): BatchCounts
-} = dual(2, (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>, done: WrittenDone): BatchCounts => {
+  (done: WriteTotals): (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>) => BatchCounts
+  (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>, done: WriteTotals): BatchCounts
+} = dual(2, (outcomes: ReadonlyArray<{ readonly outcome: OutcomeKind }>, done: WriteTotals): BatchCounts => {
   const count = (kind: OutcomeKind): number => A.filter(outcomes, (one) => one.outcome === kind).length
   return BatchCounts.make({
     created: done.created,

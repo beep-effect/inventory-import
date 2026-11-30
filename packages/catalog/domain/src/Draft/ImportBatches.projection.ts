@@ -11,7 +11,7 @@
  * written"). `ImportConfirmed` writes the confirm as writing, with no count: the event's own four counts are what the
  * review stated, and are never written. `ItemsWritten` writes every row's outcome, the changed values, the counts and
  * the line, each from what the saga that wrote the items reports it did: the items created, the items replaced, and
- * each row skipped with why. Until that event carries it (catalog-18), the plan's own numbers stand for what was done. `ImportTakenBack` writes who took it back and when; its counts wait for
+ * each row skipped with why (`ItemWriteTotals`, which the event carries). `ImportTakenBack` writes who took it back and when; its counts wait for
  * the take-back's items to be stored, which no event says yet. A name is read from the member record when its batch is
  * written (Benjamin, 2026-11-29, "Read at write"), never carried on an event; with no member there, it is "A former
  * member" (Benjamin, 2026-11-30). A projection never sends a command, so
@@ -39,6 +39,7 @@ import * as ImportConfirmed from "../Import/events/ImportConfirmed.event.ts"
 import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import * as ImportTakenBack from "../Import/events/ImportTakenBack.event.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
+import { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import { formerMember } from "./ImportBatches.rules.ts"
@@ -145,9 +146,8 @@ export const ImportBatchesLive = ImportBatches.toLayer(
         )
       }
       if (isWritten(event)) {
-        // `ItemsWritten` names the plan only, so the plan's own numbers stand for what was done. When catalog-18 adds
-        // what its saga did (`created`, `updated`, `skipped`), `done` is those three fields, as `WrittenDone`.
-        return yield* store.written(BatchWritten.make({ place, importId, plan: event.plan, at, done: O.none() }))
+        const done = ItemWriteTotals.make({ created: event.created, updated: event.updated, skipped: event.skipped })
+        return yield* store.written(BatchWritten.make({ place, importId, plan: event.plan, at, done }))
       }
       const organizationId = yield* organizationOf(importId)
       const byName = yield* nameOf(sessions, { id: event.by, organizationId })

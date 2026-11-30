@@ -33,9 +33,9 @@ import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
-import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { typedChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { confirmPlan, plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
@@ -45,7 +45,12 @@ import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/Stag
 import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
-import { alreadyThere, changedAfterConfirm, formerMember } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import {
+  alreadyThere,
+  changedAfterConfirm,
+  formerMember,
+  skipKeyOf
+} from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
 import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
@@ -54,13 +59,16 @@ import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.
 import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
 import { BatchCounts, BatchTakeBack, ImportBatch } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
-import { SkippedRow, WrittenDone } from "@inventory/catalog-domain/Draft/values/WrittenDone.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import { ItemWriteSkip, ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import {
   PlannedChange,
@@ -73,6 +81,9 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import type { ImportBatchesInput } from "../src/Draft/ImportBatches.projection.ts"
 import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
+import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
+import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
+import { RowKey } from "../src/values/RowKey.id.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { confirmStock, confirmTable, reviewForConfirm } from "./confirmFixture.ts"
 import { EveryoneStillIn } from "./session.ts"
@@ -114,6 +125,8 @@ const staged = StagedConfirmPlan.make({
   replacements: []
 })
 const fileRows = plan.rows.length
+/** The key the saga names the plan's row `rowNumber` by when it skips it: "row-2". */
+const rowOf = (rowNumber: number) => RowKey.make(`row-${rowNumber}`)
 const storedBolt = "AAA-0002"
 
 /** A row of the plan that writes an item. */
@@ -231,7 +244,7 @@ const confirmedEvent = ImportConfirmed.Event.make({
   notImported: 1,
   by: "ana"
 })
-const writtenEvent = ItemsWritten.Event.make({ plan: planId })
+const writtenEvent = ItemsWritten.Event.make({ plan: planId, created: 1, updated: 1, skipped: [] })
 const takenBackEvent = ImportTakenBack.Event.make({
   change: 2,
   removed: 1,
@@ -305,6 +318,27 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
   )
 
   it.effect(
+    "the counts are the event's: one created, none replaced, the update row changed since the confirm",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const host = yield* hosted(EveryoneStillIn)
+      yield* host.record(stagedEvent)
+      yield* host.record(confirmedEvent)
+      const written = yield* host.record(
+        ItemsWritten.Event.make({
+          plan: planId,
+          created: 1,
+          updated: 0,
+          skipped: [ItemWriteSkip.make({ row: rowOf(3), why: "changedSince" })]
+        })
+      )
+      expect(O.getOrThrow(batchOf(written)).counts).toEqual(
+        O.some(BatchCounts.make({ created: 1, updated: 0, already: 1, notImported: 2 }))
+      )
+      expect(A.map(written.lines, (line) => line.detail)).toEqual([`Created 1 items from ${confirmTable.fileName}`])
+    })
+  )
+
+  it.effect(
     "a member the record no longer holds reads A former member on the confirm, its line and the take-back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const host = yield* hosted(NobodyStillIn)
@@ -344,12 +378,10 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
 
 const storeAt = DateTime.makeUnsafe(Date.UTC(2026, 10, 30, 12))
 const placeOf = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
-/** The id of the plan's row `rowNumber`, as the saga names a row it skipped. */
-const rowOf = (rowNumber: number) => rowId({ rowNumber, part: O.some(0) })
 
 /** The store's twin over the staged plan, the import staged and confirmed, then written with `done`. */
 const writtenWith = Effect.fnUntraced(function* (
-  done: O.Option<WrittenDone>
+  done: ItemWriteTotals
 ): Effect.fn.Return<ImportBatchesState, never, Scope.Scope> {
   const built = yield* Layer.build(importBatchesMemory.pipe(Layer.provideMerge(ConfirmPlanStoreMemory)))
   yield* Context.get(built, ConfirmPlanStore).stage({ organizationId: org, plan: staged })
@@ -377,16 +409,14 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
     "a row skipped changedSince is not imported, naming its SKU; one skipped alreadyThere is already there; the counts are the saga's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const written = yield* writtenWith(
-        O.some(
-          WrittenDone.make({
-            created: 0,
-            updated: 0,
-            skipped: [
-              SkippedRow.make({ row: rowOf(2), why: "alreadyThere" }),
-              SkippedRow.make({ row: rowOf(3), why: "changedSince" })
-            ]
-          })
-        )
+        ItemWriteTotals.make({
+          created: 0,
+          updated: 0,
+          skipped: [
+            ItemWriteSkip.make({ row: rowOf(2), why: "alreadyThere" }),
+            ItemWriteSkip.make({ row: rowOf(3), why: "changedSince" })
+          ]
+        })
       )
       const outcomes = O.getOrThrow(outcomesOf(written))
       expect(A.take(outcomes, 2)).toEqual([
@@ -407,18 +437,93 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
   )
 
   it.effect(
-    "a report of every row written reads as the plan's own numbers do",
+    "a report of every row written: created and updated as reported, the values of both rows, nothing skipped",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const reported = yield* writtenWith(O.some(WrittenDone.make({ created: 1, updated: 1, skipped: [] })))
-      const byPlan = yield* writtenWith(O.none())
-      expect(reported).toEqual(byPlan)
-      expect(O.getOrThrow(batchOf(reported)).counts).toEqual(
+      const written = yield* writtenWith(ItemWriteTotals.make({ created: 1, updated: 1, skipped: [] }))
+      expect(O.getOrThrow(batchOf(written)).counts).toEqual(
         O.some(BatchCounts.make({ created: 1, updated: 1, already: 1, notImported: 1 }))
       )
-      expect(reported.changes).toEqual([
+      expect(written.changes).toEqual([
         ...changesOf({ status: "ready", at: storeAt }),
         ...changesOf({ status: "update", at: storeAt })
       ])
+    })
+  )
+
+  it("names a skipped row as the contract's row id, a part of 0 meaning none", () => {
+    expect(skipKeyOf({ rowNumber: 7, part: 0 })).toBe("row-7")
+    expect(skipKeyOf({ rowNumber: 8, part: 2 })).toBe("row-8.2")
+  })
+})
+
+// -- With the saga that writes the items, so the keys it skips rows by are the keys the store reads ---------------
+
+/** The import, its items and its batches, with the saga that writes a confirm's items: `CreateItems` as main runs it. */
+class WritingModel extends Domain.Model("WritingModel", {
+  aggregates: [Import, Item],
+  projections: [ItemRows, ImportBatches],
+  sagas: [CreateItems]
+}) {}
+
+describe("ImportBatches behind CreateItems", () => {
+  it.effect(
+    "the rows the saga skips are read by the keys it names them by: one already there, one changed since the confirm",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const memory = yield* Effect.clockWith((clock) =>
+        Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
+      )
+      const model = yield* Layer.build(
+        WritingModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, ImportBatchesLive)).pipe(
+          Layer.provide(memory.layer),
+          Layer.provide(EveryoneStillIn),
+          Layer.provideMerge(importBatchesMemory),
+          Layer.provideMerge(itemRowsMemory),
+          Layer.provideMerge(ConfirmPlanStoreMemory)
+        )
+      ).pipe(Effect.orDie)
+      // The plan has no recorded version for its update row, so the saga skips it changedSince; another import
+      // stored the ready row's SKU before, so its create records nothing and the saga skips it alreadyThere.
+      yield* Context.get(model, ConfirmPlanStore).stage({ organizationId: org, plan: staged })
+      const crate = `${org}/${skuKey({ sku: "AAA-0001" })}`
+      yield* Context.get(model, Item)
+        .import(
+          Item.ref(crate),
+          [
+            ItemCreated.Event.make({
+              organizationId: org,
+              createdBy: "dana",
+              importId: ImportId.make("00000000-0000-4000-8000-000000000173"),
+              confirm: "earlier",
+              row: 9,
+              part: 0,
+              fields: '{"sku":"AAA-0001"}',
+              version: "v-other"
+            })
+          ],
+          { commandId: "earlier-import" }
+        )
+        .pipe(Effect.orDie)
+      yield* Context.get(model, Import)
+        .import(Import.ref(importId), [stagedEvent, confirmedEvent], { commandId: "confirmed" })
+        .pipe(Effect.orDie)
+      yield* Context.get(model, CreateItems).start(`${org}/${planId}`, {
+        importId,
+        organizationId: org,
+        confirmId: planId,
+        by: "ana"
+      })
+      const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+      yield* Effect.repeat(tick, { times: 5 })
+      const written = yield* Ref.get(Context.get(model, ImportBatchesMemory).ref)
+      const outcomes = O.getOrThrow(outcomesOf(written))
+      expect(A.take(outcomes, 2)).toEqual([
+        outcome({ rowNumber: 2, outcome: "already", reason: alreadyThere }),
+        outcome({ rowNumber: 3, outcome: "notImported", reason: changedAfterConfirm(storedBolt) })
+      ])
+      expect(outcomes.length).toBe(fileRows)
+      expect(O.getOrThrow(batchOf(written)).counts).toEqual(
+        O.some(BatchCounts.make({ created: 0, updated: 0, already: 2, notImported: 2 }))
+      )
     })
   )
 })

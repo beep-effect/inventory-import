@@ -7,12 +7,11 @@
  */
 
 import type * as DateTime from "effect/DateTime"
-import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { ItemWriteTotals } from "../../Import/values/ItemWriteTotals.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
-import { WrittenDone } from "./WrittenDone.value.ts"
 
 const plan = S.String.check(S.isMinLength(1)).pipe(
   S.annotateKey({ description: "The confirm's command id: the key its plan was staged under" })
@@ -31,12 +30,9 @@ export class BatchWritten extends S.Opaque<BatchWritten, { readonly brand: uniqu
     importId: ImportKey.pipe(S.annotateKey({ description: "The import whose items were written" })),
     plan,
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the last item was recorded written" })),
-    done: S.Option(WrittenDone).pipe(
-      S.annotateKey({
-        description:
-          "What the saga reports it did, from `ItemsWritten`; none until that event carries it, when the plan's own numbers stand for what was done"
-      })
-    )
+    done: ItemWriteTotals.annotateKey({
+      description: "What the saga reports it did, as `ItemsWritten` carries it: created, replaced, skipped"
+    })
   }).annotate({ description: "A confirm's items written: its outcomes, values, counts and line" })
 ) {}
 /**
@@ -51,6 +47,6 @@ export declare namespace BatchWritten {
     readonly importId: string
     readonly plan: string
     readonly at: DateTime.Utc
-    readonly done: O.Option<WrittenDone.Encoded>
+    readonly done: ItemWriteTotals.Encoded
   }
 }

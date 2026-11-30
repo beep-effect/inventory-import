@@ -33,8 +33,7 @@ export interface ImportBatchStoreShape {
    * Once the plan's items are written: every row's outcome, the values changed, the batch's counts and its "Imported
    * items" line, from what the saga reports it did (`write.done`): its created and replaced counts, and each row it
    * skipped, a `changedSince` row not imported (the item changed after the confirm, and the other person's edit
-   * stays), an `alreadyThere` row already there. With no report, the plan's own numbers stand. The store reads the
-   * plan by its key, who confirmed from the batch it wrote, and the file name from the staging it kept.
+   * stays), an `alreadyThere` row already there. The store reads the plan by its key, who confirmed from the batch it wrote, and the file name from the staging it kept.
    */
   readonly written: (write: BatchWritten) => Effect.Effect<void>
   /** Marks every confirm of the import in force taken back, by whom and when, with no count yet. */
