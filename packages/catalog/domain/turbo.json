@@ -5,12 +5,7 @@
     // The fast tests read one file outside the package: the table of rules in docs/verify.md, which a test holds
     // against the lock (`test/Proving.test.ts`). Named here, or an edit to the page replays an old pass.
     "test": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vitest.retries.ts",
-        "$TURBO_ROOT$/docs/verify.md"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/docs/verify.md"]
     },
     // The proofs of the review's model. A proof reads the model's own blocks (the aggregates, the decisions, who is
     // asking, the middleware that provides it, and the schemas they share), named by their endings: every file ending
@@ -22,7 +17,7 @@
     // resolves for this package (Effect, the solver, the parser). The vendored kit the kernel is built on comes with
     // the kernel's `transit`, which folds the source of every package the kernel depends on into this task's hash:
     // nothing else brings it, and without that edge an edit to `@beep/schema` would replay an old proof. It is
-    // replayed until one of them changes, or the limits and retries its vitest config takes from the root: an edit to
+    // replayed until one of them changes, or the limits its vitest config takes from the root: an edit to
     // a handler, a store or a rule of this package that the commands do not import does not run the proofs again.
     // A handler's own default is a `.reference.ts`
     // (`Review/ItemsOfRow.reference.ts`), never a `.context.ts` (Benjamin, 2026-11-26, and again on 2026-11-27).
@@ -51,8 +46,7 @@
         "$TURBO_ROOT$/packages/kernel/src/**",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/vendor/alchemy/*.tgz",
-        "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vitest.retries.ts"
+        "$TURBO_ROOT$/vitest.shared.ts"
       ],
       "outputs": []
     },
@@ -104,8 +98,7 @@
         "$TURBO_ROOT$/packages/kernel/src/**",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/vendor/alchemy/*.tgz",
-        "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vitest.retries.ts"
+        "$TURBO_ROOT$/vitest.shared.ts"
       ],
       "outputs": []
     },
@@ -166,8 +159,7 @@
         "src/**/*.model.ts",
         "$TURBO_ROOT$/packages/catalog/contract/package.json",
         "$TURBO_ROOT$/packages/catalog/contract/src/**",
-        "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vitest.retries.ts"
+        "$TURBO_ROOT$/vitest.shared.ts"
       ],
       "outputs": []
     },
@@ -221,8 +213,7 @@
         "src/**/*.model.ts",
         "$TURBO_ROOT$/packages/catalog/contract/package.json",
         "$TURBO_ROOT$/packages/catalog/contract/src/**",
-        "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vitest.retries.ts"
+        "$TURBO_ROOT$/vitest.shared.ts"
       ],
       "outputs": []
     }

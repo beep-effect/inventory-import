@@ -7,6 +7,7 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
@@ -25,7 +26,7 @@ import { outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOu
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import { answerOf, invalidate, perKey, press, registryOf } from "@inventory/client/Api"
+import { answerOf, apiNow, invalidate, perKey, press, registryOf } from "@inventory/client/Api"
 import { toastCause } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { whenShort } from "@inventory/ui/Dates"
@@ -102,24 +103,28 @@ const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
 const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`
 
 /** An item someone changed, in words: its SKU and name, who changed it and when. */
-function Changed(props: { readonly item: ChangedItem }) {
+function Changed(props: { readonly item: ChangedItem; readonly now: DateTime.Utc }) {
   return (
     <>
       <Code>{props.item.sku}</Code> {props.item.name}
       {O.match(props.item.changedBy, { onNone: () => ", changed since", onSome: (who) => `, changed by ${who}` })}
       {/* The moment is said when it was stored. */}
-      {O.match(props.item.changedAt, { onNone: () => "", onSome: (at) => ` on ${whenShort(at)}` })}
+      {O.match(props.item.changedAt, { onNone: () => "", onSome: (at) => ` on ${whenShort(at, props.now)}` })}
     </>
   )
 }
 
 /** The items named one after another, and how many more there are than the list shows. */
-function ChangedList(props: { readonly items: ReadonlyArray<ChangedItem>; readonly count: number }) {
+function ChangedList(props: {
+  readonly items: ReadonlyArray<ChangedItem>
+  readonly count: number
+  readonly now: DateTime.Utc
+}) {
   return (
     <ul className="mt-1 flex flex-col gap-0.5">
       {A.map(props.items, (item) => (
         <li key={item.sku}>
-          <Changed item={item} />
+          <Changed item={item} now={props.now} />
         </li>
       ))}
       {props.count > props.items.length ? <li>and {props.count - props.items.length} more</li> : null}
@@ -128,12 +133,13 @@ function ChangedList(props: { readonly items: ReadonlyArray<ChangedItem>; readon
 }
 
 /** One line of the import's history, from what its confirms and take-backs stored. */
-const eventLine: (event: ImportEvent) => string = ImportEvent.match({
-  Confirmed: (event) =>
-    `Imported ${items(event.created)}${event.updated === 0 ? "" : `, updated ${event.updated}`}, ${event.by}, ${whenShort(event.at)}`,
-  TakenBack: (event) =>
-    `Took back ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}, ${event.by}, ${whenShort(event.at)}`
-})
+const eventLine = (now: DateTime.Utc): ((event: ImportEvent) => string) =>
+  ImportEvent.match({
+    Confirmed: (event) =>
+      `Imported ${items(event.created)}${event.updated === 0 ? "" : `, updated ${event.updated}`}, ${event.by}, ${whenShort(event.at, now)}`,
+    TakenBack: (event) =>
+      `Took back ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}, ${event.by}, ${whenShort(event.at, now)}`
+  })
 
 /** The view the person chose on one import's result; none until they choose, and the step opens on its own. */
 const chosenFilter = perKey((_id: ImportId) => Atom.make<O.Option<Filter>>(O.none()))
@@ -210,6 +216,8 @@ export function ResultStep(props: {
   const filter = filterOf({ view, result, chosen })
   const setFilter = (next: Filter) => choose(O.some(next))
   const registry = useAtomValue(registryOf)
+  const now = apiNow(registry)
+  const showEvent = eventLine(now)
   const reopening = useAtomValue(reopenImport).waiting
   const reopen = () =>
     press({
@@ -340,7 +348,7 @@ export function ResultStep(props: {
                   ? null
                   : ` It keeps the ${changedCount === 1 ? "item" : `${changedCount} items`} someone changed since:`}
               </p>
-              {changedCount === 0 ? null : <ChangedList items={changed} count={changedCount} />}
+              {changedCount === 0 ? null : <ChangedList items={changed} count={changedCount} now={now} />}
               <p>Your decisions in the review are kept, so you can review the file again and confirm it.</p>
             </div>
           </AlertDialogDescription>
@@ -435,7 +443,7 @@ export function ResultStep(props: {
                   ? "Every item it created or replaced has been changed since:"
                   : `Taking it back ${undoes} and keeps ${changedCount === 1 ? "this one" : "these"}:`}
               </p>
-              <ChangedList items={changed} count={changedCount} />
+              <ChangedList items={changed} count={changedCount} now={now} />
             </AlertDescription>
           </Alert>
         </div>
@@ -447,7 +455,7 @@ export function ResultStep(props: {
               Kept {items(keptCount)} that {keptCount === 1 ? "was" : "were"} changed after the import
             </AlertTitle>
             <AlertDescription>
-              <ChangedList items={kept} count={keptCount} />
+              <ChangedList items={kept} count={keptCount} now={now} />
             </AlertDescription>
           </Alert>
         </div>
@@ -463,7 +471,7 @@ export function ResultStep(props: {
           {A.map(view.history, (event, index) => (
             <li key={`${event.batchId}:${event._tag}`} className="tabular-nums">
               {index === 0 ? "" : "Then: "}
-              {eventLine(event)}
+              {showEvent(event)}
             </li>
           ))}
         </ol>

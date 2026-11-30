@@ -56,7 +56,7 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 | F | `@inventory/model-app` (`apps/model`) | | | todo |
 | G | `@beep/infra` | | | todo |
 | H | `@inventory/app` (`apps/inventory`, its `scripts/` included) | | | todo |
-| I | The root's scripts and configs: `alchemy.run.ts`, `vitest.shared.ts`, `vitest.retries.ts`, `turbo.json`, the `tsconfig` files | | | todo |
+| I | The root's scripts and configs: `alchemy.run.ts`, `vitest.shared.ts`, `turbo.json`, the `tsconfig` files | | | todo |
 
 The screen packages, walked in the browser before their pull request is opened (answer 10): `@inventory/ui`,
 `@inventory/review`, `@inventory/access-web`, `@inventory/catalog-web`, `@inventory/app`.

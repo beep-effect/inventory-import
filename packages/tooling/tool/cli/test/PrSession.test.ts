@@ -6,18 +6,20 @@
  * @packageDocumentation
  */
 
-import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
-import { dual } from "effect/Function"
+import * as FileSystem from "effect/FileSystem"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -67,18 +69,6 @@ const detecting: {
     table: SourceTable
   ): Effect.Effect<Detection, never, SessionSources | SessionFixture> => detectingCase({ env, table })
 )
-
-/**
- * Waits for `fiber` while moving the test clock past the lookup budget, a little real time between moves so a
- * process the lookup started has begun and its timer is set.
- */
-const pastTheBudget = Effect.fn("test.pastTheBudget")(function* <A, E>(
-  fiber: Fiber.Fiber<A, E>
-): Effect.fn.Return<A, E> {
-  yield* TestClock.withLive(Effect.sleep("50 millis"))
-  yield* TestClock.adjust(LOOKUP_BUDGET)
-  return fiber.pollUnsafe() === undefined ? yield* pastTheBudget(fiber) : yield* Fiber.join(fiber)
-})
 
 const decodeRows = S.decodeEffect(CodexThreadRow.pipe(S.Array, S.fromJsonString))
 
@@ -178,8 +168,17 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
   it.effect(
     "a T3 CLI that hangs is given up after the budget: untitled, and detection still ends",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
-      const fiber = yield* Effect.forkChild(detecting({ ...T3, ...CLAUDE }, { t3: { "child-thread": "hangs" } }))
-      const found = yield* pastTheBudget(fiber)
+      const started = yield* Deferred.make<void>()
+      const sources = yield* SessionSources
+      const t3Thread: (typeof sources)["t3Thread"] = (lookup) =>
+        Deferred.succeed(started, undefined).pipe(Effect.andThen(sources.t3Thread(lookup)))
+      const fiber = yield* detecting({ ...T3, ...CLAUDE }, { t3: { "child-thread": "hangs" } }).pipe(
+        Effect.provideService(SessionSources, { ...sources, t3Thread }),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* Deferred.await(started)
+      yield* TestClock.adjust(LOOKUP_BUDGET)
+      const found = yield* Fiber.join(fiber)
       assertNone(found.facts.threadTitle)
       expect(A.some(found.notes, Str.includes("took longer than 3s"))).toBe(true)
     })
@@ -370,7 +369,7 @@ const TRANSCRIPT = A.join(
 const TREE = {
   "bin/t3": T3_ANSWERS,
   "bin/t3-fails": script('echo "database is locked" >&2\nexit 1'),
-  "bin/t3-hangs": script("exec sleep 30"),
+  "bin/t3-hangs": script(": > t3-started\nread -r unused < t3-blocked"),
   "home/.claude/sessions/4242.json": json({ pid: 4242, sessionId: "claude-1", name: "quality-5", entrypoint: "cli" }),
   "home/.claude/projects/-some-project/claude-2/custom-title.json": json({ customTitle: "From the sidecar" }),
   "home/.claude/projects/-other-project/claude-1.jsonl": TRANSCRIPT,
@@ -389,7 +388,7 @@ const TREE = {
  * The real sources over a temporary repository: `bin` holds the T3 stand-ins, `home` is the $HOME they read, and the
  * repository's own git config says titles are on, so no setting outside the folder decides a case.
  */
-const live = <A, E>(body: (root: string) => Effect.Effect<A, E, SessionSources | Repo>) =>
+const live = <A, E>(body: (root: string) => Effect.Effect<A, E, SessionSources | Repo | FileSystem.FileSystem>) =>
   inTree(
     TREE,
     Effect.gen(function* () {
@@ -397,11 +396,31 @@ const live = <A, E>(body: (root: string) => Effect.Effect<A, E, SessionSources |
       yield* repo.run("chmod", ["+x", "bin/t3", "bin/t3-fails", "bin/t3-hangs"])
       yield* repo.run("git", ["init", "-q"])
       yield* repo.run("git", ["config", "beep.provenance.titles", "on"])
-      const own = yield* Effect.context<Repo>()
-      const sources = yield* Layer.build(SessionSourcesLive.pipe(Layer.provide(NodeServices.layer)))
-      return yield* Effect.provideContext(body(repo.root), Context.merge(own, sources))
+      const sources = yield* Layer.build(SessionSourcesLive)
+      return yield* Effect.provideContext(body(repo.root), sources)
     }).pipe(Effect.scoped)
   )
+
+/** Wait for the stand-in's marker, including a marker it wrote before the watch was installed. */
+const waitForStarted = Effect.fn("test.waitForStarted")(function* (): Effect.fn.Return<
+  void,
+  PlatformError.PlatformError,
+  Repo | FileSystem.FileSystem
+> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const there = repo.exists(repo.join(repo.root, "t3-started"))
+  const installed = yield* Deferred.make<void>()
+  const appeared = yield* fs.watch(repo.root, { onReady: () => Deferred.doneUnsafe(installed, Effect.void) }).pipe(
+    Stream.mapEffect(() => there),
+    Stream.filter(identity),
+    Stream.runHead,
+    Effect.forkChild
+  )
+  yield* Deferred.await(installed)
+  if (yield* there) yield* Fiber.interrupt(appeared)
+  else yield* Fiber.join(appeared)
+})
 
 describe("the real sources, on a temporary folder", () => {
   it.effect("walks a T3 thread to its root through the CLI and names it by the root's title", () =>
@@ -434,15 +453,24 @@ describe("the real sources, on a temporary folder", () => {
 
   it.effect("a T3 CLI that does not answer is stopped at the budget, and detection ends untitled", () =>
     live(
-      Effect.fnUntraced(function* (root): Effect.fn.Return<void, never, SessionSources> {
+      Effect.fnUntraced(function* (root): Effect.fn.Return<
+        void,
+        RepoError | PlatformError.PlatformError,
+        SessionSources | Repo | FileSystem.FileSystem
+      > {
+        const repo = yield* Repo
+        const fifo = yield* repo.run("mkfifo", ["t3-blocked"])
+        expect(fifo.code).toBe(0)
         const fiber = yield* Effect.forkChild(
           detectSession.pipe(
             withEnv({ HOME: `${root}/home`, T3CODE_THREAD_ID: "child", T3CODE_CLI_PATH: `${root}/bin/t3-hangs` })
           )
         )
-        const found = yield* pastTheBudget(fiber)
+        yield* waitForStarted()
+        yield* TestClock.adjust(LOOKUP_BUDGET)
+        const found = yield* Fiber.join(fiber)
         assertNone(found.facts.threadTitle)
-        expect(A.some(found.notes, Str.includes("took longer than"))).toBe(true)
+        expect(A.some(found.notes, Str.includes("took longer than 3s"))).toBe(true)
       })
     )
   )

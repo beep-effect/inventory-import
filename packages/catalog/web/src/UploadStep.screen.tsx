@@ -20,6 +20,7 @@ import * as React from "react"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { apiNow, registryOf } from "@inventory/client/Api"
 import { request } from "@inventory/client/Http"
 import { member, ofMember } from "@inventory/client/MemberAtoms"
 import { fileNotKept, sayError } from "@inventory/client/SayError"
@@ -217,6 +218,7 @@ const fileOverPage: Atom.Atom<boolean> = Atom.readable((get) => {
  */
 function OpenImport(props: { readonly view: ImportView; readonly lead: boolean; readonly canImport: boolean }) {
   const { view } = props
+  const registry = useAtomValue(registryOf)
   const giveNext = useAtomSet(giveView)
   const removing = useAtomValue(removeImport(view.id)).waiting
   const remove = useAtomSet(removeImport(view.id))
@@ -232,7 +234,7 @@ function OpenImport(props: { readonly view: ImportView; readonly lead: boolean; 
         <ItemDescription>{leftToDecide(view.progress)}</ItemDescription>
         <ItemDescription>
           <span className="block truncate" title={when(view.createdAt)}>
-            {view.startedBy} · {whenShort(view.createdAt)}
+            {view.startedBy} · {whenShort(view.createdAt, apiNow(registry))}
           </span>
         </ItemDescription>
       </ItemContent>
