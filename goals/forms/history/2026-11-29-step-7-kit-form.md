@@ -56,4 +56,5 @@ temporary directories. The two hook test files passed all 104 tests when run sep
 After the merge of main (2026-11-30, by the orchestrating session): `bun run check:changed` passed 152 of 153
 tasks. The one that failed is `@beep/repo-cli#test`, in `DeployWorkflow.test.ts`: two tests that hold the deploy
 workflow's variables, failing on `TELEMETRY_TRACE_SAMPLING_RATE`, which main's telemetry change (fdd27b4e) added to
-the workflow. This branch touches neither file; it is main's to mend.
+the workflow. This branch touches neither file. Main mended it in pull request 348 (6da9bad5); the check's result after that
+merge is in this step's pull request.
