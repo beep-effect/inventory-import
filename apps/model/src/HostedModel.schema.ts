@@ -9,10 +9,9 @@
  * @packageDocumentation
  */
 
-import type * as O from "effect/Option"
-import * as S from "effect/Schema"
-
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import ApiSegment from "./internal/ApiSegment.schema.ts"
 
 /**
  * The models the Worker hosts, by the name their addresses carry: the usage model and the catalog's (host-14).
@@ -41,16 +40,8 @@ export declare namespace HostedModel {
   export type Encoded = "usage" | "catalog"
 }
 
-/** Which of a model's two Apis a path's second segment names. */
-const ApiSegment = LiteralKit(["member", "server"]).annotate({
-  description: "The member or server segment of a hosted model's address"
-})
-
-/** One segment selecting a hosted model's Api. */
-export type ApiSegment = typeof ApiSegment.Type
-
-/** The segment when it names one of the hosted model's two Apis. */
-export const apiSegmentOf: (input: unknown) => O.Option<ApiSegment> = S.decodeUnknownOption(ApiSegment)
+export { apiSegmentOf } from "./internal/ApiSegment.schema.ts"
+export type { ApiSegment } from "./internal/ApiSegment.schema.ts"
 
 /**
  * Where a member's page reaches `model` on the Worker: `/usage/member`. A live read's address adds the member's id as

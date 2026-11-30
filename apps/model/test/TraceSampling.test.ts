@@ -2,8 +2,10 @@ import { expect, it } from "@effect/vitest"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
-import { traceSamplingRate } from "../src/TraceSampling.config.ts"
+import TraceSamplingSetting, { traceSamplingRate } from "../src/TraceSampling.config.ts"
 
 const read = (settings: Readonly<Record<string, string>>) =>
   traceSamplingRate.parse(ConfigProvider.fromUnknown(settings, { preserveEmptyStrings: true }))
@@ -27,3 +29,14 @@ it.effect.each([" ", "bad", "NaN", "Infinity", "-0.01", "1.01"])("rejects the sa
     Effect.map((error) => expect(error).toBeInstanceOf(Config.ConfigError))
   )
 )
+
+it.effect.each([-0.01, 1.01])("rejects %s on the decoded side of the codec", (rate) =>
+  S.decodeEffect(S.toType(TraceSamplingSetting))(rate).pipe(
+    Effect.flip,
+    Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
+  )
+)
+
+it("generates valid TraceSamplingSetting values", () => {
+  new TestSchema.Asserts(TraceSamplingSetting).arbitrary().verifyGeneration()
+})

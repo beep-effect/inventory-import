@@ -32,8 +32,8 @@ import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.
 import { notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -178,7 +178,9 @@ export const at = (path: string): string => `http://model${path}`
 /** A staging request with one unmatched mapping per catalog field. */
 export const stageRequest = Effect.fnUntraced(function* (
   importId: ImportId
-): Effect.fn.Return<Parameters<Domain.Api.ClientOf<typeof CatalogServerApi>["StageImport"]>[0], S.SchemaError> {
+): Effect.fn.Return<StageImport.Command, S.SchemaError> {
   const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(A.map(fields, (field) => notMatched({ field }))))
-  return { importId, fileName: "items.csv", rows: 3, columns }
+  return yield* StageImport.Command.makeEffect({ importId, fileName: "items.csv", rows: 3, columns }).pipe(
+    Effect.mapError((issue) => new S.SchemaError(issue))
+  )
 })

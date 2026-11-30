@@ -6,11 +6,12 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertSuccess } from "@effect/vitest/utils"
+import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as HttpClient from "effect/http/HttpClient"
@@ -31,7 +32,7 @@ import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
-import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
@@ -97,10 +98,6 @@ const bindingTo = Effect.fnUntraced(function* <E, R>(
 /** The usage model's `fetch` on the platform and session of the test's layer. */
 const binding = bindingTo(modelsWorker)
 
-/** What a call was refused with, or what it answered, as a value a test compares. */
-const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>
-  Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: (answer) => ({ accepted: answer }) })
-
 /** The commands an Api serves, by tag. */
 type Serving = { readonly commands: ReadonlyArray<{ readonly tag: string }> }
 
@@ -165,7 +162,10 @@ describe("the model's Worker", () => {
         const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${ana.memberId}`)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
-        const taken = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "view" }, as(ana))
+        const taken = yield* server.TakeCall(
+          TakeCall.make({ organizationId: ana.organizationId, purpose: "view" }),
+          as(ana)
+        )
         const read = yield* member.AllowanceToday.get(ana.organizationId, { ...as(ana), atLeast: [taken] })
         expect(read).toMatchObject({ taken: 1 })
       }, Effect.scoped)
@@ -183,7 +183,7 @@ describe("the model's Worker", () => {
         const misrouted = yield* UsageServerApi.clientHttp(at(usageMember)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
-        const input = { organizationId: hal.organizationId, purpose: "view" } as const
+        const input = TakeCall.make({ organizationId: hal.organizationId, purpose: "view" })
         const actor = as(hal)
         const sent = yield* misrouted.TakeCall(input, actor).pipe(Effect.exit)
         assertSuccess(Exit.findDefect(sent), "Unknown request tag: TakeCall")
@@ -220,8 +220,11 @@ describe("the model's Worker", () => {
         const read = yield* member.ImportStatus.get(anasImport, { ...as(ana), atLeast: [staged] })
         expect(read).toMatchObject({ status: "Open", organizationId: ana.organizationId, rows: 3, changes: 0 })
         // A member of another organization reads it as not there, as an import never staged reads.
-        const elsewhere = yield* member.ImportStatus.get(anasImport, { ...as(hal), atLeast: [staged] }).pipe(answerOf)
-        expect(elsewhere).toBeInstanceOf(ImportNotFound)
+        const elsewhere = yield* member.ImportStatus.get(anasImport, { ...as(hal), atLeast: [staged] }).pipe(
+          Effect.result
+        )
+        assertTrue(Result.isFailure(elsewhere))
+        expect(elsewhere.failure).toBeInstanceOf(ImportNotFound)
       }, Effect.scoped)
     )
 
@@ -243,8 +246,9 @@ describe("the model's Worker", () => {
         const member = yield* CatalogMemberApi.clientHttp(at(catalogMember)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
-        const read = yield* member.ImportStatus.get(misroutedImport, { ...as(ana), atLeast: [] }).pipe(answerOf)
-        expect(read).toBeInstanceOf(ImportNotFound)
+        const read = yield* member.ImportStatus.get(misroutedImport, { ...as(ana), atLeast: [] }).pipe(Effect.result)
+        assertTrue(Result.isFailure(read))
+        expect(read.failure).toBeInstanceOf(ImportNotFound)
         const server = yield* CatalogServerApi.clientHttp(at(catalogServer)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
@@ -279,3 +283,10 @@ describe("the model's Worker", () => {
     )
   })
 })
+
+it.effect("rejects an invalid StageImport fixture at construction", () =>
+  stageRequest(anasImport).pipe(
+    Effect.flatMap((input) => StageImport.Command.makeEffect({ ...input, fileName: "" }).pipe(Effect.result)),
+    Effect.map((result) => assertTrue(Result.isFailure(result)))
+  )
+)

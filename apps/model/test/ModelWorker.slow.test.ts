@@ -1,7 +1,9 @@
 /** HTTP requests through the model Worker with a real site-issued session cookie. */
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as HttpClient from "effect/http/HttpClient"
@@ -20,23 +22,20 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
-import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { memberPathOf, serverPathOf } from "../src/HostedModel.schema.ts"
 import { ana, as, at, membershipOf, saidPerCall, signedInWorker, stageRequest } from "./support/binding.ts"
+import type { SiteAuthError } from "./support/signIn.ts"
 import { SignUp, authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
 /** What the usage model's member Api's read can fail with: its refusals, its session's, and the transport's. */
 type AllowanceReadError = Domain.Api.ReadError<(typeof AllowanceToday)["definition"]>
 
 /** What a call taken and read through the two Apis can fail with. */
-type UsageCallError = Domain.ConsistencyTimeout | AllowanceReadError | DayUsedUp | NotPermitted
-
-/** What a call was refused with, or what it answered, as a value a test compares. */
-const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>
-  Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: (answer) => ({ accepted: answer }) })
+type UsageCallError = SiteAuthError | Domain.ConsistencyTimeout | AllowanceReadError | DayUsedUp | NotPermitted
 
 const dana = SignUp.make({
   email: "dana@example.test",
@@ -87,7 +86,10 @@ describe("the model's Worker", () => {
           const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${dana.memberId}`)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
-          const taken = yield* server.TakeCall({ organizationId: dana.organizationId, purpose: "view" }, withCookie)
+          const taken = yield* server.TakeCall(
+            TakeCall.make({ organizationId: dana.organizationId, purpose: "view" }),
+            withCookie
+          )
           const read = yield* member.AllowanceToday.get(dana.organizationId, { ...withCookie, atLeast: [taken] })
           expect(read).toMatchObject({ taken: 1 })
         },
@@ -102,7 +104,7 @@ describe("the model's Worker", () => {
       Effect.fnUntraced(
         function* (): Effect.fn.Return<
           void,
-          Domain.ConsistencyTimeout | AllowanceReadError,
+          SiteAuthError | Domain.ConsistencyTimeout | AllowanceReadError,
           RpcMiddleware.ForClient<Session> | Scope.Scope
         > {
           const store = authStore()
@@ -116,10 +118,11 @@ describe("the model's Worker", () => {
           )
           // The test session's header names Dana, and the Worker's own session reads no header for who acts.
           const take = yield* server
-            .TakeCall({ organizationId: dana.organizationId, purpose: "view" }, as(ana))
-            .pipe(answerOf)
-          expect(take).toBeInstanceOf(NotSignedIn)
-          expect(take).toMatchObject({ reason: signInSentence })
+            .TakeCall(TakeCall.make({ organizationId: dana.organizationId, purpose: "view" }), as(ana))
+            .pipe(Effect.result)
+          assertTrue(Result.isFailure(take))
+          expect(take.failure).toBeInstanceOf(NotSignedIn)
+          expect(take.failure).toMatchObject({ reason: signInSentence })
           const read = yield* member.AllowanceToday.get(dana.organizationId, {
             headers: { cookie: signedIn.cookie },
             atLeast: []
@@ -147,10 +150,13 @@ describe("the model's Worker", () => {
             Effect.provideService(HttpClient.HttpClient, client)
           )
           const check = yield* server
-            .TakeCall({ organizationId: vic.organizationId, purpose: "check" }, withCookie)
-            .pipe(answerOf)
-          expect(check).toEqual(NotPermitted.make({ required: "editor" }))
-          const taken = yield* server.TakeCall({ organizationId: vic.organizationId, purpose: "view" }, withCookie)
+            .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "check" }), withCookie)
+            .pipe(Effect.result)
+          assertFailure(check, NotPermitted.make({ required: "editor" }))
+          const taken = yield* server.TakeCall(
+            TakeCall.make({ organizationId: vic.organizationId, purpose: "view" }),
+            withCookie
+          )
           // Only the assistant's call is counted: the refused check took nothing.
           const read = yield* member.AllowanceToday.get(vic.organizationId, { ...withCookie, atLeast: [taken] })
           expect(read).toMatchObject({ taken: 1 })
@@ -164,7 +170,11 @@ describe("the model's Worker", () => {
     it.effect(
       "refuses a Catalog write from a page opened for another member",
       Effect.fnUntraced(
-        function* (): Effect.fn.Return<void, S.SchemaError, RpcMiddleware.ForClient<Session> | Scope.Scope> {
+        function* (): Effect.fn.Return<
+          void,
+          SiteAuthError | S.SchemaError,
+          RpcMiddleware.ForClient<Session> | Scope.Scope
+        > {
           const store = authStore()
           const signedIn = yield* signedInMember({ store, member: dana, secureCookies: false })
           const client = yield* workerFor({ store, member: dana, userId: signedIn.userId })
@@ -180,8 +190,9 @@ describe("the model's Worker", () => {
             .StageImport(input, {
               headers: { cookie, "x-page-member": `${vic.memberId}/${vic.organizationId}` }
             })
-            .pipe(answerOf)
-          expect(refused).toEqual(
+            .pipe(Effect.result)
+          assertFailure(
+            refused,
             NotSignedIn.make({
               reason: "This page was opened for somebody else than is signed in now. Load the page again.",
               cause: "another member"
@@ -190,8 +201,9 @@ describe("the model's Worker", () => {
           const read = yield* member.ImportStatus.get(input.importId, {
             headers: { cookie, "x-page-member": `${dana.memberId}/${dana.organizationId}` },
             atLeast: []
-          }).pipe(answerOf)
-          expect(read).toBeInstanceOf(ImportNotFound)
+          }).pipe(Effect.result)
+          assertTrue(Result.isFailure(read))
+          expect(read.failure).toBeInstanceOf(ImportNotFound)
         },
         saidPerCall,
         Effect.scoped,

@@ -13,7 +13,16 @@ import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { AuthStore, modelAuth } from "./support/modelAuth.ts"
-import { SignUp, signedInMember, siteAuth, siteExpiry, siteSecret, withWorkerSettings } from "./support/signIn.ts"
+import type { SiteAuthError } from "./support/signIn.ts"
+import {
+  SignUp,
+  signedInMember,
+  siteAuth,
+  siteExpiry,
+  siteOperation,
+  siteSecret,
+  withWorkerSettings
+} from "./support/signIn.ts"
 
 const ana = SignUp.make({
   email: "ana@example.test",
@@ -34,7 +43,7 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
   it.effect(
     "reads the site's session and acquires the auth database once per execution",
     Effect.fnUntraced(
-      function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth | AuthStore> {
+      function* (): Effect.fn.Return<void, BetterAuthError | SiteAuthError, BetterAuth | AuthStore> {
         const auth = yield* BetterAuth
         const store = yield* AuthStore
         const signedIn = yield* signedInMember({ store: store.rows, member: ana, secureCookies: false })
@@ -79,7 +88,7 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
   it.effect(
     "reads nobody from a cookie signed with another secret",
     Effect.fnUntraced(
-      function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth | AuthStore> {
+      function* (): Effect.fn.Return<void, BetterAuthError | SiteAuthError, BetterAuth | AuthStore> {
         const auth = yield* BetterAuth
         const store = yield* AuthStore
         const signedIn = yield* signedInMember({ store: store.rows, member: ana, secureCookies: false })
@@ -94,7 +103,7 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
   it.effect(
     "leaves renewal and the renewed cookie to the site's next read",
     Effect.fnUntraced(
-      function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth | AuthStore | Scope.Scope> {
+      function* (): Effect.fn.Return<void, BetterAuthError | SiteAuthError, BetterAuth | AuthStore | Scope.Scope> {
         const auth = yield* BetterAuth
         const store = yield* AuthStore
         const signedIn = yield* signedInMember({ store: store.rows, member: ana, secureCookies: false })
@@ -105,7 +114,7 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
           O.map(session, (read) => read.expiresAt),
           signedIn.sessionEnds.value
         )
-        const onSite = yield* Effect.promise(() =>
+        const onSite = yield* siteOperation("getSession (renewal)")(() =>
           siteAuth({ store: store.rows, secureCookies: false }).api.getSession({
             headers: new Headers({ cookie: signedIn.cookie }),
             returnHeaders: true
@@ -130,7 +139,7 @@ for (const [name, settings] of [
     it.effect(
       "reads the HTTPS site's Secure session cookie",
       Effect.fnUntraced(
-        function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth | AuthStore> {
+        function* (): Effect.fn.Return<void, BetterAuthError | SiteAuthError, BetterAuth | AuthStore> {
           const auth = yield* BetterAuth
           const store = yield* AuthStore
           const signedIn = yield* signedInMember({ store: store.rows, member: ana, secureCookies: true })

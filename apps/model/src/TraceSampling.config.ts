@@ -14,16 +14,23 @@ const TraceSamplingRate = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 })
   description: "The fraction of new request traces selected for export, from zero to one."
 })
 
-/** One setting per stage. GitHub supplies an empty string for an unset variable. */
-export const traceSamplingRate = Config.schema(
-  S.Union([S.Literal(""), TraceSamplingRate]).pipe(
-    S.decodeTo(
-      S.Finite,
-      SchemaTransformation.transform({
-        decode: (rate) => (P.isNumber(rate) ? rate : 1),
-        encode: (rate) => rate
-      })
-    )
+const defaultRate = 1
+
+/** A trace rate setting, including GitHub's empty string for an unset variable. */
+const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).pipe(
+  S.decodeTo(
+    TraceSamplingRate,
+    SchemaTransformation.transform({
+      decode: (rate) => (P.isNumber(rate) ? rate : defaultRate),
+      encode: (rate) => rate
+    })
   ),
-  "TELEMETRY_TRACE_SAMPLING_RATE"
-).pipe(Config.withDefault(1))
+  S.annotate({ description: "The configured trace sampling rate, defaulted when empty" })
+)
+
+/** One setting per stage, defaulting to every trace. */
+export const traceSamplingRate = Config.schema(TraceSamplingSetting, "TELEMETRY_TRACE_SAMPLING_RATE").pipe(
+  Config.withDefault(defaultRate)
+)
+
+export default TraceSamplingSetting

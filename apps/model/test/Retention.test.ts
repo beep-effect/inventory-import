@@ -14,11 +14,7 @@ import ModelWorker, { ModelWorkerEnv } from "../src/ModelWorker.main.ts"
 
 vi.mock("@alchemy.run/domain/Cloudflare", { spy: true })
 
-// Evaluate the real declaration and its props without starting its fetch implementation.
-vi.mock("../src/Models.host.ts", () => ({
-  workerOn: () => Effect.succeed({})
-}))
-
+// Record the platform options used by the real Worker declaration.
 const platformOptions = vi.mocked(DomainCloudflare.layerDurableObjects).mock.lastCall
 
 describe("the model Worker's deployment", () => {

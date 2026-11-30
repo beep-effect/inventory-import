@@ -9,6 +9,7 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
+import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -91,7 +92,7 @@ describe("the model Worker's D1 client", () => {
       "writes neither row of a batch whose second statement fails",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        S.SchemaError | SqlError.SqlError | readonly [readonly [], readonly []],
+        D1Error | S.SchemaError | SqlError.SqlError | readonly [readonly [], readonly []],
         D1 | SqlClient.SqlClient
       > {
         const d1 = yield* D1
@@ -103,9 +104,15 @@ describe("the model Worker's D1 client", () => {
             insert(Note.make({ id: NoteId.make("three"), body: "", writtenAt }))
           ])
           .pipe(Effect.flip)
-        expect(S.is(D1Error)(failed)).toBe(true)
+        expect(failed.stage).toBe("execute")
+        expect(Cause.pretty(Cause.fail(failed.cause))).toContain("note_body_nonempty")
         const after = yield* all(undefined)
         expect(after).toEqual(before)
+        const second = Note.make({ id: NoteId.make("two"), body: "Second", writtenAt })
+        const third = Note.make({ id: NoteId.make("three"), body: "Third", writtenAt })
+        yield* d1.batch([insert(second), insert(third)])
+        const written = yield* all(undefined)
+        expect(written).toEqual([...before, third, second])
       }, Effect.scoped)
     )
   })

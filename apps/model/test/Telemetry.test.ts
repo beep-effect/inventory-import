@@ -49,10 +49,10 @@ type Bound = typeof Bound.Type
 /** Every key `layer` binds onto the Worker while it is built, with its value resolved as a deploy resolves it. */
 const boundBy = Effect.fnUntraced(
   function* <E>(
-    layer: Layer.Layer<never, E>
+    layer: Layer.Layer<never, E, RuntimeContext>
   ): Effect.fn.Return<
     HashMap.HashMap<string, Bound>,
-    E | Config.ConfigError | Output.InvalidReferenceError | Output.MissingSourceError,
+    E | Config.ConfigError | Output.InvalidReferenceError | Output.MissingSourceError | S.SchemaError,
     State.State
   > {
     const bound = yield* Ref.make(HashMap.empty<string, Output.Output>())
@@ -74,10 +74,11 @@ const boundBy = Effect.fnUntraced(
       HashMap.toEntries(outputs),
       ([key, output]) =>
         Output.evaluate<unknown, never>(output, {}).pipe(
+          Effect.flatMap(S.decodeUnknownEffect(S.Union([S.String, Bound.cases.secret.fields.text]))),
           Effect.map((value): readonly [string, Bound] =>
             S.is(Bound.cases.secret.fields.text)(value)
               ? [key, Bound.cases.secret.make({ text: value })]
-              : [key, Bound.cases.plain.make({ text: String(value) })]
+              : [key, Bound.cases.plain.make({ text: value })]
           )
         ),
       { concurrency: 1 }
@@ -120,17 +121,28 @@ const exportersOf = Effect.fnUntraced(function* (
   return {
     kind: exporters._tag,
     destinations: yield* S.decodeEffect(Destinations)(
-      S.is(Bound.cases.secret)(exporters) ? Redacted.value(exporters.text) : exporters.text
+      Bound.match(exporters, { secret: ({ text }) => Redacted.value(text), plain: ({ text }) => text })
     )
   }
 })
 
 describe("the model Worker's exporter", () => {
   it.effect(
+    "refuses an array holding the same text as a valid binding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, HashMap.HashMap<string, Bound>> {
+      const invalid = Layer.effectDiscard(
+        RuntimeContext.use(({ set }) => set("ALCHEMY_OTEL_EXPORTERS", Output.literal(["[]"])))
+      )
+      const rejected = yield* boundBy(invalid).pipe(Effect.flip)
+      expect(rejected).toBeInstanceOf(S.SchemaError)
+    })
+  )
+
+  it.effect(
     "is none for a stage with no collector: nothing is bound",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Config.ConfigError | Output.InvalidReferenceError | Output.MissingSourceError
+      Config.ConfigError | Output.InvalidReferenceError | Output.MissingSourceError | S.SchemaError
     > {
       const forNone = yield* O.none<Collector>().pipe(exporterFor, boundBy)
       // What the Worker builds when the stack hands it nothing.

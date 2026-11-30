@@ -25,34 +25,41 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpClient from "effect/http/HttpClient"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import * as Domain from "@alchemy.run/domain"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
+import type * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
-import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { memberPathOf, serverPathOf } from "../src/HostedModel.schema.ts"
 import { usageLayerOptions } from "../src/Usage.host.ts"
 import { at, membershipOf, saidPerCall, signedInWorker, stageRequest } from "./support/binding.ts"
+import type { SiteAuthError } from "./support/signIn.ts"
 import { SignUp, authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
 /** A call taken: the receipt `TakeCall` answers with, which the viewer's refused check turns into a failure. */
 type Taken = Effect.Success<ReturnType<Domain.Api.ClientOf<typeof UsageServerApi>["TakeCall"]>>
 
-/** What recording the calls can fail with: a take refused or not answered in time, a read refused, or a check taken. */
+type ImportStatusReadError = Domain.Api.ReadError<(typeof ImportStatus)["definition"]>
+
+/** What recording the calls can fail with: sign-in, a take refused or timed out, a read refused, or a check taken. */
 type RecordError =
   | Domain.ConsistencyTimeout
   | Domain.Api.ReadError<(typeof AllowanceToday)["definition"]>
   | DayUsedUp
   | NotPermitted
   | Taken
+  | SiteAuthError
 
 /** The usage model's two addresses on the Worker. */
 const usageMember = memberPathOf("usage")
@@ -113,15 +120,22 @@ const recordInto = (spans: Array<Tracer.NativeSpan>) =>
     }
   })
 
+class Recorded extends S.Opaque<Recorded, { readonly brand: unique symbol }>()(
+  S.Struct({
+    spans: S.Array(Seen).pipe(S.annotateKey({ description: "Spans ended during the calls" })),
+    counted: S.Struct({
+      accepted: S.Finite.pipe(S.annotateKey({ description: "Increase in accepted calls" })),
+      refused: S.Finite.pipe(S.annotateKey({ description: "Increase in refused calls" }))
+    }).annotate({ description: "Change in call counters during the test" })
+  }).annotate({ description: "Spans and metric changes recorded by the test" })
+) {}
+
 /**
  * One editor's call taken and read, and one viewer's check refused, through the Worker's own `fetch`, every span
  * recorded; with the library's counts of accepted and refused `TakeCall` before and after.
  */
 const recorded = Effect.fnUntraced(
-  function* (): Effect.fn.Return<
-    { readonly spans: ReadonlyArray<Seen>; readonly counted: { readonly accepted: number; readonly refused: number } },
-    RecordError
-  > {
+  function* (): Effect.fn.Return<Recorded, RecordError> {
     const ended: Array<Tracer.NativeSpan> = []
     const before = { accepted: yield* takeCalls("accepted"), refused: yield* takeCalls("NotPermitted") }
     yield* Effect.gen(function* () {
@@ -142,18 +156,23 @@ const recorded = Effect.fnUntraced(
         Effect.provideService(HttpClient.HttpClient, client)
       )
       const asEditor = { headers: { cookie: editor.cookie } }
-      const taken = yield* server.TakeCall({ organizationId: dana.organizationId, purpose: "view" }, asEditor)
+      const taken = yield* server.TakeCall(
+        TakeCall.make({ organizationId: dana.organizationId, purpose: "view" }),
+        asEditor
+      )
       yield* member.AllowanceToday.get(dana.organizationId, { ...asEditor, atLeast: [taken] })
       const refused = yield* server
-        .TakeCall({ organizationId: vic.organizationId, purpose: "check" }, { headers: { cookie: viewer.cookie } })
+        .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "check" }), {
+          headers: { cookie: viewer.cookie }
+        })
         .pipe(Effect.flip)
       expect(refused).toEqual(NotPermitted.make({ required: "editor" }))
     }).pipe(saidPerCall, Effect.withTracer(recordInto(ended)), Effect.scoped)
     const after = { accepted: yield* takeCalls("accepted"), refused: yield* takeCalls("NotPermitted") }
-    return {
+    return Recorded.make({
       spans: A.map(ended, seenOf),
       counted: { accepted: after.accepted - before.accepted, refused: after.refused - before.refused }
-    }
+    })
   },
   withWorkerSettings(O.some(siteSecret))
 )
@@ -235,7 +254,10 @@ describe("the model Worker's own metrics", () => {
 
 it.effect(
   "traces Catalog staging without a per-event ImportStatus span",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    SiteAuthError | S.SchemaError | StageImport.AlreadyStaged | ImportStatusReadError | Domain.ConsistencyTimeout
+  > {
     const spans: Array<Tracer.NativeSpan> = []
     yield* Effect.gen(function* () {
       const store = authStore()
@@ -255,15 +277,13 @@ it.effect(
       const receipt = yield* server.StageImport(input, { headers })
       const read = yield* member.ImportStatus.get(input.importId, { headers, atLeast: [receipt] })
       expect(read).toMatchObject({ status: "Open" })
-    }).pipe(
-      saidPerCall,
-      Effect.withTracer(recordInto(spans)),
-      Effect.scoped,
-      withWorkerSettings(O.some(siteSecret)),
-      Effect.orDie
-    )
+    }).pipe(saidPerCall, Effect.withTracer(recordInto(spans)), Effect.scoped, withWorkerSettings(O.some(siteSecret)))
     const names = A.map(spans, (span) => span.name)
     expect(names).toContain("Domain.send Import.StageImport")
     expect(names).not.toContain("Domain.view ImportStatus")
   })
 )
+
+it("generates valid Recorded values", () => {
+  new TestSchema.Asserts(Recorded).arbitrary().verifyGeneration()
+})
