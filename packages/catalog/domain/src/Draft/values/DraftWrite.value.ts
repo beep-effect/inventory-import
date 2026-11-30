@@ -40,6 +40,11 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
     importId: ImportKey.pipe(S.annotateKey({ description: "The import written" })),
     start: DraftStart.pipe(S.OptionFromOptionalKey),
     activity: DraftActivity.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    fromUpload: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether staging must consume an unfinished upload" }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
+    ),
     removes: S.Boolean.pipe(
       S.annotateKey({ description: "Whether this write removes the import's draft rows" }),
       S.withConstructorDefault(Effect.succeed(false)),
@@ -68,6 +73,7 @@ export declare namespace DraftWrite {
     readonly importId: string
     readonly start?: DraftStart.Encoded
     readonly activity?: DraftActivity.Encoded
+    readonly fromUpload?: boolean
     readonly removes?: boolean
     readonly decisionHistory: ReadonlyArray<DecisionHistory.Encoded>
     readonly place: InputPlace.Encoded

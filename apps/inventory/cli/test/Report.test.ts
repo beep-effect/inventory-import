@@ -1,5 +1,6 @@
 /**
- * `build report` on a small visualizer file: chunks over 2 kB, largest first, each with its largest owners (a package,
+ * `build report` run through the app's command line (`Command.runWith`, read through `TestConsole`) on a small
+ * visualizer file, for the cases step 2's proof compared (no filter, `index`, `zzzz`, `client.json` missing): chunks over 2 kB, largest first, each with its largest owners (a package,
  * a scoped package, a folder of the app), a filter on the chunk's name, and a file that is not there or not the
  * visualizer's data, each stopping with a sentence.
  *
@@ -12,9 +13,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { buildCommand } from "../src/commands/Build/Build.command.ts"
 import { kb, ownerOf, treemapLine } from "../src/commands/Build/BundleReport.rules.ts"
-import { report } from "../src/commands/Build/Report.command.ts"
-import { inFolder } from "./support/folder.ts"
+import type { Tree } from "./support/folder.ts"
+import { cliOf, ranIn } from "./support/folder.ts"
+
+/** `inventory build report [filter]` on a folder holding `tree`. */
+const report = (input: { readonly tree: Tree; readonly args: ReadonlyArray<string> }) =>
+  ranIn({ tree: input.tree, run: cliOf(buildCommand)(["build", "report", ...input.args]) })
 
 /** JSON text for the file the test writes. */
 const json = (value: unknown): string =>
@@ -43,7 +49,7 @@ const tree = { ".scratch/bundle/client.json": visualizer }
 
 describe("build report", () => {
   it.effect("lists the chunks over 2 kB, largest first, each with its owners, then the treemap", () =>
-    inFolder({ tree, command: report({ filter: "" }) }).pipe(
+    report({ tree, args: [] }).pipe(
       Effect.map((ran) => {
         expect(ran.out).toEqual([
           "assets/index.js  6.0 kB (brotli 1.5 kB): effect 4.0 kB, @tanstack/react-table 2.0 kB",
@@ -54,24 +60,32 @@ describe("build report", () => {
     )
   )
 
-  it.effect("keeps only the chunks whose name holds the filter", () =>
-    inFolder({ tree, command: report({ filter: "items" }) }).pipe(
-      Effect.map((ran) => {
-        expect(ran.out).toEqual(["assets/items.js  3.0 kB (brotli 0.7 kB): src/web/pages 3.0 kB", treemapLine])
+  it.effect("keeps only the chunks whose name holds the filter, and none when no name holds it", () =>
+    Effect.all(
+      [report({ tree, args: ["items"] }), report({ tree, args: ["index"] }), report({ tree, args: ["zzzz"] })],
+      { concurrency: 1 }
+    ).pipe(
+      Effect.map(([items, index, none]) => {
+        expect(items.out).toEqual(["assets/items.js  3.0 kB (brotli 0.7 kB): src/web/pages 3.0 kB", treemapLine])
+        expect(index.out).toEqual([
+          "assets/index.js  6.0 kB (brotli 1.5 kB): effect 4.0 kB, @tanstack/react-table 2.0 kB",
+          treemapLine
+        ])
+        expect(none.out).toEqual([treemapLine])
+        expect([items.err, index.err, none.err]).toEqual([[], [], []])
       })
     )
   )
 
   it.effect("says how to make the file when it is not there, and names one that is not the visualizer's", () =>
-    Effect.all(
-      [
-        inFolder({ tree: {}, command: report({ filter: "" }) }),
-        inFolder({ tree: { ".scratch/bundle/client.json": "{}" }, command: report({ filter: "" }) })
-      ],
-      { concurrency: 1 }
-    ).pipe(
+    Effect.all([report({ tree: {}, args: [] }), report({ tree: { ".scratch/bundle/client.json": "{}" }, args: [] })], {
+      concurrency: 1
+    }).pipe(
       Effect.map(([missing, wrong]) => {
         const said = (result: typeof missing.result) => (Result.isFailure(result) ? result.failure.message : "")
+        expect(
+          Str.startsWith(`${missing.root}/.scratch/bundle/client.json could not be read: `)(said(missing.result))
+        ).toBe(true)
         expect(Str.endsWith("`bun run build:report` writes it with the build.")(said(missing.result))).toBe(true)
         expect(Str.startsWith(".scratch/bundle/client.json is not the visualizer's data")(said(wrong.result))).toBe(
           true

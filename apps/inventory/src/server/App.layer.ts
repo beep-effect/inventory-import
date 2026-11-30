@@ -38,7 +38,7 @@ import { Handlers } from "./App.handlers.ts"
 import { ModelLive } from "./Model.layer.ts"
 import { ModelRoute } from "./Model.route.ts"
 import type { Models } from "./Models.service.ts"
-import { ModelAllowanceOverUsage } from "./Models.service.ts"
+import { ModelAllowanceOverUsage, StageUploadOverCatalog } from "./Models.service.ts"
 import * as Observability from "./Observability.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
@@ -129,7 +129,13 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const reach = options.models.pipe(Layer.provideMerge(options.sessions), Layer.provide(base))
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))
   // The catalog: its two stores on D1, and suggestions and the table assistant, which use the model and the allowance.
-  return Layer.mergeAll(base, reach, gateway, CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway))))
+  return Layer.mergeAll(
+    base,
+    reach,
+    gateway,
+    StageUploadOverCatalog.pipe(Layer.provide(reach)),
+    CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
+  )
 }
 
 /**

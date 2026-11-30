@@ -58,7 +58,13 @@ import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportSta
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import type { GroupedSince, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
+import type {
+  DecidedBeforeTheConfirm,
+  GroupedAfter,
+  GroupedSince,
+  NotYourStep,
+  UndoneSince
+} from "@inventory/catalog-domain/Review/Review.rejection"
 import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import type {
   DecidedSince,
@@ -432,6 +438,9 @@ describe("ImportReview, read right after the act it follows", () => {
       | MatchedSince
       | ReviewMovedOn
       | GroupedSince
+      | GroupedAfter
+      | NotYourStep
+      | DecidedBeforeTheConfirm
       | DecidedSince
       | PutBackSince
       | NoLongerThere
@@ -451,9 +460,31 @@ describe("ImportReview, read right after the act it follows", () => {
         decisionRow({ row: "row-4", flags: { out: true }, holds: 2, by: "ana" })
       ])
       expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "open" }))
+      expect(read).toMatchObject({
+        own: {
+          "row-3": { change: 1, madeOn: 0, by: "ana", decision: decisionFromFlags({ edits: { name: "Hex bolt M8" } }) }
+        },
+        groups: [
+          {
+            step: "g1",
+            change: 2,
+            madeOn: 0,
+            by: "ana",
+            parts: [{ patch: { kind: "leaveOut" }, rows: ["row-3", "row-4"] }]
+          }
+        ]
+      })
       // Rows 3 and 4 left out: only row 2 still needs the person, as it did at the start.
       expect([read.progress.needsAtStart, read.progress.needs, read.progress.cannot, read.progress.rows]).toEqual([
         3, 1, 1, 3
+      ])
+      const undo = yield* asAna.member.UndoGroup({ importId, step: "g1", undo: 2, opening: 0, seen: 2 })
+      const after = yield* asAna.member.ImportReview({ importId }, { atLeast: undo.commits })
+      expect(after.place).toEqual(DraftPlace.make({ change: 3, standing: "open" }))
+      expect(after.groups).toEqual([])
+      expect(after.own).toEqual(read.own)
+      expect(after.decisions).toEqual([
+        decisionRow({ row: "row-3", flags: { edits: { name: "Hex bolt M8" } }, holds: 1, by: "ana" })
       ])
     }, Effect.scoped)
   )
@@ -516,7 +547,7 @@ describe("ImportReview, the review it runs", () => {
 
 describe("ImportReview, when a fact is past the place", () => {
   it.effect(
-    "a match the place has not passed is not among the columns (its fact set by hand on the twin)",
+    "a match and group past the place stay out of the first read",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       AlreadyStaged | S.SchemaError | QueryError<typeof ImportReview>,
@@ -526,14 +557,24 @@ describe("ImportReview, when a fact is past the place", () => {
       yield* asAna.member.ImportReview({ importId }, { atLeast: receipt.commits })
       // A match's fact written while an act on a group before it waits for its rows: the place stays at 0.
       const later = DraftFact.cases.Matched.make({ matching: 1, change: 3, columns: skuInA })
+      const laterGroup = DraftFact.cases.Group.make({
+        step: "g1",
+        change: 2,
+        by: "ana",
+        madeOn: 0,
+        label: "2 rows",
+        patch: leaveOutPatch,
+        rows: rowsThreeAndFour
+      })
       yield* Ref.update(written, (state) => ({
         ...state,
-        facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later])
+        facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later, laterGroup])
       }))
       const read = yield* asAna.member.ImportReview({ importId })
       const byHeading = yield* columnsOf(columnsByHeading)
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
+      expect(read).toMatchObject({ own: {}, groups: [] })
     }, Effect.scoped)
   )
 })

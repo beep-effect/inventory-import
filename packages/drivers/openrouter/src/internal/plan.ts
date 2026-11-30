@@ -23,10 +23,12 @@ import * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Prompt from "effect/ai/Prompt"
 
+import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
 
 import { ModelPolicy } from "../OpenRouter.config.ts"
 import { ModelUnavailable } from "../OpenRouter.errors.ts"
+import { modelCalls, modelCost, modelTokens } from "../OpenRouter.metrics.ts"
 import type { ModelId, ModelPrompt } from "../OpenRouter.schema.ts"
 import {
   ModelAnswered,
@@ -201,8 +203,30 @@ export const ask = Effect.fnUntraced(
           })
         })
       ),
+      Effect.tap(({ answered }) => {
+        const model = { "gen_ai.request.model": options.model }
+        return Effect.all(
+          [
+            Meter.put(modelCalls, { ...model, "app.outcome": "ok", "app.ai.fallback": `${answered.fallback}` }, 1),
+            Meter.put(modelTokens, { ...model, "gen_ai.token.type": "input" }, answered.usage.inputTokens),
+            Meter.put(modelTokens, { ...model, "gen_ai.token.type": "output" }, answered.usage.outputTokens),
+            O.match(answered.usage.costMicroUsd, {
+              onNone: () => Effect.void,
+              onSome: (cost) => Meter.put(modelCost, model, cost)
+            })
+          ],
+          { discard: true, concurrency: 1 }
+        )
+      }),
       Effect.tapError((error) =>
-        Span.line("Model did not answer", { "gen_ai.request.model": options.model, "error.type": error.trouble })
+        Effect.andThen(
+          Span.line("Model did not answer", { "gen_ai.request.model": options.model, "error.type": error.trouble }),
+          Meter.put(
+            modelCalls,
+            { "gen_ai.request.model": options.model, "app.outcome": "refused", "error.type": error.trouble },
+            1
+          )
+        )
       )
     )
 )
