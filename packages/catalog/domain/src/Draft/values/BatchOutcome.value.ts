@@ -1,0 +1,55 @@
+/**
+ * One row's outcome in a confirm, as `ImportBatches` writes it once the confirm's items are written: what the row came
+ * to and why. The one thing not to break: every row of the file gets one, so the outcomes add up to the file's rows.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+
+import { ImportKey } from "../../values/ImportKey.id.ts"
+
+const rowNumber = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The row of the file" }))
+const part = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+  S.annotateKey({ description: "Which of its row's items it is: 0 when the row is one item" })
+)
+
+/**
+ * What became of one item of the file, as stored: today's `importOutcome` row.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class BatchOutcome extends S.Opaque<BatchOutcome, { readonly brand: unique symbol }>()(
+  S.Struct({
+    importId: ImportKey.pipe(S.annotateKey({ description: "The import the row is of" })),
+    rowNumber,
+    part,
+    sku: S.String.pipe(S.annotateKey({ description: "The row's SKU as the review read it" })),
+    name: S.String.pipe(S.annotateKey({ description: "The row's name as the review read it" })),
+    outcome: OutcomeKind.pipe(S.annotateKey({ description: "What became of the row" })),
+    reason: S.String.pipe(S.annotateKey({ description: "Why it was not created or replaced; empty when it was" })),
+    decidedBy: DecidedBy.pipe(S.annotateKey({ description: "Who left it out; nobody for every other row" }))
+  }).annotate({ description: "What became of one item of the file, counted from what is stored" })
+) {}
+/**
+ * The encoded side of `BatchOutcome`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace BatchOutcome {
+  export interface Encoded {
+    readonly importId: string
+    readonly rowNumber: number
+    readonly part: number
+    readonly sku: string
+    readonly name: string
+    readonly outcome: OutcomeKind.Encoded
+    readonly reason: string
+    readonly decidedBy: DecidedBy.Encoded
+  }
+}

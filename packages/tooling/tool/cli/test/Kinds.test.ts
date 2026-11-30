@@ -134,7 +134,7 @@ describe("the registry of kinds", () => {
       )
     )
     const aRuntime =
-      "the atom runtime, the factories that make a kit of atoms and the Effects that work through the registry"
+      "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
     expect(said("runtime", "review")).toEqual(O.some(aRuntime))
     expect(said("runtime", "library")).toEqual(O.some(aRuntime))
   })

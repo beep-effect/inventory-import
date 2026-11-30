@@ -34,7 +34,13 @@ import { when } from "@inventory/ui/Dates"
 import type { ListColumn } from "@inventory/ui/ListTable"
 import { ListTable } from "@inventory/ui/ListTable"
 import { NotSet } from "@inventory/ui/NotSet"
-import { PageHeader } from "@inventory/ui/PageHeader"
+import {
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderContent,
+  PageHeaderLine,
+  PageHeaderTitle
+} from "@inventory/ui/PageHeader"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -360,20 +366,27 @@ export function PeoplePage() {
   const error = AsyncResult.isFailure(list) && !list.waiting ? failureOf(list.cause) : O.none()
   return (
     <div className="flex h-full flex-col">
-      <PageHeader
-        title="People"
-        {...R.getSomes({
-          line: O.orElse(
+      <PageHeader>
+        <PageHeaderContent>
+          <PageHeaderTitle>People</PageHeaderTitle>
+          {O.match(
             O.map(
               O.all({ actor: who, data }),
               ({ actor, data }) =>
                 `${actor.organizationName} · ${data.length} ${data.length === 1 ? "person" : "people"}`
             ),
-            () => (O.isNone(error) ? O.some("loading") : O.none())
-          )
-        })}
-        actions={admin ? <AddPersonDialog /> : undefined}
-      />
+            {
+              onSome: (line) => <PageHeaderLine>{line}</PageHeaderLine>,
+              onNone: () => (O.isNone(error) ? <PageHeaderLine loading /> : null)
+            }
+          )}
+        </PageHeaderContent>
+        {admin ? (
+          <PageHeaderActions>
+            <AddPersonDialog />
+          </PageHeaderActions>
+        ) : null}
+      </PageHeader>
       {O.match(error, {
         onSome: (error) => (
           <div className="px-4 sm:px-9">

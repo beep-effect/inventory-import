@@ -18,9 +18,8 @@ and where it is the wrong tool. [PLAN.md](PLAN.md) has the steps.
 ## Objective
 
 1. No test waits in real time. A law in `bun run check` refuses `Effect.sleep` and `setTimeout` in a test and
-   `DateTime.nowUnsafe` in source. Its ledger is empty, and each place it lets through is a named exception with
-   its reason.
-2. The `realTime` retries are gone from `vitest.shared.ts` and the four configs that use them.
+   `DateTime.nowUnsafe` in source. Its ledger and its list of exceptions are empty.
+2. Fast tests run once. A failure ends the test on its first try.
 3. What a command prints is tested at its seams: `emit`, `check run`, `check affects` (its `run=` last line),
    `laws scripts-hook`, `infra`, the root command, and `bin.main.ts`'s closing sentence.
 4. Server tests read the app's logs through `TestConsole`, and a test holds that a refused request's log names who
@@ -46,8 +45,7 @@ and where it is the wrong tool. [PLAN.md](PLAN.md) has the steps.
 - `TestClock` wherever our code reads `Clock`. vi's fake timers only where a library reads the real clock (the atom
   registry's idle sweep, `Atom.swr`, `Atom.debounce`, the vendored one-timer, Better Auth), scoped to that test.
   Nothing patches Effect.
-- An exception to the law is Benjamin's to give. The places are listed for him in pull request 4, each with its
-  reason; none is added without his word.
+- Benjamin chose an empty exceptions list. The waits the law does not read are listed in [PLAN.md](PLAN.md#the-laws-exceptions).
 - Only `TestSchema`'s Effect forms and `verifyGeneration` are used (`promises:check`). A codec that is lossy on
   purpose gets `decoding` and `encoding` cases, never the round trip.
 - A refusal's exact words are asserted only where the words are this repository's own.
@@ -60,8 +58,8 @@ and where it is the wrong tool. [PLAN.md](PLAN.md) has the steps.
 - [ ] `bun run check` fails on a new `Effect.sleep` in a test and on a new `DateTime.nowUnsafe` in source, each
       shown by adding one and reading the sentence it prints.
 - [ ] The law's ledger is empty: `packages/tooling/tool/cli/ledgers/waits.json` holds `{}`, or the file is gone.
-- [ ] Every exception the law names has a reason and Benjamin's word (a decision file lists them).
-- [ ] `rg "realTime" vitest.shared.ts apps packages -g 'vitest*.ts'` finds nothing, and
+- [ ] The law names no exceptions ([decision](../../explorations/effect-test-services/decisions/2026-11-30-the-law-ends-with-no-exception.md)).
+- [ ] The test configurations specify no retries, and
       `VITEST_MAX_WORKERS=1 taskset -c 0-3 bun run check:full -- --force --continue --concurrency=2` is green three
       times in a row (the recipe of `docs/standards/engineering.md`).
 - [ ] `rg "vi\.useFakeTimers" apps packages` names only tests where a library reads the real clock, each saying
@@ -103,5 +101,5 @@ All in [explorations/effect-test-services/decisions](../../explorations/effect-t
   which corrects the seventh
 - [The law stays as decided](../../explorations/effect-test-services/decisions/2026-11-29-the-law-stays-as-decided.md)
 
-The retries this goal removes were kept by "Retry for now, said aloud; remove after TestClock"
+The temporary retries came from Benjamin's decision to retry until the tests moved to TestClock
 (`explorations/ideal-architecture/DECISIONS.md`, 2026-11-22).

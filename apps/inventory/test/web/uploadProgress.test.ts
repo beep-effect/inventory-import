@@ -10,14 +10,16 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import * as React from "react"
 import * as ReactDOMStatic from "react-dom/static"
-import { afterEach, vi } from "vitest"
+import { vi } from "vitest"
 
 import type { FileUploadProps } from "@inventory/ui/components/file-upload"
 
@@ -79,23 +81,31 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
   return { page, html, choose: (file: File) => accept([file]) }
 })
 
-afterEach(() => {
-  vi.useRealTimers()
-})
-
 describe("the Upload step's saved progress", () => {
   it.live(
     "is kept under progress:v1, Dana's organization and member, and upload, when she chooses a file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* uploadStep({})
-      // Only Date is faked: the save reads the wall clock (DateTime.nowUnsafe), and every other timer stays real.
-      vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 10, 29, 12) })
+      // The save reads the clock of the runtime the catalog is bound to, the app's own: the wall clock. So the time
+      // it is saved at is held between two reads of that clock, and the rest of the text exactly.
+      const before = yield* DateTime.now
       t.choose(new File(["sku,qty\n"], "items.csv", { lastModified: 0 }))
-      vi.useRealTimers()
-      expect(t.page.kept[key]).toBe(
+      const after = yield* DateTime.now
+      const kept = t.page.kept[key]
+      assertDefined(kept)
+      const [text, savedAt] = Str.split('"savedAt":"')(kept)
+      assertDefined(savedAt)
+      expect(text).toBe(
         '{"version":1,"step":"upload","file":{"name":"items.csv","size":8,"lastModified":0,"sheet":null},' +
-          '"review":null,"decided":0,"needed":0,"savedAt":"2026-11-29T12:00:00.000Z"}'
+          '"review":null,"decided":0,"needed":0,'
       )
+      const savedBetween = pipe(
+        savedAt,
+        Str.replace('"}', ""),
+        DateTime.make,
+        O.map(DateTime.between({ minimum: before, maximum: after }))
+      )
+      expect(savedBetween).toEqual(O.some(true))
     })
   )
 

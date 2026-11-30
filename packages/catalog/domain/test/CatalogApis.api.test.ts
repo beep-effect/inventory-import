@@ -36,6 +36,7 @@ import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { Command as AuthorizePlanExpiry } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
@@ -263,9 +264,15 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     // The item's commands are on neither: taken from the aggregate itself, so a fifth joins this list by being its.
     const served = tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])
     expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual([])
-    expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands, ...Item.definition.commands])).toEqual(
-      tagsOf(Catalog.commands)
-    )
+    expect(served).not.toContain(AuthorizePlanExpiry.tag)
+    expect(
+      tagsOf([
+        ...CatalogMemberApi.commands,
+        ...CatalogServerApi.commands,
+        ...Item.definition.commands,
+        AuthorizePlanExpiry
+      ])
+    ).toEqual(tagsOf(Catalog.commands))
     // The reads are the member's view of an import's status (`ImportStatus.api.test.ts`), its acts, the review its
     // Review step opens on (`ImportReview.api.test.ts`) and the member's own history (`MySteps.api.test.ts`).
     expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual([
