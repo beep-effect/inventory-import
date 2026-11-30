@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -38,14 +39,14 @@ class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
     out: S.Boolean
   })
 ) {}
-// Every field of a write but its plan and its ids, which the tests below put together themselves.
-const { plan: _plan, itemIds: _itemIds, ...others } = ConfirmWrite.fields
 const draft = ImportId.make("00000000-0000-4000-8000-000000000001")
+const writes = new TestSchema.Asserts(ConfirmWrite)
 
 describe("confirmPlan", () => {
   it.prop(
     "has one row per item of the file, and its statuses add up to the review's",
-    [S.Array(Line).check(S.isMaxLength(12)), S.Struct(others), S.Array(ItemId).check(S.isMinLength(12))],
+    // A write drawn whole, whose plan and ids the test replaces with the plan of the lines and ids for it.
+    [S.Array(Line).check(S.isMaxLength(12)), ConfirmWrite, S.Array(ItemId).check(S.isMinLength(12))],
     ([lines, rest, ids]) => {
       const table = tableOf({ fileName: "any.csv", lines })
       const decisions: SavedDecisions = R.fromEntries(
@@ -114,6 +115,16 @@ describe("a plan a confirm can be handed", () => {
   })
 })
 
+// Generated from the write's own schema: every write it draws has one id for each row its plan creates, drawn so and
+// never filtered for it.
+describe("a confirm a store can be handed", () => {
+  it("generates only writes it accepts", () => {
+    writes.arbitrary().verifyGeneration({ runs: 50 })
+  })
+
+  it.effect("is encoded and decoded back to itself", () => writes.verifyRoundTripEffect({ runs: 50 }))
+})
+
 // Generated from the schemas of a write, a plan and a list of item ids, each drawn on its own: nothing makes the
 // number of ids agree with the number of rows the plan creates, so they agree only by chance (most often with none
 // of either), and the test holds whichever way a draw falls. Both stores pair the rows a plan creates with the ids by `A.zip`, which stops at the shorter
@@ -121,7 +132,7 @@ describe("a plan a confirm can be handed", () => {
 describe("a confirm as it is written", () => {
   it.prop(
     "is a write only with one id for each row its plan creates, and then none is left unpaired",
-    [S.Struct(others), ConfirmPlan, S.Array(ItemId)],
+    [ConfirmWrite, ConfirmPlan, S.Array(ItemId)],
     ([rest, plan, itemIds]) => {
       const creates = A.filter(plan.rows, PlannedRow.guards.ready)
       const accepted = S.is(ConfirmWrite)({ ...rest, plan, itemIds })

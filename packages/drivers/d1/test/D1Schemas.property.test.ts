@@ -9,6 +9,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { NoRows } from "@beep/d1/D1"
 import { D1Error, D1Stage } from "@beep/d1/D1Error"
@@ -67,15 +68,11 @@ describe("JSON batch fixtures", () => {
   generatesOnlyValid(NoteInput, "NoteInput")
   generatesOnlyValid(JsonBatchRequest, "JsonBatchRequest")
 
-  it.effect.prop(
-    "round-trips the notes through the bound JSON text",
-    [Arbitrary.schema(JsonBatchRequest)],
-    Effect.fnUntraced(function* ([request]: readonly [JsonBatchRequest]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(JsonBatchRequest)(request)
-      const decoded = yield* S.decodeEffect(JsonBatchRequest)(encoded)
-      expectTypeOf<(typeof decoded.notes)[number]>().toEqualTypeOf<NoteInput>()
-      expect(decoded.notes).toEqual(request.notes)
-    }),
-    runs
+  it.effect("round-trips the notes through the bound JSON text", () =>
+    new TestSchema.Asserts(JsonBatchRequest).verifyRoundTripEffect(runs.arbitrary)
   )
+
+  it("reads the notes of the bound JSON text as notes", () => {
+    expectTypeOf<JsonBatchRequest["notes"][number]>().toEqualTypeOf<NoteInput>()
+  })
 })

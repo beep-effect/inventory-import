@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -74,14 +75,8 @@ describe("a moment the server recorded", () => {
     runs
   )
 
-  it.effect.prop(
-    "reads back as the moment it was written as",
-    [Arbitrary.schema(Instant)],
-    Effect.fnUntraced(function* ([moment]): Effect.fn.Return<void, S.SchemaError> {
-      const text = yield* written(moment)
-      const read = yield* S.decodeEffect(Instant)(text)
-      expect(DateTime.toEpochMillis(read)).toBe(DateTime.toEpochMillis(moment))
-    }),
-    runs
+  // Compared as moments are, by their milliseconds since 1970.
+  it.effect("reads back as the moment it was written as", () =>
+    new TestSchema.Asserts(Instant).verifyRoundTripEffect(runs.arbitrary)
   )
 })

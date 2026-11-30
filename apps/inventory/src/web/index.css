@@ -5,6 +5,7 @@
 @import "@inventory/ui/theme.css";
 @source "./";
 @source "../../../../packages/foundation/ui-system/ui/src";
+@source "../../../../packages/foundation/ui-system/form/src";
 @source "../../../../packages/review/src";
 @source "../../../../packages/access/web/src";
 @source "../../../../packages/catalog/web/src";
