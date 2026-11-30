@@ -18,8 +18,8 @@ A step's own census corrects them.
 
 | Step | What | Finish and record | Status |
 | --- | --- | --- | --- |
-| 0. Benjamin reads the goal | This pull request: the SPEC, the twenty-two decisions, the four reports | His word that the SPEC is what he decided. Nothing is built before it | todo |
-| 1. What is stored is pinned | A test for each stored key and stored shape the moves touch: the 14 literals of research 08, the notices' `_tag` values, the theme's bare word | The tests pass on `main` as it is, before any move | todo |
+| 0. Benjamin reads the goal | This pull request: the SPEC, the twenty-two decisions, the four reports | His word that the SPEC is what he decided. Nothing is built before it | done [his answer](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-grammar-spec-is-what-he-decided.md) |
+| 1. What is stored is pinned | A test for each stored key and stored shape the moves touch: the 14 literals of research 08, the notices' `_tag` values, the theme's bare word | The tests pass on `main` as it is, before any move | doing |
 | 2. The registry's batch | The holders of the batch decision in `Kinds.schema.ts`, each UI row's sentence of what its file holds; `internal/` of a UI package still unasked until its package's step | `bun run check`; no file renamed | todo |
 | 3. Pilot: the notices | `packages/catalog/web/src/Notices/`: the values, the rules, the atoms, `KeptNotices.component.tsx`; the first pattern keys with a `.tsx` target, proven in the type-check, the Vite build and the tests | Seen on screen: a notice after another tab takes up rows, then dismissed. What the pattern key needed is written here | todo |
 | 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | todo |
@@ -36,7 +36,7 @@ A step's own census corrects them.
 
 ## Current blocker
 
-Step 0: Benjamin reads this pull request. Steps 5, and each ruling under "Open, Benjamin's" in the SPEC, are his too.
+None for step 1. Step 5 (he reads the pilot) and each ruling under "Open, Benjamin's" in the SPEC are his.
 
 ## What the dry run found that a step must not miss
 
