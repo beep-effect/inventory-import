@@ -5,17 +5,19 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import {
   AccessMemoryRef,
   AccessMemoryState,
+  AccessSeedInput,
   MemoryAccount,
   MemoryMembership,
   accessMemory
@@ -31,6 +33,9 @@ describe("the access twin's initial state", () => {
       expect(AccessMemoryState.make({})).toEqual(empty)
       const decoded = yield* S.decodeEffect(AccessMemoryState)({})
       expect(decoded).toEqual(empty)
+      expect(AccessSeedInput.make({})).toEqual(empty)
+      const decodedSeed = yield* S.decodeEffect(AccessSeedInput)({})
+      expect(decodedSeed).toEqual(empty)
     })
   )
 
@@ -54,11 +59,29 @@ describe("the access twin's initial state", () => {
   )
 })
 
-for (const row of [MemoryAccount, MemoryMembership]) {
-  it.prop("generates valid memory rows", [Arbitrary.schema(row)], ([value]) => {
-    expect(S.is(row)(value)).toBe(true)
-  })
-}
+it.prop("generates valid memory memberships", [Arbitrary.schema(MemoryMembership)], ([row]) => {
+  expect(S.is(MemoryMembership)(row)).toBe(true)
+})
+
+it.prop(
+  "generates valid memory accounts with keys normalized from their own emails",
+  [Arbitrary.schema(MemoryAccount)],
+  ([row]) => {
+    expect(S.is(MemoryAccount)(row)).toBe(true)
+    assertSome(S.decodeOption(EmailToFind)(row.email), row.emailKey)
+  }
+)
+
+const memoryAccount = new TestSchema.Asserts(MemoryAccount)
+const unrelatedKey = { ...samAccount, emailKey: EmailToFind.make("another@example.test") }
+
+it("cannot construct a memory account with an unrelated normalized key", () => {
+  assertNone(MemoryAccount.makeOption(unrelatedKey))
+})
+
+it.effect("cannot decode a memory account with an unrelated normalized key", () =>
+  memoryAccount.decoding().failEffect(unrelatedKey, "Expected an email key normalized from this account's email")
+)
 
 layer(accessMemory({ accounts: [samAccount] }))("a mixed-case seed account", (it) => {
   it.effect(

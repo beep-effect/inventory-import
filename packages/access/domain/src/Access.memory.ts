@@ -19,7 +19,7 @@ import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 import { $AccessDomainId } from "./internal/identity.ts"
 import type { MemoryMembership } from "./internal/memory.ts"
-import { AccessMemoryRef, AccessMemoryState, MemoryAccount } from "./internal/memory.ts"
+import { AccessMemoryRef, AccessMemoryState, MemoryAccount, emptyTable } from "./internal/memory.ts"
 
 export { AccessMemoryState, MemoryAccount, MemoryMembership } from "./internal/memory.ts"
 export { AccessMemoryRef } from "./internal/memory.ts"
@@ -56,7 +56,7 @@ const SeedAccount = MemoryAccount.pipe(
 export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
   S.Struct({
     ...AccessMemoryState.fields,
-    accounts: S.Array(SeedAccount).pipe(S.withDecodingDefaultTypeKey(Effect.succeed([])))
+    accounts: emptyTable(SeedAccount)
   }).pipe(
     $I.annoteSchema("AccessSeedInput", {
       description: "The twin seed boundary, normalizing account keys and filling absent tables"

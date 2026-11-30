@@ -1,6 +1,6 @@
 {
   "packages/access/domain/test/Memory.property.test.ts": 2,
   "packages/access/domain/test/People.test.ts": 2,
-  "packages/access/domain/test/Session.test.ts": 4,
+  "packages/access/domain/test/Session.test.ts": 3,
   "packages/access/domain/test/SignUp.test.ts": 3
 }

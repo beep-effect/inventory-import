@@ -5,14 +5,18 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
+import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
+import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, membersOfActor, sessionState } from "@inventory/access-domain/Session/Session.handler"
 import { UserId } from "@inventory/kernel/Ids"
@@ -31,6 +35,24 @@ import {
 } from "./support.ts"
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
+const testAccounts = TestAccountsOffer.make({
+  password: "fixture-password",
+  accounts: [
+    TestAccount.make({
+      email: elenaAccount.email,
+      name: elenaAccount.name,
+      memberships: [Membership.make({ organizationName: elena.member.organizationName, role: elena.member.role })]
+    })
+  ]
+})
+const withOffer = SignInFeatures.make({ ...features, testAccounts: O.some(testAccounts) })
+
+const firstMembership = MemoryMembership.make({
+  ...danaAtSupply,
+  joinedAt: O.some(DateTime.makeUnsafe("2025-12-01T00:00:00.000Z"))
+})
+const orderedSeed = { ...seed, memberships: [firstMembership, dana, elena] }
+
 layer(accessMemory(seed))("the session", (it) => {
   it.effect("nobody signed in: sign in to continue, and an answer with nothing but the features", () =>
     Effect.gen(function* () {
@@ -38,33 +60,6 @@ layer(accessMemory(seed))("the session", (it) => {
       expect(refused.reason).toBe("Sign in to continue.")
       const state = yield* sessionState({ user: O.none(), features })
       expect(state).toEqual({ status: "signed-out", features })
-    })
-  )
-
-  it.effect("with no organization chosen, a person acts in their earliest; chosen, in that one", () =>
-    Effect.gen(function* () {
-      const choices = [
-        { id: "org_prairie", name: "Example Works (test)" },
-        { id: "org_northline", name: "Sample Supply Co. (test)" }
-      ]
-      const defaultUser = signedIn(danaAccount)
-      const selectedUser = signedIn({ ...danaAccount, active: danaAtSupply.member.organizationId })
-      const defaultActor = yield* actorOf(defaultUser)
-      const selectedActor = yield* actorOf(selectedUser)
-      expect(defaultActor).toEqual(dana.member)
-      expect(selectedActor).toEqual(danaAtSupply.member)
-
-      const first = yield* sessionState({ user: defaultUser, features })
-      assertTrue(SessionState.guards.ready(first))
-      expect(first.actor).toEqual(dana.member)
-      expect(first.email).toBe(danaAccount.email)
-      expect(first.organizations).toEqual(choices)
-
-      const chosen = yield* sessionState({ user: selectedUser, features })
-      assertTrue(SessionState.guards.ready(chosen))
-      expect(chosen.actor).toEqual(danaAtSupply.member)
-      expect(chosen.email).toBe(danaAccount.email)
-      expect(chosen.organizations).toEqual(choices)
     })
   )
 
@@ -81,6 +76,45 @@ layer(accessMemory(seed))("the session", (it) => {
         Effect.flip
       )
       expect(elsewhere.reason).toBe("You are no longer a member of that organization.")
+    })
+  )
+
+  it.effect("a member reads the people of their own organization only", () =>
+    Effect.gen(function* () {
+      const members = yield* membersOfActor().pipe(as(elena))
+      expect(A.map(members, (member) => member.name)).toEqual(["Elena Sokolova", "Dana Whitfield"])
+    })
+  )
+})
+
+layer(accessMemory(orderedSeed))("memberships with different join times", (it) => {
+  it.effect(
+    "defaults to the earliest membership, honors an explicit choice and preserves the account offer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<ReturnType<typeof actorOf>>, MemberDirectory> {
+      const choices = [
+        { id: "org_northline", name: "Sample Supply Co. (test)" },
+        { id: "org_prairie", name: "Example Works (test)" }
+      ]
+      const defaultUser = signedIn(danaAccount)
+      const selectedUser = signedIn({ ...danaAccount, active: dana.member.organizationId })
+      const defaultActor = yield* actorOf(defaultUser)
+      const selectedActor = yield* actorOf(selectedUser)
+      expect(defaultActor).toEqual(firstMembership.member)
+      expect(selectedActor).toEqual(dana.member)
+
+      const first = yield* sessionState({ user: defaultUser, features: withOffer })
+      assertTrue(SessionState.guards.ready(first))
+      expect(first.actor).toEqual(firstMembership.member)
+      expect(first.email).toBe(danaAccount.email)
+      expect(first.organizations).toEqual(choices)
+      assertSome(first.features.testAccounts, testAccounts)
+      expect(A.some(first.features.testAccounts.value.accounts, (account) => account.email !== first.email)).toBe(true)
+
+      const chosen = yield* sessionState({ user: selectedUser, features })
+      assertTrue(SessionState.guards.ready(chosen))
+      expect(chosen.actor).toEqual(dana.member)
+      expect(chosen.email).toBe(danaAccount.email)
+      expect(chosen.organizations).toEqual(choices)
     })
   )
 
@@ -103,18 +137,11 @@ layer(accessMemory(seed))("the session", (it) => {
           email: "dana@example-works.test",
           name: "Dana Whitfield",
           memberships: [
-            { organizationName: "Example Works (test)", role: "admin" },
-            { organizationName: "Sample Supply Co. (test)", role: "viewer" }
+            { organizationName: "Sample Supply Co. (test)", role: "viewer" },
+            { organizationName: "Example Works (test)", role: "admin" }
           ]
         }
       ])
-    })
-  )
-
-  it.effect("a member reads the people of their own organization only", () =>
-    Effect.gen(function* () {
-      const members = yield* membersOfActor().pipe(as(elena))
-      expect(A.map(members, (member) => member.name)).toEqual(["Elena Sokolova", "Dana Whitfield"])
     })
   )
 })

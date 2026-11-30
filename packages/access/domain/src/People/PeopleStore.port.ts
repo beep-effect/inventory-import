@@ -138,7 +138,10 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           (row) => AdminCandidate.make({ memberId: row.member.id, role: row.member.role, linked: O.isSome(row.userId) })
         )
       const found = (state: AccessMemoryState, organization: OrganizationId, member: MemberId) =>
-        A.findFirst(inOrganization(state, organization), (row) => row.member.id === member)
+        A.findFirst(
+          state.memberships,
+          (row) => !row.removed && row.member.organizationId === organization && row.member.id === member
+        )
 
       const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
         organization: OrganizationId
@@ -164,8 +167,13 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
       const add: PeopleStoreShape["add"] = Effect.fn("People.add")(function* (write): Effect.fn.Return<AddWrite> {
         const organization = write.audit.organizationId
         return yield* Ref.modify(ref, (state): readonly [AddWrite, AccessMemoryState] => {
-          const mine = inOrganization(state, organization)
-          const existing = A.findFirst(mine, (row) => O.isSome(row.userId) && row.userId.value === write.account.userId)
+          const existing = A.findFirst(
+            state.memberships,
+            (row) =>
+              !row.removed &&
+              row.member.organizationId === organization &&
+              MemoryMembership.isLinkedTo(row, write.account.userId)
+          )
           if (O.isSome(existing)) {
             return [AddWrite.cases.alreadyMember.make({ existing: O.some(personOf(state, existing.value)) }), state]
           }
@@ -205,10 +213,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
               next: O.some(write.role)
             })
             if (!allowed) return [RoleWrite.cases.lastAdmin.make({}), state]
-            const changed = MemoryMembership.make({
-              ...row.value,
-              member: Member.make({ ...row.value.member, role: write.role })
-            })
+            const changed = MemoryMembership.withRole(row.value, write.role)
             const next = AccessMemoryState.make({
               ...state,
               memberships: A.map(state.memberships, (each) => (each === row.value ? changed : each)),
