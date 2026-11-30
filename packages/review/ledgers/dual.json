@@ -1,0 +1,17 @@
+{
+  "packages/review/src/ReviewDraft.rules.ts": 7,
+  "packages/review/src/ReviewRegion.atoms.ts": 1,
+  "packages/review/src/SavedProgress.hook.ts": 1,
+  "packages/review/src/internal/GridRow.tsx": 1,
+  "packages/review/src/internal/GridWidths.rules.ts": 1,
+  "packages/review/src/internal/ReviewGrid.atoms.ts": 3,
+  "packages/review/src/internal/ReviewQueue.tsx": 3,
+  "packages/review/src/internal/atoms/regionTable.ts": 1,
+  "packages/review/src/internal/draft/lines.ts": 1,
+  "packages/review/src/internal/draft/standing.ts": 2,
+  "packages/review/src/internal/schema/totalCells.ts": 1,
+  "packages/review/test/Review.test.ts": 2,
+  "packages/review/test/ReviewRegion.atoms.test.ts": 1,
+  "packages/review/test/fixtures/fabrication.ts": 1,
+  "packages/review/test/fixtures/jobs.ts": 2
+}

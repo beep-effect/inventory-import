@@ -125,7 +125,7 @@ const servedIn: {
 Check: `bun run beep laws dual` (`dual:check`) holds this with three readers: the older rule on helpers that name
 their subject `self`, `cause`, `error` or `input`, R3's named generators, and the widened rule's plain functions. The
 first two keep no ledger: goals/shape-rules emptied and deleted them. The widened rule's ledger
-(`packages/tooling/tool/cli/ledgers/dual.json`) only falls until goals/dual-everywhere deletes it.
+(`ledgers/dual.json`, in each package) only falls until goals/dual-everywhere deletes it.
 
 ## The laws' lists
 

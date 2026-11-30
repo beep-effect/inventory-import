@@ -70,7 +70,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   Not held yet: goal `test-services`, pull request 4; `waits:check` does not check it.
   Check: `bun run waits:check` (`bun run beep laws waits`), part of `bun run check`: no `Effect.sleep` or `setTimeout`
   in a test, no `DateTime.nowUnsafe` in source (what it does not see is in [laws](../laws.md)). Its ledger
-  (`packages/tooling/tool/cli/ledgers/waits.json`) holds the files that wait or read the wall clock today, and only
+  (`ledgers/waits.json`, in each package) holds the files that wait or read the wall clock today, and only
   shrinks: a line goes in the commit that fixes its file, and none is added
   ([a law for real waits](../../explorations/effect-test-services/decisions/2026-11-29-a-law-for-real-waits-with-a-ledger.md)).
   A place the law lets through is a named exception in its source, with its reason, and each is mine to give

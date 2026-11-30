@@ -22,7 +22,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
-import { ledgersFolder } from "./internal/ledger.ts"
+import { ledgerShard } from "./internal/ledger.ts"
 import type { ListedException, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
@@ -231,7 +231,7 @@ export const dualPlainSpec: ListedSpec = {
   rule: "every plain function named at module scope with two values or more is dual, its subject first",
   instead:
     "a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); an optional or rest value becomes one options value",
-  ledger: O.some(`${ledgersFolder}/dual.json`),
+  ledger: O.some(ledgerShard("dual")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: plainHelpersNotDual,

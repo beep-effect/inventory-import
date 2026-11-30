@@ -11,7 +11,6 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -34,13 +33,11 @@ import {
 import { dualSpec } from "./Shapes.check.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
-import { readLedger } from "./internal/ledger.ts"
+import { readLedger, writeLedger } from "./internal/ledger.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Sweep.check")
-
-const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
 
 /**
  * The laws the sweep reads; each ledger it emptied is deleted, and the law then allows only its exceptions. The
@@ -213,7 +210,6 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   RepoError,
   Repo
 > {
-  const repo = yield* Repo
   const each = yield* Effect.forEach(
     sweptSpecs,
     Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
@@ -243,14 +239,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
         )
         return to < held ? [SweepFinding.cases.Lowered.make({ ledger: path, file, from: held, to })] : []
       })
-      if (A.isReadonlyArrayNonEmpty(lowered)) {
-        const sorted = A.sort(
-          kept,
-          Order.mapInput(Order.String, ([file]: [string, number]) => file)
-        )
-        const text = yield* pretty(R.fromEntries(sorted)).pipe(Effect.orDie)
-        yield* repo.write(repo.join(repo.root, path), `${text}\n`)
-      }
+      if (A.isReadonlyArrayNonEmpty(lowered)) yield* writeLedger({ shard: path, ledger: R.fromEntries(kept) })
       return [...lowered, ...rose]
     }),
     { concurrency: 1 }

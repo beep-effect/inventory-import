@@ -906,7 +906,7 @@
         "!**/node_modules/**",
         "!apps/**/{dist,.wrangler,.turbo}/**",
         "!packages/**/{dist,.turbo}/**",
-        "packages/tooling/tool/cli/ledgers/waits.json",
+        "**/ledgers/waits.json",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []

@@ -244,7 +244,9 @@ describe("laws scripts", () => {
   describe("the ledger", () => {
     const manifest = (lines: Readonly<Record<string, string>>) => json({ name: "x", scripts: lines })
     const held: Tree = {
-      [scriptsLedger]: json({ "packages/x/package.json": 1, "tools/old.sh": 1 }),
+      // Each file in its own package's part of the ledger: the package's under its folder, the root's at the root.
+      [scriptsLedger]: json({ "tools/old.sh": 1 }),
+      [`packages/x/${scriptsLedger}`]: json({ "packages/x/package.json": 1 }),
       "packages/x/package.json": manifest({ a: "node a.mjs", b: "vite build" }),
       "tools/old.sh": "echo old\n"
     }
@@ -287,7 +289,8 @@ describe("laws scripts", () => {
           inRepositoryAfter({
             "tools/new.mjs": "export {}\n",
             "packages/x/package.json": manifest({ a: "node a.mjs", b: "node b.mjs" }),
-            [scriptsLedger]: json({ "packages/x/package.json": 2, "tools/old.sh": 1, "tools/new.mjs": 1 })
+            [scriptsLedger]: json({ "tools/old.sh": 1, "tools/new.mjs": 1 }),
+            [`packages/x/${scriptsLedger}`]: json({ "packages/x/package.json": 2 })
           })
         )
         expect(report.failed).toBe(true)

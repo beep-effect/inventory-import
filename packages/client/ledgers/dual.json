@@ -1,0 +1,9 @@
+{
+  "packages/client/src/Api.atoms.ts": 1,
+  "packages/client/src/Member.atoms.ts": 1,
+  "packages/client/src/Optimistic.atoms.ts": 1,
+  "packages/client/test/Connection.atoms.test.ts": 1,
+  "packages/client/test/Model.atoms.test.ts": 10,
+  "packages/client/test/SignOut.atoms.test.ts": 1,
+  "packages/client/test/SignedIn.atoms.test.ts": 1
+}
