@@ -8,14 +8,15 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 
-import { ActivityId, MemberId, OrganizationId } from "./Ids.id.ts"
+import { ActivityId, MemberId, OrganizationId, TraceId } from "./Ids.id.ts"
 import { aboutClass, aboutPath, aboutProperty, noTerm } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
 
-// The marks of the three fields built as a `Model` `Field` (report 14 section 3.5). A `Field` is marked on each variant
+// The marks of the four fields built as a `Model` `Field` (report 14 section 3.5). A `Field` is marked on each variant
 // it has with `Model.fieldEvolve`, each function written in place as `(s) => s.annotateKey(mark)` so that it keeps the
 // variant's own type; the marks are hoisted as annotation objects, never as an `S.annotateKey(...)` callback, which
 // would type every variant it touched as `Top`.
@@ -27,10 +28,19 @@ const agentMark = {
   ...aboutPath([{ property: "inv:recordedAgentRun", node: "inv:AgentRun" }, { property: "inv:agentName" }])
 }
 const atMark = aboutProperty("inv:recordedAt")
+// The reference of a failure on our side (decision "failed-confirm-in-activity" of the observability packet): it
+// describes a failure, so it stands for no term.
+const referenceMark = {
+  description:
+    "The reference a person quotes for a confirm or take-back that failed on our side: the request's trace id. None on every other line",
+  ...noTerm("error")
+}
 
 /**
  * One line of the audit trail: who did what, in words a person can read. Written by the thing it records, in the same
- * batch; never by a request of its own.
+ * batch; never by a request of its own. The one exception is the line of a confirm or take-back that died on our side
+ * ("Import failed, nothing was written"): there is no batch left to write it in, so the import store writes it after,
+ * only while nothing the attempt sent is stored, with its `reference`.
  *
  * It points at `inv:AuditEntry` (report 14 section 3.5, decision 98). Every field carries one mark, and each mark
  * reaches all six variants: `Activity.json`, the element of the audit trail, carries the same field marks and no
@@ -76,6 +86,15 @@ export class Activity extends Model.Class<Activity>("Activity")(
       json: (s) => s.annotateKey(agentMark),
       jsonCreate: (s) => s.annotateKey(agentMark),
       jsonUpdate: (s) => s.annotateKey(agentMark)
+    }),
+    // Starts as None: only the line of a failed attempt has one, so the writers of every other line leave it out.
+    reference: Model.fieldEvolve(Model.FieldOption(TraceId), {
+      select: (s) => s.annotateKey(referenceMark).pipe(S.withConstructorDefault(Effect.succeedNone)),
+      insert: (s) => s.annotateKey(referenceMark).pipe(S.withConstructorDefault(Effect.succeedNone)),
+      update: (s) => s.annotateKey(referenceMark).pipe(S.withConstructorDefault(Effect.succeedNone)),
+      json: (s) => s.annotateKey(referenceMark),
+      jsonCreate: (s) => s.annotateKey(referenceMark),
+      jsonUpdate: (s) => s.annotateKey(referenceMark)
     }),
     createdAt: Model.fieldEvolve(Model.DateTimeInsert, {
       select: (s) => s.annotateKey(atMark),

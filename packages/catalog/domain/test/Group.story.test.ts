@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
@@ -18,11 +18,18 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
-import { ConfirmedSince, MatchedSince, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
+import {
+  ConfirmedSince,
+  ImportNotFound,
+  MatchedSince,
+  NoImportThere,
+  ReviewMovedOn
+} from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -51,6 +58,8 @@ import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.eve
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
 import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
+import { MyStepUnder } from "../src/Draft/MyStepUnder.query.ts"
+import { MySteps } from "../src/Draft/MySteps.query.ts"
 import { columnsByHeading, uomUnitOfMeasure, uomUoM } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
@@ -275,6 +284,54 @@ it.effect("ImportActs records a row act and both parts of a group act once befor
     Story.then(g1, GroupUndone.Event.make({ change: 3 })),
     Story.streamed(ImportActs, life, counted(rowAct), groupAct, count, undoCount),
     Story.streamed(ImportActs, life)
+  )
+})
+
+it.effect("MySteps and MyStepUnder read a member's own steps, and refuse another organization", () => {
+  const rowAct = { change: 1, step: "d1", by: "ana", flags: leftOut }
+  const outsider: Actor = Actor.make({
+    organizationId: "org_harbor",
+    memberId: "olga",
+    role: "editor",
+    agent: O.none()
+  })
+  return story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(act({ step: rowAct.step, saw: 0, sawGroup: 0, covered: false, flags: rowAct.flags })),
+    Story.then(row12, decided(rowAct)),
+    Story.then(life, counted(rowAct)),
+    Story.when(group({ seen: 1, rows: danasRows, count: 2, label: danasLabel })),
+    Story.then(g1, groupDecided({ change: 2, rows: danasRows, count: 2, label: danasLabel })),
+    Story.then(life, GroupCounted.Event.make({ change: 2, step: "g1", rows: 2, label: danasLabel, by: "ana", top: 2 })),
+    // Newest first: the group's step, named by its change, then the row's.
+    Story.query(MySteps, { importId: id }, (page) => {
+      expect(
+        A.map(page.entries, (step) => [
+          DecisionStep.guards.Group(step) ? `group ${step.group}` : `row ${step.row}`,
+          step.step,
+          step.change,
+          step.inForce,
+          step.undone,
+          step.redo
+        ])
+      ).toEqual([
+        ["group 2", "g1", 2, true, false, false],
+        ["row row-12", "d1", 1, true, false, false]
+      ])
+    }),
+    Story.query(MyStepUnder, { importId: id, change: 1 }, (under) => {
+      expect(O.map(under, (level) => level.row)).toEqual(O.some("row-12"))
+    }),
+    // A colleague in the organization has no steps of her own here.
+    Story.provide(CurrentActor, dana),
+    Story.query(MySteps, { importId: id }, []),
+    // Another organization's member reads no such import, from either query.
+    Story.provide(CurrentActor, outsider),
+    Story.query(MySteps, { importId: id }),
+    Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
+    Story.query(MyStepUnder, { importId: id, change: 1 }),
+    Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
   )
 })
 

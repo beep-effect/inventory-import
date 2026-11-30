@@ -1,7 +1,7 @@
 /**
  * Development only, at /gallery/grid: the data grid with each editor that takes typing (text, number, url, long text),
  * once as a plain column and once as a column with its own `cell`, which shows that cell until the person edits.
- * `bun run grid:keys` (scripts/grid-keys.mjs) types on every one of them in a real browser and reads what the grid
+ * `bun run grid:keys` (the app CLI's `journey grid-keys`) types on every one of them in a real browser and reads what the grid
  * stored from the list under it. No screen uses the grid today; this page is what holds its typing to what is typed.
  *
  * @packageDocumentation

@@ -38,7 +38,7 @@ import {
   tooLongToRestore
 } from "../src/commands/Infra/DatabaseDump.task.ts"
 import type { Answer } from "../src/commands/Infra/Workstation.service.ts"
-import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { Workstation, workstationAnswer } from "../src/commands/Infra/Workstation.service.ts"
 import { json } from "./support/tree.ts"
 
 const account = "0123456789abcdef0123456789abcdef"
@@ -90,8 +90,8 @@ const world = (over: Partial<World> = {}) =>
   MutableRef.make<World>({
     log: [],
     yes: true,
-    state: { stdout: record, stderr: "", code: 0 },
-    tables: { stdout: listedAsWrangler, stderr: "", code: 0 },
+    state: workstationAnswer({ stdout: record, stderr: "", code: 0 }),
+    tables: workstationAnswer({ stdout: listedAsWrangler, stderr: "", code: 0 }),
     ends: O.some(0),
     onExport: Effect.void,
     ...over
@@ -307,14 +307,18 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
 
   it.effect("a state record that names no database, or one that cannot be read, stops before wrangler", () =>
     Effect.gen(function* () {
-      const failed = world({ state: { stdout: "", stderr: "the profile was not found\n", code: 1 } })
+      const failed = world({ state: workstationAnswer({ stdout: "", stderr: "the profile was not found\n", code: 1 }) })
       const first = yield* run(failed, {})
       assertSome(
         first.stopped,
         "The state store did not answer as expected. Nothing was written. It said: the profile was not found"
       )
       const odd = world({
-        state: { stdout: json({ attr: { databaseName: "x; drop", accountId: account } }), stderr: "", code: 0 }
+        state: workstationAnswer({
+          stdout: json({ attr: { databaseName: "x; drop", accountId: account } }),
+          stderr: "",
+          code: 0
+        })
       })
       const second = yield* run(odd, {})
       assertTrue(O.exists(second.stopped, Str.includes("names no database and account this command can read")))
@@ -326,16 +330,32 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
 
   it.effect("a table list that cannot be read, or holds a name wrangler cannot be given, writes nothing", () =>
     Effect.gen(function* () {
-      const refused = world({ tables: { stdout: "", stderr: "Not logged in.\n", code: 1 } })
+      const refused = world({ tables: workstationAnswer({ stdout: "", stderr: "Not logged in.\n", code: 1 }) })
       const first = yield* run(refused, {})
       assertTrue(O.exists(first.stopped, Str.includes("bunx wrangler whoami")))
       const odd = world({
-        tables: { stdout: json([{ results: [{ name: "item --remote", sql: "CREATE TABLE x" }] }]), stderr: "", code: 0 }
+        tables: workstationAnswer({
+          stdout: json([{ results: [{ name: "item --remote", sql: "CREATE TABLE x" }] }]),
+          stderr: "",
+          code: 0
+        })
       })
       const second = yield* run(odd, {})
       assertSome(second.stopped, "The database lists no table this command can name to wrangler. Nothing was written.")
       expect(first.there).toBe(false)
       expect(second.there).toBe(false)
+    })
+  )
+
+  it.effect("a successful Wrangler call with an unreadable table list starts no export", () =>
+    Effect.gen(function* () {
+      const w = world({
+        tables: workstationAnswer({ stdout: json([{ results: "invalid" }]), stderr: "", code: 0 })
+      })
+      const result = yield* run(w, {})
+      assertSome(result.stopped, "wrangler's list of the tables could not be read. Nothing was written.")
+      expect(A.some(started(w), Str.includes(" d1 export "))).toBe(false)
+      expect(result.there).toBe(false)
     })
   )
 

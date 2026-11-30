@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -222,11 +223,21 @@ export interface DumpOptions {
   readonly home: string
 }
 
+class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    stage: StageName.pipe(S.annotateKey({ description: "The stage whose database is exported" })),
+    dryRun: S.Boolean.pipe(S.annotateKey({ description: "Print the steps without taking a dump" })),
+    previewProfile: S.String.pipe(S.annotateKey({ description: "The profile for preview stages" })),
+    productionProfile: S.String.pipe(S.annotateKey({ description: "The profile for production" })),
+    home: S.String.pipe(S.annotateKey({ description: "The home folder under which the dump is written" }))
+  }).pipe($I.annoteSchema("DumpRequest", { description: "A validated request for a database dump" }))
+) {}
+
 /** Production's own account has its own profile; every other stage is in the previews' account. */
-const profileFor = (options: DumpOptions) =>
+const profileFor = (options: Pick<DumpOptions, "stage" | "previewProfile" | "productionProfile">) =>
   options.stage === "prod" ? options.productionProfile : options.previewProfile
 
-const stateRead = (options: DumpOptions) => [
+const stateRead = (options: Pick<DumpOptions, "stage" | "previewProfile" | "productionProfile">) => [
   "alchemy",
   "state",
   "read",
@@ -269,14 +280,14 @@ const failed = (what: string, said: string) =>
  * @category rules
  */
 export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
-  options: DumpOptions
+  input: DumpOptions
 ): Effect.fn.Return<void, RepoError | DumpStopped, Workstation | FileSystem.FileSystem | Path.Path> {
   const workstation = yield* Workstation
-  if (!S.is(StageName)(options.stage)) {
-    return yield* stop(
-      `"${options.stage}" is no stage's name: lower-case letters, digits, - and _. Nothing was started.`
+  const options = yield* S.decodeEffect(DumpRequest)(input).pipe(
+    Effect.catchTag("SchemaError", () =>
+      stop(`"${input.stage}" is no stage's name: lower-case letters, digits, - and _. Nothing was started.`)
     )
-  }
+  )
   if (options.dryRun) {
     return yield* Effect.forEach(dumpDryRun(options), workstation.say, { concurrency: 1, discard: true })
   }
@@ -344,7 +355,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
         file
       ])
     )
-    .pipe(Effect.timeoutOption(`${exportMinutes} minutes`))
+    .pipe(Effect.timeoutOption(Duration.minutes(exportMinutes)))
   const finished = O.exists(exported, (code) => code === 0)
   if (!finished) {
     yield* fs

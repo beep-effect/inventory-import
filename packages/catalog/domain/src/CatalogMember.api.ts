@@ -23,7 +23,7 @@ export class CatalogMemberApi extends Domain.Api(
     commands: ["MatchColumn", "ReopenImport", "DecideRow", "UndoRowStep", "DecideGroup", "UndoGroup"],
     views: ["ImportStatus"],
     streams: ["ImportActs"],
-    queries: ["ImportReview"]
+    queries: ["ImportReview", "MySteps", "MyStepUnder"]
   },
   {
     description:

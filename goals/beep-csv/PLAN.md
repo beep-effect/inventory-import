@@ -69,3 +69,12 @@ learned: papaparse's leniency is a small set of rules (a quote after a closing q
 spaces between a closing quote and a delimiter vanish; detection over ten records, counting a trailing empty one), and
 written down they fit one push machine that also does strict RFC 4180 exactly as Effect's own `Csv`. The cost: the
 browser's CSV chunk is now 75 KB (Effect Schema, the identity kit and the parser) where papaparse was a smaller chunk.
+
+## After the goal
+
+2026-11-29: the streaming channels nobody called (`Csv.decodeString`, `Csv.decode`, `Csv.decodeSchema`,
+`Csv.encodeString`, `Csv.encode`) were deleted with their tests, and with them `CsvRecordSlice` and the
+`CsvDetectEncoding.window` option only the byte channel read (Benjamin, 2026-11-29). A strict read or write of a
+stream is Effect's own `effect/encoding/Csv`, still the oracle of strict mode. Step 6's channels and the SPEC's "text
+channel cut anywhere, bytes channel cut inside UTF-8 sequences" describe the package as this goal left it; chunk
+invariance now rests on `Csv.parseBytesInPiecesResult` read whole and in pieces.

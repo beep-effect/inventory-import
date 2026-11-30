@@ -170,7 +170,12 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
   const appPackage = yield* repo.json(Manifest)(repo.join(app, "package.json"))
   const declared = R.keys({ ...appPackage.dependencies, ...appPackage.devDependencies })
   const withScreens = yield* Effect.filter(
-    A.filter(workspaces, (workspace) => A.contains(declared, String(workspace.manifest.name))),
+    A.filter(workspaces, (workspace) =>
+      A.contains(
+        declared,
+        O.getOrElse(workspace.manifest.name, () => "undefined")
+      )
+    ),
     (workspace) =>
       repo.files(repo.join(workspace.dir, "src")).pipe(Effect.map(A.some((file) => Str.endsWith(".tsx")(file)))),
     { concurrency: 1 }
@@ -203,7 +208,7 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
     ? A.of<ScreensFinding>(ScreensFinding.cases.NoBlock.make({}))
     : A.empty<ScreensFinding>()
   const perPackage = A.flatMap(withScreens, (workspace) => {
-    const name = String(workspace.manifest.name)
+    const name = O.getOrElse(workspace.manifest.name, () => "undefined")
     const where = repo.relative(workspace.dir, repo.root)
     const src = repo.join(workspace.dir, "src")
     const noSource = A.contains(sources, src)
@@ -254,7 +259,7 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
     ? A.prepend<ScreensFinding, ScreensFinding>(problems, ScreensFinding.cases.Refused.make({}))
     : A.of<ScreensFinding>(
         ScreensFinding.cases.Listed.make({
-          names: A.map(withScreens, (workspace) => String(workspace.manifest.name))
+          names: A.map(withScreens, (workspace) => O.getOrElse(workspace.manifest.name, () => "undefined"))
         })
       )
 })

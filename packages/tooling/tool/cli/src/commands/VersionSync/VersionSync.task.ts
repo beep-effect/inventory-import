@@ -66,18 +66,31 @@ export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand
   $I`VersionedPackage`
 )(
   {
-    name: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The package's name" })),
-    version: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The package's own version" })),
-    engines: S.Struct({ node: S.optionalKey(S.String) }).pipe(
-      S.optionalKey,
-      S.annotateKey({ description: "The runtimes it needs: the root states the oldest Node" })
+    name: S.String.pipe(S.annotateKey({ description: "The package's name" }), S.OptionFromOptionalKey),
+    version: S.String.pipe(S.annotateKey({ description: "The package's own version" }), S.OptionFromOptionalKey),
+    engines: S.Struct({ node: S.OptionFromOptionalKey(S.String) }).pipe(
+      S.annotateKey({ description: "The runtimes it needs: the root states the oldest Node" }),
+      S.OptionFromOptionalKey
     ),
-    dependencies: S.optionalKey(versions).pipe(S.annotateKey({ description: "Run-time dependencies" })),
-    devDependencies: S.optionalKey(versions).pipe(S.annotateKey({ description: "Development dependencies" })),
-    peerDependencies: S.optionalKey(versions).pipe(S.annotateKey({ description: "Peer dependencies" })),
-    optionalDependencies: S.optionalKey(versions).pipe(S.annotateKey({ description: "Optional dependencies" })),
-    catalog: S.optionalKey(versions).pipe(
-      S.annotateKey({ description: "The root's catalog, when versions are kept there once" })
+    dependencies: versions.pipe(
+      S.annotateKey({ description: "Run-time dependencies" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    ),
+    devDependencies: versions.pipe(
+      S.annotateKey({ description: "Development dependencies" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    ),
+    peerDependencies: versions.pipe(
+      S.annotateKey({ description: "Peer dependencies" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    ),
+    optionalDependencies: versions.pipe(
+      S.annotateKey({ description: "Optional dependencies" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    ),
+    catalog: versions.pipe(
+      S.annotateKey({ description: "The root's catalog, when versions are kept there once" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
     )
   },
   $I.annote("VersionedPackage", { description: "A package.json's own version, its Node and the versions it asks for" })
@@ -129,7 +142,7 @@ interface PackageText extends SyncText {
 }
 
 const blocks = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "catalog"] as const
-const nothing = Plan.make({ checked: 0, drifts: [], problems: [] })
+const nothing = Plan.make({ checked: 0 })
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
 const numbered = (spec: string) => Str.replace(/^[\^~<>=\s]+/, "")(spec)
 const isRegistryVersion = (spec: string) => !Str.startsWith("workspace:")(spec) && !Str.startsWith("catalog:")(spec)
@@ -156,7 +169,6 @@ export const places =
     )
     return Plan.make({
       checked: matches.length,
-      problems: [],
       drifts: A.flatMap(matches, (match) => {
         const found = match[1] ?? ""
         const end = (match.index ?? 0) + match[0].length
@@ -351,7 +363,6 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     )
     return Plan.make({
       checked: names.length,
-      problems: [],
       drifts: A.map(beside, ({ at, found, name }) =>
         Drift.make({
           file: at.file,
@@ -373,7 +384,6 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     const uses = A.filter(asked(name), (one) => !held || one.block === "catalog")
     return Plan.make({
       checked: uses.length,
-      problems: [],
       drifts: A.flatMap(uses, ({ at, found }) =>
         found.value === spec
           ? []
@@ -412,7 +422,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
           at.decoded.peerDependencies,
           at.decoded.optionalDependencies
         ],
-        (block) => R.keys(block ?? {})
+        R.keys
       )
     )
   )
@@ -444,8 +454,9 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   // `.tool-versions` (turbo hashes that file into every task, so a result is never replayed under another Node);
   // its major is the major `engines.node` names.
   const nodePlan = Effect.fn("VersionSync.node")(function* (): Effect.fn.Return<Plan, RepoError> {
-    const major = O.flatMap(O.fromUndefinedOr(rootPackage.decoded.engines?.node), (range) =>
-      O.fromNullishOr(/\d+/.exec(range)?.[0])
+    const major = O.flatMap(
+      O.flatMap(rootPackage.decoded.engines, (engines) => engines.node),
+      (range) => O.fromNullishOr(/\d+/.exec(range)?.[0])
     )
     if (O.isNone(major)) return nothing
     const pinned = yield* readIfThere(repo.join(repo.root, ".tool-versions"))
@@ -481,14 +492,14 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     })
     return mergePlans(
       A.flatten([
-        [Plan.make({ checked: pins.length, drifts: [], problems: pinProblems })],
+        [Plan.make({ checked: pins.length, problems: pinProblems })],
         A.map(workflows, (at) =>
           places({ at: at, what: what, expected: same })(/\bnode-version:\s*["']?(\d+(?:\.[\dx]+)*)(?![\w/*])/g)
         ),
         A.map(documents, (at) =>
           places({ at: at, what: what, expected: same })(/\bNode(?:\.js)?\s+(\d+)(?= or newer)/g)
         ),
-        [Plan.make({ checked: types.length, drifts: [], problems: typesProblems })]
+        [Plan.make({ checked: types.length, problems: typesProblems })]
       ])
     )
   })
@@ -497,7 +508,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   const written = (label: string, name: string, names: ReadonlyArray<string>): Plan => {
     const source = stated(name)
     return O.match(source.spec, {
-      onNone: () => Plan.make({ checked: 0, drifts: [], problems: source.problems }),
+      onNone: () => Plan.make({ checked: 0, problems: source.problems }),
       onSome: (spec) => inDocuments(label, names, numbered(spec), `the \`${name}\` the package.json files state`)
     })
   }
@@ -505,10 +516,10 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   // Effect: the packages released with it, the documents, and what `vendor sync` writes.
   const effectPlan = Effect.fn("VersionSync.effect")(function* (): Effect.fn.Return<Plan, RepoError> {
     const source = stated("effect")
-    if (O.isNone(source.spec)) return Plan.make({ checked: 0, drifts: [], problems: source.problems })
+    if (O.isNone(source.spec)) return Plan.make({ checked: 0, problems: source.problems })
     const spec = source.spec.value
     const family = A.filter(dependencyNames, (name) => Str.startsWith("@effect/")(name) && !A.contains(apart, name))
-    const cli = A.findFirst(workspaces, (workspace) => workspace.manifest.name === "@beep/repo-cli")
+    const cli = A.findFirst(workspaces, (workspace) => O.contains(workspace.manifest.name, "@beep/repo-cli"))
     const vendorSync = yield* O.match(cli, {
       onNone: () => Effect.succeed(O.none<SyncText>()),
       onSome: (workspace) => readIfThere(repo.join(workspace.dir, "src", "commands", "Vendor", "VendorSync.task.ts"))
@@ -522,7 +533,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
           // files before the write, it would lag one run behind.
           const own = movesWithEffect(name) ? { spec: O.some(spec), problems: [] } : stated(name)
           return O.match(own.spec, {
-            onNone: () => Plan.make({ checked: 0, drifts: [], problems: own.problems }),
+            onNone: () => Plan.make({ checked: 0, problems: own.problems }),
             onSome: (ownSpec) =>
               places({
                 at: at,
@@ -538,7 +549,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
       onNone: () => A.empty<Plan>(),
       onSome: (at) => [
         O.match(typeFest.spec, {
-          onNone: () => Plan.make({ checked: 0, drifts: [], problems: typeFest.problems }),
+          onNone: () => Plan.make({ checked: 0, problems: typeFest.problems }),
           onSome: (wanted) =>
             places({
               at,
@@ -564,7 +575,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     const family = A.filter(dependencyNames, Str.startsWith("@alchemy.run/"))
     if (O.isNone(record)) {
       const source = stated("alchemy")
-      if (O.isNone(source.spec)) return Plan.make({ checked: 0, drifts: [], problems: source.problems })
+      if (O.isNone(source.spec)) return Plan.make({ checked: 0, problems: source.problems })
       const spec = source.spec.value
       return mergePlans(
         A.append(
@@ -591,7 +602,6 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
           pinned,
           Plan.make({
             checked: overridden.length,
-            problems: [],
             drifts: A.flatMap(overridden, (found) =>
               found.value === file
                 ? []
@@ -678,9 +688,9 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
 
   // The CLI's version, and the Effect language service's schema.
   const cliPlan = Effect.fn("VersionSync.cli")(function* (): Effect.fn.Return<Plan, RepoError> {
-    const own = A.findFirst(workspacePackages, (at) => at.decoded.name === "@beep/repo-cli")
+    const own = A.findFirst(workspacePackages, (at) => O.contains(at.decoded.name, "@beep/repo-cli"))
     if (O.isNone(own)) return nothing
-    const version = O.fromUndefinedOr(own.value.decoded.version)
+    const version = own.value.decoded.version
     const entry = yield* readIfThere(repo.join(repo.dirname(own.value.absolute), "src", "bin.main.ts"))
     if (O.isNone(version) || O.isNone(entry)) return nothing
     return places({

@@ -894,6 +894,23 @@
     // package.json and every workflow, so, as for the key scan, every file is an input. Its ledger is compared with
     // main's, and main is no file turbo can hash: never replayed from the cache.
     "//#scripts:check": { "cache": false, "outputs": [] },
+    // No test waits in real time and no source reads the wall clock (`beep laws waits`), but in the files its ledger
+    // names: every code file under apps/ and packages/ is an input, with its ledger and the law's own source.
+    "//#waits:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "packages/foundation/**/vendor.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "packages/tooling/tool/cli/ledgers/waits.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     "//#docs:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
       "inputs": [

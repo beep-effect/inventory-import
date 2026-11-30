@@ -4,11 +4,26 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
 const $I = $RepoCliId.create("commands/Vendor/Vendor.schema")
+
+const PatchReason = S.Unknown.pipe(
+  S.annotateKey({ description: "Why the file differs from upstream" }),
+  S.optionalKey,
+  S.decodeTo(
+    S.Option(S.NonEmptyString),
+    SchemaTransformation.transformOptional({
+      decode: (reason) => O.some(O.flatMap(reason, S.decodeUnknownOption(S.NonEmptyString))),
+      encode: O.flatten
+    })
+  )
+)
 
 /**
  * A deliberate change to a vendored source file. `reason` is read as written, so a record without one can be named.
@@ -16,7 +31,7 @@ const $I = $RepoCliId.create("commands/Vendor/Vendor.schema")
  * @category schemas
  */
 export class VendorPatch extends S.Class<VendorPatch, { readonly brand: unique symbol }>($I`VendorPatch`)(
-  { reason: S.optionalKey(S.Unknown).pipe(S.annotateKey({ description: "Why the file differs from upstream" })) },
+  { reason: PatchReason },
   $I.annote("VendorPatch", { description: "A deliberate change to a vendored source file, with its reason" })
 ) {}
 /** `VendorPatch` on the wire. */
@@ -39,8 +54,8 @@ export class VendorFile extends S.Class<VendorFile, { readonly brand: unique sym
     rewrites: S.Array(S.Unknown).pipe(S.annotateKey({ description: "The import rewrites applied to a test file" })),
     patches: VendorPatch.pipe(
       S.Array,
-      S.optionalKey,
-      S.annotateKey({ description: "The deliberate patches applied to a source file" })
+      S.annotateKey({ description: "The deliberate patches applied to a source file" }),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
   },
   $I.annote("VendorFile", { description: "One vendored file and the hashes it is held to" })

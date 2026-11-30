@@ -43,7 +43,7 @@ import {
 } from "../CsvOptions.schema.ts"
 import { CsvIndex, CsvRecordEnd, CsvTextSpan } from "../CsvPosition.schema.ts"
 import type { CsvRecord } from "../CsvTable.schema.ts"
-import { CsvCell, CsvRecordSlice, MAX_FIELDS } from "../CsvTable.schema.ts"
+import { CsvCell, MAX_FIELDS } from "../CsvTable.schema.ts"
 import { $CsvId } from "./identity.ts"
 
 const $I = $CsvId.create("internal/machine")
@@ -269,15 +269,6 @@ export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symb
 ) {
   /** The text of each cell in the record. */
   static readonly textCells = (record: RawRecord): CsvRecord => A.map(record.cells, (cell) => cell.text)
-
-  /** The record's text and position for the streaming reader. */
-  static readonly toSlice = (record: RawRecord): CsvRecordSlice =>
-    CsvRecordSlice.make({
-      cells: RawRecord.textCells(record),
-      record: record.record,
-      span: record.span,
-      end: record.end
-    })
 }
 
 /** `RawRecord` on the wire. */
