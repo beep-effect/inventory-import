@@ -16,19 +16,24 @@ import type { ConfirmPlanStoreShape } from "./ConfirmPlanStore.port.ts"
 import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
 import type { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
 
-/** An empty confirm plan store, keeping each command id's first plan. */
+/** An empty confirm plan store, keeping each organization's first plan for a command id. */
 export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effect(
   ConfirmPlanStore,
   Effect.gen(function* () {
-    const plans = yield* Ref.make(HashMap.empty<ConfirmId, StagedConfirmPlan>())
-    const get: ConfirmPlanStoreShape["get"] = (commandId) => Effect.map(Ref.get(plans), HashMap.get(commandId))
-    const stage: ConfirmPlanStoreShape["stage"] = (plan) =>
-      Ref.modify(plans, (stored) =>
-        O.match(HashMap.get(stored, plan.commandId), {
-          onNone: () => [plan, HashMap.set(stored, plan.commandId, plan)],
+    const plans = yield* Ref.make(HashMap.empty<string, HashMap.HashMap<ConfirmId, StagedConfirmPlan>>())
+    const get: ConfirmPlanStoreShape["get"] = ({ organizationId, commandId }) =>
+      Effect.map(Ref.get(plans), (stored) => O.flatMap(HashMap.get(stored, organizationId), HashMap.get(commandId)))
+    const stage: ConfirmPlanStoreShape["stage"] = ({ organizationId, plan }) =>
+      Ref.modify(plans, (stored) => {
+        const organization = O.match(HashMap.get(stored, organizationId), {
+          onNone: HashMap.empty<ConfirmId, StagedConfirmPlan>,
+          onSome: (present) => present
+        })
+        return O.match(HashMap.get(organization, plan.commandId), {
+          onNone: () => [plan, HashMap.set(stored, organizationId, HashMap.set(organization, plan.commandId, plan))],
           onSome: (first) => [first, stored]
         })
-      )
+      })
     return ConfirmPlanStore.of({ stage, get })
   })
 )

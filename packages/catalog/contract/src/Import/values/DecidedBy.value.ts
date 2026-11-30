@@ -47,10 +47,9 @@ class DecidedByNobody extends S.Opaque<DecidedByNobody, { readonly brand: unique
 ) {}
 
 /** For a row that was not imported: the person who left it out, or that nobody had settled it yet. */
-export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPerson, DecidedByNobody)).pipe(
-  S.annotate({ identifier: "DecidedBy", description: "Who left a row out, or that nobody had settled it" }),
-  S.toTaggedUnion("kind")
-)
+export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPerson, DecidedByNobody))
+  .annotate({ identifier: "DecidedBy", description: "Who left a row out, or that nobody had settled it" })
+  .pipe(S.toTaggedUnion("kind"))
 /** The decoded value of `DecidedBy`. */
 export type DecidedBy = typeof DecidedBy.Type
 /** `DecidedBy` on the wire. */

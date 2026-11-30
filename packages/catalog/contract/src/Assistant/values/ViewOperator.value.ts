@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
+import { FilterOperator } from "../../Item/values/FilterOperator.value.ts"
 
 /** Every comparison a filter may use. Which of them a column allows is `operatorsFor` its type. */
-export const ViewOperator = S.Literals([
+export const ViewOperator = FilterOperator.pick([
   "iLike",
   "notILike",
   "eq",

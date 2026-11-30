@@ -35,7 +35,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
-import { Standing, ledgerAgainst, ledgersFolder, standingOf, standingWords } from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerShard, standingOf, standingWords } from "./internal/ledger.ts"
 import { linesOf } from "./internal/lines.ts"
 import { readLedgerScope } from "./internal/listed.ts"
 
@@ -66,7 +66,7 @@ export const directiveLines = (text: string): ReadonlyArray<number> => {
 }
 
 /** The ledger's file, from the root. */
-export const diagnosticsLedger = `${ledgersFolder}/diagnostics.json`
+export const diagnosticsLedger = ledgerShard("diagnostics")
 
 /** The paths not read, as the output names them each time. */
 const notRead = `${A.join(diagnosticsLeftOut, ", ")} are not read; the files in ${diagnosticsLedger} are listed`

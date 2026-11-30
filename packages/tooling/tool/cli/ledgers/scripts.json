@@ -1,6 +1,0 @@
-{
-  "package.json": 3,
-  "packages/patches/mutants/run.py": 1,
-  "packages/patches/package.json": 1,
-  "vendor/alchemy/repin.py": 1
-}
