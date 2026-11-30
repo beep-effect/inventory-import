@@ -93,10 +93,11 @@ const serving = Effect.gen(function* () {
       Effect.map((answer) => HttpClientResponse.fromWeb(request, answer))
     )
   )
-  const api = yield* HttpApiClient.make(Api, {
-    baseUrl: testOrigin,
-    transformClient: HttpClient.mapRequest(HttpClientRequest.setHeader("x-acting-as", "mem_marcus"))
-  }).pipe(Effect.provideService(HttpClient.HttpClient, http))
+  // No header names the actor, so every request acts as the header identity's default, the admin Dana: the header
+  // is not among those the site carries to the catalog's model, which would then see another member finish the upload.
+  const api = yield* HttpApiClient.make(Api, { baseUrl: testOrigin }).pipe(
+    Effect.provideService(HttpClient.HttpClient, http)
+  )
   return { api, spans, pending, leaveAt, left: () => MutableRef.get(client).signal.aborted }
 })
 
@@ -141,11 +142,13 @@ it.live("a Confirm whose client leaves still writes every row and records its re
         { disableChecks: true }
       )
       // The client leaves as the store begins its write: after the review, before the batch.
+      const before = spans.length
       MutableRef.set(leaveAt, O.some("Imports.commit"))
       yield* api.imports.commit({ params, payload })
       expect(left()).toBe(true)
       MutableRef.set(leaveAt, O.none())
-      expect(A.filter(spans, endedInterrupted)).toEqual([])
+      // Nothing of the Confirm was stopped. (The upload before it ends a live read of its own once it has answered.)
+      expect(A.filter(A.drop(spans, before), endedInterrupted)).toEqual([])
       // The write, as its own span says it, and the handler's result around it.
       expect(lastOf({ spans, name: "Imports.commit" })).toMatchObject({
         "import.id": staged.id,
