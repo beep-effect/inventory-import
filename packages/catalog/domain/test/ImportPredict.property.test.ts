@@ -287,8 +287,9 @@ const sameAsTheHost = Effect.fnUntraced(function* (
 })
 
 describe("Import.predict, against the memory host", () => {
-  it.effect("an import staged, matched, confirmed, taken back, opened again and removed: each as predicted", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an import staged, matched, confirmed, taken back, opened again and removed: each as predicted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadFailed, Scope.Scope> {
       const accepted = yield* sameAsTheHost([
         Step.cases.Stage.make({ who: 0, rows: 3 }),
         Step.cases.Match.make({ who: 0, inB: false, saw: 2, opening: 2 }),
@@ -310,18 +311,23 @@ describe("Import.predict, against the memory host", () => {
         Step.cases.Remove.make({ who: 0, seen: 2 })
       ])
       expect(accepted).toBe(7)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
   it.effect.prop(
     "an act predicted from what the screen holds is what the host does with the same send",
     { rows: Small, rest: Rest },
-    ({ rest, rows }) =>
-      Effect.gen(function* () {
-        const accepted = yield* sameAsTheHost([Step.cases.Stage.make({ who: 0, rows }), ...rest])
-        // Ana's staging is always taken, so every run compares at least one accepted act.
-        expect(accepted).toBeGreaterThan(0)
-      }).pipe(Effect.scoped),
+    Effect.fnUntraced(function* ({
+      rest,
+      rows
+    }: {
+      readonly rows: number
+      readonly rest: ReadonlyArray<Step>
+    }): Effect.fn.Return<void, ReadFailed, Scope.Scope> {
+      const accepted = yield* sameAsTheHost([Step.cases.Stage.make({ who: 0, rows }), ...rest])
+      // Ana's staging is always taken, so every run compares at least one accepted act.
+      expect(accepted).toBeGreaterThan(0)
+    }, Effect.scoped),
     { arbitrary: { runs: 60 } }
   )
 })
