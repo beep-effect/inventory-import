@@ -17,8 +17,8 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
-import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
+import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
@@ -72,10 +72,12 @@ const largePlan = ({
       )
     }),
     replacements: A.makeBy(2, (index) =>
-      ConfirmReplacement.make({
+      StagedReplacement.make({
         row: RowId.make(`row-${index + 2}`),
         itemId: ItemId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65"),
-        revision: index + 1
+        revision: index + 1,
+        // One replacement of an item the Item aggregate held when the plan was staged, one of an item it did not.
+        version: index === 0 ? O.some("v-staged") : O.none()
       })
     )
   })
@@ -110,6 +112,9 @@ for (const [name, store] of stores) {
         const saved = yield* plans.get({ organizationId: prairie, commandId: largeId })
         expect(staged).toEqual(large)
         expect(saved).toEqual(O.some(large))
+        expect(O.map(saved, (plan) => A.map(plan.replacements, (replacement) => replacement.version))).toEqual(
+          O.some([O.some("v-staged"), O.none()])
+        )
       })
     )
     it.effect(

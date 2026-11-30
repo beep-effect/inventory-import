@@ -10,6 +10,8 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -24,11 +26,13 @@ import type { D1Error } from "@beep/d1/D1Error"
 
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
+import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import type { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { Invariant } from "@inventory/kernel/Invariant"
+
+import { jsonPieces, piece } from "./internal/pieces.ts"
 
 type LookupError = S.SchemaError | SqlError.SqlError
 
@@ -39,6 +43,22 @@ class OwnerRow extends S.Opaque<OwnerRow, { readonly brand: unique symbol }>()(
     description: "The organization an item's rows or its ItemRows markers are kept under"
   })
 ) {}
+
+class VersionsAsked extends S.Opaque<VersionsAsked, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: ItemRow.fields.organizationId,
+    items: piece(ItemInstance).pipe(S.annotateKey({ description: "One piece of the items asked, as one bound value" }))
+  }).annotate({ description: "One organization and one piece of the items whose versions are read" })
+) {}
+
+class VersionRow extends S.Opaque<VersionRow, { readonly brand: unique symbol }>()(
+  S.Struct({ item: ItemRow.fields.item, version: ItemRow.fields.version }).annotate({
+    description: "An item's row and the version it is on"
+  })
+) {}
+
+/** The most items one read names: each piece is one bound value json_each reads, so D1's bound-parameter limit holds. */
+const mostAsked = 500
 
 /** The item a write is of. */
 const itemOf = (write: ItemRowWrite): ItemInstance =>
@@ -78,6 +98,13 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
       execute: (item) => sql`SELECT organizationId FROM itemRow WHERE item = ${item}
         UNION SELECT organizationId FROM projectionMarker WHERE projection = ${projection} AND importId = ${item}
         LIMIT 2`
+    })
+
+    const findVersions = SqlSchema.findAll({
+      Request: VersionsAsked,
+      Result: VersionRow,
+      execute: ({ organizationId, items }) => sql`SELECT item, version FROM itemRow
+        WHERE organizationId = ${organizationId} AND item IN (SELECT value FROM json_each(${items}))`
     })
 
     const organizationOf = Effect.fn("ItemRowStore.organizationOf")(function* (of: {
@@ -161,6 +188,22 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
       yield* batch(A.flatten(statements))
     }, Effect.orDie)
 
-    return ItemRowStore.of({ write })
+    const versions: ItemRowStoreShape["versions"] = dual(
+      2,
+      Effect.fnUntraced(function* (
+        self: ReadonlyArray<ItemInstance>,
+        organizationId: string
+      ): Effect.fn.Return<HashMap.HashMap<ItemInstance, ItemRow["version"]>, LookupError> {
+        const pieces = yield* jsonPieces(A.dedupe(self), { of: ItemInstance, most: mostAsked })
+        const found = yield* Effect.forEach(
+          pieces,
+          (asked) => findVersions(VersionsAsked.make({ organizationId, items: asked })),
+          { concurrency: 1 }
+        )
+        return HashMap.fromIterable(A.map(A.flatten(found), (row) => [row.item, row.version] as const))
+      }, Effect.orDie)
+    )
+
+    return ItemRowStore.of({ write, versions })
   })
 )

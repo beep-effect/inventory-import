@@ -16,6 +16,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -332,6 +333,16 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
           })
           const expected = yield* heldInMemory({ ref, organizationId, items })
           expect(actual).toEqual(expected)
+          // The versions the confirm planner stages: each item's row of this organization, as the twin reads them.
+          const versionsOnD1 = yield* d1.versions(items, organizationId)
+          const versionsInMemory = yield* twin.versions(items, organizationId)
+          const sortedEntries = (versions: HashMap.HashMap<string, string>): ReadonlyArray<readonly [string, string]> =>
+            A.sort(
+              A.map(HashMap.toEntries(versions), ([item, version]) => Tuple.make(item, version)),
+              Order.mapInput(Order.String, (entry: readonly [string, string]) => entry[0])
+            )
+          expect(sortedEntries(versionsOnD1)).toEqual(sortedEntries(versionsInMemory))
+          expect(sortedEntries(versionsOnD1)).toEqual(A.map(actual.rows, (row) => [row.item, row.version]))
           held[organizationId === prairie ? "prairie" : "northline"] = actual
         }
         testCase.holds?.(held)
