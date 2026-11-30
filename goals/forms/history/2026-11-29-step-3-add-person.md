@@ -77,10 +77,40 @@ Tests: in the form package, a failure on our side is put on the form with its re
 `Forbidden` with none; a Save the endpoint answers with that 500 keeps the dialog open with the reference on the
 form; a refused request naming two boxes is one line of the app's log.
 
+## Focus on a refused save
+
+Benjamin chose the first marked box ([decision](../../../decisions/2026-11-29-where-focus-goes-when-a-form-refuses-a-save.md)),
+built once in `FormHook.component.tsx`, so every form on the layer gets it with no line of its own:
+
+- Each bound box (`TextField`, `LongTextField`, `ChoiceField`, `SwitchField`) has a ref, `boxRef`, that keeps
+  against its TanStack form how to find the form's first box marked `aria-invalid="true"`: a `querySelector` on the
+  `<form>` element the box is drawn in (`HTMLInputElement.form`, and the select's, the text area's, the switch
+  button's), so in document order. The layer reaches the element from its boxes, not from the submit event, so it
+  does not matter who writes the `<form>`'s submit; and a box in an array (`vendors[1].unit_cost`) is found the same
+  way, by its mark, not its path. The ref is one function for each form, held by an atom keyed by the form
+  (`boxRefOf`, read with `useAtomValue`), since the refs law refuses a ref made on each draw.
+- `focusFirstMarked(form)` flushes React's render first (`flushSync`), so the marks TanStack's store just took are
+  drawn, then focuses. A problem said only of the form marks no box, and nothing moves.
+- `useForm` hands TanStack `saving(send)`: the definition's submit, `onSubmitInvalid` focusing for the form's own
+  check, and the form the submit puts a server's refusal on wrapped (`focusingOnRefusal`), so focus follows the
+  refusal once it is put. `saving` is on the made form so a test hands it a `FormApi`.
+- Focus stays inside the form's own element, so a dialog's or a popover's focus scope keeps it.
+
+Tests: `FormHook.test.ts` on a form drawn lead time first and name second, the schema's order reversed: the form's
+own check focuses the lead time; a server refusal of the name focuses the name; a refusal said of the form focuses
+nothing; a Save that goes through moves nothing; each after React's flush. `AddPerson.form.test.ts`: a bad email and
+an email nobody signed up with each focus Email. Node has no document, so where a form is drawn is a stand-in there
+that reads TanStack's marks; the document order of a real page and Radix's focus scope are not proven by a test.
+
+The other two answers of that round need no code: Add person keeps "Email was not accepted. Check it and try
+again." ([decision](../../../decisions/2026-11-29-what-a-malformed-email-says-in-add-person.md)) and opens blank after
+a Cancel ([decision](../../../decisions/2026-11-29-what-add-person-opens-on-after-a-cancel.md)).
+
 ## What changed for the person
 
 - The boxes are checked on Add, then as typed (the house default), in the form's words; before, the browser's own
-  check stopped a malformed email and its bubble moved focus to the box. Now no box is focused on a refused Add.
+  check stopped a malformed email and its bubble moved focus to the box. Focus goes to the first marked box, as
+  before for the email and now for a server's refusal too.
 - A reopened dialog is blank, the role "editor"; before, a Cancel kept the email typed and the role chosen.
 - A refusal from the server is said under the email box, not in a toast.
 

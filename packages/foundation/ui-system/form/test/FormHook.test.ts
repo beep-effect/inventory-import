@@ -1,26 +1,58 @@
 /**
  * The bound fields as they are drawn, on the supplier fixture: what a box hands its input (`type`, `autoComplete`,
  * `required`, first needed by the Add person form, goals/forms step 3), a choice's words, a refusal put on a choice
- * said under it, and the form's alert with the reference of a failure on our side under its sentence. Drawn to markup on Node: the box reads its field from TanStack's context, as `form.AppField`
- * hands it.
+ * said under it, the form's alert with the reference of a failure on our side under its sentence, and where focus goes
+ * on a refused Save. Drawn to markup on Node: the box reads its field from TanStack's context, as `form.AppField`
+ * hands it. Node has no document, so where a form is drawn is a stand-in that reads TanStack's marks in the order the
+ * boxes would be drawn, and React's flush is recorded rather than run.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { AnyFieldApi } from "@tanstack/react-form"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
+import { vi } from "vitest"
 
-import { FormSentence, Problems, makeForms, plainSentence } from "@inventory/form/Form"
-import { ChoiceField, FormProblem, TextField, fieldContext, formContext } from "@inventory/form/FormHook"
+import { FormSentence, Problems, plainSentence } from "@inventory/form/Form"
+import {
+  ChoiceField,
+  FormProblem,
+  TextField,
+  drawnIn,
+  fieldContext,
+  formContext,
+  makeForms
+} from "@inventory/form/FormHook"
 
+import type { SupplierValues } from "./fixtures/Supplier.form.ts"
 import { SupplierForm, supplierAcross } from "./fixtures/Supplier.form.ts"
+
+/** What happened on a Save, in order: React's flush of what the form holds, then each box looked for and focused. */
+const happened = vi.hoisted(() => ({ steps: Array<string>() }))
+
+vi.mock("react-dom", () => ({
+  flushSync: <R>(draw: () => R): R => {
+    happened.steps.push("drawn")
+    return draw()
+  }
+}))
+
+class NameTaken extends S.TaggedError<NameTaken, { readonly brand: unique symbol }>()("NameTaken", {
+  taken: S.String
+}) {}
+
+class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>()("Offline", {}) {}
 
 const supplierForm = makeForms({
   say: () => O.some(plainSentence("Something went wrong.")),
@@ -28,7 +60,13 @@ const supplierForm = makeForms({
 }).make({
   schema: SupplierForm,
   across: supplierAcross,
-  submit: () => Effect.void
+  submit: (_supplier, { values }): Effect.Effect<void, NameTaken | Offline> =>
+    values.name === "Taken"
+      ? Effect.fail(NameTaken.make({ taken: values.name }))
+      : values.name === "Offline"
+        ? Effect.fail(Offline.make({}))
+        : Effect.void,
+  refused: { NameTaken: (error) => [{ path: "name", message: `${error.taken} is another supplier's name.` }] }
 })
 
 /** A mounted form with the two boxes the tests draw. */
@@ -159,4 +197,88 @@ describe("what is wrong with the whole form", () => {
   it("draws nothing when nothing is wrong with the form", () => {
     expect(alerted(Problems.make({ form: O.none(), fields: {} }))).toBe("")
   })
+})
+
+/**
+ * A form a Save is pressed on, drawn with its boxes in `order` (the order on screen, not the schema's), in a registry
+ * whose submit atom is mounted, as a screen mounts it. Where it is drawn is a stand-in: its first marked box is the
+ * first in `order` TanStack holds a problem for, and focusing it is written down.
+ */
+const drawnForm = (drawing: {
+  readonly values: SupplierValues
+  readonly order: ReadonlyArray<"name" | "leadDays">
+}) => {
+  happened.steps.length = 0
+  const registry = AtomRegistry.make()
+  registry.mount(supplierForm.submit)
+  const form = new FormApi({
+    ...supplierForm.options(drawing.values),
+    ...supplierForm.saving((submission) => registry.set(supplierForm.submit, submission))
+  })
+  form.mount()
+  A.forEach(drawing.order, (name) => new FieldApi({ form, name }).mount())
+  drawnIn(form, () => {
+    happened.steps.push("looked")
+    return O.map(
+      A.findFirst(drawing.order, (name) =>
+        O.exists(O.fromUndefinedOr(form.getFieldMeta(name)), (meta) => A.isReadonlyArrayNonEmpty(meta.errors))
+      ),
+      (name) => ({ focus: () => happened.steps.push(`focused ${name}`) })
+    )
+  })
+  return { form, registry }
+}
+
+type Drawn = ReturnType<typeof drawnForm>
+
+/** Presses Save, and waits for the submit's answer when the form's own check let it run. */
+const pressed = Effect.fn("pressed")(function* (drawn: Drawn): Effect.fn.Return<Drawn> {
+  yield* Effect.promise(() => drawn.form.handleSubmit())
+  if (!AsyncResult.isInitial(drawn.registry.get(supplierForm.submit))) {
+    yield* Effect.exit(AtomRegistry.getResult(drawn.registry, supplierForm.submit, { suspendOnWaiting: true }))
+  }
+  return drawn
+})
+
+const base = { revision: 3, name: "Acme Foam", country: "US", leadDays: "14" } as const
+
+/** The supplier with `changed`, drawn with the lead time above the name. */
+const leadTimeFirst = (changed: Partial<SupplierValues>): Drawn =>
+  drawnForm({ values: supplierForm.blank({ ...base, ...changed }), order: ["leadDays", "name"] })
+
+describe("focus on a refused Save", () => {
+  it.effect(
+    "goes to the first marked box as the boxes are drawn, once the marks are drawn",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      // The schema holds the name before the lead time; on this screen the lead time is drawn first.
+      yield* pressed(leadTimeFirst({ name: "", leadDays: "1.5" }))
+      expect(happened.steps).toEqual(["drawn", "looked", "focused leadDays"])
+    })
+  )
+
+  it.effect(
+    "goes to the box a server's refusal is put on, once the refusal is drawn",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { form } = yield* pressed(leadTimeFirst({ name: "Taken" }))
+      expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
+      expect(happened.steps).toEqual(["drawn", "looked", "focused name"])
+    })
+  )
+
+  it.effect(
+    "stays where it is when the refusal is said only of the form",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { form } = yield* pressed(leadTimeFirst({ name: "Offline" }))
+      expect(form.state.errorMap.onSubmit).toEqual(plainSentence("Something went wrong."))
+      expect(happened.steps).toEqual(["drawn", "looked"])
+    })
+  )
+
+  it.effect(
+    "moves nothing on a Save that goes through",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* pressed(leadTimeFirst({}))
+      expect(happened.steps).toEqual([])
+    })
+  )
 })

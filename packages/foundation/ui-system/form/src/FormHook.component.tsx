@@ -9,16 +9,20 @@
  * @packageDocumentation
  */
 
-import { useAtomSet } from "@effect/atom-react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Atom from "effect/reactivity/Atom"
 
 // The one exception the atoms lint names (`.oxlintrc.atoms.jsonc`): the fields and the form read TanStack's store here.
 // oxlint-disable-next-line no-restricted-imports
 import { createFormHook, createFormHookContexts, useSelector } from "@tanstack/react-form"
 import * as React from "react"
+import * as ReactDOM from "react-dom"
 
 import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -52,6 +56,76 @@ const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-inva
 const Said = (props: { readonly problem: O.Option<string> }) =>
   O.match(props.problem, { onNone: () => null, onSome: (said) => <FieldError>{said}</FieldError> })
 
+/** The first box marked invalid where a form is drawn, in the order its boxes are drawn; none when no box is. */
+export type FirstMarked = () => O.Option<{ focus(): void }>
+
+// Keyed by TanStack's form: an entry goes with its form (`docs/standards/engineering.md`, WeakMap).
+const firstMarkedOf = new WeakMap<object, FirstMarked>()
+
+/**
+ * Says where a form is drawn: how to find its first marked box. A bound box says it as it is drawn (`boxRef`), from
+ * the `<form>` element it is in, so the layer reaches the element whoever wrote that element's submit.
+ */
+export const drawnIn: {
+  (firstMarked: FirstMarked): (form: object) => void
+  (form: object, firstMarked: FirstMarked): void
+} = dual(2, (form: object, firstMarked: FirstMarked): void => {
+  firstMarkedOf.set(form, firstMarked)
+})
+
+/**
+ * A bound box's ref: the `<form>` element the box is drawn in (`HTMLInputElement.form`, and a select's, a text
+ * area's and the switch's button's), whose first box marked `aria-invalid` is the one to focus, in document order.
+ */
+const boxRef =
+  (form: object) =>
+  (box: { readonly form: HTMLFormElement | null } | null): void => {
+    if (P.isNotNull(box) && P.isNotNull(box.form)) {
+      const drawnForm = box.form
+      drawnIn(form, () => O.fromNullishOr(drawnForm.querySelector<HTMLElement>('[aria-invalid="true"]')))
+    }
+  }
+
+// The ref every bound box of a form is given, held by an atom: one function for the form, so React does not call it
+// on every draw. Keyed by the form itself, as `formState` is: TanStack's form is compared by reference.
+const boxRefOf = Atom.family((form: object) => Atom.make(() => ({ ref: boxRef(form) })))
+
+/**
+ * Moves focus to the form's first marked box once the marks are drawn (Benjamin, 2026-11-29, "where focus goes when a
+ * form refuses a save"). A refusal is put on TanStack's store, which React draws a render later, so the render is
+ * flushed first; a refusal said only of the form marks no box and moves nothing.
+ */
+export const focusFirstMarked = (form: object): void => {
+  ReactDOM.flushSync(() => undefined)
+  O.map(
+    O.flatMap(O.fromUndefinedOr(firstMarkedOf.get(form)), (firstMarked) => firstMarked()),
+    (box) => box.focus()
+  )
+}
+
+/**
+ * The form a submit puts its refusal on, focusing the first marked box after it: the definition's submit writes the
+ * refusal through it once its Effect fails, so a server's refusal of a box moves focus as the form's own check does.
+ */
+const focusingOnRefusal = (form: Form.ErrorsHolder): Form.ErrorsHolder => ({
+  get fieldInfo() {
+    return form.fieldInfo
+  },
+  setErrorMap(errorMap) {
+    form.setErrorMap(errorMap)
+    focusFirstMarked(form)
+  }
+})
+
+/**
+ * What a Save does beyond the definition's submit: a refusal of the form's own check (TanStack's `onSubmitInvalid`)
+ * and a refusal the submit puts back each move focus to the first marked box.
+ */
+const focusing = <Props extends { readonly formApi: Form.ErrorsHolder }>(onSubmit: (props: Props) => void) => ({
+  onSubmit: (props: Props): void => onSubmit({ ...props, formApi: focusingOnRefusal(props.formApi) }),
+  onSubmitInvalid: (props: { readonly formApi: object }): void => focusFirstMarked(props.formApi)
+})
+
 /**
  * A box of text: a name, digits, a date, an email. `type` and `autoComplete` are the input's own, so an email box
  * gets the phone's email keyboard and a box for somebody else's email is not filled with the person's own.
@@ -65,6 +139,7 @@ export const TextField = (props: {
   readonly required?: boolean
 }) => {
   const field = useFieldContext<string>()
+  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
   const problem = useProblem()
   const id = React.useId()
   return (
@@ -72,6 +147,7 @@ export const TextField = (props: {
       <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
       <Input
         id={id}
+        ref={boxRefs.ref}
         name={field.name}
         value={field.state.value}
         type={props.type}
@@ -91,6 +167,7 @@ export const TextField = (props: {
 /** A box of longer text. */
 export const LongTextField = (props: { readonly label: string }) => {
   const field = useFieldContext<string>()
+  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
   const problem = useProblem()
   const id = React.useId()
   return (
@@ -98,6 +175,7 @@ export const LongTextField = (props: { readonly label: string }) => {
       <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
       <Textarea
         id={id}
+        ref={boxRefs.ref}
         name={field.name}
         value={field.state.value}
         onChange={(event) => field.handleChange(event.target.value)}
@@ -120,6 +198,7 @@ export const ChoiceField = <Choice extends string>(props: {
   readonly labelOf?: (choice: Choice) => string
 }) => {
   const field = useFieldContext<Choice>()
+  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
   const problem = useProblem()
   const id = React.useId()
   return (
@@ -127,6 +206,7 @@ export const ChoiceField = <Choice extends string>(props: {
       <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
       <NativeSelect
         id={id}
+        ref={boxRefs.ref}
         name={field.name}
         value={field.state.value}
         onChange={(event) =>
@@ -152,12 +232,19 @@ export const ChoiceField = <Choice extends string>(props: {
 /** A yes or a no. */
 export const SwitchField = (props: { readonly label: string }) => {
   const field = useFieldContext<boolean>()
+  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
   const problem = useProblem()
   const id = React.useId()
   return (
     <Field>
       <div className="flex items-center gap-2">
-        <Switch id={id} checked={field.state.value} onCheckedChange={field.handleChange} {...invalid(problem)} />
+        <Switch
+          id={id}
+          ref={boxRefs.ref}
+          checked={field.state.value}
+          onCheckedChange={field.handleChange}
+          {...invalid(problem)}
+        />
         <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
       </div>
       <Said problem={problem} />
@@ -222,6 +309,11 @@ export const makeForms = (words: Form.Words) => ({
      * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
      * opened on a refusal shows each reason on its field from the first draw.
      */
+    /**
+     * TanStack Form's `onSubmit` and `onSubmitInvalid` for this form: the definition's submit, and focus on the first
+     * marked box when the form's check or the submit refuses the Save. `useForm` hands them; a test hands them a form.
+     */
+    const saving = (send: Parameters<typeof definition.onSubmit>[0]) => focusing(definition.onSubmit(send))
     const useForm = ({
       initial,
       problems = Form.noProblems
@@ -232,12 +324,12 @@ export const makeForms = (words: Form.Words) => ({
       const send = useAtomSet(definition.submit)
       return useAppForm({
         ...definition.options(initial),
-        onSubmit: definition.onSubmit(send),
+        ...saving(send),
         listeners: {
           onMount: ({ formApi }) => definition.put(formApi, "onServer", problems)
         }
       })
     }
-    return { ...definition, useForm }
+    return { ...definition, saving, useForm }
   }
 })

@@ -43,6 +43,7 @@ import { provideApi } from "@inventory/client/Api"
 import { notSentElsewhere } from "@inventory/client/MemberAtoms"
 import { installFailureReporting, sayError } from "@inventory/client/SayError"
 import { FormSentence, Problems, noProblems, saidOfForm } from "@inventory/form/Form"
+import { drawnIn } from "@inventory/form/FormHook"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, TraceId, referenceHeader } from "@inventory/kernel/Ids"
 
@@ -296,12 +297,23 @@ const answering = (answer: Effect.Effect<Response>) => {
   registry.set(addOpen, true)
   const api = new FormApi({
     ...form.options({}),
-    onSubmit: form.onSubmit((submission) => registry.set(form.submit, submission))
+    ...form.saving((submission) => registry.set(form.submit, submission))
   })
   api.mount()
   new FieldApi({ form: api, name: "email" }).mount()
   new FieldApi({ form: api, name: "role" }).mount()
-  return { api, registry, sent }
+  // Where the dialog draws the form, as the boxes are drawn: Email, then Role. Node has no document, so its first
+  // marked box is the first of the two TanStack holds a problem for, and focusing it is written down.
+  const focused: Array<string> = []
+  drawnIn(api, () =>
+    O.map(
+      A.findFirst(["email", "role"] as const, (name) =>
+        O.exists(O.fromUndefinedOr(api.getFieldMeta(name)), (meta) => A.isReadonlyArrayNonEmpty(meta.errors))
+      ),
+      (name) => ({ focus: () => focused.push(name) })
+    )
+  )
+  return { api, registry, sent, focused }
 }
 
 type Opened = ReturnType<typeof answering>
@@ -314,18 +326,22 @@ const saved = Effect.fn("saved")(function* (opened: Opened): Effect.fn.Return<Op
 })
 
 describe("Save, through the people endpoint", () => {
-  it.effect("marks a bad email on Save and sends nothing", () =>
-    Effect.gen(function* () {
-      const { api, sent } = opened(Result.succeed(sam))
+  it.effect(
+    "marks a bad email on Save and sends nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { api, sent, focused } = opened(Result.succeed(sam))
       api.setFieldValue("email", "dana")
       yield* Effect.promise(() => api.handleSubmit())
       expect(api.getFieldMeta("email")?.errors).toMatchObject([{ message: emailRefused }])
       expect(sent).toEqual([])
+      // Benjamin, 2026-11-29: focus goes to the first marked box.
+      expect(focused).toEqual(["email"])
     })
   )
 
-  it.effect("puts the endpoint's answer that nobody signed up with the email on the email box, the dialog open", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "puts the endpoint's answer that nobody signed up with the email on the email box, the dialog open",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const problem = AddPersonProblem.make({
         kind: "noAccount",
         problem: "Nobody has signed up with nobody@example.test yet.",
@@ -333,19 +349,21 @@ describe("Save, through the people endpoint", () => {
       })
       const nobody = opened(Result.fail(problem))
       nobody.api.setFieldValue("email", " Nobody@Example.test")
-      const { api, registry, sent } = yield* saved(nobody)
+      const { api, registry, sent, focused } = yield* saved(nobody)
       expect(sent).toEqual([
         O.some(AddPerson.make({ email: AccountEmail.make("nobody@example.test"), role: "editor" }))
       ])
       expect(api.getFieldMeta("email")?.errorMap.onSubmit).toBe(`${problem.problem} ${problem.todo}`)
+      expect(focused).toEqual(["email"])
       expect(registry.get(addOpen)).toBe(true)
       api.setFieldValue("email", "sam@example.test")
       expect(api.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
     })
   )
 
-  it.effect("says a failure on our side of the form with the reference the server answered, the dialog open", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says a failure on our side of the form with the reference the server answered, the dialog open",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       quiet()
       const failing = answering(
         Effect.succeed(new Response(null, { status: 500, headers: { [referenceHeader]: served } }))
@@ -360,8 +378,9 @@ describe("Save, through the people endpoint", () => {
     })
   )
 
-  it.effect("adds the person, sending the email trimmed and lower-cased, and closes the dialog", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "adds the person, sending the email trimmed and lower-cased, and closes the dialog",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const adding = opened(Result.succeed(sam))
       adding.api.setFieldValue("email", "  Sam@Example.test ")
       const { api, registry, sent } = yield* saved(adding)
