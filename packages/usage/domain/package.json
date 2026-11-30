@@ -21,11 +21,11 @@
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "lint": "oxlint --quiet src test",
-    "test": "vitest run --project fast",
-    "prove": "vitest run --project prove",
-    "verify": "vitest run --project verify",
     "mutants": "beep-cli mutants . --all",
-    "mutants:sample": "beep-cli mutants . --sample"
+    "mutants:sample": "beep-cli mutants . --sample",
+    "prove": "vitest run --project prove",
+    "test": "vitest run --project fast",
+    "verify": "vitest run --project verify"
   },
   "dependencies": {
     "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",

@@ -34,8 +34,10 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -48,7 +50,7 @@ import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Sync.rules.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
-import { helperNames, makerNames, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
+import { helperNames, makerNames, matchOntologyTermsRead, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/OntologyTerms.rules")
 
@@ -108,24 +110,25 @@ class Enrolled extends S.Opaque<Enrolled, { readonly brand: unique symbol }>()(
 const EnrolmentList = S.Array(Enrolled)
 type EnrolmentList = typeof EnrolmentList.Type
 
-/** The parts of a `package.json` and a tsconfig that say where a specifier leads. */
-class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
-  S.Struct({
-    name: S.optionalKey(S.String),
-    exports: S.optionalKey(S.Unknown),
-    imports: S.optionalKey(S.Unknown)
-  })
-) {}
 class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
   S.Struct({
-    extends: S.optionalKey(S.Union([S.String, S.Array(S.String)])),
-    compilerOptions: S.optionalKey(
+    extends: S.Union([S.String, S.Array(S.String)]).pipe(
+      S.decodeTo(
+        S.Array(S.String),
+        SchemaTransformation.transform({
+          decode: (input) => (P.isString(input) ? [input] : input),
+          encode: (parents) => parents
+        })
+      ),
+      S.withDecodingDefaultKey(Effect.succeed([]))
+    ),
+    compilerOptions: S.OptionFromOptionalKey(
       S.Struct({
-        baseUrl: S.optionalKey(S.String),
-        paths: S.optionalKey(S.Record(S.String, S.Array(S.String)))
+        baseUrl: S.String.pipe(S.withDecodingDefaultKey(Effect.succeed(""))),
+        paths: S.OptionFromOptionalKey(S.Record(S.String, S.Array(S.String)))
       })
     )
-  })
+  }).pipe($I.annoteSchema("TsConfig", { description: "The aliases and parent files of a TypeScript configuration" }))
 ) {}
 
 /**
@@ -247,10 +250,10 @@ const leaves = (target: unknown): ReadonlyArray<string> => {
   const found: Array<string> = []
   const left: Array<unknown> = [target]
   for (let next = left.pop(); next !== undefined; next = left.pop()) {
-    if (typeof next === "string") found.push(next)
+    if (P.isString(next)) found.push(next)
     else if (A.isArray(next)) left.push(...next)
     // The `types` condition names what the type-check reads, never the file that is loaded.
-    else if (typeof next === "object" && next !== null) {
+    else if (P.isObject(next)) {
       left.push(
         ...A.map(
           A.filter(R.toEntries(next), ([condition]) => condition !== "types"),
@@ -278,7 +281,26 @@ const targetsOf = (map: Readonly<Record<string, ReadonlyArray<string>>>, name: s
   })
 
 const asMap = (value: unknown): Readonly<Record<string, ReadonlyArray<string>>> =>
-  typeof value === "object" && value !== null && !A.isArray(value) ? R.map(value, leaves) : {}
+  P.isObject(value) ? R.map(value, leaves) : {}
+
+const ManifestTargets = S.Record(S.String, S.Array(S.String))
+const targetMap = (project: (input: unknown) => Readonly<Record<string, ReadonlyArray<string>>>) =>
+  S.Unknown.pipe(
+    S.decodeTo(
+      ManifestTargets,
+      SchemaTransformation.transform({ decode: project, encode: (targets): unknown => targets })
+    ),
+    S.withDecodingDefaultKey(Effect.succeed({}))
+  )
+
+/** The parts of a package manifest that say where a specifier leads. */
+class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.OptionFromOptionalKey(S.String.pipe(S.annotateKey({ description: "The workspace package name" }))),
+    exports: targetMap((value) => (P.isString(value) ? { ".": [value] } : asMap(value))),
+    imports: targetMap(asMap)
+  }).pipe($I.annoteSchema("PackageJson", { description: "The runtime target maps of a package manifest" }))
+) {}
 
 /** The files a path may name: itself, with a TypeScript ending, with `.js` read as `.ts`, or its `index`. */
 const candidates = (path: string): ReadonlyArray<string> => [
@@ -338,9 +360,9 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
       Effect.map(Effect.option(Effect.flatMap(text(file), (json) => decodeJsonc(PackageJson)(file, json))), (decoded) =>
         O.map(decoded, (manifest) => ({
           folder: folderOf(file),
-          name: O.fromUndefinedOr(manifest.name),
-          exports: typeof manifest.exports === "string" ? { ".": [manifest.exports] } : asMap(manifest.exports),
-          imports: asMap(manifest.imports)
+          name: manifest.name,
+          exports: manifest.exports,
+          imports: manifest.imports
         }))
       ),
     { concurrency: 1 }
@@ -350,17 +372,12 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
       O.map(decoded, (config) => ({
         file,
         // Only a configuration in the repository is followed: one a package ships has no alias of ours.
-        parents: A.map(
-          A.filter(
-            config.extends === undefined ? [] : typeof config.extends === "string" ? [config.extends] : config.extends,
-            Str.startsWith(".")
-          ),
-          (parent) => fromRoot(folderOf(file), Str.endsWith(".json")(parent) ? parent : `${parent}.json`)
+        parents: A.map(A.filter(config.extends, Str.startsWith(".")), (parent) =>
+          fromRoot(folderOf(file), Str.endsWith(".json")(parent) ? parent : `${parent}.json`)
         ),
-        own: O.map(O.fromUndefinedOr(config.compilerOptions?.paths), (paths) => ({
-          base: fromRoot(folderOf(file), config.compilerOptions?.baseUrl ?? ""),
-          paths
-        }))
+        own: O.flatMap(config.compilerOptions, ({ baseUrl, paths }) =>
+          O.map(paths, (map) => ({ base: fromRoot(folderOf(file), baseUrl), paths: map }))
+        )
       }))
     )
   const readConfigs = (files: ReadonlyArray<string>) =>
@@ -503,125 +520,136 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                     `the vocabulary's base IRI is written in ${vocabularyModule} only: read it from the vocabulary`
                   )
               )
-        const read = readOntologyTerms({ file, source })
-        if (O.isSome(read.unread)) {
-          return [
+        return matchOntologyTermsRead(readOntologyTerms({ file, source }), {
+          Stopped: ({ line, unread }) => [
             ...texts,
             ...bases,
             OntologyTermsFinding.cases.Unread.make({
-              place: `${file}:${read.unread.value.line}`,
-              why: unreadSentence(read.unread.value.unread)
+              place: `${file}:${line}`,
+              why: unreadSentence(unread)
             })
-          ]
-        }
-        // A maker of helpers is no mark: it is read apart from the helpers' calls.
-        // A helper is one the file takes from the module that makes the five: a function of the same name is none.
-        const comesFrom = (use: { readonly from: string }, module: string): boolean =>
-          A.contains(leadsTo(file, use.from), module)
-        const marks = A.filter(read.uses, (use) => A.contains(helperNames, use.helper) && comesFrom(use, helperModule))
-        const makers =
-          isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
-            ? A.map(
-                A.filter(
-                  read.uses,
-                  (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
-                ),
-                (use) =>
-                  at(
-                    file,
-                    use.line,
-                    "3",
-                    `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
+          ],
+          Read: (read) => {
+            // A maker of helpers is no mark: it is read apart from the helpers' calls.
+            // A helper is one the file takes from the module that makes the five: a function of the same name is none.
+            const comesFrom = (use: { readonly from: string }, module: string): boolean =>
+              A.contains(leadsTo(file, use.from), module)
+            const marks = A.filter(
+              read.uses,
+              (use) => A.contains(helperNames, use.helper) && comesFrom(use, helperModule)
+            )
+            const makers =
+              isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
+                ? A.map(
+                    A.filter(
+                      read.uses,
+                      (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
+                    ),
+                    (use) =>
+                      at(
+                        file,
+                        use.line,
+                        "3",
+                        `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
+                      )
                   )
-              )
-            : []
-        const here = A.filter(enrolled, (entry) => entry.file === file)
-        const marked = A.filter(here, (entry) => entry.as !== "collection")
-        const declarationOf = (name: string) =>
-          A.findFirst(read.declarations, (declaration) => declaration.name === name)
-        // What an enrolled declaration's marks may be written in: itself, and each constant of the file it reads.
-        const within = (name: string): ReadonlyArray<string> =>
-          O.match(declarationOf(name), {
-            onNone: () => [],
-            onSome: (declaration) => [
-              name,
-              ...A.map(
-                A.filter(read.declarations, (other) => other.constant && A.contains(declaration.reads, other.name)),
-                (other) => other.name
-              )
-            ]
-          })
-        const owners = A.flatMap(here, (entry) => within(entry.export))
-        const unmarked = A.flatMap(marked, (entry) => {
-          const homes = within(entry.export)
-          const carries = A.some(marks, (use) => O.exists(use.owner, (owner) => A.contains(homes, owner)))
-          return carries
-            ? []
-            : [
-                at(
-                  file,
-                  O.match(declarationOf(entry.export), { onNone: () => 1, onSome: (declaration) => declaration.line }),
-                  "1",
-                  `${entry.export} is on the enrolment list and its declaration carries no mark: point it at its term with a helper of @inventory/kernel/TermsPointer`
+                : []
+            const here = A.filter(enrolled, (entry) => entry.file === file)
+            const marked = A.filter(here, (entry) => entry.as !== "collection")
+            const declarationOf = (name: string) =>
+              A.findFirst(read.declarations, (declaration) => declaration.name === name)
+            // What an enrolled declaration's marks may be written in: itself, and each constant of the file it reads.
+            const within = (name: string): ReadonlyArray<string> =>
+              O.match(declarationOf(name), {
+                onNone: () => [],
+                onSome: (declaration) => [
+                  name,
+                  ...A.map(
+                    A.filter(read.declarations, (other) => other.constant && A.contains(declaration.reads, other.name)),
+                    (other) => other.name
+                  )
+                ]
+              })
+            const owners = A.flatMap(here, (entry) => within(entry.export))
+            const unmarked = A.flatMap(marked, (entry) => {
+              const homes = within(entry.export)
+              const carries = A.some(marks, (use) => O.exists(use.owner, (owner) => A.contains(homes, owner)))
+              return carries
+                ? []
+                : [
+                    at(
+                      file,
+                      O.match(declarationOf(entry.export), {
+                        onNone: () => 1,
+                        onSome: (declaration) => declaration.line
+                      }),
+                      "1",
+                      `${entry.export} is on the enrolment list and its declaration carries no mark: point it at its term with a helper of @inventory/kernel/TermsPointer`
+                    )
+                  ]
+            })
+            const source_ = isWorkspaceSource(file)
+            const stray = source_
+              ? A.map(
+                  A.filter(marks, (use) => !O.exists(use.owner, (owner) => A.contains(owners, owner))),
+                  (use) =>
+                    at(
+                      file,
+                      use.line,
+                      "1b",
+                      `${use.helper} marks nothing a gate checks: it is in no declaration ${enrolmentList} lists, and in no constant one reads`
+                    )
                 )
-              ]
+              : []
+            const computed = source_
+              ? A.map(
+                  A.filter(marks, (use) => !use.literal),
+                  (use) =>
+                    at(
+                      file,
+                      use.line,
+                      "3",
+                      `${use.helper} is given something other than the literal its position takes: write the strings out, with no name, spread, call or computed key`
+                    )
+                )
+              : []
+            const byHand =
+              A.contains(helperFiles, file) ||
+              Str.startsWith(`${helperPackage}test/`)(file) ||
+              A.some(kit, (folder) => Str.startsWith(folder)(file))
+                ? []
+                : A.map(read.handKeys, ({ key, line }) =>
+                    at(
+                      file,
+                      line,
+                      "6",
+                      `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
+                    )
+                  )
+            const loads =
+              Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
+                ? []
+                : A.map(
+                    A.filter(
+                      read.imports,
+                      (imported) =>
+                        !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
+                    ),
+                    (imported) =>
+                      at(
+                        file,
+                        imported.line,
+                        "7",
+                        `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
+                      )
+                  )
+            // In the order of the file's lines, whichever rule found each.
+            return A.sort(
+              [...unmarked, ...stray, ...computed, ...makers, ...texts, ...bases, ...byHand, ...loads],
+              byLine
+            )
+          }
         })
-        const source_ = isWorkspaceSource(file)
-        const stray = source_
-          ? A.map(
-              A.filter(marks, (use) => !O.exists(use.owner, (owner) => A.contains(owners, owner))),
-              (use) =>
-                at(
-                  file,
-                  use.line,
-                  "1b",
-                  `${use.helper} marks nothing a gate checks: it is in no declaration ${enrolmentList} lists, and in no constant one reads`
-                )
-            )
-          : []
-        const computed = source_
-          ? A.map(
-              A.filter(marks, (use) => !use.literal),
-              (use) =>
-                at(
-                  file,
-                  use.line,
-                  "3",
-                  `${use.helper} is given something other than the literal its position takes: write the strings out, with no name, spread, call or computed key`
-                )
-            )
-          : []
-        const byHand =
-          A.contains(helperFiles, file) ||
-          Str.startsWith(`${helperPackage}test/`)(file) ||
-          A.some(kit, (folder) => Str.startsWith(folder)(file))
-            ? []
-            : A.map(read.handKeys, ({ key, line }) =>
-                at(
-                  file,
-                  line,
-                  "6",
-                  `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
-                )
-              )
-        const loads =
-          Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
-            ? []
-            : A.map(
-                A.filter(
-                  read.imports,
-                  (imported) => !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
-                ),
-                (imported) =>
-                  at(
-                    file,
-                    imported.line,
-                    "7",
-                    `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
-                  )
-              )
-        // In the order of the file's lines, whichever rule found each.
-        return A.sort([...unmarked, ...stray, ...computed, ...makers, ...texts, ...bases, ...byHand, ...loads], byLine)
       }),
     { concurrency: 1 }
   )

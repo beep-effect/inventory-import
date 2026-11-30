@@ -26,8 +26,9 @@ import type * as Scope from "effect/Scope"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import { MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -38,7 +39,10 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import type { DraftRowsMemoryShape } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
-import { DecisionRow, DraftFact, DraftPlace, DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
+import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -431,7 +435,9 @@ const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
     const facts: DraftStoreShape["facts"] = store.facts
     const compared: DraftStoreShape["compared"] = store.compared
     const read: DraftStoreShape["read"] = store.read
-    return DraftStore.of({ organizationOf, facts, compared, read, write })
+    const mySteps: DraftStoreShape["mySteps"] = store.mySteps
+    const undoLevel: DraftStoreShape["undoLevel"] = store.undoLevel
+    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
   })
 ).pipe(Layer.provide(DraftStoreMemory), Layer.provideMerge(DraftRowsMemory.layer))
 

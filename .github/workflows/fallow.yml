@@ -59,7 +59,7 @@ jobs:
       - name: What the change is
         id: profile
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: HEAD^1
         run: |
           bun run --silent beep check profile fallow "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
@@ -83,7 +83,7 @@ jobs:
         if: ${{ !cancelled() && steps.profile.outputs.run != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: HEAD^1
           PR: ${{ github.event.pull_request.number }}
         run: |
           bunx fallow security --changed-since "$BASE" --format json --quiet > "$RUNNER_TEMP/security.json" || true

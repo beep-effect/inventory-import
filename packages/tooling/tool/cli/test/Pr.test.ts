@@ -1,3 +1,18 @@
+import { describe, expect, it, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { GitHub, GitHubLive, bodyUpdate, newPullRequest } from "../src/commands/Pr/GitHub.service.ts"
+import type { PrOutcome } from "../src/commands/Pr/Pr.task.ts"
 /**
  * `pr open`, `pr body` and `pr footer` on a small repository of their own: a real git history in a temporary folder
  * with a bare repository inside its `.git` as origin, GitHub a stand-in holding pull requests in memory, and the
@@ -5,24 +20,22 @@
  *
  * @packageDocumentation
  */
-
-import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as Ref from "effect/Ref"
-import * as Str from "effect/String"
-
-import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { GitHub } from "../src/commands/Pr/GitHub.service.ts"
-import { openPr, outcomeLines, previewFooter, replaceBody } from "../src/commands/Pr/Pr.task.ts"
+import { prOutcomeIs } from "../src/commands/Pr/Pr.task.ts"
+import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "../src/commands/Pr/Pr.task.ts"
 import { END_MARKER, START_MARKER } from "../src/commands/Pr/Provenance.rules.ts"
 import { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import type { PullRequest } from "../src/commands/Pr/Sources.schema.ts"
-import type { SourceTable, StandInGitHub } from "./support/pr.ts"
-import { pullRequest, standInGitHub, standInSources, thread, withEnv } from "./support/pr.ts"
-import { inTree } from "./support/tree.ts"
+import type { SessionFixture, SourceTable, StandInGitHub } from "./support/pr.ts"
+import {
+  GitHubFixture,
+  githubFixtureLayer,
+  pullRequest,
+  seedSources,
+  sessionFixtureLayer,
+  thread,
+  withEnv
+} from "./support/pr.ts"
+import { inTree, repoRunLayer } from "./support/tree.ts"
 
 /** git, in the repository the test made; a step that fails fails the test with what git said. */
 const git = Effect.fn("test.git")(function* (
@@ -77,16 +90,19 @@ const SESSION = {
 /** `effect` with the stand-in GitHub holding `open` and the stand-in session; the GitHub, to read back. */
 const standingIn = Effect.fn("test.standingIn")(function* <A, E>(run: {
   readonly open: ReadonlyArray<PullRequest>
-  readonly effect: Effect.Effect<A, E, Repo | GitHub | SessionSources>
+  readonly scenario: (github: StandInGitHub) => Effect.Effect<A, E, Repo | GitHub | SessionSources>
   readonly table: SourceTable
-}): Effect.fn.Return<{ readonly result: A; readonly github: StandInGitHub }, E, Repo> {
-  const github = yield* standInGitHub(run.open)
-  const sources = yield* standInSources(run.table)
-  const result = yield* run.effect.pipe(
-    Effect.provideService(GitHub, github.service),
-    Effect.provideService(SessionSources, sources.service),
-    withEnv(SESSION.env)
-  )
+}): Effect.fn.Return<
+  { readonly result: A; readonly github: StandInGitHub },
+  E,
+  Repo | GitHub | GitHubFixture | SessionSources | SessionFixture
+> {
+  const github = yield* GitHubFixture
+  yield* Ref.set(github.prs, run.open)
+  yield* Ref.set(github.created, [])
+  yield* Ref.set(github.writes, [])
+  yield* seedSources(run.table)
+  const result = yield* run.scenario(github).pipe(withEnv(SESSION.env))
   return { result, github }
 })
 
@@ -94,13 +110,20 @@ const withStandIns = <A, E>(
   open: ReadonlyArray<PullRequest>,
   effect: Effect.Effect<A, E, Repo | GitHub | SessionSources>,
   table: SourceTable = SESSION.table
-) => standingIn({ open, effect, table })
+) => standingIn({ open, scenario: () => effect, table })
 
-const request = { title: O.some("feat: the demo"), bodyFile: O.some("body.md"), base: "main", draft: false }
+const request = openRequest({
+  title: O.some("feat: the demo"),
+  bodyFile: O.some("body.md"),
+  base: "main",
+  draft: false
+})
 
 const BODY = "## What changed\n\nThe demo plan.\n\nGenerated with Claude Code\n"
 
-describe("pr open", () => {
+const prFixtures = layer(Layer.merge(githubFixtureLayer, sessionFixtureLayer), { buildPerTest: true })
+
+prFixtures("pr open", (it) => {
   it.effect(
     "opens the pull request with the file's body, then writes the footer naming the session as its opener",
     () =>
@@ -116,7 +139,7 @@ describe("pr open", () => {
           expect(A.map(created, (made) => [made.title, made.body, made.base, made.head, made.draft])).toEqual([
             ["feat: the demo", BODY, "main", "feat/demo", false]
           ])
-          expect(result.did).toBe("opened")
+          expect(prOutcomeIs.Opened(result)).toBe(true)
           expect(A.length(writes)).toBe(1)
           const written = O.getOrThrow(A.head(writes)).body
           expect(Str.startsWith(`${Str.trimEnd(BODY)}\n\n---\n\n${START_MARKER}\n## Provenance\n`)(written)).toBe(true)
@@ -128,6 +151,7 @@ describe("pr open", () => {
             )(written)
           ).toBe(true)
           expect(Str.endsWith(`${END_MARKER}\n`)(written)).toBe(true)
+          expect(result.url).toBeInstanceOf(URL)
           expect(outcomeLines(result)).toEqual([
             "Opened #100 with its provenance footer: https://github.com/example/repo/pull/100"
           ])
@@ -142,21 +166,20 @@ describe("pr open", () => {
         const repo = yield* Repo
         yield* onBranch({ branch: "feat/demo", pushed: true })
         yield* repo.write(repo.join(repo.root, "body.md"), BODY)
-        const github = yield* standInGitHub([])
-        const sources = yield* standInSources(SESSION.table)
-        const run = openPr({ ...request, title: O.none(), bodyFile: O.none() }).pipe(
-          Effect.provideService(GitHub, github.service),
-          Effect.provideService(SessionSources, sources.service),
-          withEnv(SESSION.env)
-        )
-        yield* openPr(request).pipe(
-          Effect.provideService(GitHub, github.service),
-          Effect.provideService(SessionSources, sources.service),
-          withEnv(SESSION.env)
-        )
-        const again = yield* run
+        const { result: again, github } = yield* standingIn({
+          open: [],
+          table: SESSION.table,
+          scenario: Effect.fnUntraced(function* (): Effect.fn.Return<
+            PrOutcome,
+            RepoError,
+            Repo | GitHub | SessionSources
+          > {
+            yield* openPr(request)
+            return yield* openPr(openRequest({ ...request, title: O.none(), bodyFile: O.none() }))
+          })
+        })
         const writes = yield* Ref.get(github.writes)
-        expect(again.did).toBe("current")
+        expect(prOutcomeIs.Current(again)).toBe(true)
         expect(A.length(writes)).toBe(1)
         expect(A.last(outcomeLines(again))).toEqual(
           O.some(
@@ -179,8 +202,11 @@ describe("pr open", () => {
         const created = yield* Ref.get(github.created)
         const writes = yield* Ref.get(github.writes)
         expect(created).toEqual([])
-        expect(result.did).toBe("stamped")
-        expect(result.ignored).toBe(true)
+        expect(prOutcomeIs.Stamped(result)).toBe(true)
+        expect(result).toMatchObject({ ignored: true })
+        expect(A.last(outcomeLines(result))).toEqual(
+          O.some("Stamped the provenance footer of #7: https://github.com/example/repo/pull/7")
+        )
         const written = O.getOrThrow(A.head(writes)).body
         expect(Str.startsWith(`Written by hand in the browser.\n\n---\n\n${START_MARKER}`)(written)).toBe(true)
         expect(Str.includes("· pushed")(written)).toBe(true)
@@ -200,14 +226,7 @@ describe("pr open", () => {
       {},
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: false })
-        const github = yield* standInGitHub([])
-        const sources = yield* standInSources(SESSION.table)
-        const refused = yield* openPr(request).pipe(
-          Effect.provideService(GitHub, github.service),
-          Effect.provideService(SessionSources, sources.service),
-          withEnv(SESSION.env),
-          Effect.flip
-        )
+        const { result: refused, github } = yield* withStandIns([], openPr(request).pipe(Effect.flip))
         const created = yield* Ref.get(github.created)
         expect(refused.message).toBe(
           "pr open: origin has no feat/demo. Push it first: `git push -u origin feat/demo`, then run this again."
@@ -261,7 +280,7 @@ describe("pr open", () => {
           t3: { "thread-1": { fails: "exit 1: database is locked" } }
         })
         const writes = yield* Ref.get(github.writes)
-        expect(result.did).toBe("opened")
+        expect(prOutcomeIs.Opened(result)).toBe(true)
         expect(
           Str.includes("  - **untitled**\\\n    T3 thread · `claude-code` (t3) · `unknown` · opened")(
             O.getOrThrow(A.head(writes)).body
@@ -280,7 +299,10 @@ describe("pr open", () => {
       {},
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: true })
-        const { result } = yield* withStandIns([], openPr({ ...request, title: O.none() }).pipe(Effect.flip))
+        const { result } = yield* withStandIns(
+          [],
+          openPr(openRequest({ ...request, title: O.none() })).pipe(Effect.flip)
+        )
         expect(result.message).toBe(
           "pr open: no pull request is open for feat/demo; opening one needs --title and --body-file."
         )
@@ -289,7 +311,7 @@ describe("pr open", () => {
   )
 })
 
-describe("pr body", () => {
+prFixtures("pr body", (it) => {
   it.effect("replaces the text before the footer, keeps the footer and what a bot added after it", () =>
     inTree(
       {},
@@ -297,30 +319,44 @@ describe("pr body", () => {
         const repo = yield* Repo
         yield* onBranch({ branch: "feat/demo", pushed: true })
         yield* repo.write(repo.join(repo.root, "body.md"), BODY)
-        const github = yield* standInGitHub([])
-        const sources = yield* standInSources(SESSION.table)
-        const provided = <A, E>(effect: Effect.Effect<A, E, Repo | GitHub | SessionSources>) =>
-          effect.pipe(
-            Effect.provideService(GitHub, github.service),
-            Effect.provideService(SessionSources, sources.service),
-            withEnv(SESSION.env)
-          )
-        yield* provided(openPr(request))
-        const tail = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\nSummary\n"
-        yield* Ref.update(
-          github.prs,
-          A.map((pr) => pullRequest({ number: pr.number, body: `${pr.body}${tail}`, head: pr.headRefName }))
-        )
-        yield* repo.write(repo.join(repo.root, "new.md"), "## What changed\n\nA better description.\n")
-        const replaced = yield* provided(replaceBody({ number: 100, bodyFile: "new.md" }))
-        const writes = yield* Ref.get(github.writes)
-        const written = O.getOrThrow(A.last(writes)).body
-        expect(replaced.did).toBe("replaced")
-        expect(A.length(writes)).toBe(2)
-        expect(Str.startsWith(`## What changed\n\nA better description.\n\n---\n\n${START_MARKER}`)(written)).toBe(true)
-        expect(Str.includes("The demo plan.")(written)).toBe(false)
-        expect(Str.endsWith(`${END_MARKER}\n${tail}`)(written)).toBe(true)
-        expect(A.length(Str.split(START_MARKER)(written))).toBe(2)
+        yield* standingIn({
+          open: [],
+          table: SESSION.table,
+          scenario: Effect.fnUntraced(function* (
+            github: StandInGitHub
+          ): Effect.fn.Return<void, RepoError, Repo | GitHub | SessionSources> {
+            yield* openPr(request)
+            const tail = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\nSummary\n"
+            yield* Ref.update(
+              github.prs,
+              A.map((pr) => pullRequest({ number: pr.number, body: `${pr.body}${tail}`, head: pr.headRefName }))
+            )
+            yield* repo.write(repo.join(repo.root, "new.md"), "## What changed\n\nA better description.\n")
+            const replaced = yield* replaceBody({ number: 100, bodyFile: "new.md" })
+            const writes = yield* Ref.get(github.writes)
+            const written = O.getOrThrow(A.last(writes)).body
+            expect(prOutcomeIs.Replaced(replaced)).toBe(true)
+            expect(A.last(outcomeLines(replaced))).toEqual(
+              O.some("Replaced the body of #100, footer kept: https://github.com/example/repo/pull/100")
+            )
+            const current = yield* replaceBody({ number: 100, bodyFile: "new.md" })
+            expect(prOutcomeIs.BodyCurrent(current)).toBe(true)
+            expect(A.last(outcomeLines(current))).toEqual(
+              O.some(
+                "The provenance footer of #100 already names this session; nothing written: https://github.com/example/repo/pull/100"
+              )
+            )
+            const finalWrites = yield* Ref.get(github.writes)
+            expect(finalWrites).toEqual(writes)
+            expect(A.length(writes)).toBe(2)
+            expect(Str.startsWith(`## What changed\n\nA better description.\n\n---\n\n${START_MARKER}`)(written)).toBe(
+              true
+            )
+            expect(Str.includes("The demo plan.")(written)).toBe(false)
+            expect(Str.endsWith(`${END_MARKER}\n${tail}`)(written)).toBe(true)
+            expect(A.length(Str.split(START_MARKER)(written))).toBe(2)
+          })
+        })
       })
     )
   )
@@ -332,45 +368,133 @@ describe("pr body", () => {
         const repo = yield* Repo
         yield* onBranch({ branch: "feat/demo", pushed: true })
         yield* repo.write(repo.join(repo.root, "body.md"), BODY)
-        const github = yield* standInGitHub([])
-        const sources = yield* standInSources(SESSION.table)
-        const provided = <A, E>(effect: Effect.Effect<A, E, Repo | GitHub | SessionSources>) =>
-          effect.pipe(
-            Effect.provideService(GitHub, github.service),
-            Effect.provideService(SessionSources, sources.service),
-            withEnv(SESSION.env)
-          )
-        yield* provided(openPr(request))
-        const before = yield* Ref.get(github.writes)
-        const first = O.getOrThrow(A.head(before)).body
-        yield* repo.write(repo.join(repo.root, "new.md"), `New text.\n\n${first}`)
-        yield* provided(replaceBody({ number: 100, bodyFile: "new.md" }))
-        const after = yield* Ref.get(github.writes)
-        const written = O.getOrThrow(A.last(after)).body
-        expect(A.length(Str.split(START_MARKER)(written))).toBe(2)
-        expect(Str.startsWith(`New text.\n\n${Str.trimEnd(BODY)}\n\n---\n\n${START_MARKER}`)(written)).toBe(true)
+        yield* standingIn({
+          open: [],
+          table: SESSION.table,
+          scenario: Effect.fnUntraced(function* (
+            github: StandInGitHub
+          ): Effect.fn.Return<void, RepoError, Repo | GitHub | SessionSources> {
+            yield* openPr(request)
+            const before = yield* Ref.get(github.writes)
+            const first = O.getOrThrow(A.head(before)).body
+            yield* repo.write(repo.join(repo.root, "new.md"), `New text.\n\n${first}`)
+            yield* replaceBody({ number: 100, bodyFile: "new.md" })
+            const after = yield* Ref.get(github.writes)
+            const written = O.getOrThrow(A.last(after)).body
+            expect(A.length(Str.split(START_MARKER)(written))).toBe(2)
+            expect(Str.startsWith(`New text.\n\n${Str.trimEnd(BODY)}\n\n---\n\n${START_MARKER}`)(written)).toBe(true)
+          })
+        })
       })
     )
   )
 })
 
-describe("pr footer", () => {
+layer(sessionFixtureLayer, { buildPerTest: true })("pr footer", (it) => {
   it.effect("prints the footer this session would write, reaching no GitHub", () =>
     inTree(
       {},
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: true })
-        const sources = yield* standInSources(SESSION.table)
-        const lines = yield* previewFooter({ pr: O.none(), base: "main" }).pipe(
-          Effect.provideService(SessionSources, sources.service),
-          withEnv(SESSION.env)
-        )
+        yield* seedSources(SESSION.table)
+        const lines = yield* previewFooter({ pr: O.none(), base: "main" }).pipe(withEnv(SESSION.env))
         const footer = O.getOrThrow(A.last(lines))
         expect(A.length(lines)).toBe(1)
         expect(Str.startsWith(`---\n\n${START_MARKER}\n## Provenance\n`)(footer)).toBe(true)
         expect(Str.includes("- Packets: `goals/demo`")(footer)).toBe(true)
         expect(Str.includes('"pr"')(footer)).toBe(false)
         expect(Str.endsWith(END_MARKER)(footer)).toBe(true)
+      })
+    )
+  )
+})
+
+interface RecordedCall {
+  readonly command: string
+  readonly args: ReadonlyArray<string>
+  readonly stdin: O.Option<string>
+}
+
+const recordingGitHub = Effect.fn("test.recordingGitHub")(function* (stdout: string): Effect.fn.Return<
+  {
+    readonly github: GitHub["Service"]
+    readonly calls: Effect.Effect<ReadonlyArray<RecordedCall>>
+  },
+  never,
+  Repo | Scope.Scope
+> {
+  const calls = yield* Ref.make<ReadonlyArray<RecordedCall>>([])
+  const answer = toolAnswer({ bytes: new TextEncoder().encode(stdout), stdout, stderr: "", code: 0 })
+  const recording = repoRunLayer((command, args, options) =>
+    Ref.update(calls, A.append({ command, args, stdin: O.fromUndefinedOr(options?.stdin) })).pipe(Effect.as(answer))
+  )
+  const context = yield* Layer.build(GitHubLive.pipe(Layer.provide(recording)))
+  return { github: Context.get(context, GitHub), calls: Ref.get(calls) }
+})
+
+const body = '--looks-like-a-flag\nA "quoted" line\n\nLast line.\n'
+const creation = newPullRequest({ title: "A change", body, base: "main", head: "work", draft: true })
+
+describe("GitHubLive", () => {
+  it.effect("patches the requested pull request with the entire body on stdin", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const { github, calls } = yield* recordingGitHub("")
+        yield* github.setBody(bodyUpdate({ number: 71, body }))
+        const recorded = yield* calls
+        expect(A.map(recorded, ({ command, args }) => [command, ...args])).toEqual([
+          ["gh", "api", "-X", "PATCH", "repos/{owner}/{repo}/pulls/71", "--input", "-", "--silent"]
+        ])
+        const call = yield* Effect.fromOption(A.head(recorded))
+        const stdin = yield* Effect.fromOption(call.stdin)
+        const payload = yield* S.decodeEffect(S.fromJsonString(S.Struct({ body: S.String })))(stdin)
+        expect(payload.body).toBe(body)
+      })
+    )
+  )
+
+  it.effect("opens a draft with the exact multiline body on stdin and returns the PR number", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const { github, calls } = yield* recordingGitHub("https://github.com/example/project/pull/71\n")
+        const number = yield* github.create(creation)
+        expect(number).toBe(71)
+        const recorded = yield* calls
+        expect(recorded).toEqual([
+          {
+            command: "gh",
+            args: [
+              "pr",
+              "create",
+              "--title",
+              "A change",
+              "--body-file",
+              "-",
+              "--base",
+              "main",
+              "--head",
+              "work",
+              "--draft"
+            ],
+            stdin: O.some(body)
+          }
+        ])
+      })
+    )
+  )
+
+  it.effect("reports successful gh output without a pull request address", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const { github } = yield* recordingGitHub("Opened\n")
+        const failure = yield* Effect.flip(github.create(creation))
+        expect([failure.path, failure.message]).toEqual([
+          "gh",
+          "Opening the pull request: gh printed no pull request address: Opened\n"
+        ])
       })
     )
   )

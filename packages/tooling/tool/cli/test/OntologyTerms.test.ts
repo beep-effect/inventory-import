@@ -14,8 +14,21 @@ import * as Str from "effect/String"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.check.ts"
+import { Unread } from "../src/commands/Laws/internal/budget.ts"
+import { readOntologyTerms } from "../src/commands/Laws/internal/ontologyTermsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
+
+it("builds scanner cases with only the evidence each case carries", () => {
+  const read = readOntologyTerms({ file: "a.ts", source: "" })
+  expect(read).toMatchObject({ uses: [], declarations: [], handKeys: [], imports: [] })
+  expect(read).not.toHaveProperty("unread")
+  const stopped = readOntologyTerms({ file: "a.ts", source: Str.repeat(1_000_001)(" ") })
+  expect(stopped).toMatchObject({ line: 1, unread: Unread.Large() })
+  for (const field of ["uses", "declarations", "handKeys", "imports"]) {
+    expect(stopped).not.toHaveProperty(field)
+  }
+})
 
 // git answers "every file git would commit", so the folder is made a repository first.
 const inRepository = Effect.gen(function* () {
@@ -703,6 +716,52 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
       })
       expect(found).toStrictEqual([`${web}:1 rule 7`])
     })
+  )
+
+  it.effect("inherits omitted paths and honors an explicitly empty paths map", () =>
+    Effect.gen(function* () {
+      const source = 'import { vocabulary } from "@shared"'
+      const parent = json({ compilerOptions: { paths: { "@shared": ["../packages/kernel/src/Terms.vocab.ts"] } } })
+      const inherited = yield* leak(source, {
+        "tooling/vocab.paths.json": parent,
+        "apps/inventory/tsconfig.json": json({ extends: "../../tooling/vocab.paths.json", compilerOptions: {} })
+      })
+      const cleared = yield* leak(source, {
+        "tooling/vocab.paths.json": parent,
+        "apps/inventory/tsconfig.json": json({
+          extends: ["../../tooling/vocab.paths.json"],
+          compilerOptions: { paths: {} }
+        })
+      })
+      expect(inherited).toStrictEqual([`${web}:1 rule 7`])
+      expect(cleared).toStrictEqual([])
+    })
+  )
+
+  it.effect(
+    "reads scalar exports and runtime conditional arrays, with empty maps for omitted or unsupported targets",
+    () =>
+      Effect.gen(function* () {
+        const source = 'import { vocabulary } from "@inventory/kernel"'
+        const manifests = [
+          { name: "@inventory/kernel", exports: "./src/Terms.vocab.ts" },
+          { name: "@inventory/kernel", exports: { ".": { default: ["./src/Other.ts", "./src/Terms.vocab.ts"] } } },
+          { name: "@inventory/kernel" },
+          { name: "@inventory/kernel", exports: false, imports: null }
+        ]
+        const findings = yield* Effect.forEach(
+          manifests,
+          (manifest) => leak(source, { "packages/kernel/package.json": json(manifest) }),
+          { concurrency: 1 }
+        )
+        const unexportedMark = "packages/kernel/src/Member.schema.ts:4 rule 1"
+        expect(findings).toStrictEqual([
+          [`${web}:1 rule 7`, unexportedMark],
+          [`${web}:1 rule 7`, unexportedMark],
+          [unexportedMark],
+          [unexportedMark]
+        ])
+      })
   )
 
   it.effect("passes an entry whose types alone are the vocabulary's: the file loaded is another", () =>

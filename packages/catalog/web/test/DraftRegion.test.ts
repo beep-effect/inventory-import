@@ -18,9 +18,10 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 
 import { vi } from "vitest"
 
-import type { SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { act, saved } from "@inventory/review/ReviewDraft"

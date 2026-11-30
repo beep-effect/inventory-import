@@ -12,17 +12,15 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  ColumnMatch,
-  MappingChoice,
-  UnusedColumn,
-  matchedColumn
-} from "@inventory/catalog-contract/Import/Mapping.read"
-import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 

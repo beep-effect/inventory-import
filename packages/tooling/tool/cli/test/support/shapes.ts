@@ -9,6 +9,7 @@ import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import {
   Unread,
@@ -27,7 +28,7 @@ export const pieces: {
   (piece: (index: number) => string, between?: string): (n: number) => string
   (n: number, piece: (index: number) => string, between?: string): string
 } = dual(
-  (args) => typeof args[0] === "number",
+  (args) => P.isNumber(args[0]),
   (n: number, piece: (index: number) => string, between = ""): string => A.join(A.makeBy(n, piece), between)
 )
 

@@ -24,12 +24,7 @@ import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
-import {
-  ConfirmRequest,
-  DecisionDelta,
-  SaveRequest,
-  decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   AcceptsTakenBack,
   AlreadyImported,
@@ -38,24 +33,24 @@ import {
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import type {
-  AnswerSchema,
-  AnswererShape,
-  ModelAnswered,
-  ModelQuestion
-} from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { CatalogMemoryRef, catalogMemory, catalogMemoryWith } from "@inventory/catalog-domain/Catalog.memory"
-import type { ConfirmWrite, Confirmed, ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import { Forbidden } from "@inventory/kernel/AccessError"
@@ -471,6 +466,7 @@ const danaSavesDuringTheConfirm = Layer.effect(
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
     const fixed: ImportStoreShape["fixed"] = inner.fixed
     const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
+    const failed: ImportStoreShape["failed"] = inner.failed
     const history: ImportStoreShape["history"] = inner.history
     const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
@@ -518,6 +514,7 @@ const danaSavesDuringTheConfirm = Layer.effect(
       storedAmong,
       fixed,
       takeBack,
+      failed,
       history,
       takeBackState,
       outcomes,

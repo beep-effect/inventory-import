@@ -15,7 +15,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 /**

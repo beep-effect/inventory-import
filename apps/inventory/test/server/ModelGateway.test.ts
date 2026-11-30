@@ -40,12 +40,8 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { modelsOn } from "@inventory/model-app/Models"
 import { usageWorker } from "@inventory/model-app/UsageHost"
-import {
-  ModelAllowanceGateway,
-  taken,
-  usedUp,
-  usedUpSentence
-} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
 import type { ModelBinding } from "../../src/server/Models.service.ts"
 import { ModelAllowanceOverUsage, Models, modelRoutePrefix } from "../../src/server/Models.service.ts"

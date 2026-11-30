@@ -10,9 +10,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import {

@@ -257,7 +257,7 @@ sign-in secret into `.dev.vars` the first time).
 
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's
-  title row (`src/web/components/app/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/ui/src/PageHeader.component.tsx`, `src/web/Workspace.component.tsx`).
+  title row (`src/web/components/app/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/foundation/ui-system/ui/src/PageHeader.component.tsx`, `src/web/Workspace.component.tsx`).
   **The sidebar lists only screens that exist**: each is one line in `appPages` (`AppSidebar.component.tsx`) and one branch in
   `Workspace.component.tsx`. A screen with no use is deleted, not hidden: its page file, its branch, its line, its endpoints
   and service if nothing else uses them, and its tests. Ask Benjamin before deleting one.
@@ -286,7 +286,9 @@ sign-in secret into `.dev.vars` the first time).
   editor for one item (`ItemEditor.screen.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
 - **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
-  it, and the audit trail of uploads, imports, take-backs and changes of role.
+  it, and the audit trail of uploads, imports, take-backs and changes of role. A confirm or take-back that failed on our
+  side is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
+  name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
 - **People** (`@inventory/access-web/People`): who is in the organization; an admin adds a person by the email they
   signed up with, changes a role or removes someone, and the organization always keeps an admin.
 - **One model service** (`@beep/openrouter`, set up by the app in `src/server/Model.layer.ts` and asked through `@inventory/catalog-host/Model`) with **one daily allowance** (the usage context's `ModelAllowanceGateway`, 40 calls a
@@ -312,10 +314,9 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
   public/samples/       The sample files the Upload step offers.
   cli/                  The app's own commands (`bun cli/src/bin.main.ts <group> <command>`, run by the package.json
                         lines): the local database, sign-in's schema, the dev server over HTTPS, the telemetry
-                        stack, the build's checks, the readers' snapshots and Lighthouse.
+                        stack, the build's checks, the readers' snapshots, Lighthouse and the two browser journeys
+                        (`journey grid-keys`, `journey two-reviewers`).
   src/build/            What the build reads: the production identity check's markers.
-  scripts/              The two browser journeys (`grid:keys`, `two-reviewers`) and the stylesheet's import walk,
-                        waiting for their ports (goals/commands-only).
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
                         models on Durable Objects, the usage model first. `src/ModelWorker.main.ts` is the Worker, its one
                         export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under
@@ -326,7 +327,7 @@ apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026
                         by the site's rule (`src/Telemetry.ts`, host-05); its platform states how long receipts are
                         kept (`src/Retention.data.ts`) and how long a deploy waits for a new view (`src/BackfillWait.data.ts`).
                         Its tests call it through its own `fetch` in process; `*.slow.test.ts` needs D1.
-packages/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
+packages/foundation/ui-system/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
                         exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces.
 packages/review/         @inventory/review: the review region and its saved progress.
 packages/client/         @inventory/client: the browser's seam to the API with no contract in it (the API's atoms: reads,

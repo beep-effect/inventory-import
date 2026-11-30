@@ -12,7 +12,9 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { UploadKey } from "../values/UploadKey.id.ts"
-import { StagedRow, UploadHead, maxStagedRows } from "./Staged.read.ts"
+import { maxStagedRows } from "./Staged.read.ts"
+import { StagedRow } from "./values/StagedRow.value.ts"
+import { UploadHead } from "./values/UploadHead.value.ts"
 
 /** Rows in one piece of an upload, and in one stored chunk of an import: the two are the same chunks. */
 export const chunkRows = 500

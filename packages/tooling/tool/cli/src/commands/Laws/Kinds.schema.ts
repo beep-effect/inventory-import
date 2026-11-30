@@ -569,14 +569,12 @@ export const layerOf = ({
   layer
 }: {
   readonly dir: string
-  readonly family: string | undefined
-  readonly layer: string | undefined
+  readonly family: O.Option<string>
+  readonly layer: O.Option<string>
 }): O.Option<Layer> =>
   /(^|\/)apps\//.test(`${dir}/`)
     ? O.some<Layer>("app")
-    : O.orElse(S.decodeUnknownOption(Layer)(layer), () =>
-        O.flatMap(O.fromNullishOr(family), (name) => R.get(families, name))
-      )
+    : O.orElse(O.flatMap(layer, S.decodeUnknownOption(Layer)), () => O.flatMap(family, (name) => R.get(families, name)))
 
 /**
  * The first line of a file vendored from beep-effect, which `vendor check` holds to its upstream name and text. Such

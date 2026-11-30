@@ -14,8 +14,8 @@ import * as Str from "effect/String"
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -48,6 +48,10 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowState from "@inventory/catalog-domain/Row/Row.state"
 import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
@@ -95,10 +99,8 @@ const reviewColumns: ReadonlyArray<ReviewColumn> = []
 // crosses with the two functions the Review step crosses with (`toServerDecisions`, `toRegionDecisions`), and two
 // decisions are the same when the server holds them as the same: a decision holds a field once, as accepted or as
 // undone, where the region can list a field under both.
-type Patch = ReviewFold.Patch
-type Part = ReviewFold.Part
 type GroupUnit = ReviewFold.GroupUnit
-const { Patch, GroupPatches, GroupRows, GroupUnit, Part } = ReviewFold
+const { GroupUnit } = ReviewFold
 const samePatch = S.toEquivalence(Patch)
 
 const undecided = ReviewDecision.make({})

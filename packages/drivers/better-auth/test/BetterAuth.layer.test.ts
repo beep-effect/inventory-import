@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
@@ -96,8 +97,12 @@ const development = BetterAuth.layer(BetterAuthSettings.make({ production: false
   return { ...developmentOptions(), secret }
 })
 
-const namedSpans = (recorded: ReadonlyArray<Tracer.NativeSpan>, name: string) =>
+const namedSpans: {
+  (name: string): (recorded: ReadonlyArray<Tracer.NativeSpan>) => Array<Tracer.NativeSpan>
+  (recorded: ReadonlyArray<Tracer.NativeSpan>, name: string): Array<Tracer.NativeSpan>
+} = dual(2, (recorded: ReadonlyArray<Tracer.NativeSpan>, name: string) =>
   A.filter(recorded, (span) => span.name === name)
+)
 
 const assertRequestTrace = Effect.fnUntraced(function* ({
   auth,

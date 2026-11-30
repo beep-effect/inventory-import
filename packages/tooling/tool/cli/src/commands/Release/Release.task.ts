@@ -18,10 +18,12 @@
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -42,6 +44,7 @@ import type { Version } from "./ReleaseVersion.rules.ts"
 import {
   branchOf,
   comparedOf,
+  computedVersion,
   linesOf,
   lockFile,
   lockWithVersion,
@@ -101,9 +104,9 @@ const byVersion: Order.Order<Version> = Order.combineAll([
  */
 export const next = (input: { readonly kind: ReleaseKind; readonly from: Version }): Version =>
   ReleaseKind.match(input.kind, {
-    major: () => ({ major: input.from.major + 1, minor: 0, patch: 0 }),
-    minor: () => ({ major: input.from.major, minor: input.from.minor + 1, patch: 0 }),
-    patch: () => ({ major: input.from.major, minor: input.from.minor, patch: input.from.patch + 1 })
+    major: () => computedVersion({ major: input.from.major + 1, minor: 0, patch: 0 }),
+    minor: () => computedVersion({ major: input.from.major, minor: input.from.minor + 1, patch: 0 }),
+    patch: () => computedVersion({ major: input.from.major, minor: input.from.minor, patch: input.from.patch + 1 })
   })
 
 /**
@@ -367,35 +370,32 @@ export const releaseSentence: (finding: ReleaseFinding) => Line = ReleaseFinding
   GitFailed: ({ said, step }) => refused([`git could not ${step}: ${said}`])
 })
 
-/**
- * The check a release must pass, run on the commit the release is made from, before anything is written. A test gives
- * its own, so it runs nothing.
- *
- * @category services
- */
-export interface ReleaseCheck<R = never> {
-  readonly run: Effect.Effect<number, RepoError, R>
+/** The full check at the pre-write release gate. */
+export interface ReleaseCheckShape {
+  readonly run: Effect.Effect<number, RepoError>
 }
 
-/**
- * `bun run check:full`, from the root. It writes to the terminal the command was started in, as it runs: the check
- * takes a minute or more, and a check that hangs must not look like one that is running.
- *
- * @category rules
- */
-export const checkFull: ReleaseCheck<Repo | ChildProcessSpawner.ChildProcessSpawner> = {
-  run: Effect.gen(function* () {
-    const repo = yield* Repo
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    const handle = yield* spawner.spawn(
-      ChildProcess.make("bun", ["run", "check:full"], { cwd: repo.root, stdout: "inherit", stderr: "inherit" })
-    )
-    return yield* handle.exitCode
-  }).pipe(
-    Effect.scoped,
-    Effect.mapError((cause) =>
-      RepoError.make({ path: "bun", message: `bun could not be run: ${Formatter.format(cause)}` })
-    )
+/** The check a release must pass on its source commit before anything is written. */
+export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShape>()($I`ReleaseCheck`) {
+  /** Runs the full check from the repository root with both streams attached to the terminal. */
+  static readonly layer = Layer.effect(
+    ReleaseCheck,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const run: ReleaseCheckShape["run"] = Effect.gen(function* () {
+        const handle = yield* spawner.spawn(
+          ChildProcess.make("bun", ["run", "check:full"], { cwd: repo.root, stdout: "inherit", stderr: "inherit" })
+        )
+        return yield* handle.exitCode
+      }).pipe(
+        Effect.scoped,
+        Effect.mapError((cause) =>
+          RepoError.make({ path: "bun", message: `bun could not be run: ${Formatter.format(cause)}` })
+        )
+      )
+      return ReleaseCheck.of({ run })
+    })
   )
 }
 
@@ -625,7 +625,10 @@ const fromMain: {
         ReleaseFinding.cases.NotOriginMain.make({ here: Str.slice(0, 7)(here), there: Str.slice(0, 7)(there) })
       )
     }
-    const version = next({ kind, from: O.getOrElse(highest(everything), () => ({ major: 0, minor: 0, patch: 0 })) })
+    const version = next({
+      kind,
+      from: O.getOrElse(highest(everything), () => computedVersion({ major: 0, minor: 0, patch: 0 }))
+    })
     const target = branchOf(version)
     // A branch left by a run that stopped is taken up again when it is still exactly where main is.
     const exists = yield* holds(["rev-parse", "--verify", "--quiet", `refs/heads/${target}`])
@@ -720,92 +723,84 @@ const onReleaseBranch: {
  *
  * @category rules
  */
-export const release: {
-  <R>(
-    check: ReleaseCheck<R>
-  ): (kind: ReleaseKind) => Effect.Effect<A.NonEmptyArray<ReleaseFinding>, RepoError, Repo | R>
-  <R>(kind: ReleaseKind, check: ReleaseCheck<R>): Effect.Effect<A.NonEmptyArray<ReleaseFinding>, RepoError, Repo | R>
-} = dual(
-  2,
-  Effect.fn("Release.release")(function* <R>(
-    kind: ReleaseKind,
-    check: ReleaseCheck<R>
-  ): Effect.fn.Return<A.NonEmptyArray<ReleaseFinding>, RepoError, Repo | R> {
-    const repo = yield* Repo
-    const steps = Effect.gen(function* () {
-      const status = yield* git("read the tree's state", ["status", "--porcelain"])
-      const changed = linesOf(status)
-      if (A.isReadonlyArrayNonEmpty(changed)) {
-        return yield* stop(
-          ReleaseFinding.cases.Dirty.make({ files: A.map(changed, (one) => Str.replace(/^\s*\S+\s+/, "")(one)) })
-        )
-      }
-      // Main, the release branches and every release tag as the remote holds them now. A fetch that fails stops the
-      // release: without it every guard below would judge against whatever was fetched last.
-      yield* git("fetch main, the release branches and the tags from origin", ["fetch", "--quiet", "--tags", "origin"])
-      const branch = yield* git("name the branch", ["rev-parse", "--abbrev-ref", "HEAD"])
-      const tags = yield* releaseTags
-      const appText = yield* repo.text(repo.join(repo.root, versionFile))
-      const everything = A.appendAll(
-        A.fromOption(versionInFile(appText)),
-        A.map(tags, (one) => one.version)
+export const release = Effect.fn("Release.release")(function* (
+  kind: ReleaseKind
+): Effect.fn.Return<A.NonEmptyArray<ReleaseFinding>, RepoError, Repo | ReleaseCheck> {
+  const repo = yield* Repo
+  const steps = Effect.gen(function* () {
+    const status = yield* git("read the tree's state", ["status", "--porcelain"])
+    const changed = linesOf(status)
+    if (A.isReadonlyArrayNonEmpty(changed)) {
+      return yield* stop(
+        ReleaseFinding.cases.Dirty.make({ files: A.map(changed, (one) => Str.replace(/^\s*\S+\s+/, "")(one)) })
       )
-      const planned = yield* ReleaseKind.match(kind, {
-        major: () => fromMain(branch, kind, everything, tags),
-        minor: () => fromMain(branch, kind, everything, tags),
-        patch: () => onReleaseBranch(branch, tags)
-      })
-
-      // The tag goes on a release branch whose major and minor are its own by how the plan is made: a major or minor's
-      // branch is named from its version, and a patch's version is the next on the branch it is run on.
-      // A version only goes up: above every release for a major or minor one, above its own line's for a patch. A major
-      // or minor version is worked out as the next above all of them, so only a patch can be refused here: when the
-      // app's file on the branch already says a version at or above the next patch.
-      const compared =
-        kind === "patch"
-          ? A.filter(everything, (one) => one.major === planned.version.major && one.minor === planned.version.minor)
-          : everything
-      const top = highest(compared)
-      if (O.isSome(top) && !Order.isGreaterThan(byVersion)(planned.version, top.value)) {
-        return yield* stop(
-          ReleaseFinding.cases.NotHigher.make({ version: written(planned.version), highest: written(top.value) })
-        )
-      }
-
-      // The check runs on the commit the release is made from, before anything is made.
-      const code = yield* check.run
-      if (code !== 0) return yield* stop(ReleaseFinding.cases.CheckFailed.make({ code }))
-
-      const tag = `v${written(planned.version)}`
-      yield* git(
-        `switch to ${planned.branch}`,
-        planned.cut ? ["switch", "-c", planned.branch] : ["switch", planned.branch]
-      )
-      const date = yield* Effect.map(DateTime.now, DateTime.formatIsoDateUtc)
-      const notes = notesOf({ tag, date, subjects: planned.subjects, changed: planned.changed })
-      yield* repo.write(repo.join(repo.root, versionFile), withVersion(appText, planned.version))
-      const lockPath = repo.join(repo.root, lockFile)
-      const locked = yield* repo.exists(lockPath)
-      if (locked) {
-        const lockText = yield* repo.text(lockPath)
-        yield* repo.write(lockPath, lockWithVersion(lockText, planned.version))
-      }
-      const notesPath = repo.join(repo.root, notesFile)
-      const onBranch = (yield* repo.exists(notesPath)) ? yield* repo.text(notesPath) : "# Releases\n"
-      const before = O.getOrElse(planned.older, () => onBranch)
-      const [heading, ...rest] = Str.split("\n")(before)
-      const older = Str.trim(A.join(rest, "\n"))
-      yield* repo.write(notesPath, `${heading}\n\n${notes}${Str.isNonEmpty(older) ? `\n${older}\n` : ""}`)
-      yield* git("stage the version and the notes", ["add", versionFile, notesFile, ...(locked ? [lockFile] : [])])
-      yield* git("commit the release", ["commit", "-m", `chore: release ${tag}`])
-      yield* git(`make the tag ${tag}`, ["tag", "-a", tag, "-m", `${tag}\n\n${notes}`])
-      return A.of<ReleaseFinding>(
-        ReleaseFinding.cases.Released.make({ tag, branch: planned.branch, cut: planned.cut, changed: planned.changed })
-      )
+    }
+    // Main, the release branches and every release tag as the remote holds them now. A fetch that fails stops the
+    // release: without it every guard below would judge against whatever was fetched last.
+    yield* git("fetch main, the release branches and the tags from origin", ["fetch", "--quiet", "--tags", "origin"])
+    const branch = yield* git("name the branch", ["rev-parse", "--abbrev-ref", "HEAD"])
+    const tags = yield* releaseTags
+    const appText = yield* repo.text(repo.join(repo.root, versionFile))
+    const everything = A.appendAll(
+      A.fromOption(versionInFile(appText)),
+      A.map(tags, (one) => one.version)
+    )
+    const planned = yield* ReleaseKind.match(kind, {
+      major: () => fromMain(branch, kind, everything, tags),
+      minor: () => fromMain(branch, kind, everything, tags),
+      patch: () => onReleaseBranch(branch, tags)
     })
-    return yield* steps.pipe(Effect.catchTag("ReleaseStopped", (stopped) => Effect.succeed(A.of(stopped.finding))))
+
+    // The tag goes on a release branch whose major and minor are its own by how the plan is made: a major or minor's
+    // branch is named from its version, and a patch's version is the next on the branch it is run on.
+    // A version only goes up: above every release for a major or minor one, above its own line's for a patch. A major
+    // or minor version is worked out as the next above all of them, so only a patch can be refused here: when the
+    // app's file on the branch already says a version at or above the next patch.
+    const compared =
+      kind === "patch"
+        ? A.filter(everything, (one) => one.major === planned.version.major && one.minor === planned.version.minor)
+        : everything
+    const top = highest(compared)
+    if (O.isSome(top) && !Order.isGreaterThan(byVersion)(planned.version, top.value)) {
+      return yield* stop(
+        ReleaseFinding.cases.NotHigher.make({ version: written(planned.version), highest: written(top.value) })
+      )
+    }
+
+    // The check runs on the commit the release is made from, before anything is made.
+    const check = yield* ReleaseCheck
+    const code = yield* check.run
+    if (code !== 0) return yield* stop(ReleaseFinding.cases.CheckFailed.make({ code }))
+
+    const tag = `v${written(planned.version)}`
+    yield* git(
+      `switch to ${planned.branch}`,
+      planned.cut ? ["switch", "-c", planned.branch] : ["switch", planned.branch]
+    )
+    const date = yield* Effect.map(DateTime.now, DateTime.formatIsoDateUtc)
+    const notes = notesOf({ tag, date, subjects: planned.subjects, changed: planned.changed })
+    yield* repo.write(repo.join(repo.root, versionFile), withVersion(appText, planned.version))
+    const lockPath = repo.join(repo.root, lockFile)
+    const locked = yield* repo.exists(lockPath)
+    if (locked) {
+      const lockText = yield* repo.text(lockPath)
+      yield* repo.write(lockPath, lockWithVersion(lockText, planned.version))
+    }
+    const notesPath = repo.join(repo.root, notesFile)
+    const onBranch = (yield* repo.exists(notesPath)) ? yield* repo.text(notesPath) : "# Releases\n"
+    const before = O.getOrElse(planned.older, () => onBranch)
+    const [heading, ...rest] = Str.split("\n")(before)
+    const older = Str.trim(A.join(rest, "\n"))
+    yield* repo.write(notesPath, `${heading}\n\n${notes}${Str.isNonEmpty(older) ? `\n${older}\n` : ""}`)
+    yield* git("stage the version and the notes", ["add", versionFile, notesFile, ...(locked ? [lockFile] : [])])
+    yield* git("commit the release", ["commit", "-m", `chore: release ${tag}`])
+    yield* git(`make the tag ${tag}`, ["tag", "-a", tag, "-m", `${tag}\n\n${notes}`])
+    return A.of<ReleaseFinding>(
+      ReleaseFinding.cases.Released.make({ tag, branch: planned.branch, cut: planned.cut, changed: planned.changed })
+    )
   })
-)
+  return yield* steps.pipe(Effect.catchTag("ReleaseStopped", (stopped) => Effect.succeed(A.of(stopped.finding))))
+})
 
 /**
  * What `release verify` finds about a tag a deploy was started from: that it may deploy production, or why not.

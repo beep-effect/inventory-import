@@ -8,6 +8,7 @@
 import type * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -83,19 +84,50 @@ export declare namespace XlsxSheetChoice {
   export type Encoded = XlsxAllSheets.Encoded | XlsxNamedSheets.Encoded | XlsxFirstSheet.Encoded
 }
 
-const count = (maximum: number, fallback: number, description: string) =>
-  S.Int.check(S.isBetween({ minimum: 1, maximum })).pipe(
-    S.annotateKey({ description }),
-    S.withConstructorDefault(Effect.succeed(fallback)),
-    S.withDecodingDefaultTypeKey(Effect.succeed(fallback))
-  )
+const count: {
+  (
+    fallback: number,
+    description: string
+  ): (maximum: number) => S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
+  (
+    maximum: number,
+    fallback: number,
+    description: string
+  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
+} = dual(
+  3,
+  (
+    maximum: number,
+    fallback: number,
+    description: string
+  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never> =>
+    S.Int.check(S.isBetween({ minimum: 1, maximum })).pipe(
+      S.annotateKey({ description }),
+      S.withConstructorDefault(Effect.succeed(fallback)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(fallback))
+    )
+)
 
-const size = (fallback: () => ByteSize.ByteSize, description: string) =>
-  S.ByteSize.pipe(
-    S.annotateKey({ description }),
-    S.withConstructorDefault(Effect.sync(fallback)),
-    S.withDecodingDefaultTypeKey(Effect.sync(fallback))
-  )
+const size: {
+  (
+    description: string
+  ): (fallback: () => ByteSize.ByteSize) => S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.ByteSize>, never>
+  (
+    fallback: () => ByteSize.ByteSize,
+    description: string
+  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.ByteSize>, never>
+} = dual(
+  2,
+  (
+    fallback: () => ByteSize.ByteSize,
+    description: string
+  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.ByteSize>, never> =>
+    S.ByteSize.pipe(
+      S.annotateKey({ description }),
+      S.withConstructorDefault(Effect.sync(fallback)),
+      S.withDecodingDefaultTypeKey(Effect.sync(fallback))
+    )
+)
 
 /**
  * The caps a read holds a file to. They are counted as bytes are inflated, never taken from the sizes a file

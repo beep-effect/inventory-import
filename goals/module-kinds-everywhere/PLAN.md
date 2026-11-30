@@ -10,7 +10,8 @@ from: explorations/module-taxonomy
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `closed` (tried, did
 not hold up, with the reason). The packet was written on 2026-11-28 and step 1 built the same day. Steps 16 to 21
 were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no earlier step is renumbered, and step
-15 is still the last one built. Step 22 was added the same day with decision 34, and step 23 with decision 35.
+15 is still the last one built. Step 22 was added the same day with decision 34, and step 23 with decision 35; step
+23 was built on 2026-11-29, after the other steps.
 
 | # | Step | Built on | Needs first | Status |
 | --- | --- | --- | --- | --- |
@@ -23,7 +24,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | done |
 | 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | done |
 | 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | done |
-| 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | done |
+| 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/foundation/ui-system/ui` | step 5 | done |
 | 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | done |
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | done |
 | 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | done |
@@ -36,7 +37,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | done |
 | 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | done |
 | 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | done |
-| 23 | The 48 values of [research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md) in files of their kind by decision 23 (decision 35a): the 31 parts of the contracts' reads and payloads and the 17 schemas the models' ports take or answer with, each a `.value.ts` in `values/`, written as the shape laws ask, every importer rewritten, each model's lock unchanged | research 04's tables A and B; `opaque-structs.json` and `schema-types.json`; `packages/ontology/enrolment.json` for `Person` | pull request 107 (`feat/item-aggregate`) and [shape-rules](../shape-rules/PLAN.md)' step 4 merged | todo |
+| 23 | The 48 values of [research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md) in files of their kind by decision 23 (decision 35a): the 31 parts of the contracts' reads and payloads and the 17 schemas the models' ports take or answer with, each a `.value.ts` in `values/`, written as the shape laws ask, every importer rewritten, each model's lock unchanged | research 04's tables A and B; the `opaque-structs` and `schema-types` laws (their ledgers deleted on main, 0e97d880); `packages/ontology/enrolment.json` for `Person` | pull request 107 (`feat/item-aggregate`) and [shape-rules](../shape-rules/PLAN.md)' step 4 merged | done |
 
 **After the goal is done** (decision 36 of the module taxonomy): a session ends the scratchpad's four open
 experiments, `kind-registry` by `scratch:graduate` to `Kinds.schema.ts` and `catalog-model`, `pattern-keys` and
@@ -124,7 +125,7 @@ file in common.
 
 - **Thirteen layers.** The four of a context, and `kernel`, `driver`, `client`, `review`, `infra`, `ontology`,
   `tool`, `app` and `library`. A package's layer is read by `layerOf`: an app by its folder, then the `beep.layer` its
-  manifest says, then its family's. `packages/review` and `packages/ui` share a family, so each says its own
+  manifest says, then its family's. `packages/review` and `packages/foundation/ui-system/ui` share a family, so each says its own
   (`review`, `library`). Foundation's manifests are vendored and could not carry a new key; their family is enough.
 - **Twelve new rows, 63 in all**: the ten of decisions 26 to 28 (`service`, `errors`, `stack`, `browser`, `hook`,
   `data`, `component`, `vocab`, `layer`, `main`) and `check` and `task` of decisions 30 and 31, which no file has yet.
@@ -265,7 +266,7 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 - The rewrite leaves 27 files for the formatter, 23 mentions in 16 markdown files, and the expected sentence of
   `test/Findings.test.ts` (`ClosedKind`) for a hand.
 - A model's `package.json` is an input of `prove` and `verify`: each model's proofs and search run once more.
-- `laws exports` refuses any key with a `*`. Only `packages/ui` runs it today.
+- `laws exports` refuses any key with a `*`. Only `packages/foundation/ui-system/ui` runs it today.
 
 ## Choices made in step 9
 
@@ -456,7 +457,7 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   own ending. Its test has a screen load a port through `./*.port` and be refused.
 - **The law that refuses a key naming one file** lives in `laws boundaries` (`keysAgainstKinds`). In a model or a
   contract it refuses `OneFileKey`, and `NotAKindPattern`: a pattern that is not `./*.<kind>` to `./src/*.<kind>.ts`
-  or whose kind the registry does not open to that layer. `laws exports` still asks `packages/ui` for exact keys;
+  or whose kind the registry does not open to that layer. `laws exports` still asks `packages/foundation/ui-system/ui` for exact keys;
   its comment says which packages each law reads.
 - **768 specifiers in 243 code files rewritten**, and four files of `docs/`. Dated records under `explorations/`
   and `goals/` are as written. Merged with main afterwards: the review fold's three files read the old keys, 32
@@ -507,10 +508,10 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   `SignUpOffer` with `SignInFeatures`. The ontology's enrolment names the two new paths. `UploadDiscard` stays: it
   is the whole answer of the discard endpoint, a record of fields. Placed by the agent, his to overturn.
   `internal/Described.ts` stays under `internal/`, where the law does not look.
-- **Main's `opaque-structs` and `schema-types` laws met the moved values**: a ledger allows an old place by its
-  file and refuses a new file, so a value that left a listed file was written as the law asks. Ten structs became
-  `S.Opaque` classes, six classes and forty other schemas gained their written-out `Encoded`; the old files' lines
-  were lowered or taken off, none raised, none added. The catalog contract's identifiers stay the literal strings
+- **Main's `opaque-structs` and `schema-types` laws met the moved values**: main has since emptied and deleted
+  their ledgers (0e97d880), so both laws refuse every break, and each moved value is written as they ask. Ten structs
+  became `S.Opaque` classes, six classes and forty other schemas gained their written-out `Encoded`; `bun run check`
+  runs both laws. The catalog contract's identifiers stay the literal strings
   they were (`.annotate({ identifier })`), not `$I.annoteSchema`, so no identifier changed.
 - **An Opaque class is built with `make`**, which runs the schema's checks; a plain object never did. In staging,
   the vendor and dimensions readers and the Items page's column catalog, `make` is given `{ disableChecks: true }`
@@ -555,6 +556,35 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 - **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed. Step 19's
   import, on the tree this one is built on, read 155 items.
 
+## Choices made in step 23
+
+- **68 value files, where the row names 48.** The 48 of research 04 took 48 files: 31 in the contracts (29 of the
+  catalog's, `Person` and `AddPersonProblem` of access's) and 17 in the domains (12 of the catalog's ports, 5 of
+  access's). Pull request 152, merged while the step was open, added the Draft port's schemas: `DraftStanding`,
+  `InputPlace`, `DraftFact`, `DecisionRow`, `HistoryRow`, `DraftPlace`, `DraftWrite` and `ReviewFold.rules.ts`'
+  `GroupRows` took eight more by the same rule. `Patch`, `Part` and `GroupPatches` (from `ReviewFold.rules.ts`) and
+  `DecisionsMade` (from `Rematch.rules.ts`) took the last four, once `Patch` and `Part` had files of their own, so
+  that no value file imports a rule. `DraftRead`, which main added to the Draft port after that, took one more, and the
+  five schemas of `Item/ItemRowStore.port.ts` (catalog-15, merged the same day: `ItemInstance`, `WritePlace`,
+  `ItemRow`, `ReplacedCopy`, `ItemRowWrite`) took five, found when research 04's script was re-run on the last
+  merge of main. The usage contract's `AllowanceAnswer` (with `AllowanceAnswerKind`, `taken` and `usedUp`, from
+  `Allowance/ModelAllowance.port.ts`) took one, since the site's `Models.service.ts` reads it now. `RowKey` took one
+  in the catalog's contract: it was `Import/Decision.payload.ts`' private `rowKey`, which `DecisionDelta` and
+  `SavedDecisions` both need, so its identifier changed and its comment became its JSDoc; the catalog domain's
+  `values/RowKey.id.ts` is another schema of the same name. Five value files already there changed only their
+  import lines (`ItemsAsRead`'s written-out `Encoded` is main's). Of the 68, three are whole files moved (`Person.read.ts`, `Change.read.ts`, `Suggestion.read.ts`); `Mapping.read.ts`
+  was left with nothing and is gone. Placed by the agent, his to overturn.
+- **Nothing is re-exported from the old files**; every importer names the values file, the ontology's
+  `enrolment.json`, `Enrolled.data.ts` and `Pointers.test.ts` among them for `Person`.
+- **Main's definitions win**: where main rewrote a schema in its old file (the shape-rules waves, pull request 177's
+  `DraftWrite.organizationId`), the values file carries main's text, token for token. No schema gained or lost a
+  check, field, default or annotation; every identifier is the one it had, `RowKey` apart. Each moved schema writes its `Encoded` out
+  and its drift test is regenerated by `laws encoded --write`; the `opaque-structs` and `schema-types` laws pass
+  with no ledger. No lock file changed.
+- **No `make` call checks differently from main's**: each moved schema is built as main builds it, the Items page's
+  default order (`bySku`) checked among them.
+- **Not seen on screen** in this step: no screen's code changed beyond its import lines.
+
 ## Benjamin's
 
 - Step 4 was answered on 2026-11-29: decisions 26 to 33, and 34 for the three kinds decision 25e found
@@ -575,14 +605,12 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 
 ## Where the goal stands
 
-Steps 1 to 22 are done. Two Acceptance lines are open: research 01's list was re-run by a second reader on
-2026-11-29 ([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)), every
-row of it holds, and the same method finds 48 schemas the list never named. Benjamin answered that they move
-(decision 35a), so the lines close with step 23.
+Steps 1 to 23 are done. Research 01's list was re-run by a second reader on 2026-11-29
+([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)): every row of it
+holds, and the same method found 48 schemas the list never named. Benjamin answered that they move (decision 35a),
+and step 23 moved them, so the two Acceptance lines are ticked and the goal is done.
 
-**Current blocker:** step 23 waits on pull request 107 (`feat/item-aggregate`, on `packages/catalog/model` and its
-lock) and on the shape-rules goal's step 4 (the worked example over `packages/catalog/host` and
-`packages/catalog/model`), so that no file is rewritten under an open branch.
+**Current blocker:** none. Pull request 107 and the shape-rules goal's step 4, which step 23 waited on, are merged.
 
 ## What research 01 found for steps 13 and 14
 
