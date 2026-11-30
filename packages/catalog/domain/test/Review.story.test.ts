@@ -95,6 +95,7 @@ const anaViewer: Actor = Actor.make({ ...ana, role: "viewer" })
 const oli: Actor = Actor.make({ organizationId: "org_other", memberId: "oli", role: "admin", agent: O.none() })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
+  fileName: "items.csv",
   rows: 200,
   columns: columnsByHeading,
   by: "ana"
@@ -339,13 +340,13 @@ const groupCounted = (change: number) =>
 it.effect("a viewer may not stage a file; an editor stages it, once", () =>
   story(
     Story.provide(CurrentActor, anaViewer),
-    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
+    Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.provide(CurrentActor, ana),
-    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
+    Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.then(life, staged),
     Story.provide(CurrentActor, dana),
-    Story.when(StageImport.Command.make({ importId: id, rows: 12, columns: skuInA })),
+    Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 12, columns: skuInA })),
     Story.rejected(AlreadyStaged.make({}))
   )
 )
@@ -402,7 +403,9 @@ it.effect(
       Story.rejected(NotImported.make({})),
       Story.when(ReopenImport.Command.make({ importId: id, seen: 1 })),
       Story.rejected(NotClosed.make({})),
-      Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
+      Story.when(
+        StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })
+      ),
       Story.rejected(AlreadyStaged.make({}))
     )
 )
@@ -465,7 +468,7 @@ it.effect("an id no import has, and another organization's import in any state, 
     Story.given(life, staged, ImportRemoved.Event.make({ change: 1, by: "ana" })),
     Story.provide(CurrentActor, oli),
     // Not "staged already", and not "not open": the import is Prairie's, and Northline has none with this id.
-    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
+    Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 1, opening: 0 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),

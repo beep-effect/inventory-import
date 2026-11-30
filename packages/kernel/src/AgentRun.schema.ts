@@ -46,6 +46,12 @@ export class AgentRun extends S.Opaque<AgentRun, { readonly brand: unique symbol
 ) {
   /** True when the run's `maxRole` reaches `minimum`; the person's own role is checked separately. */
   static readonly allows = (run: Pick<AgentRun, "maxRole">, minimum: Role): boolean => hasRole(run.maxRole, minimum)
+
+  /** The agent's name and role cap carried by both spans and logs. */
+  static readonly annotations = (run: AgentRun) => ({
+    "agent.name": run.agent,
+    "agent.maxRole": run.maxRole
+  })
 }
 
 /**

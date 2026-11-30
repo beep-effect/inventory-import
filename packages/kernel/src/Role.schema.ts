@@ -4,7 +4,9 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -44,7 +46,7 @@ export declare namespace Role {
 }
 
 /** The role's place in `Role`'s list: 0 for a viewer, 2 for an admin. */
-const rank = (role: Role): number => Role.match(role, { viewer: () => 0, editor: () => 1, admin: () => 2 })
+const rank = (role: Role): O.Option<number> => A.findFirstIndex(Role.literals, (literal) => literal === role)
 
 /**
  * True when `role` is at least `minimum`. The server is the only place this decides anything; the browser uses it to
@@ -66,4 +68,6 @@ const rank = (role: Role): number => Role.match(role, { viewer: () => 0, editor:
 export const hasRole: {
   (minimum: Role): (role: Role) => boolean
   (role: Role, minimum: Role): boolean
-} = dual(2, (role: Role, minimum: Role): boolean => rank(role) >= rank(minimum))
+} = dual(2, (role: Role, minimum: Role): boolean =>
+  O.zipWith(rank(role), rank(minimum), (actual, required) => actual >= required).pipe(O.contains(true))
+)

@@ -122,7 +122,8 @@ const memberCases: Readonly<Record<string, (client: Member) => Effect.Effect<unk
 
 /** One call of each command only the server sends, on the same import. */
 const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unknown>>> = {
-  StageImport: (client) => answer(client.StageImport({ importId, rows: 3, columns: columnsByHeading })),
+  StageImport: (client) =>
+    answer(client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })),
   ConfirmImport: (client) =>
     answer(
       client.ConfirmImport({
@@ -192,7 +193,7 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Ef
 > {
   const { clientsAs, control } = yield* hosted
   const asAna = yield* clientsAs(sessionAs(ana))
-  yield* asAna.server.StageImport({ importId, rows: 3, columns: columnsByHeading })
+  yield* asAna.server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
   const staged = control.commits.length
   const { member, server } = yield* clientsAs(caller)
   const byMember = yield* Effect.forEach(
@@ -253,7 +254,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
         // @ts-expect-error and a suggestion
         expect(member.RecordSuggestion).toBeUndefined()
         // Through the server's Api the staging is taken, and the session names who acts.
-        yield* server.StageImport({ importId, rows: 3, columns: columnsByHeading })
+        yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
         expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
         // And a member's own call reaches the same import: the match is taken.
         const matched = yield* answer(member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }))

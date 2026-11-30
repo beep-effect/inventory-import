@@ -41,3 +41,5 @@ The brief is [BRIEF.md](BRIEF.md). Each decision is one file in [decisions/](dec
 - 2026-11-29: two more rounds, on what was left as Benjamin's: the words of the file-not-kept line and of the two
   failure entries, sampling, the missing chunk and the moved file, a cause on `NotSignedIn`, and the deployed
   browser console. Thirty-one decisions, each as recommended. Only the collector's vendor and retention are open.
+- 2026-11-29: where a screen whose code did not load is caught: `lazyScreen`, in a package that already imports the
+  client and the UI. Thirty-two decisions, each as recommended.

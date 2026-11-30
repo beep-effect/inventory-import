@@ -5,18 +5,22 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, expectTypeOf, it, layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
+import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as Str from "effect/String"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
-import { asAgent } from "@inventory/kernel/Agent"
+import { CurrentAgent, asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -47,7 +51,8 @@ const attempt: {
 describe("requireRole", () => {
   it.effect("an agent capped at viewer cannot write for an admin", () =>
     Effect.gen(function* () {
-      const refused = yield* attempt("admin", O.some(AgentRun.make({ agent: "Proposer", maxRole: "viewer" })), "editor")
+      const run = yield* AgentRun.makeEffect({ agent: "Proposer", maxRole: "viewer" })
+      const refused = yield* attempt("admin", O.some(run), "editor")
       expect(S.is(Forbidden)(refused)).toBe(true)
       expect(refused.required).toBe("editor")
       expect(refused.reason).toBe("Proposer acts for you with at most the viewer role. This needs the editor role.")
@@ -56,15 +61,23 @@ describe("requireRole", () => {
 
   it.effect("an agent capped at admin still cannot exceed a viewer it acts for", () =>
     Effect.gen(function* () {
-      const refused = yield* attempt(
-        "viewer",
-        O.some(AgentRun.make({ agent: "Assistant", maxRole: "admin" })),
-        "editor"
-      )
+      const run = yield* AgentRun.makeEffect({ agent: "Assistant", maxRole: "admin" })
+      const refused = yield* attempt("viewer", O.some(run), "editor")
       expect(refused.reason).toBe(
         "You are a viewer in Example Works (test). This needs the editor role: ask an admin there."
       )
       expect(refused.reason).not.toContain("Dana")
+    })
+  )
+
+  it.effect("gives the person's reason when both the person and the agent are viewers", () =>
+    Effect.gen(function* () {
+      const run = yield* AgentRun.makeEffect({ agent: "Assistant", maxRole: "viewer" })
+      const refused = yield* attempt("viewer", O.some(run), "editor")
+      expect(refused.required).toBe("editor")
+      expect(refused.reason).toBe(
+        "You are a viewer in Example Works (test). This needs the editor role: ask an admin there."
+      )
     })
   )
 
@@ -75,13 +88,93 @@ describe("requireRole", () => {
     })
   )
 
+  it.effect("an editor with no agent is allowed to write", () =>
+    Effect.gen(function* () {
+      const expected = person("editor")
+      const actor = yield* requireRole("editor").pipe(Effect.provideService(CurrentActor, expected))
+      expect(actor).toBe(expected)
+    })
+  )
+
   it.effect("an agent within both roles is allowed, and acts as the person", () =>
     Effect.gen(function* () {
+      const expected = person("admin")
       const actor = yield* requireRole("editor").pipe(
         asAgent(AgentRun.make({ agent: "Assistant", maxRole: "editor" })),
-        Effect.provideService(CurrentActor, person("admin"))
+        Effect.provideService(CurrentActor, expected)
       )
-      expect(actor.id).toBe("mem_test")
+      expect(actor).toEqual(expected)
+    })
+  )
+})
+
+describe("asAgent", () => {
+  const run = AgentRun.make({ agent: "Assistant", maxRole: "editor" })
+
+  it("provides the agent and preserves the actor requirement", () => {
+    const both = Effect.all([CurrentAgent, CurrentActor], { concurrency: 1 })
+    expectTypeOf(asAgent(CurrentAgent, run)).toEqualTypeOf(asAgent(run)(CurrentAgent))
+    expectTypeOf(asAgent(both, run)).toEqualTypeOf(asAgent(run)(both))
+    expectTypeOf(CurrentAgent.pipe(asAgent(run))).toEqualTypeOf<Effect.Effect<AgentRun>>()
+    expectTypeOf(both.pipe(asAgent(run))).toEqualTypeOf<Effect.Effect<[AgentRun, Member], never, CurrentActor>>()
+  })
+
+  let logged: Readonly<Record<string, unknown>> = {}
+  const logger = Logger.make((options) => {
+    logged = Logger.formatStructured.log(options).annotations
+  })
+  layer(Logger.layer([logger]))("agent telemetry", (it) => {
+    it.effect("records the agent's name and role cap on the span and log", () =>
+      Effect.gen(function* () {
+        const span = yield* Effect.log("Inside the agent run").pipe(Effect.andThen(Effect.currentSpan), asAgent(run))
+        expect(span.name).toBe("Agent.run")
+        expect([span.attributes.get("agent.name"), span.attributes.get("agent.maxRole")]).toEqual([
+          "Assistant",
+          "editor"
+        ])
+        expect(logged).toMatchObject({ "agent.name": "Assistant", "agent.maxRole": "editor" })
+      })
+    )
+  })
+})
+
+describe("RequestSource codec", () => {
+  const request = { method: "POST", own: ["https://inventory.example"] }
+
+  it.effect("round-trips omitted headers", () =>
+    Effect.gen(function* () {
+      const decoded = yield* S.decodeEffect(RequestSource)(request)
+      assertNone(decoded.fetchSite)
+      assertNone(decoded.origin)
+      const encoded = yield* S.encodeEffect(RequestSource)(decoded)
+      expect(encoded).toStrictEqual(request)
+    })
+  )
+
+  it.effect.each([
+    { header: "fetchSite", input: { ...request, fetchSite: undefined } },
+    { header: "origin", input: { ...request, origin: undefined } }
+  ])("refuses explicit undefined at $header", ({ header, input }) =>
+    Effect.gen(function* () {
+      const refused = yield* S.decodeUnknownEffect(RequestSource)(input).pipe(Effect.flip)
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: [header] }])
+    })
+  )
+
+  it.effect.each([1, 16])("accepts a method of length %i", (length) =>
+    Effect.gen(function* () {
+      const method = Str.repeat(length)("x")
+      const decoded = yield* S.decodeEffect(RequestSource)({ ...request, method })
+      expect(decoded.method).toBe(method)
+    })
+  )
+
+  it.effect.each([0, 17])("refuses a method of length %i", (length) =>
+    Effect.gen(function* () {
+      const refused = yield* S.decodeEffect(RequestSource)({ ...request, method: Str.repeat(length)("x") }).pipe(
+        Effect.flip
+      )
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: ["method"] }])
     })
   )
 })
@@ -89,36 +182,46 @@ describe("requireRole", () => {
 // Which requests may write. The claim that would hurt most if wrong: a write that a page on another site made the
 // browser send is refused, whichever of the two headers says so, and the app's own pages are never refused.
 describe("RequestSource.allows", () => {
-  const own = ["https://inventory.example"]
-  const from = (method: string, fetchSite: string | undefined, origin: string | undefined) =>
-    RequestSource.allows(
-      RequestSource.make({ method, fetchSite: O.fromUndefinedOr(fetchSite), origin: O.fromUndefinedOr(origin), own })
-    )
+  const app = "https://inventory.example"
+  const elsewhere = "https://elsewhere.example"
+  const own = [app]
+  const allowed: ReadonlyArray<RequestSource.Encoded> = [
+    { method: "POST", fetchSite: "same-origin", origin: app, own },
+    { method: "POST", fetchSite: "none", own },
+    { method: "PUT", origin: app, own },
+    { method: "DELETE", origin: "HTTPS://inventory.EXAMPLE", own },
+    { method: "POST", origin: app, own: ["HTTPS://Inventory.Example"] },
+    { method: "POST", fetchSite: "same-origin", origin: elsewhere, own },
+    { method: "GET", fetchSite: "cross-site", origin: elsewhere, own },
+    { method: "gEt", fetchSite: "cross-site", origin: elsewhere, own },
+    { method: "HEAD", fetchSite: "cross-site", own },
+    { method: "hEaD", fetchSite: "cross-site", own },
+    { method: "oPtIoNs", fetchSite: "cross-site", origin: elsewhere, own },
+    { method: "POST", own }
+  ]
+  const refused: ReadonlyArray<RequestSource.Encoded> = [
+    { method: "POST", fetchSite: "cross-site", origin: elsewhere, own },
+    { method: "POST", fetchSite: "same-site", origin: "https://other.inventory.example", own },
+    { method: "DELETE", origin: elsewhere, own },
+    { method: "PUT", origin: "null", own },
+    { method: "POST", fetchSite: "cross-site", origin: app, own },
+    { method: "post", fetchSite: "cross-site", own },
+    { method: "POST", fetchSite: "SAME-ORIGIN", origin: app, own }
+  ]
 
-  it("takes a write from the app's own pages", () => {
-    expect(from("POST", "same-origin", "https://inventory.example")).toBe(true)
-    expect(from("POST", "none", undefined)).toBe(true)
-    expect(from("PUT", undefined, "https://inventory.example")).toBe(true)
-    expect(from("DELETE", undefined, "HTTPS://inventory.EXAMPLE")).toBe(true)
-  })
+  it.effect.each(allowed)("allows %j", (source) =>
+    Effect.gen(function* () {
+      const decoded = yield* S.decodeEffect(RequestSource)(source)
+      expect(RequestSource.allows(decoded)).toBe(true)
+    })
+  )
 
-  it("refuses a write another site asked for", () => {
-    expect(from("POST", "cross-site", "https://elsewhere.example")).toBe(false)
-    expect(from("POST", "same-site", "https://other.inventory.example")).toBe(false)
-    expect(from("DELETE", undefined, "https://elsewhere.example")).toBe(false)
-    expect(from("PUT", undefined, "null")).toBe(false)
-    expect(from("POST", "cross-site", "https://inventory.example")).toBe(false)
-    expect(from("post", "cross-site", undefined)).toBe(false)
-  })
-
-  it("leaves reading alone, and a request no browser page made", () => {
-    expect(from("GET", "cross-site", "https://elsewhere.example")).toBe(true)
-    expect(from("gEt", "cross-site", "https://elsewhere.example")).toBe(true)
-    expect(from("HEAD", "cross-site", undefined)).toBe(true)
-    expect(from("hEaD", "cross-site", undefined)).toBe(true)
-    expect(from("oPtIoNs", "cross-site", "https://elsewhere.example")).toBe(true)
-    expect(from("POST", undefined, undefined)).toBe(true)
-  })
+  it.effect.each(refused)("refuses %j", (source) =>
+    Effect.gen(function* () {
+      const decoded = yield* S.decodeEffect(RequestSource)(source)
+      expect(RequestSource.allows(decoded)).toBe(false)
+    })
+  )
 })
 
 describe("Activity", () => {
@@ -134,8 +237,8 @@ describe("Activity", () => {
   it.effect("reads a stored NULL agent as None and stores None as NULL", () =>
     Effect.gen(function* () {
       const stored = yield* S.decodeEffect(Activity)({ ...row, agent: null, reference: null })
-      expect(O.isNone(stored.agent)).toBe(true)
-      expect(O.isNone(stored.reference)).toBe(true)
+      assertNone(stored.agent)
+      assertNone(stored.reference)
       expect(stored.id).toBe(ActivityId.make(row.id))
       const back = yield* S.encodeEffect(Activity)(stored)
       expect([back.agent, back.reference]).toEqual([null, null])
@@ -166,12 +269,58 @@ describe("Activity", () => {
       expect(Exit.isFailure(refused)).toBe(true)
     })
   )
-  it.effect("reads the API's line with no agent key, or a named agent", () =>
+  it.effect("round-trips a stored named agent", () =>
+    Effect.gen(function* () {
+      const named = { ...row, agent: "Assistant", reference: null }
+      const stored = yield* S.decodeEffect(Activity)(named)
+      assertSome(stored.agent, "Assistant")
+      const encoded = yield* S.encodeEffect(Activity)(stored)
+      expect(encoded).toStrictEqual(named)
+    })
+  )
+  it.effect("round-trips the API's line with no agent key, or a named agent", () =>
     Effect.gen(function* () {
       const none = yield* S.decodeEffect(Activity.json)(row)
-      expect(O.isNone(none.agent)).toBe(true)
+      assertNone(none.agent)
+      expect(DateTime.toEpochMillis(none.createdAt)).toBe(Date.UTC(2026, 10, 18, 9, 30))
       const some = yield* S.decodeEffect(Activity.json)({ ...row, agent: "Assistant" })
-      expect(some.agent).toEqual(O.some("Assistant"))
+      assertSome(some.agent, "Assistant")
+      const encodedNone = yield* S.encodeEffect(Activity.json)(none)
+      const encodedSome = yield* S.encodeEffect(Activity.json)(some)
+      expect(encodedNone).toStrictEqual(row)
+      expect(encodedSome).toStrictEqual({ ...row, agent: "Assistant" })
+    })
+  )
+
+  it.effect("reads a JSON null agent as None and omits it when encoding", () =>
+    Effect.gen(function* () {
+      const decoded = yield* S.decodeEffect(Activity.json)({ ...row, agent: null })
+      assertNone(decoded.agent)
+      const encoded = yield* S.encodeEffect(Activity.json)(decoded)
+      expect(encoded).toStrictEqual(row)
+    })
+  )
+
+  const longestAction = Str.repeat(120)("a")
+  const longestDetail = Str.repeat(4_000)("d")
+  it.effect("accepts the longest action and a detail that is empty or at its limit", () =>
+    Effect.gen(function* () {
+      const empty = yield* S.decodeEffect(Activity.json)({ ...row, action: longestAction, detail: "" })
+      expect(empty).toMatchObject({ action: longestAction, detail: "" })
+      const full = yield* S.decodeEffect(Activity.json)({ ...row, detail: longestDetail })
+      expect(full.detail).toBe(longestDetail)
+    })
+  )
+
+  it.effect.each([
+    { name: "an empty action", field: "action", value: "" },
+    { name: "an overlong action", field: "action", value: Str.repeat(121)("a") },
+    { name: "an overlong detail", field: "detail", value: Str.repeat(4_001)("d") }
+  ])("refuses $name", ({ field, value }) =>
+    Effect.gen(function* () {
+      const refused = yield* S.decodeEffect(Activity.json)({ ...row, [field]: value }).pipe(Effect.flip)
+      const { issues } = SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue)
+      expect(issues).toMatchObject([{ path: [field] }])
     })
   )
 })

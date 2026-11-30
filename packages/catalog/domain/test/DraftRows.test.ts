@@ -41,6 +41,7 @@ import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draf
 import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
+import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
@@ -75,6 +76,7 @@ const rowsThreeAndFour = '[["row-3","row-4"]]'
 
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
+  fileName: "items.csv",
   rows: 20,
   columns: columnsByHeading,
   by: "ana"
@@ -240,6 +242,27 @@ const decisionRow: {
 )
 
 describe("DraftRows, through the handler its Layer builds", () => {
+  it.effect("a staging input handed twice writes the draft start and Activity once", () =>
+    Effect.gen(function* () {
+      const start = ofImport(staged, 1)
+      const state = yield* handed([start], [start])
+      expect(HashMap.get(state.starts, id)).toMatchObject({
+        value: { fileName: "items.csv", organizationId: "org_prairie", needsAtStart: 0 }
+      })
+      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ standing: "open", change: 0 })))
+      expect(HashMap.get(state.activity, id)).toEqual(
+        O.some([
+          DraftUploadActivity.make({
+            by: "ana",
+            action: "Uploaded a file",
+            detail: "items.csv: 20 rows staged, nothing imported yet"
+          })
+        ])
+      )
+      expect(HashSet.size(state.marks)).toBe(1)
+    })
+  )
+
   it.effect("an act handed twice writes one decision row, one history row and one marker", () =>
     Effect.gen(function* () {
       const act = ofImport(counted({ change: 1, row: "row-12", by: "ana", flags: leftOut }), 2)
@@ -526,6 +549,7 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
       yield* sent(
         client.StageImport({
           importId: id,
+          fileName: "items.csv",
           rows: 20,
           columns: columnsByHeading
         })
