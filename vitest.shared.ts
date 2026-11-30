@@ -23,8 +23,6 @@ import * as Effect from "effect/Effect"
 import type { TestProjectInlineConfiguration } from "vitest/config"
 import { configDefaults } from "vitest/config"
 
-import { neverTriedAgain, retriedReporters } from "./vitest.retries.ts"
-
 /**
  * How long the longest properties run, from one variable: `PROPERTY_RUNS=short`, which CI sets on a pull request,
  * gives them fewer runs; unset (or `full`) gives today's counts, which a workstation, the push to main and the
@@ -63,40 +61,13 @@ export const slowLimits = {
   fsModuleCachePath: "node_modules/.vitest-cache/slow"
 } as const
 
-/**
- * For a package whose tests wait in real time (`Effect.sleep("20 millis")`, then look): a wait that runs long on a
- * busy machine lets the next timer of the code under test fire first, and the test fails on code that is right.
- * Measured with the check pinned to four cores, two runs of three failed that way, each on another test. So such a
- * test is tried again, three times at most, half a second apart, by Benjamin's decision of 2026-11-22: "Retry for
- * now, said aloud; remove after TestClock". Said aloud: the reporter in vitest.retries.ts names every test that passed
- * on a later try, in the output and as a GitHub warning on its line, and counts them at the end. Removed in the same
- * change that moves the last of these tests onto `TestClock`.
- *
- * Never tried again: a property that was falsified (another try draws other values and would hide a counterexample
- * that is real), and a test or hook that ran out of time (a hang tried again would eat the job's time four times
- * over). Both fail at once when they are the last error of a try, which is the only error vitest shows a retry
- * condition. When a hook fails after one of them (an `afterEach` that looks at what a hung test never reached), vitest
- * does try the test again; the reporter reads every error of every try and fails the run for it, whatever a later
- * try did. So the rule holds for the run's result always, and for the time spent only without such a hook: no test of
- * the packages that use this has one today.
- */
-export const realTime = {
-  retry: { count: 3, delay: 500, condition: new RegExp(`^(?![\\s\\S]*(?:${neverTriedAgain.source}))`) }
-}
-
-/**
- * What a package that uses `realTime` adds at the top of its test settings (not in a project): the retries said aloud,
- * each at its line (`includeTaskLocation`, which vitest leaves off by default).
- */
-export const saidAloud = { reporters: retriedReporters, includeTaskLocation: true }
-
 /** The files a package's slow project runs: a real database, sign-in, workerd or 50,000 rows. */
 export const slowTests = ["test/**/*.slow.test.ts"] as const
 
 /**
  * The two projects of a package with slow tests: "fast", which `test` runs (`vitest run --project fast`), and "slow",
  * the `*.slow.test.ts` files, which `test:slow` runs. Each has its own limits and module cache (above). A package
- * whose fast tests also need `realTime`, or that has a third project, writes its projects itself
+ * with a third project writes its projects itself
  * (apps/inventory/vitest.config.ts).
  */
 export const fastAndSlow: ReadonlyArray<TestProjectInlineConfiguration> = [

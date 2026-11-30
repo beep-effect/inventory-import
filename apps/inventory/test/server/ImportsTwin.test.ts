@@ -77,6 +77,7 @@ import { digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 const marcus = Member.make({
@@ -143,7 +144,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const confirmed = yield* client.imports.commit({
           params,
           payload: ConfirmRequest.make(
-            { revision: saved.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -196,7 +197,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const second = yield* client.imports.commit({
           params: { id: again.id },
           payload: ConfirmRequest.make(
-            { revision: again.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -206,7 +207,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
 
         // Taking the first import back removes its 155 and keeps the second's one.
-        const back = yield* client.imports.takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } })
+        const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) })
         const taken = A.filter(back.history, ImportEvent.guards.TakenBack)
         expect(A.map(taken, (event) => [event.removed, event.kept])).toEqual([[155, 0]])
         const left = yield* client.items.list()

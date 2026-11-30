@@ -23,6 +23,7 @@ import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { kitVendored } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Exports.rules")
 
@@ -132,7 +133,7 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
   )
   const targets = A.map(entries, ([, target]) => repo.join(root, String(target)))
   const unlisted = yield* Effect.forEach(
-    ["src/components", "src/hooks"],
+    kitVendored,
     (folder) =>
       repo
         .files(repo.join(root, folder))

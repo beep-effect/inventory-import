@@ -99,7 +99,8 @@ export const TheRestNameEveryChangeToo: Rule = ({ before, after, command }) =>
 
 /**
  * Every change has a number of its own: each raises the import's number by exactly one, and nothing else moves it.
- * A recorded suggestion or completed item write leaves the number as it was.
+ * A recorded suggestion, a confirm's items marked written and a take-back's walk recorded leave the number as it
+ * was.
  *
  * @category rules
  * @since 0.0.0
@@ -110,7 +111,15 @@ export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
   || ImportState.guards.Unstaged(after)
   || ImportState.guards.Removed(after)
   || after.changes
-    === before.changes + (ImportCommand.isAnyOf(["RecordSuggestion", "MarkItemsWritten"])(command) ? 0 : 1)
+    === before.changes
+      + (ImportCommand.isAnyOf([
+        "RecordSuggestion",
+        "MarkItemsWritten",
+        "MarkItemsTakenBack",
+        "AuthorizeConfirmPlanExpiry"
+      ])(command)
+        ? 0
+        : 1)
 
 /**
  * Only an import with at least one confirm standing is taken back.
@@ -136,6 +145,19 @@ export const OnlyAConfirmWithItemsWrittenIsTakenBack: Rule = ({ before, command 
   || ImportState.guards.Unstaged(before)
   || ImportState.guards.Removed(before)
   || before.writtenAt === before.confirmedAt
+
+/**
+ * No reopen and no confirm records while the items of the import's last take-back are not all back: the take-back's
+ * walk is recorded first.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const NothingReopensOrConfirmsWhileItemsAreTakenBack: Rule = ({ before, command }) =>
+  !ImportCommand.isAnyOf(["ReopenImport", "ConfirmImport"])(command)
+  || ImportState.guards.Unstaged(before)
+  || ImportState.guards.Removed(before)
+  || before.tookBackAt === before.walkedAt
 
 /**
  * A take-back is of everything in force: what was removed and what was kept add up to it, what stays in force is
@@ -169,6 +191,42 @@ export const AndOfEverythingReplaced: Rule = ({ before, command, events }) =>
   || A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.restored + e.keptReplaced === before.replaced)
 
 /**
+ * What a take-back's walk did is recorded once, and only for the import's last take-back: never for one it never had,
+ * one a later take-back superseded, or one whose walk is already recorded.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const AWalkIsRecordedOnceForTheLastTakeBack: Rule = ({ before, events }) =>
+  A.every(
+    events,
+    (e) =>
+      !ImportEvent.guards.ItemsTakenBack(e)
+      || (!ImportState.guards.Unstaged(before)
+        && !ImportState.guards.Removed(before)
+        && before.walkedAt !== before.tookBackAt
+        && e.takeBack === before.tookBackAt)
+  )
+
+/**
+ * A walk's record says what the walk reported it did: the items removed and kept, the replacements put back and kept.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const AWalkSaysWhatItDid: Rule = ({ command, events }) =>
+  !ImportCommand.guards.MarkItemsTakenBack(command)
+  || A.every(
+    events,
+    (e) =>
+      !ImportEvent.guards.ItemsTakenBack(e)
+      || (e.removed === command.removed
+        && e.kept === command.kept
+        && e.restored === command.restored
+        && e.keptReplaced === command.keptReplaced)
+  )
+
+/**
  * Each event of a person acting names them in `by`, or in `actor` for an
  * `ActCounted`, whose `by` is whose decision the row holds. `ItemsWritten` records the server finishing a plan.
  *
@@ -180,7 +238,7 @@ export const EveryEventSaysWhose: Asked = Effect.fn("Import.EveryEventSaysWhose"
   return A.every(
     events,
     (e) =>
-      ImportEvent.guards.ItemsWritten(e)
+      ImportEvent.isAnyOf(["ItemsWritten", "ConfirmPlanFenced"])(e)
       || (ImportEvent.guards.ActCounted(e) ? e.actor === actor.memberId : e.by === actor.memberId)
   )
 })

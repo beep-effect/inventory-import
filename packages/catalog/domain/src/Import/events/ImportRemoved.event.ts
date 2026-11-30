@@ -26,7 +26,7 @@ export class Event extends Domain.Event(
 ) {}
 
 /**
- * Turns an open import into a removed one that keeps only its organization; any other state is left as it was.
+ * Turns an open import into a removed one that keeps its organization and committed confirm history. Other states are unchanged.
  *
  * **Details**
  *
@@ -49,4 +49,6 @@ export class Event extends Domain.Event(
  * @since 0.0.0
  */
 export const evolve = (s: ImportState.State): ImportState.State =>
-  ImportState.guards.Open(s) ? ImportState.Removed.make({ organizationId: s.organizationId }) : s
+  ImportState.guards.Open(s)
+    ? ImportState.Removed.make({ organizationId: s.organizationId, planHistory: s.planHistory })
+    : s

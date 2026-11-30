@@ -10,12 +10,14 @@ import type { Change } from "../../values/Change.value.ts"
 import type { Columns } from "../values/Columns.value.ts"
 import * as ActCounted from "./ActCounted.event.ts"
 import * as ColumnMatched from "./ColumnMatched.event.ts"
+import * as ConfirmPlanFenced from "./ConfirmPlanFenced.event.ts"
 import * as GroupCounted from "./GroupCounted.event.ts"
 import * as ImportConfirmed from "./ImportConfirmed.event.ts"
 import * as ImportRemoved from "./ImportRemoved.event.ts"
 import * as ImportReopened from "./ImportReopened.event.ts"
 import * as ImportStaged from "./ImportStaged.event.ts"
 import * as ImportTakenBack from "./ImportTakenBack.event.ts"
+import * as ItemsTakenBack from "./ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
 
@@ -64,7 +66,9 @@ export const ImportEvent = S.Union([
   SuggestionRecorded.Event,
   ImportConfirmed.Event,
   ItemsWritten.Event,
+  ConfirmPlanFenced.Event,
   ImportTakenBack.Event,
+  ItemsTakenBack.Event,
   ImportReopened.Event,
   ImportRemoved.Event
 ])
@@ -109,6 +113,7 @@ export declare namespace ImportEvent {
         readonly by: string
       }
     | ItemsWritten.Event.Encoded
+    | { readonly _tag: "ConfirmPlanFenced"; readonly plan: string }
     | {
         readonly _tag: "ImportTakenBack"
         readonly change: Change.Encoded
@@ -117,7 +122,9 @@ export declare namespace ImportEvent {
         readonly restored: number
         readonly keptReplaced: number
         readonly by: string
+        readonly since?: Change.Encoded
       }
+    | ItemsTakenBack.Event.Encoded
     | { readonly _tag: "ImportReopened"; readonly change: Change.Encoded; readonly by: string }
     | { readonly _tag: "ImportRemoved"; readonly change: Change.Encoded; readonly by: string }
 }

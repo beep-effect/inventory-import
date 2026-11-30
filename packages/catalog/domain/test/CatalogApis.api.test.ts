@@ -36,6 +36,7 @@ import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { Command as AuthorizePlanExpiry } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
@@ -149,6 +150,18 @@ const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unk
   MarkItemsWritten: (client) =>
     answer(client.MarkItemsWritten({ importId, plan: "confirm-1", created: 0, updated: 0, skipped: [] })),
   TakeBackImport: (client) => answer(client.TakeBackImport({ importId, seen: 0, kept: 0, keptReplaced: 0 })),
+  MarkItemsTakenBack: (client) =>
+    answer(
+      client.MarkItemsTakenBack({
+        importId,
+        takeBack: 0,
+        removed: 0,
+        restored: 0,
+        kept: 0,
+        keptReplaced: 0,
+        keptRows: []
+      })
+    ),
   RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 })),
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId }))
 }
@@ -263,9 +276,15 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     // The item's commands are on neither: taken from the aggregate itself, so a fifth joins this list by being its.
     const served = tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])
     expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual([])
-    expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands, ...Item.definition.commands])).toEqual(
-      tagsOf(Catalog.commands)
-    )
+    expect(served).not.toContain(AuthorizePlanExpiry.tag)
+    expect(
+      tagsOf([
+        ...CatalogMemberApi.commands,
+        ...CatalogServerApi.commands,
+        ...Item.definition.commands,
+        AuthorizePlanExpiry
+      ])
+    ).toEqual(tagsOf(Catalog.commands))
     // The reads are the member's view of an import's status (`ImportStatus.api.test.ts`), its acts, the review its
     // Review step opens on (`ImportReview.api.test.ts`) and the member's own history (`MySteps.api.test.ts`).
     expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual([
@@ -400,6 +419,37 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       const marked = yield* server.MarkItemsWritten({ importId, plan: nextPlan, created: 0, updated: 0, skipped: [] })
       expect(marked.commits).toHaveLength(1)
       yield* server.TakeBackImport(takeBack)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ServerSendError | ReopenError, Scope.Scope> {
+      const { member, server, control } = yield* stageForWrite()
+      yield* server.ConfirmImport(confirmInput)
+      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId, created: 0, updated: 0, skipped: [] })
+      yield* server.TakeBackImport({ importId, seen: 1, kept: 0, keptReplaced: 0 })
+      const walk = { importId, takeBack: 2, removed: 0, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] }
+      const before = control.commits.length
+      // A take-back the import never had records nothing.
+      yield* server.MarkItemsTakenBack({ ...walk, takeBack: 9 })
+      expect(control.commits.length).toBe(before)
+      const marked = yield* server.MarkItemsTakenBack(walk, { commandId: "walk-first" })
+      expect(marked.commits).toHaveLength(1)
+      // The same walk again, under another send id, records nothing.
+      yield* server.MarkItemsTakenBack(walk, { commandId: "walk-repeat" })
+      expect(control.commits.length).toBe(before + 1)
+
+      // Opened, confirmed and taken back again: the first take-back's walk is superseded and records nothing.
+      yield* member.ReopenImport({ importId, seen: 2 })
+      yield* server.ConfirmImport({ ...confirmInput, planId: "confirm-2", seen: 3, planAt: 3 })
+      yield* server.MarkItemsWritten({ importId, plan: "confirm-2", created: 0, updated: 0, skipped: [] })
+      yield* server.TakeBackImport({ importId, seen: 4, kept: 0, keptReplaced: 0 })
+      const after = control.commits.length
+      yield* server.MarkItemsTakenBack(walk, { commandId: "walk-superseded" })
+      expect(control.commits.length).toBe(after)
+      const last = yield* server.MarkItemsTakenBack({ ...walk, takeBack: 5 })
+      expect(last.commits).toHaveLength(1)
     }, Effect.scoped)
   )
 

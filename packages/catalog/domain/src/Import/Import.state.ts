@@ -13,9 +13,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
+import { ConfirmPlanHistory, unrecordedPlanHistory } from "./values/ConfirmPlanHistory.value.ts"
 
 /** Where every count of an open import starts. */
 const zero = Effect.succeed(0)
+const unrecorded = Effect.succeed(ConfirmPlanHistory.make({ accepted: unrecordedPlanHistory, fenced: "" }))
+const decodedPlanHistory = ConfirmPlanHistory.pipe(S.withDecodingDefaultTypeKey(unrecorded))
+const planHistory = decodedPlanHistory.pipe(S.withConstructorDefault(unrecorded))
 
 /**
  * What every import that was staged and not removed keeps, whatever its status. `replaced` adds each confirm's
@@ -23,6 +27,7 @@ const zero = Effect.succeed(0)
  * senders said.
  */
 const staged = {
+  planHistory,
   organizationId: S.String.pipe(S.annotateKey({ description: "The organization the import belongs to" })),
   rows: S.Natural.pipe(S.annotateKey({ description: "How many rows the file has" })),
   confirms: S.Int.pipe(
@@ -45,6 +50,16 @@ const staged = {
     S.annotateKey({ description: "The change of the most recent confirm marked written; 0 when none stands" }),
     S.withDecodingDefaultTypeKey(zero)
   ),
+  tookBackAt: Change.pipe(
+    S.annotateKey({ description: "The change of the import's last take-back; 0 when there was none" }),
+    S.withDecodingDefaultTypeKey(zero)
+  ),
+  walkedAt: Change.pipe(
+    S.annotateKey({
+      description: "The change of the last take-back whose walk of its items is recorded; 0 when none is"
+    }),
+    S.withDecodingDefaultTypeKey(zero)
+  ),
   inForce: S.Natural.pipe(S.annotateKey({ description: "Items its confirms created that are in force" })),
   replaced: S.Natural.pipe(
     S.annotateKey({
@@ -63,6 +78,7 @@ const staged = {
 /** The fields shared by staged imports on the wire. */
 declare namespace Staged {
   export interface Encoded {
+    readonly planHistory?: ConfirmPlanHistory.Encoded
     readonly organizationId: string
     readonly rows: number
     readonly confirms: number
@@ -72,6 +88,8 @@ declare namespace Staged {
     readonly confirmedAt: Change.Encoded
     readonly confirmedPlan?: string
     readonly writtenAt?: Change.Encoded
+    readonly tookBackAt?: Change.Encoded
+    readonly walkedAt?: Change.Encoded
     readonly inForce: number
     readonly replaced: number
     readonly standing: number
@@ -136,12 +154,17 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Open"),
     ...staged,
+    planHistory: decodedPlanHistory.pipe(
+      S.withConstructorDefault(Effect.succeed(ConfirmPlanHistory.make({ accepted: "", fenced: "" })))
+    ),
     confirms: staged.confirms.pipe(S.withConstructorDefault(zero)),
     matching: staged.matching.pipe(S.withConstructorDefault(zero)),
     changes: staged.changes.pipe(S.withConstructorDefault(zero)),
     confirmedAt: staged.confirmedAt.pipe(S.withConstructorDefault(zero)),
     confirmedPlan: staged.confirmedPlan.pipe(S.withConstructorDefault(Effect.succeedNone)),
     writtenAt: staged.writtenAt.pipe(S.withConstructorDefault(zero)),
+    tookBackAt: staged.tookBackAt.pipe(S.withConstructorDefault(zero)),
+    walkedAt: staged.walkedAt.pipe(S.withConstructorDefault(zero)),
     inForce: staged.inForce.pipe(S.withConstructorDefault(zero)),
     replaced: staged.replaced.pipe(S.withConstructorDefault(zero)),
     standing: staged.standing.pipe(S.withConstructorDefault(zero)),
@@ -256,6 +279,7 @@ export declare namespace TakenBack {
 export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Removed"),
+    planHistory: staged.planHistory,
     organizationId: staged.organizationId
   }).annotate({ description: "An import that was removed" })
 ) {}
@@ -263,6 +287,7 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
 export declare namespace Removed {
   export interface Encoded {
     readonly status: "Removed"
+    readonly planHistory?: ConfirmPlanHistory.Encoded
     readonly organizationId: string
   }
 }
@@ -414,6 +439,34 @@ export const confirmStands = (s: State): boolean =>
  */
 export const hasGroupInForce = (s: State): boolean =>
   !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.topGroup !== 0
+
+/**
+ * Whether the items of the import's last take-back are still being walked: the take-back is recorded, and what its walk
+ * did to the items is not yet.
+ *
+ * **Details**
+ *
+ * `tookBackAt` is the change of the last take-back and `walkedAt` the change of the last one whose walk is recorded,
+ * each 0 for none, so the two differ only while a walk is under way. `ImportStatus` gives it to a screen as one of its
+ * `computed` readers, so the Result step can say the import is being taken back until the walk's numbers are stored.
+ *
+ * **Example** (A take-back's items are being walked until its walk is recorded)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ *
+ * ImportState.itemsBeingTakenBack(open) // => false
+ * ImportState.itemsBeingTakenBack(ImportState.Open.make({ ...open, changes: 2, tookBackAt: 2 })) // => true
+ * ImportState.itemsBeingTakenBack(ImportState.Open.make({ ...open, changes: 2, tookBackAt: 2, walkedAt: 2 })) // => false
+ * ```
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const itemsBeingTakenBack = (s: State): boolean =>
+  !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.tookBackAt !== s.walkedAt
 
 /**
  * A confirmed import's four outcomes add up to the rows in its file, as its command stated them: created, updated,

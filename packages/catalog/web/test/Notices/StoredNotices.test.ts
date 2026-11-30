@@ -7,9 +7,11 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Atom from "effect/reactivity/Atom"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
@@ -19,7 +21,7 @@ import { StorageTwin } from "@inventory/ui/StorageTwin"
 import { leaveTakenUp } from "../../src/Notices/Notices.runtime.ts"
 import { Notice } from "../../src/Notices/values/Notice.value.ts"
 import { noticesFromText, noticesText } from "../../src/Notices/values/NoticesKept.value.ts"
-import { importId, registryFor, registryStart } from "../support/catalog.ts"
+import { importId, registryOnTestClock, registryStart } from "../support/catalog.ts"
 import { memberOf, memberStart } from "../support/session.ts"
 
 const out = decisionFromFlags({ out: true })
@@ -81,65 +83,66 @@ describe("a tab's notices as this browser keeps them", () => {
 })
 
 describe("a notice left for another tab", () => {
-  it("is written under that tab's key as this text", () => {
-    const kept: Record<string, string> = {}
-    const storage = {
-      getItem: (key: string) => StorageTwin.getItem(kept, key),
-      setItem: (key: string, value: string) => {
-        kept[key] = value
-      },
-      removeItem: (key: string) => {
-        delete kept[key]
-      },
-      key: (index: number) => {
-        let n = 0
-        for (const key in kept) {
-          if (n === index) return key
-          n += 1
-        }
-        return null
-      },
-      get length() {
-        return R.keys(kept).length
-      }
-    }
-    const tab: Record<string, string> = { "inventory:tab": "tab-here" }
-    vi.stubGlobal("window", {
-      localStorage: storage,
-      sessionStorage: {
-        getItem: (key: string) => StorageTwin.getItem(tab, key),
+  it.effect(
+    "is written under that tab's key as this text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* TestClock.setTime(at)
+      const kept: Record<string, string> = {}
+      const storage = {
+        getItem: (key: string) => StorageTwin.getItem(kept, key),
         setItem: (key: string, value: string) => {
-          tab[key] = value
+          kept[key] = value
+        },
+        removeItem: (key: string) => {
+          delete kept[key]
+        },
+        key: (index: number) => {
+          let n = 0
+          for (const key in kept) {
+            if (n === index) return key
+            n += 1
+          }
+          return null
+        },
+        get length() {
+          return R.keys(kept).length
         }
-      },
-      location: { pathname: "/", search: "" },
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined
+      }
+      const tab: Record<string, string> = { "inventory:tab": "tab-here" }
+      vi.stubGlobal("window", {
+        localStorage: storage,
+        sessionStorage: {
+          getItem: (key: string) => StorageTwin.getItem(tab, key),
+          setItem: (key: string, value: string) => {
+            tab[key] = value
+          }
+        },
+        location: { pathname: "/", search: "" },
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined
+      })
+      // No locks: the tab's id is its own at once.
+      vi.stubGlobal("navigator", {})
+      const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: {},
+        signedIn: dana.pipe((who) => Atom.make(who), O.some)
+      })
+      leaveTakenUp({
+        registry,
+        of: { organizationId: "org_prairie", id: "mem_dana" },
+        tab: "tab-gone",
+        from: { id: importId, fileName: O.some("items_messy.csv") },
+        rows: ["row-1"],
+        named: false
+      })
+      expect(kept).toEqual({
+        "progress:v1:org_prairie:mem_dana:notices%3Atab-gone":
+          `[{"_tag":"TakenUp","importId":"00000000-0000-4000-8000-000000000001","fileName":"items_messy.csv",` +
+          `"rows":["row-1"],"at":1764400000000}]`
+      })
+      vi.unstubAllGlobals()
     })
-    // No locks: the tab's id is its own at once.
-    vi.stubGlobal("navigator", {})
-    vi.useFakeTimers({ toFake: ["Date"], now: at })
-    const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
-    const registry = registryFor({
-      ...registryStart,
-      endpoints: {},
-      signedIn: dana.pipe((who) => Atom.make(who), O.some)
-    })
-    leaveTakenUp({
-      registry,
-      of: { organizationId: "org_prairie", id: "mem_dana" },
-      tab: "tab-gone",
-      from: { id: importId, fileName: O.some("items_messy.csv") },
-      rows: ["row-1"],
-      named: false
-    })
-    expect(kept).toEqual({
-      "progress:v1:org_prairie:mem_dana:notices%3Atab-gone":
-        `[{"_tag":"TakenUp","importId":"00000000-0000-4000-8000-000000000001","fileName":"items_messy.csv",` +
-        `"rows":["row-1"],"at":1764400000000}]`
-    })
-    registry.dispose()
-    vi.useRealTimers()
-    vi.unstubAllGlobals()
-  })
+  )
 })

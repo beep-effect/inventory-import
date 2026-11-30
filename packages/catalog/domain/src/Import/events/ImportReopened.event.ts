@@ -64,6 +64,7 @@ export const evolve: {
   ImportState.guards.Imported(s) || ImportState.guards.TakenBack(s)
     ? ImportState.Open.make({
         organizationId: s.organizationId,
+        planHistory: s.planHistory,
         rows: s.rows,
         confirms: s.confirms,
         matching: s.matching,
@@ -72,6 +73,8 @@ export const evolve: {
         confirmedAt: s.confirmedAt,
         confirmedPlan: s.confirmedPlan,
         writtenAt: s.writtenAt,
+        tookBackAt: s.tookBackAt,
+        walkedAt: s.walkedAt,
         pendingCreates: ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt ? s.created : 0,
         pendingUpdates: ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt ? s.updated : 0,
         inForce: s.inForce,

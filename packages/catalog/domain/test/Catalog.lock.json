@@ -40,7 +40,7 @@
       },
       "Import.EveryChangeHasItsOwnNumber": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  ImportState.guards.Unstaged(before)\n  || ImportState.guards.Removed(before)\n  || ImportState.guards.Unstaged(after)\n  || ImportState.guards.Removed(after)\n  || after.changes\n    === before.changes + (ImportCommand.isAnyOf([\"RecordSuggestion\", \"MarkItemsWritten\"])(command) ? 0 : 1)"
+        "source": "({ before, after, command }) =>\n  ImportState.guards.Unstaged(before)\n  || ImportState.guards.Removed(before)\n  || ImportState.guards.Unstaged(after)\n  || ImportState.guards.Removed(after)\n  || after.changes\n    === before.changes\n      + (ImportCommand.isAnyOf([\n        \"RecordSuggestion\",\n        \"MarkItemsWritten\",\n        \"MarkItemsTakenBack\",\n        \"AuthorizeConfirmPlanExpiry\"\n      ])(command)\n        ? 0\n        : 1)"
       },
       "Import.OnlyAnImportWithAConfirmStandingIsTakenBack": {
         "kind": "transition",
@@ -56,7 +56,7 @@
       },
       "Import.EveryEventSaysWhose": {
         "kind": "transition",
-        "source": "Effect.fn(\"Import.EveryEventSaysWhose\")(function* ({ events }) {\n  const actor = yield* CurrentActor\n  return A.every(\n    events,\n    (e) =>\n      ImportEvent.guards.ItemsWritten(e)\n      || (ImportEvent.guards.ActCounted(e) ? e.actor === actor.memberId : e.by === actor.memberId)\n  )\n})"
+        "source": "Effect.fn(\"Import.EveryEventSaysWhose\")(function* ({ events }) {\n  const actor = yield* CurrentActor\n  return A.every(\n    events,\n    (e) =>\n      ImportEvent.isAnyOf([\"ItemsWritten\", \"ConfirmPlanFenced\"])(e)\n      || (ImportEvent.guards.ActCounted(e) ? e.actor === actor.memberId : e.by === actor.memberId)\n  )\n})"
       },
       "Import.AMatchIsOfThisOpening": {
         "kind": "transition",
@@ -701,6 +701,18 @@
       "Row.ARowKeepsTheSizeOfBelow": {
         "kind": "transition",
         "source": "({ after }) =>\n  !RowState.guards.Decided(after) || after.belowSize === after.below.length"
+      },
+      "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack": {
+        "kind": "transition",
+        "source": "({ before, command }) =>\n  !ImportCommand.isAnyOf([\"ReopenImport\", \"ConfirmImport\"])(command)\n  || ImportState.guards.Unstaged(before)\n  || ImportState.guards.Removed(before)\n  || before.tookBackAt === before.walkedAt"
+      },
+      "Import.AWalkIsRecordedOnceForTheLastTakeBack": {
+        "kind": "transition",
+        "source": "({ before, events }) =>\n  A.every(\n    events,\n    (e) =>\n      !ImportEvent.guards.ItemsTakenBack(e)\n      || (!ImportState.guards.Unstaged(before)\n        && !ImportState.guards.Removed(before)\n        && before.walkedAt !== before.tookBackAt\n        && e.takeBack === before.tookBackAt)\n  )"
+      },
+      "Import.AWalkSaysWhatItDid": {
+        "kind": "transition",
+        "source": "({ command, events }) =>\n  !ImportCommand.guards.MarkItemsTakenBack(command)\n  || A.every(\n    events,\n    (e) =>\n      !ImportEvent.guards.ItemsTakenBack(e)\n      || (e.removed === command.removed\n        && e.kept === command.kept\n        && e.restored === command.restored\n        && e.keptReplaced === command.keptReplaced)\n  )"
       }
     }
   }

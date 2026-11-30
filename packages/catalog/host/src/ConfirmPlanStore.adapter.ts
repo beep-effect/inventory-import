@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -15,11 +15,16 @@ import * as SqlClient from "effect/sql/SqlClient"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import {
+  ConfirmPlanExpiryPage,
+  ExpiringConfirmPlan
+} from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
@@ -27,6 +32,23 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { jsonPieces, piece } from "./internal/pieces.ts"
+
+const PieceKind = LiteralKit(["rows", "replacements"])
+type PieceKind = typeof PieceKind.Type
+
+// The plan pieces store each row's optional author in its JSON representation.
+const rowCodec = S.toCodecJson(PlannedRow)
+const replacementCodec = S.revealCodec(StagedReplacement)
+type PieceSchemas = {
+  readonly [PieceKind.Enum.rows]: typeof rowCodec
+  readonly [PieceKind.Enum.replacements]: typeof replacementCodec
+}
+const pieceSchemas: {
+  readonly [K in PieceKind]: S.Codec<PieceSchemas[K]["Type"], PieceSchemas[K]["Encoded"]>
+} = {
+  [PieceKind.Enum.rows]: rowCodec,
+  [PieceKind.Enum.replacements]: replacementCodec
+}
 
 class PlanKey extends S.Opaque<PlanKey, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -39,7 +61,6 @@ class PlanHeader extends S.Opaque<PlanHeader, { readonly brand: unique symbol }>
   S.Struct({
     ...PlanKey.fields,
     importId: ImportId,
-    stagedAt: S.Natural.annotateKey({ description: "Unix milliseconds when the first plan was staged" }),
     seen: StagedConfirmPlan.fields.seen,
     shown: StagedConfirmPlan.fields.shown,
     planAt: StagedConfirmPlan.fields.planAt,
@@ -58,23 +79,45 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
       Request: PlanKey,
       Result: S.Array(PlanHeader),
       execute: ({ organizationId, commandId }) => sql`
-        SELECT organizationId, commandId, importId, stagedAt, seen, shown, planAt, digest
+        SELECT organizationId, commandId, importId, seen, shown, planAt, digest
         FROM confirmPlan WHERE organizationId = ${organizationId} AND commandId = ${commandId}`
     })
-    const readPieces = <Value, Wire>(kind: "rows" | "replacements", of: S.Codec<Value, Wire>) =>
-      D1.statement({
+    const piecesFor = <K extends PieceKind>(kind: K) => {
+      const of = pieceSchemas[kind]
+      const payload = piece(of)
+      const read = D1.statement({
         Request: PlanKey,
-        Result: S.Array(S.Struct({ payload: piece(of) })),
+        Result: S.Array(S.Struct({ payload })),
         execute: ({ organizationId, commandId }) => sql`
           SELECT payload FROM confirmPlanPiece
           WHERE organizationId = ${organizationId} AND commandId = ${commandId} AND kind = ${kind}
           ORDER BY position`
       })
-    const readRows = readPieces("rows", PlannedRow)
-    const readReplacements = readPieces("replacements", StagedReplacement)
+      const write = (key: PlanKey, values: ReadonlyArray<A.NonEmptyReadonlyArray<PieceSchemas[K]["Type"]>>) =>
+        A.map(values, (value, position) =>
+          D1.statement({
+            Request: payload,
+            Result: NoRows,
+            execute: (text) => sql`
+              INSERT INTO confirmPlanPiece (organizationId, commandId, kind, position, payload)
+              SELECT ${key.organizationId}, ${key.commandId}, ${kind}, ${position}, ${text}
+              WHERE NOT EXISTS (SELECT 1 FROM confirmPlan WHERE organizationId = ${key.organizationId}
+                AND commandId = ${key.commandId})`
+          })(value)
+        )
+      return { read, cut: jsonPieces({ of, most: 500 }), write }
+    }
+    const rowPieces = piecesFor(PieceKind.Enum.rows)
+    const replacementPieces = piecesFor(PieceKind.Enum.replacements)
 
     const seal = D1.statement({
-      Request: PlanHeader,
+      Request: S.Struct({
+        ...PlanHeader.fields,
+        stagedAt: S.Natural.pipe(
+          S.decodeTo(S.DateTimeUtcFromMillis),
+          S.annotateKey({ description: "Unix milliseconds when the first plan was staged" })
+        )
+      }),
       Result: NoRows,
       execute: (header) => sql`
         INSERT INTO confirmPlan (organizationId, commandId, importId, stagedAt, seen, shown, planAt, digest)
@@ -82,30 +125,46 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
           ${header.seen}, ${header.shown}, ${header.planAt}, ${header.digest})
         ON CONFLICT (organizationId, commandId) DO NOTHING`
     })
-    const writePieces = <Value, Wire>(
-      key: PlanKey,
-      kind: "rows" | "replacements",
-      of: S.Codec<Value, Wire>,
-      values: ReadonlyArray<A.NonEmptyReadonlyArray<Value>>
-    ) =>
-      A.map(values, (value, position) =>
-        D1.statement({
-          Request: piece(of),
-          Result: NoRows,
-          execute: (payload) => sql`
-            INSERT INTO confirmPlanPiece (organizationId, commandId, kind, position, payload)
-            SELECT ${key.organizationId}, ${key.commandId}, ${kind}, ${position}, ${payload}
-            WHERE NOT EXISTS (SELECT 1 FROM confirmPlan WHERE organizationId = ${key.organizationId}
-              AND commandId = ${key.commandId})`
-        })(value)
-      )
+
+    const listOld = D1.statement({
+      Request: ConfirmPlanExpiryPage,
+      Result: S.Array(ExpiringConfirmPlan),
+      execute: ({ before, after, take }) => {
+        const cursor = O.match(O.fromUndefinedOr(after), {
+          onNone: () => sql``,
+          onSome: ({ organizationId, stagedAt, commandId }) =>
+            sql`AND (organizationId, stagedAt, commandId) > (${organizationId}, ${stagedAt}, ${commandId})`
+        })
+        return sql`SELECT organizationId, commandId, importId, stagedAt, generation
+          FROM confirmPlan WHERE kept = 0 AND stagedAt < ${before} ${cursor}
+          ORDER BY organizationId, stagedAt, commandId LIMIT ${take}`
+      }
+    })
+    const keepGeneration = D1.statement({
+      Request: ExpiringConfirmPlan,
+      Result: NoRows,
+      execute: ({ organizationId, commandId, importId, stagedAt, generation }) => sql`
+        UPDATE confirmPlan SET kept = 1 WHERE organizationId = ${organizationId} AND commandId = ${commandId}
+          AND importId = ${importId} AND stagedAt = ${stagedAt} AND generation = ${generation}`
+    })
+    const removeGeneration = D1.statement({
+      Request: ExpiringConfirmPlan,
+      Result: NoRows,
+      execute: ({ organizationId, commandId, importId, stagedAt, generation }) => sql`
+        DELETE FROM confirmPlan WHERE kept = 0 AND organizationId = ${organizationId} AND commandId = ${commandId}
+          AND importId = ${importId} AND stagedAt = ${stagedAt} AND generation = ${generation}`
+    })
 
     const get: ConfirmPlanStoreShape["get"] = Effect.fn("ConfirmPlanStore.get")(function* ({
       organizationId,
       commandId
     }): Effect.fn.Return<O.Option<StagedConfirmPlan>, D1Error> {
       const key = PlanKey.make({ organizationId, commandId })
-      const [headers, rows, replacements] = yield* batch([readHeader(key), readRows(key), readReplacements(key)])
+      const [headers, rows, replacements] = yield* batch([
+        readHeader(key),
+        rowPieces.read(key),
+        replacementPieces.read(key)
+      ])
       return O.map(A.head(headers), ({ importId, seen, shown, planAt, digest }) =>
         StagedConfirmPlan.make({
           commandId,
@@ -124,13 +183,13 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
       plan: { commandId, seen, shown, planAt, digest, plan, replacements }
     }): Effect.fn.Return<StagedConfirmPlan, D1Error | S.SchemaError> {
       const key = PlanKey.make({ organizationId, commandId })
-      const rows = yield* jsonPieces(plan.rows, { of: PlannedRow, most: 500 })
-      const compared = yield* jsonPieces(replacements, { of: StagedReplacement, most: 500 })
-      const stagedAt = yield* Clock.currentTimeMillis
+      const rows = yield* rowPieces.cut(plan.rows)
+      const compared = yield* replacementPieces.cut(replacements)
+      const stagedAt = yield* DateTime.now
       yield* batch([
-        ...writePieces(key, "rows", PlannedRow, rows),
-        ...writePieces(key, "replacements", StagedReplacement, compared),
-        seal(PlanHeader.make({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest }))
+        ...rowPieces.write(key, rows),
+        ...replacementPieces.write(key, compared),
+        seal({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest })
       ])
       const saved = yield* get(key)
       return yield* O.match(saved, {
@@ -139,6 +198,23 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
       })
     }, Effect.orDie)
 
-    return ConfirmPlanStore.of({ stage, get })
+    const expired: ConfirmPlanStoreShape["expired"] = Effect.fn("ConfirmPlanStore.expired")(function* (
+      page
+    ): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, D1Error> {
+      const [rows] = yield* batch([listOld(page)])
+      return rows
+    }, Effect.orDie)
+    const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = Effect.fn("ConfirmPlanStore.keepAccepted")(function* (
+      candidate
+    ): Effect.fn.Return<void, D1Error> {
+      yield* batch([keepGeneration(candidate)])
+    }, Effect.orDie)
+    const removeExpired: ConfirmPlanStoreShape["removeExpired"] = Effect.fn("ConfirmPlanStore.removeExpired")(
+      function* (candidate): Effect.fn.Return<void, D1Error> {
+        yield* batch([removeGeneration(candidate)])
+      },
+      Effect.orDie
+    )
+    return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
   })
 )

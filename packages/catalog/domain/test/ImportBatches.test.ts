@@ -49,6 +49,7 @@ import {
   alreadyThere,
   changedAfterConfirm,
   formerMember,
+  keptChangedSince,
   skipKeyOf
 } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
@@ -57,15 +58,22 @@ import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.valu
 import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
 import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
 import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
-import { BatchCounts, BatchTakeBack, ImportBatch } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import {
+  BatchCounts,
+  BatchTakeBack,
+  ImportBatch,
+  TakeBackCounts
+} from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ItemWriteSkip, ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
@@ -245,6 +253,15 @@ const confirmedEvent = ImportConfirmed.Event.make({
   by: "ana"
 })
 const writtenEvent = ItemsWritten.Event.make({ plan: planId, created: 1, updated: 1, skipped: [] })
+const walkedEvent = ItemsTakenBack.Event.make({
+  takeBack: 2,
+  removed: 1,
+  restored: 0,
+  kept: 0,
+  keptReplaced: 1,
+  keptRows: [ItemKept.make({ row: rowOf(3), why: "replacedChangedSince" })],
+  by: "ana"
+})
 const takenBackEvent = ImportTakenBack.Event.make({
   change: 2,
   removed: 1,
@@ -618,11 +635,41 @@ describe("ImportBatches, through the handler its Layer builds", () => {
             confirmedAt: at,
             counts: O.some(BatchCounts.make({ created: 1, updated: 1, already: 1, notImported: 1 })),
             takeBack: O.some(
-              BatchTakeBack.make({ id: "command-4", by: "ana", byName: "Member ana", at, counts: O.none() })
+              BatchTakeBack.make({ id: "command-4", change: 2, by: "ana", byName: "Member ana", at, counts: O.none() })
             )
           })
         )
       )
+    })
+  )
+  it("a row a take-back kept says why in his words: the SKU had changed since, so it was kept", () => {
+    expect(keptChangedSince("HB-8")).toBe("HB-8 had changed since, so it was kept")
+  })
+  it.effect(
+    "the walk of a take-back handed twice is written once: one count, the kept row named, the rest taken back, one line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const walkedInput = ofImport(walkedEvent, 5)
+      const before = [[stagedInput], [confirmedInput], [writtenInput], [tookBackInput]] as const
+      const once = yield* handed(...before, [walkedInput])
+      const twice = yield* handed(...before, [walkedInput], [walkedInput])
+      expect(twice).toEqual(once)
+      expect(HashSet.size(twice.marks)).toBe(5)
+      expect(O.flatMap(batchOf(twice), (batch) => O.flatMap(batch.takeBack, (takeBack) => takeBack.counts))).toEqual(
+        O.some(TakeBackCounts.make({ removed: 1, restored: 0, kept: 1 }))
+      )
+      expect(
+        O.map(outcomesOf(twice), (rows) => A.map(A.take(rows, 2), ({ outcome, reason }) => [outcome, reason]))
+      ).toEqual(
+        O.some([
+          ["takenBack", ""],
+          // His words for a row a take-back kept (2026-11-30, "a row a take-back kept says why").
+          ["updated", "AAA-0002 had changed since, so it was kept"]
+        ])
+      )
+      expect(A.map(twice.lines, ({ action, detail }) => [action, detail])).toEqual([
+        ["Imported items", `Created 1 items and replaced 1 from ${confirmTable.fileName}`],
+        ["Took back an import", `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`]
+      ])
     })
   )
 })
