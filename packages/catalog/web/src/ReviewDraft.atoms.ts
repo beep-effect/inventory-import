@@ -8,7 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as DateTime from "effect/DateTime"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
@@ -37,7 +37,7 @@ import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { perKey } from "@inventory/client/Api"
+import { apiNow, perKey } from "@inventory/client/Api"
 import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
 import { isTransient, sayError, toastError } from "@inventory/client/SayError"
 import { thisTab } from "@inventory/client/TabAtoms"
@@ -203,9 +203,12 @@ const forget = (registry: AtomRegistry.AtomRegistry, id: ImportId): void => {
  * than it was first sent.
  */
 const lastAnswered = perKey((_id: ImportId) => Atom.make<O.Option<DateTime.Utc>>(O.none()).pipe(Atom.keepAlive))
-/** The server answered a write of this import: recorded before the machine hears of it. */
+/**
+ * The server answered a write of this import: recorded before the machine hears of it, on the clock a read stamps its
+ * request with (`apiNow`), since the two are compared.
+ */
 const answered = (registry: AtomRegistry.AtomRegistry, id: ImportId): void =>
-  registry.set(lastAnswered(id), O.some(DateTime.nowUnsafe()))
+  registry.set(lastAnswered(id), O.some(apiNow(registry)))
 
 /**
  * Does `then` once who is signed in is known: at once, or, while the session is being asked again (after a write was
