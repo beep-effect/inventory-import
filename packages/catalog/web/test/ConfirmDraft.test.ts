@@ -16,6 +16,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -29,6 +30,7 @@ import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportRe
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { settle, testTime } from "@inventory/client/TestWorld"
@@ -135,7 +137,9 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
     gets,
     saves,
     confirms,
-    sent: () => A.map(confirms, (confirm) => confirm.payload),
+    // What each confirm said of the draft; its press (`commandId`, `seen`, `shown`) is read by `pressed`.
+    sent: () => A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
+    pressed: () => A.map(confirms, ({ payload: { commandId, seen, shown } }) => ({ commandId, seen, shown })),
     decide: (rowId: string) => happened(DraftEvent.Decided({ changes: { [rowId]: O.some(out) } })),
     press: () => happened(DraftEvent.ConfirmPressed()),
     confirming: () => registry.get(confirmingImport(id)),
@@ -182,6 +186,10 @@ describe("a confirm", () => {
       // Row 1 is saved; the confirm carries no row at all, only the revision the screen now holds.
       expect(t.sent()).toEqual([{ revision: 11, madeOn: {}, set: {}, clear: [] }])
       expect(t.saves.length).toBe(1)
+      // The press is new, and names what the view named: this view names none, so the import before any change.
+      const press = A.head(t.pressed())
+      assertTrue(O.isSome(press), "expected the confirm's press")
+      expect([S.is(ConfirmId)(press.value.commandId), press.value.seen, press.value.shown]).toEqual([true, 0, ""])
     })
   )
 

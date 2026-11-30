@@ -44,6 +44,7 @@ import type { Installed } from "./internal/effectImportsJudge.ts"
 import { judgeText, lineOf } from "./internal/effectImportsJudge.ts"
 import type { Layout } from "./internal/importPathsCode.ts"
 import { asOwner, judgePaths, repairPaths } from "./internal/importPathsCode.ts"
+import { vendoredFolders } from "./internal/uiPackages.ts"
 
 /** The standard shows wrong imports on purpose. */
 const standard = "docs/standards/effect-imports.md"
@@ -52,10 +53,7 @@ const codeRoots = ["apps", "packages", "scripts", "test"] as const
 /** The folder the app's `@/` names. */
 const web = "apps/inventory/src/web"
 /** The shadcn components of `@inventory/ui`, which keep the aliases `components.json` writes (IM-5). */
-const aliased = [
-  "packages/foundation/ui-system/ui/src/components/",
-  "packages/foundation/ui-system/ui/src/hooks/"
-] as const
+const aliased = vendoredFolders
 const extensions = ["ts", "tsx", "mts", "mjs"] as const
 
 /**

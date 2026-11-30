@@ -62,6 +62,7 @@ import { Member } from "@inventory/kernel/Member"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
+import { pressed } from "./support/press.ts"
 
 /** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 31
@@ -564,11 +565,12 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
           (n) => [`row-${n + 2}`, n < replaced ? replacing : n >= maxStagedRows - leftOut ? out : typed] as const
         )
       )
+      const shown = yield* client.imports.get({ params: { id } }).pipe(as("mem_marcus"))
       const confirmed = yield* client.imports
         .commit({
           params: { id },
           payload: ConfirmRequest.make(
-            { revision: 1, madeOn: R.map(set, () => 0), set, clear: [] },
+            { ...pressed(shown), revision: 1, madeOn: R.map(set, () => 0), set, clear: [] },
             { disableChecks: true }
           )
         })

@@ -33,6 +33,7 @@ import {
   RevisionAhead,
   UploadNotFound
 } from "./Import/Import.rejection.ts"
+import { RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
 import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
@@ -44,7 +45,6 @@ import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { UploadChunk, UploadDiscard, UploadStart } from "./Staging/Upload.payload.ts"
 import { reasonForPerson } from "./internal/Described.ts"
-import { ConfirmId } from "./values/ConfirmId.id.ts"
 import { Field } from "./values/Field.value.ts"
 import { ImportId } from "./values/ImportId.id.ts"
 import { ItemId } from "./values/ItemId.id.ts"
@@ -219,22 +219,18 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(OpenApi.Summary, "Confirm: write the items the review says are ready")
       .annotate(
         OpenApi.Description,
-        "The confirm names the revision of the draft its screen shows and carries only that screen's own decisions not saved yet; the rows never travel. The server applies the saved draft and those decisions to the staged file with the same review the screen ran and writes what that says is ready, in one write with the decisions themselves and the close of the import, and only while the stored draft is still at the revision named. If the draft has moved on (somebody else decided a row or matched a column; storing a suggestion does not move it), nothing is written and the answer is 409 `DraftMoved` with the draft's revision now: read the import again, show what changed, and confirm again. Two confirms can never both pass, and a confirm never writes a decision its screen did not show. A confirm of an import already confirmed is refused with 409 `AlreadyImported` instead of running again. The answer is the import as it now is, one revision on. Needs the editor role. The decisions the confirm carries name the revision each row was decided on (`madeOn`), as a save does: if a part of one of them rests on a column matched again since (any of the kinds a save leaves out), nothing is written and the answer is 409 `AcceptsTakenBack` naming each by row, field and kind. A Replace or Keep-stored judged across a re-match of another column is judged against the stored items, the rows earlier confirms created and the stored suggestions as read, and the confirm is written only while they are still so: an item edited, replaced, created or taken back, or a suggestion stored, in between makes the confirm be judged again, and an import whose items kept changing under every try is refused with 409 `DraftBusy` (nothing written)."
+        "The confirm names the import's last change its screen had received and the digest of what it was shown (`seen` and `shown`, from `ImportView.press`), with an id made once for the press (`commandId`): the server waits until the stored rows have every change up to the import's last (if they have not caught up in 10 seconds, nothing is written and the answer is 409 `DraftBusy`: press again in a moment), builds the plan from them, and records the confirm on the import under that id, so a confirm sent again after a lost answer is answered as the first one was and writes once. A screen that had not received the last change, or was shown something else than the confirm would now do, is refused with 409 `DraftMoved` (nothing written). The confirm also names the revision of the draft its screen shows and carries only that screen's own decisions not saved yet; the rows never travel. The server applies the saved draft and those decisions to the staged file with the same review the screen ran and writes what that says is ready, in one write with the decisions themselves and the close of the import, and only while the stored draft is still at the revision named. If the draft has moved on (somebody else decided a row or matched a column; storing a suggestion does not move it), nothing is written and the answer is 409 `DraftMoved` with the draft's revision now: read the import again, show what changed, and confirm again. Two confirms can never both pass, and a confirm never writes a decision its screen did not show. A confirm of an import already confirmed is refused with 409 `AlreadyImported` instead of running again. The answer is the import as it now is, one revision on. Needs the editor role. The decisions the confirm carries name the revision each row was decided on (`madeOn`), as a save does: if a part of one of them rests on a column matched again since (any of the kinds a save leaves out), nothing is written and the answer is 409 `AcceptsTakenBack` naming each by row, field and kind. A Replace or Keep-stored judged across a re-match of another column is judged against the stored items, the rows earlier confirms created and the stored suggestions as read, and the confirm is written only while they are still so: an item edited, replaced, created or taken back, or a suggestion stored, in between makes the confirm be judged again, and an import whose items kept changing under every try is refused with 409 `DraftBusy` (nothing written)."
       ),
     HttpApiEndpoint.post("takeBack", "/:id/take-back", {
       params: importId,
-      payload: S.Struct({
-        confirms: S.Array(ConfirmId)
-          .check(S.isMinLength(1), S.isMaxLength(1000))
-          .annotateKey({ description: "The confirms the screen offered to take back (TakeBackState.confirms)" })
-      }),
+      payload: TakeBackRequest,
       success: ImportView,
-      error: [Forbidden, ImportNotFound]
+      error: [Forbidden, ImportNotFound, DraftMoved, DraftBusy]
     })
       .annotate(OpenApi.Summary, "Take a confirmed import back while its items are unchanged")
       .annotate(
         OpenApi.Description,
-        "Removes the items of the listed confirms that nobody has changed since, puts back the stored items they replaced that nobody has changed since, keeps and names the ones someone changed, and records it, in one atomic write. Safe to send twice: the second changes nothing, since those confirms are no longer in force. The review's decisions stay, so the import can be reviewed again. Needs the editor role."
+        "Takes back everything the import has in force: removes the items its confirms created that nobody has changed since, puts back the stored items they replaced that nobody has changed since, keeps and names the ones someone changed, and records it, in one atomic write. The press names the import's last change its screen had received (`seen`, from `ImportView.press`) and an id made once for it (`commandId`): a press sent again under the same id is answered as the first one was. A screen that had not received the import's last change is refused with 409 `DraftMoved` (nothing written: read the import again); a take-back pressed while the items of its last confirm are still being written is refused with 409 `DraftBusy` (press again in a moment). A second press of an import already taken back writes nothing and is answered the import as it now is. The review's decisions stay, so the import can be reviewed again. Needs the editor role."
       ),
     HttpApiEndpoint.post("reopen", "/:id/reopen", {
       params: importId,
@@ -248,13 +244,14 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       ),
     HttpApiEndpoint.delete("remove", "/:id", {
       params: importId,
+      payload: RemoveRequest,
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, ImportNotFound, ImportKept]
+      error: [Forbidden, ImportNotFound, ImportKept, DraftMoved]
     })
       .annotate(OpenApi.Summary, "Remove an import nobody has confirmed")
       .annotate(
         OpenApi.Description,
-        "Removes an import nobody has confirmed and answers 204 with no body: the staged file and its saved decisions, in one batch with the audit line. One that has created items is kept (409 `ImportKept`); removing again answers 404 `ImportNotFound`, since it is gone. Needs the editor role."
+        "Removes an import nobody has confirmed and answers 204 with no body: the staged file and its saved decisions, in one batch with the audit line. The press names the import's last change its screen had received (`seen`, from `ImportView.press`) and an id made once for it (`commandId`). One that has created items is kept (409 `ImportKept`); one changed since the screen read it is refused with 409 `DraftMoved` (nothing removed); removing again answers 404 `ImportNotFound`, since it is gone. Needs the editor role."
       )
   )
   .middleware(Identity)
