@@ -68,10 +68,12 @@ export const priya = membership("mem_priya", "Priya Raman", "viewer", works, O.n
 export const elena = membership("mem_elena", "Elena Sokolova", "admin", supply, O.some("usr_elena"))
 export const danaAtSupply = membership("mem_dana_northline", "Dana Whitfield", "viewer", supply, O.some("usr_dana"))
 
+type Account = { readonly userId: UserId; readonly name: string; readonly email: AccountEmail }
+
 const account: {
-  (name: string, email: string): (userId: string) => { userId: UserId; name: string; email: AccountEmail }
-  (userId: string, name: string, email: string): { userId: UserId; name: string; email: AccountEmail }
-} = dual(3, (userId: string, name: string, email: string): { userId: UserId; name: string; email: AccountEmail } => ({
+  (name: string, email: string): (userId: string) => Account
+  (userId: string, name: string, email: string): Account
+} = dual(3, (userId: string, name: string, email: string): Account => ({
   userId: UserId.make(userId),
   name,
   email: AccountEmail.make(email)
