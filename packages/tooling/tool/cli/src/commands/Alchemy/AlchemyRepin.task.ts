@@ -1,7 +1,7 @@
 /**
  * `vendor alchemy repin <commit> [--no-full-check]`: moves the Alchemy packages this repository keeps as files to
  * another commit of the library's `main` ("main" is its head), step for step and sentence for sentence as
- * `vendor/alchemy/repin.py` moved them. In order, stopping at the first step that fails:
+ * the Python script it replaced moved them (goals/commands-only, step 7). In order, stopping at the first step that fails:
  *
  * 1. the build of the commit, every package the roots need, each checked against the SHA-256 its address states; a
  *    package that names a sibling written back out with one edit to its manifest (`manifestEdit`), the rest kept as

@@ -2,7 +2,7 @@
 type: Goal
 title: The five forms on TanStack Form, through one Effect layer
 description: Move the kit under packages/foundation/ui-system, graduate the form layer into @inventory/form, and move the five real forms onto it.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -35,20 +35,26 @@ it is an alpha. `@inventory/review` does not move. No rule of an import changes,
 
 ## Acceptance
 
-- [ ] `packages/ui` is at `packages/foundation/ui-system/ui`, its manifest still family `ui-system`, and
-  `bun run check` passes with no path naming the old folder (`git grep -n "packages/ui\b"` gives none outside
-  history files).
+- [x] The kit is at `packages/foundation/ui-system/ui`, its manifest still family `ui-system`. No code, config
+  or current document names the old folder as where the kit is. Review the matches of
+  `git grep -n 'packages/ui\b'`. Dated records, other goals' records and made-up test fixtures are left.
 - [x] `@inventory/form` is at `packages/foundation/ui-system/form` with the experiment's tests as its own;
   `bun run check` passes with `@tanstack/store` refused everywhere else; the experiment is ended with
   `bun run scratch:graduate`.
-- [ ] Add person, sign-in and sign-up, the Dimensions and Vendors popovers and the item editor each use
+- [x] Add person, sign-in and sign-up, the Dimensions and Vendors popovers and the item editor each use
   `<form>.useForm(...)`; none holds a box in an atom of its own (`git grep` of the old atoms gives none).
-- [ ] Each of the five is seen in the headless browser: a bad box marked on Save and cleared as it is typed, and a
-  refusal from the server on its box. What was typed and read is written in the plan.
-- [ ] "Edit again" after a refused save of an item opens the editor on what was typed, each refused box marked.
-- [ ] `readItemForm`, `formOf`, `readDimensions`' and `readVendors`' form halves, and the kit's react-hook-form
+- [x] Each of the five is seen in the headless browser: a bad box marked on Save and cleared as it is typed. A
+  refusal from the server is seen on its box where the server names one (Add person, sign-up, the item editor) and
+  on the form where it is about the whole form (sign-in). The Dimensions and Vendors popovers save into the review
+  on the page, so no server refuses them. What was typed and read is written in each step's history note
+  ([decision](../../decisions/2026-11-30-how-the-forms-spec-box-on-what-was-seen-closes.md)).
+- [x] "Edit again" after a refused save of an item opens the editor on what was typed, each refused box marked.
+- [x] `readItemForm`, `formOf`, `readDimensions`' and `readVendors`' form halves, and the kit's react-hook-form
   `form.tsx` with its dependency, are gone, each after its parity test passed.
-- [ ] `bun run check:full` passes on the last pull request.
+- [x] `bun run check:full` passes on the last pull request. CI runs this gate, and the last pull request (step 7)
+  merges itself only once CI's checks pass.
+
+The [step 7 notes](history/2026-11-29-step-7-kit-form.md) record the acceptance checks.
 
 ## Decisions
 
@@ -59,3 +65,5 @@ The rounds of the experiment are in [its note](history/2026-11-29-the-experiment
 The two the person feels are in the root `decisions/`:
 [when a box shows its problem](../../decisions/2026-11-29-when-a-form-field-shows-its-problem.md) and
 [what "Edit again" opens](../../decisions/2026-11-29-what-edit-again-opens-after-a-refused-save.md).
+[Reword the old kit folder box](../../decisions/2026-11-29-how-the-forms-spec-box-on-the-old-kit-folder-closes.md)
+settles what the first acceptance check covers.

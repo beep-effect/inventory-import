@@ -8,7 +8,7 @@ description: The first goal of the ERP ontology and the order the rest follows, 
 
 Since this brief was signed (decision 119) the thin thread has been built, on 2026-11-23, as the goal
 [erp-vocabulary](../../goals/erp-vocabulary/SPEC.md). The text below is the brief as signed. Some of its sentences
-are no longer so: gate 9 is built (`packages/ontology/scripts/reason.ts`, two consistent runs and three
+are no longer so: gate 9 is built (the ontology's `reason` command, `packages/ontology/src/bin.main.ts`, two consistent runs and three
 inconsistent), not "still unbuilt"; the forbidden conclusions are drafted and signed, five of them, in the goal's
 SPEC (decision 121); gate 8 runs two questions, CQ-P06 and CQ-P11 (decision 120), not one; and the thread's done
 line is the SPEC's acceptance list. More, from the Problem and the rabbit holes. The Problem's "no record points at a term" no longer holds for the five enrolled records: `Member`,

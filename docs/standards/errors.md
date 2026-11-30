@@ -13,8 +13,8 @@ can do about it.
   Never a code, a stack trace, an HTTP status, a field path or a provider's own message. `sayError(error)` from
   `@inventory/client/SayError` is the one place a failure becomes words; `modelSentences` are the model's five (the contract's,
   `packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`, so the server's `AiUnavailable` says the same), `answeredByLine`
-  says which path answered, and `formProblems` (`@/lib/Form.rules`) and the pure `review` (`packages/catalog/domain/src/Review/Review.rules.ts`) say
-  every problem at once, a form's and a file's rows'. Check: cause each refusal
+  says which path answered. [The form layer](forms.md) says every form problem at once. The pure `review`
+  (`packages/catalog/domain/src/Review/Review.rules.ts`) does the same for a file's rows. Check: cause each refusal
   the app has (a wrong file, a viewer pressing Import, the model unavailable) and read every sentence; none uses a
   word the person would not.
 - **Every problem is said at once**, not one per attempt: a form names every field that is wrong, a file every row's
