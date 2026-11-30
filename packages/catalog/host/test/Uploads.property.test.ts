@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -29,14 +29,12 @@ describe("an upload's statements", () => {
     Effect.fnUntraced(function* ([upload, cutOff]): Effect.fn.Return<void, S.SchemaError> {
       const { at } = yield* S.encodeEffect(UploadInsert)(upload)
       const { before } = yield* S.encodeEffect(AbandonedBefore)(cutOff)
-      const began = momentOf(at)
-      const cut = momentOf(before)
-      assertTrue(O.isSome(began), "expected the tested value to be present")
-      assertTrue(O.isSome(cut), "expected the tested value to be present")
-      {
-        // `importUpload.createdAt < before`, as SQLite compares two texts.
-        expect(Str.Order(at, before) === -1).toBe(began.value < cut.value)
-      }
+      const began = DateTime.toEpochMillis(upload.at)
+      const cut = DateTime.toEpochMillis(cutOff.before)
+      assertSome(momentOf(at), began)
+      assertSome(momentOf(before), cut)
+      // SQLite compares the two bound texts.
+      expect(Str.Order(at, before) === -1).toBe(began < cut)
     }),
     runs
   )

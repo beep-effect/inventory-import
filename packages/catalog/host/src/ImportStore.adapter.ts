@@ -18,6 +18,8 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 
@@ -27,9 +29,7 @@ import { D1Instant } from "@beep/d1/D1Instant"
 
 import { changeFromStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
-import { ChangeSource } from "@inventory/catalog-contract/Import/values/ChangeSource.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
-import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -38,7 +38,6 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -49,13 +48,14 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Instant } from "@inventory/kernel/Text"
 
+import { ChangeInsert, storedChange } from "./internal/changeInsert.ts"
 import { columnsOf } from "./internal/importColumns.ts"
 import { confirmOf } from "./internal/importConfirm.ts"
 import { failedOf } from "./internal/importFailed.ts"
 import { listsOf } from "./internal/importLists.ts"
 import { readsOf } from "./internal/importReads.ts"
 import { removingOf } from "./internal/importRemoving.ts"
-import { Acting, ItemInsert, OutcomeInsert, storedOutcome } from "./internal/importRows.ts"
+import { Acting, ItemInsert, OutcomeInsert, optionalPart } from "./internal/importRows.ts"
 import { stagedOf } from "./internal/importStaged.ts"
 import { takeBackOf } from "./internal/importTakeBack.ts"
 import { uploadsOf } from "./internal/importUploads.ts"
@@ -79,41 +79,25 @@ const IdList = S.String.pipe(S.Array, S.fromJsonString).annotate({
   description: "Ids or keys bound as one JSON parameter and read with json_each"
 })
 
-class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
+/** The organization and id a statement uses to find one import. */
+export class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
   S.Struct({ org: OrganizationId, id: S.String }).annotate({
     description: "One row of one organization, by id"
   })
 ) {}
+/** The SQL parameters bound by the import scope. */
+export declare namespace Scope {
+  export interface Encoded {
+    readonly org: OrganizationId.Encoded
+    readonly id: string
+  }
+}
 const Ids = S.Array(S.Struct({ id: S.String })).annotate({ description: "The ids a write returned" })
 const Count = S.Array(S.Struct({ n: S.Int })).annotate({ description: "One COUNT(*)" })
 
 // One decision as it travels to SQL: the row it is for, and the decision as the JSON `importDecision` stores.
 class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique symbol }>()(
   S.Struct({ rowId: S.String, json: DecisionJson })
-) {}
-
-// One changed value a confirm items.
-// A change as `importChange`'s columns hold it: the words of `how` are the ones the table has always stored.
-const storedChange = {
-  field: Field,
-  from: S.String,
-  to: S.String,
-  source: ChangeSource,
-  decidedBy: S.Literals(["person", "rule"]),
-  how: S.Literals(["accepted a proposal", "typed or chose a value", "applied by a rule"]),
-  basis: S.OptionFromNullOr(S.String),
-  confidence: S.OptionFromNullOr(Confidence)
-}
-
-class ChangeInsert extends S.Opaque<ChangeInsert, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...storedChange,
-    rowNumber: S.Int,
-    part: S.Int,
-    sku: S.String,
-    update: S.Boolean,
-    decidedByName: S.OptionFromNullOr(S.String)
-  }).annotate({ description: "One value a confirm writes that differs from the file" })
 ) {}
 
 // The pieces the long lists travel in (`internal/pieces.ts`): as many values as a statement reads well, and never more
@@ -132,49 +116,84 @@ const decisionPieces = (set: Readonly<Record<string, RowDecision>>) =>
     A.map(R.toEntries(set), ([rowId, json]) => DecisionEntry.make({ rowId, json }, { disableChecks: true }))
   )
 
-class ChangeRow extends S.Opaque<ChangeRow, { readonly brand: unique symbol }>()(
+class StoredChangeRow extends S.Opaque<StoredChangeRow, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportId,
     fileName: S.String,
     rowNumber: S.Int,
-    part: S.Int,
+    part: optionalPart(S.Int),
     sku: S.String,
     ...storedChange,
-    decidedByName: S.NullOr(S.String),
+    decidedByName: S.OptionFromNullOr(S.String),
     createdAt: Instant,
     takenBack: S.BooleanFromBit
   }).annotate({
-    description:
-      "A changed value as stored, with its part (0 for a row that is one item) and whether its item was taken back as 0 or 1"
+    description: "The flat columns read from an import change"
   })
 ) {}
 
-// A confirm as `importBatch` stores it: what it did, and the take-back that reversed it, if one did.
+const ChangeRow = StoredChangeRow.pipe(
+  S.decodeTo(S.toType(ChangeRecord), {
+    decode: SchemaGetter.transform((row) =>
+      ChangeRecord.make({
+        ...Struct.pick(row, [
+          "importId",
+          "fileName",
+          "rowNumber",
+          "part",
+          "sku",
+          "decidedByName",
+          "createdAt",
+          "takenBack"
+        ]),
+        change: changeFromStored(row)
+      })
+    ),
+    encode: SchemaGetter.forbiddenEncoding
+  }),
+  S.annotate({
+    description:
+      "A changed value as stored, with its part (0 for a row that is one item) and whether its item was taken back as 0 or 1"
+  })
+)
+
+// A confirm as importBatch stores it. Historical rows can have only half of the take-back stamp.
+const batchColumns = {
+  id: ConfirmId,
+  confirmedByName: S.String,
+  confirmedAt: Instant,
+  created: S.Int,
+  updated: S.Int,
+  already: S.Int,
+  notImported: S.Int,
+  takeBackId: S.OptionFromNullOr(S.String),
+  removed: S.Int,
+  restored: S.Int,
+  kept: S.Int
+}
 class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    id: ConfirmId,
-    confirmedByName: S.String,
-    confirmedAt: Instant,
-    created: S.Int,
-    updated: S.Int,
-    already: S.Int,
-    notImported: S.Int,
+    ...batchColumns,
     takenBackByName: S.OptionFromNullOr(S.String),
-    takenBackAt: S.OptionFromNullOr(Instant),
-    takeBackId: S.OptionFromNullOr(S.String),
-    removed: S.Int,
-    restored: S.Int,
-    kept: S.Int
-  }).annotate({ description: "One confirm of an import, and its take-back when there was one" })
-) {}
-
-class ChangedItemRow extends S.Opaque<ChangedItemRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    sku: S.String,
-    name: S.String,
-    changedBy: S.OptionFromNullOr(S.String),
-    changedAt: S.OptionFromNullOr(Instant)
-  }).annotate({ description: "An item someone changed after the import, with who and when as stored" })
+    takenBackAt: S.OptionFromNullOr(Instant)
+  }).pipe(
+    S.decodeTo(
+      S.toType(
+        S.Struct({
+          ...batchColumns,
+          attribution: S.Option(S.Struct({ by: S.String, at: Instant }))
+        })
+      ),
+      {
+        decode: SchemaGetter.transform(({ takenBackByName, takenBackAt, ...row }) => ({
+          ...row,
+          attribution: O.all({ by: takenBackByName, at: takenBackAt })
+        })),
+        encode: SchemaGetter.forbiddenEncoding
+      }
+    ),
+    S.annotate({ description: "One confirm of an import, and its take-back when there was one" })
+  )
 ) {}
 
 const now = DateTime.now
@@ -190,7 +209,7 @@ class UploadScope extends S.Opaque<UploadScope, { readonly brand: unique symbol 
 export class ItemsGuard extends S.Opaque<ItemsGuard, { readonly brand: unique symbol }>()(
   S.Struct({
     write: S.String,
-    asked: S.Int,
+    asked: S.BooleanFromBit,
     found: S.Int,
     createdCount: S.Int,
     suggestionCount: S.Int
@@ -200,7 +219,7 @@ export class ItemsGuard extends S.Opaque<ItemsGuard, { readonly brand: unique sy
 export declare namespace ItemsGuard {
   export interface Encoded {
     readonly write: string
-    readonly asked: number
+    readonly asked: 0 | 1
     readonly found: number
     readonly createdCount: number
     readonly suggestionCount: number
@@ -282,7 +301,6 @@ const shared = {
   decisionPieces,
   ChangeRow,
   BatchRow,
-  ChangedItemRow,
   now,
   acting,
   UploadScope,
@@ -391,21 +409,7 @@ export const ImportStoreD1 = Layer.effect(
     const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
       organizationId: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<ChangeRecord>, never> {
-      const rows = yield* findChanges(organizationId).pipe(Effect.orDie)
-      return A.map(rows, (row): ChangeRecord =>
-        ChangeRecord.make({
-          importId: row.importId,
-          fileName: row.fileName,
-          rowNumber: row.rowNumber,
-          // Stored as 0 for a row that is one item, which the answer leaves out.
-          part: row.part === 0 ? O.none() : O.some(row.part),
-          sku: row.sku,
-          change: changeFromStored(row),
-          decidedByName: O.fromNullOr(row.decidedByName),
-          createdAt: row.createdAt,
-          takenBack: row.takenBack
-        })
-      )
+      return yield* findChanges(organizationId).pipe(Effect.orDie)
     })
     const find: ImportStoreShape["find"] = dual(
       2,
@@ -424,10 +428,9 @@ export const ImportStoreD1 = Layer.effect(
         self: string,
         organizationId: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<RowOutcome>, never> {
-        const rows = yield* findOutcomes(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
+        return yield* findOutcomes(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
           Effect.orDie
         )
-        return A.map(rows, storedOutcome)
       })
     )
     const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (

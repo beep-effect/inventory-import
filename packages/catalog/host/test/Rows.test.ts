@@ -9,7 +9,8 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -45,6 +46,9 @@ const stored: ItemRow.Encoded = {
 }
 
 /** The captured row as the codec reads it, written out field by field. */
+const dimensions = Dimensions.makeOption({ length: 69, width: 27.3, height: 45.4, unit: "cm" })
+assertTrue(O.isSome(dimensions), "the captured dimensions must satisfy the schema")
+
 const read = ItemRow.make({
   id: ItemId.make("bd396c6e-2445-4c71-a4da-fbf509369ee5"),
   sku: "AAT-7076",
@@ -60,7 +64,7 @@ const read = ItemRow.make({
   tags: ["rohs"],
   firstReceivedOn: O.none(),
   discontinuedOn: O.none(),
-  dimensions: O.some(Dimensions.make({ length: 69, width: 27.3, height: 45.4, unit: "cm" })),
+  dimensions,
   vendors: [],
   createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
   createdBy: "Dana Whitfield",
@@ -86,7 +90,9 @@ describe("an item row", () => {
         { kind: "active" },
         2
       ])
-      expect([item.reorderPoint, item.firstReceivedOn, O.isSome(item.dimensions)]).toEqual([O.none(), O.none(), true])
+      assertNone(item.reorderPoint)
+      assertNone(item.firstReceivedOn)
+      assertSome(item.dimensions, dimensions.value)
       expect(DateTime.formatIso(item.createdAt)).toBe("2026-11-19T05:06:15.445Z")
       const gone = yield* S.decodeEffect(ItemRow)({ ...stored, isActive: 0, discontinuedOn: "2025-02-26" })
       expect(storedItem(gone).stocking).toEqual({ kind: "discontinued", on: "2025-02-26" })
@@ -104,6 +110,19 @@ describe("an item row", () => {
   it.effect("writes that value back as the same columns", () => rows.encoding().succeedEffect(read, stored))
 
   it.effect("writes every row it can hold and reads it back as itself", () => rows.verifyRoundTripEffect())
+
+  it.effect.prop(
+    "generates only stocking columns the item table accepts",
+    [Arbitrary.schema(ItemRow)],
+    Effect.fnUntraced(function* ([row]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(ItemRow)(row)
+      const allowed = S.Union([
+        S.Struct({ discontinuedOn: S.Null, isActive: S.Literals([0, 1]) }),
+        S.Struct({ discontinuedOn: S.String, isActive: S.Literal(0) })
+      ])
+      expect(S.is(allowed)(encoded)).toBe(true)
+    })
+  )
 
   it.effect.each([
     { refused: "a switch of 2", row: { ...stored, isActive: 2 } },
