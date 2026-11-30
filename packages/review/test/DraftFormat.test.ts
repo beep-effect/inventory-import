@@ -16,9 +16,19 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { ReviewDecision, ReviewDecisionFromFlags, putBack } from "@inventory/review/ReviewDecision"
+import {
+  ReviewDecision,
+  ReviewDecisionFromFlags,
+  isKept,
+  isLeftOut,
+  kept,
+  leftOut,
+  open,
+  putBack,
+  toFlags
+} from "@inventory/review/ReviewDecision"
 import { fixableBy } from "@inventory/review/ReviewDraft"
-import { act } from "@inventory/review/ReviewDraft"
+import { Action, act } from "@inventory/review/ReviewDraft"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { SavedProgress, restoredReview } from "@inventory/review/SavedProgress"
@@ -72,12 +82,25 @@ describe("a draft saved by the build before the move", () => {
         rejects: false,
         rows,
         state,
-        action: { type: "redo" }
+        action: Action.cases.redo.make({})
       }).state
       expect(O.map(R.get(R.fromEntries(after.decisions), "row-191"), (d) => d.place.kind)).toEqual(O.some("leftOut"))
     })
   )
 })
+
+it.effect("projects a structurally valid decision and leaves column checks to the codec", () =>
+  Effect.gen(function* () {
+    const decision: ReviewDecision.Encoded = { place: open, accepted: [""], reverted: [], edits: {} }
+    const flags = toFlags(decision)
+    expect(flags).toEqual({ accepted: [""] })
+    const failure = yield* Effect.flip(S.decodeEffect(ReviewDecisionFromFlags)(flags))
+    expect(S.isSchemaError(failure)).toBe(true)
+    const invalid = ReviewDecision.make(decision, { disableChecks: true })
+    const encodingFailure = yield* Effect.flip(S.encodeEffect(ReviewDecisionFromFlags)(invalid))
+    expect(S.isSchemaError(encodingFailure)).toBe(true)
+  })
+)
 
 describe("the row place", () => {
   it.effect("reads a kept row the person then left out, and putting it back keeps it", () =>
@@ -87,6 +110,25 @@ describe("the row place", () => {
       expect(putBack(decision.place).kind).toBe("kept")
       const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
       expect(flags).toEqual({ out: true, kept: true })
+    })
+  )
+
+  it.effect("reads every place discriminant and keeps the two stored flags exact", () =>
+    Effect.gen(function* () {
+      for (const [place, out, keptHere, flags] of [
+        [open, false, false, {}],
+        [kept, false, true, { kept: true }],
+        [leftOut(false), true, false, { out: true }],
+        [leftOut(true), true, false, { out: true, kept: true }]
+      ] as const) {
+        expect([isLeftOut(place), isKept(place)]).toEqual([out, keptHere])
+        const decision = ReviewDecision.make({ place })
+        expect(toFlags(decision)).toEqual(flags)
+        const encoded = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
+        expect(encoded).toEqual(flags)
+        const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(encoded)
+        expect(back.place).toEqual(place)
+      }
     })
   )
 

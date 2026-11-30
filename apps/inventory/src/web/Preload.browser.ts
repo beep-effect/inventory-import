@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as UrlParams from "effect/http/UrlParams"
 
@@ -22,7 +23,10 @@ export const workspace: ChunkLoad<typeof import("./Workspace.component.tsx")> = 
 
 // The code of the page the address names, for the moment the workspace asks for it. Asked for with the workspace's
 // chunk, so the two arrive together instead of one after the other.
-const pageCode = (path: string, step: O.Option<string>): ReadonlyArray<ChunkLoad<unknown>> =>
+const pageCode: {
+  (step: O.Option<string>): (path: string) => ReadonlyArray<ChunkLoad<unknown>>
+  (path: string, step: O.Option<string>): ReadonlyArray<ChunkLoad<unknown>>
+} = dual(2, (path: string, step: O.Option<string>): ReadonlyArray<ChunkLoad<unknown>> =>
   path === "/items"
     ? [() => import("@inventory/catalog-web/ItemsPage")]
     : path === "/activity"
@@ -34,6 +38,7 @@ const pageCode = (path: string, step: O.Option<string>): ReadonlyArray<ChunkLoad
           : O.contains(step, "result")
             ? [() => import("@inventory/catalog-web/ImportPage"), () => import("@inventory/catalog-web/ResultStep")]
             : [() => import("@inventory/catalog-web/ImportPage")]
+)
 
 let preloaded = false
 /** Starts the first screen's code and, for an open import, its data, once per page. */

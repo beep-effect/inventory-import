@@ -206,10 +206,17 @@ export const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
 })
 
 /** True when the row is left out. */
-export const isLeftOut = (place: RowPlace): boolean => place.kind === "leftOut"
+export const isLeftOut = RowPlace.isAnyOf(["leftOut"])
+
+/** True when the row is kept now or remembers a keep from before it was left out. */
+export const remembersKeep: (place: RowPlace) => boolean = RowPlace.match({
+  open: () => false,
+  kept: () => true,
+  leftOut: (place) => place.wasKept
+})
 
 /** True when the row is kept over its rivals (and not left out). */
-export const isKept = (place: RowPlace): boolean => place.kind === "kept"
+export const isKept = RowPlace.isAnyOf(["kept"])
 
 /**
  * What the person decided about one row: its place, the fixes they accepted or undid by column, and the values they
@@ -247,6 +254,10 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
   /** Whether the person has said anything about the row: proposals and group actions leave such rows alone. */
   static readonly decidedByPerson = (decision: O.Option<ReviewDecision>): boolean =>
     O.exists(decision, (decision) => !ReviewDecision.isEmpty(decision))
+
+  /** A keep, leave-out or typed value protects a rival from being left out by another row's keep. */
+  static readonly protectsRival = (decision: O.Option<ReviewDecision>): boolean =>
+    O.exists(decision, (d) => isKept(d.place) || isLeftOut(d.place) || !R.isEmptyRecord(d.edits))
 }
 /**
  * `ReviewDecision` as it is stored.
@@ -262,6 +273,14 @@ export declare namespace ReviewDecision {
   }
 }
 
+type FlagsParts = Pick<DecisionFlags, "out" | "kept" | "accepted" | "reverted" | "edits">
+
+const isSet = (value: boolean): boolean => value
+
+const hasColumns = A.isReadonlyArrayNonEmpty
+
+const hasEdits = (edits: ReviewDecision.Encoded["edits"]): boolean => !R.isEmptyRecord(edits)
+
 /**
  * A decision as drafts have always stored it: flags and lists whose keys are left out when they say nothing.
  * `{ out: true, kept: true }` is a kept row the person then left out.
@@ -275,7 +294,7 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       S.optionalKey,
       S.decodeTo(S.Boolean, {
         decode: SchemaGetter.withDefault(Effect.succeed(false)),
-        encode: SchemaGetter.transformOptional(O.filter((value) => value))
+        encode: SchemaGetter.transformOptional(O.filter(isSet))
       }),
       S.withConstructorDefault(Effect.succeed(false))
     ),
@@ -284,7 +303,7 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       S.optionalKey,
       S.decodeTo(S.Boolean, {
         decode: SchemaGetter.withDefault(Effect.succeed(false)),
-        encode: SchemaGetter.transformOptional(O.filter((value) => value))
+        encode: SchemaGetter.transformOptional(O.filter(isSet))
       }),
       S.withConstructorDefault(Effect.succeed(false))
     ),
@@ -293,7 +312,7 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       S.optionalKey,
       S.decodeTo(S.Array(ColumnKey), {
         decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-        encode: SchemaGetter.transformOptional(O.filter((value) => !A.isReadonlyArrayEmpty(value)))
+        encode: SchemaGetter.transformOptional(O.filter(hasColumns))
       }),
       S.withConstructorDefault(Effect.succeed([]))
     ),
@@ -302,7 +321,7 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       S.optionalKey,
       S.decodeTo(S.Array(ColumnKey), {
         decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-        encode: SchemaGetter.transformOptional(O.filter((value) => !A.isReadonlyArrayEmpty(value)))
+        encode: SchemaGetter.transformOptional(O.filter(hasColumns))
       }),
       S.withConstructorDefault(Effect.succeed([]))
     ),
@@ -311,12 +330,21 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
       S.optionalKey,
       S.decodeTo(S.Record(ColumnKey, CellText), {
         decode: SchemaGetter.withDefault(Effect.succeed({})),
-        encode: SchemaGetter.transformOptional(O.filter((value) => !R.isEmptyRecord(value)))
+        encode: SchemaGetter.transformOptional(O.filter(hasEdits))
       }),
       S.withConstructorDefault(Effect.succeed({}))
     )
   }).pipe($I.annoteSchema("DecisionFlags", { description: "A decision as drafts store it" }))
-) {}
+) {
+  /** Projects the stored flags while keeping each empty field absent. */
+  static readonly omitEmpty = (flags: FlagsParts): DecisionFlags.Encoded => ({
+    ...(isSet(flags.out) ? { out: flags.out } : {}),
+    ...(isSet(flags.kept) ? { kept: flags.kept } : {}),
+    ...(hasColumns(flags.accepted) ? { accepted: flags.accepted } : {}),
+    ...(hasColumns(flags.reverted) ? { reverted: flags.reverted } : {}),
+    ...(hasEdits(flags.edits) ? { edits: flags.edits } : {})
+  })
+}
 
 /**
  * The stored form of a decision: each part that says nothing is left out.
@@ -333,33 +361,30 @@ export declare namespace DecisionFlags {
   }
 }
 
-/** A decision's parts, as both its decoded and its encoded side have them. */
-type DecisionParts = {
-  readonly place: { readonly kind: "open" | "kept" } | { readonly kind: "leftOut"; readonly wasKept: boolean }
-  readonly accepted: ReadonlyArray<string>
-  readonly reverted: ReadonlyArray<string>
-  readonly edits: { readonly [column: string]: string }
-}
+const placeFromFlags = (flags: Pick<DecisionFlags, "out" | "kept">): RowPlace =>
+  flags.out === true ? leftOut(flags.kept === true) : flags.kept === true ? kept : open
 
-/** The flags of a decision: the stored form, every empty part left out. */
-export const toFlags = (decision: DecisionParts): DecisionFlags.Encoded => ({
-  ...(RowPlace.guards.leftOut(decision.place) ? { out: true } : {}),
-  ...(RowPlace.guards.kept(decision.place) || (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept)
-    ? { kept: true }
-    : {}),
-  ...(A.isReadonlyArrayEmpty(decision.accepted) ? {} : { accepted: decision.accepted }),
-  ...(A.isReadonlyArrayEmpty(decision.reverted) ? {} : { reverted: decision.reverted }),
-  ...(R.isEmptyRecord(decision.edits) ? {} : { edits: decision.edits })
+const flagsFromDecision = ({ place, accepted, reverted, edits }: ReviewDecision.Encoded): FlagsParts => ({
+  out: RowPlace.guards.leftOut(place),
+  kept: place.kind === "kept" || (place.kind === "leftOut" && place.wasKept),
+  accepted,
+  reverted,
+  edits
 })
 
+const decisionFromFlags = ({ out, kept, accepted, reverted, edits }: DecisionFlags): ReviewDecision.Encoded => ({
+  place: placeFromFlags({ out, kept }),
+  accepted,
+  reverted,
+  edits
+})
+
+/** The flags of a decision: the stored form, every empty part left out. */
+export const toFlags = (decision: ReviewDecision.Encoded): DecisionFlags.Encoded =>
+  DecisionFlags.omitEmpty(flagsFromDecision(decision))
+
 /** The decision stored flags say. */
-export const fromFlags = (flags: DecisionFlags): ReviewDecision =>
-  ReviewDecision.make({
-    place: flags.out === true ? leftOut(flags.kept === true) : flags.kept === true ? kept : open,
-    accepted: flags.accepted,
-    reverted: flags.reverted,
-    edits: flags.edits
-  })
+export const fromFlags = (flags: DecisionFlags): ReviewDecision => ReviewDecision.make(decisionFromFlags(flags))
 
 /**
  * A decision read from and written to its stored flags: the codec a saved draft uses.
@@ -370,30 +395,8 @@ export const ReviewDecisionFromFlags = DecisionFlags.pipe(
   S.decodeTo(
     ReviewDecision,
     SchemaTransformation.transform({
-      decode: (flags): ReviewDecision.Encoded => ({
-        place:
-          flags.out === true
-            ? { kind: "leftOut", wasKept: flags.kept === true }
-            : flags.kept === true
-              ? { kind: "kept" }
-              : { kind: "open" },
-        accepted: flags.accepted,
-        reverted: flags.reverted,
-        edits: flags.edits
-      }),
-      encode: (decision) =>
-        DecisionFlags.make(
-          {
-            out: RowPlace.guards.leftOut(decision.place),
-            kept:
-              RowPlace.guards.kept(decision.place) ||
-              (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept),
-            accepted: decision.accepted,
-            reverted: decision.reverted,
-            edits: decision.edits
-          },
-          { disableChecks: true }
-        )
+      decode: decisionFromFlags,
+      encode: (decision) => DecisionFlags.make(flagsFromDecision(decision), { disableChecks: true })
     })
   ),
   $I.annoteSchema("ReviewDecisionFromFlags", { description: "A decision, stored as the flags drafts hold" })

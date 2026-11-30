@@ -16,7 +16,7 @@ import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
@@ -47,8 +47,10 @@ const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_ha
 type Line = Partial<Record<(typeof headings)[number], string>>
 const column = (heading: (typeof headings)[number]): number =>
   O.getOrThrow(A.findFirstIndex(headings, (candidate) => candidate === heading))
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
-  stagedTableOf({ fileName, headings, lines })
+const tableOf: {
+  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
+  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
+} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable => stagedTableOf({ fileName, headings, lines }))
 const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
 
 // Each run has SKUs of its own, so an item one run stocks is never another's.
@@ -91,7 +93,10 @@ const nothingSaid = decisionFromFlags({})
 // A row with no decision is alike to one whose decision says nothing.
 const said = (decision: O.Option<RowDecision>): RowDecision =>
   O.match(decision, { onNone: () => nothingSaid, onSome: identity })
-const alike = (a: O.Option<RowDecision>, b: O.Option<RowDecision>): boolean => same(said(a), said(b))
+const alike: {
+  (b: O.Option<RowDecision>): (a: O.Option<RowDecision>) => boolean
+  (a: O.Option<RowDecision>, b: O.Option<RowDecision>): boolean
+} = dual(2, (a: O.Option<RowDecision>, b: O.Option<RowDecision>): boolean => same(said(a), said(b)))
 
 /**
  * What a person's screen holds: the revision it read, when in the run it read it (`readAt`, the step), what it read of
@@ -126,14 +131,20 @@ const played = Effect.fnUntraced(function* (
   const run = MutableRef.incrementAndGet(runs)
   const sack = `P${run}-SACK`
   const canvas = `P${run}-CANVAS`
-  const sacks = tableOf(`sacks-${run}.csv`, [
-    { ...item, sku: sack, name: "Jute Sack", unit_cost: "5", "Net cost": "7", "Alt code": sack },
-    { ...item, sku: canvas, name: "Canvas Sack", unit_cost: "3", "Net cost": "3", "Alt code": canvas }
-  ])
-  const stockTable = tableOf(`stock-${run}.csv`, [
-    { ...item, sku: sack, name: "Jute Sack", unit_cost: "5" },
-    { ...item, sku: canvas, name: "Canvas Sack", unit_cost: "3" }
-  ])
+  const sacks = tableOf(
+    [
+      { ...item, sku: sack, name: "Jute Sack", unit_cost: "5", "Net cost": "7", "Alt code": sack },
+      { ...item, sku: canvas, name: "Canvas Sack", unit_cost: "3", "Net cost": "3", "Alt code": canvas }
+    ],
+    `sacks-${run}.csv`
+  )
+  const stockTable = tableOf(
+    [
+      { ...item, sku: sack, name: "Jute Sack", unit_cost: "5" },
+      { ...item, sku: canvas, name: "Canvas Sack", unit_cost: "3" }
+    ],
+    `stock-${run}.csv`
+  )
   const view = yield* stage(sacks).pipe(as(marcus))
   const params = { id: view.id }
   // The step the run is at: a screen read at step n read after every press of the steps before it.

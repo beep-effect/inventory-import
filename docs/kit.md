@@ -516,7 +516,7 @@ bunx oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.js
 bunx oxlint --quiet src/web/pages                                                            # hand-rolled elements, one folder
 ```
 
-**Design-system lint** (`@shadcn/lint` 0.2.5 in the root `.oxlintrc.shadcn.jsonc`, run by the app, `@inventory/ui` and `@inventory/review`; every rule an error):
+**Design-system lint** (`@shadcn/lint` 0.2.5 in the root `.oxlintrc.shadcn.jsonc`, run by the app, `@inventory/ui`, `@inventory/form` and `@inventory/review`; every rule an error):
 
 | Rule | What it catches | Fix |
 | --- | --- | --- |

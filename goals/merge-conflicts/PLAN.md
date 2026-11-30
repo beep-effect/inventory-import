@@ -18,5 +18,5 @@ from: explorations/merge-conflicts
 | 3 | `Encoded.types.test.ts` ignored and written by a turbo task before the type-check | nothing | done [notes](history/2026-11-29-step-3-encoded-generated.md) |
 | 4 | Ledgers moved to `<package>/ledgers/<law>.json` | nothing | todo |
 | 5 | Tiers in the CLI; scripts and turbo tasks in name order, by a law | the `commands-only` step that changes `package.json` scripts | todo |
-| 6 | The sweep standard and the `sweep` label check in `beep pr open` | nothing | todo |
+| 6 | The sweep standard and the `sweep` label check in `beep pr open` | nothing | done |
 | 7 | `beep conflicts census`; the 50-merge count | 1 to 6 | todo |

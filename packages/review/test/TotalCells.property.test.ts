@@ -14,6 +14,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import {
+  Action,
   act,
   emptyState,
   fixableBy,
@@ -104,21 +105,21 @@ describe("row completion at entry", () => {
     assertSome(TotalCells.text(open.view.cells, "missing"), "")
     expect(open.view.written).toEqual({ name: "File" })
     expect(read(emptyState).view).toBe(open.view)
-    const accepted = act({ ...input, state: emptyState, action: { type: "accept", rowIds: [row.id] } }).state
+    const accepted = act({ ...input, state: emptyState, action: Action.cases.accept.make({ rowIds: [row.id] }) }).state
     const proposed = read(accepted)
     assertSome(TotalCells.text(proposed.view.cells, "missing"), "Proposed")
     expect(proposed.view.written).toEqual({ name: "File", missing: "Proposed" })
     const typed = act({
       ...input,
       state: accepted,
-      action: { type: "edit", rowId: row.id, column: "missing", value: "Typed" }
+      action: Action.cases.edit.make({ rowId: row.id, column: "missing", value: "Typed" })
     }).state
     const changed = read(typed)
     assertSome(TotalCells.text(changed.view.cells, "missing"), "Typed")
     expect(rechecks).toEqual([{ name: "File", missing: "Typed" }])
-    const undone = act({ ...input, state: typed, action: { type: "undo" } }).state
+    const undone = act({ ...input, state: typed, action: Action.cases.undo.make({}) }).state
     assertSome(TotalCells.text(read(undone).view.cells, "missing"), "Proposed")
-    const redone = act({ ...input, state: undone, action: { type: "redo" } }).state
+    const redone = act({ ...input, state: undone, action: Action.cases.redo.make({}) }).state
     assertSome(TotalCells.text(read(redone).view.cells, "missing"), "Typed")
     assertSome(TotalCells.text(read(restored(saved(redone))).view.cells, "missing"), "Typed")
     assertSome(TotalCells.text(read(fromDraft(toDraft(redone))).view.cells, "missing"), "Typed")

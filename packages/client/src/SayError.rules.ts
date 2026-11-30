@@ -9,8 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { constVoid, dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -20,6 +19,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as Headers from "effect/http/Headers"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as Socket from "effect/socket/Socket"
@@ -27,6 +27,7 @@ import * as Socket from "effect/socket/Socket"
 import { toast } from "sonner"
 
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 
 import { ChunkNotLoaded } from "./Chunk.browser.ts"
 import { FileMoved } from "./File.browser.ts"
@@ -39,6 +40,37 @@ export type Said = {
   readonly sentence: string
   /** One sentence per problem, all at once, when a request or a file had several. */
   readonly problems: ReadonlyArray<string>
+  /**
+   * The reference of a failure on our side, the trace id a person can quote (decision "the reference is the trace
+   * id"): shown on a line of its own under the sentence (`referenceLine`). None for every other failure.
+   */
+  readonly reference: O.Option<TraceId>
+}
+
+/**
+ * The line a failure's reference is shown on, under its sentence: the word and the whole id, as the Activity page
+ * prints it. None for a failure that has no reference.
+ *
+ * @example referenceLine(sayError(serverError, { fields: {} })) // O.some("Reference 7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+ */
+export const referenceLine = (said: Said): O.Option<string> => O.map(said.reference, (id) => `Reference ${id}`)
+
+/**
+ * What the app does with a failure once it is said, given once at start (the app's web.main.tsx) because this
+ * package holds no runtime to log on: `failure` writes the line of a failure that is not a bug, and `defect` reports
+ * a bug under a trace it opens and answers that trace's id, the reference the person reads (decision "a defect in the
+ * browser opens a trace for its report"). Until it is given, nothing is logged and no defect has a reference.
+ */
+export type FailureReporting = {
+  readonly failure: (error: unknown) => void
+  readonly defect: (cause: Cause.Cause<unknown>) => O.Option<TraceId>
+}
+
+let reporting: FailureReporting = { failure: constVoid, defect: () => O.none() }
+
+/** Gives `sayError` the app's way to log a failure and report a defect, as `installTroubleSentences` gives words. */
+export const installFailureReporting = (next: FailureReporting): void => {
+  reporting = next
 }
 
 let troubles: Readonly<Record<string, string>> = {}
@@ -94,7 +126,9 @@ export const installRejectionSentences: {
   (rejections: S.Schema<Refusal>, words: Readonly<Record<string, (rejection: Refusal) => RefusalWords>>): void => {
     const isOne = S.is(rejections)
     const sayOne = (error: unknown): O.Option<Said> =>
-      isOne(error) ? O.some({ ...Match.valueTags(error, words), problems: A.empty<string>() }) : O.none()
+      isOne(error)
+        ? O.some({ ...Match.valueTags(error, words), problems: A.empty<string>(), reference: O.none() })
+        : O.none()
     rejectionSayers = A.append(rejectionSayers, sayOne)
   }
 )
@@ -177,23 +211,52 @@ const requestProblems: {
   return seen
 })
 
-// Weak, so a failure already logged is let go with it; Effect has no weak collection to use instead.
-const logged = new WeakSet<object>()
+// Weak, so a failure already reported is let go with it; Effect has no weak collection to use instead.
+const reported = new WeakMap<object, O.Option<TraceId>>()
 
-/** The raw failure, for whoever is debugging: in the console once, never on the screen. */
-const logOnce = (error: unknown) => {
-  if (UnknownError.isWeakKey(error)) {
-    if (logged.has(error)) return Effect.void
-    logged.add(error)
-  }
-  // A defect is logged as its whole cause: every reason, with its stack.
-  return Effect.logError("[failure]", S.is(Unexpected)(error) ? error.cause : error)
+/** The reference a 5xx answer carries in `referenceHeader`, read from the reason of an HTTP client's error. */
+const referenceOfReason = (reason: unknown): O.Option<TraceId> =>
+  P.hasProperty(reason, "response") &&
+  P.hasProperty(reason.response, "headers") &&
+  Headers.isHeaders(reason.response.headers)
+    ? O.flatMap(Headers.get(reason.response.headers, referenceHeader), S.decodeOption(TraceId))
+    : O.none()
+
+/** The reference the server gave with its answer: the app's own request's, or the request a model's call was sent in. */
+const answeredReference = (error: unknown): O.Option<TraceId> => {
+  if (HttpClientError.isHttpClientError(error)) return referenceOfReason(error.reason)
+  if (S.is(RpcClientError.RpcClientError)(error) && S.is(HttpClientError.HttpClientErrorSchema)(error.reason))
+    return referenceOfReason(error.reason.cause)
+  return O.none()
+}
+
+/**
+ * Hands a failure to the app (`installFailureReporting`) and answers its reference. A defect met in the browser, or
+ * the one a model's server sends for a failure of its own, is reported as a defect under a trace opened for it, and
+ * that trace's id is the reference; any other failure is logged, and its reference is the one the server's answer
+ * carried, if any.
+ */
+const report = (error: unknown): O.Option<TraceId> => {
+  if (S.is(Unexpected)(error)) return reporting.defect(error.cause)
+  if (isUndeclared(error)) return reporting.defect(Cause.die(error))
+  reporting.failure(error)
+  return answeredReference(error)
+}
+
+/** `report`, once per failure: a failure said twice (a toast, then an alert) is one line and one reference. */
+const reportOnce = (error: unknown): O.Option<TraceId> => {
+  if (!UnknownError.isWeakKey(error)) return report(error)
+  const before = O.fromUndefinedOr(reported.get(error))
+  if (O.isSome(before)) return before.value
+  const reference = report(error)
+  reported.set(error, reference)
+  return reference
 }
 
 /**
  * Says any failure the browser can meet: a typed API error, a refused request, the network, a server error or an
- * answer that could not be read. `fields` gives the screen's own names for a form's fields. The raw failure goes to
- * the console, once.
+ * answer that could not be read. `fields` gives the screen's own names for a form's fields. The failure goes to the
+ * app's log once (`installFailureReporting`), and a failure on our side comes back with its reference.
  *
  * @example sayError(networkFailure).sentence // "The server could not be reached. Check the connection and try again."
  */
@@ -201,17 +264,18 @@ export const sayError: {
   (options: { readonly fields: Readonly<Record<string, string>> }): (error: unknown) => Said
   (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): Said
 } = dual(2, (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): Said => {
-  Effect.runFork(logOnce(error))
+  const reference = reportOnce(error)
   return O.match(worded(error, options), {
     onNone: () => said("Something went wrong", "Try again, and reload the page if it keeps happening."),
-    onSome: identity
+    // Only a failure on our side has a reference: a refusal is the app working, and reads as it did.
+    onSome: (words) => (words === ourSide ? { ...ourSide, reference } : words)
   })
 })
 
 const said: {
   (sentence: string): (title: string) => Said
   (title: string, sentence: string): Said
-} = dual(2, (title: string, sentence: string): Said => ({ title, sentence, problems: [] }))
+} = dual(2, (title: string, sentence: string): Said => ({ title, sentence, problems: [], reference: O.none() }))
 
 /** The words a failure has of its own, and none for one that would read "Something went wrong". */
 const worded: {
@@ -249,7 +313,8 @@ const worded: {
             problems.length === 1
               ? A.headNonEmpty(problems)
               : `${problems.length} things need a look before it can be saved.`,
-          problems: problems.length > 1 ? problems : []
+          problems: problems.length > 1 ? problems : [],
+          reference: O.none()
         })
       })
     }),
@@ -357,8 +422,17 @@ export const toastError: {
     const action = O.orElse(O.fromUndefinedOr(options.action), () =>
       S.is(ChunkNotLoaded)(error) ? O.some(reloadAction) : O.none()
     )
+    const sentence = O.match(options.lead, {
+      onNone: () => said.sentence,
+      onSome: (lead) => `${lead} ${said.sentence}`
+    })
     toast.error(said.title, {
-      description: O.match(options.lead, { onNone: () => said.sentence, onSome: (lead) => `${lead} ${said.sentence}` }),
+      // The reference is a line of its own under the sentence (decision "the reference on its own line"): the
+      // description keeps the line break.
+      ...O.match(referenceLine(said), {
+        onNone: () => ({ description: sentence }),
+        onSome: (line) => ({ description: `${sentence}\n${line}`, style: { whiteSpace: "pre-line" } })
+      }),
       ...R.getSomes({ action })
     })
   }
@@ -397,14 +471,16 @@ export const toastCause: {
 const unreached: Said = {
   title: "The server could not be reached",
   sentence: "Check the connection and try again. Nothing was lost on this page.",
-  problems: []
+  problems: [],
+  reference: O.none()
 }
 // A server error does not say whether the request was applied: a command can be stored and its answer lost on the way
 // back, and a second press is a new command. So the sentence never says "nothing was changed"; it says to look first.
 const ourSide: Said = {
   title: "Something went wrong on our side",
   sentence: "It may not have gone through. Reload the page to see what is stored before trying again.",
-  problems: []
+  problems: [],
+  reference: O.none()
 }
 // A read or a write that waited for its view and ran out of time (`ConsistencyTimeout`): from a command it was stored
 // and only the view is behind, from a read nothing was sent, and the error does not say which. So the words are its
@@ -412,7 +488,8 @@ const ourSide: Said = {
 const behind: Said = {
   title: "This is taking longer than usual",
   sentence: "The page has not caught up yet. Reload it in a moment to see what is stored before trying again.",
-  problems: []
+  problems: [],
+  reference: O.none()
 }
 /**
  * The words for a chosen file the browser would not keep, as the Upload step shows them beside the file's name for
@@ -422,7 +499,8 @@ export const fileNotKept: Said = {
   title: "This browser would not keep your progress",
   sentence:
     "Your work on this page is fine, but a refresh would lose it. Finish here, or allow this site to store data.",
-  problems: []
+  problems: [],
+  reference: O.none()
 }
 /**
  * The words for a chunk of the page's code that did not load (`ChunkNotLoaded`): after a deploy the page is older than
@@ -432,7 +510,8 @@ export const fileNotKept: Said = {
 export const newerVersion: Said = {
   title: "A newer version is out",
   sentence: "Reload to carry on.",
-  problems: []
+  problems: [],
+  reference: O.none()
 }
 /**
  * The button that goes with `newerVersion`: it reloads the page when pressed, and only then. Saved progress brings the
@@ -446,17 +525,20 @@ export const reloadAction: { readonly label: string; readonly onClick: () => voi
 const fileMoved: Said = {
   title: "The file was not read",
   sentence: "The file was moved or changed, choose it again.",
-  problems: []
+  problems: [],
+  reference: O.none()
 }
 const tooMany: Said = {
   title: "Too many requests at once",
   sentence: "Wait a few seconds and try again.",
-  problems: []
+  problems: [],
+  reference: O.none()
 }
 const unreadable: Said = {
   title: "The server's answer could not be read",
   sentence: "Reload the page and try again.",
-  problems: []
+  problems: [],
+  reference: O.none()
 }
 
 /**

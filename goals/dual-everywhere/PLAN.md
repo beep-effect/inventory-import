@@ -23,6 +23,11 @@ The counts are from 2026-11-29. A lane runs `bun run beep laws places <folder>`,
 runs `bun run beep laws lower`, and commits the ledger with the code. `apps/inventory/scripts/*.mjs` (6 places) wait
 for their port to commands (goals/commands-only) rather than being rewritten here.
 
+## Lane progress
+
+- Catalog domain is done. The ledger records zero places, the package type-check passed, and 293 focused tests passed.
+- Access domain and host are done. The ledger records zero places, both package type-checks passed, and 23 focused tests passed.
+
 ## Current blocker
 
 None. Step 3 is open to any lane.

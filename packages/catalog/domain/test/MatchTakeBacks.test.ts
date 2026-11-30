@@ -73,22 +73,30 @@ type Line = Partial<Record<(typeof headings)[number], string>>
 const column = (heading: (typeof headings)[number]): number =>
   O.getOrThrow(A.findFirstIndex(headings, (candidate) => candidate === heading))
 
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
-  stagedTableOf({ fileName, headings, lines })
+const tableOf: {
+  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
+  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
+} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable => stagedTableOf({ fileName, headings, lines }))
 
 const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
-const stocked = tableOf("stocked.csv", [
-  { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
-  { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
-])
+const stocked = tableOf(
+  [
+    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
+    { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
+  ],
+  "stocked.csv"
+)
 /** Rows 2 and 3 have a stored item; rows 4 and 5 share a SKU; row 6 is new. */
-const reviewed = tableOf("reviewed.csv", [
-  { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00", "Alt code": "ZZZ-0001" },
-  { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Alt code": "ZZZ-0002", "Net cost": "call" },
-  { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
-  { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
-  { ...item, sku: "CCC-0001", name: "Hemp Rope", unit_cost: "4", "Alt code": "XXX-0001" }
-])
+const reviewed = tableOf(
+  [
+    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00", "Alt code": "ZZZ-0001" },
+    { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Alt code": "ZZZ-0002", "Net cost": "call" },
+    { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
+    { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
+    { ...item, sku: "CCC-0001", name: "Hemp Rope", unit_cost: "4", "Alt code": "XXX-0001" }
+  ],
+  "reviewed.csv"
+)
 
 const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
 
@@ -212,8 +220,8 @@ describe("what a match took back from the stored decisions", () => {
       it.effect("names at most 200 rows, the first in the file's order, and counts them all", () =>
         Effect.gen(function* () {
           const many = tableOf(
-            "many.csv",
-            A.makeBy(205, (index) => ({ ...item, sku: `DDD-${1000 + index}`, name: `Part ${index}`, unit_cost: "1" }))
+            A.makeBy(205, (index) => ({ ...item, sku: `DDD-${1000 + index}`, name: `Part ${index}`, unit_cost: "1" })),
+            "many.csv"
           )
           const { imports, view, params } = yield* seeded(many)
           // Every row accepted a proposal for the unit, in no particular order.
@@ -320,9 +328,10 @@ describe("a Replace across a re-match of another column", () => {
       () =>
         Effect.gen(function* () {
           // Row 2 says exactly what the stored item says under "unit_cost"; under "Net cost" its cost does not read.
-          const agreeing = tableOf("agreeing.csv", [
-            { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "call" }
-          ])
+          const agreeing = tableOf(
+            [{ ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "call" }],
+            "agreeing.csv"
+          )
           const { imports, view, params } = yield* seeded(agreeing)
           yield* imports
             .decide({
@@ -350,9 +359,10 @@ describe("a Replace across a re-match of another column", () => {
       () =>
         Effect.gen(function* () {
           // Row 2 reads (cost 4.58, quantity 10) and differs from its stored item on the name and the cost.
-          const table = tableOf("displaced.csv", [
-            { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "4.58", "Net cost": "9.99" }
-          ])
+          const table = tableOf(
+            [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "4.58", "Net cost": "9.99" }],
+            "displaced.csv"
+          )
           const replace = flags({ "row-2": { stored: "replace" } })
           const { imports, view, params } = yield* seeded(table)
           yield* imports
@@ -751,9 +761,10 @@ describe("what changes between a judgement of the decisions and its write", () =
   // Row 2 costs 9.00 under "unit_cost" and 3 under "Net cost"; nothing is stocked under its SKU when it is judged.
   // Stocked at 3, a Replace made while the cost read "unit_cost" would compare otherwise under "Net cost": a take-back
   // comes only from a column matched again after the decision, never from an item stocked in between.
-  const lone = tableOf("lone.csv", [
-    { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "Net cost": "3" }
-  ])
+  const lone = tableOf(
+    [{ ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "Net cost": "3" }],
+    "lone.csv"
+  )
   const replace = flags({ "row-2": { stored: "replace" } })
 
   /** What `windowed` hands a test: the endpoints on the windowed store, the import, its match, and the store's tries. */
