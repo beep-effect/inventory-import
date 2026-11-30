@@ -17,6 +17,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -31,10 +32,12 @@ import {
   DraftMoved,
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -434,14 +437,18 @@ const perform = (input: {
           })
           return happened(DraftEvent.ConfirmFailed({ id: sent }))
         }
+        // The press's own id, made once here and sent again with any retry of this request, and what the view the
+        // screen holds names of the import (its last change, and what a confirm would do): the server sends both to
+        // the catalog's model, which refuses a confirm of anything else than the screen was shown.
+        const commandId = ConfirmId.make(SecureRandom.uuidV4Unsafe())
+        const named = pressOf(O.flatMap(importView(id).peek(registry), (view) => view.press))
+        // Its bounds are checked as the confirm is encoded, as before.
+        const payload = ConfirmRequest.make(
+          { commandId, seen: named.seen, shown: named.shown, revision, madeOn, ...delta },
+          { disableChecks: true }
+        )
         catalogRuntime().runFork(
-          call((api) =>
-            api.imports.commit({
-              params: { id },
-              // Its bounds are checked as the confirm is encoded, as before.
-              payload: ConfirmRequest.make({ revision, madeOn, ...delta }, { disableChecks: true })
-            })
-          ).pipe(
+          call((api) => api.imports.commit({ params: { id }, payload })).pipe(
             onceEnded((exit) =>
               Exit.match(exit, {
                 onSuccess: (view) => {
@@ -712,7 +719,7 @@ const askedWhere = perKey((_id: ImportId) => Atom.make<O.Option<string>>(O.none(
  * Follows one import's draft while its Review step is drawn: the step is on screen from when this is mounted until it
  * is let go, and every view of the import the tab comes to hold is handed to the machine.
  */
-export const followDraft = perKey((id: ImportId) =>
+const followDraftIn = ({ id, modeled }: { readonly id: ImportId; readonly modeled: boolean }) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
       const registry = get.registry
@@ -723,12 +730,12 @@ export const followDraft = perKey((id: ImportId) =>
           take: (kept) => registry.set(draftEvents(id), DraftEvent.TakenUp({ here: false, kept }))
         })
       // What this browser kept of the person's waiting rows (from before a reload) comes back with the step.
-      registry.set(draftEvents(id), DraftEvent.Opened({ kept: keptWaiting({ registry, id }) }))
+      registry.set(draftEvents(id), DraftEvent.Opened({ kept: modeled ? O.none() : keptWaiting({ registry, id }) }))
       // And what the person's tabs that are gone kept for it: taken up by this one (never from a tab still open).
-      takeUp()
+      if (!modeled) takeUp()
       // Drawn before this tab's id is its own (the page has just started): its own kept rows, and the gone tabs',
       // are read once it is, and taken into the draft as it stands then; nothing is written over them before.
-      if (O.isNone(registry.get(thisTab))) {
+      if (!modeled && O.isNone(registry.get(thisTab))) {
         let read = false
         get.subscribe(thisTab, (tab) => {
           if (read || O.isNone(tab)) return
@@ -775,7 +782,12 @@ export const followDraft = perKey((id: ImportId) =>
     }),
     0
   )
-)
+
+/** Follow a draft whose review still uses the legacy HTTP saves. */
+export const followDraft = perKey((id: ImportId) => followDraftIn({ id, modeled: false }))
+
+/** Follow the endpoint's confirm state without restoring its previous local row-save queue. */
+export const followModelDraft = perKey((id: ImportId) => followDraftIn({ id, modeled: true }))
 
 /** Where this browser keeps one import's review for the person signed in: the undo history behind the decisions. */
 const progressFor: {

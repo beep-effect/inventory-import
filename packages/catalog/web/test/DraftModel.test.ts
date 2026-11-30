@@ -7,12 +7,17 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { identity, pipe } from "effect/Function"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { vi } from "vitest"
 
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -30,7 +35,9 @@ import { Member } from "@inventory/kernel/Member"
 import { ReviewDecision } from "@inventory/review/ReviewDecision"
 import { Act } from "@inventory/review/ReviewTypes"
 
+import { liveReview, liveReviewPress, liveReviewWaiting } from "../src/LiveReview.atoms.ts"
 import { QueuedReviewAct, ReviewActEntry } from "../src/internal/QueuedReviewAct.schema.ts"
+import { retryQueuedReviewAct } from "../src/internal/retryQueuedReviewAct.ts"
 import { acknowledgeAct, resumeActs, sendNextAct } from "../src/internal/reviewActQueue.ts"
 import {
   ReviewQueueNotKept,
@@ -40,7 +47,7 @@ import {
 } from "../src/internal/reviewActStorage.ts"
 import { queueHistoryPress, readReviewHistory } from "../src/internal/reviewHistoryAct.ts"
 import { queuePressOnReview } from "../src/internal/reviewPressAct.ts"
-import { sendQueuedReviewAct } from "../src/internal/sendQueuedReviewAct.ts"
+import { QueuedActRefused, attemptQueuedReviewAct, sendQueuedReviewAct } from "../src/internal/sendQueuedReviewAct.ts"
 import { modelWorld } from "./support/modelWorld.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
@@ -238,6 +245,26 @@ it.effect(
   })
 )
 
+it.effect(
+  "a queued row command reports a declared conflict as held and leaves the accepted row intact",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const world = yield* staged
+    const first = yield* world.memberAs(ana)
+    const behind = yield* world.memberAs(dana)
+    yield* first.DecideRow(press, { commandId: firstId }).pipe(Effect.orDie)
+    yield* world.drain
+    const act = QueuedReviewAct.make({
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c68"),
+      command: DecideRow.Command.make({ ...press, step: "stale-row", flags: '{"edits":{"name":"Stale"}}' })
+    })
+    const refusal = yield* Effect.flip(attemptQueuedReviewAct({ client: behind, act })).pipe(Effect.orDie)
+    expect(S.is(QueuedActRefused)(refusal)).toBe(true)
+    expect(refusal).toMatchObject({ outcome: "Held" })
+    const picture = yield* behind.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(picture.own).toMatchObject({ "row-2": { change: 1, by: ana.id } })
+  })
+)
+
 const undoId = RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65")
 const redoId = RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c66")
 
@@ -404,5 +431,118 @@ it.effect(
     yield* world.drain
     const redone = yield* client.MySteps({ importId }).pipe(Effect.orDie)
     expect(redone.entries).toContainEqual(expect.objectContaining({ step: redoId, change: 4, inForce: true }))
+  })
+)
+
+it.effect(
+  "a row from a stale review is retried only if the group's recorded rows leave it untouched",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const twoRows = StagedTable.make({
+      ...table,
+      rows: [...table.rows, { rowNumber: 3, cells: [StagedCell.make({ text: "HB-9", shown: O.none() })] }]
+    })
+    const world = yield* modelWorld({ importId, table: twoRows, owner: ana, members: [ana, dana] })
+    const client = yield* world.memberAs(ana)
+    const other = yield* world.memberAs(dana)
+    const before = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
+    yield* other
+      .DecideGroup({
+        importId,
+        step: "other-group",
+        opening: 0,
+        seen: 0,
+        madeOn: 0,
+        patch: '[{"kind":"leaveOut"}]',
+        rows: '[["row-2"]]',
+        count: 1,
+        label: "Leave out group"
+      })
+      .pipe(Effect.orDie)
+    yield* world.drain
+    const read = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(read.lastGroup).toBe(1)
+    const untouched = QueuedReviewAct.make({
+      commandId: firstId,
+      command: DecideRow.Command.make({ ...press, row: RowId.make("row-3"), step: "leave-out-3" })
+    })
+    const touched = QueuedReviewAct.make({ commandId: undoId, command: DecideRow.Command.make(press) })
+    for (const act of [untouched, touched]) {
+      const error = yield* Effect.flip(attemptQueuedReviewAct({ client, act })).pipe(Effect.orDie)
+      const refusal = yield* S.decodeUnknownEffect(QueuedActRefused)(error).pipe(Effect.orDie)
+      expect(refusal.outcome).toBe("ByTheGroupsRows")
+      const early = yield* retryQueuedReviewAct({ client, act, refusal, read: before }).pipe(Effect.orDie)
+      expect(early.kind).toBe("hold")
+      const now = yield* retryQueuedReviewAct({ client, act, refusal, read }).pipe(Effect.orDie)
+      expect(now.kind).toBe(act === touched ? "hold" : "send")
+      if (now.kind === "send") {
+        expect(now.act.commandId).not.toBe(act.commandId)
+        yield* sendQueuedReviewAct({ client, act: now.act }).pipe(Effect.orDie)
+      }
+    }
+    yield* world.drain
+    const seen = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(seen.own).toMatchObject({ "row-3": { change: 2, by: ana.id } })
+  })
+)
+
+it.effect(
+  "the live press atom saves a command before recording it and clears the queue after the model read includes it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const writes: Array<string> = []
+    const saved = MutableHashMap.empty<string, string>()
+    const storage = {
+      get length() {
+        return MutableHashMap.size(saved)
+      },
+      key: (index: number) =>
+        pipe(
+          saved,
+          MutableHashMap.keys,
+          A.fromIterable,
+          A.get(index),
+          O.match({ onNone: () => null, onSome: identity })
+        ),
+      getItem: (key: string) => pipe(saved, MutableHashMap.get(key), O.match({ onNone: () => null, onSome: identity })),
+      setItem: (key: string, value: string) => {
+        writes.push(value)
+        MutableHashMap.set(saved, key, value)
+      },
+      removeItem: (key: string) => {
+        MutableHashMap.remove(saved, key)
+      }
+    }
+    yield* Effect.acquireRelease(
+      Effect.sync(() => vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage })),
+      () => Effect.sync(() => vi.unstubAllGlobals())
+    )
+    const world = yield* staged
+    const client = yield* world.memberAs(ana)
+    const registry = yield* world.registryAs(ana)
+    const read = liveReview(importId)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(read)),
+      (release) => Effect.sync(release)
+    )
+    yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    registry.set(
+      liveReviewPress(importId),
+      Act.cases.row.make({
+        type: "row",
+        step: "live-edit",
+        row: "row-2",
+        label: "Leave out row 2",
+        decision: ReviewDecision.make({ place: { kind: "leftOut", wasKept: false } })
+      })
+    )
+    yield* world.drain
+    const offered = yield* client.MySteps({ importId }).pipe(Effect.orDie)
+    expect(offered.entries).toContainEqual(expect.objectContaining({ step: "live-edit", inForce: true }))
+    yield* AtomRegistry.toStream(registry, liveReviewWaiting(importId)).pipe(
+      Stream.filter((waiting) => waiting === 0),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    expect(A.some(writes, (saved) => Str.includes('"state":"waiting"')(saved))).toBe(true)
+    expect(A.some(writes, (saved) => Str.includes('"state":"sent"')(saved))).toBe(true)
   })
 )

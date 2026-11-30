@@ -154,7 +154,7 @@ export const digestOf = Effect.fn("Confirm.digestOf")(function* (
     Effect.mapError(() => Invariant.make({ message: "The confirm picture could not be encoded" }))
   )
   const bytes = yield* Effect.tryPromise({
-    try: () => globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(json)),
+    try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(json)),
     catch: () => Invariant.make({ message: "The confirm picture could not be hashed" })
   })
   const hex = yield* encodeHex(new Uint8Array(bytes)).pipe(

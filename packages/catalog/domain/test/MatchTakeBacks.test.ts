@@ -67,7 +67,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
-import { as, dana, marcus, stagedTableOf } from "./support.ts"
+import { as, confirmPress, dana, marcus, stagedTableOf } from "./support.ts"
 import { stage } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
@@ -131,7 +131,7 @@ const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Ret
     .commit({
       params: { id: first.id },
       payload: ConfirmRequest.make(
-        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -227,7 +227,7 @@ describe("what a match took back from the stored decisions", () => {
             .commit({
               params,
               payload: ConfirmRequest.make(
-                { revision: again.revision, madeOn: {}, set: {}, clear: [] },
+                { ...confirmPress(), revision: again.revision, madeOn: {}, set: {}, clear: [] },
                 { disableChecks: true }
               )
             })
@@ -356,6 +356,7 @@ describe("a Replace across a re-match of another column", () => {
               params,
               payload: ConfirmRequest.make(
                 {
+                  ...confirmPress(),
                   revision: saved.revision,
                   madeOn: { "row-3": view.revision },
                   set: replace,
@@ -817,7 +818,7 @@ describe("a draft that keeps changing under a request", () => {
               .commit({
                 params,
                 payload: ConfirmRequest.make(
-                  { revision: view.revision, madeOn: {}, set: {}, clear: [] },
+                  { ...confirmPress(), revision: view.revision, madeOn: {}, set: {}, clear: [] },
                   { disableChecks: true }
                 )
               })
@@ -881,6 +882,7 @@ describe("a madeOn key that names no row of the save", () => {
             params,
             payload: ConfirmRequest.make(
               {
+                ...confirmPress(),
                 revision: saved.revision,
                 madeOn: { "row-2": saved.revision, "not-a-row": 999_999 },
                 set,
@@ -1008,7 +1010,7 @@ describe("what changes between a judgement of the decisions and its write", () =
         .commit({
           params: { id: first.id },
           payload: ConfirmRequest.make(
-            { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+            { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -1124,6 +1126,7 @@ describe("what changes between a judgement of the decisions and its write", () =
             params,
             payload: ConfirmRequest.make(
               {
+                ...confirmPress(),
                 revision: matched.revision,
                 madeOn: { "row-2": view.revision },
                 set: replace,
@@ -1177,6 +1180,7 @@ describe("what changes between a judgement of the decisions and its write", () =
               params,
               payload: ConfirmRequest.make(
                 {
+                  ...confirmPress(),
                   revision: matched.revision,
                   madeOn: { "row-2": view.revision },
                   set: replace,

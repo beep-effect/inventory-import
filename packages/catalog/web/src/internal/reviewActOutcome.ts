@@ -24,7 +24,7 @@ type Kind = keyof Rejections
 type ActRefusal = { readonly [K in Kind]: readonly [kind: K, rejection: Rejections[K]] }[Kind]
 
 /** How the queue settles a refusal or waits for information it needs. */
-const Outcome = S.Literals([
+export const Outcome = S.Literals([
   "Held",
   "HeldThenSentAgain",
   "ByTheGroupsRows",
@@ -35,6 +35,17 @@ const Outcome = S.Literals([
   "NotSaved"
 ]).annotate({ description: "The queue's disposition for a review command refusal" })
 export type Outcome = typeof Outcome.Type
+export declare namespace Outcome {
+  export type Encoded =
+    | "Held"
+    | "HeldThenSentAgain"
+    | "ByTheGroupsRows"
+    | "SentAgainWithout"
+    | "PressAgain"
+    | "StaysUntil"
+    | "NamedAndDropped"
+    | "NotSaved"
+}
 
 const held = constant("Held" as const)
 const heldThenSentAgain = constant("HeldThenSentAgain" as const)

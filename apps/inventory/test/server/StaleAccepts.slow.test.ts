@@ -37,6 +37,7 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("an accept made before its field's column was matched again", (it) => {
@@ -107,6 +108,7 @@ layer(TypedApp)("an accept made before its field's column was matched again", (i
             params,
             payload: ConfirmRequest.make(
               {
+                ...pressed(after),
                 revision: after.revision,
                 madeOn: { "row-55": staged.revision },
                 set: { "row-55": mine["row-55"] },

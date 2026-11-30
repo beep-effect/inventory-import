@@ -10,7 +10,9 @@ import * as S from "effect/Schema"
 
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 
+import { ConfirmId } from "../values/ConfirmId.id.ts"
 import { RowId } from "../values/RowId.id.ts"
+import { SeenChange, ShownDigest } from "./Press.payload.ts"
 import { DecisionDelta, clearsNoRowItSets } from "./values/DecisionDelta.value.ts"
 import { RowDecision, noEdits } from "./values/RowDecision.value.ts"
 import { RowKey } from "./values/RowKey.value.ts"
@@ -99,12 +101,28 @@ export declare namespace SaveRequest {
 }
 
 /**
- * What a confirm sends: the revision of the draft its screen shows, and the person's own decisions that screen
- * holds and the server has not been sent yet, with the revision those were made on. Never anybody else's decision,
- * and never one the screen did not show.
+ * What a confirm sends: the press's own id, the import's last change its screen had received and the digest of what
+ * it was shown (`ImportView.press`), which the server names in the command it sends the catalog's model; and, for the
+ * write that stays on D1 until the model writes the items, the revision of the draft its screen shows and the person's
+ * own decisions that screen holds and the server has not been sent yet, with the revision those were made on. Never
+ * anybody else's decision, and never one the screen did not show.
  */
 export class ConfirmRequest extends S.Opaque<ConfirmRequest, { readonly brand: unique symbol }>()(
   S.Struct({
+    commandId: ConfirmId.annotateKey({
+      description:
+        "An id made once for this press and sent again with a retry of it: the confirm's own id once it is written. A confirm sent twice under one id is answered as the first one was, and writes once",
+      messageMissingKey: "Send `commandId`: an id made once for this press."
+    }),
+    seen: SeenChange.annotateKey({
+      description: "The import's last change as the confirming screen had it (`ImportView.press.seen`)",
+      messageMissingKey: "Send `seen`: the import's last change as this screen last read it."
+    }),
+    shown: ShownDigest.annotateKey({
+      description:
+        "What every row becomes, as the confirming screen was shown it (`ImportView.press.shown`). Refused when the confirm would now do something else",
+      messageMissingKey: "Send `shown`: the digest of what this screen showed (`ImportView.press.shown`)."
+    }),
     revision: Revision.annotate({
       description:
         "The draft's revision as the confirming screen last read it: `ImportView.revision`, or the `revision` a save of this screen's answered with, but only when that save answered `changed: true` with exactly one more than the revision the screen held. Otherwise somebody else's decision may be in it, and the screen reads the import again before it confirms",
@@ -121,12 +139,15 @@ export class ConfirmRequest extends S.Opaque<ConfirmRequest, { readonly brand: u
     .annotate({
       identifier: "ConfirmRequest",
       description:
-        "A confirm: the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)"
+        "A confirm: the press's id, the last change and the digest its screen was shown, the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)"
     })
 ) {}
 /** `ConfirmRequest` on the wire. */
 export declare namespace ConfirmRequest {
   export interface Encoded {
+    readonly commandId: string
+    readonly seen: number
+    readonly shown: string
     readonly revision: number
     readonly madeOn: { readonly [rowId: string]: number }
     readonly set: SavedDecisions.Encoded

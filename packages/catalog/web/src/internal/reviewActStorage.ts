@@ -12,6 +12,7 @@ import * as Str from "effect/String"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { BrowserStorage } from "@inventory/client/Storage"
+import { RequestId } from "@inventory/kernel/Ids"
 import { progressKey } from "@inventory/review/SavedProgress"
 
 import { ReviewActEntry } from "./QueuedReviewAct.schema.ts"
@@ -28,6 +29,7 @@ export declare namespace StoredReviewQueue {
 }
 
 const QueueText = S.fromJsonString(StoredReviewQueue)
+const decodeQueue = S.decodeOption(QueueText)
 
 const progressPrefix = progressKey({ organizationId: "", memberId: "", screen: "" })
 const escapedScreen = (screen: string): string =>
@@ -53,6 +55,51 @@ export const reviewQueueKey = (scope: {
   readonly importId: ImportId
   readonly tab: string
 }): string => progressKey({ ...scope, screen: `import:${scope.importId}:acts:${scope.tab}` })
+
+/** The other tabs' saved queues for the same member and import. */
+export const otherReviewQueues = (input: {
+  readonly key: string
+  readonly tab: string
+  readonly storage: Pick<BrowserStorage, "keys">
+}): ReadonlyArray<{ readonly tab: string; readonly key: string }> => {
+  const prefix = Str.slice(0, Str.length(input.key) - Str.length(escapedScreen(input.tab)))(input.key)
+  return O.match(input.storage.keys(), {
+    onNone: () => [],
+    onSome: (keys) =>
+      A.getSomes(
+        A.map(keys, (key) => {
+          if (key === input.key || !Str.startsWith(prefix)(key)) return O.none()
+          const tab = Str.slice(Str.length(prefix))(key)
+          return S.is(RequestId)(tab) ? O.some({ tab, key }) : O.none()
+        })
+      )
+  })
+}
+
+/** Whether this tab has a saved review act that still needs to be sent or settled. */
+export const tabHasReviewActs = (input: {
+  readonly tab: string
+  readonly storage: Pick<BrowserStorage, "keys" | "read">
+}): boolean => {
+  const { tab, storage } = input
+  const start = escapedScreen("import:")
+  const end = escapedScreen(`:acts:${tab}`)
+  return O.exists(storage.keys(), (keys) =>
+    A.some(keys, (key) => {
+      const [namespace, version, , , screen, ...extra] = Str.split(":")(key)
+      return (
+        namespace === "progress" &&
+        version === "v1" &&
+        A.isReadonlyArrayEmpty(extra) &&
+        typeof screen === "string" &&
+        Str.startsWith(start)(screen) &&
+        Str.endsWith(end)(screen) &&
+        S.is(ImportId)(Str.slice(Str.length(start), Str.length(screen) - Str.length(end))(screen)) &&
+        O.exists(O.flatMap(storage.read(key), decodeQueue), (queue) => O.exists(queue, A.isReadonlyArrayNonEmpty))
+      )
+    })
+  )
+}
 
 /** Discard the obsolete records before restoring the act queue. Browser storage may be unavailable. */
 const dropLegacyReviewQueues = (storage: Pick<BrowserStorage, "keys" | "remove">): void => {
