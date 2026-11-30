@@ -96,7 +96,9 @@ profile, its copied tests included, with no override.
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
   same way, and an endpoint group names each endpoint as a `const` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
-  states `Effect.fn.Return<A, E, R>` (`fn-return:check`); every named generator of two values or more is `dual`, its
+  states `Effect.fn.Return<A, E, R>`, and no function returns `Effect.gen(…)` but is written `Effect.fn` or
+  `Effect.fnUntraced` (`fn-return:check`; the wrapped generators' ledger, `ledgers/fn-gen.json`, holds the tests'
+  `it.effect` callbacks and only falls until goals/fn-gen-everywhere deletes it); every named generator of two values or more is `dual`, its
   subject first, and so is every plain function named at module scope but a React hook (`dual:check`, beside its
   older rule on helpers that name their subject; the plain functions' ledger, `ledgers/dual.json`, only falls until
   goals/dual-everywhere deletes it); every exported schema
