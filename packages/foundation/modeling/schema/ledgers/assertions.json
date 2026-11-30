@@ -1,0 +1,7 @@
+{
+  "packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts": 14,
+  "packages/foundation/modeling/schema/src/LiteralKit/internal/builders.ts": 10,
+  "packages/foundation/modeling/schema/src/SchemaUtils/internal/staticDescriptors.ts": 1,
+  "packages/foundation/modeling/schema/src/SchemaUtils/withStatics.ts": 1,
+  "packages/foundation/modeling/schema/test/LiteralKit.test.ts": 16
+}
