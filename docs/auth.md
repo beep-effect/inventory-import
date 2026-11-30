@@ -49,8 +49,10 @@ browser ── cookie inventory.session_token ──> Worker
   on the server. A refused switch
   clears the active organization (Better Auth's behaviour); the person then acts in their earliest one.
 - **The browser** (`@inventory/access-web/Session`, set up by the app's `src/web/lib/Actor.atoms.ts`) asks once per page load: `GET /api/v1/identity/session` answers status,
-  email, actor, organizations and the sign-in features, held by the `session` atom (never asked again on its own). A
-  signed-out visit logs no failed request. Signing in, creating an organization or switching asks the session again,
+  email, actor, organizations and the sign-in features, held by the `session` atom (never asked again on its own).
+  At the first read, the atom starts loading the shared session decoder on the installed page runtime alongside the
+  request. The decoder reads the response text through the session contract. A signed-out visit logs no failed request.
+  Signing in, creating an organization or switching asks the session again,
   and every read is kept per member and organization, so the screens start from nothing for the new one; signing out
   lets every read go and reloads the page, so nothing the previous person saw stays in memory. `SignedIn` shows
   the sign-in screen, the "create your organization" screen, or the app.
