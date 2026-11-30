@@ -10,58 +10,8 @@
 
 import type { Curie, VocabShape } from "@beep/identity/Vocab"
 
-/** The W3C and schema.org terms a projection may name, by prefix: each namespace IRI and its local names. */
+/** The W3C terms a projection may name, by prefix: each namespace IRI and its local names. */
 const W3cVocab = {
-  dcat: {
-    iri: "http://www.w3.org/ns/dcat#",
-    terms: [
-      "Catalog",
-      "CatalogRecord",
-      "DataService",
-      "Dataset",
-      "DatasetSeries",
-      "Distribution",
-      "Relationship",
-      "Resource",
-      "Role",
-      "accessService",
-      "accessURL",
-      "bbox",
-      "byteSize",
-      "catalog",
-      "centroid",
-      "compressFormat",
-      "contactPoint",
-      "dataset",
-      "distribution",
-      "downloadURL",
-      "endDate",
-      "endpointDescription",
-      "endpointURL",
-      "first",
-      "hadRole",
-      "inCatalog",
-      "inSeries",
-      "keyword",
-      "landingPage",
-      "last",
-      "mediaType",
-      "next",
-      "packageFormat",
-      "prev",
-      "qualifiedRelation",
-      "record",
-      "resource",
-      "servesDataset",
-      "service",
-      "spatialResolutionInMeters",
-      "startDate",
-      "temporalResolution",
-      "theme",
-      "themeTaxonomy",
-      "version"
-    ] as const
-  },
   rdf: {
     iri: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
     terms: [
@@ -170,142 +120,23 @@ const W3cVocab = {
       "sameAs",
       "versionInfo"
     ] as const
-  },
-  dcterms: {
-    iri: "http://purl.org/dc/terms/",
-    terms: [
-      "Agent",
-      "AgentClass",
-      "BibliographicResource",
-      "Box",
-      "DCMIType",
-      "DDC",
-      "FileFormat",
-      "Frequency",
-      "IMT",
-      "ISO3166",
-      "ISO639-2",
-      "ISO639-3",
-      "Jurisdiction",
-      "LCC",
-      "LCSH",
-      "LicenseDocument",
-      "LinguisticSystem",
-      "Location",
-      "LocationPeriodOrJurisdiction",
-      "MESH",
-      "MediaType",
-      "MediaTypeOrExtent",
-      "MethodOfAccrual",
-      "MethodOfInstruction",
-      "NLM",
-      "Period",
-      "PeriodOfTime",
-      "PhysicalMedium",
-      "PhysicalResource",
-      "Point",
-      "Policy",
-      "ProvenanceStatement",
-      "RFC1766",
-      "RFC3066",
-      "RFC4646",
-      "RFC5646",
-      "RightsStatement",
-      "SizeOrDuration",
-      "Standard",
-      "TGN",
-      "UDC",
-      "URI",
-      "W3CDTF",
-      "abstract",
-      "accessRights",
-      "accrualMethod",
-      "accrualPeriodicity",
-      "accrualPolicy",
-      "alternative",
-      "audience",
-      "available",
-      "bibliographicCitation",
-      "conformsTo",
-      "contributor",
-      "coverage",
-      "created",
-      "creator",
-      "date",
-      "dateAccepted",
-      "dateCopyrighted",
-      "dateSubmitted",
-      "description",
-      "educationLevel",
-      "extent",
-      "format",
-      "hasFormat",
-      "hasPart",
-      "hasVersion",
-      "identifier",
-      "instructionalMethod",
-      "isFormatOf",
-      "isPartOf",
-      "isReferencedBy",
-      "isReplacedBy",
-      "isRequiredBy",
-      "isVersionOf",
-      "issued",
-      "language",
-      "license",
-      "mediator",
-      "medium",
-      "modified",
-      "provenance",
-      "publisher",
-      "references",
-      "relation",
-      "replaces",
-      "requires",
-      "rights",
-      "rightsHolder",
-      "source",
-      "spatial",
-      "subject",
-      "tableOfContents",
-      "temporal",
-      "title",
-      "type",
-      "valid"
-    ] as const
-  },
-  schema: {
-    iri: "https://schema.org/",
-    terms: [
-      "Athlete",
-      "CreativeWork",
-      "Event",
-      "Organization",
-      "Person",
-      "SportsTeam",
-      "Thing",
-      "URL",
-      "birthDate",
-      "knows",
-      "memberOf",
-      "name",
-      "url"
-    ] as const
   }
 } as const satisfies VocabShape
 
 /**
  * The registry the writer takes every predicate and type from: the W3C terms, plus `owl:disjointWith` and
- * `owl:versionIRI`, which they lack, and an `xsd` prefix holding only the datatypes a vocabulary states.
- * A datatype is added here by the slice that first writes it (`boolean` by the party slice, for its flags);
- * `owl:AllDisjointClasses` is not added, because a projection states disjointness as pairs.
+ * `owl:versionIRI`, which they lack, an `xsd` prefix holding only the datatypes a vocabulary states, and a `dcterms`
+ * prefix holding only the two annotations a projection writes (a generated file's source, a retired term's successor).
+ * A datatype or an annotation is added here by the slice that first writes it (`boolean` by the party slice, for its
+ * flags); `owl:AllDisjointClasses` is not added, because a projection states disjointness as pairs.
  *
  * @example RdfVocab.xsd.terms // ["string", "dateTime", "boolean"]
  */
 export const RdfVocab = {
   ...W3cVocab,
   owl: { iri: W3cVocab.owl.iri, terms: [...W3cVocab.owl.terms, "disjointWith", "versionIRI"] },
-  xsd: { iri: "http://www.w3.org/2001/XMLSchema#", terms: ["string", "dateTime", "boolean"] }
+  xsd: { iri: "http://www.w3.org/2001/XMLSchema#", terms: ["string", "dateTime", "boolean"] },
+  dcterms: { iri: "http://purl.org/dc/terms/", terms: ["isReplacedBy", "source"] }
 } as const satisfies VocabShape
 
 /** Runtime type of {@link RdfVocab}. */
