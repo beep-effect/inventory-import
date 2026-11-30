@@ -110,12 +110,12 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
       execute: ({ before, after, take }) => {
         const cursor = O.match(O.fromUndefinedOr(after), {
           onNone: () => sql``,
-          onSome: ({ stagedAt, organizationId, commandId }) =>
-            sql`AND (stagedAt, organizationId, commandId) > (${stagedAt}, ${organizationId}, ${commandId})`
+          onSome: ({ organizationId, stagedAt, commandId }) =>
+            sql`AND (organizationId, stagedAt, commandId) > (${organizationId}, ${stagedAt}, ${commandId})`
         })
         return sql`SELECT organizationId, commandId, importId, stagedAt, generation
           FROM confirmPlan WHERE kept = 0 AND stagedAt < ${before} ${cursor}
-          ORDER BY stagedAt, organizationId, commandId LIMIT ${take}`
+          ORDER BY organizationId, stagedAt, commandId LIMIT ${take}`
       }
     })
     const keepGeneration = D1.statement({

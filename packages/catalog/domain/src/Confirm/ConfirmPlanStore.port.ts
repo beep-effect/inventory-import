@@ -25,7 +25,7 @@ export interface ConfirmPlanStoreShape {
     readonly organizationId: string
     readonly commandId: ConfirmId
   }) => Effect.Effect<O.Option<StagedConfirmPlan>>
-  /** Read the next page of unchecked plans in staged-time, tenant, and command order. */
+  /** Read the next page of unchecked plans in tenant, staging time, and command order. */
   readonly expired: (input: ConfirmPlanExpiryPage) => Effect.Effect<ReadonlyArray<ExpiringConfirmPlan>>
   /** Keep a generation after the import confirms its accepted reference. Safe to replay. */
   readonly keepAccepted: (candidate: ExpiringConfirmPlan) => Effect.Effect<void>

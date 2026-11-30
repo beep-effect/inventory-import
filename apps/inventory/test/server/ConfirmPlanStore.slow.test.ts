@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -91,6 +92,24 @@ const stores: ReadonlyArray<readonly [string, Layer.Layer<ConfirmPlanStore>]> = 
 
 for (const [name, store] of stores) {
   layer(store)(name, (it) => {
+    it.effect(
+      "pages expired plans across organizations in tenant order",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ConfirmPlanStore> {
+        const plans = yield* ConfirmPlanStore
+        const commandId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c67")
+        const plan = planWith({ commandId, digest: "expiry-page" })
+        yield* plans.stage({ organizationId: prairie, plan })
+        yield* TestClock.adjust("1 second")
+        yield* plans.stage({ organizationId: northline, plan })
+        const now = yield* Clock.currentTimeMillis
+        const page = ConfirmPlanExpiryPage.make({ before: now + 1, after: O.none(), take: 1 })
+        const first = yield* plans.expired(page)
+        const cursor = A.head(first)
+        expect(cursor).toMatchObject(O.some({ organizationId: northline }))
+        const second = yield* plans.expired(ConfirmPlanExpiryPage.make({ ...page, after: cursor }))
+        expect(A.head(second)).toMatchObject(O.some({ organizationId: prairie }))
+      })
+    )
     it.effect(
       "returns none before staging and reads back an empty plan",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ConfirmPlanStore> {

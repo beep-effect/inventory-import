@@ -13,4 +13,4 @@ BEGIN
 END;
 
 -- An import's KeepAccepted reply saves future sweeps from asking about the same generation.
-CREATE INDEX confirmPlanExpiry ON confirmPlan (stagedAt, organizationId, commandId) WHERE kept = 0;
+CREATE INDEX confirmPlanExpiry ON confirmPlan (organizationId, stagedAt, commandId) WHERE kept = 0;

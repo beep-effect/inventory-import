@@ -36,8 +36,8 @@ const sameGeneration =
     key.stagedAt === candidate.stagedAt
 
 const expiryOrder = Order.combineAll([
-  Order.mapInput(Order.Number, (key: ExpiringConfirmPlan) => key.stagedAt),
   Order.mapInput(Order.String, (key: ExpiringConfirmPlan) => key.organizationId),
+  Order.mapInput(Order.Number, (key: ExpiringConfirmPlan) => key.stagedAt),
   Order.mapInput(Order.String, (key: ExpiringConfirmPlan) => key.commandId)
 ])
 
