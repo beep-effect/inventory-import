@@ -326,12 +326,13 @@ it.effect(
       RequestMetrics
     )
     const handle = yield* HttpRouter.toHttpEffect(routes).pipe(Effect.orDie)
-    const registry: Metric.MetricRegistry = new Map()
+    const registry = Metric.MetricRegistry.defaultValue()
     const duration = Metric.withAttributes(httpDuration, {
       "http.method": "GET",
       "http.route": "/api/v1/timed",
       "http.status_class": "2xx"
     })
+    yield* TestClock.setTime(10_000)
     const answer = yield* handle.pipe(
       Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(page(path, {}))),
       Effect.provideService(Metric.MetricRegistry, registry),

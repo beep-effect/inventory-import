@@ -1,18 +1,15 @@
 /**
- * A fresh database for tests, with every migration applied in file-name order and then the seeds. Use local workerd
- * for the D1 binding or in-process SQLite to exercise store SQL without workerd. Only tests import this subpath.
+ * A fresh D1 database for tests: local workerd through wrangler's platform proxy, in memory, nothing persisted, with
+ * every migration applied in file-name order and then the seeds. Only tests import this subpath; the Worker never does.
  *
  * @packageDocumentation
  */
-
-import { DatabaseSync } from "node:sqlite"
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodePath from "@effect/platform-node/NodePath"
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -20,21 +17,13 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
-import * as Semaphore from "effect/Semaphore"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import * as Reactivity from "effect/reactivity/Reactivity"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlConnection from "effect/sql/SqlConnection"
-import * as SqlError from "effect/sql/SqlError"
-import * as Statement from "effect/sql/Statement"
+import type * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1Database } from "@cloudflare/workers-types"
 import { getPlatformProxy, unstable_splitSqlQuery } from "wrangler"
 
 import { D1Error } from "./D1.errors.ts"
-import type { Answers, D1Shape, Pending } from "./D1.service.ts"
 import { D1, D1Binding } from "./D1.service.ts"
 import { $D1Id } from "./internal/identity.ts"
 
@@ -101,120 +90,6 @@ const runSqlFile = Effect.fnUntraced(function* ({
   }
 })
 
-const sqliteError = (cause: unknown) => SqlError.SqlError.make({ reason: SqlError.UnknownError.make({ cause }) })
-
-const sqliteConnection = (db: DatabaseSync): SqlConnection.Connection => {
-  const execute: SqlConnection.Connection["execute"] = (sql, params, transformRows) =>
-    Effect.forEach(
-      params,
-      (value) => {
-        if (
-          value === null ||
-          P.isString(value) ||
-          P.isNumber(value) ||
-          P.isBigInt(value) ||
-          value instanceof Uint8Array
-        ) {
-          return Effect.succeed(value)
-        }
-        return Effect.fail(sqliteError({ message: "Unsupported SQLite parameter", value }))
-      },
-      { concurrency: 1 }
-    ).pipe(
-      Effect.flatMap((bound) =>
-        Effect.try({
-          try: () => {
-            const rows = db.prepare(sql).all(...bound)
-            return transformRows === undefined ? rows : transformRows(rows)
-          },
-          catch: sqliteError
-        })
-      )
-    )
-  const executeRaw: SqlConnection.Connection["executeRaw"] = (sql, params) => execute(sql, params, undefined)
-  const executeStream: SqlConnection.Connection["executeStream"] = (sql, params, transformRows) =>
-    Stream.fromEffect(execute(sql, params, transformRows)).pipe(Stream.flatMap(Stream.fromIterable))
-  const executeValues: SqlConnection.Connection["executeValues"] = () =>
-    Effect.fail(sqliteError("The SQLite store fixture expects rows by column name"))
-  const executeValuesUnprepared = executeValues
-  const executeUnprepared = execute
-  return { execute, executeRaw, executeStream, executeValues, executeValuesUnprepared, executeUnprepared }
-}
-
-/** Reuses the adapters' encoded statements and decoders, with SQLite's transaction in place of D1's batch. */
-const sqliteStore = (sql: SqlClient.SqlClient): D1Shape => {
-  function batch<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
-    queries: Queries
-  ): Effect.Effect<Answers<Queries>, Effect.Error<Queries[number]> | D1Error, Effect.Services<Queries[number]>>
-  function batch<E, R>(
-    queries: ReadonlyArray<Pending<unknown, E, R>>
-  ): Effect.Effect<ReadonlyArray<unknown>, E | D1Error, R> {
-    return Effect.all(queries, { concurrency: 1 }).pipe(
-      Effect.flatMap((built) =>
-        Effect.forEach(built, ({ statement }) => statement, { concurrency: 1 }).pipe(
-          sql.withTransaction,
-          Effect.mapError(D1Error.atExecution),
-          Effect.flatMap((rows) =>
-            Effect.forEach(
-              A.zip(built, rows),
-              ([query, result], index) => query.decode(result).pipe(Effect.mapError(D1Error.during("decode", index))),
-              { concurrency: 1 }
-            )
-          )
-        )
-      )
-    )
-  }
-  const run: D1Shape["run"] = (query) => Effect.map(batch([query] as const), ([result]) => result)
-  return { run, batch }
-}
-
-const sqliteContext = Effect.fnUntraced(function* (
-  options: D1TestOptions
-): Effect.fn.Return<
-  Context.Context<D1 | SqlClient.SqlClient>,
-  D1Error,
-  FileSystem.FileSystem | Path.Path | Reactivity.Reactivity | Scope.Scope
-> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const folder = yield* path.fromFileUrl(options.migrations).pipe(Effect.mapError(D1Error.atExecution))
-  const names = yield* fs.readDirectory(folder).pipe(Effect.mapError(D1Error.atExecution))
-  const migrations = A.map(A.sort(A.filter(names, Str.endsWith(".sql")), Order.String), (name) =>
-    path.join(folder, name)
-  )
-  const seeds = yield* Effect.forEach(
-    options.seeds,
-    (url) => path.fromFileUrl(url).pipe(Effect.mapError(D1Error.atExecution)),
-    { concurrency: 1 }
-  )
-  const db = yield* Effect.acquireRelease(
-    Effect.try({ try: () => new DatabaseSync(":memory:"), catch: D1Error.atExecution }),
-    (db) => Effect.sync(() => db.close())
-  )
-  yield* Effect.forEach(
-    [...migrations, ...seeds],
-    (file) =>
-      fs.readFileString(file).pipe(
-        Effect.mapError(D1Error.atExecution),
-        Effect.flatMap((text) => Effect.try({ try: () => db.exec(text), catch: D1Error.atExecution }))
-      ),
-    { concurrency: 1, discard: true }
-  )
-  const semaphore = yield* Semaphore.make(1)
-  const sql = yield* SqlClient.make({
-    ...SqlClient.makeSqliteAcquirers({
-      connection: Effect.succeed(sqliteConnection(db)),
-      semaphore,
-      isTransaction: () => db.isTransaction
-    }),
-    compiler: Statement.makeCompilerSqlite(),
-    driver: "sqlite",
-    spanAttributes: []
-  })
-  return Context.make(SqlClient.SqlClient, sql).pipe(Context.add(D1, D1.of(sqliteStore(sql))))
-})
-
 /**
  * Builds and seeds test databases.
  *
@@ -222,12 +97,6 @@ const sqliteContext = Effect.fnUntraced(function* (
  */
 export class D1Test {
   private constructor() {}
-
-  /** In-process SQLite for store tests that exercise SQL without starting a local Worker. */
-  static readonly sqliteLayer = (options: D1TestOptions): Layer.Layer<D1 | SqlClient.SqlClient, D1Error> =>
-    Layer.effectContext(sqliteContext(options)).pipe(
-      Layer.provide([NodeFileSystem.layer, NodePath.layer, Reactivity.layer])
-    )
 
   /** A layer that runs one SQL file against the test database's binding, statement by statement, as one batch. */
   static readonly seed = (file: URL): Layer.Layer<never, D1Error, D1Binding> =>

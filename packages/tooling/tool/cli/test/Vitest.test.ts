@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -27,7 +28,7 @@ import * as TestClock from "effect/testing/TestClock"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
-import { inTree } from "./support/tree.ts"
+import { inTree, repoRunLayer } from "./support/tree.ts"
 
 // The stand-in: the files it is given are its tests, `--root` its folder; a file named `hang` never ends.
 const standIn = `import { renameSync, writeFileSync, writeSync } from "node:fs"
@@ -136,6 +137,41 @@ describe("the mutants' Vitest service", () => {
         expect(O.map(answer.report, (report) => report.testResults.length)).toEqual(O.some(1))
       }).pipe(withVitest)
     )
+  )
+
+  it.effect(
+    "starts stopping a run at its exact limit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const started = yield* Deferred.make<void>()
+      const interrupted = yield* Deferred.make<void>()
+      const runner = repoRunLayer(() =>
+        Deferred.succeed(started, undefined).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined))
+        )
+      )
+      yield* inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const services = yield* Layer.build(Vitest.layer.pipe(Layer.provide(runner)))
+          const vitest = Context.get(services, Vitest)
+          const copy = repo.join(repo.root, "copy")
+          const fiber = yield* vitest
+            .run(Vitest.Request.make({ copy, files: ["test/hang.test.ts"], nice: 0, limit: 2 }))
+            .pipe(Effect.forkChild)
+          yield* Deferred.await(started)
+          yield* TestClock.adjust("1999 millis")
+          const stoppedEarly = yield* Deferred.isDone(interrupted)
+          expect(stoppedEarly).toBe(false)
+          yield* TestClock.adjust("1 millis")
+          const stoppedOnTime = yield* Deferred.isDone(interrupted)
+          expect(stoppedOnTime).toBe(true)
+          const answer = yield* Fiber.join(fiber)
+          expect(Vitest.Answer.guards.Stopped(answer)).toBe(true)
+        })
+      )
+    })
   )
 
   const stopsAtItsLimit = Effect.fnUntraced(function* (): Effect.fn.Return<
