@@ -1,0 +1,8 @@
+{
+  "apps/inventory/src/web/lib/Otlp.layer.ts": 2,
+  "apps/inventory/test/server/Pwned.test.ts": 3,
+  "apps/inventory/test/web/gridCallbacks.test.ts": 2,
+  "apps/inventory/test/web/session.test.ts": 4,
+  "apps/inventory/test/web/support/page.ts": 5,
+  "apps/inventory/test/web/workspace.test.ts": 1
+}

@@ -1,0 +1,17 @@
+{
+  "packages/catalog/web/src/Catalog.runtime.ts": 2,
+  "packages/catalog/web/src/Draft.atoms.ts": 1,
+  "packages/catalog/web/src/MatchStep.screen.tsx": 1,
+  "packages/catalog/web/src/ResultStep.screen.tsx": 2,
+  "packages/catalog/web/src/ReviewDraft.atoms.ts": 3,
+  "packages/catalog/web/src/ReviewStep.screen.tsx": 3,
+  "packages/catalog/web/src/TableAssistant.screen.tsx": 2,
+  "packages/catalog/web/src/Upload.atoms.ts": 11,
+  "packages/catalog/web/test/ImportPage.test.ts": 2,
+  "packages/catalog/web/test/RemoveImport.test.ts": 1,
+  "packages/catalog/web/test/RemoveImportAddress.test.ts": 1,
+  "packages/catalog/web/test/TabRows.test.ts": 15,
+  "packages/catalog/web/test/UploadOwner.test.ts": 1,
+  "packages/catalog/web/test/readInPieces.test.ts": 1,
+  "packages/catalog/web/test/support/catalog.ts": 1
+}

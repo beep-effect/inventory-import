@@ -73,7 +73,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
-import { Standing, ledgerAgainst, ledgersFolder, standingOf, standingWords } from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerShard, standingOf, standingWords } from "./internal/ledger.ts"
 import { ledgerLawCases, readLedgerScope, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
@@ -108,7 +108,7 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
 const atAnEntry: ReadonlyArray<PromiseUse> = ["run", "type"]
 
 /** The ledger's file, from the root. */
-export const promisesLedger = `${ledgersFolder}/promises.json`
+export const promisesLedger = ledgerShard("promises")
 
 /** The type-aware profile, from the root. */
 export const promisesProfile = ".oxlintrc.promises.jsonc"
