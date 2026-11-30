@@ -4,7 +4,8 @@
  * exported component's props are a named type `<Component>Props` in the same file"; goals/ui-grammar, step 6;
  * `docs/standards/building-screens.md`). A type alias or an interface, exported or not, generics allowed
  * (`ListTableProps<Row>`); a component with no parameter passes. An inline type literal, another type written in its
- * place, a type of another name and a `<Component>Props` another file declares are each refused, with what to write.
+ * place, a type of another name and a `<Component>Props` another file declares are each refused, with what to write;
+ * so is a default export with no name that takes props, which is asked for a name.
  *
  * What is read: every `.tsx` file of a UI package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`, the
  * one answer to which files are UI), `internal/` included; not a test (`isTest`), and not the kit's vendored folders.
@@ -146,6 +147,10 @@ const quoted = (written: string): string => {
   return Str.length(one) > 60 ? `${Str.takeLeft(one, 57)}...` : one
 }
 
+/** Whether a type as written names `name` itself (`PanelProps & { … }`, `Readonly<PanelProps>`): an alias of it would refer to itself. */
+const mentions = ({ name, written }: { readonly name: string; readonly written: string }): boolean =>
+  A.contains(Str.split(/[^A-Za-z0-9_$]+/)(written), name)
+
 /** What a place breaks, and what to write instead. */
 const insteadOf = ({
   component,
@@ -158,15 +163,23 @@ const insteadOf = ({
 }): string => {
   const name = propsNameOf(component)
   const write = `and write ${name} on its first parameter; see ${standard}`
+  // A type built on <Component>Props cannot be aliased as <Component>Props: the alias would refer to itself.
+  const folded = `${component} takes ${quoted(written)}, a type built on ${name}: write what it adds in the declaration of ${name} in this file (or give the base type another name), so its first parameter is ${name} alone; see ${standard}`
   switch (fault) {
     case "inline":
       return `${component} takes its props as an inline type: declare type ${name} = { ... } (or interface ${name}) in this file, exported or not, ${write}`
     case "written":
-      return `${component} takes its props as ${quoted(written)}: declare type ${name} = ${quoted(written)} in this file, exported or not, ${write}`
+      return mentions({ name, written })
+        ? folded
+        : `${component} takes its props as ${quoted(written)}: declare type ${name} = ${quoted(written)} in this file, exported or not, ${write}`
     case "misnamed":
-      return `${component} takes ${quoted(written)}, a type of another name: its props type is named for it, ${name}, declared in this file (type ${name} = ${quoted(written)} where a type is shared), ${write}`
+      return mentions({ name, written })
+        ? folded
+        : `${component} takes ${quoted(written)}, a type of another name: its props type is named for it, ${name}, declared in this file (type ${name} = ${quoted(written)} where a type is shared), ${write}`
     case "elsewhere":
       return `${component} takes ${name}, which another file declares: declare ${name} in this file, exported or not, and import nothing for it; see ${standard}`
+    case "anonymous":
+      return `the default export is a component with no name, so its props type ${quoted(written)} has none to take: name it and its props (export default function Panel(props: PanelProps), with type PanelProps declared in this file); see ${standard}`
   }
 }
 

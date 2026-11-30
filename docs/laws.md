@@ -202,9 +202,9 @@ profile, its copied tests included, with no override.
 `deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
-**Where a file sits and how it is read**, the laws over the registry of kinds
+**Where a file sits and how it is read**, two laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
-[architecture](architecture.md), "Layout") and the UI grammar's (goals/ui-grammar):
+[architecture](architecture.md), "Layout"):
 
 - **`laws block-files`** reads every package's `src`, and a domain's `test`. It refuses a file whose ending names no
   kind, a kind its layer does not hold, or one another kind says (`.store.ts` is `.port.ts`), and a file with no
@@ -224,17 +224,23 @@ profile, its copied tests included, with no override.
   with the longest prefix, so `@inventory/catalog-domain/Review/commands/DecideRow.command` is a command's file, and a
   screen that loads a port, a handler or an in-memory twin through a pattern is refused as through a key of its own.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
+
+**The UI grammar's laws** ([goals/ui-grammar](../goals/ui-grammar/PLAN.md), step 6), over the `.tsx` files of the
+UI packages (`internal/uiPackages.ts`) and the components the one finder finds in them
+(`internal/uiComponentsCode.ts`):
+
 - **`laws props-types`** (`props-types:check`; `docs/standards/building-screens.md`) reads every `.tsx` of a UI
   package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`), `internal/` included, tests and the kit's
   vendored folders left out. It refuses an exported component whose first parameter's type is not a type named
   `<Component>Props` declared in the same file (an alias or an interface, exported or not): an inline type, a type
   written in place (`XProps & { … }`, a union), a type of another name (`GridProps`, `Omit<…>`,
   `React.ComponentProps<"div">`) and a `<Component>Props` imported from another file, each with what to write. The
-  components are the one finder's (`internal/uiComponentsCode.ts`): every capitalised function at the top of the
-  file, `memo` and `forwardRef` (its second type argument), and a value the file draws as JSX, which has no props. A
-  component with no parameter, one the file does not export and a re-export pass. Its ledgers
-  (`ledgers/props-types.json` in each UI package) list each file's number of such components, which only falls. Its
-  tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+  components are the one finder's: every capitalised function at the top of the file (wider than the words of the
+  ruling of 2026-11-30, an open question for Benjamin: `docs/standards/building-screens.md`), `memo` and `forwardRef`
+  (its second type argument), a value the file draws as JSX, which has no props, and a default export with no name,
+  which is asked for one when it takes props. A component with no parameter, one the file does not export and a
+  re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
+  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
 
 **Not checked by the profile**, and still rules:
 

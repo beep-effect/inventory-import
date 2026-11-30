@@ -19,7 +19,9 @@
  * - a function inside another, with JSX in its body or drawn as JSX in the file (`<Inner />`);
  * - a `const` bound to `memo(…)` or `forwardRef(…)` (`React.memo`, `React.forwardRef` too) around a function;
  * - a `const` bound to any other value that the file draws as JSX: `const MatchStep = lazyScreen(…)` with
- *   `<MatchStep … />` below it (Benjamin, 2026-11-30: "a lazyScreen constant in a screen is a second component").
+ *   `<MatchStep … />` below it (Benjamin, 2026-11-30: "a lazyScreen constant in a screen is a second component");
+ * - a default export with no name (`export default function (…)`, `export default (…) => …`) that draws JSX, found
+ *   under the empty name `""`, so a law that needs the name can refuse it instead of passing it unread.
  *
  * For each it gives its name, how it is declared, how it is exported (named, under which name, or as the default: a
  * component may be both, or neither), its line, and its first parameter's type as written: a named type
@@ -425,6 +427,25 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
           : statement.type === "ExportDefaultDeclaration"
             ? [ComponentExport.cases.Default.make({})]
             : []
+      // A default export with no name (`export default function (…)`, `export default (…) => …`) that draws JSX is a
+      // component found under the empty name, so a law can ask for one rather than pass it unread.
+      const unnamed = bare(declaration)
+      if (
+        statement.type === "ExportDefaultDeclaration" &&
+        isNode(unnamed) &&
+        isFunction(unnamed) &&
+        Str.isEmpty(idOf(unnamed)) &&
+        drawsJsx(unnamed)
+      )
+        return [
+          {
+            name: "",
+            declared: "function",
+            start: unnamed.start,
+            props: propsOf({ fn: unnamed, call: O.none() }),
+            inline: [ComponentExport.cases.Default.make({})]
+          }
+        ]
       if (declaration.type === "FunctionDeclaration") {
         const name = idOf(declaration)
         return isCapitalised(name) && isComponent({ fn: declaration, name, top })

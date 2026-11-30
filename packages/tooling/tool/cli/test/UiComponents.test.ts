@@ -187,6 +187,24 @@ export function ImportPage() {
     )
   })
 
+  it("finds a default export with no name that draws JSX under the empty name, and no other unnamed function", () => {
+    const read = (source: string) =>
+      Result.map(
+        uiComponentsIn({ file: "a.tsx", source }),
+        A.map((one) => [one.name, one.declared, one.exports.length, one.props._tag] as const)
+      )
+    expect(read("export default function (props: { a: number }) { return <div /> }\n")).toEqual(
+      Result.succeed([["", "function", 1, "Inline"]])
+    )
+    expect(read("export default (props: PanelProps) => <div />\n")).toEqual(
+      Result.succeed([["", "function", 1, "Named"]])
+    )
+    expect(read("export default () => <div />\n")).toEqual(Result.succeed([["", "function", 1, "None"]]))
+    expect(read("export default function (n: number) { return String(n) }\nexport default { a: 1 }\n")).toEqual(
+      Result.succeed([])
+    )
+  })
+
   it("says how each is exported: named under its name or another, the default, both, or not at all", () => {
     const source = `export function Named() { return <div /> }
 export function Main() { return <div /> }

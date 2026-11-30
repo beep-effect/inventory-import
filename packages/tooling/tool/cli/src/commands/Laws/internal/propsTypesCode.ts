@@ -15,9 +15,10 @@
  *   names of the components a file declares are `component-names`' rule, not this one's.
  * - A re-export (`export { Panel } from "./Panel.component.tsx"`) is the other file's component, read there.
  *
- * Four faults: an inline type literal (`{ readonly at: number }`), another type written in place (an intersection, a
- * union, `Omit<…>`, `XProps & { … }`), a type of another name (`GridProps`, `React.ComponentProps<"div">`, an imported
- * `CellFormProps`), and `<Component>Props` itself that the file does not declare (imported from another file).
+ * Five faults: an inline type literal (`{ readonly at: number }`), another type written in place (an intersection or a
+ * union, `XProps & { … }`), a type of another name (`GridProps`, `Omit<…>`, `React.ComponentProps<"div">`, an imported
+ * `CellFormProps`), `<Component>Props` itself that the file does not declare (imported from another file), and a
+ * default export with no name (`export default function (props: …)`), whose props type has no name to take.
  *
  * The file is read the way the `try` law reads one (`tryCode.ts`): refused at the place being read when the scan before
  * parsing or the parser cannot read it, never passed in silence.
@@ -28,6 +29,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -44,11 +46,11 @@ const $I = $RepoCliId.create("commands/Laws/internal/propsTypesCode")
 
 /**
  * What is wrong with an exported component's props type: an inline type literal, another type written in place, a
- * type of another name, or `<Component>Props` declared in another file.
+ * type of another name, `<Component>Props` declared in another file, or a component with no name to give its type.
  *
  * @category schemas
  */
-export const PropsFault = LiteralKit(["inline", "written", "misnamed", "elsewhere"]).pipe(
+export const PropsFault = LiteralKit(["inline", "written", "misnamed", "elsewhere", "anonymous"]).pipe(
   $I.annoteSchema("PropsFault", { description: "What is wrong with an exported component's props type" })
 )
 
@@ -65,7 +67,7 @@ export type PropsFault = typeof PropsFault.Type
  * @category models
  */
 export declare namespace PropsFault {
-  export type Encoded = "inline" | "written" | "misnamed" | "elsewhere"
+  export type Encoded = "inline" | "written" | "misnamed" | "elsewhere" | "anonymous"
 }
 
 /** One exported component whose props type breaks the rule: its line, from 1, its name, the fault, the type as written. */
@@ -130,6 +132,14 @@ export const faultOf = ({
   if (A.isReadonlyArrayEmpty(component.exports)) return O.none()
   const wanted = propsNameOf(component.name)
   const broken = (fault: PropsFault, written: string) => O.some({ fault, written })
+  // A default export with no name (the finder's empty name) has no <Component>Props to take: it is asked for a name.
+  if (Str.isEmpty(component.name))
+    return PropsType.match(component.props, {
+      None: () => O.none(),
+      Inline: ({ written }) => broken("anonymous", written),
+      Other: ({ written }) => broken("anonymous", written),
+      Named: ({ written }) => broken("anonymous", written)
+    })
   return PropsType.match(component.props, {
     None: () => O.none(),
     Inline: ({ written }) => broken("inline", written),

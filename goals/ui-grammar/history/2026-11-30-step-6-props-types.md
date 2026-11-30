@@ -31,6 +31,11 @@ exported from `Theme.tsx` and drawn in the app, and `ActiveCell` and `LotTracked
   `lazyScreen` constants (five in `ItemsPage.screen.tsx` and `ImportPage.screen.tsx`, five in the app's
   `App.component.tsx` and `Workspace.component.tsx`) and the review kit's `PhoneDrawer` (`React.lazy`), each drawn
   where it is declared. `component-names` reads them (Benjamin's ruling of the same day on a lazy screen constant).
+  This branch is wider than that ruling's words ("a module-level const made with lazyScreen(...) in a screen"): any
+  depth, any file, any value drawn. At depth `any` the vendored kit gains `Comp` (`const Comp = asChild ? Slot :
+  "span"`) and the `*Primitive` constants; that is for `component-names` to settle, and props-types never sees it;
+- a default export with no name (`export default function (…)`, `export default (…) => …`) that draws JSX, found under
+  the empty name, so no law passes it unread (a reviewer found it escaped every law). No house file has one.
 
 What props-types does with a drawn value: nothing. It has no parameter, so it has no props type to refuse, and the
 one exported among them (`PhoneDrawer`) passes.
@@ -51,7 +56,10 @@ A props type passes when it is a type reference named `<Component>Props`, type a
 declares that name at its top as a type alias or an interface, exported or not. It is refused, each with its own
 sentence, when it is an inline type literal (`inline`), another type written in place, an intersection or a union
 (`written`), a type of another name, `Omit<…>` and `React.ComponentProps<"div">` among them (`misnamed`), or
-`<Component>Props` that the file does not declare (`elsewhere`).
+`<Component>Props` that the file does not declare (`elsewhere`). A default export with no name that takes props is
+refused as `anonymous` and asked for a name. Where the type written in place or of another name is built on
+`<Component>Props` itself (`PanelProps & { … }`, `Readonly<PanelProps>`), the sentence says to write what it adds in
+the declaration of `<Component>Props`, never to alias it as itself, which would not compile.
 
 ## The ledgers: 59 components in 36 files
 
@@ -76,7 +84,8 @@ place.
 Each rule was broken once and its test seen to fail, then restored: the finder without its top-of-module rule (the
 six), without its drawn value (`lazyScreen`), without a drawn nested function; the law passing an imported
 `<Component>Props`, reading components it does not export, reading tests, not holding its ledger against main, and
-passing a file its ledger does not list.
+passing a file its ledger does not list. After the review: the finder without its nameless default export, and the
+sentence without its test for a type built on `<Component>Props`, each failed its test.
 
 ## Not checked
 

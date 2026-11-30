@@ -20,7 +20,12 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { isPropsTypesFile, propsTypes, propsTypesSentence } from "../src/commands/Laws/PropsTypes.check.ts"
+import {
+  PropsTypesFinding,
+  isPropsTypesFile,
+  propsTypes,
+  propsTypesSentence
+} from "../src/commands/Laws/PropsTypes.check.ts"
 import { readPropsTypes } from "../src/commands/Laws/internal/propsTypesCode.ts"
 import { keptNoticesSource, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
@@ -150,6 +155,16 @@ export { Later as Shown, Other as default }
       expect(at(renamed)).toEqual(["3 Other inline"])
     })
 
+    it("refuses a default export with no name that takes props, and passes one that takes none", () => {
+      expect(at("export default function (props: { readonly at: number }) { return <main /> }\n")).toEqual([
+        "1  anonymous"
+      ])
+      expect(at("type PanelProps = { readonly at: number }\nexport default (props: PanelProps) => <main />\n")).toEqual(
+        ["2  anonymous"]
+      )
+      expect(at("export default () => <main />\n")).toEqual([])
+    })
+
     it("passes what is not its rule: a component not exported, a re-export, a value with no props, a capitalised non-component", () => {
       const source = `import { Atom } from "effect/unstable/reactivity"
 export { Panel } from "./Panel.component.tsx"
@@ -247,6 +262,34 @@ export function Why(props: WhyProps) { return <b /> }
       ])
     })
   )
+
+  it("never tells a type built on <Component>Props to be aliased as itself, and asks a nameless default export for a name", () => {
+    const sentence = (component: string, fault: "written" | "misnamed" | "anonymous", written: string) =>
+      printed(
+        render(propsTypesSentence)([
+          PropsTypesFinding.cases.At.make({
+            place: "packages/stock/web/src/Panel.component.tsx:3",
+            component,
+            fault,
+            written
+          })
+        ])
+      )
+    const folded = (written: string) => [
+      `err: packages/stock/web/src/Panel.component.tsx:3  Panel takes ${written}, a type built on PanelProps: write what it adds in the declaration of PanelProps in this file (or give the base type another name), so its first parameter is PanelProps alone; ${standard}`
+    ]
+    expect(sentence("Panel", "written", "PanelProps & { readonly extra: string }")).toEqual(
+      folded("PanelProps & { readonly extra: string }")
+    )
+    expect(sentence("Panel", "misnamed", "Readonly<PanelProps>")).toEqual(folded("Readonly<PanelProps>"))
+    // A name that only contains <Component>Props is another type, aliased as usual.
+    expect(sentence("Panel", "misnamed", "SubPanelProps")).toEqual([
+      `err: packages/stock/web/src/Panel.component.tsx:3  Panel takes SubPanelProps, a type of another name: its props type is named for it, PanelProps, declared in this file (type PanelProps = SubPanelProps where a type is shared), and write PanelProps on its first parameter; ${standard}`
+    ])
+    expect(sentence("", "anonymous", "{ readonly at: number }")).toEqual([
+      `err: packages/stock/web/src/Panel.component.tsx:3  the default export is a component with no name, so its props type { readonly at: number } has none to take: name it and its props (export default function Panel(props: PanelProps), with type PanelProps declared in this file); ${standard}`
+    ])
+  })
 
   it.effect(
     "refuses a file it cannot read at the place it stopped",
