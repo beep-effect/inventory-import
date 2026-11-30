@@ -40,30 +40,36 @@ export type DecisionStep = typeof DecisionStep.Type
 
 /** A history entry on the wire. */
 export declare namespace DecisionStep {
-  export type Encoded =
-    | {
-        readonly _tag: "Row"
-        readonly step: string
-        readonly label: string
-        readonly change: number
-        readonly inForce: boolean
-        readonly undone: boolean
-        readonly undoneAt: number
-        readonly redo: boolean
-        readonly row: string
-        readonly flags: string
-      }
-    | {
-        readonly _tag: "Group"
-        readonly step: string
-        readonly label: string
-        readonly change: number
-        readonly inForce: boolean
-        readonly undone: boolean
-        readonly undoneAt: number
-        readonly redo: boolean
-        readonly group: number
-      }
+  export type Row = Extract<DecisionStep, { readonly _tag: "Row" }>
+  export namespace Row {
+    export type Encoded = {
+      readonly _tag: "Row"
+      readonly step: string
+      readonly label: string
+      readonly change: number
+      readonly inForce: boolean
+      readonly undone: boolean
+      readonly undoneAt: number
+      readonly redo: boolean
+      readonly row: string
+      readonly flags: string
+    }
+  }
+  export type Group = Extract<DecisionStep, { readonly _tag: "Group" }>
+  export namespace Group {
+    export type Encoded = {
+      readonly _tag: "Group"
+      readonly step: string
+      readonly label: string
+      readonly change: number
+      readonly inForce: boolean
+      readonly undone: boolean
+      readonly undoneAt: number
+      readonly redo: boolean
+      readonly group: number
+    }
+  }
+  export type Encoded = Row.Encoded | Group.Encoded
 }
 
 /** The change that most recently moved the step on either stack. */

@@ -86,6 +86,23 @@ describe("columnLetter and describeRows", () => {
 
 describe("describeWorkbook", () => {
   it.effect(
+    "reads the first visible sheet on a tie and names the other sheet",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+      const table = yield* describeWorkbook({
+        fileName: "tie.xlsx",
+        sheets: [sheet(items, "First"), sheet(items, "Second")],
+        sheet: O.none(),
+        notes: []
+      })
+      assertTrue(S.is(WorkbookFormat)(table.format))
+      expect(table.format.chosen.name).toBe("First")
+      expect(table.format.chosen.explanation).toBe(
+        'It has the most data (3 rows, 2 columns). Another sheet also has data: "Second" (3 rows).'
+      )
+    })
+  )
+
+  it.effect(
     "skips an empty first sheet and says which sheet it read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
       const table = yield* describeWorkbook({
@@ -102,6 +119,45 @@ describe("describeWorkbook", () => {
         reason: "onlySheetWithData",
         explanation: "It is the only sheet with data."
       })
+    })
+  )
+
+  it.effect(
+    "reads the largest hidden sheet when no visible sheet has data",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+      const smaller = grid([
+        [t("SKU"), t("Qty")],
+        [t("SMALL"), n(1)]
+      ])
+      const table = yield* describeWorkbook({
+        fileName: "hidden.xlsx",
+        sheets: [
+          sheet(grid([]), "Visible"),
+          { ...sheet(smaller, "Small"), visibility: "hidden" },
+          { ...sheet(items, "Stock"), visibility: "hidden" }
+        ],
+        sheet: O.none(),
+        notes: []
+      })
+      assertTrue(S.is(WorkbookFormat)(table.format))
+      expect(table.format.chosen).toEqual({
+        name: "Stock",
+        position: 3,
+        sheetCount: 3,
+        reason: "onlyHiddenSheetsHaveData",
+        explanation: "Only hidden sheets have data; this one has the most."
+      })
+      expect(A.map(table.rows, (row) => ({ rowNumber: row.rowNumber, cells: row.cells }))).toEqual([
+        { rowNumber: 2, cells: [t("BRK-040"), n(12)] },
+        { rowNumber: 3, cells: [t("FW-M8"), n(3)] }
+      ])
+      expect(A.filter(table.notes, (note) => note.kind === "hiddenSheets")).toMatchObject([
+        {
+          level: "warning",
+          message:
+            'A hidden sheet holds data that was not read: "Small" (hidden, 2 rows). Choose it if it holds what you meant to import.'
+        }
+      ])
     })
   )
 

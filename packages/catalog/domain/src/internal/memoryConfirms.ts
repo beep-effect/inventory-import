@@ -42,9 +42,10 @@ import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import { TakeBackCounts } from "../Import/values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import type { TookBack } from "../Import/values/TookBack.value.ts"
+import { FlagsText } from "../values/FlagsText.value.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
-import { DecisionJson, inForce, sameDraft } from "./memoryState.ts"
+import { inForce, sameDraft } from "./memoryState.ts"
 import { commitStep, takeBackStep } from "./memorySteps.ts"
 
 const byMoment = Order.mapInput(DateTime.Order, (confirm: MemConfirm) => confirm.at)
@@ -404,7 +405,7 @@ export const memoryConfirms = ({
   ): Effect.fn.Return<Confirmed, S.SchemaError> {
     const unsaved = yield* Effect.forEach(
       R.toEntries(write.unsaved.set),
-      ([rowId, decision]) => Effect.map(S.encodeEffect(DecisionJson)(decision), (json) => ({ rowId, json, decision })),
+      ([rowId, decision]) => Effect.map(S.encodeEffect(FlagsText)(decision), (json) => ({ rowId, json, decision })),
       { concurrency: 1 }
     )
     return yield* Ref.modify(ref, (state) => commitStep(state, write, unsaved))
