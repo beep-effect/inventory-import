@@ -17,4 +17,4 @@ files instead of rewriting one. It is beep-effect's shard fix. Rejected: no comm
 merge base (every run counts twice, a count is not readable in the repository, a local run needs the base), and
 leaving them (each new law starts a new repository-wide ledger at its largest).
 
-Open for the goal's specification: where the counts of files outside any package (the root's own) are kept.
+Where the counts of files outside any package are kept was left open here, and is answered in [the root's ledger part](2026-11-29-root-ledger-part.md).

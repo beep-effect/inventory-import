@@ -36,7 +36,7 @@ export const usedUpWords = `The day's ${dailyModelCalls} AI calls are used`
  * the key works): when they come back, at midnight UTC (decision 25; the words are Benjamin's, 2026-11-27,
  * "Midnight UTC").
  */
-export const usedUpSentence: Sentence = `${usedUpWords}. They come back at midnight UTC.`
+export const usedUpSentence = Sentence.make(`${usedUpWords}. They come back at midnight UTC.`)
 
 /**
  * The organization has used the day's model calls: nothing was asked. Every model feature draws on the same
