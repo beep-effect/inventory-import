@@ -19,8 +19,8 @@ import type { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
 import { $AccessDomainId } from "../internal/identity.ts"
-import type { AccessMemoryState, MemoryMembership } from "../internal/memory.ts"
-import { AccessMemoryRef } from "../internal/memory.ts"
+import type { AccessMemoryState } from "../internal/memory.ts"
+import { AccessMemoryRef, MemoryMembership } from "../internal/memory.ts"
 import type { SignedInUser } from "./values/SignedInUser.value.ts"
 
 // Spans of this port are named `Members.<method>`, in memory as on D1: the names the traces have always carried.
@@ -64,23 +64,21 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
     MemberDirectory,
     Effect.gen(function* () {
       const ref = yield* AccessMemoryRef
-      const current = (state: AccessMemoryState): ReadonlyArray<MemoryMembership> =>
-        A.filter(state.memberships, (row) => !row.removed)
+      const linkedCurrent = (row: MemoryMembership, user: UserId): boolean =>
+        !row.removed && MemoryMembership.isLinkedTo(row, user)
       const of = (state: AccessMemoryState, user: UserId): ReadonlyArray<MemoryMembership> =>
-        A.filter(current(state), (row) => O.isSome(row.userId) && row.userId.value === user)
+        A.filter(state.memberships, (row) => linkedCurrent(row, user))
       const actorFor: MemberDirectoryShape["actorFor"] = Effect.fn("Members.findByUser")(function* (
         user: SignedInUser
       ): Effect.fn.Return<O.Option<Member>> {
         const state = yield* Ref.get(ref)
-        const mine = of(state, user.userId)
-        return O.match(user.active, {
-          onNone: () => O.map(A.head(mine), (row) => row.member),
-          onSome: (organization) =>
-            O.map(
-              A.findFirst(mine, (row) => row.member.organizationId === organization),
-              (row) => row.member
-            )
-        })
+        const membership = A.findFirst(
+          state.memberships,
+          (row) =>
+            linkedCurrent(row, user.userId) &&
+            (O.isNone(user.active) || row.member.organizationId === user.active.value)
+        )
+        return O.map(membership, (row) => row.member)
       })
       const organizationsOf: MemberDirectoryShape["organizationsOf"] = Effect.fn("Members.organizationsOf")(function* (
         user: UserId
@@ -134,8 +132,8 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
         const state = yield* Ref.get(ref)
         return O.map(
           A.findFirst(
-            current(state),
-            (row) => row.member.id === member.id && row.member.organizationId === member.organizationId
+            state.memberships,
+            (row) => MemoryMembership.isCurrentIn(row, member.organizationId) && row.member.id === member.id
           ),
           (row) => row.member
         )

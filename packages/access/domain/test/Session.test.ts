@@ -5,37 +5,59 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type { NoSuchElementError } from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
-import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
+import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
+import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, membersOfActor, sessionState } from "@inventory/access-domain/Session/Session.handler"
-import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
-import type { NotSignedIn } from "@inventory/kernel/AccessError"
-import { OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { MemberId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
-import { as, elena, seed } from "./support.ts"
+import {
+  as,
+  dana,
+  danaAccount,
+  danaAtSupply,
+  elena,
+  elenaAccount,
+  marcusAccount,
+  samAccount,
+  seed,
+  signedIn
+} from "./support.ts"
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
-const user: {
-  (email: string, active: O.Option<string>): (id: string) => O.Option<SignedInUser>
-  (id: string, email: string, active: O.Option<string>): O.Option<SignedInUser>
-} = dual(3, (id: string, email: string, active: O.Option<string>): O.Option<SignedInUser> =>
-  O.some(
-    SignedInUser.make({
-      userId: UserId.make(id),
-      email: AccountEmail.make(email),
-      active: O.map(active, (organization) => OrganizationId.make(organization))
+const testAccounts = TestAccountsOffer.make({
+  password: "fixture-password",
+  accounts: [
+    TestAccount.make({
+      email: elenaAccount.email,
+      name: elenaAccount.name,
+      memberships: [Membership.make({ organizationName: elena.member.organizationName, role: elena.member.role })]
     })
-  )
-)
+  ]
+})
+const withOffer = SignInFeatures.make({
+  testAccounts: O.some(testAccounts),
+  pwnedPasswordCheck: true,
+  signUp: "invited"
+})
+
+const firstMembership = MemoryMembership.make({
+  ...danaAtSupply,
+  joinedAt: O.some(DateTime.makeUnsafe("2025-12-01T00:00:00.000Z"))
+})
+const orderedSeed = { ...seed, memberships: [firstMembership, dana, elena] }
 
 layer(accessMemory(seed))("the session", (it) => {
   it.effect(
@@ -43,36 +65,21 @@ layer(accessMemory(seed))("the session", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Member, MemberDirectory> {
       const refused = yield* O.none().pipe(actorOf, Effect.flip)
       expect(refused.reason).toBe("Sign in to continue.")
-      const state = yield* sessionState({ user: O.none(), features })
-      expect(state).toEqual({ status: "signed-out", features })
-    })
-  )
-
-  it.effect(
-    "with no organization chosen, a person acts in their earliest; chosen, in that one",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, MemberDirectory> {
-      const first = yield* actorOf(user("usr_dana", "dana@example-works.test", O.none()))
-      expect([first.organizationId, first.role]).toEqual(["org_prairie", "admin"])
-      const chosen = yield* actorOf(user("usr_dana", "dana@example-works.test", O.some("org_northline")))
-      expect([chosen.organizationId, chosen.role]).toEqual(["org_northline", "viewer"])
-      const state = yield* sessionState({ user: user("usr_dana", "dana@example-works.test", O.none()), features })
-      expect(state.status === "ready" ? A.map(state.organizations, (choice) => choice.name) : []).toEqual([
-        "Example Works (test)",
-        "Sample Supply Co. (test)"
-      ])
+      const state = yield* sessionState({ user: O.none(), features: withOffer })
+      expect(state).toEqual({ status: "signed-out", features: withOffer })
     })
   )
 
   it.effect(
     "signed up and in no organization: said so, and the answer has an email and no actor",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Member, MemberDirectory> {
-      const sam = user("usr_sam", "Sam@Example.test", O.none())
+      const sam = O.some(signedIn(samAccount))
       const refused = yield* sam.pipe(actorOf, Effect.flip)
       expect(refused.reason).toBe("You are signed in but not part of an organization yet.")
       const state = yield* sessionState({ user: sam, features })
       expect(state).toEqual({ status: "no-organization", email: "Sam@Example.test", organizations: [], features })
       // Not a member of the organization the session names: no access there, and it is said without naming it.
-      const elsewhere = yield* user("usr_marcus", "marcus@example-works.test", O.some("org_northline")).pipe(
+      const elsewhere = yield* O.some(signedIn({ ...marcusAccount, active: elena.member.organizationId })).pipe(
         actorOf,
         Effect.flip
       )
@@ -81,10 +88,79 @@ layer(accessMemory(seed))("the session", (it) => {
   )
 
   it.effect(
+    "looks up a known member by ID and returns none for an unknown ID",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory> {
+      const directory = yield* MemberDirectory
+      const known = yield* directory.byId(elena.member.id)
+      const unknown = yield* directory.byId(MemberId.make("mem_unknown"))
+      assertSome(known, elena.member)
+      assertNone(unknown)
+    })
+  )
+
+  it.effect(
     "a member reads the people of their own organization only",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NoSuchElementError, MemberDirectory> {
       const members = yield* membersOfActor().pipe(as(elena))
       expect(A.map(members, (member) => member.name)).toEqual(["Elena Sokolova", "Dana Whitfield"])
+    })
+  )
+})
+
+layer(accessMemory(orderedSeed))("memberships with different join times", (it) => {
+  it.effect(
+    "defaults to the earliest membership, honors an explicit choice and preserves the account offer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<ReturnType<typeof actorOf>>, MemberDirectory> {
+      const choices = [
+        { id: "org_northline", name: "Sample Supply Co. (test)" },
+        { id: "org_prairie", name: "Example Works (test)" }
+      ]
+      const defaultUser = O.some(signedIn(danaAccount))
+      const selectedUser = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))
+      const defaultActor = yield* actorOf(defaultUser)
+      const selectedActor = yield* actorOf(selectedUser)
+      expect(defaultActor).toEqual(firstMembership.member)
+      expect(selectedActor).toEqual(dana.member)
+
+      const first = yield* sessionState({ user: defaultUser, features: withOffer })
+      assertTrue(SessionState.guards.ready(first))
+      expect(first.actor).toEqual(firstMembership.member)
+      expect(first.email).toBe(danaAccount.email)
+      expect(first.organizations).toEqual(choices)
+      expect(first.features).toEqual(withOffer)
+
+      const chosen = yield* sessionState({ user: selectedUser, features })
+      assertTrue(SessionState.guards.ready(chosen))
+      expect(chosen.actor).toEqual(dana.member)
+      expect(chosen.email).toBe(danaAccount.email)
+      expect(chosen.organizations).toEqual(choices)
+    })
+  )
+
+  it.effect(
+    "offers known test accounts in request order with their memberships in join order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberDirectory> {
+      const directory = yield* MemberDirectory
+      const accounts = yield* directory.testAccounts([
+        elenaAccount.userId,
+        UserId.make("usr_unknown"),
+        danaAccount.userId
+      ])
+      expect(accounts).toEqual([
+        {
+          email: "elena@sample-supply.test",
+          name: "Elena Sokolova",
+          memberships: [{ organizationName: "Sample Supply Co. (test)", role: "admin" }]
+        },
+        {
+          email: "dana@example-works.test",
+          name: "Dana Whitfield",
+          memberships: [
+            { organizationName: "Sample Supply Co. (test)", role: "viewer" },
+            { organizationName: "Example Works (test)", role: "admin" }
+          ]
+        }
+      ])
     })
   )
 })
