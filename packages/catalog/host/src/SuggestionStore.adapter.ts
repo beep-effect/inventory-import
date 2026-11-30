@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import { identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -22,9 +23,8 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { D1 } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import {
   suggestionFromStored,
   suggestionToStored
@@ -61,7 +61,7 @@ class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
     column: S.OptionFromNullOr(S.Int),
     by: SuggestionByKind,
     model: S.OptionFromNullOr(S.String),
-    confidence: LiteralKit(["medium", "low"]),
+    confidence: Suggestion.cases.column.fields.confidence,
     basis: S.String
   }).annotate({ description: "A suggestion as its table holds it: the row id is empty, not null, for a column" })
 ) {}
@@ -157,8 +157,10 @@ export const SuggestionStoreD1 = Layer.effect(
         )
       ])
       // Only the rows this batch wrote: one another request stored first is not counted as made here.
-      const written = A.flatMap(A.drop(answers, 1), (rowsBack) => A.map(rowsBack, (row) => row.id))
-      return A.filter(write.suggestions, (suggestion) => A.contains(written, suggestion.id))
+      const written = HashSet.fromIterable(
+        A.flatMap(A.drop(answers, 1), (rowsBack) => A.map(rowsBack, (row) => row.id))
+      )
+      return A.filter(write.suggestions, (suggestion) => HashSet.has(written, suggestion.id))
     }, Effect.orDie)
 
     return SuggestionStore.of({

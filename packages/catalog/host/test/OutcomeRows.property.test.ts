@@ -18,22 +18,25 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy, decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { RowOutcome, maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import {
   OutcomeInsert,
+  OutcomeRead,
   OutcomeRow,
   Part,
   RowNumber,
   StoredReason,
-  clipped,
-  outcomeInsertOf,
-  storedOutcome
+  optionalPart,
+  outcomeInsertOf
 } from "@inventory/catalog-host/ImportRows"
 import { DisplayName } from "@inventory/kernel/Text"
+
+import { cutByHand, firstUnits } from "./support/clipping.ts"
 
 const runs = { arbitrary: { runs: 300 } }
 
@@ -61,7 +64,57 @@ class StoredByAnyVersion extends S.Opaque<StoredByAnyVersion, { readonly brand: 
  */
 const readable = (name: string): boolean => /\S/.test(name) && name.length <= 200
 
+describe("the SQL part sentinel", () => {
+  const part = optionalPart(Part)
+  const asserts = new TestSchema.Asserts(part)
+
+  it.effect("round-trips every generated bounded part", () => asserts.verifyRoundTripEffect())
+  it.effect("decodes zero as an unsplit row", () => asserts.decoding().succeedEffect(0, O.none()))
+  it.effect("round-trips a split row", () =>
+    Effect.andThen(asserts.decoding().succeedEffect(1, O.some(1)), asserts.encoding().succeedEffect(O.some(1), 1))
+  )
+  it.effect("keeps negative historical integer parts", () =>
+    new TestSchema.Asserts(optionalPart(S.Int)).decoding().succeedEffect(-1, O.some(-1))
+  )
+  it("rejects a decoded Some of the zero sentinel", () => {
+    expect(S.is(part)(O.some(0))).toBe(false)
+  })
+})
+
 describe("the outcome rows a confirm stores", () => {
+  const outcome = new TestSchema.Asserts(OutcomeInsert)
+  const columns = {
+    status: "notImported",
+    rowNumber: 2,
+    part: 0,
+    sku: "ABC-1234",
+    name: "Bracket",
+    reason: "Left out"
+  } as const
+
+  it.effect.each([
+    {
+      decidedBy: decidedByPerson(DisplayName.makeOption("Dana Whitfield")),
+      attribution: { decidedBy: "person", decidedByName: "Dana Whitfield" }
+    },
+    { decidedBy: decidedByPerson(O.none()), attribution: { decidedBy: "person", decidedByName: null } },
+    { decidedBy: decidedByNobody, attribution: { decidedBy: "nobody", decidedByName: null } }
+  ] as const)(
+    "preserves flat attribution for $attribution.decidedBy / $attribution.decidedByName",
+    ({ decidedBy, attribution }) =>
+      outcome.encoding().succeedEffect(outcomeInsertOf(PlannedRow.cases.notImported.make({ ...columns, decidedBy })), {
+        ...columns,
+        ...attribution
+      })
+  )
+
+  it.effect("refuses a name when nobody decided", () =>
+    S.decodeUnknownEffect(OutcomeInsert)({ ...columns, decidedBy: "nobody", decidedByName: "Dana Whitfield" }).pipe(
+      Effect.flip,
+      Effect.asVoid
+    )
+  )
+
   it.effect.prop(
     "every planned row is written, with a reason exactly when its item is not, and a name exactly when a person left it out",
     [Arbitrary.schema(PlannedRow)],
@@ -91,7 +144,8 @@ describe("the outcome rows a confirm stores", () => {
     Effect.fnUntraced(function* ([stored]): Effect.fn.Return<void, S.SchemaError> {
       const columns = yield* S.encodeEffect(StoredByAnyVersion)(stored)
       const read = yield* S.decodeEffect(OutcomeRow)(columns)
-      const shown = storedOutcome(read)
+      const shown = yield* S.decodeEffect(OutcomeRead)(columns)
+      expect(read.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
       expect([shown.outcome, shown.rowNumber, shown.sku, shown.name]).toEqual([
         stored.outcome,
         stored.rowNumber,
@@ -224,20 +278,6 @@ const copiesWithin: {
   (character: string, units: number): string
 } = dual(2, (character: string, units: number): string => Str.repeat(Math.floor(units / character.length))(character))
 
-/** The whole characters from the start that fit in `units` UTF-16 units, worked out character by character. */
-const firstUnits: {
-  (units: number): (text: string) => string
-  (text: string, units: number): string
-} = dual(
-  2,
-  (text: string, units: number): string =>
-    A.reduce(A.fromIterable(text), { kept: "", full: false }, (cut, character) =>
-      cut.full || cut.kept.length + character.length > units
-        ? { kept: cut.kept, full: true }
-        : { kept: `${cut.kept}${character}`, full: false }
-    ).kept
-)
-
 /** A cell as the review says one: whole, or its first 80 units, "…" and its length. */
 const saidByHand = (cell: string): string =>
   cell.length > maxSaid ? `"${firstUnits(cell, maxSaid)}…" (${thousands.format(cell.length)} characters)` : `"${cell}"`
@@ -283,7 +323,7 @@ const readAt: {
 } = dual(2, (reason: string, separator: string | RegExp): string =>
   reason.length <= maxReason
     ? reason
-    : clipped(
+    : cutByHand(
         A.join(
           A.map(Str.split(reason, separator), (part, index) => (index % 2 === 1 ? saidByHand(part) : part)),
           ""
@@ -304,7 +344,7 @@ const shownAt: {
   const parts = Str.split(reason, separator)
   const shown = A.map(parts, (part, index) => (index % 2 === 1 ? saidByHand(part) : part))
   const whole = A.join(shown, "")
-  const reach = whole.length <= maxReason ? whole.length : clipped(whole, maxReason).length - 1
+  const reach = whole.length <= maxReason ? whole.length : firstUnits(whole, maxReason - 1).length
   const inReason = A.scan(parts, 0, (at, part) => at + part.length + 1)
   const inRead = A.scan(shown, 0, (at, part) => at + part.length)
   return A.flatMap(A.zip(parts, A.zip(inReason, inRead)), ([part, [at, from]], index) => {
