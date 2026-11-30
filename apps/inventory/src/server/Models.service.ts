@@ -31,13 +31,14 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import * as Domain from "@alchemy.run/domain"
-import type { ClientOf } from "@alchemy.run/domain/Api"
+import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import { memberPrefix, serverPrefix } from "@inventory/model-app/ModelRoutes"
+import type { HostedModel } from "@inventory/model-app/HostedModel"
+import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import { modelsOn } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -52,7 +53,10 @@ import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>
 
-/** Where a page reaches the models on the site's own origin: `/api/model/member`, and a live read's address under it. */
+/**
+ * Where a page reaches the models on the site's own origin: `/api/model/<model>/member` (`/api/model/usage/member`),
+ * and a live read's address under it. Past this prefix, a path is the model Worker's own (`memberPathOf`).
+ */
 export const modelRoutePrefix = "/api/model"
 
 /** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */
@@ -82,8 +86,12 @@ export interface ModelBinding {
   readonly fetch: typeof globalThis.fetch
 }
 
-/** A request for the usage model's member Api: as it came, and the page's member header the route sets, if any. */
+/**
+ * A request for a hosted model's member Api: which model its address named, the request as it came, and the page's
+ * member header the route sets, if any.
+ */
 export interface MemberCall {
+  readonly model: HostedModel
   readonly request: HttpServerRequest.HttpServerRequest
   readonly pageMember: O.Option<string>
 }
@@ -108,12 +116,12 @@ export interface ModelsShape {
   /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
   readonly usageServer: Effect.Effect<UsageServerClient, never, Scope.Scope>
   /**
-   * A page's call (a POST) or live read (a WebSocket upgrade) to the usage model's member Api, as the request came,
+   * A page's call (a POST) or live read (a WebSocket upgrade) to the member Api of the model it names, as it came,
    * with the member header `pageMember` when the route set one: answered by the Api itself, its refusals typed in
    * the answer. A 101 comes back with its socket, and the copy the API's security headers are set on keeps it (seen
    * under `alchemy dev` by the harness test beside the stack test).
    */
-  readonly usageMember: (call: MemberCall) => Effect.Effect<HttpServerResponse.HttpServerResponse>
+  readonly member: (call: MemberCall) => Effect.Effect<HttpServerResponse.HttpServerResponse>
 }
 
 /**
@@ -124,8 +132,8 @@ export interface ModelsShape {
 export class Models extends Context.Service<Models, ModelsShape>()("@inventory/app/server/Models.service/Models") {
   /**
    * Over the service binding to the model's Worker (`MODEL`, declared in `packages/infra/src/Inventory.stack.ts`):
-   * every call is a request on the binding, the server Api's at the server prefix and a page's at the member prefix,
-   * whatever path it came on, its body and headers as they came.
+   * every call is a request on the binding, the usage server Api's at `/usage/server` and a page's at its model's
+   * member address (`/usage/member`), its body and headers as they came.
    */
   static readonly overBinding = (binding: ModelBinding) => {
     const fetch: typeof globalThis.fetch = (input, init) => binding.fetch(new Request(input, init))
@@ -135,18 +143,19 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
         const http = yield* HttpClient.HttpClient
         // Who calls is said per call: the gateway hands on the member's cookie with each one (`ModelAllowanceOverUsage`).
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
-        const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientHttp(`${bound}${serverPrefix}`).pipe(
-          Effect.provideService(HttpClient.HttpClient, http),
-          Effect.provideContext(perCall)
-        )
-        const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({
+        const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientHttp(
+          `${bound}${serverPathOf("usage")}`
+        ).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provideContext(perCall))
+        const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
+          model,
           request,
           pageMember
         }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
           const source = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
-          // The path past the route's prefix is the model Worker's own: `/member`, or `/member/<id>` for a live read.
+          // The path past the route's prefix is the model Worker's own: `/usage/member`, or `/usage/member/<id>` for a
+          // live read.
           const path = O.match(HttpServerRequest.toURL(request), {
-            onNone: () => memberPrefix,
+            onNone: () => memberPathOf(model),
             onSome: (at) => `${Str.slice(modelRoutePrefix.length)(at.pathname)}${at.search}`
           })
           const forwarded = new Request(`${bound}${path}`, source)
@@ -165,7 +174,7 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
             )
           )
         })
-        return Models.of({ usageServer, usageMember })
+        return Models.of({ usageServer, member })
       })
     ).pipe(
       Layer.provide(SessionSaidPerCall),
@@ -197,12 +206,16 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
             })
           })
         )
-        const member = yield* Effect.provideContext(UsageMemberApi, hosted)
+        // Each hosted model's member Api, by the name its address carries.
+        const members: { readonly [model in HostedModel]: ApiServer } = {
+          usage: yield* Effect.provideContext(UsageMemberApi, hosted)
+        }
         const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientInProcess.pipe(
           Effect.provideContext(hosted),
           Effect.provideContext(perCall)
         )
-        const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({
+        const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
+          model,
           request,
           pageMember
         }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
@@ -210,13 +223,13 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
             onNone: () => request,
             onSome: (key) => request.modify({ headers: Headers.set(request.headers, pageMemberHeader, key) })
           })
-          return yield* member.fetch.pipe(
+          return yield* members[model].fetch.pipe(
             Effect.provideService(HttpServerRequest.HttpServerRequest, named),
             Effect.scoped,
             Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 400 }))
           )
         })
-        return Models.of({ usageServer, usageMember })
+        return Models.of({ usageServer, member })
       })
     ).pipe(Layer.provide(SessionSaidPerCall))
 

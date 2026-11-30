@@ -1,0 +1,283 @@
+/**
+ * What the `ci` steps ask GitHub, through `gh`: the last passing push of CI on a branch, a pull request's comments and
+ * the writing of one, the open issues with a label and the opening of one. Every call a `ci` step makes to GitHub goes
+ * through this one service, so a test stands in for it and no test writes to GitHub.
+ *
+ * A body goes to `gh api --input -` as a JSON document on standard input, never as `-F`, which reads `true` or a
+ * number as something else. The repository is always named (`repos/<owner>/<name>`), as the steps named
+ * `$GITHUB_REPOSITORY`, never left to `gh` to guess from a remote.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { RepoError } from "../../Cli.errors.ts"
+import { ghOf, ghUndecoded } from "../../Gh.task.ts"
+import { Repo } from "../../Repo.service.ts"
+import { IssueComment, OpenIssue } from "./Ci.schema.ts"
+
+const $I = $RepoCliId.create("commands/Ci/CiGitHub.service")
+
+const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
+const body = S.String.pipe(S.annotateKey({ description: "The Markdown sent to GitHub" }))
+
+/** An issue or a pull request of a repository. */
+class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository,
+    number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" }))
+  }).pipe($I.annoteSchema("IssueRef", { description: "An issue or pull request of a repository" }))
+) {}
+
+/** A comment's new body. */
+class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository,
+    id: S.Int.pipe(S.annotateKey({ description: "The comment's id" })),
+    body
+  }).pipe($I.annoteSchema("CommentEdit", { description: "A comment's new body" }))
+) {}
+
+/** A comment to add to an issue or a pull request. */
+class NewComment extends S.Opaque<NewComment, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository,
+    number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" })),
+    body
+  }).pipe($I.annoteSchema("NewComment", { description: "A comment to add" }))
+) {}
+
+/** The open issues of a repository with one label. */
+class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository,
+    label: S.String.pipe(S.annotateKey({ description: "The label the issues carry" }))
+  }).pipe($I.annoteSchema("LabelQuery", { description: "Open issues with a label" }))
+) {}
+
+/** An issue to open. */
+class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository,
+    title: S.String.pipe(S.annotateKey({ description: "The issue's title" })),
+    body,
+    label: S.String.pipe(S.annotateKey({ description: "The one label it carries" }))
+  }).pipe($I.annoteSchema("NewIssue", { description: "An issue to open" }))
+) {}
+
+export type { CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue }
+
+/** Builds a reference to an issue or a pull request. */
+export const issueRef = (input: (typeof IssueRef)["~type.make.in"]) => IssueRef.make(input)
+/** Builds a comment's new body. */
+export const commentEdit = (input: (typeof CommentEdit)["~type.make.in"]) => CommentEdit.make(input)
+/** Builds a comment to add. */
+export const newComment = (input: (typeof NewComment)["~type.make.in"]) => NewComment.make(input)
+/** Builds a query for the open issues with a label. */
+export const labelQuery = (input: (typeof LabelQuery)["~type.make.in"]) => LabelQuery.make(input)
+/** Builds an issue to open. */
+export const newIssue = (input: (typeof NewIssue)["~type.make.in"]) => NewIssue.make(input)
+
+/**
+ * What the `ci` steps ask GitHub.
+ *
+ * @category services
+ */
+export interface CiGitHubShape {
+  /** The commit of the last push of `ci.yml` on `branch` whose run passed, if any. */
+  readonly passingPushHead: (branch: string) => Effect.Effect<O.Option<string>, RepoError>
+  /** Every comment on an issue or a pull request, oldest first, every page. */
+  readonly comments: (issue: IssueRef) => Effect.Effect<ReadonlyArray<IssueComment>, RepoError>
+  /** Writes a comment's new body. */
+  readonly editComment: (edit: CommentEdit) => Effect.Effect<void, RepoError>
+  /** Adds a comment to an issue or a pull request. */
+  readonly addComment: (comment: NewComment) => Effect.Effect<void, RepoError>
+  /** The first hundred open issues and pull requests with a label, as GitHub lists them. */
+  readonly openWithLabel: (query: LabelQuery) => Effect.Effect<ReadonlyArray<OpenIssue>, RepoError>
+  /** Opens an issue with one label. */
+  readonly openIssue: (issue: NewIssue) => Effect.Effect<void, RepoError>
+}
+
+/**
+ * What the `ci` steps ask GitHub.
+ *
+ * @category services
+ */
+export class CiGitHub extends Context.Service<CiGitHub, CiGitHubShape>()($I`CiGitHub`) {}
+
+/** One run as `gh run list --json headSha` gives it. */
+class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({ headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })) }).pipe(
+    $I.annoteSchema("RunOnWire", { description: "A workflow run as gh lists it" })
+  )
+) {}
+
+/** One issue as GitHub's list gives it: a pull request carries `pull_request`. */
+class IssueOnWire extends S.Opaque<IssueOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    number: S.Int.pipe(S.annotateKey({ description: "The issue's number" })),
+    pull_request: S.Unknown.pipe(
+      S.annotateKey({ description: "Present only on a pull request" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe($I.annoteSchema("IssueOnWire", { description: "An issue as GitHub lists it" }))
+) {}
+
+/** The document that sets a comment's body. */
+class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
+  S.Struct({ body }).pipe($I.annoteSchema("CommentDocument", { description: "The JSON a comment is written with" }))
+) {}
+
+/** The document that opens an issue. */
+class IssueDocument extends S.Opaque<IssueDocument, { readonly brand: unique symbol }>()(
+  S.Struct({
+    title: S.String.pipe(S.annotateKey({ description: "The issue's title" })),
+    body,
+    labels: S.Array(S.String).pipe(S.annotateKey({ description: "The labels it carries" }))
+  }).pipe($I.annoteSchema("IssueDocument", { description: "The JSON an issue is opened with" }))
+) {}
+
+/**
+ * The real GitHub: `gh` started from the repository's root, with the token the step's `GH_TOKEN` gives it.
+ *
+ * @category layers
+ */
+export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
+  CiGitHub,
+  Effect.gen(function* () {
+    const repo = yield* Repo
+
+    const gh = ghOf(repo)
+
+    /** Sends a JSON document to a path of GitHub's API. */
+    const send = Effect.fn("CiGitHub.send")(function* (call: {
+      readonly step: string
+      readonly method: "PATCH" | "POST"
+      readonly path: string
+      readonly document: string
+    }): Effect.fn.Return<void, RepoError> {
+      yield* gh({
+        step: call.step,
+        args: ["api", "-X", call.method, call.path, "--input", "-", "--silent"],
+        stdin: call.document
+      })
+    })
+
+    const passingPushHead: CiGitHubShape["passingPushHead"] = Effect.fn("CiGitHub.passingPushHead")(function* (
+      branch: string
+    ): Effect.fn.Return<O.Option<string>, RepoError> {
+      const step = `Listing the passing pushes of ${branch}`
+      const said = yield* gh({
+        step,
+        args: [
+          "run",
+          "list",
+          "--workflow",
+          "ci.yml",
+          "--branch",
+          branch,
+          "--event",
+          "push",
+          "--status",
+          "success",
+          "--limit",
+          "1",
+          "--json",
+          "headSha"
+        ],
+        stdin: ""
+      })
+      const runs = yield* S.decodeEffect(RunOnWire.pipe(S.Array, S.fromJsonString))(said).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+      return O.map(A.head(runs), (run) => run.headSha)
+    })
+
+    const comments: CiGitHubShape["comments"] = Effect.fn("CiGitHub.comments")(function* (
+      issue: IssueRef
+    ): Effect.fn.Return<ReadonlyArray<IssueComment>, RepoError> {
+      const step = `Reading the comments of #${issue.number}`
+      const said = yield* gh({
+        step,
+        args: ["api", `repos/${issue.repository}/issues/${issue.number}/comments`, "--paginate", "--slurp"],
+        stdin: ""
+      })
+      const pages = yield* S.decodeEffect(IssueComment.pipe(S.Array, S.Array, S.fromJsonString))(said).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+      return A.flatten(pages)
+    })
+
+    const commentText = (step: string) => (text: string) =>
+      S.encodeEffect(S.fromJsonString(CommentDocument))(CommentDocument.make({ body: text })).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+
+    const editComment: CiGitHubShape["editComment"] = Effect.fn("CiGitHub.editComment")(function* (
+      edit: CommentEdit
+    ): Effect.fn.Return<void, RepoError> {
+      const step = `Writing comment ${edit.id}`
+      const document = yield* commentText(step)(edit.body)
+      yield* send({ step, method: "PATCH", path: `repos/${edit.repository}/issues/comments/${edit.id}`, document })
+    })
+
+    const addComment: CiGitHubShape["addComment"] = Effect.fn("CiGitHub.addComment")(function* (
+      comment: NewComment
+    ): Effect.fn.Return<void, RepoError> {
+      const step = `Commenting on #${comment.number}`
+      const document = yield* commentText(step)(comment.body)
+      yield* send({
+        step,
+        method: "POST",
+        path: `repos/${comment.repository}/issues/${comment.number}/comments`,
+        document
+      })
+    })
+
+    const openWithLabel: CiGitHubShape["openWithLabel"] = Effect.fn("CiGitHub.openWithLabel")(function* (
+      query: LabelQuery
+    ): Effect.fn.Return<ReadonlyArray<OpenIssue>, RepoError> {
+      const step = `Listing the open issues labelled ${query.label}`
+      const said = yield* gh({
+        step,
+        args: [
+          "api",
+          "-X",
+          "GET",
+          `repos/${query.repository}/issues`,
+          "-f",
+          `labels=${query.label}`,
+          "-f",
+          "state=open",
+          "-f",
+          "per_page=100"
+        ],
+        stdin: ""
+      })
+      const listed = yield* S.decodeEffect(IssueOnWire.pipe(S.Array, S.fromJsonString))(said).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+      return A.map(listed, (item) => OpenIssue.make({ number: item.number, pullRequest: O.isSome(item.pull_request) }))
+    })
+
+    const openIssue: CiGitHubShape["openIssue"] = Effect.fn("CiGitHub.openIssue")(function* (
+      issue: NewIssue
+    ): Effect.fn.Return<void, RepoError> {
+      const step = `Opening the issue "${issue.title}"`
+      const document = yield* S.encodeEffect(S.fromJsonString(IssueDocument))(
+        IssueDocument.make({ title: issue.title, body: issue.body, labels: A.of(issue.label) })
+      ).pipe(Effect.mapError(ghUndecoded(step)))
+      yield* send({ step, method: "POST", path: `repos/${issue.repository}/issues`, document })
+    })
+
+    return CiGitHub.of({ passingPushHead, comments, editComment, addComment, openWithLabel, openIssue })
+  })
+)

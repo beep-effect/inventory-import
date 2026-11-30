@@ -12,7 +12,7 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import type * as Context from "effect/Context"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -135,10 +135,36 @@ interface Out {
  */
 const freshEnough = Duration.seconds(1)
 
-/** After everything that is running now: a write to an atom is never made from inside another atom's read. */
-export const later = (act: () => void): void => {
-  pageRuntime().runFork(Effect.sync(act).pipe(Effect.delay(Duration.zero)))
-}
+/**
+ * What the API's runtime holds in `registry`, its clock among them: what an Effect started outside an atom runs with,
+ * so it keeps the time the atoms keep (a test's clock, when a test gives the runtime one). Such an Effect runs on the
+ * page's runtime (its loggers, tracer and defect reporter) with these given to it. Read only once the runtime
+ * is there, so nothing here starts building it; until then, Effect's defaults, the wall clock among them.
+ */
+const servicesIn = (registry: AtomRegistry.AtomRegistry): Context.Context<never> =>
+  registry.getNodes().has(apiRuntime) ? AsyncResult.getOrElse(registry.get(apiRuntime), Context.empty) : Context.empty()
+
+/**
+ * The time now on the clock of the API's runtime in `registry`: the clock a read stamps its request with. A time taken
+ * outside an atom that is compared with a request's (when the server answered a write, `askAgain`'s `since`) is taken
+ * here, so the two are read from the same clock.
+ */
+export const apiNow = (registry: AtomRegistry.AtomRegistry): DateTime.Utc =>
+  pageRuntime().runSync(DateTime.now.pipe(Effect.provideContext(servicesIn(registry))))
+
+/**
+ * After everything that is running now: a write to an atom is never made from inside another atom's read. One turn of
+ * the scheduler, on the API's runtime; it reads no clock (a sleep of zero on the wall clock is that same turn, and on a
+ * test's clock no turn at all).
+ */
+export const later: {
+  (act: () => void): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, act: () => void): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, act: () => void): void => {
+  pageRuntime().runFork(
+    Effect.yieldNow.pipe(Effect.andThen(Effect.sync(act)), Effect.provideContext(servicesIn(registry)))
+  )
+})
 
 /**
  * The next microtask, the turn a Promise's callback waited for: after everything that is running now, before the
@@ -232,6 +258,7 @@ const keepFor: {
   4,
   (registry: AtomRegistry.AtomRegistry, held: Atom.Atom<unknown>, keeping: Keeping, done: () => void): Keep => {
     const release = registry.mount(held)
+    // On the page's runtime with the API runtime's services, so the five minutes pass on its clock.
     const timer = pageRuntime().runFork(
       Effect.sleep(keeping === "page" ? Duration.infinity : keepUnwatched).pipe(
         Effect.andThen(
@@ -239,7 +266,8 @@ const keepFor: {
             release()
             done()
           })
-        )
+        ),
+        Effect.provideContext(servicesIn(registry))
       )
     )
     return {
@@ -531,51 +559,56 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           // upload that landed while the person was elsewhere), it is shown at once and asked again behind, as any
           // answer of that age is.
           const taken = first.value
-          const age = DateTime.distance(taken.at, DateTime.nowUnsafe())
-          later(() => {
-            takenUp(registry, taken)
-            if (keeping !== "page" && Duration.isGreaterThan(age, freshEnough) && registry.getNodes().has(asked)) {
-              onceMore(registry)
-            }
-          })
-          return Effect.succeed(taken.answer)
-        }
-        const mine: Out = { at: DateTime.nowUnsafe() }
-        return Effect.sync(() => registry.set(out, O.some(mine))).pipe(
-          Effect.andThen(Effect.flatMap(client, (c) => self(c, get)).pipe(Effect.retry(readRetry))),
-          Effect.map((answer) => {
-            // The same answer as the one on screen keeps the object on screen, whether the request or a screen gave it.
-            const shown = O.orElse(
-              O.map(registry.get(beside).given, (given) => given.answer),
-              () => heldSuccess(get.self<AsyncResult.AsyncResult<A, E>>())
-            )
-            const landedAt = registry.get(beside)
-            // Something newer was learned while it was out (an answer a screen gave, or a write this answer may not
-            // include): asked once more, and what the screen gave stays on screen until that answer lands, so the
-            // screen never steps back to what the server held when this request left.
-            const again = keeping !== "page" && landedAt.newer !== start.newer
-            later(() => {
-              if (!registry.getNodes().has(asked)) return
-              if (again) return onceMore(registry)
-              // Nothing was given while it was out: an answer given before it left is older than its answer, and is
-              // let go. One given after it landed stays.
-              O.map(landedAt.given, (given) => takenUp(registry, given))
-            })
-            return keepWhenEqual(shown, answer)
-          }),
-          Effect.onExit((exit) =>
-            Effect.sync(() => {
-              if (O.exists(registry.get(out), (now) => now === mine)) registry.set(out, O.none())
-              // The server said no (the import is gone, the role was taken away) or could not be reached: that is
-              // what the screen shows, never an answer a screen gave, which would hide it. Ended to be asked again
-              // is not an answer, and changes nothing.
-              if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
-                const failedAt = registry.get(beside)
-                later(() => O.map(failedAt.given, (given) => takenUp(registry, given)))
+          return Effect.map(DateTime.now, (now) => {
+            const age = DateTime.distance(taken.at, now)
+            later(registry, () => {
+              takenUp(registry, taken)
+              if (keeping !== "page" && Duration.isGreaterThan(age, freshEnough) && registry.getNodes().has(asked)) {
+                onceMore(registry)
               }
             })
+            return taken.answer
+          })
+        }
+        return Effect.flatMap(DateTime.now, (at) => {
+          const mine: Out = { at }
+          return Effect.sync(() => registry.set(out, O.some(mine))).pipe(
+            Effect.andThen(Effect.flatMap(client, (c) => self(c, get)).pipe(Effect.retry(readRetry))),
+            Effect.map((answer) => {
+              // The same answer as the one on screen keeps the object on screen, whether the request or a screen
+              // gave it.
+              const shown = O.orElse(
+                O.map(registry.get(beside).given, (given) => given.answer),
+                () => heldSuccess(get.self<AsyncResult.AsyncResult<A, E>>())
+              )
+              const landedAt = registry.get(beside)
+              // Something newer was learned while it was out (an answer a screen gave, or a write this answer may not
+              // include): asked once more, and what the screen gave stays on screen until that answer lands, so the
+              // screen never steps back to what the server held when this request left.
+              const again = keeping !== "page" && landedAt.newer !== start.newer
+              later(registry, () => {
+                if (!registry.getNodes().has(asked)) return
+                if (again) return onceMore(registry)
+                // Nothing was given while it was out: an answer given before it left is older than its answer, and is
+                // let go. One given after it landed stays.
+                O.map(landedAt.given, (given) => takenUp(registry, given))
+              })
+              return keepWhenEqual(shown, answer)
+            }),
+            Effect.onExit((exit) =>
+              Effect.sync(() => {
+                if (O.exists(registry.get(out), (now) => now === mine)) registry.set(out, O.none())
+                // The server said no (the import is gone, the role was taken away) or could not be reached: that is
+                // what the screen shows, never an answer a screen gave, which would hide it. Ended to be asked again
+                // is not an answer, and changes nothing.
+                if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+                  const failedAt = registry.get(beside)
+                  later(registry, () => O.map(failedAt.given, (given) => takenUp(registry, given)))
+                }
+              })
+            )
           )
-        )
+        })
       })
       // What the screen shows: the answer a screen gave since the request last answered, else the request's. A given
       // answer carries the time it was given, so it grows stale as any answer does. Asking again asks the request.
@@ -682,7 +715,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           const hold: GivenHold = { beside, release }
           registry.update(givenHeld, HashMap.set(member, hold))
         }
-        ctx.set(beside, { newer: ctx.get(beside).newer + 1, given: O.some({ answer, at: DateTime.nowUnsafe() }) })
+        ctx.set(beside, { newer: ctx.get(beside).newer + 1, given: O.some({ answer, at: apiNow(registry) }) })
       },
       (refresh) => refresh(forMember(shown).read)
     )

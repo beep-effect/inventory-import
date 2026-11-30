@@ -5,6 +5,7 @@
   "apps/inventory/test/web/session.test.ts": 4,
   "apps/inventory/test/web/support/page.ts": 5,
   "apps/inventory/test/web/workspace.test.ts": 1,
+  "packages/access/web/src/People.screen.tsx": 1,
   "packages/catalog/web/test/TabRows.test.ts": 9,
   "packages/client/test/Connection.atoms.test.ts": 1,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-cell-variants.tsx": 5,
