@@ -7,13 +7,22 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertFailure, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
+import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Tracer from "effect/Tracer"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -23,8 +32,8 @@ import { vi } from "vitest"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthRefused, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 
-import type { SignInForm } from "@inventory/access-web/SignInForm"
 import {
+  SignInForm,
   SignUpForm,
   emailMissing,
   emailRefused,
@@ -36,14 +45,22 @@ import {
   signInForm,
   signUpForm
 } from "@inventory/access-web/SignInForm"
-import { FormSentence, Problems, noProblems, saidOfForm } from "@inventory/form/Form"
+import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
+import { Problems, noProblems, plainSentence, saidOfForm } from "@inventory/form/Form"
 import { drawnIn } from "@inventory/form/FormHook"
 
 /** Problems said on boxes, none of the form. */
-const onBoxes = (fields: Readonly<Record<string, string>>): Problems => Problems.make({ form: O.none(), fields })
+import { reportFormPress, submitForm } from "../src/internal/forms.ts"
+import { $AccessWebId } from "../src/internal/identity.ts"
+import { slugFor } from "../src/internal/organizationSlug.ts"
+import { withPageContext } from "../src/internal/pageContext.ts"
+import { makeRegistry, mount } from "./Fixtures.ts"
 
-// `sayError` writes each failure to the console for whoever is debugging; the tests read only its words.
-const quiet = () => vi.spyOn(console, "error").mockImplementation(() => undefined)
+const $I = $AccessWebId.create("SignInTest")
+
+type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
+
+const onBoxes = (fields: Readonly<Record<string, string>>): Problems => Problems.make({ fields })
 
 /** A sign-in form's boxes, each good unless given. */
 const signInTyped = (values: Partial<SignInForm.Encoded>): SignInForm.Encoded =>
@@ -93,6 +110,7 @@ const emailCases: ReadonlyArray<EmailCase> = [
   { typed: "dana@example..test", browser: "typeMismatch" },
   { typed: "dana@example-works.test", browser: "valid", sent: "dana@example-works.test" },
   { typed: "  dana@example-works.test ", browser: "valid", sent: "dana@example-works.test" },
+  { typed: " dana@exam\r\nple-works.test ", browser: "valid", sent: "dana@example-works.test" },
   { typed: "Dana@Example-Works.TEST", browser: "valid", sent: "Dana@Example-Works.TEST" },
   { typed: "dana@localhost", browser: "valid", sent: "dana@localhost" },
   {
@@ -106,32 +124,34 @@ const emailSentence = (browser: "valueMissing" | "typeMismatch") =>
   browser === "valueMissing" ? emailMissing : emailRefused
 
 describe("parity with the browser's own check of the sign-in form", () => {
-  it("refuses the emails the browser refused, in the box's sentence, and sends what it sent", () => {
-    for (const tried of emailCases) {
-      const read = signInForm.read(signInTyped({ email: tried.typed }))
-      if (tried.browser === "valid") {
-        assertSuccess(read, Credentials.make({ email: tried.sent, password: "local-test-password" }))
-      } else {
-        assertFailure(read, onBoxes({ email: emailSentence(tried.browser) }))
-      }
+  it.each(emailCases)("sign-in email $typed is $browser", (tried) => {
+    const read = signInForm.read(signInTyped({ email: tried.typed }))
+    if (tried.browser === "valid") {
+      assertSuccess(read, SignInForm.make({ email: tried.sent, password: Redacted.make("local-test-password") }))
+    } else {
+      assertFailure(read, onBoxes({ email: emailSentence(tried.browser) }))
     }
-    expect(A.filter(emailCases, (tried) => tried.browser === "valid").length).toBe(5)
   })
 
-  it("refuses only an empty password, and sends any other as typed", () => {
-    const cases: ReadonlyArray<readonly [string, Browser]> = [
-      ["", "valueMissing"],
-      [" ", "valid"],
-      ["x", "valid"],
-      ["local-test-password", "valid"]
-    ]
-    for (const [typed, browser] of cases) {
-      const read = signInForm.read(signInTyped({ password: typed }))
-      if (browser === "valid") {
-        assertSuccess(read, Credentials.make({ email: "dana@example-works.test", password: typed }))
-      } else {
-        assertFailure(read, onBoxes({ password: passwordMissing }))
-      }
+  it("accepts the six browser-valid email examples", () => {
+    const accepted = A.filter(emailCases, ({ typed }) =>
+      Result.isSuccess(signInForm.read(signInTyped({ email: typed })))
+    )
+    expect(accepted).toHaveLength(6)
+  })
+
+  const signInPasswordCases: ReadonlyArray<readonly [string, Browser]> = [
+    ["", "valueMissing"],
+    [" ", "valid"],
+    ["x", "valid"],
+    ["local-test-password", "valid"]
+  ]
+  it.each(signInPasswordCases)("password %j is %s", (typed, browser) => {
+    const read = signInForm.read(signInTyped({ password: typed }))
+    if (browser === "valid") {
+      assertSuccess(read, SignInForm.make({ email: "dana@example-works.test", password: Redacted.make(typed) }))
+    } else {
+      assertFailure(read, onBoxes({ password: passwordMissing }))
     }
   })
 
@@ -144,64 +164,73 @@ describe("parity with the browser's own check of the sign-in form", () => {
 })
 
 describe("parity with the browser's own check of the sign-up form", () => {
-  it("refuses the emails the browser refused, as the sign-in form does", () => {
-    for (const tried of emailCases) {
-      const read = signUpForm.read(signUpTyped({ email: tried.typed }))
-      if (tried.browser === "valid") {
-        expect(Result.map(read, (account) => account.email)).toEqual(Result.succeed(tried.sent))
-      } else {
-        assertFailure(read, onBoxes({ email: emailSentence(tried.browser) }))
-      }
+  it.each(emailCases)("sign-up email $typed is $browser", (tried) => {
+    const read = signUpForm.read(signUpTyped({ email: tried.typed }))
+    if (tried.browser === "valid") {
+      assertSuccess(
+        Result.map(read, (account) => account.email),
+        tried.sent
+      )
+    } else {
+      assertFailure(read, onBoxes({ email: emailSentence(tried.browser) }))
     }
   })
 
-  it("refuses an empty new password and one shorter than 12 characters, counted as the browser counts them", () => {
-    const cases: ReadonlyArray<readonly [string, Browser]> = [
-      ["", "valueMissing"],
-      ["a", "tooShort"],
-      [Str.repeat(11)("a"), "tooShort"],
-      [Str.repeat(11)("é"), "tooShort"],
-      [Str.repeat(12)("a"), "valid"],
-      [Str.repeat(12)(" "), "valid"],
-      [Str.repeat(128)("a"), "valid"]
-    ]
-    for (const [typed, browser] of cases) {
-      const read = signUpForm.read(signUpTyped({ password: typed }))
-      if (browser === "valid") {
-        expect(Result.map(read, (account) => account.password)).toEqual(Result.succeed(typed))
-      } else {
-        assertFailure(read, onBoxes({ password: browser === "valueMissing" ? passwordMissing : passwordShort }))
-      }
+  const signUpPasswordCases: ReadonlyArray<readonly [string, Browser]> = [
+    ["", "valueMissing"],
+    ["a", "tooShort"],
+    [Str.repeat(11)("a"), "tooShort"],
+    [Str.repeat(11)("é"), "tooShort"],
+    [Str.repeat(12)("a"), "valid"],
+    [Str.repeat(12)(" "), "valid"],
+    [Str.repeat(128)("a"), "valid"]
+  ]
+  it.each(signUpPasswordCases)("password %j is %s", (typed, browser) => {
+    const read = signUpForm.read(signUpTyped({ password: typed }))
+    if (browser === "valid") {
+      assertSuccess(
+        Result.map(read, (account) => Redacted.value(account.password)),
+        typed
+      )
+    } else {
+      assertFailure(read, onBoxes({ password: browser === "valueMissing" ? passwordMissing : passwordShort }))
     }
   })
 
-  it("refuses an empty name or organization, as `required` did, and one of spaces only, as Benjamin chose", () => {
-    // `browser` is the browser's own verdict. A box of spaces only passed it; it is refused now, the one difference
-    // from the browser's check (decisions/2026-11-29-a-name-of-spaces-only-at-sign-up.md), and a name is sent without
-    // the spaces around it.
-    const cases: ReadonlyArray<
-      | { readonly typed: string; readonly browser: "valueMissing" | "valid"; readonly refused: true }
-      | { readonly typed: string; readonly browser: "valid"; readonly refused: false; readonly sent: string }
-    > = [
-      { typed: "", browser: "valueMissing", refused: true },
-      { typed: " ", browser: "valid", refused: true },
-      { typed: "   ", browser: "valid", refused: true },
-      { typed: "Rosa Lindqvist", browser: "valid", refused: false, sent: "Rosa Lindqvist" },
-      { typed: "  Rosa Lindqvist ", browser: "valid", refused: false, sent: "Rosa Lindqvist" }
-    ]
-    for (const tried of cases) {
-      const name = signUpForm.read(signUpTyped({ name: tried.typed }))
-      const organization = signUpForm.read(signUpTyped({ organization: tried.typed }))
-      if (tried.refused) {
-        assertFailure(name, onBoxes({ name: nameMissing }))
-        assertFailure(organization, onBoxes({ organization: organizationMissing }))
-      } else {
-        expect(Result.map(name, (account) => account.name)).toEqual(Result.succeed(tried.sent))
-        expect(Result.map(organization, (account) => account.organization)).toEqual(Result.succeed(tried.sent))
-      }
+  const cases: ReadonlyArray<
+    | { readonly typed: string; readonly browser: "valueMissing" | "valid"; readonly refused: true }
+    | { readonly typed: string; readonly browser: "valid"; readonly refused: false; readonly sent: string }
+  > = [
+    { typed: "", browser: "valueMissing", refused: true },
+    { typed: " ", browser: "valid", refused: true },
+    { typed: "   ", browser: "valid", refused: true },
+    { typed: "Rosa Lindqvist", browser: "valid", refused: false, sent: "Rosa Lindqvist" },
+    { typed: "  Rosa Lindqvist ", browser: "valid", refused: false, sent: "Rosa Lindqvist" }
+  ]
+  it.each(cases)("name or organization $typed was $browser in the browser", (tried) => {
+    const name = signUpForm.read(signUpTyped({ name: tried.typed }))
+    const organization = signUpForm.read(signUpTyped({ organization: tried.typed }))
+    if (tried.refused) {
+      assertFailure(name, onBoxes({ name: nameMissing }))
+      assertFailure(organization, onBoxes({ organization: organizationMissing }))
+    } else {
+      assertSuccess(
+        Result.map(name, (account) => account.name),
+        tried.sent
+      )
+      assertSuccess(
+        Result.map(organization, (account) => account.organization),
+        tried.sent
+      )
     }
-    // The decided difference: what the browser let through and the form refuses.
-    expect(A.filter(cases, (tried) => tried.browser === "valid" && tried.refused).length).toBe(2)
+  })
+
+  it("refuses the two browser-valid examples that contain only spaces", () => {
+    const refused = A.filter(
+      cases,
+      ({ browser, typed }) => browser === "valid" && Result.isFailure(signUpForm.read(signUpTyped({ name: typed })))
+    )
+    expect(refused).toHaveLength(2)
   })
 
   it("says every problem at once, each on its box", () => {
@@ -217,7 +246,7 @@ describe("parity with the browser's own check of the sign-up form", () => {
       SignUpForm.make({
         name: "Rosa Lindqvist",
         email: "rosa@lindqvist-tools.test",
-        password: "a long new password",
+        password: Redacted.make("a long new password"),
         organization: "Lindqvist Tools"
       })
     )
@@ -225,10 +254,12 @@ describe("parity with the browser's own check of the sign-up form", () => {
 })
 
 /** What the stand-in for Better Auth's client was asked, in order. */
-type Asked =
-  | { readonly call: "signIn"; readonly sent: Credentials }
-  | { readonly call: "signUp"; readonly sent: NewAccount }
-  | { readonly call: "createOrganization"; readonly sent: NewOrganization }
+const Asked = S.Union([
+  S.Struct({ call: S.tag("signIn"), sent: Credentials }),
+  S.Struct({ call: S.tag("signUp"), sent: NewAccount }),
+  S.Struct({ call: S.tag("createOrganization"), sent: NewOrganization })
+]).pipe(S.toTaggedUnion("call"), $I.annoteSchema("Asked", { description: "A recorded call to Better Auth." }))
+type Asked = typeof Asked.Type
 
 /** How each call of the stand-in answers: done, unless given a refusal (or a defect). */
 interface Answers {
@@ -240,11 +271,31 @@ interface Answers {
 /** A refusal as Better Auth's client gives one, with a code when it has one. */
 const refusal = (refused: Parameters<typeof BetterAuthRefused.make>[0]) => Effect.fail(BetterAuthRefused.make(refused))
 
-/**
- * The two forms on a stand-in for Better Auth's client, in a registry with their submits mounted, as the page mounts
- * them, each with its boxes on screen. `signedIn` counts the times the page asked who is signed in.
- */
-const page = (answers: Partial<Answers>) => {
+type Forms = ReturnType<typeof makeSignInForms>
+
+const makeFormApis = (forms: Forms) => (registry: AtomRegistry.AtomRegistry) => ({
+  signIn: new FormApi({
+    ...forms.signInForm.options({}),
+    ...forms.signInForm.saving((submission) => registry.set(forms.signInForm.submit, submission))
+  }),
+  signUp: new FormApi({
+    ...forms.signUpForm.options({}),
+    ...forms.signUpForm.saving((submission) => registry.set(forms.signUpForm.submit, submission))
+  })
+})
+
+interface Page extends ReturnType<ReturnType<typeof makeFormApis>> {
+  readonly forms: Forms
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly asked: ReadonlyArray<Asked>
+  readonly signedIn: { readonly times: number }
+  readonly focused: ReadonlyArray<string>
+}
+
+/** The two forms on a Better Auth stand-in, with their controls and submits mounted in the test scope. */
+const page = Effect.fn("SignInTest.page")(function* (
+  answers: Partial<Answers>
+): Effect.fn.Return<Page, never, Scope.Scope> {
   const asked: Array<Asked> = []
   const answering: Answers = {
     signIn: Effect.void,
@@ -256,18 +307,18 @@ const page = (answers: Partial<Answers>) => {
     preload: Effect.void,
     signIn: (sent) =>
       Effect.suspend(() => {
-        asked.push({ call: "signIn", sent })
+        asked.push(Asked.cases.signIn.make({ sent }))
         return answering.signIn
       }),
     signUp: (sent) =>
       Effect.suspend(() => {
-        asked.push({ call: "signUp", sent })
+        asked.push(Asked.cases.signUp.make({ sent }))
         return answering.signUp
       }),
     signOut: Effect.void,
     createOrganization: (sent) =>
       Effect.suspend(() => {
-        asked.push({ call: "createOrganization", sent })
+        asked.push(Asked.cases.createOrganization.make({ sent }))
         return answering.createOrganization
       }),
     setActiveOrganization: () => Effect.void
@@ -279,22 +330,21 @@ const page = (answers: Partial<Answers>) => {
       signedIn.times += 1
     })
   })
-  const registry = AtomRegistry.make()
-  registry.mount(forms.signInForm.submit)
-  registry.mount(forms.signUpForm.submit)
-  const signIn = new FormApi({
-    ...forms.signInForm.options({}),
-    ...forms.signInForm.saving((submission) => registry.set(forms.signInForm.submit, submission))
-  })
-  signIn.mount()
-  A.forEach(["email", "password"] as const, (name) => new FieldApi({ form: signIn, name }).mount())
-  const signUp = new FormApi({
-    ...forms.signUpForm.options({}),
-    ...forms.signUpForm.saving((submission) => registry.set(forms.signUpForm.submit, submission))
-  })
-  signUp.mount()
+  const registry = yield* makeRegistry()
+  yield* AtomRegistry.mount(registry, forms.signInForm.submit)
+  yield* AtomRegistry.mount(registry, forms.signUpForm.submit)
+  const { signIn, signUp } = makeFormApis(forms)(registry)
+  yield* mount(signIn.mount)
+  yield* Effect.forEach(
+    ["email", "password"] as const,
+    (name) => mount(() => new FieldApi({ form: signIn, name }).mount()),
+    { concurrency: 1 }
+  )
+  yield* mount(signUp.mount)
   const signUpOrder = ["name", "email", "password", "organization"] as const
-  A.forEach(signUpOrder, (name) => new FieldApi({ form: signUp, name }).mount())
+  yield* Effect.forEach(signUpOrder, (name) => mount(() => new FieldApi({ form: signUp, name }).mount()), {
+    concurrency: 1
+  })
   // Where the page draws the sign-up form, in the order its boxes are drawn. Node has no document, so its first
   // marked box is the first of them TanStack holds a problem for, and focusing it is written down.
   const focused: Array<string> = []
@@ -307,9 +357,7 @@ const page = (answers: Partial<Answers>) => {
     )
   )
   return { forms, registry, signIn, signUp, asked, signedIn, focused }
-}
-
-type Page = ReturnType<typeof page>
+})
 
 /** Presses Sign in on what was typed, and waits for Better Auth's answer. */
 const signedInWith = Effect.fn("signedInWith")(function* ({
@@ -318,10 +366,10 @@ const signedInWith = Effect.fn("signedInWith")(function* ({
 }: {
   readonly opened: Page
   readonly typed: SignInForm.Encoded
-}): Effect.fn.Return<Page> {
+}): Effect.fn.Return<Page, PressFailure> {
   opened.signIn.setFieldValue("email", typed.email)
   opened.signIn.setFieldValue("password", typed.password)
-  yield* Effect.promise(() => opened.signIn.handleSubmit())
+  yield* submitForm(() => opened.signIn.handleSubmit())
   // The form's own check refused the press: nothing was sent, and nothing is waited for.
   if (!AsyncResult.isInitial(opened.registry.get(opened.forms.signInForm.submit))) {
     yield* Effect.exit(
@@ -338,12 +386,12 @@ const signedUpWith = Effect.fn("signedUpWith")(function* ({
 }: {
   readonly opened: Page
   readonly typed: SignUpForm.Encoded
-}): Effect.fn.Return<Page> {
+}): Effect.fn.Return<Page, PressFailure> {
   opened.signUp.setFieldValue("name", typed.name)
   opened.signUp.setFieldValue("email", typed.email)
   opened.signUp.setFieldValue("password", typed.password)
   opened.signUp.setFieldValue("organization", typed.organization)
-  yield* Effect.promise(() => opened.signUp.handleSubmit())
+  yield* submitForm(() => opened.signUp.handleSubmit())
   // The form's own check refused the press: nothing was sent, and nothing is waited for.
   if (!AsyncResult.isInitial(opened.registry.get(opened.forms.signUpForm.submit))) {
     yield* Effect.exit(
@@ -353,14 +401,11 @@ const signedUpWith = Effect.fn("signedUpWith")(function* ({
   return opened
 })
 
-/** The sentence said of a form, with no reference: a refusal's. */
-const saidOn = (sentence: string) => FormSentence.make({ sentence, reference: O.none() })
-
 describe("signing in, through a stand-in for Better Auth", () => {
   it.effect(
     "marks the boxes on Sign in and asks Better Auth nothing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const { signIn, asked } = yield* signedInWith({ opened: page({}), typed: { email: "", password: "" } })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
+      const { signIn, asked } = yield* signedInWith({ opened: yield* page({}), typed: { email: "", password: "" } })
       expect(signIn.getFieldMeta("email")?.errors).toMatchObject([{ message: emailMissing }])
       expect(signIn.getFieldMeta("password")?.errors).toMatchObject([{ message: passwordMissing }])
       expect(asked).toEqual([])
@@ -372,11 +417,11 @@ describe("signing in, through a stand-in for Better Auth", () => {
 
   it.effect(
     "signs in with the email as the browser hands it over and the password as typed, then asks who is signed in",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signIn, asked, signedIn } = yield* signedInWith({
-        opened: page({}),
+        opened: yield* page({}),
         typed: {
-          email: " dana@example-works.test ",
+          email: " dana@exam\r\nple-works.test ",
           password: "local-test-password"
         }
       })
@@ -393,9 +438,8 @@ describe("signing in, through a stand-in for Better Auth", () => {
 
   it.effect(
     "says a wrong email or password of the form in Better Auth's sentence, on neither box",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      quiet()
-      const wrong = page({
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
+      const wrong = yield* page({
         signIn: refusal({
           status: O.some(401),
           code: O.some("INVALID_EMAIL_OR_PASSWORD"),
@@ -403,7 +447,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
         })
       })
       const { signIn, signedIn } = yield* signedInWith({ opened: wrong, typed: signInTyped({}) })
-      expect(signIn.state.errorMap.onSubmit).toEqual(saidOn("Invalid email or password"))
+      expect(signIn.state.errorMap.onSubmit).toEqual(plainSentence("Invalid email or password"))
       expect(signIn.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
       expect(signIn.getFieldMeta("password")?.errorMap.onSubmit).toBeUndefined()
       expect(signedIn.times).toBe(0)
@@ -412,28 +456,28 @@ describe("signing in, through a stand-in for Better Auth", () => {
 
   it.effect(
     "says too many attempts, and a refusal with no sentence worth reading, in the page's own words",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      quiet()
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const limited = yield* signedInWith({
-        opened: page({ signIn: refusal({ status: O.some(429), sentence: O.some("Too many requests") }) }),
+        opened: yield* page({ signIn: refusal({ status: O.some(429), sentence: O.some("Too many requests") }) }),
         typed: signInTyped({})
       })
       expect(limited.signIn.state.errorMap.onSubmit).toEqual(
-        saidOn("Too many attempts. Wait a minute, then try again.")
+        plainSentence("Too many attempts. Wait a minute, then try again.")
       )
       const unanswered = yield* signedInWith({
-        opened: page({ signIn: refusal({ status: O.none(), sentence: O.none() }) }),
+        opened: yield* page({ signIn: refusal({ status: O.none(), sentence: O.none() }) }),
         typed: signInTyped({})
       })
-      expect(unanswered.signIn.state.errorMap.onSubmit).toEqual(saidOn("Something went wrong. Try again."))
+      expect(unanswered.signIn.state.errorMap.onSubmit).toEqual(plainSentence("Something went wrong. Try again."))
     })
   )
 
   it.effect(
     "signs in as a test account through the same form's submit, its refusal said under the form shown",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      quiet()
-      const opened = page({ signIn: refusal({ status: O.some(401), sentence: O.some("Invalid email or password") }) })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
+      const opened = yield* page({
+        signIn: refusal({ status: O.some(401), sentence: O.some("Invalid email or password") })
+      })
       // The page shows the sign-up form; the test account's button is pressed.
       opened.registry.set(opened.forms.signInForm.submit, {
         values: { email: "marcus@example-works.test", password: "local-test-password" },
@@ -448,7 +492,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
           sent: Credentials.make({ email: "marcus@example-works.test", password: "local-test-password" })
         }
       ])
-      expect(opened.signUp.state.errorMap.onSubmit).toEqual(saidOn("Invalid email or password"))
+      expect(opened.signUp.state.errorMap.onSubmit).toEqual(plainSentence("Invalid email or password"))
       expect(opened.signIn.state.errorMap.onSubmit).toBeUndefined()
     })
   )
@@ -457,9 +501,9 @@ describe("signing in, through a stand-in for Better Auth", () => {
 describe("signing up, through a stand-in for Better Auth", () => {
   it.effect(
     "marks every box on Create account, focuses the first, and asks Better Auth nothing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const opened = yield* signedUpWith({
-        opened: page({}),
+        opened: yield* page({}),
         typed: signUpTyped({ name: "", email: "rosa", password: "short" })
       })
       expect(opened.signUp.getFieldMeta("name")?.errors).toMatchObject([{ message: nameMissing }])
@@ -473,12 +517,15 @@ describe("signing up, through a stand-in for Better Auth", () => {
 
   it.effect(
     "makes the account, then its organization with a slug of its name, then asks who is signed in",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const { asked, signedIn, signUp } = yield* signedUpWith({ opened: page({}), typed: signUpTyped({}) })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
+      const { asked, signedIn, signUp } = yield* signedUpWith({
+        opened: yield* page({}),
+        typed: signUpTyped({ name: " Rosa Lindqvist ", email: " rosa@lindqvist-\r\ntools.test " })
+      })
       expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp", "createOrganization"])
-      expect(A.get(asked, 0)).toEqual(
-        O.some({
-          call: "signUp",
+      assertSome(
+        A.get(asked, 0),
+        Asked.cases.signUp.make({
           sent: NewAccount.make({
             name: "Rosa Lindqvist",
             email: "rosa@lindqvist-tools.test",
@@ -489,7 +536,10 @@ describe("signing up, through a stand-in for Better Auth", () => {
       const organization = O.flatMap(A.get(asked, 1), (entry) =>
         entry.call === "createOrganization" ? O.some(entry.sent) : O.none()
       )
-      expect(O.map(organization, (sent) => sent.name)).toEqual(O.some("Lindqvist Tools"))
+      assertSome(
+        O.map(organization, (sent) => sent.name),
+        "Lindqvist Tools"
+      )
       expect(O.exists(organization, (sent) => /^lindqvist-tools-[0-9a-f]{6}$/.test(sent.slug))).toBe(true)
       expect(signedIn.times).toBe(1)
       expect(signUp.state.errorMap.onSubmit).toBeUndefined()
@@ -528,10 +578,11 @@ describe("signing up, through a stand-in for Better Auth", () => {
       status,
       code,
       sentence
-    }: (typeof fieldRefusals)[number]): Effect.fn.Return<void> {
-      quiet()
+    }: (typeof fieldRefusals)[number]): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn, focused } = yield* signedUpWith({
-        opened: page({ signUp: refusal({ status: O.some(status), code: O.some(code), sentence: O.some(sentence) }) }),
+        opened: yield* page({
+          signUp: refusal({ status: O.some(status), code: O.some(code), sentence: O.some(sentence) })
+        }),
         typed: signUpTyped({})
       })
       expect(signUp.state.errorMap.onSubmit).toBeUndefined()
@@ -543,61 +594,178 @@ describe("signing up, through a stand-in for Better Auth", () => {
     })
   )
 
-  it.effect(
-    "says sign-up refusals with other codes or no code of the form, on neither box",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      quiet()
-      const refusals = [
-        { code: O.none(), sentence: "User already exists. Use another email." },
-        { code: O.some("INVALID_EMAIL_OR_PASSWORD"), sentence: "Invalid email or password" },
-        {
-          code: O.some("FUTURE_REFUSAL"),
-          sentence: "This password appears in known data breaches, so it is easy to guess. Choose a different one."
-        },
-        {
-          code: O.none(),
-          sentence:
-            "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
-        }
-      ]
-      for (const { code, sentence } of refusals) {
-        const { signUp, asked, signedIn, focused } = yield* signedUpWith({
-          opened: page({ signUp: refusal({ status: O.some(422), code, sentence: O.some(sentence) }) }),
-          typed: signUpTyped({})
-        })
-        expect(signUp.state.errorMap.onSubmit).toEqual(saidOn(sentence))
-        expect(signUp.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
-        expect(signUp.getFieldMeta("password")?.errorMap.onSubmit).toBeUndefined()
-        expect(focused).toEqual([])
-        expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp"])
-        expect(signedIn.times).toBe(0)
-      }
+  const refusals = [
+    {
+      name: "no code",
+      status: 422,
+      code: O.none(),
+      sentence: O.some("User already exists. Use another email."),
+      expected: "User already exists. Use another email."
+    },
+    {
+      name: "unrelated code",
+      status: 422,
+      code: O.some("INVALID_EMAIL_OR_PASSWORD"),
+      sentence: O.some("Invalid email or password"),
+      expected: "Invalid email or password"
+    },
+    {
+      name: "future code",
+      status: 422,
+      code: O.some("FUTURE_REFUSAL"),
+      sentence: O.some("This password appears in known data breaches, so it is easy to guess. Choose a different one."),
+      expected: "This password appears in known data breaches, so it is easy to guess. Choose a different one."
+    },
+    {
+      name: "closed sign-up",
+      status: 422,
+      code: O.none(),
+      sentence: O.some(
+        "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
+      ),
+      expected: "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
+    },
+    {
+      name: "rate-limited duplicate email",
+      status: 429,
+      code: O.some("USER_ALREADY_EXISTS"),
+      sentence: O.some("User already exists."),
+      expected: "Too many attempts. Wait a minute, then try again."
+    },
+    {
+      name: "compromised password without a sentence",
+      status: 400,
+      code: O.some("PASSWORD_COMPROMISED"),
+      sentence: O.none(),
+      expected: "Something went wrong. Try again."
+    }
+  ]
+
+  it.effect.each(refusals)(
+    "puts $name on the form, on neither box",
+    Effect.fnUntraced(function* ({
+      status,
+      code,
+      sentence,
+      expected
+    }: (typeof refusals)[number]): Effect.fn.Return<void, PressFailure, Scope.Scope> {
+      const { signUp, asked, signedIn, focused } = yield* signedUpWith({
+        opened: yield* page({ signUp: refusal({ status: O.some(status), code, sentence }) }),
+        typed: signUpTyped({})
+      })
+      expect(signUp.state.errorMap.onSubmit).toEqual(plainSentence(expected))
+      expect(signUp.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
+      expect(signUp.getFieldMeta("password")?.errorMap.onSubmit).toBeUndefined()
+      expect(focused).toEqual([])
+      expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp"])
+      expect(signedIn.times).toBe(0)
+    })
+  )
+
+  it.effect.each([
+    { organization: "North... / + Line", stem: "north-line" },
+    { organization: "abcdefghijklmnopqrstuvwxyz0123456789abcdef", stem: "abcdefghijklmnopqrstuvwxyz0123456789abcd" },
+    { organization: "東京！", stem: "organization" }
+  ])(
+    "makes the expected organization slug for $organization",
+    Effect.fnUntraced(function* ({
+      organization,
+      stem
+    }: {
+      readonly organization: string
+      readonly stem: string
+    }): Effect.fn.Return<void, PressFailure, Scope.Scope> {
+      const { asked } = yield* signedUpWith({ opened: yield* page({}), typed: signUpTyped({ organization }) })
+      const created = O.filter(A.get(asked, 1), (call) => call.call === "createOrganization")
+      assertSome(
+        O.map(created, ({ sent }) => sent.name),
+        organization
+      )
+      expect(O.exists(created, ({ sent }) => new RegExp(`^${stem}-[0-9a-f]{6}$`).test(sent.slug))).toBe(true)
     })
   )
 
   it.effect(
     "says a refused organization of the form, the account made, and does not ask who is signed in",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      quiet()
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signUp, asked, signedIn } = yield* signedUpWith({
-        opened: page({
+        opened: yield* page({
           createOrganization: refusal({ status: O.some(400), sentence: O.some("Organization already exists") })
         }),
         typed: signUpTyped({})
       })
       expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp", "createOrganization"])
-      expect(signUp.state.errorMap.onSubmit).toEqual(saidOn("Organization already exists"))
+      expect(signUp.state.errorMap.onSubmit).toEqual(plainSentence("Organization already exists"))
       expect(signedIn.times).toBe(0)
     })
   )
 })
 
+it("redacts passwords in both decoded forms", () => {
+  const password = "keep this password private"
+  const signIn = signInForm.read(signInTyped({ password }))
+  const signUp = signUpForm.read(signUpTyped({ password }))
+  assertSuccess(
+    Result.map(signIn, (fields) => Redacted.isRedacted(fields.password)),
+    true
+  )
+  assertSuccess(
+    Result.map(signUp, (fields) => Redacted.isRedacted(fields.password)),
+    true
+  )
+  expect(Formatter.format(signIn)).not.toContain(password)
+  expect(Formatter.format(signUp)).not.toContain(password)
+})
+
 describe("what is said of a failure that is no refusal", () => {
   it("says a defect as every screen does, and an interrupt as nothing", () => {
-    quiet()
     expect(signInForm.refusal(Cause.die("boom"))).toEqual(
       saidOfForm("It may not have gone through. Reload the page to see what is stored before trying again.")
     )
     expect(signUpForm.refusal(Cause.interrupt())).toEqual(noProblems)
   })
 })
+
+it.effect(
+  "makes the slug suffix from injected entropy",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const random = SecureRandom.make(() => Uint8Array.of(0xab, 0xcd, 0xef, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    const slug = yield* slugFor("North... Line").pipe(Effect.provideService(SecureRandom.SecureRandom, random))
+    expect(slug).toBe("north-line-abcdef")
+  })
+)
+
+it.live(
+  "records the sign-up span and one rejected form press on the page runtime",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
+    const spans: Array<string> = []
+    const logs: Array<unknown> = []
+    const previous = pageRuntime()
+    const runtime = ManagedRuntime.make(
+      Layer.mergeAll(
+        Layer.succeed(
+          Tracer.Tracer,
+          Tracer.make({
+            span: (options) => {
+              spans.push(options.name)
+              return Tracer.nativeTracer.span(options)
+            }
+          })
+        ),
+        Logger.layer([Logger.make(({ message }) => logs.push(message))])
+      )
+    )
+    installPageRuntime(runtime)
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => installPageRuntime(previous)).pipe(Effect.andThen(runtime.disposeEffect))
+    )
+    const opened = yield* page({})
+    yield* signedUpWith({ opened, typed: signUpTyped({}) })
+    expect(spans).toContain("SignIn.signUp")
+    expect(opened.signedIn.times).toBe(1)
+    const cause = { message: "TanStack stopped" }
+    const rejected = vi.fn<Parameters<typeof submitForm>[0]>().mockRejectedValue(cause)
+    yield* reportFormPress("The sign-in form stopped before it was sent")(rejected).pipe(withPageContext)
+    expect(logs).toEqual([["The sign-in form stopped before it was sent", expect.objectContaining(cause)]])
+  })
+)

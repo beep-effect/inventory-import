@@ -12,7 +12,7 @@
 import * as Effect from "effect/Effect"
 import { flow, identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -24,13 +24,13 @@ import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 
 import { sayError, sayRequestIssue } from "@inventory/client/SayError"
-import { fieldCodec } from "@inventory/form/Form"
 
 import { refreshSession } from "./Session.atoms.ts"
 import { authSentence } from "./internal/authWords.ts"
 import { accessForms } from "./internal/forms.ts"
 import { $AccessWebId } from "./internal/identity.ts"
-import { slugFor } from "./internal/organizationSlug.ts"
+import { organizationSlug } from "./internal/organizationSlug.ts"
+import { withPageContext } from "./internal/pageContext.ts"
 
 const $I = $AccessWebId.create("SignIn")
 
@@ -69,89 +69,45 @@ const sanitized = flow(Str.replace(/[\r\n]/g, ""), Str.replace(/^[\t\n\f\r ]+|[\
  * before. Better Auth checks it again on the server.
  */
 const BrowserEmail = S.String.check(
+  S.isNonEmpty({ message: emailMissing }).abort(),
   S.isPattern(
-    /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
+    /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/,
+    { message: emailRefused }
   )
-).annotate({ description: "An email the browser's own check of an email box takes." })
-
-const isBrowserEmail = S.is(BrowserEmail)
-
-/** A box that may not be left empty, said in `missing` when it is; anything typed in it is sent as it is. */
-const required = (missing: string) =>
-  fieldCodec(S.String)({
-    read: (typed) => (Str.isEmpty(typed) ? Result.fail(missing) : Result.succeed(typed)),
-    show: identity
-  })
+).pipe($I.annoteSchema("BrowserEmail", { description: "An email the browser's own check of an email box takes." }))
 
 const trimmed = S.decodeOption(S.Trim)
+const BlankText = S.String.pipe(S.withConstructorDefault(Effect.succeed("")))
 
-/**
- * A name a box must hold: one of spaces only is said as an empty box is (Benjamin, 2026-11-29, "a name of spaces only
- * at sign-up"), a change from the browser's `required`, on purpose. It is sent without the spaces around it, the same
- * name.
- */
+/** A name of spaces only gets the same sentence as an empty box. */
 const named = (missing: string) =>
-  fieldCodec(S.String)({
-    read: (typed) =>
-      O.match(O.filter(trimmed(typed), Str.isNonEmpty), {
-        onNone: () => Result.fail(missing),
-        onSome: (name) => Result.succeed(name)
-      }),
-    show: identity
-  })
+  BlankText.pipe(
+    S.decodeTo(
+      S.Trim.check(S.isNonEmpty({ message: missing })),
+      SchemaTransformation.transform({ decode: identity, encode: identity })
+    )
+  )
 
-/** The email, as typed: empty and not an email are two sentences; it is sent as the browser hands it over. */
-export const EmailField = fieldCodec(S.String)({
-  read: (typed) => {
-    const email = sanitized(typed)
-    return Str.isEmpty(email)
-      ? Result.fail(emailMissing)
-      : isBrowserEmail(email)
-        ? Result.succeed(email)
-        : Result.fail(emailRefused)
-  },
-  show: identity
-})
-
-/** The password of an account, as typed: only an empty one is refused here; Better Auth says whether it is right. */
-export const PasswordField = required(passwordMissing)
-
-/** A new password, as typed: empty, and shorter than `shortestPassword`, are two sentences. */
-export const NewPasswordField = fieldCodec(S.String)({
-  read: (typed) =>
-    Str.isEmpty(typed)
-      ? Result.fail(passwordMissing)
-      : Str.length(typed) < shortestPassword
-        ? Result.fail(passwordShort)
-        : Result.succeed(typed),
-  show: identity
-})
-
-/** What the sign-in form's two boxes hold, each read on its own. */
-class SignInFields extends S.Opaque<SignInFields, { readonly brand: unique symbol }>()(
-  S.Struct({
-    email: EmailField.pipe($I.annoteKey("SignInFields.email", { description: "The email, as typed" })),
-    password: PasswordField.pipe($I.annoteKey("SignInFields.password", { description: "The password, as typed" }))
-  }).pipe($I.annoteSchema("SignInFields", { description: "The sign-in form's two boxes, each read" }))
-) {}
-
-/**
- * The sign-in form's boxes read into the `Credentials` Better Auth is sent. Its encoded side is what the form holds:
- * the email and the password as typed.
- */
-export const SignInForm = SignInFields.pipe(
-  S.decodeTo(
-    Credentials,
-    SchemaTransformation.transform({
-      decode: (fields: SignInFields): Credentials.Encoded => ({ email: fields.email, password: fields.password }),
-      encode: (sent: Credentials.Encoded): SignInFields => SignInFields.make(sent)
-    })
-  ),
-  $I.annoteSchema("SignInForm", { description: "The sign-in form, read into the Credentials that are sent" })
+const EmailField = BlankText.pipe(
+  S.decodeTo(BrowserEmail, SchemaTransformation.transform({ decode: sanitized, encode: identity }))
 )
 
-/** The `Credentials` the sign-in form sends. */
-export type SignInForm = typeof SignInForm.Type
+const PasswordField = S.RedactedFromValue(BlankText.check(S.isNonEmpty({ message: passwordMissing })))
+
+const NewPasswordField = S.RedactedFromValue(
+  BlankText.check(
+    S.isNonEmpty({ message: passwordMissing }).abort(),
+    S.isMinLength(shortestPassword, { message: passwordShort })
+  )
+)
+
+/** The sign-in form's typed text decodes to an email and a redacted password. */
+export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique symbol }>()(
+  S.Struct({
+    email: EmailField.pipe($I.annoteKey("SignInForm.email", { description: "The email, as typed" })),
+    password: PasswordField.pipe($I.annoteKey("SignInForm.password", { description: "The password, as typed" }))
+  }).pipe($I.annoteSchema("SignInForm", { description: "The sign-in form's validated email and password" }))
+) {}
 
 /** What the sign-in form holds as typed. */
 export declare namespace SignInForm {
@@ -246,9 +202,11 @@ export const makeSignInForms = (options: {
   readonly signedIn: Effect.Effect<void, never, AtomRegistry.AtomRegistry>
 }) => {
   const signIn = Effect.fn("SignIn.signIn")(function* (
-    credentials: Credentials
+    fields: SignInForm
   ): Effect.fn.Return<void, SignInRefused, AtomRegistry.AtomRegistry> {
-    yield* options.auth.signIn(credentials).pipe(Effect.mapError(refusedOf))
+    yield* options.auth
+      .signIn(Credentials.make({ email: fields.email, password: Redacted.value(fields.password) }))
+      .pipe(Effect.mapError(refusedOf))
     yield* options.signedIn
   })
 
@@ -256,9 +214,9 @@ export const makeSignInForms = (options: {
   const signUp = Effect.fn("SignIn.signUp")(function* (
     account: SignUpForm
   ): Effect.fn.Return<void, SignInRefused | SignUpFieldRefused, AtomRegistry.AtomRegistry> {
-    const slug = yield* slugFor(account.organization)
+    const slug = yield* organizationSlug(account.organization)
     yield* options.auth
-      .signUp(NewAccount.make({ name: account.name, email: account.email, password: account.password }))
+      .signUp(NewAccount.make({ name: account.name, email: account.email, password: Redacted.value(account.password) }))
       .pipe(Effect.mapError(signUpRefusedOf))
     yield* options.auth
       .createOrganization(NewOrganization.make({ name: account.organization, slug }))
@@ -267,10 +225,10 @@ export const makeSignInForms = (options: {
   })
 
   return {
-    signInForm: accessForms.make({ schema: SignInForm, submit: signIn }),
+    signInForm: accessForms.make({ schema: SignInForm, submit: (payload) => withPageContext(signIn(payload)) }),
     signUpForm: accessForms.make({
       schema: SignUpForm,
-      submit: signUp,
+      submit: (payload) => withPageContext(signUp(payload)),
       refused: {
         SignUpFieldRefused: (error) => {
           sayError(error, { fields: {} })

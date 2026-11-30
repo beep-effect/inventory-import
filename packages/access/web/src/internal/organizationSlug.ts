@@ -9,10 +9,16 @@
 
 import * as Effect from "effect/Effect"
 import { identity, pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { $AccessWebId } from "./identity.ts"
+
+const $I = $AccessWebId.create("OrganizationSlug")
 
 /**
  * The words of an organization's slug, read from its name: lowercase letters and digits joined by hyphens, forty
@@ -29,12 +35,27 @@ const OrganizationSlugStem = S.String.pipe(
       },
       encode: identity
     })
-  )
-).annotate({ description: "The words of an organization's slug, read from the name the person typed." })
+  ),
+  $I.annoteSchema("OrganizationSlugStem", {
+    description: "The words of an organization's slug, read from the name the person typed."
+  })
+)
+const readStem = S.decodeEffect(OrganizationSlugStem)
 
-/** A slug the organization plugin requires: the name's words, plus a short suffix so two names can match. */
-export const slugFor = (name: string): Effect.Effect<string> =>
-  S.decodeEffect(OrganizationSlugStem)(name).pipe(
-    Effect.orDie,
-    Effect.map((stem) => `${stem}-${Str.takeLeft(SecureRandom.uuidV4Unsafe(), 6)}`)
-  )
+/** A slug the organization plugin requires: the name's words, plus a short random suffix. */
+export const slugFor = Effect.fn("OrganizationSlug.slugFor")(function* (
+  name: string
+): Effect.fn.Return<string, never, SecureRandom.SecureRandom> {
+  const stem = yield* readStem(name).pipe(Effect.orDie)
+  const random = yield* SecureRandom.SecureRandom
+  const suffix = yield* random.uuidV4()
+  return `${stem}-${Str.takeLeft(suffix, 6)}`
+})
+
+/** Generates a slug using the browser's Web Crypto at the auth boundary. */
+export const organizationSlug = Effect.fnUntraced(function* (
+  name: string
+): Effect.fn.Return<string, never, Scope.Scope> {
+  const random = yield* Layer.build(SecureRandom.layerWebCrypto)
+  return yield* slugFor(name).pipe(Effect.provideContext(random))
+}, Effect.scoped)

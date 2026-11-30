@@ -14,7 +14,6 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
@@ -47,20 +46,17 @@ export const emailRefused = "Email was not accepted. Check it and try again."
 /** What the role box says of a value that is no role: the contract's own sentence for a role left out of `AddPerson`. */
 export const roleRefused = "Choose a role: viewer, editor or admin."
 
-const trimmed = S.decodeOption(S.Trim)
+const nonblank = S.decodeOption(S.Trim.check(S.isNonEmpty()))
 const findable = S.decodeOption(EmailToFind)
 
 /**
- * The email as typed. Empty (or only spaces) and not an email are two sentences; the text itself is sent, for the
- * contract's `EmailToFind` to trim and lower-case once.
+ * The email as typed, read once through the contract. Empty and malformed inputs have different sentences.
  */
-export const EmailField = fieldCodec(S.String)({
+const EmailField = fieldCodec(S.toType(EmailToFind))({
   read: (text) =>
-    O.exists(trimmed(text), Str.isEmpty)
-      ? Result.fail(emailMissing)
-      : O.isSome(findable(text))
-        ? Result.succeed(text)
-        : Result.fail(emailRefused),
+    O.isSome(nonblank(text))
+      ? O.match(findable(text), { onNone: () => Result.fail(emailRefused), onSome: Result.succeed })
+      : Result.fail(emailMissing),
   show: identity
 })
 
@@ -84,10 +80,10 @@ class AddPersonFields extends S.Opaque<AddPersonFields, { readonly brand: unique
  */
 export const AddPersonForm = AddPersonFields.pipe(
   S.decodeTo(
-    AddPerson,
+    S.toType(AddPerson),
     SchemaTransformation.transform({
-      decode: (fields: AddPersonFields): AddPerson.Encoded => ({ email: fields.email, role: fields.role }),
-      encode: (sent: AddPerson.Encoded): AddPersonFields => AddPersonFields.make(sent)
+      decode: (fields: AddPersonFields): AddPerson => AddPerson.make({ email: fields.email, role: fields.role }),
+      encode: (sent: AddPerson): AddPersonFields => AddPersonFields.make(sent)
     })
   ),
   $I.annoteSchema("AddPersonForm", { description: "The Add person form, read into the AddPerson that is sent" })
