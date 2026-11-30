@@ -28,7 +28,8 @@ import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import type { TookBack } from "../Import/values/TookBack.value.ts"
 import { nothingInForce, tookBack } from "../Import/values/TookBack.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
-import type { MemConfirm, MemDecision, MemItem, MemOutcome, MemReplaced, MemSet } from "./memoryRows.ts"
+import type { MemSet } from "./memoryRows.ts"
+import { MemChange, MemConfirm, MemDecision, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
 import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 
 // The fields a replace writes over and a take-back puts back: every value but the SKU and the item's origin.
@@ -89,19 +90,25 @@ export const commitStep: {
     const created = A.reduce(A.zip(ready, write.itemIds), state.items, (items, [row, id]) =>
       A.some(items, (entry) => entry.organizationId === org && ownedKey(entry) === skuKey(row.item))
         ? items
-        : A.append(items, {
-            organizationId: org,
-            item: StoredItem.make(
-              { id, ...row.item, createdAt: at, createdBy: audit.actorName, revision: 1 },
+        : A.append(
+            items,
+            MemItem.make(
+              {
+                organizationId: org,
+                item: StoredItem.make(
+                  { id, ...row.item, createdAt: at, createdBy: audit.actorName, revision: 1 },
+                  { disableChecks: true }
+                ),
+                importId: write.draft,
+                confirm: write.confirm,
+                rowNumber: row.rowNumber,
+                part: row.part,
+                updatedBy: O.none(),
+                updatedAt: O.none()
+              },
               { disableChecks: true }
-            ),
-            importId: write.draft,
-            confirm: write.confirm,
-            rowNumber: row.rowNumber,
-            part: row.part,
-            updatedBy: O.none(),
-            updatedAt: O.none()
-          })
+            )
+          )
     )
     // The copies first, one per item, then the replaces.
     const copies = A.reduce(replacing, state.replaced, (replaced, row) =>
@@ -115,17 +122,23 @@ export const commitStep: {
               (copy) => copy.organizationId === org && copy.confirm === write.confirm && copy.itemId === stored.item.id
             )
               ? replaced
-              : A.append(replaced, {
-                  organizationId: org,
-                  importId: write.draft,
-                  confirm: write.confirm,
-                  itemId: stored.item.id,
-                  rowNumber: row.rowNumber,
-                  part: row.part,
-                  before: stored,
-                  revisionAfter: stored.item.revision + 1,
-                  restored: false
-                })
+              : A.append(
+                  replaced,
+                  MemReplaced.make(
+                    {
+                      organizationId: org,
+                      importId: write.draft,
+                      confirm: write.confirm,
+                      itemId: stored.item.id,
+                      rowNumber: row.rowNumber,
+                      part: row.part,
+                      before: stored,
+                      revisionAfter: stored.item.revision + 1,
+                      restored: false
+                    },
+                    { disableChecks: true }
+                  )
+                )
         }
       )
     )
@@ -160,23 +173,28 @@ export const commitStep: {
         sku: row.sku,
         name: row.name
       }
-      if (PlannedRow.guards.update(row)) return { ...at, outcome: "updated", reason: "", decidedBy: decidedByNobody }
-      if (landed(row)) return { ...at, outcome: "created", reason: "", decidedBy: decidedByNobody }
+      if (PlannedRow.guards.update(row))
+        return MemOutcome.make({ ...at, outcome: "updated", reason: "", decidedBy: decidedByNobody })
+      if (landed(row)) return MemOutcome.make({ ...at, outcome: "created", reason: "", decidedBy: decidedByNobody })
       return PlannedRow.match(row, {
-        ready: (): MemOutcome => ({ ...at, outcome: "already", reason: alreadyThere, decidedBy: decidedByNobody }),
-        update: (): MemOutcome => ({ ...at, outcome: "updated", reason: "", decidedBy: decidedByNobody }),
-        already: (skipped): MemOutcome => ({
-          ...at,
-          outcome: "already",
-          reason: skipped.reason,
-          decidedBy: decidedByNobody
-        }),
-        notImported: (left): MemOutcome => ({
-          ...at,
-          outcome: "notImported",
-          reason: left.reason,
-          decidedBy: left.decidedBy
-        })
+        ready: (): MemOutcome =>
+          MemOutcome.make({ ...at, outcome: "already", reason: alreadyThere, decidedBy: decidedByNobody }),
+        update: (): MemOutcome =>
+          MemOutcome.make({ ...at, outcome: "updated", reason: "", decidedBy: decidedByNobody }),
+        already: (skipped): MemOutcome =>
+          MemOutcome.make({
+            ...at,
+            outcome: "already",
+            reason: skipped.reason,
+            decidedBy: decidedByNobody
+          }),
+        notImported: (left): MemOutcome =>
+          MemOutcome.make({
+            ...at,
+            outcome: "notImported",
+            reason: left.reason,
+            decidedBy: left.decidedBy
+          })
       })
     }
     const fresh = A.map(write.plan.rows, outcomeFor)
@@ -210,29 +228,37 @@ export const commitStep: {
             old.change.field === entry.change.field
         )
           ? all
-          : A.append(all, {
-              organizationId: org,
-              importId: write.draft,
-              confirm: write.confirm,
-              rowNumber: row.rowNumber,
-              part: row.part,
-              sku: row.sku,
-              change: entry.change,
-              decidedByName: entry.decidedByName,
-              createdAt: at
-            })
+          : A.append(
+              all,
+              MemChange.make(
+                {
+                  organizationId: org,
+                  importId: write.draft,
+                  confirm: write.confirm,
+                  rowNumber: row.rowNumber,
+                  part: row.part,
+                  sku: row.sku,
+                  change: entry.change,
+                  decidedByName: entry.decidedByName,
+                  createdAt: at
+                },
+                { disableChecks: true }
+              )
+            )
       )
     })
     const count = (outcome: OutcomeKind): number =>
-      A.filter(outcomes, (row) => row.organizationId === org && row.importId === write.draft && row.outcome === outcome)
-        .length
-    const confirm: MemConfirm = {
+      A.countBy(
+        outcomes,
+        (row) => row.organizationId === org && row.importId === write.draft && row.outcome === outcome
+      )
+    const confirm = MemConfirm.make({
       organizationId: org,
       importId: write.draft,
       id: write.confirm,
       byName: audit.actorName,
       at,
-      created: A.filter(items, (entry) => entry.organizationId === org && entry.confirm === write.confirm).length,
+      created: A.countBy(items, (entry) => entry.organizationId === org && entry.confirm === write.confirm),
       updated: count("updated"),
       already: count("already"),
       notImported: count("notImported"),
@@ -240,7 +266,7 @@ export const commitStep: {
       removed: 0,
       restored: 0,
       kept: 0
-    }
+    })
     const said = Activity.make({
       ...audit,
       action: "Imported items",
@@ -333,13 +359,20 @@ export const withSaved: {
           onSome: (set) =>
             set.json === old.json
               ? { ...old, ...last }
-              : { ...set, author: save.author, authorId: save.authorId, savedAt: save.savedAt, ...last }
+              : MemDecision.make({
+                  ...set,
+                  author: save.author,
+                  authorId: save.authorId,
+                  savedAt: save.savedAt,
+                  ...last
+                })
         }
       )
     )
     const added = A.map(
       A.filter(save.sets, (set) => !A.some(stored, (old) => old.rowId === set.rowId)),
-      (set) => ({ ...set, author: save.author, authorId: save.authorId, savedAt: save.savedAt, ...last })
+      (set) =>
+        MemDecision.make({ ...set, author: save.author, authorId: save.authorId, savedAt: save.savedAt, ...last })
     )
     return A.filter([...kept, ...added], (entry) => !A.contains(save.clear, entry.rowId))
   }
@@ -417,11 +450,11 @@ export const takeBackStep: {
       ? {
           ...confirm,
           takeBack: O.some({ id: write.takeBack, byName: takenBackBy, at }),
-          removed: A.filter(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision === 1).length,
-          restored: A.filter(put.replaced, (copy) => copiesOf(confirm.id)(copy) && copy.restored).length,
+          removed: A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision === 1),
+          restored: A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && copy.restored),
           kept:
-            A.filter(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision > 1).length +
-            A.filter(put.replaced, (copy) => copiesOf(confirm.id)(copy) && !copy.restored).length
+            A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision > 1) +
+            A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && !copy.restored)
         }
       : confirm
   )

@@ -40,15 +40,15 @@ layer(NodeServices.layer)("Import", (it) => {
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
       ).toEqual([
-        "StageImport 73",
-        "MatchColumn 97",
-        "RecordSuggestion 219",
-        "ConfirmImport 117",
-        "MarkItemsWritten 121",
-        "AuthorizeConfirmPlanExpiry 101",
-        "TakeBackImport 153",
-        "ReopenImport 97",
-        "RemoveImport 97"
+        "StageImport 38",
+        "MatchColumn 50",
+        "RecordSuggestion 114",
+        "ConfirmImport 90",
+        "MarkItemsWritten 62",
+        "AuthorizeConfirmPlanExpiry 94",
+        "TakeBackImport 78",
+        "ReopenImport 50",
+        "RemoveImport 50"
       ])
       // The two events no command of the import records: the four decisions do, and their tests prove it.
       expect(report.outside).toEqual(["ActCounted", "GroupCounted"])

@@ -5,7 +5,6 @@
  */
 
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -26,9 +25,8 @@ export const evolve: {
   (state: ImportState.State, event: Event): ImportState.State
 } = dual(2, (state: ImportState.State, event: Event) => {
   if (ImportState.guards.Unstaged(state)) return state
-  const planHistory = O.map(state.planHistory, (history) =>
-    ConfirmPlanHistory.make({ ...history, fenced: history.fenced + planToken(event.plan) })
-  )
+  const history = state.planHistory
+  const planHistory = ConfirmPlanHistory.make({ ...history, fenced: history.fenced + planToken(event.plan) })
   return ImportState.State.match(state, {
     Unstaged: (before) => before,
     Open: (before) => ImportState.Open.make({ ...before, planHistory }),

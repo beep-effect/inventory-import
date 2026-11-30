@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -24,6 +23,11 @@ export declare namespace ConfirmPlanHistory {
   }
 }
 
-/** Frame an escaped plan id so looking it up never matches a prefix or a neighbouring id. */
-export const planToken = (plan: string): string =>
-  `|plan:${pipe(plan, Str.replaceAll("%", "%25"), Str.replaceAll("|", "%7C"))}|`
+/** A snapshot made before plan history was recorded cannot authorize deletion. */
+export const unrecordedPlanHistory = "unrecorded"
+
+/** Staged plan ids are UUIDs and cannot contain the boundary used by the history. */
+export const containsPlanBoundary = Str.includes("|")
+
+/** Frame a staged plan id so it cannot match a prefix or cross between ids. */
+export const planToken = (plan: string): string => `|plan:${plan}|`

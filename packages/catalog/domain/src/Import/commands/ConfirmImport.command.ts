@@ -6,7 +6,6 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -20,7 +19,7 @@ import type { OpenImportRefusal } from "../Import.rejection.ts"
 import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, openSeenImport } from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ImportConfirmed from "../events/ImportConfirmed.event.ts"
-import { planToken } from "../values/ConfirmPlanHistory.value.ts"
+import { containsPlanBoundary, planToken } from "../values/ConfirmPlanHistory.value.ts"
 import { Digest } from "../values/Digest.value.ts"
 
 /**
@@ -151,7 +150,7 @@ export const decide: {
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const { actor, state: s } = yield* openSeenImport(before, cmd)
-    if (O.exists(s.planHistory, (history) => Str.includes(planToken(cmd.planId))(history.fenced))) {
+    if (!containsPlanBoundary(cmd.planId) && Str.includes(planToken(cmd.planId))(s.planHistory.fenced)) {
       return yield* ConfirmPlanExpired.make({})
     }
     if (cmd.planAt !== s.changes) return yield* PlanBehind.make({ last: s.changes })

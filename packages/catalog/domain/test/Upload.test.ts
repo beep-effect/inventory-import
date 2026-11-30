@@ -5,16 +5,46 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as TestClock from "effect/testing/TestClock"
 
-import { chunkRows, piecesCarry } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { UploadChunk, chunkRows, piecesCarry, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import { chunkProblem, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { StagedRow, maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
+import {
+  abandonedAfterMinutes,
+  chunkProblem,
+  savedRows,
+  uploadChunks
+} from "@inventory/catalog-domain/Staging/Upload.rules"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { Member } from "@inventory/kernel/Member"
+
+import { as, dana, elena, marcus, stagedTableOf } from "./support.ts"
+
 describe("pieces", () => {
+  it("counts acknowledged rows while other pieces are still in flight", () => {
+    expect(savedRows({ chunkSizes: [500, 500, 200], acknowledged: [2, 0, 2, 9] })).toBe(700)
+  })
+
   const rows = A.makeBy(1_201, (i) =>
     StagedRow.make({
       rowNumber: i + 2,
@@ -74,4 +104,215 @@ describe("pieces", () => {
       O.some(expect.objectContaining({ kind: "incomplete", problem: 'The rows of "items.csv" arrived out of order.' }))
     )
   })
+})
+
+describe("staging bounds", () => {
+  const fileName = "bounds.csv"
+  it.each([
+    { rowCount: 0, columnCount: 1, expected: O.some(fileProblem.noRows({ fileName })) },
+    {
+      rowCount: maxStagedRows + 1,
+      columnCount: 1,
+      expected: O.some(fileProblem.tooManyRows({ fileName, rows: maxStagedRows + 1, limit: maxStagedRows }))
+    },
+    {
+      rowCount: 1,
+      columnCount: maxColumns + 1,
+      expected: O.some(fileProblem.tooManyColumns({ fileName, columns: maxColumns + 1 }))
+    },
+    { rowCount: maxStagedRows, columnCount: maxColumns, expected: O.none() }
+  ])("checks $rowCount rows and $columnCount columns", ({ rowCount, columnCount, expected }) => {
+    expect(stagingProblem({ fileName, rowCount, columnCount })).toEqual(expected)
+  })
+})
+
+const uploadFile = stagedTableOf({ fileName: "pieces.csv", headings: ["sku"], lines: [{ sku: "original" }] })
+const { rows: originalRows, ...uploadHead } = uploadFile
+const originalPiece = UploadChunk.make({ seq: 0, rows: originalRows })
+
+layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints", (it) => {
+  it.effect(
+    "refuses a complete sequence of pieces with fewer rows than declared",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | Forbidden | UploadNotFound,
+      Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+    > {
+      const imports = yield* importsEndpoints
+      const ref = yield* CatalogMemoryRef
+      const start = yield* imports
+        .beginUpload({
+          payload: {
+            key: UploadKey.make("short-upload"),
+            head: UploadHead.make(uploadHead),
+            rowCount: 2,
+            chunkCount: 1
+          }
+        })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const request = { params: { id: start.id } }
+      yield* imports
+        .putChunk({ ...request, payload: originalPiece })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const done = yield* imports.finishUpload(request).pipe(as(marcus))
+      expect(done).toEqual(Result.fail(fileProblem.incomplete({ fileName: uploadHead.fileName, how: "missing" })))
+      const open = yield* imports.open().pipe(as(marcus))
+      expect(A.some(open.views, (view) => view.id === start.id)).toBe(false)
+      const state = yield* Ref.get(ref)
+      expect(A.filter(state.activity, (line) => line.action === "Uploaded a file")).toEqual([])
+    })
+  )
+
+  it.effect(
+    "retries begin, piece and finish with one import and the first accepted piece",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | Forbidden | UploadNotFound | ImportNotFound,
+      Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+    > {
+      const imports = yield* importsEndpoints
+      const ref = yield* CatalogMemoryRef
+      const payload = {
+        key: UploadKey.make("retried-upload"),
+        head: UploadHead.make(uploadHead),
+        rowCount: 1,
+        chunkCount: 1
+      }
+      const begin = imports.beginUpload({ payload }).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const first = yield* begin
+      const retried = yield* begin
+      expect(retried).toEqual(first)
+      const request = { params: { id: first.id } }
+      const changed = stagedTableOf({ fileName: uploadHead.fileName, headings: ["sku"], lines: [{ sku: "changed" }] })
+      yield* imports
+        .putChunk({ ...request, payload: originalPiece })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      yield* imports
+        .putChunk({ ...request, payload: UploadChunk.make({ seq: 0, rows: changed.rows }) })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const finish = imports.finishUpload(request).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      expect((yield* finish).id).toBe(first.id)
+      expect((yield* finish).id).toBe(first.id)
+      expect((yield* imports.table(request).pipe(as(marcus))).rows).toEqual(originalRows)
+      const state = yield* Ref.get(ref)
+      expect(A.filter(state.activity, (line) => line.action === "Uploaded a file")).toHaveLength(1)
+    })
+  )
+
+  it.effect(
+    "only the uploader can change, discard or finish the pending upload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | ImportNotFound
+      | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>,
+      Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+    > {
+      const imports = yield* importsEndpoints
+      const start = yield* imports
+        .beginUpload({
+          payload: {
+            key: UploadKey.make("owned-upload"),
+            head: UploadHead.make(uploadHead),
+            rowCount: 1,
+            chunkCount: 1
+          }
+        })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const request = { params: { id: start.id } }
+      yield* Effect.forEach(
+        [dana, elena],
+        Effect.fnUntraced(function* (
+          member: Member
+        ): Effect.fn.Return<
+          void,
+          Forbidden | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>
+        > {
+          const refused = yield* imports.putChunk({ ...request, payload: originalPiece }).pipe(as(member), Effect.flip)
+          expect(S.is(UploadNotFound)(refused)).toBe(true)
+          const discarded = yield* imports.discardUpload(request).pipe(as(member))
+          expect(discarded).toEqual(uploadDiscard(false))
+        }),
+        { concurrency: 1, discard: true }
+      )
+      yield* imports
+        .putChunk({ ...request, payload: originalPiece })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const ref = yield* CatalogMemoryRef
+      const before = yield* Ref.get(ref)
+      for (const member of [dana, elena]) {
+        const refused = yield* imports.finishUpload(request).pipe(as(member), Effect.result)
+        expect(Result.isFailure(refused) && S.is(UploadNotFound)(refused.failure)).toBe(true)
+        const state = yield* Ref.get(ref)
+        expect(state.drafts).toEqual(before.drafts)
+        expect(state.activity).toEqual(before.activity)
+      }
+      yield* imports.finishUpload(request).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      expect((yield* imports.table(request).pipe(as(marcus))).rows).toEqual(originalRows)
+    })
+  )
+})
+
+layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: true })("pending uploads", (it) => {
+  it.effect(
+    "refuses an undeclared piece and still finishes with the declared piece",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | Forbidden | UploadNotFound | ImportNotFound,
+      Effect.Services<typeof importsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const start = yield* imports
+        .beginUpload({
+          payload: { key: UploadKey.make("one-piece"), head: UploadHead.make(uploadHead), rowCount: 1, chunkCount: 1 }
+        })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const request = { params: { id: start.id } }
+      const refused = yield* imports
+        .putChunk({ ...request, payload: UploadChunk.make({ ...originalPiece, seq: 1 }) })
+        .pipe(as(marcus))
+      expect(refused).toEqual(Result.fail(fileProblem.incomplete({ fileName: uploadHead.fileName, how: "unsent" })))
+      yield* imports
+        .putChunk({ ...request, payload: originalPiece })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      yield* imports.finishUpload(request).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      expect((yield* imports.table(request).pipe(as(marcus))).rows).toEqual(originalRows)
+    })
+  )
+
+  it.effect(
+    "keeps a pending upload at the cutoff and expires it after the cutoff only in its own organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>,
+      Effect.Services<typeof importsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const begin = (member: Member, key: string) =>
+        imports
+          .beginUpload({
+            payload: { key: UploadKey.make(key), head: UploadHead.make(uploadHead), rowCount: 1, chunkCount: 1 }
+          })
+          .pipe(as(member), Effect.flatMap(Effect.fromResult))
+      const first = yield* begin(marcus, "first-pending")
+      const other = yield* begin(elena, "other-pending")
+      const put = (member: Member, id: typeof first.id) =>
+        imports.putChunk({ params: { id }, payload: originalPiece }).pipe(as(member))
+      yield* TestClock.adjust(`${abandonedAfterMinutes} minutes`)
+      yield* begin(marcus, "cutoff-pending")
+      const atCutoff = yield* put(marcus, first.id).pipe(Effect.flatMap(Effect.fromResult))
+      expect(atCutoff).toEqual({ seq: 0, rows: 1 })
+      yield* TestClock.adjust("1 millis")
+      yield* begin(marcus, "past-cutoff-pending")
+      const expired = yield* put(marcus, first.id).pipe(Effect.flip)
+      expect(expired).toBeInstanceOf(UploadNotFound)
+      const stillPending = yield* put(elena, other.id).pipe(Effect.flatMap(Effect.fromResult))
+      expect(stillPending).toEqual({ seq: 0, rows: 1 })
+    })
+  )
 })

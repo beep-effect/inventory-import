@@ -14,10 +14,13 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
-import type { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
+import { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
@@ -32,10 +35,39 @@ export interface ModelAnswered<A> {
   readonly answeredBy: AnsweredBy.Model
 }
 
+const ScriptedAnswerKind = LiteralKit(["answer", "trouble"]).annotate({
+  identifier: "ScriptedAnswerKind",
+  description: "Whether the model twin gives an answer or reports trouble."
+})
+
+class ScriptedValue extends S.Opaque<ScriptedValue, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(ScriptedAnswerKind.Enum.answer), value: S.Unknown }).annotate({
+    identifier: "ScriptedValue",
+    description: "A model twin's answer before the question's schema decodes it."
+  })
+) {}
+
+class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(ScriptedAnswerKind.Enum.trouble),
+    trouble: AiTrouble,
+    retryable: S.Boolean
+  }).annotate({ identifier: "ScriptedTrouble", description: "The trouble reported by the model twin." })
+) {}
+
 /** What a twin answers one question with: a value (decoded through the question's schema), or a trouble. */
-export type ScriptedAnswer =
-  | { readonly kind: "answer"; readonly value: unknown }
-  | { readonly kind: "trouble"; readonly trouble: AiTrouble; readonly retryable: boolean }
+export const ScriptedAnswer = ScriptedAnswerKind.mapMembers(() => Tuple.make(ScriptedValue, ScriptedTrouble)).pipe(
+  S.annotate({ identifier: "ScriptedAnswer", description: "An answer or a model trouble supplied to the model twin." }),
+  S.toTaggedUnion("kind")
+)
+/** The decoded scripted answer. */
+export type ScriptedAnswer = typeof ScriptedAnswer.Type
+/** The scripted answer on the wire. */
+export declare namespace ScriptedAnswer {
+  export type Encoded =
+    | { readonly kind: "answer"; readonly value: unknown }
+    | { readonly kind: "trouble"; readonly trouble: AiTrouble.Encoded; readonly retryable: boolean }
+}
 
 /** What the catalog's model service does: whether a model can be asked, and one structured answer. */
 export interface AnswererShape {
@@ -92,7 +124,7 @@ export class Answerer extends Context.Service<Answerer, AnswererShape>()(
             const script = yield* Ref.getAndUpdate(left, (answers) => A.drop(answers, 1))
             const next = O.fromUndefinedOr(script[0])
             if (O.isNone(next)) return yield* aiUnavailable({ kind: "down", retryable: true })
-            if (next.value.kind === "trouble") {
+            if (ScriptedAnswer.guards.trouble(next.value)) {
               return yield* aiUnavailable({ kind: next.value.trouble, retryable: next.value.retryable })
             }
             const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(next.value.value).pipe(

@@ -7,14 +7,19 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import type * as Types from "effect/Types"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
-import { ConfirmPlanHistory } from "./values/ConfirmPlanHistory.value.ts"
+import { ConfirmPlanHistory, unrecordedPlanHistory } from "./values/ConfirmPlanHistory.value.ts"
 
 /** Where every count of an open import starts. */
 const zero = Effect.succeed(0)
-const planHistory = ConfirmPlanHistory.pipe(S.OptionFromOptionalKey)
+const unrecorded = Effect.succeed(ConfirmPlanHistory.make({ accepted: unrecordedPlanHistory, fenced: "" }))
+const decodedPlanHistory = ConfirmPlanHistory.pipe(S.withDecodingDefaultTypeKey(unrecorded))
+const planHistory = decodedPlanHistory.pipe(S.withConstructorDefault(unrecorded))
 
 /**
  * What every import that was staged and not removed keeps, whatever its status. `replaced` adds each confirm's
@@ -22,7 +27,7 @@ const planHistory = ConfirmPlanHistory.pipe(S.OptionFromOptionalKey)
  * senders said.
  */
 const staged = {
-  planHistory: planHistory.pipe(S.withConstructorDefault(Effect.succeedNone)),
+  planHistory,
   organizationId: S.String.pipe(S.annotateKey({ description: "The organization the import belongs to" })),
   rows: S.Natural.pipe(S.annotateKey({ description: "How many rows the file has" })),
   confirms: S.Int.pipe(
@@ -137,8 +142,8 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Open"),
     ...staged,
-    planHistory: planHistory.pipe(
-      S.withConstructorDefault(Effect.succeed(ConfirmPlanHistory.makeOption({ accepted: "", fenced: "" })))
+    planHistory: decodedPlanHistory.pipe(
+      S.withConstructorDefault(Effect.succeed(ConfirmPlanHistory.make({ accepted: "", fenced: "" })))
     ),
     confirms: staged.confirms.pipe(S.withConstructorDefault(zero)),
     matching: staged.matching.pipe(S.withConstructorDefault(zero)),
@@ -349,9 +354,9 @@ export const { guards, cases, isAnyOf } = State
  * @category models
  * @since 0.0.0
  */
-export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "Removed"] satisfies ReadonlyArray<
-  State["status"]
->).annotate({ description: "Where an import is in its life, as a status" })
+export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).annotate({
+  description: "Where an import is in its life, as a status"
+})
 /**
  * The decoded value of `Status`: the `status` of one of `State`'s five cases.
  *
@@ -359,6 +364,9 @@ export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "
  * @since 0.0.0
  */
 export type Status = typeof Status.Type
+
+const statusMatchesState: Types.Equals<Status, State["status"]> = true
+void statusMatchesState
 /** `Status` on the wire. */
 export declare namespace Status {
   export type Encoded = "Unstaged" | "Open" | "Imported" | "TakenBack" | "Removed"

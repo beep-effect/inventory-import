@@ -45,7 +45,6 @@ export class Event extends Domain.Event(
  *
  * ```ts
  * import * as ImportState from "../Import.state.ts"
-import { ConfirmPlanHistory } from "../values/ConfirmPlanHistory.value.ts"
  * import * as ImportStaged from "./ImportStaged.event.ts"
  *
  * const staged = ImportStaged.Event.make({ organizationId: "org-1", fileName: "items.csv", rows: 120, columns: "sku=A", by: "member-1" })
@@ -71,6 +70,6 @@ export const evolve: {
     rows: e.rows,
     columns: e.columns,
     confirmedPlan: O.none(),
-    planHistory: O.some(history)
+    planHistory: history
   })
 })
