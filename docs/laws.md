@@ -97,8 +97,7 @@ profile, its copied tests included, with no override.
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
   same way, and an endpoint group names each endpoint as a `const` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
   states `Effect.fn.Return<A, E, R>`, and no function returns `Effect.gen(…)` but is written `Effect.fn` or
-  `Effect.fnUntraced` (`fn-return:check`; the wrapped generators' ledger, `ledgers/fn-gen.json`, holds the tests'
-  `it.effect` callbacks and only falls until goals/fn-gen-everywhere deletes it); every named generator of two values or more is `dual`, its
+  `Effect.fnUntraced` (`fn-return:check`); every named generator of two values or more is `dual`, its
   subject first, and so is every plain function named at module scope but a React hook (`dual:check`, beside its
   older rule on helpers that name their subject; goals/dual-everywhere emptied and deleted the plain functions'
   ledger); every exported schema
@@ -137,10 +136,19 @@ profile, its copied tests included, with no override.
   (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`); and browser
   code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review` and the UI package) runs
   on the page's runtime, never through a global `Effect.runFork`, `runPromise`, `runPromiseExit`, `runSync`,
-  `runSyncExit` or `runCallback` (`runs:check`; the `*With` forms, which name their context, pass). None has a
+  `runSyncExit` or `runCallback` (`runs:check`; the `*With` forms, which name their context, pass); and a
+  `Logger.layer` outside the browser lists `Logger.tracerLogger` or passes `mergeWithExisting: true`, so a log line
+  stays an event on its span (`loggers:check`); and a span attribute is written through the helpers of
+  `@beep/observability/Span`, whose keys are the registry's, never by `Effect.annotateCurrentSpan`,
+  `Effect.annotateSpans` or an `attributes` in a span's options (`span-keys:check`; the helpers' own package is where
+  those calls live). None has a
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
+- **Site Worker OTLP export uses the stage's collector rule.** Supply the same optional collector and secret
+  authorization as the model Worker. Use the one stage trace sampling rate for the site Worker's OTLP traces and
+  Cloudflare's head sampling. Keep exporter I/O in the request that owns it and schedule a bounded flush with
+  `waitUntil`. The Worker telemetry tests exercise authorization, sampling and the deadline with a stand-in.
 - **Time in a test is `TestClock`'s** (Benjamin, 2026-11-29; `docs/standards/engineering.md`, "Tests",
   goals/test-services): no test waits in real time, through `Effect.sleep` or a call of `setTimeout` (bare or through
   `globalThis`, `window` or `self`), and no source reads the wall clock through `DateTime.nowUnsafe`, which `TestClock`

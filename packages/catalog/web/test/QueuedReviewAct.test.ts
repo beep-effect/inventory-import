@@ -1,0 +1,52 @@
+/**
+ * A review act keeps the exact command and id it will send again after a reload.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import { RequestId } from "@inventory/kernel/Ids"
+
+import { QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
+
+const StoredActs = QueuedReviewAct.pipe(S.Array, S.fromJsonString)
+
+it.effect(
+  "restores ordered acts with their original command ids and the model's command input",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
+    const acts = [
+      QueuedReviewAct.make({
+        commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+        command: DecideRow.Command.make({
+          importId,
+          row: RowId.make("row-2"),
+          step: "leave-out",
+          sawGroup: 1,
+          covered: false,
+          asItReads: false,
+          opening: 0,
+          saw: 0,
+          sawUndone: 0,
+          flags: '{"out":true}',
+          madeOn: 0,
+          label: "Leave out"
+        })
+      }),
+      QueuedReviewAct.make({
+        commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+        command: UndoGroup.Command.make({ importId, step: "earlier-group", undo: 1, opening: 0, seen: 2 })
+      })
+    ]
+    const encoded = yield* S.encodeEffect(StoredActs)(acts)
+    const restored = yield* S.decodeEffect(StoredActs)(encoded)
+    expect(restored).toEqual(acts)
+  })
+)

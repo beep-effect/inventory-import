@@ -92,8 +92,13 @@ const binding = () => ({
 const preflightBinding = binding()
 
 layer(D1.layer({ db: preflightBinding }))((it) => {
-  it.effect("reports an invalid request at index 10000 without running SQL", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports an invalid request at index 10000 without running SQL",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      readonly [readonly [], readonly [], ...(readonly [])[], readonly []],
+      D1 | SqlClient.SqlClient
+    > {
       const sql = yield* SqlClient.SqlClient
       const d1 = yield* D1
       const statement = D1.statement({
@@ -105,7 +110,7 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
       const first = Effect.gen(function* () {
         const span = yield* Effect.currentSpan.pipe(Effect.orDie)
         expect(span.name).toBe("D1.batch")
-        expect(span.attributes.get("db.batch.size")).toBe(10_001)
+        expect(span.attributes.get("db.operation.batch.size")).toBe(10_001)
         return yield* valid
       })
       const onError = vi.fn<(error: D1Error) => void>()
@@ -121,8 +126,9 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
     })
   )
 
-  it.effect("decodes rows with the service captured when the pending query was built", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes rows with the service captured when the pending query was built",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error | S.SchemaError, SqlClient.SqlClient> {
       const sql = yield* SqlClient.SqlClient
       const labeled = S.String.pipe(
         S.decodeTo(S.String, {
@@ -148,8 +154,9 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
     })
   )
 
-  it.effect("passes through a caller's pending failure before running SQL", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes through a caller's pending failure before running SQL",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, readonly [readonly [], unknown], D1 | SqlClient.SqlClient> {
       const sql = yield* SqlClient.SqlClient
       const d1 = yield* D1
       const statement = D1.statement({ Request: S.Void, Result: NoRows, execute: () => sql`SELECT 1` })
@@ -162,8 +169,9 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
   )
 })
 
-it.effect("defaults omitted seeds during construction and decoding and preserves the supplied order", () =>
-  Effect.gen(function* () {
+it.effect(
+  "defaults omitted seeds during construction and decoding and preserves the supplied order",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const seeds = [new URL("seeds/notes.sql", fixtures), new URL("seeds/after notes.sql", fixtures)]
     const decode = S.decodeUnknownEffect(D1TestOptions)
     expect(D1TestOptions.make({ migrations }).seeds).toEqual([])
@@ -173,8 +181,9 @@ it.effect("defaults omitted seeds during construction and decoding and preserves
   })
 )
 
-it.effect("keeps the cause stack and the D1 error message", () =>
-  Effect.gen(function* () {
+it.effect(
+  "keeps the cause stack and the D1 error message",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const cause = new Cause.UnknownError("fixture", "Fixture failed")
     const error = D1Error.atExecution(cause)
     const encoded = yield* S.encodeEffect(D1Error)(error)
@@ -187,8 +196,9 @@ it.effect("keeps the cause stack and the D1 error message", () =>
   })
 )
 
-it.effect("returns a typed seed error when prepare throws", () =>
-  Effect.gen(function* () {
+it.effect(
+  "returns a typed seed error when prepare throws",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Context.Context<never>> {
     const db = binding()
     const cause = new Cause.UnknownError("fixture", "Preparation failed")
     db.prepare.mockImplementation(() => throwInTest(cause))
@@ -202,8 +212,9 @@ it.effect("returns a typed seed error when prepare throws", () =>
   })
 )
 
-it.effect("names the real filesystem module when loading it rejects", () =>
-  Effect.gen(function* () {
+it.effect(
+  "names the real filesystem module when loading it rejects",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Context.Context<FileSystem.FileSystem>> {
     const rejection = new Cause.UnknownError("fixture", "Module import rejected")
     loadFileSystem.mockRejectedValueOnce(rejection)
     const failure = yield* Layer.build(originalFileSystem).pipe(Effect.scoped, Effect.sandbox, Effect.flip)
@@ -217,8 +228,12 @@ it.effect("names the real filesystem module when loading it rejects", () =>
   })
 )
 
-it.effect("returns a typed error when Wrangler proxy acquisition rejects", () =>
-  Effect.gen(function* () {
+it.effect(
+  "returns a typed error when Wrangler proxy acquisition rejects",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    Context.Context<Layer.Success<ReturnType<typeof D1Test.layer>>>
+  > {
     const cause = new Cause.UnknownError("fixture", "Startup rejected")
     vi.mocked(getPlatformProxy).mockRejectedValueOnce(cause)
     const database = D1Test.layer(D1TestOptions.make({ migrations }))
@@ -229,8 +244,9 @@ it.effect("returns a typed error when Wrangler proxy acquisition rejects", () =>
   })
 )
 
-it.effect("sorts a reversed migration listing and skips non-SQL entries", () =>
-  Effect.gen(function* () {
+it.effect(
+  "sorts a reversed migration listing and skips non-SQL entries",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error> {
     const db = binding()
     const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
     vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
@@ -261,8 +277,13 @@ it.effect("sorts a reversed migration listing and skips non-SQL entries", () =>
 )
 
 layer(NodePath.layer)((it) => {
-  it.effect("reports a missing seed as a filesystem failure and disposes the proxy", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports a missing seed as a filesystem failure and disposes the proxy",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Context.Context<Layer.Success<ReturnType<typeof D1Test.layer>>> | PlatformError.BadArgument,
+      Path.Path
+    > {
       const db = binding()
       const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
       vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
@@ -292,8 +313,12 @@ layer(NodePath.layer)((it) => {
   )
 })
 
-it.effect("skips an empty fixture, stops at the first failed file and disposes the proxy", () =>
-  Effect.gen(function* () {
+it.effect(
+  "skips an empty fixture, stops at the first failed file and disposes the proxy",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    Context.Context<Layer.Success<ReturnType<typeof D1Test.layer>>>
+  > {
     const db = binding()
     db.batch.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockRejectedValueOnce("Batch failed")
     const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
@@ -317,8 +342,9 @@ it.effect("skips an empty fixture, stops at the first failed file and disposes t
   })
 )
 
-it.effect("disposes once at scope exit and reports a rejection as a cleanup defect", () =>
-  Effect.gen(function* () {
+it.effect(
+  "disposes once at scope exit and reports a rejection as a cleanup defect",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
     const db = binding()
     const cause = new Cause.UnknownError("fixture", "Shutdown rejected")
     const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockRejectedValue(cause)

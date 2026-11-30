@@ -158,7 +158,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
     Layer.provide(options.http),
     Layer.provide(
       servicesWith({
-        ai: ModelLive,
+        ai: ModelLive({ production: options.production }),
         production: options.production,
         models: options.models,
         sessions: options.sessions
@@ -250,8 +250,8 @@ export const toServe = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>): S
 
 /**
  * The Worker's app: `toServe`, and each request also runs with its own tracing (RequestTelemetry.service.ts: Effect DevTools
- * in development when EFFECT_DEVTOOLS_URL is set), finished after the answer by `afterAnswer`, which the entry hands to
- * the platform's `waitUntil`. Off, the default, it builds nothing and adds no wait.
+ * and OTLP), finished after the router has answered by `afterAnswer`. The entry hands that work to the platform's
+ * `waitUntil`; the response does not wait for the flush.
  */
 export const toTracedServe = <E, TE>(options: {
   readonly app: Layer.Layer<never, E, HttpRouter.HttpRouter>

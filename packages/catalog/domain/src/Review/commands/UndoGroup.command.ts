@@ -69,6 +69,18 @@ export class Command extends Domain.Command(
   { description: "Take back the sender's own act on a group of rows, while it is the last group in force" }
 ) {}
 
+/** The group undo command stored by a tab and sent to the model. */
+export declare namespace Command {
+  export interface Encoded {
+    readonly _tag: "UndoGroup"
+    readonly importId: ImportKey.Encoded
+    readonly step: Step.Encoded
+    readonly undo: Change.Encoded
+    readonly opening: number
+    readonly seen: Change.Encoded
+  }
+}
+
 /** What the decision reads for `UndoGroup`: the import, and the group the command names. */
 type Reads = {
   readonly life: Domain.Decision.Read<typeof Import>

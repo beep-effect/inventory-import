@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { collections, collectionsSentence, collectionsSpec } from "../src/commands/Laws/Collections.check.ts"
 import { collectionPlaces } from "../src/commands/Laws/internal/collectionsCode.ts"
@@ -60,8 +61,9 @@ export const i = "new Map() in a string"
     expect(places(source)).toEqual([])
   })
 
-  it.effect("passes a named exception at its number of places, and refuses one place more", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a named exception at its number of places, and refuses one place more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/ontology/test/support/ask.ts"
       expect(A.map(collectionsSpec.exceptions, (exception) => exception.file)).toEqual([file])
       const law = (body: string) =>
@@ -80,8 +82,9 @@ export const i = "new Map() in a string"
     })
   )
 
-  it.effect("given a file, reads only that file, as an edit is answered", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "given a file, reads only that file, as an edit is answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(
         {
           "packages/x/src/a.ts": `${header}export const a = new Map()\n`,

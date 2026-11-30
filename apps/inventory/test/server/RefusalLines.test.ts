@@ -63,8 +63,9 @@ const dana = Member.make({
 })
 
 layer(appAs(priya))("a viewer's write", (it) => {
-  it.effect("is a 403 that writes one Info line naming who was refused what, with no stack and nothing secret", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is a 403 that writes one Info line naming who was refused what, with no stack and nothing secret",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       // Built here, so the file holds no key-shaped string for the key scan (bun run beep laws keys) to refuse.
       const session = `${"session-"}0123456789abcdef`
       const token = `${"token-"}fedcba9876543210`
@@ -96,8 +97,9 @@ layer(appAs(priya))("a viewer's write", (it) => {
 })
 
 layer(appAs(dana))("the last admin made a viewer", (it) => {
-  it.effect("is a 409 that writes one Warn line naming who was refused what, with no stack", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is a 409 that writes one Warn line naming who was refused what, with no stack",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const refused = yield* send({
         method: "POST",
         actingAs: O.none(),

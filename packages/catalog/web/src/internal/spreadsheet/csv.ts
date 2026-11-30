@@ -35,7 +35,7 @@ const textCell = (text: string): Cell =>
 export const pieceChars = 256 * 1024
 
 /** Reads a CSV the person chose into a table. `bytes` are the whole file. */
-export const readCsv = Effect.fn("readCsv")(function* (input: {
+export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   readonly fileName: string
   readonly bytes: Uint8Array
   readonly notes: ReadonlyArray<Note>

@@ -9,21 +9,51 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type { SchemaError } from "effect/Schema"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 
 import { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  AlreadyImported,
+  DraftBusy,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("suggestions for an import", (it) => {
-  it.effect("are stored once, change no row until accepted, and are the same list the view gives the screen", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "are stored once, change no row until accepted, and are the same list the view gives the screen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "items_messy.csv"))

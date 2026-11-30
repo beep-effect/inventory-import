@@ -13,18 +13,24 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type { SchemaError } from "effect/Schema"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
+import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { TestDatabase, TypedApp, as } from "./support/app.ts"
 
 const prairie = OrganizationId.make("org_prairie")
@@ -47,8 +53,9 @@ const memberNow: {
 )
 
 layer(Layer.merge(TypedApp, Lookup))("a member, as the session lookup finds them now", (it) => {
-  it.effect("is found in their own organization with their record, and not in another one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is found in their own organization with their record, and not in another one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
       const dana = yield* memberNow("mem_dana", prairie)
       expect(O.map(dana, (member) => [member.id, member.role, member.organizationId, member.name])).toEqual(
         O.some(["mem_dana", "admin", "org_prairie", "Dana Whitfield"])
@@ -60,8 +67,21 @@ layer(Layer.merge(TypedApp, Lookup))("a member, as the session lookup finds them
     })
   )
 
-  it.effect("is not found once an admin removed them, though their row stays", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is not found once an admin removed them, though their row stays",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | Forbidden
+      | NotSignedIn
+      | PersonNotFound
+      | LastAdmin
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      SessionLookup | TestApiNeeds<"people"> | MemberDirectory
+    > {
       const client = yield* HttpApiTest.groups(Api, ["people"])
       const before = yield* memberNow("mem_marcus", prairie)
       expect(O.map(before, (member) => member.id)).toEqual(O.some("mem_marcus"))

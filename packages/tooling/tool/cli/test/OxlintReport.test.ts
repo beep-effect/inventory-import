@@ -31,8 +31,9 @@ const reportOf = (filename: string) =>
   })
 
 describe("oxlint's report", () => {
-  it.effect("gives a finding's file from the root, however the report names it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "gives a finding's file from the root, however the report names it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const files = (filename: string) =>
         Effect.map(S.decodeEffect(oxlintReport("/work/repo"))(reportOf(filename)), (report) =>
           A.map(report.diagnostics, (found) => found.filename)

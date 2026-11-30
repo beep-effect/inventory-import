@@ -26,8 +26,9 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
 ) {}
 
 describe("a return to a screen", () => {
-  it.live("shows the rows it had at once, marked waiting, then the fresh ones", () =>
-    Effect.gen(function* () {
+  it.live(
+    "shows the rows it had at once, marked waiting, then the fresh ones",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       let reads = 0
       const layer = Layer.sync(RowServer, () => {
         // Answers after a moment, as a server does.

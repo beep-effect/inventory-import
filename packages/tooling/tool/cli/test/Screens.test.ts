@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { screens, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -38,15 +39,17 @@ const vite =
   'const screenPackages = {\n  "@x/ui": fileURLToPath(new URL("../../packages/foundation/ui-system/ui", import.meta.url))\n}\n'
 
 describe("laws screens", () => {
-  it.effect("passes when every package with screens is in both lists", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes when every package with screens is in both lists",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(tree(css, vite), Effect.map(screens(), render(screensSentence)))
       expect(printed(report)).toEqual(["out: check-screens OK  1 packages with screens, each in both lists: @x/ui"])
     })
   )
 
-  it.effect("names a package missing from each list, and an entry or a source that names nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a package missing from each list, and an entry or a source that names nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree(
           '@source "../../../../packages/gone/src";\n',
@@ -65,8 +68,9 @@ describe("laws screens", () => {
     })
   )
 
-  it.effect("says so when the build file has no list to read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says so when the build file has no list to read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(tree(css, "export default {}\n"), Effect.map(screens(), render(screensSentence)))
       expect(A.take(printed(report), 2)).toEqual([
         "err: check-screens FAIL",

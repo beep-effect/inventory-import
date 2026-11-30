@@ -4,7 +4,7 @@
  * site's Worker reaches it, over the service binding, never a browser (decision 31). Confirm, Take back and Remove
  * stay three `/api/v1` endpoints whose handlers read D1 and then send here, and `RecordSuggestion` is here until move
  * 5 gives it its saga (Benjamin, 2026-11-29). Every kind is listed, since a kind left out is served whole
- * (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: these five are on this Api only.
+ * (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: these six are on this Api only (`MarkItemsWritten`, sent by the confirm's writing, joined them for catalog-23).
  *
  * @packageDocumentation
  */
@@ -18,13 +18,20 @@ export class CatalogServerApi extends Domain.Api(
   "CatalogServerApi",
   {
     model: Catalog,
-    commands: ["StageImport", "ConfirmImport", "TakeBackImport", "RemoveImport", "RecordSuggestion"],
+    commands: [
+      "StageImport",
+      "ConfirmImport",
+      "MarkItemsWritten",
+      "TakeBackImport",
+      "RemoveImport",
+      "RecordSuggestion"
+    ],
     views: [],
     streams: [],
     queries: []
   },
   {
     description:
-      "What the server sends to the catalog's model after reading what is stored: a file staged, an import confirmed, taken back or removed, and a suggestion recorded"
+      "What the server sends to the catalog's model after reading what is stored: a file staged, an import confirmed, its items written, an import taken back or removed, and a suggestion recorded"
   }
 ) {}

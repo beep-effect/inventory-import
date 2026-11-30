@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { readXlsx } from "@inventory/catalog-web/SpreadsheetXlsx"
 
@@ -40,8 +41,9 @@ const cases = xlsxParityCases(bytesOf)
 
 describe("@beep/xlsx reads every workbook as the SheetJS reader did", () => {
   for (const item of cases) {
-    it.effect(item.name, () =>
-      Effect.gen(function* () {
+    it.effect(
+      item.name,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const bytes = yield* item.bytes
         const fileName = item.name
         const expected = yield* S.decodeEffect(Json)(readText(expectedUrl(item.name)))
@@ -57,8 +59,9 @@ describe("@beep/xlsx reads every workbook as the SheetJS reader did", () => {
 
   // Not recorded, because here the SheetJS reader was wrong: it took a sheet's declared extent as the truth and
   // dropped the rows outside it without a word (rows 4 and 5 of this file). The new reader reads what the sheet holds.
-  it.effect("and reads the rows a sheet's declared extent leaves out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "and reads the rows a sheet's declared extent leaves out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
       const bytes = yield* lyingExtent
       const table = yield* readXlsx({ onProgress: () => {}, fileName: "lying.xlsx", bytes, sheet: O.none(), notes: [] })
       expect(A.map(table.rows, (row) => row.rowNumber)).toEqual([2, 3, 4, 5])

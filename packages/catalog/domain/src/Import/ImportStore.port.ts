@@ -41,6 +41,7 @@ import type { FailedWrite } from "./values/FailedWrite.value.ts"
 import type { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead } from "./values/ItemsAsRead.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
+import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
 import type { TookBack } from "./values/TookBack.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
@@ -308,6 +309,11 @@ export interface ImportStoreShape {
   readonly takeBackState: {
     (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackState>
     (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackState>
+  }
+  /** How many created and replaced items a take-back would keep because they changed since. */
+  readonly takeBackCounts: {
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackCounts>
+    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackCounts>
   }
   /** What the confirms did with each row of the file, by row. */
   readonly outcomes: {

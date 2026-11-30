@@ -27,14 +27,14 @@
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import { dual, identity } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-// Local change: `Result`, for the `try` statement upstream has here (none in this repository).
-import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -42,6 +42,9 @@ import { cn } from "cn"
 import { Check } from "lucide-react"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
+
+// Local change: run validation on the page runtime from the stepper events.
+import { pageRuntime } from "@inventory/ui/PageRuntime"
 
 const ROOT_NAME = "Stepper"
 const LIST_NAME = "StepperList"
@@ -309,7 +312,8 @@ interface Callbacks {
 
 interface Store {
   readonly setValue: (value: string) => void
-  readonly setStateWithValidation: (value: string, direction: NavigationDirection) => Promise<boolean>
+  // Local change: callers can wait for validation before moving focus.
+  readonly setStateWithValidation: (value: string, direction: NavigationDirection) => Effect.Effect<boolean>
   readonly hasValidation: () => boolean
 }
 
@@ -397,30 +401,29 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       registry.set(state, { ...current, value })
       callbacks().onValueChange?.(value)
     },
-    setStateWithValidation: async (value, direction) => {
-      const props = callbacks()
-      if (!props.onValidate) {
-        store.setValue(value)
-        return true
-      }
-
-      // Local change: a promise read as a `Result` where upstream has a `try` statement; a check that throws, or
-      // whose promise is rejected, or a step that cannot be set, refuses the step, as upstream's did. The check is
-      // called at once, inside the event, as upstream's was: an async function runs up to its first `await` when it
-      // is called, and what it throws is its promise's rejection.
-      const step = async () => {
-        const isValid = (await props.onValidate?.(value, direction)) ?? true
-        if (isValid) {
+    // Local change: a validation failure refuses the step and leaves a Debug record.
+    setStateWithValidation: (value, direction) =>
+      Effect.suspend(() => {
+        const { onValidate } = callbacks()
+        if (!onValidate) {
           store.setValue(value)
+          return Effect.succeed(true)
         }
-        return isValid
-      }
-      const checked = await step().then(
-        (isValid) => Result.succeed(isValid),
-        () => Result.fail("refused" as const)
-      )
-      return Result.getOrElse(checked, () => false)
-    },
+
+        const checked = Effect.gen(function* () {
+          const validation = yield* Effect.try({ try: () => onValidate(value, direction), catch: identity })
+          const isValid = Effect.isEffect(validation) ? yield* validation : validation
+          // A validator used to defer the step change even when its answer was immediate.
+          yield* Effect.callback<void>((resume) => queueMicrotask(() => resume(Effect.void)))
+          if (isValid ?? true) {
+            yield* Effect.try({ try: () => store.setValue(value), catch: identity })
+          }
+          return isValid ?? true
+        })
+        return checked.pipe(
+          Effect.catch((failure) => Effect.as(Effect.logDebug("Stepper validation failed", failure), false))
+        )
+      }),
     hasValidation: () => !!callbacks().onValidate
   }
 
@@ -713,30 +716,33 @@ const rootOf: {
   (consumerName: string): (scope: StepperScope) => RootScope
   (scope: StepperScope, consumerName: string): RootScope
 } = dual(2, (scope: StepperScope, consumerName: string): RootScope => {
-  if (scope.root === null) {
-    throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
-  }
-  return scope.root
+  // Local change: report a misplaced part with an Effect error.
+  return O.getOrThrowWith(
+    O.fromNullishOr(scope.root),
+    () => new Cause.IllegalArgumentError(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
+  )
 })
 
 const listOfScope: {
   (consumerName: string): (scope: StepperScope) => ListInstance
   (scope: StepperScope, consumerName: string): ListInstance
 } = dual(2, (scope: StepperScope, consumerName: string): ListInstance => {
-  if (scope.list === null) {
-    throw new Error(`\`${consumerName}\` must be used within \`FocusProvider\``)
-  }
-  return scope.list
+  // Local change: report a misplaced part with an Effect error.
+  return O.getOrThrowWith(
+    O.fromNullishOr(scope.list),
+    () => new Cause.IllegalArgumentError(`\`${consumerName}\` must be used within \`FocusProvider\``)
+  )
 })
 
 const itemOf: {
   (consumerName: string): (scope: StepperScope) => string
   (scope: StepperScope, consumerName: string): string
 } = dual(2, (scope: StepperScope, consumerName: string): string => {
-  if (scope.item === null) {
-    throw new Error(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
-  }
-  return scope.item
+  // Local change: report a misplaced part with an Effect error.
+  return O.getOrThrowWith(
+    O.fromNullishOr(scope.item),
+    () => new Cause.IllegalArgumentError(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
+  )
 })
 
 /** The current step's value: a part that reads only this is drawn again only when it changes. */
@@ -754,7 +760,8 @@ interface StepperProps extends DivProps {
   onValueComplete?: (value: string, completed: boolean) => void
   onValueAdd?: (value: string) => void
   onValueRemove?: (value: string) => void
-  onValidate?: (value: string, direction: NavigationDirection) => boolean | Promise<boolean>
+  // Local change: a validator may answer inline or return an Effect.
+  onValidate?: (value: string, direction: NavigationDirection) => boolean | Effect.Effect<boolean, unknown>
   activationMode?: ActivationMode
   dir?: Direction
   orientation?: Orientation
@@ -1004,7 +1011,8 @@ function StepperTrigger(props: ButtonProps) {
   const dataState = getDataState(steps, value, itemValue, stepState, {})
   trigger.draw({ id: triggerId, value: itemValue, active: isTabStop, disabled: !!isDisabled, userRef: ref })
 
-  const onClick = async (event: React.MouseEvent<TriggerElement>) => {
+  // Local change: start validation in the click event.
+  const onClick = (event: React.MouseEvent<TriggerElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented) return
 
@@ -1013,11 +1021,12 @@ function StepperTrigger(props: ButtonProps) {
       const targetStepIndex = indexOfStep(steps, itemValue)
       const direction = targetStepIndex > currentStepIndex ? "next" : "prev"
 
-      await store.setStateWithValidation(itemValue, direction)
+      pageRuntime().runFork(store.setStateWithValidation(itemValue, direction))
     }
   }
 
-  const onFocus = async (event: React.FocusEvent<TriggerElement>) => {
+  // Local change: release the mouse marker after validation, as before.
+  const onFocus = (event: React.FocusEvent<TriggerElement>) => {
     onFocusProp?.(event)
     if (event.defaultPrevented) return
 
@@ -1030,13 +1039,19 @@ function StepperTrigger(props: ButtonProps) {
       const targetStepIndex = indexOfStep(steps, itemValue)
       const direction = targetStepIndex > currentStepIndex ? "next" : "prev"
 
-      await store.setStateWithValidation(itemValue, direction)
+      pageRuntime().runFork(
+        store
+          .setStateWithValidation(itemValue, direction)
+          .pipe(Effect.map(() => queueMicrotask(() => list.mouse.release(triggerId))))
+      )
+      return
     }
 
     list.mouse.release(triggerId)
   }
 
-  const onKeyDown = async (event: React.KeyboardEvent<TriggerElement>) => {
+  // Local change: move forward only after validation accepts the step.
+  const onKeyDown = (event: React.KeyboardEvent<TriggerElement>) => {
     onKeyDownProp?.(event)
     if (event.defaultPrevented) return
 
@@ -1087,12 +1102,17 @@ function StepperTrigger(props: ButtonProps) {
           const direction: NavigationDirection = targetStepIndex > currentStepIndex ? "next" : "prev"
 
           if (direction === "next") {
-            const isValid = await store.setStateWithValidation(nextItem.value, direction)
-            if (!isValid) return
-          } else {
-            store.setValue(nextItem.value)
+            pageRuntime().runFork(
+              store.setStateWithValidation(nextItem.value, direction).pipe(
+                Effect.map((isValid) => {
+                  if (isValid) queueMicrotask(() => nextElement?.focus())
+                })
+              )
+            )
+            return
           }
 
+          store.setValue(nextItem.value)
           queueMicrotask(() => nextElement?.focus())
           return
         }
@@ -1337,7 +1357,8 @@ function StepperPrev(props: ButtonProps) {
   const currentIndex = value ? stepKeys.indexOf(value) : -1
   const isDisabled = disabled || currentIndex <= 0
 
-  const onClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
+  // Local change: the previous step needs no asynchronous validation.
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented || isDisabled) return
 
@@ -1365,7 +1386,8 @@ function StepperNext(props: ButtonProps) {
   const currentIndex = value ? stepKeys.indexOf(value) : -1
   const isDisabled = disabled || currentIndex >= stepKeys.length - 1
 
-  const onClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
+  // Local change: run forward validation when Next is pressed.
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented || isDisabled) return
 
@@ -1373,7 +1395,7 @@ function StepperNext(props: ButtonProps) {
     const nextStepValue = stepKeys[nextIndex]
 
     if (nextStepValue) {
-      await store.setStateWithValidation(nextStepValue, "next")
+      pageRuntime().runFork(store.setStateWithValidation(nextStepValue, "next"))
     }
   }
 

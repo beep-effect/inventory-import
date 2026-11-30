@@ -137,7 +137,8 @@ const request = openRequest({
   bodyFile: O.some("body.md"),
   base: "main",
   draft: false,
-  sweep: false
+  sweep: false,
+  revert: false
 })
 
 const BODY = "## What changed\n\nThe demo plan.\n\nGenerated with Claude Code\n"
@@ -288,6 +289,59 @@ prFixtures("pr open", (it) => {
           expect(A.map(created, (made) => made.labels)).toEqual([[]])
         })
       )
+  )
+
+  it.effect(
+    "refuses a branch that holds a file as it was before a change main has, naming the file and the change; --revert opens it",
+    () =>
+      inTree(
+        { "goals/x/SPEC.md": "the first spec\n" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onBranch({ branch: "feat/old-copy", pushed: false })
+          // main moves on, the branch takes it in, then puts the spec back as it was: pull request 263's shape.
+          yield* git("switch", "-q", "main")
+          yield* commit({ file: "goals/x/SPEC.md", subject: "docs: the spec moves on" })
+          yield* git("push", "-q", "origin", "main")
+          const change = yield* git("rev-parse", "HEAD")
+          yield* git("switch", "-q", "feat/old-copy")
+          yield* git("merge", "-q", "--no-edit", "main")
+          yield* repo.write(repo.join(repo.root, "goals/x/SPEC.md"), "the first spec\n")
+          yield* git("commit", "-q", "-am", "docs: an old copy of the spec")
+          yield* git("push", "-q", "-u", "origin", "feat/old-copy")
+          yield* repo.write(repo.join(repo.root, "body.md"), BODY)
+          const { result: refused, github } = yield* withStandIns(openPr(request).pipe(Effect.flip), [], {})
+          expect(Str.split("\n")(refused.message)).toEqual([
+            "pr open: merging this branch would undo changes origin/main already has: it holds 1 file as it was before them.",
+            `  goals/x/SPEC.md: as before ${Str.slice(0, 12)(change)} (docs: the spec moves on)`,
+            "Take origin/main's copy of each (`git checkout origin/main -- <file>`) and make the branch's own change again; a branch that moves onto a newer origin/main merges or rebases, never `git reset --soft` and `git add -A`. A pull request that undoes them on purpose passes --revert."
+          ])
+          const none = yield* Ref.get(github.created)
+          expect(none).toEqual([])
+          const opened = yield* openPr(openRequest({ ...request, revert: true })).pipe(withEnv(SESSION.env))
+          expect(prOutcomeIs.Opened(opened)).toBe(true)
+        })
+      )
+  )
+
+  it.effect("lets a branch through that changes a file main changed too, to a copy of its own", () =>
+    inTree(
+      { "goals/x/SPEC.md": "the first spec\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onBranch({ branch: "feat/new-copy", pushed: false })
+        yield* git("switch", "-q", "main")
+        yield* commit({ file: "goals/x/SPEC.md", subject: "docs: the spec moves on" })
+        yield* git("push", "-q", "origin", "main")
+        yield* git("switch", "-q", "feat/new-copy")
+        yield* git("merge", "-q", "--no-edit", "main")
+        yield* commit({ file: "goals/x/SPEC.md", subject: "docs: the spec moves further" })
+        yield* git("push", "-q", "-u", "origin", "feat/new-copy")
+        yield* repo.write(repo.join(repo.root, "body.md"), BODY)
+        const { result } = yield* withStandIns(openPr(request), [], {})
+        expect(prOutcomeIs.Opened(result)).toBe(true)
+      })
+    )
   )
 
   it.effect("refuses a branch origin does not have, naming the push, and opens nothing", () =>

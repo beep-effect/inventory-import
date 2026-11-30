@@ -98,8 +98,9 @@ const onlyOne = <Tag extends ReadMessage["_tag"]>(input: {
 const csvFile = () => new File(["SKU,Item\nBRK-040,Steel bracket\n"], "items.csv")
 
 describe("the reader worker", () => {
-  it.live("reads a file it can read, as before", () =>
-    Effect.gen(function* () {
+  it.live(
+    "reads a file it can read, as before",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const said = yield* readIn({ csv: "built", file: csvFile() })
       const kinds = [
         ReadMessage.$is("Head")(said[0]),
@@ -110,8 +111,9 @@ describe("the reader worker", () => {
     })
   )
 
-  it.live("says a file moved on disk after it was chosen as the file's own, never a crash", () =>
-    Effect.gen(function* () {
+  it.live(
+    "says a file moved on disk after it was chosen as the file's own, never a crash",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const gone = Object.assign(new File(["SKU\n"], "items.csv"), {
         arrayBuffer: () =>
           failing(new DOMException("The requested file could not be read", "NotReadableError")).arrayBuffer()
@@ -122,16 +124,18 @@ describe("the reader worker", () => {
     })
   )
 
-  it.live("says a chunk of its code that did not load as a newer version, never a crash", () =>
-    Effect.gen(function* () {
+  it.live(
+    "says a chunk of its code that did not load as a newer version, never a crash",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const said = yield* readIn({ csv: "missing", file: csvFile() })
       const outdated = yield* S.decodeEffect(ChunkNotLoaded)(onlyOne({ said, tag: "Outdated" }).error)
       expect(S.is(ChunkNotLoaded)(outdated)).toBe(true)
     })
   )
 
-  it.live("sends a crash with its whole cause and the stack, for the page's one record", () =>
-    Effect.gen(function* () {
+  it.live(
+    "sends a crash with its whole cause and the stack, for the page's one record",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const said = yield* readIn({ csv: "broken", file: csvFile() })
       const crashed = onlyOne({ said, tag: "Crashed" })
       const crash = yield* S.decodeEffect(ReaderCause)(crashed.cause)

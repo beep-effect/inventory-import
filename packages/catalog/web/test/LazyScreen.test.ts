@@ -42,16 +42,18 @@ const drawn = (screen: React.FunctionComponent): Effect.Effect<string> =>
   ).pipe(Effect.flatMap(({ prelude }) => Effect.promise(() => new Response(prelude).text())))
 
 describe("a lazy screen", () => {
-  it.live("draws its screen once the chunk is here", () =>
-    Effect.gen(function* () {
+  it.live(
+    "draws its screen once the chunk is here",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const Screen = lazyScreen(loadChunk(() => new Response("{}").json()).pipe(Effect.as(MatchStand)))
       const html = yield* drawn(Screen)
       expect(Str.includes("Match the columns")(html)).toBe(true)
     })
   )
 
-  it.live("draws the newer-version words and the Reload button where its chunk did not load, and never reloads", () =>
-    Effect.gen(function* () {
+  it.live(
+    "draws the newer-version words and the Reload button where its chunk did not load, and never reloads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const Screen = lazyScreen(
         loadChunk(() =>
           failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()

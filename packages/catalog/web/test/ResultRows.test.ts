@@ -34,8 +34,9 @@ vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefi
 const settle = Effect.sleep("10 millis")
 
 describe("the Result step's rows", () => {
-  it.live("are worked out once for an answer, however often the import is asked again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "are worked out once for an answer, however often the import is asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const rows = [
         RowOutcome.cases.created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" }),
         RowOutcome.cases.notImported.make({
