@@ -144,15 +144,14 @@ empty.
 - `packages/catalog/web/test/ItemsTableAddress.test.ts` fakes the same vendored timer through the Items table.
 - `apps/model/test/SignIn.test.ts` fakes the `Date` that Better Auth reads to decide when to renew a session.
 
-### Left: two tests that fake `Date` for a clock read of ours
+### Two tests that faked `Date` for a clock read of ours, moved
 
-Found by the last step's reviewer; the law does not read them, and they are not library clocks, so they do not
-hold to `docs/standards/engineering.md`'s rule yet. Neither is moved here.
+Found by the last step's reviewer; the law does not read them, and they were not library clocks.
 
-- `apps/inventory/test/web/uploadProgress.test.ts` fakes `Date` for the time the Upload step saves its progress at
-  (`packages/review/src/SavedProgress.hook.ts`, read on the app's runtime, which this test builds whole).
-- `packages/catalog/web/test/StoredNotices.test.ts` fakes `Date` for `apiNow` in `Notices.atoms.ts`; it came from
-  main after pull request 3 was written.
+- `apps/inventory/test/web/uploadProgress.test.ts` holds the time the Upload step saves its progress at between two
+  reads of the app's own clock (the wall clock: the test builds the app's runtime whole), and the rest of the text
+  exactly.
+- `packages/catalog/web/test/StoredNotices.test.ts` is on `TestClock` through `registryOnTestClock`.
 
 ## What the law does not see
 
