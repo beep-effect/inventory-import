@@ -35,7 +35,8 @@ import {
   NoImportThere,
   NotOpen,
   NotPermitted,
-  ReviewMovedOn
+  ReviewMovedOn,
+  StillBeingTakenBack
 } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import {
@@ -43,6 +44,7 @@ import {
   NotWhatWasShown,
   PlanBehind
 } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
@@ -66,8 +68,10 @@ import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRe
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
+import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -256,6 +260,18 @@ const written = (input: { readonly change: number; readonly created: number; rea
     updated: input.updated,
     skipped: []
   })
+const walk = (input: { readonly takeBack: number; readonly removed: number }) => ({
+  takeBack: input.takeBack,
+  removed: input.removed,
+  restored: 0,
+  kept: 0,
+  keptReplaced: 0,
+  keptRows: []
+})
+const walked = (input: { readonly takeBack: number; readonly removed: number }) =>
+  ItemsTakenBack.Event.make({ ...walk(input), by: "ana" })
+const markWalked = (input: { readonly takeBack: number; readonly removed: number }) =>
+  MarkItemsTakenBack.Command.make({ importId: id, ...walk(input) })
 const markWritten = (input: { readonly change: number; readonly created: number; readonly updated: number }) =>
   MarkItemsWritten.Command.make({
     importId: id,
@@ -820,6 +836,7 @@ it.effect(
         staged,
         confirmed(1),
         ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+        walked({ takeBack: 2, removed: 155 }),
         ImportReopened.Event.make({ change: 3, by: "ana" }),
         confirmed(4),
         written({ change: 4, created: 155, updated: 0 })
@@ -832,8 +849,21 @@ it.effect(
       Story.when(TakeBackImport.Command.make({ importId: id, seen: 4, kept: 0, keptReplaced: 0 })),
       Story.then(
         life,
-        ImportTakenBack.Event.make({ change: 5, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+        ImportTakenBack.Event.make({
+          change: 5,
+          removed: 155,
+          kept: 0,
+          restored: 0,
+          keptReplaced: 0,
+          by: "ana",
+          since: 2
+        })
       ),
+      // Its items are put back first: no reopen until the walk is recorded, and the walk numbers no change.
+      Story.when(ReopenImport.Command.make({ importId: id, seen: 5 })),
+      Story.rejected(StillBeingTakenBack.make({})),
+      Story.when(markWalked({ takeBack: 5, removed: 155 })),
+      Story.then(life, walked({ takeBack: 5, removed: 155 })),
       Story.when(ReopenImport.Command.make({ importId: id, seen: 5 })),
       Story.then(life, ImportReopened.Event.make({ change: 6, by: "ana" })),
       Story.when(RemoveImport.Command.make({ importId: id, seen: 5 })),
@@ -884,6 +914,8 @@ it.effect("a take-back takes back everything in force: the second round's items 
     ),
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 4, kept: 0, keptReplaced: 0 })),
     Story.rejected(NotImported.make({})),
+    Story.when(markWalked({ takeBack: 4, removed: 165 })),
+    Story.then(life, walked({ takeBack: 4, removed: 165 })),
     Story.when(ReopenImport.Command.make({ importId: id, seen: 4 })),
     Story.then(life, ImportReopened.Event.make({ change: 5, by: "ana" })),
     Story.when(RemoveImport.Command.make({ importId: id, seen: 5 })),
@@ -902,6 +934,56 @@ it.effect("an import opened again is taken back without confirming it again", ()
       ImportTakenBack.Event.make({ change: 3, removed: 150, kept: 5, restored: 0, keptReplaced: 0, by: "ana" })
     )
   )
+)
+it.effect("an import whose take-back is still putting its items back is neither opened again nor confirmed", () =>
+  story(
+    Story.given(
+      life,
+      staged,
+      confirmed(1),
+      written({ change: 1, created: 155, updated: 0 }),
+      ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+      // Recorded before a reopen waited for the walk: the import is open while its items are put back.
+      ImportReopened.Event.make({ change: 3, by: "ana" })
+    ),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 3, planAt: 3 })),
+    Story.rejected(StillBeingTakenBack.make({})),
+    Story.when(markWalked({ takeBack: 2, removed: 155 })),
+    Story.then(life, walked({ takeBack: 2, removed: 155 })),
+    Story.when(confirm({ seen: 3, planAt: 3 })),
+    Story.then(life, confirmed(4))
+  )
+)
+it.effect(
+  "the walk of the last take-back is recorded once with what it did; a repeat and an unknown take-back record nothing",
+  () => {
+    const walk = {
+      importId: id,
+      takeBack: 2,
+      removed: 154,
+      restored: 0,
+      kept: 1,
+      keptReplaced: 0,
+      keptRows: [ItemKept.make({ row: RowId.make("row-12"), why: "createdChangedSince" })]
+    }
+    return story(
+      Story.given(
+        life,
+        staged,
+        confirmed(1),
+        written({ change: 1, created: 155, updated: 0 }),
+        ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      ),
+      Story.provide(CurrentActor, ana),
+      Story.when(MarkItemsTakenBack.Command.make({ ...walk, takeBack: 9 })),
+      Story.then(life),
+      Story.when(MarkItemsTakenBack.Command.make(walk)),
+      Story.then(life, ItemsTakenBack.Event.make({ ...walk, by: "ana" })),
+      Story.when(MarkItemsTakenBack.Command.make(walk)),
+      Story.then(life)
+    )
+  }
 )
 it.effect(
   "a take-back counts the items that were replaced too, put back and kept, and never keeps more than there is",

@@ -13,7 +13,13 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ImportNotFound, NotPermitted, ReviewMovedOn, requireOwnedImport } from "../Import.rejection.ts"
+import {
+  ImportNotFound,
+  NotPermitted,
+  ReviewMovedOn,
+  StillBeingTakenBack,
+  requireOwnedImport
+} from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
 import * as ImportReopened from "../events/ImportReopened.event.ts"
 
@@ -46,7 +52,7 @@ export class Command extends Domain.Command(
     middleware: [Session],
     input: { importId: ImportKey, seen: Change },
     events: [ImportReopened.Event],
-    rejects: [NotPermitted, ImportNotFound, NotClosed, ReviewMovedOn]
+    rejects: [NotPermitted, ImportNotFound, NotClosed, StillBeingTakenBack, ReviewMovedOn]
   },
   { description: "Open a confirmed or taken-back import again, naming its last change" }
 ) {}
@@ -58,7 +64,8 @@ export class Command extends Domain.Command(
  *
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
  * for an import never staged or another organization's; `NotClosed` for an import neither
- * confirmed nor taken back; `ReviewMovedOn` when `seen` is not the last change.
+ * confirmed nor taken back; `StillBeingTakenBack` while the items of its last take-back are not all back;
+ * `ReviewMovedOn` when `seen` is not the last change.
  *
  * @category behavior
  * @since 0.0.0
@@ -70,7 +77,7 @@ export const decide: {
     self: ImportState.State
   ) => Effect.Effect<
     ReadonlyArray<ImportReopened.Event>,
-    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
+    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn | StillBeingTakenBack,
     CurrentActor
   >
   (
@@ -78,7 +85,7 @@ export const decide: {
     cmd: Command
   ): Effect.Effect<
     ReadonlyArray<ImportReopened.Event>,
-    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
+    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn | StillBeingTakenBack,
     CurrentActor
   >
 } = dual(
@@ -88,12 +95,14 @@ export const decide: {
     cmd: Command
   ): Effect.fn.Return<
     ReadonlyArray<ImportReopened.Event>,
-    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
+    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn | StillBeingTakenBack,
     CurrentActor
   > {
     const actor = yield* CurrentActor
     const s = yield* requireOwnedImport({ state: before, actor })
     if (!ImportState.guards.Imported(s) && !ImportState.guards.TakenBack(s)) return yield* NotClosed.make({})
+    // The items of the last take-back are not all back yet.
+    if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
     return [ImportReopened.Event.make({ change: s.changes + 1, by: actor.memberId })]
   })

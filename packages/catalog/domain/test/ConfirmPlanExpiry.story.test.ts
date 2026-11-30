@@ -31,6 +31,7 @@ import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/
 import * as AuthorizeConfirmPlanExpiry from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { ConfirmPlanExpired } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -111,6 +112,20 @@ it.effect(
       .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
     yield* imports
       .send(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 }))
+      .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
+    // A reopen waits for the take-back's walk to be recorded.
+    yield* imports
+      .send(
+        MarkItemsTakenBack.Command.make({
+          importId,
+          takeBack: 2,
+          removed: 1,
+          restored: 0,
+          kept: 0,
+          keptReplaced: 0,
+          keptRows: []
+        })
+      )
       .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
     yield* imports
       .send(ReopenImport.Command.make({ importId, seen: 2 }))
