@@ -2199,6 +2199,10 @@ Each item: **Block** is the library's; **Where** the lines it changes; **Today**
 
 ### host-14: `Catalog` is hosted in the model's Worker: the catalog host exports the model's Layer with its projections and queries, in place of one Layer of six ports
 
+- **Implementation**: `apps/model/src/Catalog.host.ts` hosts Catalog with `CatalogHandlers` and both D1 stores.
+  `Models.host.ts` builds each model in its own Effect context on the same platform. The member and server Apis
+  have their own addresses. `ModelWorker.test.ts` checks the Api boundary, and `Stack.slow.test.ts` exercises
+  a stage on the local Durable Objects host and a member's read through the site's forwarding route.
 - **Block**: Model, Host on Durable Objects, Api, Telemetry
 - **Where**: `packages/catalog/host/src/Catalog.host.ts:13-20`, `packages/catalog/host/src/Catalog.http.ts:4-6`, `packages/catalog/host/package.json:9-24`, `packages/catalog/host/src/ImportStore.adapter.ts:189-198`, `packages/catalog/host/src/ImportStore.adapter.ts:353`, `packages/catalog/model/src/Import/Imports.handler.ts:852-869`, `packages/catalog/model/src/Catalog.model.ts:73`, `packages/catalog/model/src/Catalog.model.ts:161-165`, `packages/catalog/model/test/Catalog.verify.test.ts:67-69`, `apps/inventory/src/server/App.handlers.ts:108-109`, `apps/inventory/src/server/App.layer.ts:99`
 - **Today**: `CatalogLive` merges six port Layers (`ImportStoreD1`, `ItemStoreD1`, `SuggestionStoreD1`, `AssistantLogD1`, `AnswererOpenRouter`, `ModelAllowanceViaAccess`) for the app's one Worker, and `Catalog.http.ts` re-exports the three endpoint builders for `/api/v1`; spans are named by hand (`Effect.fn("imports.commit")`, `Effect.fn("Imports.beginUpload")`). `Catalog` itself is built only by `Story.make(Catalog)` and given to Verify: nothing stores through it, and `CatalogApi` is declared, not served.

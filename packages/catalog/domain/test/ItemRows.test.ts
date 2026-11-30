@@ -27,6 +27,7 @@ import { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
@@ -39,7 +40,6 @@ import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestore
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 
-import { CatalogApi } from "../src/Catalog.api.ts"
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"

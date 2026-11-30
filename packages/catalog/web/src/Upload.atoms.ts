@@ -45,7 +45,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { invalidate } from "@inventory/client/Api"
+import { invalidate, nextMicrotask, onceEnded } from "@inventory/client/Api"
 import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 import { request } from "@inventory/client/Http"
@@ -63,7 +63,7 @@ import { navigate } from "@inventory/ui/Route"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import type { Client } from "./Catalog.runtime.ts"
-import { apiPrefixOf, catalogRuntime, fork, runExit } from "./Catalog.runtime.ts"
+import { apiPrefixOf, call, catalogRuntime, fork } from "./Catalog.runtime.ts"
 import { importTable, importView, openWorkbook } from "./Imports.atoms.ts"
 import { UploadState, rowsOf } from "./Upload.state.ts"
 import { ReadMessage, ReadRequest, ReaderCause, ReaderProgress, ReaderWorkbook } from "./internal/protocol.ts"
@@ -405,20 +405,27 @@ const program: {
   })
 )
 
-/** Asks the server to delete an upload, as whoever started it. Resolves to whether it answered. */
+/**
+ * Asks the server to delete an upload, as whoever started it. Succeeds with whether it answered; a delete that did not
+ * go through is said at Warning (its upload stays staged until it expires), unless it was only interrupted.
+ */
 const discard = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly startedAs: string
   readonly uploadId: O.Option<ImportId>
-}): Promise<boolean> =>
-  fork((client) =>
+}): Effect.Effect<boolean> =>
+  call((client) =>
     O.match(input.uploadId, {
       onNone: () => Effect.void,
       onSome: (id) => client.imports.discardUpload({ params: { id } }).pipe(asStarter(input))
     })
+  ).pipe(
+    Effect.tapCause((cause) =>
+      Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logWarning("The upload could not be deleted", cause)
+    ),
+    Effect.exit,
+    Effect.map(Exit.isSuccess)
   )
-    .pipe(Fiber.join, runExit)
-    .then(Exit.isSuccess)
 
 /** Puts a finished upload where the next screen looks for it, and moves on to it if the person is still here. */
 const arrive = (input: {
@@ -519,12 +526,16 @@ const start = (input: {
           O.map((now) => ({ ...now, leaving: true }))
         )
         if (running.last) return Deferred.await(running.ended)
-        return Effect.promise(() =>
-          fiber.pipe(Fiber.interrupt, runExit).then(() => {
-            const uploadId = O.flatMap(mine(), (now) => now.uploadId)
-            return discard({ registry, startedAs, uploadId })
-          })
-        ).pipe(Effect.andThen(Effect.sync(leftBehind)))
+        // The stop and the delete run on their own: a switch cut off while it waits stops waiting, and they still
+        // finish. What is said once they have waits with the switch, and is not said if the switch was cut off.
+        return Effect.forkDetach(
+          Fiber.interrupt(fiber).pipe(
+            Effect.andThen(
+              Effect.suspend(() => discard({ registry, startedAs, uploadId: O.flatMap(mine(), (now) => now.uploadId) }))
+            )
+          ),
+          { startImmediately: true }
+        ).pipe(Effect.flatMap(Fiber.join), Effect.andThen(Effect.sync(leftBehind)))
       }
     })
   )
@@ -534,7 +545,7 @@ const start = (input: {
   const unfollow = registry.subscribe(memberKey, (now) => {
     if (now === startedAs || O.exists(mine(), (running) => running.last)) return
     leftBehind()
-    void fiber.pipe(Fiber.interrupt, runExit)
+    catalogRuntime().runFork(Fiber.interrupt(fiber))
   })
   // Leaving the page mid-upload: ask the server to delete what arrived, in a request that outlives the page.
   const onHide = () => {
@@ -607,8 +618,9 @@ const start = (input: {
     const error = failed.value
     // Nothing half-sent stays behind, as its member (a switch waits for this); the server would also delete it within
     // the hour.
-    const discarded = discard({ registry, startedAs, uploadId })
-    void discarded.then(() => Deferred.doneUnsafe(ended, Exit.void))
+    catalogRuntime().runFork(
+      discard({ registry, startedAs, uploadId }).pipe(onceEnded(() => Deferred.doneUnsafe(ended, Exit.void)))
+    )
     // Nobody is signed in: the page's idea of who is signed in is out of date. The chosen file stays kept, to continue.
     if (S.is(NotSignedIn)(error)) askWhoIsSignedIn(registry)
     // Its own reason, said where the person is next when they are leaving its organization: what the screen holds of
@@ -647,35 +659,45 @@ const start = (input: {
  * Stops the upload under way: the worker ends, requests in flight are aborted, and what reached the server is
  * deleted. Once the import is being prepared it is too late, and Cancel is not offered then.
  */
-const cancel = (registry: AtomRegistry.AtomRegistry): Promise<void> => {
+const cancel = (registry: AtomRegistry.AtomRegistry): void => {
   const running = registry.get(uploadRunning)
-  if (O.isNone(running) || UploadState.isAnyOf(["Preparing", "Cancelling"])(registry.get(uploadState))) {
-    return Promise.resolve()
-  }
+  if (O.isNone(running) || UploadState.isAnyOf(["Preparing", "Cancelling"])(registry.get(uploadState))) return
   const current = running.value
   set(registry, UploadState.cases.Cancelling.make({ fileName: current.fileName, uploadId: current.uploadId }))
-  return current.fiber
-    .pipe(Fiber.interrupt, runExit)
-    .then(() => {
-      // The server may have given the upload its id while the cancel was on its way.
-      const uploadId = O.match(
-        O.map(registry.get(uploadRunning), (now) => now.uploadId),
-        { onNone: () => current.uploadId, onSome: (id) => id }
-      )
-      registry.set(uploadRunning, O.none())
-      current.stop()
-      current.onEnd(UploadEnd.Cancelled())
-      return discard({ registry, startedAs: current.startedAs, uploadId })
-    })
-    .then((answered) => {
-      Deferred.doneUnsafe(current.ended, Exit.void)
-      set(registry, UploadState.cases.Idle.make({}))
-      if (answered) toast(`Cancelled. Nothing from ${current.fileName} was saved.`)
-      else
-        toast.error(
-          `Cancelled, but the server could not be reached to delete what arrived. It is never imported and is deleted within the hour.`
+  catalogRuntime().runFork(
+    Fiber.interrupt(current.fiber).pipe(
+      // Each step after a wait runs on the next microtask, as a Promise's callback did: never inside the press.
+      Effect.andThen(nextMicrotask),
+      Effect.andThen(
+        Effect.suspend(() => {
+          // The server may have given the upload its id while the cancel was on its way.
+          const uploadId = O.match(
+            O.map(registry.get(uploadRunning), (now) => now.uploadId),
+            { onNone: () => current.uploadId, onSome: (id) => id }
+          )
+          registry.set(uploadRunning, O.none())
+          current.stop()
+          current.onEnd(UploadEnd.Cancelled())
+          return discard({ registry, startedAs: current.startedAs, uploadId })
+        })
+      ),
+      Effect.flatMap((answered) =>
+        nextMicrotask.pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              Deferred.doneUnsafe(current.ended, Exit.void)
+              set(registry, UploadState.cases.Idle.make({}))
+              if (answered) toast(`Cancelled. Nothing from ${current.fileName} was saved.`)
+              else
+                toast.error(
+                  `Cancelled, but the server could not be reached to delete what arrived. It is never imported and is deleted within the hour.`
+                )
+            })
+          )
         )
-    })
+      )
+    )
+  )
 }
 
 /** What starting an upload takes: the file, the sheet of a workbook, and who to tell how the upload ended. */
@@ -695,7 +717,7 @@ export const startUpload = Atom.fnSync((input: UploadStart, get) => {
 
 /** Stops the upload under way and deletes what reached the server; not offered once the import is being prepared. */
 export const cancelUpload = Atom.fnSync((_: void, get) => {
-  void cancel(get.registry)
+  cancel(get.registry)
 })
 
 /** Puts away what the last upload said (a problem with the file, a failure), back to choosing a file. */

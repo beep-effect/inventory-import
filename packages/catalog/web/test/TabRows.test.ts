@@ -32,6 +32,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { holdLock } from "@inventory/client/Locks"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -83,12 +84,13 @@ const browser = vi.hoisted(() => {
     removeItem: (key: string) => {
       const from = of()
       const was = from[key]
-      void Promise.resolve()
-        .then(() => undefined)
-        .then(() => {
+      // Two microtasks later, as the two hops of a Promise's .then did.
+      queueMicrotask(() =>
+        queueMicrotask(() => {
           // Written again since: the later write stands.
           if (from[key] === was) delete from[key]
         })
+      )
     },
     key: (index: number) => {
       let at = 0
@@ -240,19 +242,24 @@ const tab: {
   (signedIn: O.Option<Member>): (own: Record<string, string>) => Effect.Effect<Tab>
   (own: Record<string, string>, signedIn: O.Option<Member>): Effect.Effect<Tab>
 } = dual(2, (own: Record<string, string>, signedIn: O.Option<Member>): Effect.Effect<Tab> =>
-  Effect.promise(() => {
+  Effect.sync(() => {
     vi.resetModules()
     browser.session.current = { ...browser.session.current, now: own }
-    return Promise.all([
-      import("../src/Draft.atoms.ts"),
-      import("../src/ReviewDraft.atoms.ts"),
-      import("@inventory/catalog-web/Imports"),
-      import("../src/Draft.state.ts"),
-      import("@inventory/client/TabAtoms"),
-      import("./support/catalog.ts"),
-      import("../src/Notices.atoms.ts")
-    ])
   }).pipe(
+    Effect.andThen(
+      Effect.all(
+        [
+          Effect.promise(() => import("../src/Draft.atoms.ts")),
+          Effect.promise(() => import("../src/ReviewDraft.atoms.ts")),
+          Effect.promise(() => import("@inventory/catalog-web/Imports")),
+          Effect.promise(() => import("../src/Draft.state.ts")),
+          Effect.promise(() => import("@inventory/client/TabAtoms")),
+          Effect.promise(() => import("./support/catalog.ts")),
+          Effect.promise(() => import("../src/Notices.atoms.ts"))
+        ],
+        { concurrency: "unbounded" }
+      )
+    ),
     Effect.map(([drafts, review, imports, machine, tabs, support, noticed]) => {
       const saves: Array<SaveRequest> = []
       const registry = support.registryFor({
@@ -871,8 +878,15 @@ describe("a step drawn before this tab's id is its own", () => {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000c3")
       // Another tab is in the middle of taking up what this one kept for some import: its id waits for that.
-      const over = Deferred.makeUnsafe<void>()
-      void navigator.locks.request("inventory-taking:tab-early", { mode: "shared" }, () => held(over))
+      const over = yield* Deferred.make<void>()
+      const holding = yield* Deferred.make<void>()
+      yield* holdLock({ locks: navigator.locks, name: "inventory-taking:tab-early", options: { mode: "shared" } }).pipe(
+        Effect.andThen(Deferred.succeed(holding, undefined)),
+        Effect.andThen(Deferred.await(over)),
+        Effect.scoped,
+        Effect.forkChild
+      )
+      yield* Deferred.await(holding)
       const early = yield* tab({ "inventory:tab": "tab-early" }, dana)
       early.open(id)
       yield* settle

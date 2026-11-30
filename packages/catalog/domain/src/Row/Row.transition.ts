@@ -31,3 +31,10 @@ export const ARowNeverChangesImportOrOrganization: Rule = ({ before, after }) =>
   RowState.guards.Untouched(before)
   || RowState.guards.Untouched(after)
   || (before.organizationId === after.organizationId && before.importId === after.importId)
+
+/**
+ * Each change to a decided row leaves it with the true length of its sealed history.
+ * @category rules
+ * @since 0.0.0
+ */
+export const ARowKeepsTheSizeOfBelow: Rule = ({ after }) => RowState.TheSizeOfBelowIsTrue(after)

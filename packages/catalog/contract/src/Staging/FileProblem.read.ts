@@ -13,15 +13,6 @@ import * as S from "effect/Schema"
 
 import { FileProblem } from "./values/FileProblem.value.ts"
 
-// The wire side named, so the OpenAPI document holds the shape once as a `FileProblem` component, referenced from
-// every staging step. Annotation only.
-const namedFileProblem = FileProblem.pipe(
-  S.annotateEncoded({
-    identifier: "FileProblem",
-    description: "A file that cannot be staged, said for the person: what is wrong, and what to do about it"
-  })
-)
-
 /**
  * The outcome of a staging step: what the step made, or what is wrong with the file. Answered with 200 either way,
  * so a problem in the file reaches the screen as data and never as a request error. The handler returns
@@ -34,6 +25,6 @@ const namedFileProblem = FileProblem.pipe(
  * // 200 {"_tag":"Failure","failure":{"_tag":"FileProblem","kind":"empty","fileName":"items.csv","problem":"...","todo":"..."}}
  */
 export const StagingOutcome = <S extends S.Top>(success: S) =>
-  S.Result(success, namedFileProblem).annotate({
+  S.Result(success, FileProblem).annotate({
     description: "What the staging step made, or what is wrong with the file (a FileProblem)"
   })

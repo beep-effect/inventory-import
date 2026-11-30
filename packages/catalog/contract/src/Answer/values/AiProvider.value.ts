@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** The model provider the server can reach. A union of one, so the wire keeps naming it. */
-export const AiProvider = S.Literals(["openrouter"]).annotate({
+export const AiProvider = LiteralKit(["openrouter"]).annotate({
   description: "The model provider: OpenRouter (OPENROUTER_API_KEY)."
 })
 /** One of the `AiProvider` names. */
