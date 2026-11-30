@@ -17,9 +17,13 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
 import { Unread, parseFailure, unreadable } from "./budget.ts"
@@ -56,7 +60,20 @@ export const children = (node: Node): ReadonlyArray<Node> =>
   )
 
 /** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
-export type TryForm = "catch" | "finally" | "both"
+const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
+  $RepoCliId
+    .create("commands/Laws/internal/tryCode")
+    .annoteSchema("TryForm", { description: "Which clauses appear beside the try block" })
+)
+type TryForm = typeof TryForm.Type
+export type { TryForm }
+
+/** The scanner's form field carried into rule findings. */
+export const formField = {
+  form: TryForm.pipe(
+    S.annotateKey({ description: "What the statement has beside its block: a catch, a finally, or both" })
+  )
+}
 
 /** One statement a law looks for: its line, from 1, its form, and whether it is in a doc comment's example. */
 export interface StatementAt<Form> {
@@ -110,7 +127,10 @@ export const nodesIn = <Form>(input: {
   return found
 }
 
-const formOf = (caught: boolean, final: boolean): TryForm => (caught && final ? "both" : final ? "finally" : "catch")
+const formOf: {
+  (final: boolean): (caught: boolean) => TryForm
+  (caught: boolean, final: boolean): TryForm
+} = dual(2, (caught: boolean, final: boolean): TryForm => (caught && final ? "both" : final ? "finally" : "catch"))
 
 /** Every `try` statement under `program`. */
 const statementsIn = (program: Node): ReadonlyArray<Statement<TryForm>> =>
@@ -468,7 +488,7 @@ export const parsedAs = ({ file, source }: { readonly file: string; readonly sou
   return {
     program: tree,
     comments: result.comments,
-    failed: O.fromUndefinedOr(parseFailure(result.errors))
+    failed: parseFailure(result.errors)
   }
 }
 

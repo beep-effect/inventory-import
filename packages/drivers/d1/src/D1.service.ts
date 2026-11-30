@@ -122,15 +122,15 @@ const runBatch = Effect.fn("D1.batch")(function* <E, R>({
 })
 
 /** TypeScript cannot carry tuple element types through a runtime map. Each answer uses its own statement's schema. */
-function batchOn<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
-  client: D1Client.D1Client,
-  queries: Queries
-): Effect.Effect<Answers<Queries>, ErrorOf<Queries[number]> | D1Error, ServicesOf<Queries[number]>>
-function batchOn<E, R>(
-  client: D1Client.D1Client,
-  queries: ReadonlyArray<Pending<unknown, E, R>>
-): Effect.Effect<ReadonlyArray<unknown>, E | D1Error, R> {
-  return runBatch({ client, queries })
+function batchOn<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(options: {
+  readonly client: D1Client.D1Client
+  readonly queries: Queries
+}): Effect.Effect<Answers<Queries>, ErrorOf<Queries[number]> | D1Error, ServicesOf<Queries[number]>>
+function batchOn<E, R>(options: {
+  readonly client: D1Client.D1Client
+  readonly queries: ReadonlyArray<Pending<unknown, E, R>>
+}): Effect.Effect<ReadonlyArray<unknown>, E | D1Error, R> {
+  return runBatch(options)
 }
 
 /**
@@ -207,7 +207,7 @@ export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
         ).pipe(Effect.withSpan("D1.run"))
       const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
         queries: Queries
-      ) => batchOn(client, queries)
+      ) => batchOn({ client, queries })
       return D1.of({ run, batch })
     })
   )

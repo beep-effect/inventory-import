@@ -43,11 +43,17 @@ const $I = $RepoCliId.create("commands/Pr/SessionSources.service")
 const TRANSCRIPT_TAIL = 1024 * 1024
 
 /** Which thread to show, through which T3 CLI. */
-export interface T3Lookup {
-  /** The T3 CLI, `$T3CODE_CLI_PATH`. */
-  readonly cli: string
-  readonly threadId: string
-}
+class T3Lookup extends S.Opaque<T3Lookup, { readonly brand: unique symbol }>()(
+  S.Struct({
+    cli: S.String.pipe(S.annotateKey({ description: "The T3 CLI from T3CODE_CLI_PATH" })),
+    threadId: S.String.pipe(S.annotateKey({ description: "The thread identifier to read" }))
+  }).pipe($I.annoteSchema("T3Lookup", { description: "A request to read a T3 thread" }))
+) {}
+
+export type { T3Lookup }
+
+/** Build a request with the CLI and thread identifier used by the parent walk. */
+export const t3Lookup = (input: { readonly cli: string; readonly threadId: string }): T3Lookup => T3Lookup.make(input)
 
 /**
  * The outside tools a session's facts come from.
@@ -103,19 +109,11 @@ export const codexRootQuery = (threadId: SessionKey): string =>
     "\n"
   )
 
-const decodeT3 = S.decodeUnknownEffect(S.fromJsonString(T3ThreadShow))
-const decodeIndex = S.decodeUnknownEffect(S.fromJsonString(ClaudeIndex))
-const decodeCustomTitle = S.decodeUnknownEffect(S.fromJsonString(ClaudeCustomTitle))
-const decodeTranscriptLine = S.decodeUnknownOption(S.fromJsonString(ClaudeTranscriptLine))
-const decodeCodexRows = S.decodeUnknownEffect(S.fromJsonString(S.Array(CodexThreadRow)))
-const decodeCodexIndexLine = S.decodeUnknownOption(S.fromJsonString(CodexIndexLine))
-const decodeKey = S.decodeUnknownEffect(SessionKey)
-
 /** The last assistant message's model among a transcript's lines, read from the end. */
 const lastModel = (text: string): O.Option<string> =>
   A.findFirst(A.reverse(Str.split("\n")(text)), (line) =>
     Str.includes('"assistant"')(line)
-      ? O.flatMap(decodeTranscriptLine(line), (record) =>
+      ? O.flatMap(S.decodeOption(S.fromJsonString(ClaudeTranscriptLine))(line), (record) =>
           record.type === "assistant" ? O.flatMap(record.message, (message) => message.model) : O.none()
         )
       : O.none()
@@ -165,7 +163,9 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
             reason: `exit ${answer.code}${Str.isEmpty(Str.trim(answer.stderr)) ? "" : `: ${firstLine(answer.stderr)}`}`
           })
         }
-        const shown = yield* decodeT3(answer.stdout).pipe(Effect.mapError(failed("t3 thread show")))
+        const shown = yield* S.decodeEffect(S.fromJsonString(T3ThreadShow))(answer.stdout).pipe(
+          Effect.mapError(failed("t3 thread show"))
+        )
         return shown.thread
       })
 
@@ -176,7 +176,9 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         const file = path.join(root, ".claude", "sessions", `${pid}.json`)
         if (!(yield* exists(file))) return O.none()
         const text = yield* readText("~/.claude/sessions", file)
-        const index = yield* decodeIndex(text).pipe(Effect.mapError(failed("~/.claude/sessions")))
+        const index = yield* S.decodeEffect(S.fromJsonString(ClaudeIndex))(text).pipe(
+          Effect.mapError(failed("~/.claude/sessions"))
+        )
         return O.some(index)
       })
 
@@ -186,7 +188,9 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         const file = yield* inAnyProject(path.join(sessionId, "custom-title.json"))
         if (O.isNone(file)) return O.none()
         const text = yield* readText("custom-title.json", file.value)
-        const sidecar = yield* decodeCustomTitle(text).pipe(Effect.mapError(failed("custom-title.json")))
+        const sidecar = yield* S.decodeEffect(S.fromJsonString(ClaudeCustomTitle))(text).pipe(
+          Effect.mapError(failed("custom-title.json"))
+        )
         return O.some(sidecar.customTitle)
       })
 
@@ -209,7 +213,7 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         const root = yield* home
         const database = path.join(root, ".codex", "state_5.sqlite")
         if (!(yield* exists(database))) return O.none()
-        const key = yield* decodeKey(threadId).pipe(Effect.mapError(failed("CODEX_THREAD_ID")))
+        const key = yield* S.decodeEffect(SessionKey)(threadId).pipe(Effect.mapError(failed("CODEX_THREAD_ID")))
         const answer = yield* repo
           .run("sqlite3", ["-readonly", "-json", database, codexRootQuery(key)], { stdin: "" })
           .pipe(Effect.mapError(failed("sqlite3")))
@@ -220,7 +224,9 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
           })
         }
         if (Str.isEmpty(Str.trim(answer.stdout))) return O.none()
-        const rows = yield* decodeCodexRows(answer.stdout).pipe(Effect.mapError(failed("sqlite3")))
+        const rows = yield* S.decodeEffect(CodexThreadRow.pipe(S.Array, S.fromJsonString))(answer.stdout).pipe(
+          Effect.mapError(failed("sqlite3"))
+        )
         return A.head(rows)
       })
 
@@ -232,7 +238,9 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
           const text = yield* readText("~/.codex/session_index.jsonl", file)
           return A.findFirst(A.reverse(Str.split("\n")(text)), (line) =>
             Str.includes(threadId)(line)
-              ? O.flatMap(decodeCodexIndexLine(line), (entry) => (entry.id === threadId ? entry.thread_name : O.none()))
+              ? O.flatMap(S.decodeOption(S.fromJsonString(CodexIndexLine))(line), (entry) =>
+                  entry.id === threadId ? entry.thread_name : O.none()
+                )
               : O.none()
           )
         }

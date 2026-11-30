@@ -7,9 +7,6 @@
 import * as S from "effect/Schema"
 
 import type { Change } from "../../values/Change.value.ts"
-import type { Label } from "../../values/Label.value.ts"
-import type { RowKey } from "../../values/RowKey.id.ts"
-import type { Step } from "../../values/Step.value.ts"
 import type { Columns } from "../values/Columns.value.ts"
 import * as ActCounted from "./ActCounted.event.ts"
 import * as ColumnMatched from "./ColumnMatched.event.ts"
@@ -93,27 +90,8 @@ export declare namespace ImportEvent {
         readonly columns: Columns.Encoded
         readonly by: string
       }
-    | {
-        readonly _tag: "ActCounted"
-        readonly change: Change.Encoded
-        readonly step: Step.Encoded
-        readonly row: RowKey.Encoded
-        readonly label: Label.Encoded
-        readonly holds: Change.Encoded
-        readonly by: string
-        readonly actor: string
-        readonly flags: string
-        readonly madeOn: number
-      }
-    | {
-        readonly _tag: "GroupCounted"
-        readonly change: Change.Encoded
-        readonly step: Step.Encoded
-        readonly rows: number
-        readonly label: Label.Encoded
-        readonly by: string
-        readonly top: Change.Encoded
-      }
+    | ActCounted.Event.Encoded
+    | GroupCounted.Event.Encoded
     | { readonly _tag: "SuggestionRecorded"; readonly by: string; readonly agent?: string }
     | {
         readonly _tag: "ImportConfirmed"

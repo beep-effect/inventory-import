@@ -3,7 +3,6 @@ import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
@@ -11,13 +10,9 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as P from "effect/Predicate"
-import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -27,6 +22,7 @@ import {
   schemaIdiomHookMain,
   schemaIdiomHookOutput
 } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"
+import { HookIO } from "./support/hookIO.ts"
 
 const SOURCE = A.join(
   [
@@ -163,35 +159,31 @@ const sourceFile = Effect.fn(function* (
   return { root, file }
 })
 
-const decodeChunk = (chunk: string | Uint8Array): string =>
-  P.isString(chunk) ? chunk : new TextDecoder().decode(chunk)
-
 const runHookMain: {
-  (env: Record<string, string>): (stdin: string) => Effect.Effect<string, never, FileSystem.FileSystem | Digest.Digest>
-  (stdin: string, env: Record<string, string>): Effect.Effect<string, never, FileSystem.FileSystem | Digest.Digest>
+  (
+    env: Record<string, string>
+  ): (stdin: string) => Effect.Effect<string, never, HookIO | Stdio.Stdio | FileSystem.FileSystem | Digest.Digest>
+  (
+    stdin: string,
+    env: Record<string, string>
+  ): Effect.Effect<string, never, HookIO | Stdio.Stdio | FileSystem.FileSystem | Digest.Digest>
 } = dual(
   2,
   Effect.fn(function* (
     stdin: string,
     env: Record<string, string>
-  ): Effect.fn.Return<string, never, FileSystem.FileSystem | Digest.Digest> {
-    const printed = yield* Ref.make(A.empty<string>())
-    const stdio = Stdio.make({
-      args: Effect.succeed([]),
-      stdin: Stream.make(new TextEncoder().encode(stdin)),
-      stdout: () => Sink.forEach((chunk: string | Uint8Array) => Ref.update(printed, A.append(decodeChunk(chunk)))),
-      stderr: () => Sink.drain
-    })
-    yield* schemaIdiomHookMain.pipe(
-      Effect.provideService(Stdio.Stdio, stdio),
-      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env))
-    )
-    const lines = yield* Ref.get(printed)
-    return A.join(lines, "")
+  ): Effect.fn.Return<string, never, HookIO | Stdio.Stdio | FileSystem.FileSystem | Digest.Digest> {
+    const fixture = yield* HookIO
+    yield* fixture.reset({ stdin, env })
+    yield* schemaIdiomHookMain
+    return yield* fixture.output
   })
 )
 
-layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { timeout: "30 seconds" })((it) => {
+layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto)), {
+  timeout: "30 seconds",
+  buildPerTest: true
+})((it) => {
   it.effect("hints the text a Write or Edit call wrote", () =>
     Effect.gen(function* () {
       const { file } = yield* sourceFile(SOURCE)

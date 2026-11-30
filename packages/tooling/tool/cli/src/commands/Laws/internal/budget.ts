@@ -10,8 +10,11 @@
  */
 
 import * as A from "effect/Array"
-import * as Data from "effect/Data"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
 
 /**
  * Steps each law may take for each character of a file, up to `maxSteps`: at least thirty times what each file of this
@@ -58,27 +61,37 @@ export const maxChain = 4000
 /** The largest file a law reads, in characters: ten times our largest source file (98,433). */
 export const maxFileSize = 1_000_000
 
-/** Why a law did not read a file. */
-export type Unread = Data.TaggedEnum<{
-  /** Its names lead into each other past the steps the file allows, or past `maxDepth` judgements. */
-  readonly Names: {}
-  /** It is nested past `maxNesting`, `maxBrackets` or `maxChain`. */
-  readonly Nested: {}
-  /** It is longer than `maxFileSize`. */
-  readonly Large: {}
-  /** The parser read it with errors: the first is `message`. */
-  readonly Unparsed: { readonly message: string }
-}>
+const UnreadCause = S.TaggedUnion({
+  Names: {},
+  Nested: {},
+  Large: {},
+  Unparsed: { message: S.String.pipe(S.annotateKey({ description: "The parser’s first error" })) }
+}).pipe(
+  $RepoCliId.create("commands/Laws/internal/budget").annoteSchema("UnreadCause", {
+    description: "Why a law did not read a file"
+  })
+)
 
-/** The constructors, guards and matcher of `Unread`. */
-export const Unread = Data.taggedEnum<Unread>()
+/** Why a law did not read a file. */
+type UnreadCause = typeof UnreadCause.Type
+export type Unread = UnreadCause
+
+/** Constructors and matcher derived from the scan evidence schema. */
+export const Unread = {
+  schema: UnreadCause,
+  Names: () => UnreadCause.cases.Names.make({}),
+  Nested: () => UnreadCause.cases.Nested.make({}),
+  Large: () => UnreadCause.cases.Large.make({}),
+  Unparsed: (input: { readonly message: string }) => UnreadCause.cases.Unparsed.make(input),
+  $match: UnreadCause.match
+}
 
 /**
  * What a law says of a file it did not read, for each reason.
  *
  * @example unreadSentence(Unread.Large()) // "the file is longer than the 1000000 characters a law reads: split it"
  */
-export const unreadSentence: (unread: Unread) => string = Unread.$match({
+export const unreadSentence: (unread: UnreadCause) => string = Unread.$match({
   Names: () =>
     "the names here lead into each other too far for the law to read in the steps it allows a file this long: write it with fewer steps (one name for one value, given where it is used)",
   Nested: () =>
@@ -87,10 +100,23 @@ export const unreadSentence: (unread: Unread) => string = Unread.$match({
   Unparsed: ({ message }) => `the file could not be parsed (${message}): the law reads it once it parses`
 })
 
+/** Evidence shared by scans subject to a step budget. */
+export const scanEvidence = {
+  unread: S.Option(
+    S.Struct({
+      line: S.Int.pipe(S.annotateKey({ description: "The line where reading stopped, from one" })),
+      unread: UnreadCause.pipe(S.annotateKey({ description: "Why the scanner stopped" }))
+    })
+  ),
+  steps: S.Int.pipe(S.annotateKey({ description: "The total reading steps across all passes" })),
+  deepest: S.Int.pipe(S.annotateKey({ description: "The deepest chain of name resolution" })),
+  nestedMost: S.Int.pipe(S.annotateKey({ description: "The deepest recursion of any kind" }))
+}
+
 /** Where a law stopped reading a file, and why. */
 export interface Stopped {
   readonly at: number
-  readonly unread: Unread
+  readonly unread: UnreadCause
 }
 
 /** What a law has spent on one file, where it was reading, and the steps and depths it may still take. */
@@ -137,7 +163,7 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
   let nestedMost = 0
   let at = 0
   let stopped: Stopped | undefined
-  const stop = (unread: Unread): false => {
+  const stop = (unread: UnreadCause): false => {
     if (stopped === undefined) stopped = { at, unread }
     return false
   }
@@ -189,16 +215,18 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
  * Where and why a law stops when the parser read a file with errors: at the first, in its words. A law that read the
  * tree of such a file would judge what the parser guessed, and pass what it dropped.
  *
- * @example parseFailure([{ message: "Unexpected token", labels: [{ start: 11 }] }])?.at // 11
+ * @example parseFailure([{ message: "Unexpected token", labels: [{ start: 11 }] }]).pipe(O.map((failure) => failure.at)) // Some(11)
  */
 export const parseFailure = (
   errors: ReadonlyArray<{ readonly message: string; readonly labels: ReadonlyArray<{ readonly start: number }> }>
-): Stopped | undefined => {
-  const [first] = errors
-  if (first === undefined) return undefined
-  const [label] = first.labels
-  return { at: label === undefined ? 0 : label.start, unread: Unread.Unparsed({ message: first.message }) }
-}
+): O.Option<Stopped> =>
+  O.map(A.head(errors), (first) => ({
+    at: O.getOrElse(
+      O.map(A.head(first.labels), (label) => label.start),
+      () => 0
+    ),
+    unread: Unread.Unparsed({ message: first.message })
+  }))
 
 // What the scan tells apart.
 const operators = A.fromIterable("+-*/%&|^!~<>=?:.")

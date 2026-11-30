@@ -1,6 +1,6 @@
 /**
- * Compile-only (report 14 sections 3.5 and 6.6): the marks `Model.fieldEvolve` puts on `Activity`'s three `Field`s
- * change no type. For each variant each field has, the decoded type, the encoded type and the constructor's input of
+ * Compile-only (report 14 sections 3.5 and 6.6): the marks `Model.fieldEvolve` puts on `Activity`'s four `Field`s
+ * change no type (`reference`'s database variants also start as None, below). For each variant each field has, the decoded type, the encoded type and the constructor's input of
  * `Activity`'s variant field equal the unmarked field's, each way round; the insert variant of `id` is among them, so
  * `Activity.insert.make` still takes a value with no `id`. Not a `*.test.ts` file, so Vitest never collects it;
  * `tsconfig.test.json` compiles it, and a type that drifted makes an alias below fail to compile.
@@ -12,12 +12,13 @@ import type * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 
 import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId } from "@inventory/kernel/Ids"
+import { ActivityId, TraceId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
 
 const id = Model.UuidV4Insert(ActivityId)
 const agent = Model.FieldOption(DisplayName)
 const createdAt = Model.DateTimeInsert
+const reference = Model.FieldOption(TraceId)
 
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
@@ -59,6 +60,24 @@ export type CreatedAtVariants = readonly [
   Holds<Agree<typeof Activity.insert.fields.createdAt, typeof createdAt.schemas.insert>>,
   Holds<Agree<typeof Activity.json.fields.createdAt, typeof createdAt.schemas.json>>
 ]
+
+/**
+ * `reference`: the json variants as the unmarked field's; the database variants as it, but that their constructor
+ * takes no `reference` (it starts as None).
+ */
+export type ReferenceVariants = readonly [
+  Holds<Same<(typeof Activity.select.fields.reference)["Type"], (typeof reference.schemas.select)["Type"]>>,
+  Holds<Same<(typeof Activity.select.fields.reference)["Encoded"], (typeof reference.schemas.select)["Encoded"]>>,
+  Holds<Same<(typeof Activity.insert.fields.reference)["Encoded"], (typeof reference.schemas.insert)["Encoded"]>>,
+  Holds<Agree<typeof Activity.json.fields.reference, typeof reference.schemas.json>>,
+  Holds<Agree<typeof Activity.jsonCreate.fields.reference, typeof reference.schemas.jsonCreate>>,
+  Holds<Agree<typeof Activity.jsonUpdate.fields.reference, typeof reference.schemas.jsonUpdate>>
+]
+
+/** `Activity.make` takes a value with no `reference`: the line of anything but a failed attempt leaves it out. */
+export type MakeTakesNoReference = Holds<
+  Same<{} extends Pick<(typeof Activity)["~type.make.in"], "reference"> ? true : false, true>
+>
 
 /** The class itself is the select variant's fields: its own constructor takes the same `id`. */
 export type ClassId = Holds<Agree<(typeof Activity.fields)["id"], typeof id.schemas.select>>

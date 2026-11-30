@@ -29,6 +29,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { lawHookSays, schemaIdiomHookSays, schemaIdiomState } from "../src/commands/Hook/EditHook.task.ts"
 import { bashMayRefuse, posixCksum } from "../src/commands/Hook/Hook.rules.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
+import { claudeSettingsSource } from "./support/rootSources.ts"
 import { json } from "./support/tree.ts"
 
 const header = "/**\n * A module.\n *\n * @packageDocumentation\n */\n\n"
@@ -245,7 +246,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("what the hooks
   )
 })
 
-const SETTINGS = new URL("../../../../../.claude/settings.json", import.meta.url).pathname
+const SETTINGS = new URL(`../../../../../${claudeSettingsSource}`, import.meta.url).pathname
 
 /** The commands of the project's Claude Code settings that run after a tool. */
 const decodeSettings = S.decodeUnknownEffect(

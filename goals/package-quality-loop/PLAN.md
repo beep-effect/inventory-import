@@ -103,7 +103,8 @@ Filled as the loop runs. Each holds the package, the file and line, the finding,
 
 86 from wave A, each with its file, line and proposed change in [held.md](held.md): csv 22, ui 20, xlsx 19,
 vocabulary 10, openrouter 8, better-auth 5, d1 2. Each would change what a person sees or what the code does (the
-verifier's call, not checked one by one); none was changed.
+verifier's call, not checked one by one); none was changed. Ten of csv's closed on 2026-11-29, when the code they
+were in (the streaming channels and `Csv.decodeSchema`) was deleted, so 76 remain, csv 12.
 
 ### Rule bodies the lock holds
 
@@ -128,7 +129,7 @@ None yet.
 - **Fallow's warnings on merged loop work** (the orchestrator session's ask) went in one follow-up, #199: the shared
   fast and slow vitest projects, xlsx's `columnLetters` reused by the catalog, `dateTokens` split (CRAP 224.4 to
   17.6), and the patch tests' prover fixtures left out of the clone report.
-- **ui's browser fixture dropped.** The rounds added `packages/ui/test/browser/`, which no check ran; Fallow failed on
+- **ui's browser fixture dropped.** The rounds added `packages/foundation/ui-system/ui/test/browser/`, which no check ran; Fallow failed on
   it as dead code, so #202 removed it and kept the vitest tests (ui had no `test` script before).
 - **Screens outside a package's scope.** The ui walks noted things on catalog screens (the result names one "Not
   imported" part, not the five outcomes; "Clear the search" in the empty Items table drops focus). They are left for

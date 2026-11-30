@@ -14,15 +14,16 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
+import type { OpenImportRefusal } from "../Import.rejection.ts"
 import {
   ConfirmedSince,
   ImportNotFound,
   MatchedSince,
-  NoImportThere,
   NotOpen,
-  NotPermitted
+  NotPermitted,
+  requireOpenImport
 } from "../Import.rejection.ts"
-import * as ImportState from "../Import.state.ts"
+import type * as ImportState from "../Import.state.ts"
 import * as ColumnMatched from "../events/ColumnMatched.event.ts"
 import { Columns } from "../values/Columns.value.ts"
 import { ColumnsText } from "../values/FieldColumns.value.ts"
@@ -47,6 +48,12 @@ export class Command extends Domain.Command(
   { description: "Match a column to a field, naming the last match the sender saw" }
 ) {}
 
+/** Events returned by `MatchColumn`. */
+export type Decided = ReadonlyArray<ColumnMatched.Event>
+
+/** Refusals returned by `MatchColumn`. */
+export type Refusal = OpenImportRefusal | ConfirmedSince | MatchedSince
+
 /**
  * Records a match on an open import as one `ColumnMatched`, at the next change number and the next matching.
  *
@@ -65,39 +72,16 @@ export class Command extends Domain.Command(
  * @since 0.0.0
  */
 export const decide: {
-  (
-    cmd: Command
-  ): (
-    self: ImportState.State
-  ) => Effect.Effect<
-    ReadonlyArray<ColumnMatched.Event>,
-    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted,
-    CurrentActor
-  >
-  (
-    self: ImportState.State,
-    cmd: Command
-  ): Effect.Effect<
-    ReadonlyArray<ColumnMatched.Event>,
-    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted,
-    CurrentActor
-  >
+  (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("Import.MatchColumn")(function* (
-    s: ImportState.State,
+    before: ImportState.State,
     cmd: Command
-  ): Effect.fn.Return<
-    ReadonlyArray<ColumnMatched.Event>,
-    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted,
-    CurrentActor
-  > {
+  ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
+    const s = yield* requireOpenImport({ state: before, actor })
     if (cmd.opening !== s.confirms) return yield* ConfirmedSince.make({})
     if (cmd.saw !== s.matching) return yield* MatchedSince.make({ matching: s.matching })
     // Every field reads this already, by its heading or by hand: nothing is recorded, and nothing is taken back.

@@ -18,6 +18,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
 import { prHookOutput, prHookSays } from "../src/commands/Pr/PrHook.task.ts"
+import { claudeSettingsSource } from "./support/rootSources.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const refused = (command: string) => O.isSome(refusalFor(command))
@@ -145,7 +146,7 @@ describe("the hook program", () => {
 })
 
 const BIN = new URL("../src/bin.main.ts", import.meta.url).pathname
-const SETTINGS = new URL("../../../../../.claude/settings.json", import.meta.url).pathname
+const SETTINGS = new URL(`../../../../../${claudeSettingsSource}`, import.meta.url).pathname
 
 /** The part of the project's Claude Code settings that registers hooks before a tool runs. */
 const decodeSettings = S.decodeUnknownEffect(

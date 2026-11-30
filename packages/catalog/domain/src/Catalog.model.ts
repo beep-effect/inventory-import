@@ -13,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 
@@ -21,9 +22,10 @@ import * as Domain from "@alchemy.run/domain"
 import { DraftRows, DraftRowsLive } from "./Draft/DraftRows.projection.ts"
 import { ImportActs, ImportActsLive } from "./Draft/ImportActs.stream.ts"
 import { ImportReview, ImportReviewLive } from "./Draft/ImportReview.query.ts"
+import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
+import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
 import * as GroupState from "./Group/Group.state.ts"
-import { inForce } from "./Group/Group.state.ts"
 import { GroupEvent } from "./Group/events/GroupEvent.union.ts"
 import { Import } from "./Import/Import.aggregate.ts"
 import * as ImportState from "./Import/Import.state.ts"
@@ -40,119 +42,140 @@ import { Row } from "./Row/Row.aggregate.ts"
 import * as RowState from "./Row/Row.state.ts"
 import { RowEvent } from "./Row/events/RowEvent.union.ts"
 
-// What the invariants below are said in. An invariant of the model is searched, never proved: Verify runs it as it is
-// written and does not read its code, so it may call these. A relation is proved, so the two relations call nothing.
+// What the invariants and the `sometimes` rules below are said in. Both are searched, never proved: Verify runs them
+// as they are written and does not read their code, so they may call these. A relation is proved, so the two
+// relations call nothing.
 
 /** One instance as an invariant sees it: its name and what it holds. */
 type Held<State> = { readonly id: string; readonly state: State }
 
+/** One instance as a `sometimes` rule sees it: the events it recorded. */
+type Recorded<Event> = { readonly events: ReadonlyArray<Event> }
+
+/** A guard that picks out the states a rule is about. */
+type Picks<State, Picked extends State> = (state: State) => state is Picked
+
+/** What a row or an act on a group names: the import it belongs to and the change that recorded it. */
+type OfAChange = { readonly importId: string; readonly change: number }
+
+/** Every import, as an invariant sees them. */
+type Imports = ReadonlyArray<Held<ImportState.State>>
+
 /** An import that was staged and not removed: the cases that number changes. */
 type StagedImport = Exclude<ImportState.State, ImportState.Unstaged | ImportState.Removed>
 
+/** A row an act has reached: it names its import. */
+type ReachedRow = Exclude<RowState.State, RowState.Untouched>
+
+/** Whether a row's state is one an act has reached. */
+const reached = (state: RowState.State): state is ReachedRow => !RowState.guards.Untouched(state)
+
 /** Two decisions recorded by the same change of the same import. */
-const sameChangeOfOneImport = (
-  a: { readonly importId: string; readonly change: number },
-  b: { readonly importId: string; readonly change: number }
-): boolean => a.importId === b.importId && a.change === b.change
+const sameChangeOfOneImport: {
+  (b: OfAChange): (a: OfAChange) => boolean
+  (a: OfAChange, b: OfAChange): boolean
+} = dual(2, (a: OfAChange, b: OfAChange): boolean => a.importId === b.importId && a.change === b.change)
 
-/** No two instances that hold a decision are `alike`. An instance is never compared with itself. */
-const noTwoHold = <State, Decided extends State>(
-  held: ReadonlyArray<Held<State>>,
-  decided: (state: State) => state is Decided,
-  alike: (a: Decided, b: Decided) => boolean
-): boolean =>
-  A.every(held, (a) =>
-    A.every(held, (b) => a.id === b.id || !decided(a.state) || !decided(b.state) || !alike(a.state, b.state))
-  )
-
-/** `holds` of every act on a group that was decided, in force or taken back. */
-const everyDecidedGroup = (
-  groups: ReadonlyArray<Held<GroupState.State>>,
-  holds: (group: GroupState.Decided) => boolean
-): boolean => A.every(groups, (group) => !GroupState.guards.Decided(group.state) || holds(group.state))
-
-/**
- * `holds` of every decided act on a group, beside the import it was recorded on. A removed import is asked nothing:
- * what it numbered is gone. An import not yet staged has no act on a group, so one found there breaks the rule.
- */
-const everyGroupOfItsImport: {
-  (
-    all: {
-      readonly Group: ReadonlyArray<Held<GroupState.State>>
-      readonly Import: ReadonlyArray<Held<ImportState.State>>
-    },
-    holds: (group: GroupState.Decided, life: StagedImport) => boolean
+/** `holds` of every instance whose state `picks` picks out. */
+const everyHeld: {
+  <State, Picked extends State>(
+    picks: Picks<State, Picked>,
+    holds: (state: Picked) => boolean
+  ): (held: ReadonlyArray<Held<State>>) => boolean
+  <State, Picked extends State>(
+    held: ReadonlyArray<Held<State>>,
+    picks: Picks<State, Picked>,
+    holds: (state: Picked) => boolean
   ): boolean
-  (
-    holds: (group: GroupState.Decided, life: StagedImport) => boolean
-  ): (all: {
-    readonly Group: ReadonlyArray<Held<GroupState.State>>
-    readonly Import: ReadonlyArray<Held<ImportState.State>>
-  }) => boolean
 } = dual(
-  2,
-  (
-    all: {
-      readonly Group: ReadonlyArray<Held<GroupState.State>>
-      readonly Import: ReadonlyArray<Held<ImportState.State>>
-    },
-    holds: (group: GroupState.Decided, life: StagedImport) => boolean
+  3,
+  <State, Picked extends State>(
+    held: ReadonlyArray<Held<State>>,
+    picks: Picks<State, Picked>,
+    holds: (state: Picked) => boolean
+  ): boolean => A.every(held, (one) => !picks(one.state) || holds(one.state))
+)
+
+/** No two instances whose state `picks` picks out are `alike`. An instance is never compared with itself. */
+const noTwoHold: {
+  <State, Picked extends State>(
+    picks: Picks<State, Picked>,
+    alike: (a: Picked, b: Picked) => boolean
+  ): (held: ReadonlyArray<Held<State>>) => boolean
+  <State, Picked extends State>(
+    held: ReadonlyArray<Held<State>>,
+    picks: Picks<State, Picked>,
+    alike: (a: Picked, b: Picked) => boolean
+  ): boolean
+} = dual(
+  3,
+  <State, Picked extends State>(
+    held: ReadonlyArray<Held<State>>,
+    picks: Picks<State, Picked>,
+    alike: (a: Picked, b: Picked) => boolean
   ): boolean =>
-    everyDecidedGroup(all.Group, (group) =>
-      A.every(
-        all.Import,
-        (life) =>
-          group.importId !== life.id ||
-          ImportState.guards.Removed(life.state) ||
-          (!ImportState.guards.Unstaged(life.state) && holds(group, life.state))
-      )
+    A.every(held, (a) =>
+      A.every(held, (b) => a.id === b.id || !picks(a.state) || !picks(b.state) || !alike(a.state, b.state))
     )
 )
 
 /**
- * `holds` of every row an act has reached, beside the import it belongs to. A removed import is asked nothing, as for
- * a group; an import not yet staged has no row, so one found there breaks the rule.
+ * `holds` of the import a row or an act on a group names. A removed import is asked nothing: what it numbered is gone.
+ * An import not yet staged has no row and no act on a group, so one found there breaks the rule.
  */
-const everyRowOfItsImport: {
-  (
-    all: { readonly Row: ReadonlyArray<Held<RowState.State>>; readonly Import: ReadonlyArray<Held<ImportState.State>> },
-    holds: (row: ReachedRow, life: StagedImport) => boolean
-  ): boolean
-  (
-    holds: (row: ReachedRow, life: StagedImport) => boolean
-  ): (all: {
-    readonly Row: ReadonlyArray<Held<RowState.State>>
-    readonly Import: ReadonlyArray<Held<ImportState.State>>
-  }) => boolean
-} = dual(
-  2,
-  (
-    all: { readonly Row: ReadonlyArray<Held<RowState.State>>; readonly Import: ReadonlyArray<Held<ImportState.State>> },
-    holds: (row: ReachedRow, life: StagedImport) => boolean
-  ): boolean => {
-    const besideItsImport = (row: ReachedRow): boolean =>
-      A.every(
-        all.Import,
-        (life) =>
-          row.importId !== life.id ||
-          ImportState.guards.Removed(life.state) ||
-          (!ImportState.guards.Unstaged(life.state) && holds(row, life.state))
-      )
-    return A.every(all.Row, (row) => RowState.guards.Untouched(row.state) || besideItsImport(row.state))
-  }
+const besideItsImport: {
+  (importId: string, holds: (life: StagedImport) => boolean): (imports: Imports) => boolean
+  (imports: Imports, importId: string, holds: (life: StagedImport) => boolean): boolean
+} = dual(3, (imports: Imports, importId: string, holds: (life: StagedImport) => boolean): boolean =>
+  A.every(
+    imports,
+    (life) =>
+      life.id !== importId ||
+      ImportState.guards.Removed(life.state) ||
+      (!ImportState.guards.Unstaged(life.state) && holds(life.state))
+  )
 )
 
-/** A row an act has reached: it names its import. */
-type ReachedRow = Exclude<RowState.State, RowState.Untouched>
+/** The acts on groups and the imports, as an invariant over both sees them. */
+type GroupsAndImports = { readonly Group: ReadonlyArray<Held<GroupState.State>>; readonly Import: Imports }
+
+/** The rows and the imports, as an invariant over both sees them. */
+type RowsAndImports = { readonly Row: ReadonlyArray<Held<RowState.State>>; readonly Import: Imports }
+
+/** `holds` of every decided act on a group, beside the import it was recorded on. */
+const everyGroupOfItsImport: {
+  (holds: (group: GroupState.Decided, life: StagedImport) => boolean): (all: GroupsAndImports) => boolean
+  (all: GroupsAndImports, holds: (group: GroupState.Decided, life: StagedImport) => boolean): boolean
+} = dual(2, (all: GroupsAndImports, holds: (group: GroupState.Decided, life: StagedImport) => boolean): boolean =>
+  everyHeld(all.Group, GroupState.guards.Decided, (group) =>
+    besideItsImport(all.Import, group.importId, (life) => holds(group, life))
+  )
+)
+
+/** `holds` of every row an act has reached, beside the import it belongs to. */
+const everyRowOfItsImport: {
+  (holds: (row: ReachedRow, life: StagedImport) => boolean): (all: RowsAndImports) => boolean
+  (all: RowsAndImports, holds: (row: ReachedRow, life: StagedImport) => boolean): boolean
+} = dual(2, (all: RowsAndImports, holds: (row: ReachedRow, life: StagedImport) => boolean): boolean =>
+  everyHeld(all.Row, reached, (row) => besideItsImport(all.Import, row.importId, (life) => holds(row, life)))
+)
+
+/** Some instance recorded an event `is` picks out. */
+const recorded: {
+  <Event>(is: (event: Event) => boolean): (instances: ReadonlyArray<Recorded<Event>>) => boolean
+  <Event>(instances: ReadonlyArray<Recorded<Event>>, is: (event: Event) => boolean): boolean
+} = dual(2, <Event>(instances: ReadonlyArray<Recorded<Event>>, is: (event: Event) => boolean): boolean =>
+  A.some(instances, (one) => A.some(one.events, is))
+)
 
 /**
  * **Details**
  *
  * Today the model is the review of an import: three aggregates (`Import`, `Row`, `Group`) and the four decisions that
  * record an act on the import and on a row or a group. `Item` is beside them: each item decides its own create,
- * replace, restore and removal, and no rule of the model ties an item to an import yet. Its two relations are proved. Its invariants are searched over
- * short sequences and never proved, and each `sometimes` rule says only that one sequence records that command's
- * event.
+ * replace, restore and removal, and no rule of the model ties an item to an import yet. Its two relations are proved.
+ * Its invariants are searched over short sequences and never proved, and each `sometimes` rule says only that one
+ * sequence records that command's event.
  *
  * @category models
  * @since 0.0.0
@@ -165,15 +188,17 @@ export class Catalog extends Domain.Model(
     views: [ImportStatus],
     streams: [ImportActs],
     projections: [ItemRows, DraftRows],
-    queries: [ImportReview],
+    queries: [ImportReview, MySteps, MyStepUnder],
     relations: {
       // A row that was decided belongs to the organization of its import.
       ARowBelongsToItsImportsOrganization: Domain.Relation({
         over: { life: Import, row: Row },
-        holds: ({ life, row }) =>
-          RowState.guards.Untouched(row.state) ||
-          row.state.importId !== life.id ||
-          (!ImportState.guards.Unstaged(life.state) && row.state.organizationId === life.state.organizationId)
+        holds: ({ life, row }) => {
+          if (RowState.guards.Untouched(row.state)) return true
+          const organization = ImportState.guards.Unstaged(life.state) ? undefined : life.state.organizationId
+          // In one predicate, ask whether the row names this import and its organization differs.
+          return !Eq.equals([row.state.importId === life.id, row.state.organizationId !== organization], [true, true])
+        }
       }),
       // And so does an act on a group.
       AGroupBelongsToItsImportsOrganization: Domain.Relation({
@@ -189,13 +214,11 @@ export class Catalog extends Domain.Model(
       NoTwoRowsHoldTheSameChange: (all) => noTwoHold(all.Row, RowState.guards.Decided, sameChangeOfOneImport),
       // Nor a row and an act on a group, by the change that decided the group or the one that took it back.
       NoRowAndGroupHoldTheSameChange: (all) =>
-        A.every(all.Row, (row) =>
-          everyDecidedGroup(
+        everyHeld(all.Row, RowState.guards.Decided, (row) =>
+          everyHeld(
             all.Group,
-            (group) =>
-              !RowState.guards.Decided(row.state) ||
-              row.state.importId !== group.importId ||
-              (row.state.change !== group.change && row.state.change !== group.undoneAt)
+            GroupState.guards.Decided,
+            (group) => row.importId !== group.importId || (row.change !== group.change && row.change !== group.undoneAt)
           )
         ),
       // Nor two acts on a group.
@@ -219,13 +242,17 @@ export class Catalog extends Domain.Model(
         ),
       // A group is taken back by a later change than the one that decided it.
       AGroupsUndoComesAfterIt: (all) =>
-        everyDecidedGroup(all.Group, (group) => inForce(group) || group.undoneAt > group.change),
+        everyHeld(
+          all.Group,
+          GroupState.guards.Decided,
+          (group) => GroupState.inForce(group) || group.undoneAt > group.change
+        ),
       // The group an import holds as its last in force is in force.
       TheLastGroupInForceIsInForce: (all) =>
-        everyGroupOfItsImport(all, (group, life) => group.change !== life.topGroup || inForce(group)),
+        everyGroupOfItsImport(all, (group, life) => group.change !== life.topGroup || GroupState.inForce(group)),
       // And no group in force is later than it: the one an import holds as its last in force is the last.
       NoGroupInForceIsLaterThanTheLastInForce: (all) =>
-        everyGroupOfItsImport(all, (group, life) => !inForce(group) || group.change <= life.topGroup),
+        everyGroupOfItsImport(all, (group, life) => !GroupState.inForce(group) || group.change <= life.topGroup),
       // No act on a group of an import is later than the one the import holds as its last.
       NoGroupActIsLaterThanTheImportsLast: (all) =>
         everyGroupOfItsImport(all, (group, life) => group.change <= life.lastGroup && group.undoneAt <= life.lastGroup)
@@ -235,26 +262,21 @@ export class Catalog extends Domain.Model(
     // of any other sequence: that a valid act is taken is what the stories hold (Benjamin, 2026-11-22: "Yes, one per
     // command").
     sometimes: {
-      AnImportCanBeStaged: (all) => A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportStaged)),
-      AColumnCanBeMatched: (all) => A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ColumnMatched)),
-      ASuggestionCanBeRecorded: (all) =>
-        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.SuggestionRecorded)),
-      AnImportCanBeConfirmed: (all) =>
-        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportConfirmed)),
-      AnImportCanBeTakenBack: (all) =>
-        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportTakenBack)),
-      AnImportCanBeReopened: (all) =>
-        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportReopened)),
-      AnImportCanBeRemoved: (all) =>
-        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportRemoved)),
-      ARowCanBeDecided: (all) => A.some(all.Row, (row) => A.some(row.events, RowEvent.guards.RowDecided)),
-      ARowsDecisionCanBeUndone: (all) => A.some(all.Row, (row) => A.some(row.events, RowEvent.guards.StepUndone)),
-      AGroupCanBeDecided: (all) => A.some(all.Group, (group) => A.some(group.events, GroupEvent.guards.GroupDecided)),
-      AGroupCanBeUndone: (all) => A.some(all.Group, (group) => A.some(group.events, GroupEvent.guards.GroupUndone)),
-      AnItemCanBeCreated: (all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemCreated)),
-      AnItemCanBeReplaced: (all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemReplaced)),
-      AnItemCanBeRestored: (all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemRestored)),
-      AnItemCanBeRemoved: (all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemRemoved))
+      AnImportCanBeStaged: (all) => recorded(all.Import, ImportEvent.guards.ImportStaged),
+      AColumnCanBeMatched: (all) => recorded(all.Import, ImportEvent.guards.ColumnMatched),
+      ASuggestionCanBeRecorded: (all) => recorded(all.Import, ImportEvent.guards.SuggestionRecorded),
+      AnImportCanBeConfirmed: (all) => recorded(all.Import, ImportEvent.guards.ImportConfirmed),
+      AnImportCanBeTakenBack: (all) => recorded(all.Import, ImportEvent.guards.ImportTakenBack),
+      AnImportCanBeReopened: (all) => recorded(all.Import, ImportEvent.guards.ImportReopened),
+      AnImportCanBeRemoved: (all) => recorded(all.Import, ImportEvent.guards.ImportRemoved),
+      ARowCanBeDecided: (all) => recorded(all.Row, RowEvent.guards.RowDecided),
+      ARowsDecisionCanBeUndone: (all) => recorded(all.Row, RowEvent.guards.StepUndone),
+      AGroupCanBeDecided: (all) => recorded(all.Group, GroupEvent.guards.GroupDecided),
+      AGroupCanBeUndone: (all) => recorded(all.Group, GroupEvent.guards.GroupUndone),
+      AnItemCanBeCreated: (all) => recorded(all.Item, ItemEvent.guards.ItemCreated),
+      AnItemCanBeReplaced: (all) => recorded(all.Item, ItemEvent.guards.ItemReplaced),
+      AnItemCanBeRestored: (all) => recorded(all.Item, ItemEvent.guards.ItemRestored),
+      AnItemCanBeRemoved: (all) => recorded(all.Item, ItemEvent.guards.ItemRemoved)
     }
   },
   { description: "The catalog: the review of an import, its rows, the acts on groups of them, and the acts on each" }
@@ -262,8 +284,8 @@ export class Catalog extends Domain.Model(
 
 /**
  * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
- * of its two projections, `ItemRows` and `DraftRows`, and of its query, `ImportReview`. A host gives it to
- * `Catalog.layer` with the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`.
+ * of its two projections, `ItemRows` and `DraftRows`, and of its queries, `ImportReview` and both history reads. A
+ * host gives it to `Catalog.layer` with the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`.
  *
  * @category layers
  * @since 0.0.0
@@ -273,5 +295,7 @@ export const CatalogHandlers = Layer.mergeAll(
   ImportActsLive,
   ItemRowsLive,
   DraftRowsLive,
-  ImportReviewLive
+  ImportReviewLive,
+  MyStepsLive,
+  MyStepUnderLive
 )

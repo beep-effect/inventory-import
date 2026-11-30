@@ -53,7 +53,7 @@ describe("laws private-paths", () => {
             "\n"
           ),
           // Outside the scratchpad, this law reads nothing.
-          "packages/ui/src/a.ts": `export const file = "${home("a")}"\n`
+          "packages/foundation/ui-system/ui/src/a.ts": `export const file = "${home("a")}"\n`
         },
         inRepository
       )

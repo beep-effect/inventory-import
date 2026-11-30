@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -43,10 +44,17 @@ export declare namespace Template {
 }
 
 /** A file of a new experiment: its name inside the experiment's folder, and its text. */
-export interface TemplateFile {
-  readonly name: string
-  readonly text: string
-}
+class TemplateFile extends S.Opaque<TemplateFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The path inside the experiment folder" })),
+    text: S.String.pipe(S.annotateKey({ description: "The exact text to write" }))
+  }).pipe($I.annoteSchema("TemplateFile", { description: "A file rendered from an experiment template" }))
+) {}
+
+export type { TemplateFile }
+
+/** Builds a file from its path and exact text. */
+export const templateFile = (input: (typeof TemplateFile)["~type.make.in"]) => TemplateFile.make(input)
 
 const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
 
@@ -64,7 +72,7 @@ export const typeName = (slug: string): string =>
 const probe = (slug: string): ReadonlyArray<TemplateFile> => {
   const name = typeName(slug)
   return [
-    {
+    TemplateFile.make({
       name: `${name}.ts`,
       text: lines([
         "/**",
@@ -83,8 +91,8 @@ const probe = (slug: string): ReadonlyArray<TemplateFile> => {
         "  return canEdit(role)",
         "})"
       ])
-    },
-    {
+    }),
+    TemplateFile.make({
       name: `${name}.test.ts`,
       text: lines([
         'import { describe, expect, it } from "@effect/vitest"',
@@ -105,14 +113,14 @@ const probe = (slug: string): ReadonlyArray<TemplateFile> => {
         "  )",
         "})"
       ])
-    }
+    })
   ]
 }
 
 const service = (slug: string): ReadonlyArray<TemplateFile> => {
   const name = typeName(slug)
   return [
-    {
+    TemplateFile.make({
       name: `${name}.ts`,
       text: lines([
         "/**",
@@ -161,8 +169,8 @@ const service = (slug: string): ReadonlyArray<TemplateFile> => {
         "  return note",
         "})"
       ])
-    },
-    {
+    }),
+    TemplateFile.make({
       name: `${name}.test.ts`,
       text: lines([
         'import { expect, layer } from "@effect/vitest"',
@@ -179,14 +187,14 @@ const service = (slug: string): ReadonlyArray<TemplateFile> => {
         "  )",
         "})"
       ])
-    }
+    })
   ]
 }
 
 const screen = (slug: string): ReadonlyArray<TemplateFile> => {
   const name = typeName(slug)
   return [
-    {
+    TemplateFile.make({
       name: `${name}.atoms.ts`,
       text: lines([
         "/**",
@@ -201,8 +209,8 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
         "/** What the screen says about it. */",
         'export const said = Atom.map(counted, (count) => (count === 1 ? "1 item counted" : `${count} items counted`))'
       ])
-    },
-    {
+    }),
+    TemplateFile.make({
       name: `${name}.screen.tsx`,
       text: lines([
         "/** The screen: the design system's components (`@inventory/ui`) over the atoms beside it. */",
@@ -227,8 +235,8 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
         "  )",
         "}"
       ])
-    },
-    {
+    }),
+    TemplateFile.make({
       name: `${name}.test.ts`,
       text: lines([
         'import { describe, expect, it } from "@effect/vitest"',
@@ -244,8 +252,8 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
         "  })",
         "})"
       ])
-    },
-    {
+    }),
+    TemplateFile.make({
       name: "web.main.tsx",
       text: lines([
         `// The page's start. Served by \`bun run scratch:serve experiments/${slug}\` on its own port; the app never loads it.`,
@@ -269,17 +277,17 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
         "  )",
         "}"
       ])
-    },
-    {
+    }),
+    TemplateFile.make({
       name: "screen.css",
       text: lines([
         "/* The design system's theme, and the files Tailwind reads class names from: this folder and the components. */",
         '@import "@inventory/ui/theme.css";',
         '@source "./";',
-        '@source "../../../packages/ui/src";'
+        '@source "../../../packages/foundation/ui-system/ui/src";'
       ])
-    },
-    {
+    }),
+    TemplateFile.make({
       name: "index.html",
       text: lines([
         "<!doctype html>",
@@ -295,7 +303,7 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
         "  </body>",
         "</html>"
       ])
-    }
+    })
   ]
 }
 
@@ -309,7 +317,7 @@ export const diagnosticDirective = `@effect-${diagnosticsWord}`
 const verify = (slug: string): ReadonlyArray<TemplateFile> => {
   const name = typeName(slug)
   return [
-    {
+    TemplateFile.make({
       name: `${name}.aggregate.ts`,
       text: lines([
         "// The prover reads this file's source. An event or a rejection is built with `.make`, here as everywhere: the",
@@ -395,8 +403,8 @@ const verify = (slug: string): ReadonlyArray<TemplateFile> => {
         `  { description: "Every command of the model of ${slug}" }`,
         ") {}"
       ])
-    },
-    {
+    }),
+    TemplateFile.make({
       name: `${name}.test.ts`,
       text: lines([
         "// A story runs the real model command by command; the proof holds every path through it to its rules.",
@@ -452,14 +460,14 @@ const verify = (slug: string): ReadonlyArray<TemplateFile> => {
         "  )",
         "})"
       ])
-    }
+    })
   ]
 }
 
 const served = (slug: string): ReadonlyArray<TemplateFile> => {
   const name = typeName(slug)
   return [
-    {
+    TemplateFile.make({
       name: `${name}.model.ts`,
       text: lines([
         "// The prover and Verify read this file's source. An event or a rejection is built with `.make`, as everywhere (the",
@@ -582,8 +590,8 @@ const served = (slug: string): ReadonlyArray<TemplateFile> => {
         `  { description: "Every command and view of the model of ${slug}" }`,
         ") {}"
       ])
-    },
-    {
+    }),
+    TemplateFile.make({
       name: `${name}.test.ts`,
       text: lines([
         "// Two ways to run the model. A story runs it in memory command by command: the policy runs for real, and the",
@@ -682,7 +690,7 @@ const served = (slug: string): ReadonlyArray<TemplateFile> => {
         "  )",
         "})"
       ])
-    }
+    })
   ]
 }
 
