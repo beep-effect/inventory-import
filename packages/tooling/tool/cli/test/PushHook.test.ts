@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
@@ -143,7 +144,10 @@ describe("the folder a push is read in", () => {
   })
 })
 
-const payload = (command: string, cwd: string) => json({ tool_name: "Bash", tool_input: { command }, cwd })
+const payload: {
+  (cwd: string): (command: string) => string
+  (command: string, cwd: string): string
+} = dual(2, (command: string, cwd: string): string => json({ tool_name: "Bash", tool_input: { command }, cwd }))
 
 describe("the push guard program", () => {
   it.effect("asks for the branch in the push's folder and refuses a push of main", () =>

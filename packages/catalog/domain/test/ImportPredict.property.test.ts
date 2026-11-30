@@ -21,14 +21,18 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
 
 import type { ClientOf } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
@@ -38,6 +42,7 @@ import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveI
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 
 import type { Session } from "../src/Actor/Session.middleware.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
@@ -297,7 +302,11 @@ const sameAsTheHost = Effect.fnUntraced(function* (
 describe("Import.predict, against the memory host", () => {
   it.effect(
     "an import staged, matched, confirmed, taken back, opened again and removed: each as predicted",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadFailed, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      ConsistencyTimeout | ImportNotFound | Cause.NoSuchElementError | NotPermitted | NotSignedIn | RpcClientError,
+      Scope.Scope
+    > {
       const accepted = yield* sameAsTheHost([
         Step.cases.Stage.make({ who: 0, rows: 3 }),
         Step.cases.Match.make({ who: 0, inB: false, saw: 2, opening: 2 }),
@@ -326,7 +335,14 @@ describe("Import.predict, against the memory host", () => {
   it.effect.prop(
     "an act predicted from what the screen holds is what the host does with the same send",
     { rows: Small, rest: Rest },
-    Effect.fnUntraced(function* ({ rest, rows }): Effect.fn.Return<void, ReadFailed, Scope.Scope> {
+    Effect.fnUntraced(function* ({
+      rest,
+      rows
+    }): Effect.fn.Return<
+      void,
+      ConsistencyTimeout | ImportNotFound | Cause.NoSuchElementError | NotPermitted | NotSignedIn | RpcClientError,
+      Scope.Scope
+    > {
       const accepted = yield* sameAsTheHost([Step.cases.Stage.make({ who: 0, rows }), ...rest])
       // Ana's staging is always taken, so every run compares at least one accepted act.
       expect(accepted).toBeGreaterThan(0)

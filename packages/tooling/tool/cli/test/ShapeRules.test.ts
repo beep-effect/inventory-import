@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -35,7 +36,14 @@ import {
 } from "../src/commands/Laws/internal/shapesCode.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
-const lines = (source: string, offsets: typeof servicesUnshaped) => readListed({ file: "a.ts", source }, offsets).found
+const lines: {
+  (offsets: typeof servicesUnshaped): (source: string) => ReadonlyArray<number>
+  (source: string, offsets: typeof servicesUnshaped): ReadonlyArray<number>
+} = dual(
+  2,
+  (source: string, offsets: typeof servicesUnshaped): ReadonlyArray<number> =>
+    readListed({ file: "a.ts", source }, offsets).found
+)
 
 describe("laws service-shape (R1)", () => {
   it("passes a named shape and a layer that names each member", () => {
@@ -258,15 +266,20 @@ export const Nested = S.Array(S.Struct({ a: S.String }))
   })
 })
 
-/** The widened dual law's ledger, from the root. */
-const dualLedger = O.getOrElse(dualPlainSpec.ledger, () => "")
-/** The wrapped generators' ledger, from the root: empty in these trees. */
+/** The wrapped generators' ledger, from the root: the one ledger the sweep still holds. */
 const fnGenLedger = O.getOrElse(fnGenSpec.ledger, () => "")
 
 describe("the shape-rules laws over a repository", () => {
-  it("keeps two ledgers, the widened dual law's and the wrapped generators': the sweep emptied and deleted the others (goals/shape-rules, step 7)", () => {
-    const shapeSpecs = [serviceShapeSpec, fnReturnSpec, dualGeneratorsSpec, schemaTypesSpec, opaqueStructsSpec]
-    expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([fnGenSpec, dualPlainSpec])
+  it("keeps one ledger, the wrapped generators': the sweeps emptied and deleted the others (goals/shape-rules, step 7; goals/dual-everywhere)", () => {
+    const shapeSpecs = [
+      serviceShapeSpec,
+      fnReturnSpec,
+      dualGeneratorsSpec,
+      dualPlainSpec,
+      schemaTypesSpec,
+      opaqueStructsSpec
+    ]
+    expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([fnGenSpec])
     expect(A.every(shapeSpecs, (spec) => A.contains(sweptSpecs, spec))).toBe(true)
   })
 
@@ -296,8 +309,9 @@ describe("the shape-rules laws over a repository", () => {
           "packages/x/src/a.ts": generators,
           "packages/x/src/b.ts": generators,
           "packages/x/src/c.ts": "export const add = (a: number, b: number): number => a + b\n",
-          [dualLedger]: '{\n  "packages/x/src/c.ts": 2\n}\n',
-          [fnGenLedger]: "{}\n"
+          "packages/x/src/d.ts":
+            'import * as Effect from "effect/Effect"\nexport const g = (x: number) => Effect.gen(function* () { return x })\n',
+          [fnGenLedger]: '{\n  "packages/x/src/d.ts": 2\n}\n'
         },
         Effect.gen(function* () {
           yield* onMain()
@@ -312,9 +326,10 @@ describe("the shape-rules laws over a repository", () => {
       expect(said.placed).toContain("out: packages/x/src/a.ts:2  fn-return:check")
       expect(said.placed).toContain("out: packages/x/src/b.ts:2  fn-return:check")
       expect(said.placed).toContain("out: packages/x/src/c.ts:1  dual:check")
+      expect(said.placed).toContain("out: packages/x/src/d.ts:2  fn-return:check")
       expect(said.lowered).toEqual([
-        `out: lowered ${dualLedger}  packages/x/src/c.ts  2 -> 1`,
-        "out: 1 files lowered in 2 ledgers"
+        `out: lowered ${fnGenLedger}  packages/x/src/d.ts  2 -> 1`,
+        "out: 1 files lowered in 1 ledgers"
       ])
     })
   )
@@ -327,7 +342,6 @@ describe("the shape-rules laws over a repository", () => {
         {
           "packages/x/src/a.ts": source(2),
           "packages/x/src/b.ts": "export const b = 1\n",
-          [dualLedger]: '{\n  "packages/x/src/c.ts": 1\n}\n',
           [fnGenLedger]: "{}\n"
         },
         Effect.gen(function* () {

@@ -24,7 +24,6 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
 import type * as Api from "@alchemy.run/domain/Api"
-import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -48,6 +47,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Session } from "../src/Actor/Session.middleware.ts"
 import { CatalogApi } from "../src/Catalog.api.ts"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
+import { memoryOnTestClock } from "./memory.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
@@ -202,7 +202,7 @@ const nameOf = (entry: Api.Servable): string => {
  * of `CatalogApi` over it whose every call runs through `session`, as a Worker builds one per request.
  */
 const hosted = Effect.gen(function* () {
-  const memory = InMemory.make()
+  const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
   const clientAs = (session: Layer.Layer<Session>) =>
     Effect.map(

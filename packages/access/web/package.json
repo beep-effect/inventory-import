@@ -12,11 +12,13 @@
     "./Session": "./src/Session.atoms.ts",
     "./SignIn": "./src/SignIn.screen.tsx",
     "./People": "./src/People.screen.tsx",
+    "./AddPerson": "./src/AddPerson.form.ts",
     "./AuditEvents": "./src/AuditEvents.screen.tsx"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json",
-    "lint": "oxlint --quiet src; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../../.oxlintrc.shadcn.jsonc src && exit $lint"
+    "lint": "oxlint --quiet src test; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../../.oxlintrc.shadcn.jsonc src && exit $lint",
+    "test": "vitest run"
   },
   "dependencies": {
     "@beep/better-auth": "workspace:*",
@@ -24,12 +26,15 @@
     "@effect/atom-react": "catalog:",
     "@inventory/access-contract": "workspace:*",
     "@inventory/client": "workspace:*",
+    "@inventory/form": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/ui": "workspace:*",
     "effect": "catalog:",
     "sonner": "catalog:"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@tanstack/react-form": "1.33.6",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "oxlint": "catalog:",

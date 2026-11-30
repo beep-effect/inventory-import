@@ -1,21 +1,28 @@
 /**
  * The item row as SQLite stores it reads into an item, and its two stocking columns into one value. The first row
  * below is the `item` row the local database held after an import and an edit (captured, not written by hand); the
- * second is the same row as a discontinued item is stored.
+ * second is the same row as a discontinued item is stored. The row's codec reads that row into exactly the value it
+ * holds, writes the value back as the same columns, round-trips every row it can generate, and refuses a switch that
+ * is not a bit and a list that is not JSON.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ItemRow, storedItem } from "@inventory/catalog-host/ItemRow"
 
-const stored = {
+const stored: ItemRow.Encoded = {
   id: "bd396c6e-2445-4c71-a4da-fbf509369ee5",
   sku: "AAT-7076",
   name: "Brass Washer M6",
@@ -37,10 +44,38 @@ const stored = {
   revision: 2
 }
 
+/** The captured row as the codec reads it, written out field by field. */
+const read = ItemRow.make({
+  id: ItemId.make("bd396c6e-2445-4c71-a4da-fbf509369ee5"),
+  sku: "AAT-7076",
+  name: "Brass Washer M6",
+  description: O.some("Brass washer m6 for general use."),
+  category: "components",
+  uom: "BX",
+  unitCost: BigDecimal.fromStringUnsafe("12.5"),
+  quantityOnHand: 2455,
+  reorderPoint: O.none(),
+  isActive: true,
+  lotTracked: false,
+  tags: ["rohs"],
+  firstReceivedOn: O.none(),
+  discontinuedOn: O.none(),
+  dimensions: O.some(Dimensions.make({ length: 69, width: 27.3, height: 45.4, unit: "cm" })),
+  vendors: [],
+  createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
+  createdBy: "Dana Whitfield",
+  revision: 2
+})
+
+const rows = new TestSchema.Asserts(ItemRow)
+// Two rows are the same when their values are, field by field, as the codec's own equivalence says: a cost by its
+// value, never by the fields a decimal happens to keep inside it.
+const sameRow = S.toEquivalence(ItemRow)
+
 describe("an item row", () => {
   it.effect("reads into the item it stores, and a discontinued row into a discontinued item", () =>
     Effect.gen(function* () {
-      const row = yield* S.decodeUnknownEffect(ItemRow)(stored)
+      const row = yield* S.decodeEffect(ItemRow)(stored)
       const item = storedItem(row)
       expect([item.sku, item.name, costDigits(item.unitCost), item.tags, item.stocking, item.revision]).toEqual([
         "AAT-7076",
@@ -52,10 +87,28 @@ describe("an item row", () => {
       ])
       expect([item.reorderPoint, item.firstReceivedOn, O.isSome(item.dimensions)]).toEqual([O.none(), O.none(), true])
       expect(DateTime.formatIso(item.createdAt)).toBe("2026-11-19T05:06:15.445Z")
-      const gone = yield* S.decodeUnknownEffect(ItemRow)({ ...stored, isActive: 0, discontinuedOn: "2025-02-26" })
+      const gone = yield* S.decodeEffect(ItemRow)({ ...stored, isActive: 0, discontinuedOn: "2025-02-26" })
       expect(storedItem(gone).stocking).toEqual({ kind: "discontinued", on: "2025-02-26" })
-      const paused = yield* S.decodeUnknownEffect(ItemRow)({ ...stored, isActive: 0 })
+      const paused = yield* S.decodeEffect(ItemRow)({ ...stored, isActive: 0 })
       expect(storedItem(paused).stocking).toEqual({ kind: "inactive" })
     })
   )
+
+  it.effect("reads the captured row into exactly the value it holds", () =>
+    Effect.map(S.decodeEffect(ItemRow)(stored), (row) =>
+      assertTrue(sameRow(row, read), "the captured row reads as the value written out above")
+    )
+  )
+
+  it.effect("writes that value back as the same columns", () => rows.encoding().succeedEffect(read, stored))
+
+  it.effect("writes every row it can hold and reads it back as itself", () => rows.verifyRoundTripEffect())
+
+  it.effect.each([
+    { refused: "a switch of 2", row: { ...stored, isActive: 2 } },
+    { refused: "lot tracking of 2", row: { ...stored, lotTracked: 2 } },
+    { refused: "tags that are not JSON", row: { ...stored, tags: "rohs" } },
+    { refused: "dimensions that are not JSON", row: { ...stored, dimensions: "69 x 27.3 x 45.4 cm" } },
+    { refused: "vendors that are not a JSON list", row: { ...stored, vendors: '{"vendorName":"Acme"}' } }
+  ])("refuses a row with $refused", ({ row }) => S.decodeUnknownEffect(ItemRow)(row).pipe(Effect.flip))
 })

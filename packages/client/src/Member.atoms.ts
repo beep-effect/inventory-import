@@ -6,8 +6,9 @@
  *
  * The one thing not to break: one page is one member's. While who is signed in is asked again, the page keeps the
  * member it had, and nothing is written until the answer comes; an answer that is somebody else, another organization
- * or nobody is never given to the page at all: the page is left, with a full page load (`answeredFor`), so nothing a
- * person typed, chose or read is there for whoever is next. The one exception is the person's own switch of
+ * or nobody is never given to the page at all: the page says so and is left, with a full page load, when the person
+ * presses Reload (`answeredFor`, `stalePage` in the access screens), so nothing a person typed, chose or read is there
+ * for whoever is next. The one exception is the person's own switch of
  * organization, which keeps their reads (Benjamin, 2026-11-19): what a screen holds beside its reads is then started
  * again (`ofMember`).
  *
@@ -125,8 +126,8 @@ export const askedOfAnswer = (session: AsyncResult.AsyncResult<unknown, unknown>
 /**
  * A session's answer, as the page takes it. The member the page has (`before`) is still who is signed in, or the page
  * had nobody yet, or the person chose the organization it names (`chosen`): the answer, and the page goes on. Anybody
- * else, another organization or nobody: the page is left (`leave`, a full page load), and it never hears the answer.
- * Until it has gone it keeps asking, so it shows nothing as, and writes nothing as, whoever is signed in now.
+ * else, another organization or nobody: `leave` is called (the page says so, and is left with a full page load on a
+ * press), and it never hears the answer. Until it has gone it keeps asking, so it shows nothing as, and writes nothing as, whoever is signed in now.
  */
 export const answeredFor = <Answer>(input: {
   readonly answer: Answer
@@ -180,7 +181,7 @@ const followingMember: {
  * State a screen holds that belongs to whoever is signed in and is not a read (what is typed, chosen or open): it
  * starts again from `initial` for another member or another organization, and stays for the same one.
  *
- * @example const addEmail = ofMember(() => "")
+ * @example const addOpen = ofMember(() => false)
  */
 export const ofMember = <A>(initial: () => A): Atom.Writable<A> => followingMember(initial, (held) => held)
 

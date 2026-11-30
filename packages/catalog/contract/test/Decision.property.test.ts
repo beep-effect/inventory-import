@@ -17,6 +17,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
@@ -31,9 +32,6 @@ import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedD
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 
 const runs = { arbitrary: { runs: 200 } }
-// A save always carries what its rows waited over, and each decision in it is drawn under the decision's own checks,
-// which throw some draws away: more of them are allowed than for a schema with no such list.
-const drawnWithWaits = { arbitrary: { runs: 200, maxDiscards: 20_000 } }
 
 const isField = (name: string): boolean => A.contains(fields, name)
 
@@ -205,7 +203,7 @@ describe("the decisions of a draft", () => {
         expect(respelled(key)).toBe(key)
       }
     },
-    drawnWithWaits
+    runs
   )
 
   // Each is generated valid, then given a row it also sets to clear, or a row it already clears to clear again.
@@ -230,7 +228,12 @@ describe("the decisions of a draft", () => {
           expect(S.is(schema)({ ...request, clear: [...request.clear, cleared.value] })).toBe(false)
         }
       },
-      drawnWithWaits
+      runs
     )
   }
+})
+
+// A save is generated whole: each decision of a row that waited is drawn as one a person can make, never thrown away.
+describe("a save", () => {
+  it.effect("is sent and read back as itself", () => new TestSchema.Asserts(SaveRequest).verifyRoundTripEffect())
 })

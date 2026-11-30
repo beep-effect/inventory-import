@@ -20,6 +20,10 @@ can do about it.
 - **Every problem is said at once**, not one per attempt: a form names every field that is wrong, a file every row's
   problems with their columns and values; a refused request's `400` lists every wrong field. Check: in the record editor
   (Records page), an empty Name and a price with three decimals are both named after one press.
+- **A refused Save puts focus on the first marked box** (Benjamin, 2026-11-29, decision "where focus goes when a form
+  refuses a save"), in the order the boxes are on screen, whether the form's own check or the server refused it; a
+  problem said only of the form moves no focus. Every form on `@inventory/form` does it (`focusFirstMarked`). Check:
+  in Add person, press Add with the Email box empty and type at once: the letters land in Email.
 - **Problems in a person's data are data**: they come back as data the screen shows on their rows, never as a request
   error (an import's upload steps answer 200 with a `StagingOutcome`, and its review gives every row its reason).
   Request errors stay for what is not the person's data: signed out, not allowed, a record that is gone, the server
@@ -126,6 +130,13 @@ can do about it.
   `app.not_signed_in.cause`, and the person reads "You are signed in as someone else in this browser. Reload to carry
   on as them." for the second. Check: `packages/client/test/SayError.test.ts`, "says who is not signed in by its
   cause".
+- **A stale page says so before it reloads** (Benjamin, 2026-11-29): a page opened for one member, once the browser's
+  session is somebody else's or has ended, shows that sentence over the page with a Reload button and stays as it is
+  until the person presses it (`stalePage` and `reloadStalePage` in `@inventory/access-web/Session`, drawn by
+  `StalePage` in the app's frame). Until then it asks and writes nothing as whoever is signed in now. The person's own
+  sign-out, sign-in as another account and switch of organization still go at once. Check:
+  `apps/inventory/test/web/session.test.ts`, "says so first, and is left only when the person presses Reload"; change
+  the session in another tab, press a page, and read the sentence.
 - **A confirm or take-back that fails on our side leaves an Activity entry** (Benjamin, 2026-11-29): "Import failed,
   nothing was written" or "Take-back failed, nothing was changed", with the file's name, who tried and the reference
   (the request's trace id, `Activity.reference`; none when no span is there), and no count. Only a defect writes it:

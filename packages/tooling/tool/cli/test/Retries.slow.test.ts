@@ -11,6 +11,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import { slowLimits } from "../../../../../vitest.shared.ts"
@@ -28,7 +29,10 @@ const config = [
 ]
 
 /** A test that fails its first try and passes its second: by a plain failure, or by running out of time. */
-const flaky = (how: "fails" | "hangs", hook: boolean) =>
+const flaky: {
+  (hook: boolean): (how: "fails" | "hangs") => string
+  (how: "fails" | "hangs", hook: boolean): string
+} = dual(2, (how: "fails" | "hangs", hook: boolean): string =>
   A.join(
     [
       'import { afterEach, expect, it } from "vitest"',
@@ -43,6 +47,7 @@ const flaky = (how: "fails" | "hangs", hook: boolean) =>
     ],
     "\n"
   )
+)
 
 /** Runs vitest over one test file with the repository's retries; its exit code and the reporter's lines. */
 const run = (test: string) =>

@@ -10,11 +10,9 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
-import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -22,14 +20,13 @@ import * as Stream from "effect/Stream"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { beforeEach } from "vitest"
 
-import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api"
 import { askedAgainWhenBack, serverAnswered } from "@inventory/client/ConnectionAtoms"
 import { request } from "@inventory/client/Http"
 import { provideMember } from "@inventory/client/MemberAtoms"
@@ -40,13 +37,12 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
 beforeEach(() => {
   Object.assign(globalThis, { window: new EventTarget() })
 })
-
-const settle = Effect.sleep("30 millis")
 
 type Refusal = HttpApiError.InternalServerErrorProblem | Forbidden
 interface RowServerShape {
@@ -58,10 +54,10 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
 ) {}
 
 /**
- * A read whose server answers as the test says, followed by what asks it again; `times` counts the requests. With a
- * `clock` (the test's own), the API's runtime runs on it and the server answers at once.
+ * A read whose server answers at once, as the test says, followed by what asks it again; `times` counts the requests.
+ * The API's runtime runs on the test's clock (`registryOnTestClock`).
  */
-const world = (clock: O.Option<Clock.Clock>) => {
+const world = Effect.gen(function* () {
   const server = MutableRef.make<{ readonly answer: Effect.Effect<string, Refusal>; readonly times: number }>({
     answer: Effect.succeed("rows"),
     times: 0
@@ -69,29 +65,24 @@ const world = (clock: O.Option<Clock.Clock>) => {
   const layer = Layer.sync(RowServer, () => {
     const rows: RowServerShape["rows"] = Effect.suspend(() => {
       server.current = { ...server.current, times: server.current.times + 1 }
-      return O.match(clock, {
-        onNone: () => Effect.sleep("1 millis").pipe(Effect.andThen(server.current.answer)),
-        onSome: () => server.current.answer
-      })
+      return server.current.answer
     })
     return RowServer.of({ rows })
-  }).pipe(
-    Layer.merge(O.match(clock, { onNone: () => Layer.empty, onSome: (clock) => Layer.succeed(Clock.Clock, clock) }))
-  )
+  })
   const rows = makeApiAtoms(RowServer).query((api) => api.rows, { keep: "unwatched", reactivityKeys: O.none() })
-  const registry = AtomRegistry.make({ initialValues: [provideApi(layer)] })
+  const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.none() })
   const stop = registry.mount(
     askedAgainWhenBack({ mayPass: isTransient, read: rows, askAgain: (at) => rows.askAgain(at, O.none()) })
   )
   const read = () => registry.get(rows)
   const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
   return { registry, rows, read, server, stop, down }
-}
+})
 
 describe("a read that could not be made", () => {
-  it.live("is made again when the browser is online, and when the server has answered something else", () =>
+  it.effect("is made again when the browser is online, and when the server has answered something else", () =>
     Effect.gen(function* () {
-      const t = world(O.none())
+      const t = yield* world
       yield* settle
       t.server.current = { ...t.server.current, answer: t.down }
       t.rows.askAgain(t.registry, O.none())
@@ -114,9 +105,9 @@ describe("a read that could not be made", () => {
     })
   )
 
-  it.live("is made again when a request made outside the atoms has been answered (the session's, a sign-in's)", () =>
+  it.effect("is made again when a request made outside the atoms has been answered (the session's, a sign-in's)", () =>
     Effect.gen(function* () {
-      const t = world(O.none())
+      const t = yield* world
       yield* settle
       t.server.current = { ...t.server.current, answer: t.down }
       t.rows.askAgain(t.registry, O.none())
@@ -160,9 +151,9 @@ describe("a read that could not be made", () => {
     })
   )
 
-  it.live("is not made again for a refusal, for the server failing elsewhere, or once nothing follows it", () =>
+  it.effect("is not made again for a refusal, for the server failing elsewhere, or once nothing follows it", () =>
     Effect.gen(function* () {
-      const t = world(O.none())
+      const t = yield* world
       yield* settle
       t.server.current = {
         ...t.server.current,
@@ -196,8 +187,7 @@ describe("a read that could not be made", () => {
 describe("a read that could not be made, on a quiet page", () => {
   it.effect("is made again every half minute while it stays failed, and no more once it is answered", () =>
     Effect.gen(function* () {
-      const clock = yield* Clock.clockWith(Effect.succeed)
-      const t = world(O.some(clock))
+      const t = yield* world
       const tick = (by: Duration.Input) => TestClock.adjust(by)
       yield* tick("1 second")
       t.server.current = { ...t.server.current, answer: t.down }
@@ -241,8 +231,11 @@ const lostConnection = RpcClientError.RpcClientError.make({
   })
 })
 
+/** What the stub's `watch` answers. */
 type WatchAnswer = Stream.Stream<number, WatchError>
-type WatchedWorld = {
+
+/** What a test of a watched read holds: the stub's state, the page's subscription, its failures seen, its read. */
+interface WatchedWorld {
   readonly server: MutableRef.MutableRef<{ readonly answer: WatchAnswer; readonly times: number }>
   readonly stop: () => void
   readonly failures: () => number
@@ -253,10 +246,7 @@ type WatchedWorld = {
  * A watched key on a model's client stub, run on the test's clock: the stub's `watch` answers as the test says, its
  * state then kept open, and `times` counts how often it was opened. Seen by a page signed in as Dana.
  */
-const watchedWorld: {
-  (first: WatchAnswer): (clock: Clock.Clock) => WatchedWorld
-  (clock: Clock.Clock, first: WatchAnswer): WatchedWorld
-} = dual(2, (clock: Clock.Clock, first: WatchAnswer): WatchedWorld => {
+const watchedWorld = Effect.fnUntraced(function* (first: WatchAnswer): Effect.fn.Return<WatchedWorld> {
   const server = MutableRef.make<{ readonly answer: Stream.Stream<number, WatchError>; readonly times: number }>({
     answer: first,
     times: 0
@@ -281,8 +271,10 @@ const watchedWorld: {
     organizationName: DisplayName.make("Prairie")
   })
   const signedIn = Atom.make<O.Option<Member>>(O.some(dana))
-  const registry = AtomRegistry.make({
-    initialValues: [provideApi(Layer.succeed(Clock.Clock, clock)), provideMember(signedIn)]
+  const registry = yield* registryOnTestClock({
+    api: Layer.empty,
+    initialValues: [provideMember(signedIn)],
+    idleTTL: O.none()
   })
   const seen: Array<AsyncResult.AsyncResult<number, unknown>> = []
   const stop = registry.subscribe(total("c-1"), (now) => seen.push(now), { immediate: true })
@@ -299,8 +291,8 @@ describe("a watched read whose connection was lost", () => {
     "shows the failure once, is opened again when online and after half a minute, and not once it answers",
     () =>
       Effect.gen(function* () {
-        const clock = yield* Clock.clockWith(Effect.succeed)
-        const t = watchedWorld(clock, Stream.fail(lostConnection))
+        const lost = Stream.fail(lostConnection)
+        const t = yield* watchedWorld(lost)
         const tick = (by: Duration.Input) => TestClock.adjust(by)
         yield* tick("1 second")
         expect([t.server.current.times, t.failures(), AsyncResult.isFailure(t.read())]).toEqual([1, 1, true])
@@ -325,10 +317,10 @@ describe("a watched read whose connection was lost", () => {
 
   it.effect("whose view fell behind, is opened again by itself, as the library's own ConsistencyTimeout", () =>
     Effect.gen(function* () {
-      const clock = yield* Clock.clockWith(Effect.succeed)
       // The read waited for a write its view had not handled in time: the next try may find it caught up.
       const behind = ConsistencyTimeout.make({ view: "CounterTotal", key: "c-1", stream: "Counter/c-1", version: 4 })
-      const t = watchedWorld(clock, Stream.fail(behind))
+      const fellBehind = Stream.fail(behind)
+      const t = yield* watchedWorld(fellBehind)
       const tick = (by: Duration.Input) => TestClock.adjust(by)
       yield* tick("1 second")
       expect([t.server.current.times, t.failures()]).toEqual([1, 1])
@@ -342,9 +334,9 @@ describe("a watched read whose connection was lost", () => {
 
   it.effect("refused by the model, is never opened again by itself", () =>
     Effect.gen(function* () {
-      const clock = yield* Clock.clockWith(Effect.succeed)
       // A role taken away: refused, as it would be on every try.
-      const t = watchedWorld(clock, Stream.fail(Forbidden.make({ reason: "Your role is viewer.", required: "editor" })))
+      const refused = Stream.fail(Forbidden.make({ reason: "Your role is viewer.", required: "editor" }))
+      const t = yield* watchedWorld(refused)
       const tick = (by: Duration.Input) => TestClock.adjust(by)
       yield* tick("1 second")
       expect([t.server.current.times, t.failures()]).toEqual([1, 1])

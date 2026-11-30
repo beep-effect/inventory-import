@@ -34,8 +34,11 @@ import type { AtBase } from "./internal/ledger.ts"
 import {
   atBase,
   atBaseIs,
+  joinParts,
+  joinedAt,
   ledgerAgainst,
-  ledgersFolder,
+  ledgerPartsIn,
+  ledgerShard,
   readLedger,
   standingOf,
   standingWords
@@ -51,7 +54,7 @@ export const assertionsConfig = ".oxlintrc.assertions.jsonc"
 /** The sole file allowed to make a compiler claim with a type assertion. */
 export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/unsafeAssert.ts"
 /** Approved library typing gaps, each exact reason counted within its source file. */
-export const unsafeAssertionsLedger = `${ledgersFolder}/unsafe-asserts.json`
+export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
 const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, S.Int.check(S.isGreaterThanOrEqualTo(1)))))
 
 // Source imports (including TypeScript's .js spelling) must not bypass package-import accounting.
@@ -516,7 +519,7 @@ export const assertionsSentence: (finding: AssertionsFinding) => Line = Assertio
 })
 
 /** The ledger's file, from the root. */
-export const assertionsLedger = `${ledgersFolder}/assertions.json`
+export const assertionsLedger = ledgerShard("assertions")
 
 /**
  * Reads the configuration's lists and every code file git would commit, holding each listed file to the ledger at
@@ -629,21 +632,29 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
     : A.of<AssertionsFinding>(AssertionsFinding.cases.Clean.make({ listed: listed.length + 1 }))
 })
 
-const unsafeBaseProblems = ({
+/** The unsafe approvals as a part of their ledger holds them. */
+type UnsafeApprovals = Readonly<Record<string, Readonly<Record<string, number>>>>
+
+const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> => S.decodeOption(UnsafeLedger)(text)
+
+/** Each approval added or raised since the base, every part of the ledger there joined (`joinedAt`). */
+const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* ({
   base,
   ledger
 }: {
   readonly base: AtBase
-  readonly ledger: Readonly<Record<string, Readonly<Record<string, number>>>>
-}): ReadonlyArray<string> => {
+  readonly ledger: UnsafeApprovals
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const problems: Array<string> = []
   if (atBaseIs.Refused(base)) return [base.problem]
-  if (atBaseIs.NoBase(base) || O.isNone(base.text)) return problems
-  const before = S.decodeOption(UnsafeLedger)(base.text.value)
-  if (O.isNone(before)) return A.append(problems, `${unsafeAssertionsLedger} at base could not be read`)
+  if (atBaseIs.NoBase(base)) return problems
+  const joined = yield* joinedAt(decodeUnsafe)({ commit: base.commit, shard: unsafeAssertionsLedger })
+  if (Result.isFailure(joined)) return A.append(problems, joined.failure)
+  if (O.isNone(joined.success)) return problems
+  const before = joined.success.value
   for (const [file, reasons] of R.toEntries(ledger)) {
     const was = O.getOrElse(R.get(base.renamed, file), () => file)
-    const held = O.getOrElse(R.get(before.value, was), () => ({}))
+    const held = O.getOrElse(R.get(before, was), () => ({}))
     for (const [reason, count] of R.toEntries(reasons)) {
       if (count > O.getOrElse(R.get(held, reason), () => 0))
         problems.push(
@@ -652,7 +663,7 @@ const unsafeBaseProblems = ({
     }
   }
   return problems
-}
+})
 
 const unsafeCallCounts = ({
   file,
@@ -678,12 +689,15 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   files: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
-  const path = repo.join(repo.root, unsafeAssertionsLedger)
-  if (!(yield* repo.exists(path))) return [`${unsafeAssertionsLedger} is missing`]
-  const text = yield* repo.text(path)
-  const decoded = S.decodeOption(UnsafeLedger)(text)
-  if (O.isNone(decoded)) return [`${unsafeAssertionsLedger} must hold file -> string-literal reason -> positive count`]
-  const ledger = decoded.value
+  const parts = yield* ledgerPartsIn({ root: repo.root, shard: unsafeAssertionsLedger })
+  const decoded = Result.flatMap(parts, (found) =>
+    joinParts({ decode: decodeUnsafe, what: "file -> string-literal reason -> positive count" })({
+      shard: unsafeAssertionsLedger,
+      ...found
+    })
+  )
+  if (Result.isFailure(decoded)) return [decoded.failure]
+  const ledger = decoded.success
   const actual: Record<string, Record<string, number>> = {}
   let problems: Array<string> = []
   let total = 0
@@ -710,5 +724,6 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
     }
   }
   const base = yield* atBase(unsafeAssertionsLedger, files)
-  return A.appendAll(problems, unsafeBaseProblems({ base, ledger }))
+  const sinceBase = yield* unsafeBaseProblems({ base, ledger })
+  return A.appendAll(problems, sinceBase)
 })

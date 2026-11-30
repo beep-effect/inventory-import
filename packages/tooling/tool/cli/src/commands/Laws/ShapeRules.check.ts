@@ -7,8 +7,8 @@
  * - `fn-return:check` (R2): every `Effect.fn` and `Effect.fnUntraced` generator states `Effect.fn.Return<A, E, R>`.
  * - `dual:check` (R3, beside the older reader in `Shapes.check.ts`): a generator given a name, of two values or more,
  *   is `dual`, whatever its values are called. Widened the same day ("dual, widened"): a plain function given a name
- *   at module scope, of two values or more, is `dual` too, but a React hook; that reader alone keeps a ledger
- *   (`ledgers/dual.json`), which only falls until goals/dual-everywhere deletes it.
+ *   at module scope, of two values or more, is `dual` too, but a React hook; goals/dual-everywhere emptied and
+ *   deleted that reader's ledger, so it too refuses every place.
  * - `schema-types:check` (R4, R5): an exported schema exports its types under its own name, and no code writes
  *   `typeof X.Type` or `typeof X.Encoded` but R4's own line.
  * - `opaque-structs:check` (R6): no named struct schema; each is an `S.Opaque` class.
@@ -22,7 +22,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
-import { ledgersFolder } from "./internal/ledger.ts"
+import { ledgerShard } from "./internal/ledger.ts"
 import type { ListedException, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
@@ -221,7 +221,7 @@ export const fnGenSpec: ListedSpec = {
   rule: "every function that returns an Effect generator is written Effect.fn or Effect.fnUntraced",
   instead:
     'a function returning Effect.gen(function* …): write Effect.fn("name")(function* (…): Effect.fn.Return<A, E, R> { … }) for a named step, or Effect.fnUntraced(function* (…): Effect.fn.Return<A, E, R> { … }) for a callback or a loop; a .pipe(…) after the gen goes after the generator, as Effect.fn\'s own pipeables or on the call',
-  ledger: O.some(`${ledgersFolder}/fn-gen.json`),
+  ledger: O.some(ledgerShard("fn-gen")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: generatorsWrapped,
@@ -243,14 +243,14 @@ export const dualGeneratorsSpec: ListedSpec = {
 
 /**
  * What "dual, widened" adds to the dual law (Benjamin, 2026-11-29): a plain function given a name at module scope, of
- * two values or more, whatever its values are called, but a React hook. Its ledger only falls (goals/dual-everywhere).
+ * two values or more, whatever its values are called, but a React hook. goals/dual-everywhere emptied and deleted its ledger.
  */
 export const dualPlainSpec: ListedSpec = {
   check: "dual:check",
   rule: "every plain function named at module scope with two values or more is dual, its subject first",
   instead:
     "a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); an optional or rest value becomes one options value",
-  ledger: O.some(`${ledgersFolder}/dual.json`),
+  ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: plainHelpersNotDual,

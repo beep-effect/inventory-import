@@ -17,8 +17,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
-import * as InMemory from "@alchemy.run/domain/InMemory"
-
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -29,6 +27,7 @@ import type { Session } from "../src/Actor/Session.middleware.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
+import { memoryOnTestClock } from "./memory.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
@@ -56,7 +55,7 @@ const pressOn = (madeOn: number) => ({
  * member's client for `ana` and one for `ben`, the record of every commit, and a read of the import's status.
  */
 const staged = Effect.gen(function* () {
-  const memory = InMemory.make()
+  const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
   const memberAs = (session: Layer.Layer<Session>) =>
     Layer.build(

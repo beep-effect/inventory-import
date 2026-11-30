@@ -1,0 +1,662 @@
+/**
+ * The `ci` steps, each run through the command line as a workflow's step runs it (`Command.runWith`, read through
+ * `TestConsole`): what it prints on each stream, what it hands the runner's files and whether it stops the job, for
+ * every case its old-against-new proof compared. Git is real, in temporary repositories with a bare `origin`; GitHub is
+ * a stand-in, so no test writes to it; fallow is a stand-in answer of `bunx`.
+ *
+ * @packageDocumentation
+ */
+
+import type * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
+import * as TestConsole from "effect/testing/TestConsole"
+
+import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
+import { securityMarker } from "../src/commands/Ci/Ci.rules.ts"
+import { IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
+import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
+import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
+import { RunnerLive } from "../src/commands/Ci/Runner.service.ts"
+import { inTree, json, repoRunLayer } from "./support/tree.ts"
+
+const ci = Command.runWith(Command.make("ci").pipe(Command.withSubcommands(ciSteps)), { version: "0.0.0" })
+
+/** The stand-in was asked what the test gave it no answer for: a defect with a tag. */
+class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
+  message: S.String
+}) {}
+
+/** A GitHub that answers only what it is given, and keeps each write it is asked for. */
+const standIn = (input: {
+  readonly given: Partial<CiGitHubShape>
+  readonly writes: Ref.Ref<ReadonlyArray<string>>
+}) => {
+  const kept = (said: string) => Ref.update(input.writes, A.append(said))
+  const unexpected = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
+  const passingPushHead: CiGitHubShape["passingPushHead"] = O.getOrElse(
+    O.fromUndefinedOr(input.given.passingPushHead),
+    () => unexpected("passingPushHead")
+  )
+  const comments: CiGitHubShape["comments"] = O.getOrElse(O.fromUndefinedOr(input.given.comments), () =>
+    unexpected("comments")
+  )
+  const openWithLabel: CiGitHubShape["openWithLabel"] = O.getOrElse(O.fromUndefinedOr(input.given.openWithLabel), () =>
+    unexpected("openWithLabel")
+  )
+  const editComment: CiGitHubShape["editComment"] = (edit) =>
+    kept(`edit ${edit.id} in ${edit.repository}: ${edit.body}`)
+  const addComment: CiGitHubShape["addComment"] = (comment) =>
+    kept(`comment on #${comment.number} in ${comment.repository}: ${comment.body}`)
+  const openIssue: CiGitHubShape["openIssue"] = (issue) =>
+    kept(`open "${issue.title}" labelled ${issue.label} in ${issue.repository}: ${issue.body}`)
+  return Layer.succeed(
+    CiGitHub,
+    CiGitHub.of({ passingPushHead, comments, editComment, addComment, openWithLabel, openIssue })
+  )
+}
+
+/** What one run of a step did: its lines on each stream, the runner's two files, and how it ended. */
+interface Ran {
+  readonly out: ReadonlyArray<string>
+  readonly err: ReadonlyArray<string>
+  readonly output: string
+  readonly env: string
+  readonly summary: string
+  readonly ended: "ok" | "stopped" | string
+  readonly writes: ReadonlyArray<string>
+}
+
+/** What a run of a step is given: its arguments, its settings, what GitHub answers and the tools it runs. */
+interface StepRun {
+  readonly args: ReadonlyArray<string>
+  readonly vars?: Readonly<Record<string, string>>
+  readonly github?: Partial<CiGitHubShape>
+  readonly tools?: Layer.Layer<Repo, never, Repo>
+}
+
+/** Runs `ci <args>` in the repository the test is in, with these settings and this GitHub. */
+const step = Effect.fn("CiTest.step")(function* (
+  run: StepRun
+): Effect.fn.Return<Ran, RepoError, Repo | TestConsole.TestConsole | NodeServices.NodeServices | Scope.Scope> {
+  const repo = yield* Repo
+  const files = {
+    output: repo.join(repo.root, ".runner/output"),
+    env: repo.join(repo.root, ".runner/env"),
+    summary: repo.join(repo.root, ".runner/summary")
+  }
+  yield* Effect.forEach(A.make(files.output, files.env, files.summary), (file) => repo.write(file, ""), {
+    concurrency: 1,
+    discard: true
+  })
+  const writes = yield* Ref.make<ReadonlyArray<string>>(A.empty())
+  const logsAtStart = yield* TestConsole.logLines
+  const errorsAtStart = yield* TestConsole.errorLines
+  const vars = {
+    GITHUB_OUTPUT: files.output,
+    GITHUB_ENV: files.env,
+    GITHUB_STEP_SUMMARY: files.summary,
+    ...run.vars
+  }
+  const given = O.getOrElse(O.fromUndefinedOr(run.github), () => ({}))
+  const services = Layer.merge(RunnerLive, standIn({ given, writes }))
+  const context = yield* Layer.build(
+    O.match(O.fromUndefinedOr(run.tools), {
+      onNone: () => services,
+      onSome: (tools) => Layer.merge(services, tools)
+    })
+  )
+  const result = yield* ci(run.args).pipe(
+    Effect.provideContext(context),
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(vars)),
+    Effect.result
+  )
+  const ended = Result.match(result, {
+    onSuccess: () => "ok",
+    onFailure: (error) => (S.is(CheckFailed)(error) ? "stopped" : S.is(RepoError)(error) ? error.message : `${error}`)
+  })
+  const logs = yield* TestConsole.logLines
+  const errors = yield* TestConsole.errorLines
+  const output = yield* repo.text(files.output)
+  const env = yield* repo.text(files.env)
+  const summary = yield* repo.text(files.summary)
+  const written = yield* Ref.get(writes)
+  return {
+    out: A.map(A.drop(logs, A.length(logsAtStart)), String),
+    err: A.map(A.drop(errors, A.length(errorsAtStart)), String),
+    output,
+    env,
+    summary,
+    ended,
+    writes: written
+  }
+})
+
+/** git in the repository, by a test's own name and address; what it printed. */
+const git = Effect.fn("CiTest.git")(function* (
+  ...args: ReadonlyArray<string>
+): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo.run("git", [
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.test",
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    "tag.gpgsign=false",
+    ...args
+  ])
+  expect(answer.code, answer.stderr).toBe(0)
+  return Str.trim(answer.stdout)
+})
+
+/** A commit of everything written so far; its hash. */
+const commit = Effect.fn("CiTest.commit")(function* (message: string): Effect.fn.Return<string, RepoError, Repo> {
+  yield* git("add", "--all")
+  yield* git("commit", "-q", "--allow-empty", "-m", message)
+  return yield* git("rev-parse", "HEAD")
+})
+
+/**
+ * A history for the ledgers' base: c0 from before the ledgers, c1 that adds them and the defaults' baseline, s1 on a
+ * branch from c1 that HEAD does not hold (a push forced over), and main's c2 and c3, HEAD.
+ */
+const ledgerHistory = Effect.fn("CiTest.ledgerHistory")(function* (): Effect.fn.Return<
+  { readonly c0: string; readonly c1: string; readonly s1: string; readonly c2: string },
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  yield* git("init", "-q", "-b", "main")
+  const c0 = yield* commit("c0")
+  yield* repo.write(repo.join(repo.root, "packages/tooling/tool/cli/package.json"), "{}\n")
+  yield* repo.write(repo.join(repo.root, "packages/review/package.json"), "{}\n")
+  yield* repo.write(repo.join(repo.root, "packages/tooling/tool/cli/ledgers/promises.json"), "{}\n")
+  yield* repo.write(repo.join(repo.root, "packages/tooling/tool/cli/ledgers/scripts.json"), "{}\n")
+  yield* repo.write(repo.join(repo.root, "defaults-baseline.json"), "{}\n")
+  const c1 = yield* commit("c1")
+  yield* git("checkout", "-q", "-b", "side")
+  const s1 = yield* commit("s1")
+  yield* git("checkout", "-q", "main")
+  const c2 = yield* commit("c2")
+  yield* repo.write(repo.join(repo.root, "packages/review/ledgers/promises.json"), "{}\n")
+  yield* repo.write(repo.join(repo.root, "ledgers/scripts.json"), "{}\n")
+  yield* repo.write(repo.join(repo.root, "packages/review/test/fixtures/ledgers/example.json"), "{}\n")
+  yield* git("rm", "packages/tooling/tool/cli/ledgers/promises.json", "packages/tooling/tool/cli/ledgers/scripts.json")
+  yield* commit("c3")
+  return { c0, c1, s1, c2 }
+})
+
+/** A GitHub whose last passing push of the branch is this commit, or none. */
+const passing = (sha: O.Option<string>): Partial<CiGitHubShape> => ({ passingPushHead: () => Effect.succeed(sha) })
+
+const noRunner =
+  "No candidate holds the ledgers: the law takes its own base (the merge base with main; on main, HEAD^1)"
+
+layer(TestConsole.layer)("ci ledger-base", (it) => {
+  it.effect(
+    "takes the passing run's commit when HEAD holds it and it holds every ledger",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const { c1, c2 } = yield* ledgerHistory()
+          const ran = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "main", BEFORE: c2 },
+            github: passing(O.some(c1))
+          })
+          expect(ran).toMatchObject({
+            out: [`The bans' ledgers are compared with ${c1}`],
+            err: [],
+            output: `ledger_base=${c1}\n`,
+            ended: "ok"
+          })
+        })
+      ),
+    60_000
+  )
+
+  it.effect(
+    "takes where a candidate HEAD does not hold meets HEAD, when that holds the ledgers",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const { c1, s1 } = yield* ledgerHistory()
+          const ran = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "main", BEFORE: "" },
+            github: passing(O.some(s1))
+          })
+          expect(ran).toMatchObject({
+            out: [`The bans' ledgers are compared with ${c1}, where ${s1} and this push meet`],
+            output: `ledger_base=${c1}\n`,
+            ended: "ok"
+          })
+        })
+      ),
+    60_000
+  )
+
+  it.effect(
+    "names no base when no candidate holds the ledgers, nor one that is not fetched",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const { c0 } = yield* ledgerHistory()
+          const old = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "main", BEFORE: c0 },
+            github: passing(O.some(c0))
+          })
+          const absent = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "main", BEFORE: "0000000000000000000000000000000000000000" },
+            github: passing(O.some("deadbeef"))
+          })
+          for (const ran of [old, absent]) expect(ran).toMatchObject({ out: [noRunner], output: "", ended: "ok" })
+        })
+      ),
+    60_000
+  )
+
+  it.effect(
+    "on main tries the push's before after the passing run, and on a release branch does not",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const { c0, c2 } = yield* ledgerHistory()
+          const onMain = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "main", BEFORE: c2 },
+            github: passing(O.some(c0))
+          })
+          const onRelease = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "release/1.0", BEFORE: c2 },
+            github: passing(O.some(c0))
+          })
+          expect(onMain).toMatchObject({
+            out: [`The bans' ledgers are compared with ${c2}`],
+            output: `ledger_base=${c2}\n`
+          })
+          expect(onRelease).toMatchObject({ out: [noRunner], output: "" })
+        })
+      ),
+    60_000
+  )
+
+  it.effect(
+    "warns when gh cannot list the runs, and goes on with the push's before",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const { c2 } = yield* ledgerHistory()
+          const ran = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "main", BEFORE: c2 },
+            github: {
+              passingPushHead: () => Effect.fail(RepoError.make({ path: "gh", message: "gh exited 1: HTTP 503" }))
+            }
+          })
+          expect(ran).toMatchObject({
+            out: [
+              "::warning::gh could not list this branch's passing runs, so the bans' ledgers fall back to the push's before or the law's own base",
+              `The bans' ledgers are compared with ${c2}`
+            ],
+            err: ["gh exited 1: HTTP 503"],
+            output: `ledger_base=${c2}\n`,
+            ended: "ok"
+          })
+        })
+      ),
+    60_000
+  )
+})
+
+layer(TestConsole.layer)("ci shared-cache and ci robot-pin", (it) => {
+  it.effect("hands turbo the shared cache when every setting is given, and says none when one is not", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const all = { API: "https://cache.example", TEAM: "inventory", TOKEN: "t0ken", MODE: "local:rw,remote:r" }
+        const shared = yield* step({ args: ["shared-cache"], vars: all })
+        expect(shared).toMatchObject({
+          out: ["The shared cache, team inventory: local:rw,remote:r"],
+          env: "TURBO_API=https://cache.example\nTURBO_TEAM=inventory\nTURBO_TOKEN=t0ken\nTURBO_CACHE=local:rw,remote:r\n",
+          ended: "ok"
+        })
+        for (const missing of ["API", "TEAM", "TOKEN"]) {
+          const local = yield* step({ args: ["shared-cache"], vars: { ...all, [missing]: "" } })
+          expect(local, missing).toMatchObject({
+            out: ["No shared cache for this run: turbo keeps its local cache"],
+            env: "",
+            ended: "ok"
+          })
+        }
+      })
+    )
+  )
+
+  it.effect("prints a secret's line without its value where the runner has no file", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["shared-cache"],
+          vars: { GITHUB_ENV: "", API: "a", TEAM: "t", TOKEN: "t0ken", MODE: "m" }
+        })
+        expect(ran.out).toEqual([
+          "TURBO_API=a",
+          "TURBO_TEAM=t",
+          "TURBO_TOKEN=<redacted>",
+          "TURBO_CACHE=m",
+          "The shared cache, team t: m"
+        ])
+      })
+    )
+  )
+
+  const pin = (value: unknown) => ({ "packages/ontology/robot.lock.json": json(value) })
+
+  it.effect("reads the pin into the job's cache folder and the step's outputs", () =>
+    inTree(
+      pin({ tool: "ROBOT", release: "v1.9.11", sha256: "53cd", javaMajor: 17 }),
+      Effect.gen(function* () {
+        const ran = yield* step({ args: ["robot-pin"], vars: { RUNNER_TEMP: "/runner/tmp" } })
+        expect(ran).toMatchObject({
+          out: [],
+          err: [],
+          env: "XDG_CACHE_HOME=/runner/tmp/cache\n",
+          output: "java=17\nsha256=53cd\nfolder=/runner/tmp/cache/inventory-import/robot/v1.9.11\n",
+          ended: "ok"
+        })
+      })
+    )
+  )
+
+  it.effect.each([
+    { case: "a hash with a space", value: { release: "v1", sha256: "ab cd", javaMajor: 17 }, key: "sha256" },
+    { case: "a release that climbs out", value: { release: "../x", sha256: "ab", javaMajor: 17 }, key: "release" },
+    { case: "no hash", value: { release: "v1", javaMajor: 17 }, key: "sha256" }
+  ])("stops on $case and names the key", ({ key, value }) =>
+    inTree(
+      pin(value),
+      Effect.gen(function* () {
+        const ran = yield* step({ args: ["robot-pin"], vars: { RUNNER_TEMP: "/runner/tmp" } })
+        expect(ran).toMatchObject({
+          err: [`robot.lock.json has no plain ${key}`],
+          output: "",
+          ended: "stopped"
+        })
+      })
+    )
+  )
+})
+
+/** A repository whose `origin` is a bare repository beside it, holding what was pushed. */
+const withOrigin = Effect.fn("CiTest.withOrigin")(function* (): Effect.fn.Return<void, RepoError, Repo> {
+  yield* git("init", "-q", "--bare", ".git/origin.git")
+  yield* git("remote", "add", "origin", ".git/origin.git")
+})
+
+layer(TestConsole.layer)("ci main-head and ci release-head", (it) => {
+  it.effect(
+    "staging deploys the commit main is at, not an older one, and stops when main cannot be read",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          yield* git("init", "-q", "-b", "main")
+          const older = yield* commit("chore: the older commit")
+          const head = yield* commit("chore: main's head")
+          yield* withOrigin()
+          yield* git("push", "-q", "origin", "main")
+          const asked = (checked: string) => step({ args: ["main-head", checked] })
+          const forHead = yield* asked(head)
+          const forOlder = yield* asked(older)
+          // A branch whose name only ends as main's does, which `git ls-remote` lists first, answers for nothing.
+          yield* git("push", "-q", "origin", `${older}:refs/heads/a/refs/heads/main`)
+          const decoy = yield* Effect.all([asked(head), asked(older)], { concurrency: 1 })
+          yield* git("push", "-q", "origin", "--delete", "a/refs/heads/main")
+          yield* git("push", "-q", "origin", "--delete", "main")
+          const gone = yield* asked(head)
+          yield* git("remote", "set-url", "origin", ".git/nowhere.git")
+          const unreachable = yield* asked(head)
+          expect(forHead).toMatchObject({ out: [], err: [], output: "deploy=true\n", ended: "ok" })
+          expect(forOlder).toMatchObject({
+            out: [`Not deploying ${older}: main is at ${head} now, and that commit's own CI run deploys staging.`],
+            output: "deploy=false\n",
+            ended: "ok"
+          })
+          expect(A.map(decoy, (ran) => ran.output)).toEqual(["deploy=true\n", "deploy=false\n"])
+          expect(gone).toMatchObject({
+            err: ["git could not say where main is, so nothing is deployed."],
+            output: "",
+            ended: "stopped"
+          })
+          expect(unreachable.ended).toBe("stopped")
+          expect(A.last(unreachable.err)).toEqual(O.some("git could not say where main is, so nothing is deployed."))
+          expect(A.some(unreachable.err, Str.includes("fatal:"))).toBe(true)
+        })
+      ),
+    60_000
+  )
+
+  it.effect(
+    "production deploys only a commit that is still its release branch's head and still carries the tag",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          yield* git("init", "-q", "-b", "release/1.0")
+          const first = yield* commit("chore: release v1.0.0")
+          yield* git("tag", "-a", "v1.0.0", "-m", "v1.0.0")
+          yield* withOrigin()
+          yield* git("push", "-q", "origin", "release/1.0", "v1.0.0")
+          const asked = (checked: string, tag: string, branch = "release/1.0") =>
+            step({ args: ["release-head", branch, tag, checked] })
+          const ended = (ran: Ran) => ran.ended
+          const whileHead = yield* asked(first, "v1.0.0")
+          const noSuchTag = yield* asked(first, "v1.0.9")
+          const noSuchBranch = yield* asked(first, "v1.0.0", "release/9.9")
+          // A later release of the line is pushed while the first waits for its approval.
+          const second = yield* commit("chore: release v1.0.1")
+          yield* git("tag", "-a", "v1.0.1", "-m", "v1.0.1")
+          yield* git("push", "-q", "origin", "release/1.0", "v1.0.1")
+          const replaced = yield* asked(first, "v1.0.0")
+          const later = yield* asked(second, "v1.0.1")
+          const movedTag = yield* asked(second, "v1.0.0")
+          // Refs whose names only end as the real ones do, listed first by `git ls-remote`, answer for nothing.
+          yield* git("push", "-q", "origin", `${first}:refs/heads/a/refs/heads/release/1.0`)
+          yield* git("push", "-q", "origin", "v1.0.0:refs/tags/a/refs/tags/v1.0.1")
+          const decoys = yield* Effect.all([asked(first, "v1.0.0"), asked(first, "v1.0.1"), asked(second, "v1.0.1")], {
+            concurrency: 1
+          })
+          yield* git("push", "-q", "origin", "v1.0.1:refs/tags/a/refs/tags/v1.0.0")
+          const decoyTagAtHead = yield* asked(second, "v1.0.0")
+          expect(
+            A.map([whileHead, noSuchTag, noSuchBranch, replaced, later, movedTag, ...decoys, decoyTagAtHead], ended)
+          ).toEqual(["ok", "stopped", "stopped", "stopped", "ok", "stopped", "stopped", "stopped", "ok", "stopped"])
+          expect(whileHead).toMatchObject({ out: [], err: [] })
+          expect(noSuchTag.err).toEqual(["git could not say where release/1.0 and v1.0.9 are, so nothing is deployed."])
+          expect(replaced.err).toEqual([
+            `Not deploying v1.0.0 at ${first}: release/1.0 is at ${second} and v1.0.0 at ${first} now. A later release of this line took its place.`
+          ])
+        })
+      ),
+    60_000
+  )
+})
+
+/** `bunx fallow security` answering this report, and exiting 1, which the step does not read. */
+const fallowSays = (report: unknown) =>
+  repoRunLayer((command, args) =>
+    Effect.sync(() => {
+      expect([command, ...args]).toEqual([
+        "bunx",
+        "fallow",
+        "security",
+        "--changed-since",
+        "HEAD^1",
+        "--format",
+        "json",
+        "--quiet"
+      ])
+      const stdout = json(report)
+      return toolAnswer({ bytes: new TextEncoder().encode(stdout), stdout, stderr: "", code: 1 })
+    })
+  )
+
+const header = `${securityMarker}\n### fallow: security candidates on changed lines\n\n`
+
+layer(TestConsole.layer)("ci security", (it) => {
+  it.effect("writes None. for no candidates, as jq did, to the summary alone when no pull request is named", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["security", "HEAD^1"],
+          tools: fallowSays({ kind: "security", security_findings: [] })
+        })
+        expect(ran).toMatchObject({ summary: `${header}None.\n`, writes: [], ended: "ok" })
+        const nulled = yield* step({ args: ["security", "HEAD^1"], tools: fallowSays({ security_findings: null }) })
+        expect(nulled.summary).toBe(`${header}None.\n`)
+      })
+    )
+  )
+
+  const findings = {
+    security_findings: [
+      { severity: "high", category: "a|b", path: "x/y.ts", line: 3, evidence: "one | two\nthree", trace: [] },
+      { severity: "low", category: "sink", path: "z.ts", line: 10, evidence: "plain" }
+    ]
+  }
+  // jq's `gsub("\\|"; "\\\\|")` wrote two backslashes before each `|` of the evidence, and a line break as a space.
+  const table = String.raw`Candidates to verify, not vulnerabilities. Advisory; nothing here fails the run.
+
+| Severity | Category | Where | Evidence |
+| --- | --- | --- | --- |
+| high | a|b | ${"`x/y.ts:3`"} | one \\| two three |
+| low | sink | ${"`z.ts:10`"} | plain |
+`
+
+  it.effect("writes the table as jq did, over its own comment when the pull request has one", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const comments = [
+          IssueComment.make({ id: 1, body: "a reviewer's word" }),
+          IssueComment.make({ id: 5, body: `${securityMarker}\nolder` })
+        ]
+        const ran = yield* step({
+          args: ["security", "HEAD^1", "7"],
+          vars: { GITHUB_REPOSITORY: "o/r" },
+          github: { comments: () => Effect.succeed(comments) },
+          tools: fallowSays(findings)
+        })
+        expect(ran.summary).toBe(`${header}${table}`)
+        expect(ran.writes).toEqual([`edit 5 in o/r: ${header}${table}`])
+      })
+    )
+  )
+
+  it.effect("adds a comment when the pull request has none of its own", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["security", "HEAD^1", "7"],
+          vars: { GITHUB_REPOSITORY: "o/r" },
+          github: { comments: () => Effect.succeed([IssueComment.make({ id: 1, body: "a reviewer's word" })]) },
+          tools: fallowSays({ security_findings: [] })
+        })
+        expect(ran.writes).toEqual([`comment on #7 in o/r: ${header}None.\n`])
+      })
+    )
+  )
+})
+
+const run = { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "o/r", GITHUB_RUN_ID: "42" }
+const sentence = "The nightly run of the model's mutants failed"
+
+layer(TestConsole.layer)("ci nightly-failed", (it) => {
+  it.effect("comments on the open issue, passing over a pull request the list holds", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["nightly-failed", sentence],
+          vars: run,
+          github: {
+            openWithLabel: (query) =>
+              Effect.succeed(
+                query.label === "proofs-nightly" && query.repository === "o/r"
+                  ? [
+                      OpenIssue.make({ number: 3, pullRequest: true }),
+                      OpenIssue.make({ number: 9, pullRequest: false })
+                    ]
+                  : []
+              )
+          }
+        })
+        expect(ran).toMatchObject({
+          out: [],
+          err: [],
+          ended: "ok",
+          writes: [`comment on #9 in o/r: ${sentence}: https://github.com/o/r/actions/runs/42`]
+        })
+      })
+    )
+  )
+
+  it.effect("opens the issue when only a pull request is open with the label", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["nightly-failed", sentence],
+          vars: run,
+          github: { openWithLabel: () => Effect.succeed([OpenIssue.make({ number: 3, pullRequest: true })]) }
+        })
+        expect(ran.writes).toEqual([
+          `open "The nightly proofs failed" labelled proofs-nightly in o/r: ${sentence}: https://github.com/o/r/actions/runs/42`
+        ])
+      })
+    )
+  )
+
+  it.effect("says which setting is missing off GitHub's runner, and writes nothing", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["nightly-failed", sentence],
+          vars: { GITHUB_SERVER_URL: "https://github.com" }
+        })
+        expect(ran).toMatchObject({
+          ended: "GITHUB_REPOSITORY is not set: this step reads it from GitHub Actions' runner",
+          writes: []
+        })
+      })
+    )
+  )
+})

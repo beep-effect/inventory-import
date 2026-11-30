@@ -25,9 +25,9 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 9 | The Worker: the team's settings declared in `GitHub.stack.ts`; `TURBO_API`, `TURBO_TEAM`, `TURBO_TOKEN` and `TURBO_CACHE` in both jobs (read on a pull request, write on a push to main through the main-only environment, nothing for a fork); `--force` on the check job's tasks on a push to main; the `actions/cache` steps and the key step out of the proofs job; the workstation's lines in `.env.example` | a pull request whose commit passed `bun run check` locally replays those tasks and the proofs; otherwise 2 to 5 min where `bun.lock` is untouched | steps 5 to 8; "By hand" below | dropped [ci-cache](../ci-cache/SPEC.md) |
 | 10 | One variable for property run counts in `vitest.shared.ts`, in each task's `env`; 500 for `WaitedRows.property` on a pull request, today's counts in the nightly | about 30 s | step 6 | done [notes](history/2026-11-29-status-notes.md) |
 | 11 | Drop `tsc -b` from the app's build if `check` covers it; the CLI's at-scale tests to its slow project; `docs/standards/engineering.md` and CLAUDE.md say what CI now carries; ten runs after, beside the baseline | under a minute together | the rest | done [notes](history/2026-11-29-status-notes.md) |
-| 12 | Run the root laws faster: `check laws` starts about 50 commands one after another, 109 s on a documents-only pull request (#204, run 46305908929), the longest about 9 s | about a minute of `rest` on every pull request, if they run side by side | nothing | todo |
-| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing | todo |
-| 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | todo |
+| 12 | Run the root laws faster: `check laws` starts about 50 commands one after another, 109 s on a documents-only pull request (#204, run 46305908929), the longest about 9 s | about a minute of `rest` on every pull request, if they run side by side | nothing | done ["Step 12"](#step-12-the-laws-on-a-runner-of-their-own) |
+| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing: Benjamin chose a whole-number `belowSize` ([decision](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-13-how-the-proofs-get-back-under-the-limit.md)) | doing [why, found](#step-13-why-the-proofs-take-twice-as-long) |
+| 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | done ["Step 14"](#step-14-the-two-boxes) |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
 figures together, not apart.
@@ -58,7 +58,7 @@ any run below: the repository still has no `TURBO_CACHE_API` variable and no `tu
 | 3 | doing | done | the same runs: "Check and test the catalog's screens", "Slow tests and the data grid" and "Check, test and build (all but the two longest)" side by side, with "Two reviewers on one draft" beside them; "Check, test and build" waits for the four. In run 46322979888 (#233) the `rest` part was red and so was the gate |
 | 8 | doing | done | the slow job runs `@inventory/app#test:live` as a task of its own in every run (4 to 7 s, never cached: `"cache": false` in `turbo.json`). `test:slow` is cacheable and replayed on the workstation ("Step 8"); on CI it can replay only once step 9's cache is shared |
 | 9 | doing | dropped | moved to [ci-cache](../ci-cache/SPEC.md), still waiting on "By hand" 2 and 3 |
-| 12 | todo | todo | `check laws` still runs alone in `rest` on a documents-only pull request (run 46332292453) |
+| 12 | todo | done | run 46346616658 (#289): "The root laws" runs the 52 laws in a job of its own, 154 s; `rest` ran the package tasks alone in 281 s |
 
 ### The acceptance boxes
 
@@ -302,6 +302,41 @@ job still gives one worker, and the file is not split. Both wait on the job time
 and at two workers, as the standard asks before a job is given more; if two holds, splitting the file by group is
 what lets a third or fourth worker help.
 
+## Step 12, the laws on a runner of their own
+
+The step's premise did not hold. `check laws` does not run its commands one after another: turbo starts ten at
+once, its default, and nothing among the laws waits on another but `//#patches:installed` and the CLI's `transit`.
+Turbo's own times on CI, from the `turbo-runs-*` artifacts:
+
+| Run | Where the laws ran | Laws | Their time added up | Span |
+| --- | --- | --- | --- | --- |
+| 46332292453 (#250, documents only) | `rest`, alone, ten at once | 49 | 1,249 s | 169 s, ending with `promises:check` (164 s) |
+| 46335827005 (#257) | `rest`, beside the package tasks, two at a time | 51 | 348 s of the job's 965 s | the job's tasks spanned 504 s |
+
+So on a documents-only change the laws are bound by the runner's four cores, not by their order: the 49 took 1,249
+s side by side in 169 s. On the workstation, one after another, they took 314 s of processor time, the type-aware
+`promises:check` (86 s) and `deprecated:check` (40 s) the largest; most of the others take 3 to 5 s each, reading
+every code file on one core. Running them side by side again gains nothing there.
+
+Where they cost the run is a code change: in `rest` they share the job's two slots with the package tasks, a third
+of its task time, and `rest` is 380 to 549 s on the pull requests of 2026-11-29, past the 420 s the run is held to.
+So the laws moved to a job of their own, `laws` ("The root laws"), that runs `bun run beep check laws` on every
+change, documents included, ten at once; `rest` runs `bun run beep check packages`, the package tasks of
+`check:ci` and no root law. The two halves are read from the root's scripts and together are every task `check:ci`
+names (`packages/tooling/tool/cli/test/CheckPackages.test.ts`). The ledgers' base and their second pass moved with
+the laws; "Check, test and build" waits for `laws` as for the others. No law is dropped or run less.
+
+What it should return: `rest` without 348 s of its 965 s, two at a time, is about 170 s shorter, so about 330 s on
+#257's run. The laws alone took 109 to 169 s on the documents-only runs. Not seen on CI yet: the runs after the
+pull request are the measurement.
+
+Seen on CI, on #289's own run (46346616658, head 0e7d7a81): "Check, test and build (all but the two longest)" ran
+from 03:25:22 to 03:30:03, 281 s, against 380 to 549 s; "The root laws" ran its 52 laws in 2 min 9 s of turbo time,
+154 s for the job, on a runner it waited for until 03:32:17, and it ended before the proofs did, so it adds nothing
+to the run. It failed on `//#fn-return:check` alone, main's own red of that hour (fixed by #292), and the other 51
+passed. One run, so a first reading, not a median. Not done: the `laws` job has no step for the shared cache, as `rest` has; it
+gets one with [ci-cache](../ci-cache/SPEC.md), where the laws that are not ledgers would replay.
+
 ## Step 11, the build's type-check and the CLI's tests at scale
 
 `tsc -b` stays in the app's build: `check` does not cover it. The build's `tsc` is effect-tsgo 7.0.2, the pinned
@@ -384,6 +419,223 @@ same file, so inside this repository `node` is 22.23.4 where it was 24.22.1: tha
 the one thing here that changes what his machine runs. Not checked at run time: a machine with no version manager
 runs whatever Node it has under the pin's hash.
 
+## Step 14, the two boxes
+
+Both run on 2026-11-29, from main at f1a4c582, in scratch worktrees removed after.
+
+### The build's stored result, with a `.dev.vars` present
+
+`apps/inventory/.dev.vars` made for the experiment with one marker line (no real one was read), then
+`turbo run build --filter=@inventory/app --force --cache-dir=<an empty folder>`. Turbo stored one result,
+`f06df1abbf82aca4.tar.zst`, of 97 entries: 91 files and
+6 folders. None is a `.dev.vars` or a `.env` (`tar --zstd -tf`, searched for
+`dev.vars` and `.env`), while `apps/inventory/dist/inventory/.dev.vars` was on disk after the build, as "Step 7"
+says. The marker and that copy were deleted after. Fewer files than step 7's 114: today's build has fewer assets.
+
+<details>
+<summary>The 97 entries of the stored result</summary>
+
+```text
+apps/inventory/.turbo/turbo-build.log
+apps/inventory/dist/
+apps/inventory/dist/client/
+apps/inventory/dist/client/.assetsignore
+apps/inventory/dist/client/LICENSE-brand.txt
+apps/inventory/dist/client/LICENSE-fonts.txt
+apps/inventory/dist/client/_headers
+apps/inventory/dist/client/apple-touch-icon.png
+apps/inventory/dist/client/assets/
+apps/inventory/dist/client/assets/Access.data-BVwnZPGd.js
+apps/inventory/dist/client/assets/ActivityPage.screen-DjqWdadA.js
+apps/inventory/dist/client/assets/Code.component-BPNmUfBQ.js
+apps/inventory/dist/client/assets/Csv-CKwtUEKp.js
+apps/inventory/dist/client/assets/ImportPage.screen-pKbKsopw.js
+apps/inventory/dist/client/assets/ItemsPage.screen-Bw1kCzHc.js
+apps/inventory/dist/client/assets/ListTable.component-tRYoDQyi.js
+apps/inventory/dist/client/assets/MatchStep.screen-CKb0sHUM.js
+apps/inventory/dist/client/assets/NotImported.rules-BSNVJ4Cg.js
+apps/inventory/dist/client/assets/NotSet.component-Dlj2Tv3R.js
+apps/inventory/dist/client/assets/Otlp.layer-BEFAKL30.js
+apps/inventory/dist/client/assets/PastImports.screen-Dk4qXn46.js
+apps/inventory/dist/client/assets/People.screen-BFHq9Dqc.js
+apps/inventory/dist/client/assets/PhoneDrawer-DxojL7cF.js
+apps/inventory/dist/client/assets/ProposedValue.component-DgHxCNJh.js
+apps/inventory/dist/client/assets/ResultStep.screen-Ce5yl7Dz.js
+apps/inventory/dist/client/assets/ReviewDraft.atoms-C7SFSbLO.js
+apps/inventory/dist/client/assets/ReviewStep.screen-CCAP9iqG.js
+apps/inventory/dist/client/assets/SavedProgress.hook-Cita9TL0.js
+apps/inventory/dist/client/assets/Session.decode-92fcBUTI.js
+apps/inventory/dist/client/assets/SheetLayout.rules-CWsahcme.js
+apps/inventory/dist/client/assets/Skeletons.component-XI5eph8I.js
+apps/inventory/dist/client/assets/Workspace.component-CuhuC43V.js
+apps/inventory/dist/client/assets/alert-dialog-Bg9ha_2E.js
+apps/inventory/dist/client/assets/badge-qGWbIptZ.js
+apps/inventory/dist/client/assets/browser-CW411k3I.js
+apps/inventory/dist/client/assets/browserClient-Crm_o_Up.js
+apps/inventory/dist/client/assets/calendar-i2xfXJkw.js
+apps/inventory/dist/client/assets/collapsible-DLPDKGB_.js
+apps/inventory/dist/client/assets/csv-6h6yH_dn.js
+apps/inventory/dist/client/assets/data-table-C00is_qD.js
+apps/inventory/dist/client/assets/data-table-date-filter-Ceuj_uus.js
+apps/inventory/dist/client/assets/data-table-filter-menu-BqNTK9PC.js
+apps/inventory/dist/client/assets/data-table-records-5FpB0wYc.js
+apps/inventory/dist/client/assets/data-table-slider-filter-2sxoq1Vg.js
+apps/inventory/dist/client/assets/data-table-sort-menu-BAhu0WN1.js
+apps/inventory/dist/client/assets/data-table-toolbar-C44OpdxC.js
+apps/inventory/dist/client/assets/data-table-view-options-COdkYZyb.js
+apps/inventory/dist/client/assets/dialog-jeGyWYvL.js
+apps/inventory/dist/client/assets/dropdown-menu-CXcZZbnA.js
+apps/inventory/dist/client/assets/format-_-dB8nTV.js
+apps/inventory/dist/client/assets/heldCsv-BQyiWr9z.js
+apps/inventory/dist/client/assets/ibm-plex-sans-latin-wght-normal-IvpUvPa2.woff2
+apps/inventory/dist/client/assets/index-Dnxubrbf.css
+apps/inventory/dist/client/assets/index-d5jgv8V_.js
+apps/inventory/dist/client/assets/itemText-BxSingIy.js
+apps/inventory/dist/client/assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2
+apps/inventory/dist/client/assets/native-select-DE9kOrmx.js
+apps/inventory/dist/client/assets/progress-Cf2OnuM6.js
+apps/inventory/dist/client/assets/reader.worker-BP2SLl7b.js
+apps/inventory/dist/client/assets/result-D7Bqv_LI.js
+apps/inventory/dist/client/assets/rotate-ccw-clock-CpChZ_cZ.js
+apps/inventory/dist/client/assets/route-DogGeqgj.js
+apps/inventory/dist/client/assets/sortable-BWNoR2Gk.js
+apps/inventory/dist/client/assets/sparkles-Cx7-8Zze.js
+apps/inventory/dist/client/assets/xlsx-BvyN_C95.js
+apps/inventory/dist/client/favicon-32.png
+apps/inventory/dist/client/favicon.svg
+apps/inventory/dist/client/index.html
+apps/inventory/dist/client/robots.txt
+apps/inventory/dist/client/samples/
+apps/inventory/dist/client/samples/items_clean.csv
+apps/inventory/dist/client/samples/items_messy.csv
+apps/inventory/dist/client/theme-init.js
+apps/inventory/dist/inventory/
+apps/inventory/dist/inventory/assets/
+apps/inventory/dist/inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js
+apps/inventory/dist/inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js.map
+apps/inventory/dist/inventory/assets/compiled-query-DzDs87o3.js
+apps/inventory/dist/inventory/assets/compiled-query-DzDs87o3.js.map
+apps/inventory/dist/inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js
+apps/inventory/dist/inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js.map
+apps/inventory/dist/inventory/assets/dist-ClgusCZB.js
+apps/inventory/dist/inventory/assets/dist-ClgusCZB.js.map
+apps/inventory/dist/inventory/assets/dist-DUu6ulqF.js
+apps/inventory/dist/inventory/assets/dist-DUu6ulqF.js.map
+apps/inventory/dist/inventory/assets/factory-DZhPgtO7.js
+apps/inventory/dist/inventory/assets/factory-DZhPgtO7.js.map
+apps/inventory/dist/inventory/assets/kysely-adapter-BSKVzO7o.js
+apps/inventory/dist/inventory/assets/node-sqlite-dialect-CiKW5kGp.js
+apps/inventory/dist/inventory/assets/node-sqlite-dialect-CiKW5kGp.js.map
+apps/inventory/dist/inventory/assets/sqlite-adapter-CEcQHYfO.js
+apps/inventory/dist/inventory/assets/sqlite-adapter-CEcQHYfO.js.map
+apps/inventory/dist/inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js
+apps/inventory/dist/inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js.map
+apps/inventory/dist/inventory/index.js
+apps/inventory/dist/inventory/index.js.map
+apps/inventory/dist/inventory/wrangler.json
+```
+
+</details>
+
+### Each seed's failing output
+
+Each of the ten seeds played again at 1,000 runs against the code before its fix, as "Step 4" did:
+`bunx vitest run test/Draft.machine.test.ts -t "seed <seed>"` in `packages/catalog/web`, at the commit named, with
+the folder named taken from the commit before. At 5ae91943 and 518babdb the test had no seed loop, so one seeded
+copy of the property the seed was found by was added for the run. Every seed failed after the same number of runs as
+"Step 4" recorded. What follows is fast-check's report for each: the line that did not hold, the shrunk ordering, and
+the line that replays it.
+
+Seed `-876652368938065`, against 9b6ac36d, `src` from 9b6ac36d^:
+
+```text
+Property falsified after 92 run(s) and 31 shrink(s)
+row c: the line says some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":[],"reverted":[],"edits":{}}) was decided since by someone else or another tab, and only this tab wrote it: expected false to be true // Object.is equality
+Ordering: {"_tag":"Reload"}, {"_tag":"TakeUp","row":"c","to":"acceptedOut","beside":"refused","as":"waiting"}, {"_tag":"OtherAnswerSent"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"SettleAll","which":"first"}, {"_tag":"ServerTakesSave","which":"last"}, {"_tag":"Decide","row":"a","to":"kept"}, {"_tag":"SaveFails","which":"last"}, {"_tag":"Decide","row":"a","to":"nothing"}, {"_tag":"SaveRefused","which":"last"}, {"_tag":"Match"}, {"_tag":"Decide","row":"b","to":"acceptedOut"}, {"_tag":"Decide","row":"c","to":"accepted"}
+Replay: [0,"-876652368938065",91,5,[4,1,0,2,8,6,1,0,2,1,0,0,1,6,0,1,0,0,0,1,1,1,0,1,0,1,1,0,10,0,7],"PropertyError"]
+```
+
+Seed `-5255366521312007`, against 9b6ac36d, `src` from 9b6ac36d^:
+
+```text
+Property falsified after 870 run(s) and 9 shrink(s)
+row b: the line says some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":[],"reverted":[],"edits":{}}) was decided since by someone else or another tab, and only this tab wrote it: expected false to be true // Object.is equality
+Ordering: {"_tag":"SomeoneConfirms"}, {"_tag":"Decide","row":"a","to":"empty"}, {"_tag":"SaveRefused","which":"last"}, {"_tag":"Decide","row":"b","to":"out"}, {"_tag":"SomeoneReopens"}, {"_tag":"ServerTakesRead"}, {"_tag":"ServerTakesSave","which":"last"}, {"_tag":"SaveFails","which":"last"}, {"_tag":"ReadArrives"}, {"_tag":"PressConfirm"}, {"_tag":"Decide","row":"b","to":"kept"}
+Replay: [0,"-5255366521312007",869,52,[4,3,8,8,9,20,12,6,11],"PropertyError"]
+```
+
+Seed `369148268449177`, against 5ae91943, the property seeded:
+
+```text
+Property falsified after 651 run(s) and 9 shrink(s)
+after everything landed, a row of the person's still waits: expected false to be true // Object.is equality
+Ordering: {"_tag":"PressConfirm"}, {"_tag":"Decide","row":"a","to":"kept"}, {"_tag":"SomeoneElse","row":"c","to":"kept"}, {"_tag":"OtherAnswerSent"}, {"_tag":"ServerTakesConfirm"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"Decide","row":"b","to":"out"}, {"_tag":"ConfirmAnswers"}, {"_tag":"SomeoneElse","row":"a","to":"out"}, {"_tag":"Decide","row":"c","to":"nothing"}, {"_tag":"PressConfirm"}, {"_tag":"ServerTakesSave"}, {"_tag":"Leave"}, {"_tag":"ServerTakesRead"}, {"_tag":"ReadArrives"}
+Replay: [0,"369148268449177",650,39,[4,7,2,15,5,4,24,6,5],"PropertyError"]
+```
+
+Seed `-2416120108841983`, against 5ae91943, the property seeded:
+
+```text
+Property falsified after 762 run(s) and 6 shrink(s)
+after everything landed, a row of the person's still waits: expected false to be true // Object.is equality
+Ordering: {"_tag":"Decide","row":"a","to":"out"}, {"_tag":"Decide","row":"b","to":"out"}, {"_tag":"SaveFails"}, {"_tag":"SomeoneElse","row":"a","to":"out"}, {"_tag":"SomeoneElse","row":"b","to":"kept"}, {"_tag":"OtherAnswerSent"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"PressConfirm"}, {"_tag":"Decide","row":"a","to":"kept"}
+Replay: [0,"-2416120108841983",761,46,[5,27,12,12,18,19],"PropertyError"]
+```
+
+Seed `5903557278919753`, against 518babdb, the property seeded:
+
+```text
+Property falsified after 526 run(s) and 20 shrink(s)
+{"row":"a","value":some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":[],"reverted":[],"edits":{}}),"here":false} is not on the server, waiting, on a line or named: expected false to be true // Object.is equality
+Ordering: {"_tag":"TakeUp","row":"a","to":"out","beside":"no","as":"waiting"}, {"_tag":"Decide","row":"a","to":"acceptedOut"}, {"_tag":"TakeUp","row":"a","to":"acceptedOut","beside":"refused","as":"waiting"}, {"_tag":"Decide","row":"a","to":"accepted"}, {"_tag":"Decide","row":"a","to":"acceptedOut"}, {"_tag":"Reload"}
+Replay: [0,"5903557278919753",525,32,[3,8,11,12,3,4,4,1,1,0,1,9,0,6,1,0,5,0,2,5],"PropertyError"]
+```
+
+Seed `-7675454253259129`, against b7d94590, `src` from b7d94590^:
+
+```text
+Property falsified after 499 run(s) and 18 shrink(s)
+row b: she picked some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":[],"reverted":[],"edits":{}}), and the server holds some({"place":{"kind":"open"},"stored":{"kind":"undecided"},"accepted":["unitCost"],"reverted":[],"edits":{}}) with no line: expected false to be true // Object.is equality
+Ordering: {"_tag":"SomeoneElse","row":"b","to":"acceptedOut"}, {"_tag":"Match"}, {"_tag":"SomeoneConfirms"}, {"_tag":"PressConfirm"}, {"_tag":"ConfirmFails"}, {"_tag":"TakeUp","row":"b","to":"accepted","beside":"another","as":"landed"}, {"_tag":"OtherAnswerSent"}, {"_tag":"SomeoneReopens"}, {"_tag":"SomeoneElse","row":"b","to":"accepted"}, {"_tag":"SettleAll","which":"theirs"}
+Replay: [0,"-7675454253259129",498,30,[0,8,1,1,3,0,1,5,2,3,0,6,12,10,0,0,10,10],"PropertyError"]
+```
+
+Seed `7065129212828743`, against b7d94590, `src` from b7d94590^:
+
+```text
+Property falsified after 374 run(s) and 25 shrink(s)
+row c: the line says some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":["unitCost"],"reverted":[],"edits":{}}) was decided since by someone else or another tab, and only this tab wrote it: expected false to be true // Object.is equality
+Ordering: {"_tag":"SomeoneElse","row":"a","to":"out"}, {"_tag":"Decide","row":"c","to":"acceptedOut"}, {"_tag":"ServerTakesSave","which":"last"}, {"_tag":"SaveAnswers","which":"last"}, {"_tag":"Match"}, {"_tag":"Match"}, {"_tag":"TakeUp","row":"a","to":"acceptedOut","beside":"another","as":"waiting"}, {"_tag":"Settle","row":"a","which":"theirs"}, {"_tag":"TakeUp","row":"c","to":"nothing","beside":"another","as":"refused"}
+Replay: [0,"7065129212828743",373,22,[0,13,3,6,0,1,0,4,5,0,1,1,0,5,8,0,0,0,2,6,4,10,0,6,0],"PropertyError"]
+```
+
+Seed `-5469710740912195`, against b7d94590, `src` from b7d94590^:
+
+```text
+Property falsified after 6 run(s) and 15 shrink(s)
+row a is sent as the server refused it: expected true to be false // Object.is equality
+Ordering: {"_tag":"TakeUp","row":"a","to":"accepted","beside":"another","as":"landed"}, {"_tag":"Leave"}, {"_tag":"OtherAnswerSent"}, {"_tag":"SomeoneElse","row":"a","to":"out"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"Settle","row":"a","which":"first"}, {"_tag":"ComeBack"}, {"_tag":"SomeoneElse","row":"a","to":"kept"}, {"_tag":"TakeUp","row":"a","to":"accepted","beside":"no","as":"waiting"}, {"_tag":"SaveRefused","which":"last"}
+Replay: [0,"-5469710740912195",5,0,[18,10,0,0,1,2,1,4,6,0,17,14,3,1,1],"PropertyError"]
+```
+
+Seed `1376949052012291`, against 1a8ecfc1, `draftWorld.ts` from 1a8ecfc1^:
+
+```text
+Property falsified after 237 run(s) and 16 shrink(s)
+row a waited and goes as a live press: expected true to be false // Object.is equality
+Ordering: {"_tag":"ReturnToTab"}, {"_tag":"Decide","row":"a","to":"out"}, {"_tag":"TakeUp","row":"a","to":"out","beside":"refused","as":"waiting"}, {"_tag":"ServerTakesSave","which":"last"}, {"_tag":"ServerTakesRead"}, {"_tag":"ReadArrives"}, {"_tag":"Decide","row":"a","to":"kept"}
+Replay: [0,"1376949052012291",236,14,[3,4,4,7,0,10,8,10,1,3,3,10,4,8,4,0],"PropertyError"]
+```
+
+Seed `22`, against 4ee66ba0, `draftWorld.ts` from 4ee66ba0^:
+
+```text
+Property falsified after 907 run(s) and 9 shrink(s)
+row a is sent as the server refused it: expected true to be false // Object.is equality
+Ordering: {"_tag":"TakeUp","row":"a","to":"accepted","beside":"another","as":"refused"}, {"_tag":"SomeoneConfirms"}, {"_tag":"SomeoneReopens"}, {"_tag":"Settle","row":"a","which":"first"}, {"_tag":"OtherAnswerSent"}, {"_tag":"Decide","row":"a","to":"accepted"}, {"_tag":"TakeUp","row":"a","to":"out","beside":"no","as":"refused"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"Reload"}
+Replay: [0,"22",906,54,[3,14,11,14,9,8,8,8,8],"PropertyError"]
+```
+
 ## Step 8, the slow tests replayed and the live one run
 
 The breach check against the real service is `apps/inventory/test/server/Pwned.live.test.ts`, in a third Vitest
@@ -428,6 +680,43 @@ below), so only unset lets a push and a workstation share a result made at today
 
 Only the one property moved; the three others at 2,000 (`ItemFields.arbitrary`, `Row.property`, the xlsx oracle)
 take a few seconds each and keep their counts, as the decision named only this one.
+
+## Step 13, why the proofs take twice as long
+
+Found and not fixed: each fix changes the model, the pinned prover or the target, so the choice is Benjamin's.
+
+**When.** "The model's proofs" on main's pushes, from GitHub's job times: 301 to 347 s up to 8e1c6fc1 (2026-11-29,
+23:30 UTC), then 526 to 780 s from e10d449e (23:34) on, in every run since. The one change to the proofs' inputs
+between them is #226 (051a28b6), which carries 4e833d13 "read review undo and redo history": `DecideRow` and
+`ActCounted` gain an optional `redoes`, and `Deciding`'s paths go from 197 to 237 (its own test holds the number).
+In the job, `@inventory/catalog-domain#prove` is the only long task (680 s of 681 s in run 46335827005), and in it
+`Deciding.prove.test.ts` is the only long file: 649 s of 650 s on the workstation; the seven others take 0.2 to 9 s.
+
+**Why.** The prover asks Z3 (WebAssembly, one question at a time, a fixed work limit of 40,000,000 and 60 s) whether
+each path can be taken. Timing every question of `Deciding`'s proof, in a copy of the installed prover that writes
+one line a question (`node_modules` only, nothing committed):
+
+| | Questions | Z3 cannot answer | Their time | All the others |
+| --- | --- | --- | --- | --- |
+| 4e833d13^ (197 paths) | 569 | 6 | 208 of 214 s | 6 s |
+| main (237 paths) | 1,373 | 12 | 577 of 589 s | 12 s |
+
+Every question Z3 cannot answer is the same one: may this path be taken when the row's history is longer than
+`MOST_BELOW` (`(> (str.len |read2.state.below|) 1000000)`), the branch where the oldest history is let go
+(`Review/Deciding.transition.ts:301`, `Row/events/RowDecided.event.ts:113`). Z3's strings cannot settle a text of a
+million characters within the limit, so each such question spends 15 to 60 s and comes back unknown, and the prover
+takes the path as possible (`Check.feasible`: anything but "unsat" is a path), which is sound and decides nothing.
+4e833d13 doubled the paths that reach that branch, six to twelve, and so the proof's time. Ten of the twelve stop at
+the work limit and two at the 60 s clock; on a slower runner more stop at the clock, which is why CI's times spread
+from 485 to 751 s.
+
+Ruled out: the `redoes` copy's own branch (`...(O.isSome(redoes) ? ... : {})`): copying the value as it is keeps 237
+paths and 631 s. A history bound of 1,000 in place of 1,000,000, tried as an experiment only: Z3 ran out of its
+2 GiB memory and the run stopped.
+
+What each fix would change is in the open decision
+[how the proofs get back under the limit](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-13-how-the-proofs-get-back-under-the-limit.md);
+the step waits on Benjamin's answer.
 
 ## Choices made along the way
 
