@@ -160,9 +160,9 @@ describe("the model Worker's own spans", () => {
     "a call's trace holds the session's span with the member's ids, and the command sent and decided",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RecordError> {
       const snapshot = yield* recorded()
-      const session = spanFixture.Recorded.named(snapshot, "Usage.Session")
-      const send = spanFixture.Recorded.named(snapshot, "Domain.send Allowance.TakeCall")
-      const decide = spanFixture.Recorded.named(snapshot, "Domain.decide Allowance.TakeCall")
+      const session = spanFixture.named(snapshot, "Usage.Session")
+      const send = spanFixture.named(snapshot, "Domain.send Allowance.TakeCall")
+      const decide = spanFixture.named(snapshot, "Domain.decide Allowance.TakeCall")
       expect(session.attributes).toMatchObject(ids(dana))
       // The session's ids are on every span inside the call, the library's send among them: on Durable Objects the
       // decide runs in the object, so it is found by the trace, not by the ids.
@@ -184,10 +184,10 @@ describe("the model Worker's own spans", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RecordError> {
       expect(usageLayerOptions.telemetry.views).toBe(true)
       const snapshot = yield* recorded()
-      const view = spanFixture.Recorded.named(snapshot, "Domain.view AllowanceToday")
+      const view = spanFixture.named(snapshot, "Domain.view AllowanceToday")
       expect(view.attributes).toMatchObject({ "domain.event": "CallTaken", "domain.key": dana.organizationId })
-      expect(view.traceId).toBe(spanFixture.Recorded.named(snapshot, "Domain.decide Allowance.TakeCall").traceId)
-      expect(spanFixture.Recorded.named(snapshot, "Domain.validate AllowanceToday").attributes).toMatchObject(ids(dana))
+      expect(view.traceId).toBe(spanFixture.named(snapshot, "Domain.decide Allowance.TakeCall").traceId)
+      expect(spanFixture.named(snapshot, "Domain.validate AllowanceToday").attributes).toMatchObject(ids(dana))
     })
   )
 

@@ -3,6 +3,7 @@
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -34,19 +35,23 @@ class Recorded extends S.Opaque<Recorded, { readonly brand: unique symbol }>()(
       refused: S.Finite.pipe(S.annotateKey({ description: "Increase in refused calls" }))
     }).pipe(S.annotateKey({ description: "Change in call counters during the test" }))
   }).annotate({ description: "Spans and metric changes recorded by the test" })
-) {
-  static readonly named = (recorded: Recorded, name: string): Seen => {
-    const found = A.findFirst(recorded.spans, (span) => span.name === name)
-    assertTrue(O.isSome(found), `Expected recorded span "${name}"`)
-    return found.value
-  }
-}
+) {}
+
+/** The recorded span with this name; the test fails when none was recorded. */
+const named: {
+  (name: string): (recorded: Recorded) => Seen
+  (recorded: Recorded, name: string): Seen
+} = dual(2, (recorded: Recorded, name: string): Seen => {
+  const found = A.findFirst(recorded.spans, (span) => span.name === name)
+  assertTrue(O.isSome(found), `Expected recorded span "${name}"`)
+  return found.value
+})
 
 export const personalAttributes = (personal: string) => (attributes: ReadonlyArray<unknown>) =>
   A.filter(attributes, (value) =>
     Str.includes(personal)(Formatter.formatJson(OtlpResource.unknownToAttributeValue(value)))
   )
 
-/** Schema and type for the trace snapshot used by both suites. */
-export const spanFixture = { Recorded }
+/** Schema and type for the trace snapshot used by both suites, and the lookup of one recorded span by name. */
+export const spanFixture = { Recorded, named }
 export type { Recorded }
