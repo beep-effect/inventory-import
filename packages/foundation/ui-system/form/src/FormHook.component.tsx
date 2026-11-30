@@ -41,7 +41,7 @@ export const { fieldContext, formContext, useFieldContext, useFormContext } = cr
 /** The first thing wrong with the box this is drawn in, as TanStack holds it. */
 const useProblem = (): O.Option<string> => {
   const field = useFieldContext<unknown>()
-  return useSelector(field.store, (state) => A.findFirst(state.meta.errors, errorMessage.sentence))
+  return useSelector(field.store, (state) => A.findFirst(state.meta.errors, (error) => errorMessage.sentence(error)))
 }
 
 const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-invalid": true as const } : {})

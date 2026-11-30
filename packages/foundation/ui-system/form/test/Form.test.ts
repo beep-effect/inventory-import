@@ -582,15 +582,27 @@ describe("the atoms' side", () => {
   )
 
   it.effect(
-    "mirrors the form's store, so an atom reads what TanStack holds",
+    "mirrors each form's own store when two forms start with equal drafts",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form, registry } = yield* opened({ values: good })
+      const { form: other } = yield* opened({ values: good })
       const state = formState(form)
+      const otherState = formState(other)
       yield* AtomRegistry.mount(registry, state)
-      expect(registry.get(state).values.name).toBe("Acme Foam")
+      yield* AtomRegistry.mount(registry, otherState)
+      expect(registry.get(state).values).toEqual(good)
+      expect(registry.get(otherState).values).toEqual(good)
+
       form.setFieldValue("name", "Acme Foam Ltd")
-      expect(registry.get(state).values.name).toBe("Acme Foam Ltd")
+      expect(registry.get(state).values).toEqual({ ...good, name: "Acme Foam Ltd" })
       expect(registry.get(state).isDirty).toBe(true)
+      expect(registry.get(otherState).values).toEqual(good)
+      expect(registry.get(otherState).isDirty).toBe(false)
+
+      other.setFieldValue("leadDays", "21")
+      expect(registry.get(otherState).values).toEqual({ ...good, leadDays: "21" })
+      expect(registry.get(otherState).isDirty).toBe(true)
+      expect(registry.get(state).values).toEqual({ ...good, name: "Acme Foam Ltd" })
     })
   )
 })
@@ -616,6 +628,16 @@ describe("form schemas", () => {
     assertNone(S.decodeUnknownOption(Problems)({ form: O.none() }))
   })
 
+  it("documents the defaulted keys", () => {
+    expect(S.resolveAnnotationsKey(FormSentence.fields.reference)?.description).toBe(
+      "The reference of a failure on our side, if any"
+    )
+    expect(S.resolveAnnotationsKey(Problems.fields.form)?.description).toBe("What is wrong that no one box holds")
+    expect(S.resolveAnnotationsKey(Problems.fields.fields)?.description).toBe(
+      "What to change in a box, by the box's path"
+    )
+  })
+
   it("documents the unreadable error and its problems key", () => {
     expect(S.resolveAnnotations(Unreadable)?.description).toBe("A submission whose draft could not be read")
     expect(S.resolveAnnotationsKey(Unreadable.fields.problems)?.description).toBe("Why the draft could not be read")
@@ -635,6 +657,42 @@ describe("form schemas", () => {
     assertNone(Supplier.cases.closed.fields.closedOn.makeOption(closed.closedOn))
     assertNone(Supplier.cases.active.fields.closedOn.makeOption(active.closedOn))
   })
+
+  it("rejects negative lead time in a supplier payload", () => {
+    assertNone(S.decodeOption(Supplier)({ ...supplierDetails, standing: "active", leadDays: -1, closedOn: O.none() }))
+  })
+
+  it.effect("round-trips whole lead days through the text field", () =>
+    new TestSchema.Asserts(SupplierForm.from.fields.leadDays).verifyRoundTripEffect({ seed: 1 })
+  )
+
+  it.effect("round-trips valid names through the text field", () =>
+    new TestSchema.Asserts(SupplierForm.from.fields.name).verifyRoundTripEffect({ seed: 1 })
+  )
+
+  it.effect(
+    "encodes each supplier standing as a complete draft and preserves the closure date",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(SupplierForm)
+      const active = Supplier.cases.active.make({
+        ...supplierDetails,
+        closedOn: Supplier.cases.active.fields.closedOn.make(O.none())
+      })
+      const inactive = Supplier.cases.inactive.make({
+        ...supplierDetails,
+        closedOn: Supplier.cases.inactive.fields.closedOn.make(O.none())
+      })
+      const closed = Supplier.cases.closed.make({
+        ...supplierDetails,
+        closedOn: Supplier.cases.closed.fields.closedOn.make(O.some("2026-03-04"))
+      })
+      const closedDraft = { ...base, active: false, closedOn: "2026-03-04" }
+      yield* asserts.encoding().succeedEffect(active, { ...base, active: true, closedOn: "" })
+      yield* asserts.encoding().succeedEffect(inactive, { ...base, active: false, closedOn: "" })
+      yield* asserts.encoding().succeedEffect(closed, closedDraft)
+      yield* asserts.decoding().succeedEffect(closedDraft, closed)
+    })
+  )
 
   it("preserves the overlong-name sentence when reading draft text", () => {
     const values = supplierForm.blank({ ...base, name: Str.repeat(maxNameLength + 1)("x") })

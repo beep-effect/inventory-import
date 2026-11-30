@@ -40,11 +40,13 @@ const ClosedDate = S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}$/)).pipe(
   $I.annoteSchema("ClosedDate", { description: "A closure date written as year, month and day" })
 )
 
-const NameField = fieldCodec(SupplierName)({ read: Result.succeed, show: identity }).pipe(
+const NameField = S.String.pipe(
+  S.withConstructorDefault(Effect.succeed("")),
+  S.decodeTo(SupplierName),
   $I.annoteSchema("NameField", { description: "The name as typed" })
 )
 
-const LeadDaysField = fieldCodec(S.Int)({
+const LeadDaysField = fieldCodec(S.Natural)({
   read: (text) =>
     Str.isEmpty(text)
       ? Result.fail("Lead time is empty. Write it as digits, for example 14.")
@@ -71,7 +73,7 @@ const supplierDetails = {
   revision: S.Int.annotateKey({ description: "The revision the form was opened on" }),
   name: SupplierName.annotateKey({ description: "The name" }),
   country: Country.annotateKey({ description: "The country" }),
-  leadDays: S.Int.annotateKey({ description: "The lead time, in days" })
+  leadDays: S.Natural.annotateKey({ description: "The lead time, in days" })
 }
 
 const NoClosure = S.Option(ClosedDate).pipe(

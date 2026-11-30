@@ -65,8 +65,8 @@ export class FormSentence extends S.Opaque<FormSentence, { readonly brand: uniqu
   S.Struct({
     sentence: S.String.pipe($I.annoteKey("FormSentence.sentence", { description: "What happened, and what to do" })),
     reference: S.Option(S.String).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      $I.annoteKey("FormSentence.reference", { description: "The reference of a failure on our side, if any" })
+      $I.annoteKey("FormSentence.reference", { description: "The reference of a failure on our side, if any" }),
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe(
     $I.annoteSchema("FormSentence", {
@@ -92,12 +92,12 @@ export const plainSentence = (sentence: string): FormSentence => FormSentence.ma
 export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol }>()(
   S.Struct({
     form: S.Option(FormSentence).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      $I.annoteKey("Problems.form", { description: "What is wrong that no one box holds" })
+      $I.annoteKey("Problems.form", { description: "What is wrong that no one box holds" }),
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     fields: S.Record(S.String, S.String).pipe(
-      S.withConstructorDefault(Effect.succeed({})),
-      $I.annoteKey("Problems.fields", { description: "What to change in a box, by the box's path" })
+      $I.annoteKey("Problems.fields", { description: "What to change in a box, by the box's path" }),
+      S.withConstructorDefault(Effect.succeed({}))
     )
   }).pipe(
     $I.annoteSchema("Problems", {

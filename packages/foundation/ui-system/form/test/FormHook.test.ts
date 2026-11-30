@@ -13,7 +13,7 @@
 import { once } from "node:events"
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -46,6 +46,7 @@ import {
   formContext,
   makeForms
 } from "@inventory/form/FormHook"
+import * as Input from "@inventory/ui/components/input"
 import * as NativeSelect from "@inventory/ui/components/native-select"
 import * as Switch from "@inventory/ui/components/switch"
 import * as Textarea from "@inventory/ui/components/textarea"
@@ -79,10 +80,12 @@ class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>(
   $I.annote("Offline", { description: "The supplier could not be sent while offline" })
 ) {}
 
-const supplierForm = makeForms({
+const forms = makeForms({
   say: () => O.some(plainSentence("Something went wrong.")),
   issues: () => O.none()
-}).make({
+})
+
+const supplierForm = forms.make({
   schema: SupplierForm,
   across: supplierAcross,
   submit: (_supplier, { values }): Effect.Effect<void, NameTaken | Offline> =>
@@ -95,10 +98,10 @@ const supplierForm = makeForms({
 })
 
 /** A mounted form with the two boxes the tests draw. */
-const opened = () => {
+const opened = (starting?: Partial<SupplierValues>) => {
   // Meta of a submit, which no box reads: given so the form is one TanStack's field context takes (`AnyFieldApi`).
   const form = new FormApi({
-    ...supplierForm.options({ revision: 3, name: "Acme Foam", country: "US", leadDays: "14" }),
+    ...supplierForm.options({ ...base, ...starting }),
     onSubmitMeta: {}
   })
   onTestFinished(form.mount())
@@ -154,21 +157,25 @@ describe("a box of text", () => {
   })
   it.effect(
     "draws the schema's issue beside the input and clears it on correction",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const form = new FormApi({
-        ...supplierForm.options(supplierForm.blank({ ...base, name: "" })),
-        onSubmitMeta: {}
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const input = vi.spyOn(Input, "Input")
+      onTestFinished(() => {
+        input.mockRestore()
       })
-      yield* mount(() => form.mount())
-      const name = new FieldApi({ form, name: "name" })
-      yield* mount(() => name.mount())
+      const { form, name } = opened({ name: "" })
       const markup = () => drawn(name, React.createElement(TextField, { label: "Name" }))
+      expect(form.state.values.name).toBe("")
       yield* Effect.promise(() => form.handleSubmit())
-      expect(markup()).toContain("Name is empty. Every supplier needs a name.")
-      expect(markup()).toMatch(/<input\b[^>]*aria-invalid="true"/)
-      name.handleChange("Acme Foam")
-      expect(markup()).not.toContain("Name is empty. Every supplier needs a name.")
-      expect(markup()).not.toContain('aria-invalid="true"')
+      const marked = markup()
+      expect(marked).toContain("Name is empty. Every supplier needs a name.")
+      expect(marked).toMatch(/<input\b[^>]*aria-invalid="true"/)
+      const change = input.mock.lastCall?.[0].onChange
+      assertDefined(change)
+      Reflect.apply(change, undefined, [{ target: { value: "Acme Foam" } }])
+      expect(form.state.values.name).toBe("Acme Foam")
+      const corrected = markup()
+      expect(corrected).not.toContain("Name is empty. Every supplier needs a name.")
+      expect(corrected).not.toContain('aria-invalid="true"')
     })
   )
 })
@@ -215,14 +222,31 @@ describe("changes made through bound controls", () => {
       select.mockRestore()
     })
     const { form, country } = opened()
-    drawn(country, React.createElement(ChoiceField<"US" | "CA">, { label: "Country", choices: ["US", "CA"] }))
+    const markup = () =>
+      drawn(
+        country,
+        React.createElement(ChoiceField<"US" | "CA">, {
+          label: "Country",
+          choices: ["US", "CA"],
+          labelOf: (choice) => (choice === "US" ? "United States" : "Canada")
+        })
+      )
+    markup()
     const change = select.mock.lastCall?.[0].onChange
     assertDefined(change)
     // The server renderer lets us read the prop. The handler reads only the event target's value.
     Reflect.apply(change, undefined, [{ target: { value: "CA" } }])
     expect(form.state.values.country).toBe("CA")
+    const canadaSelected = /<option\b[^>]*\bvalue="CA"[^>]*\sselected=""[^>]*>Canada<\/option>/
+    const usUnselected = /<option\b(?![^>]*\sselected=)[^>]*\bvalue="US"[^>]*>United States<\/option>/
+    const changed = markup()
+    expect(changed).toMatch(canadaSelected)
+    expect(changed).toMatch(usUnselected)
     Reflect.apply(change, undefined, [{ target: { value: "ZZ" } }])
     expect(form.state.values.country).toBe("CA")
+    const retained = markup()
+    expect(retained).toMatch(canadaSelected)
+    expect(retained).toMatch(usUnselected)
   })
 
   it("puts a switch's boolean and a text area's multiline value into the draft", () => {
@@ -278,15 +302,35 @@ describe("what is wrong with the whole form", () => {
     const inherited = new Error()
     Object.setPrototypeOf(inherited, new Error("Inherited message."))
     expect(render({ first: { message: 42 }, second: inherited })).toContain("Inherited message.")
-    expect(render({ first: "First sentence.", second: { message: "Second sentence." } })).not.toContain(
-      "Second sentence."
-    )
+    const both = render({ first: "First sentence.", second: { message: "Second sentence." } })
+    expect(both).toContain("First sentence.")
+    expect(both).not.toContain("Second sentence.")
     expect(render({ first: { message: 42 }, second: { message: "Second sentence." } })).toContain("Second sentence.")
     expect(render({ first: "First sentence.", second: { message: 42 } })).toContain("First sentence.")
     expect(render({ first: { message: 42 }, second: {} })).toBe("")
   })
 
-  it("generates valid raw error messages", () => {
+  it("describes each way TanStack can give a raw error", () => {
+    const [text, message] = errorMessage.schema.from.members
+    expect(S.resolveAnnotationsKey(text)?.description).toBe("An error given directly as text")
+    expect(S.resolveAnnotationsKey(message)?.description).toBe("An error that carries its text in a message property")
+  })
+
+  it.effect(
+    "normalizes recognizable errors to their exact text and encodes them as plain text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const inherited = new Error()
+      Object.setPrototypeOf(inherited, new Error("Inherited message."))
+      assertSome(errorMessage.sentence("Plain message."), "Plain message.")
+      assertSome(errorMessage.sentence({ message: "Own message." }), "Own message.")
+      assertSome(errorMessage.sentence(inherited), "Inherited message.")
+      assertNone(errorMessage.sentence({ message: 42 }))
+      yield* new TestSchema.Asserts(errorMessage.schema).encoding().succeedEffect("Plain message.")
+    })
+  )
+
+  it("generates valid raw errors and normalized messages", () => {
+    new TestSchema.Asserts(errorMessage.schema.from).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(errorMessage.schema).arbitrary().verifyGeneration({ seed: 1 })
   })
 
@@ -390,6 +434,38 @@ describe("the form's button", () => {
       yield* Deferred.succeed(release, undefined)
       yield* Fiber.join(submitting)
       expect(button({ form, waiting: false })).not.toMatch(disabledAttribute)
+    })
+  )
+
+  it.effect(
+    "disables while the submit atom is writing after TanStack has returned",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const entered = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      const definition = forms.make({
+        schema: SupplierForm,
+        submit: () => Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(release)))
+      })
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() => AtomRegistry.make()),
+        (registry) => Effect.sync(() => registry.dispose())
+      )
+      yield* AtomRegistry.mount(registry, definition.submit)
+      const form = new FormApi({
+        ...definition.options(base),
+        onSubmitMeta: {},
+        ...definition.saving((submission) => registry.set(definition.submit, submission))
+      })
+      yield* mount(() => form.mount())
+
+      yield* Effect.promise(() => form.handleSubmit())
+      yield* Deferred.await(entered)
+      expect(form.state.isSubmitting).toBe(false)
+      expect(button({ form, waiting: registry.get(definition.submit).waiting })).toMatch(disabledAttribute)
+
+      yield* Deferred.succeed(release, undefined)
+      yield* Effect.orDie(AtomRegistry.getResult(registry, definition.submit, { suspendOnWaiting: true }))
+      expect(button({ form, waiting: registry.get(definition.submit).waiting })).not.toMatch(disabledAttribute)
     })
   )
 
