@@ -29,7 +29,9 @@ import * as Explore from "@alchemy.run/domain/Explore"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 
-/** How many commands deep every sequence goes, as in `Catalog.verify.test.ts`: an undo takes three to reach. */
+import { afterTakeBackWitness } from "./takeBackWitness.ts"
+
+/** How many commands deep every sequence goes, as in `Catalog.verify.test.ts`. A directed story covers the four-command take-back. */
 const DEPTH = 3
 
 /** How many walks a night. */
@@ -45,7 +47,12 @@ const seedOfTheDay = Effect.fnUntraced(function* (): Effect.fn.Return<number, Co
 layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (it) => {
   it.effect(
     "no walk of the night breaks a rule over every import, row and group, and every command is reached",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Explore.ExploreError, FileSystem.FileSystem | Path.Path> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Explore.ExploreError | Effect.Error<typeof afterTakeBackWitness>,
+      FileSystem.FileSystem | Path.Path
+    > {
+      const keepUnwitnessed = yield* afterTakeBackWitness
       const seed = yield* seedOfTheDay()
       yield* Effect.log(`Explore seed ${seed}`)
       const report = yield* Explore.report(Catalog, {
@@ -64,7 +71,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
       expect(broken, said).toEqual([])
       expect(report.walks.count, said).toBe(WALKS)
       // Nothing of the search left undone: every command reached, nothing unread, the solver never gave up.
-      expect(Explore.undone(report, {}), said).toEqual([])
+      const undone = keepUnwitnessed(Explore.undone(report, {}))
+      expect(undone, said).toEqual([])
     }),
     5_400_000
   )

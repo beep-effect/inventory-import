@@ -204,12 +204,17 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
           request: Request
         ): Effect.fn.Return<Response, BetterAuthError> {
-          yield* Span.note({
+          const asked = {
             "auth.endpoint": endpointTemplate(request, routes, tracePrefix, skipTrailingSlashes),
             "http.request.method": request.method
-          })
+          } as const
+          yield* Span.note(asked)
           const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })
-          yield* Span.note({ "http.response.status_code": response.status })
+          const answered = { "http.response.status_code": response.status } as const
+          yield* Span.note(answered)
+          // A sign-in, a sign-up or a sign-out is said once, by the endpoint's template and the status: never an
+          // email. A read (the session a page asks for) writes no line.
+          if (request.method !== "GET") yield* Span.line("Auth request answered", { ...asked, ...answered })
           return response
         }, Span.outcome())
         const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (

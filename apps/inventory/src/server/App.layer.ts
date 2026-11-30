@@ -158,7 +158,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
     Layer.provide(options.http),
     Layer.provide(
       servicesWith({
-        ai: ModelLive,
+        ai: ModelLive({ production: options.production }),
         production: options.production,
         models: options.models,
         sessions: options.sessions

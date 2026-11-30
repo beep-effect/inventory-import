@@ -7,11 +7,11 @@
  */
 
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -32,7 +32,7 @@ import { catalogKeys } from "./Catalog.data.ts"
 import type { CatalogClient } from "./Catalog.runtime.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
 import type { ItemSaveFailure, ItemSaving } from "./ItemEdit.form.ts"
-import { ItemBoxes, boxesOf, itemEditForm } from "./ItemEdit.form.ts"
+import { ItemBoxes, boxesOf, encodeBoxesOf, itemEditForm, keepChangedBoxes } from "./ItemEdit.form.ts"
 import { itemsPage } from "./Items.atoms.ts"
 import { query } from "./internal/browser.ts"
 
@@ -41,6 +41,7 @@ export const EditorState = S.TaggedUnion({
   Closed: {},
   Open: {
     base: S.Opaque<StoredItem>()(StoredItem.annotateKey({ description: "The item and revision this form edits" })),
+    opened: S.toEncoded(ItemBoxes).annotateKey({ description: "The stored values shown before the person typed" }),
     initial: S.toEncoded(ItemBoxes).annotateKey({ description: "All fields as entered" }),
     problems: S.Opaque<Problems>()(Problems.annotateKey({ description: "The refusal that the editor opens with" })),
     notice: S.Option(S.String).annotateKey({ description: "Why another person changed the item before this save" })
@@ -59,6 +60,7 @@ export declare namespace EditorState {
     export interface Encoded {
       readonly _tag: "Open"
       readonly base: StoredItem.Encoded
+      readonly opened: ItemBoxes.Encoded
       readonly initial: ItemBoxes.Encoded
       readonly problems: Problems.Encoded
       readonly notice: O.Option<string>
@@ -156,7 +158,7 @@ export const openEditor = Atom.family((id: string) =>
       const initial = yield* boxesOf(item)
       registry.set(
         itemEditor(id),
-        EditorState.cases.Open.make({ base: item, initial, problems: noProblems, notice: O.none() })
+        EditorState.cases.Open.make({ base: item, opened: initial, initial, problems: noProblems, notice: O.none() })
       )
     })
   )
@@ -172,30 +174,32 @@ const savesOut = Atom.make(HashMap.empty<string, number>()).pipe(Atom.keepAlive)
 /** True while a save of this item is on its way, wherever it was pressed from. */
 export const saveOut = Atom.family((id: string) => Atom.map(savesOut, HashMap.has(id)))
 
-/** One save of an item: the item as the person saw it (its revision), the change, and the boxes as they typed them. */
+/** One save of an item: the base revision, the edit, and the encoded boxes before and after typing. */
 export interface ItemSave {
   readonly base: StoredItem
   readonly edit: ItemEdit
+  readonly opened: ItemBoxes.Encoded
   readonly typed: ItemBoxes.Encoded
 }
 
 /** Where the Items table is, and how its address names a search. */
 const itemsAddress = "/items"
 
+/** The notice shown above the boxes after Edit again combines the two edits. */
+const itemChangedNotice =
+  "The boxes you changed still show what you entered. The other boxes show the latest saved values. Review them before saving."
+
 /**
- * "Edit again" on a save that was not kept: the editor opens with what the person typed, on the item as it stands
- * (`base`), each box the refusal is about marked with its reason (`problems`). When the item's row is not on screen
+ * "Edit again" on a save that was not kept opens the prepared draft. When the item's row is not on screen
  * (they paged on, or opened another screen meanwhile) they are taken to it: the Items table, searched for its SKU.
  * Only where it was saved: after a switch of organization the item is not this one's, and the press says so.
  */
 const editAgain = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly save: ItemSave
-  readonly base: StoredItem
-  readonly problems: Problems
-  readonly notice: O.Option<string>
+  readonly editor: OpenEditor
 }): (() => void) => {
-  const { base, notice, problems, registry, save } = input
+  const { editor, registry } = input
+  const { base } = editor
   const savedAs = registry.get(memberKey)
   return () => {
     if (registry.get(memberKey) !== savedAs) {
@@ -204,7 +208,7 @@ const editAgain = (input: {
       })
       return
     }
-    registry.set(itemEditor(base.id), EditorState.cases.Open.make({ base, initial: save.typed, problems, notice }))
+    registry.set(itemEditor(base.id), editor)
     const drawn = O.isSome(query({ selector: `[data-edit-item="${CSS.escape(base.id)}"]`, root: document }))
     if (!drawn) navigate(`${itemsAddress}?search=${encodeURIComponent(base.sku)}`, { replace: false })
   }
@@ -231,8 +235,7 @@ const sendEdit = (id: StoredItem["id"]) =>
  * Saving one item. Optimistic: the row shows the new values at once, and a refusal takes them back with the reason,
  * offering "Edit again" with what the person typed and the refusal on its boxes. Afterwards the item's import
  * (whether it can still be taken back), the filters' values and the audit trail are asked again. Someone else's save
- * in between is shown, not overwritten: the table shows their values and the form keeps the person's, on their
- * revision, with the notice above it.
+ * in between supplies the revision and values for every box the person left alone.
  */
 export const editItem = Atom.family((id: StoredItem["id"]) =>
   optimisticWrite({
@@ -244,10 +247,18 @@ export const editItem = Atom.family((id: StoredItem["id"]) =>
       })
     ],
     failed: (save) => `${save.base.name} was not saved.`,
-    // The press carries what the person typed: the editor opens on it again rather than make them type it again.
     retry: (save, registry, cause) => ({
       label: "Edit again",
-      onClick: editAgain({ registry, save, base: save.base, problems: itemEditForm.refusal(cause), notice: O.none() })
+      onClick: editAgain({
+        registry,
+        editor: EditorState.cases.Open.make({
+          base: save.base,
+          opened: save.opened,
+          initial: save.typed,
+          problems: itemEditForm.refusal(cause),
+          notice: O.none()
+        })
+      })
     }),
     settled: O.some([...catalogKeys.imports, ...catalogKeys.itemFacets, ...catalogKeys.activity]),
     onAnswer: (saved, _save, registry) => {
@@ -259,20 +270,28 @@ export const editItem = Atom.family((id: StoredItem["id"]) =>
       O.match(changedMeanwhile(error), {
         onNone: () => false,
         onSome: (now) => {
-          // Their values in the table; the person's in the form, on their revision, with no box marked.
           invalidate(catalogKeys.items)
+          const latest = encodeBoxesOf(now)
+          const retry = Result.isSuccess(latest)
+            ? {
+                action: {
+                  label: "Edit again",
+                  onClick: editAgain({
+                    registry,
+                    editor: EditorState.cases.Open.make({
+                      base: now,
+                      opened: latest.success,
+                      initial: keepChangedBoxes(save.typed, save.opened, latest.success),
+                      problems: noProblems,
+                      notice: O.some(itemChangedNotice)
+                    })
+                  })
+                }
+              }
+            : {}
           toast.error("Changed by someone else", {
             description: `${now.name} was changed by someone else just before you saved, so your change was not saved. Their values are showing.`,
-            action: {
-              label: "Edit again",
-              onClick: editAgain({
-                registry,
-                save,
-                base: now,
-                problems: noProblems,
-                notice: O.map(itemEditForm.refusal(Cause.fail(error)).form, (said) => said.sentence)
-              })
-            }
+            ...retry
           })
           return true
         }
@@ -285,11 +304,12 @@ export const saveEditor = Atom.family((id: StoredItem["id"]) =>
   Atom.fnSync<ItemSaving>()((save, ctx) => {
     const editor = ctx.registry.get(itemEditor(id))
     if (EditorState.guards.Open(editor)) {
-      const { base } = editor
+      const { base, opened } = editor
       ctx.set(itemEditor(id), closedEditor)
       ctx.set(editItem(id), {
         base,
         edit: ItemEdit.make({ ...save.edited, revision: base.revision }),
+        opened,
         typed: save.typed
       })
     }

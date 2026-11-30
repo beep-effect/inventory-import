@@ -157,14 +157,22 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   })
 
   // What the span says: the import, how many confirms were asked for, how it ended, and `refused` when none of them
-  // was in force any more. Never the file's name.
-  const takeBackSpan = <E, R>(effect: Effect.Effect<TookBack, E, R>, write: TakeBackWrite) =>
-    effect.pipe(
+  // was in force any more. Never the file's name. The same is logged once, as one Info line.
+  const takeBackSpan = <E, R>(effect: Effect.Effect<TookBack, E, R>, write: TakeBackWrite) => {
+    const asked = { "import.id": write.draft, "import.take_back.confirms": write.confirms.length } as const
+    return effect.pipe(
       Effect.orDie,
-      Span.before({ "import.id": write.draft, "import.take_back.confirms": write.confirms.length }),
+      Span.before(asked),
       Span.after((done) => ({ "import.result": done.kind })),
+      Effect.tap((done) =>
+        Span.line(TookBack.guards.nothingInForce(done) ? "Take-back found nothing in force" : "Took back the import", {
+          ...asked,
+          "import.result": done.kind
+        })
+      ),
       Span.outcome((done) => TookBack.guards.nothingInForce(done))
     )
+  }
 
   const takeBack = Effect.fn("Imports.takeBack")(function* (write: TakeBackWrite): Effect.fn.Return<TookBack, D1Error> {
     const audit = lineOf(write.audit)
