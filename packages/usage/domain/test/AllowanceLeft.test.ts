@@ -13,7 +13,7 @@ import * as DateTime from "effect/DateTime"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
-import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -21,7 +21,7 @@ import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.e
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
 import { dayOf, leftOn } from "../src/Allowance/AllowanceLeft.rules.ts"
-import { AllowanceTodayAnyone } from "./session.ts"
+import { AllowanceTodayAnyone, ana } from "./session.ts"
 
 const lastMinute = DateTime.makeUnsafe("2026-11-26T23:59:59.999Z")
 const midnight = DateTime.makeUnsafe("2026-11-27T00:00:00.000Z")
@@ -36,7 +36,8 @@ describe("leftOn", () => {
   })
 
   it("reads all forty on the day after, though the state still holds the day before's forty", () => {
-    expect(dayOf(midnight)).toBe(thursday + 1)
+    expect(dayOf(lastMinute)).toBe(20_783)
+    expect(dayOf(midnight)).toBe(20_784)
     expect(leftOn(AllowanceTodayState.make({ day: thursday, taken: dailyModelCalls }), dayOf(lastMinute))).toBe(0)
     expect(leftOn(AllowanceTodayState.make({ day: thursday, taken: dailyModelCalls }), dayOf(midnight))).toBe(
       dailyModelCalls
@@ -66,7 +67,7 @@ describe("dayOf", () => {
   // The aggregate works the day out itself (the prover reads its own code); this holds the two to one number.
   it.effect("names the day the allowance counts a call against, on either side of midnight UTC", () =>
     Story.make(Usage, { layer: AllowanceTodayAnyone })(
-      Story.provide(CurrentActor, Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })),
+      Story.provide(CurrentActor, ana),
       Story.clock(DateTime.toEpochMillis(lastMinute)),
       Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "view" })),
       Story.then(

@@ -9,23 +9,31 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import * as A from "effect/Array"
+import { assertFailure } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
+import * as TestClock from "effect/testing/TestClock"
 
 import type * as Domain from "@alchemy.run/domain"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
-import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+import { Command, DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { Roster, UsageTest, ana, as, hal, vic } from "./session.ts"
+import { AllowanceTodayAnyone, Roster, UsageTest, ana, as, hal, vic } from "./session.ts"
 
 /** What a test of the Apis needs: a client of each, in process, and what those clients need. */
 type ApiClients =
@@ -41,21 +49,10 @@ type ApiCallError =
   | Domain.ConsistencyTimeout
   | RpcClientError
 
-/**
- * What a call was refused with, or what it answered when it was taken, as a value a test compares. Here in place of
- * `Effect.flip` only until the mutants' runner reads a test that failed with no message: with `flip`, a call taken that
- * should have been refused fails the test with a value vitest's JSON report gives `null` as its message, and the
- * runner's `TestCase.failureMessages` (`S.Array(S.String)`) then refuses the whole report, so the mutant has no result.
- * The runner's fix is `S.Array(S.NullOr(S.String))`; after it this helper is plain test style, not a rule.
- */
-const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>
-  Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: (answer) => ({ accepted: answer }) })
-
-layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
+layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (it) => {
   it("serve TakeCall to the server only, and AllowanceToday to a member only", () => {
-    expect(A.map(UsageServerApi.commands, (command) => command.tag)).toEqual(["TakeCall"])
-    expect(UsageMemberApi.commands).toEqual([])
-    expect(A.map(UsageMemberApi.serves, (served) => served.kind)).toEqual(["View"])
+    expect(UsageServerApi.serves).toEqual([Command])
+    expect(UsageMemberApi.serves).toEqual([AllowanceToday])
   })
 
   it.effect(
@@ -74,13 +71,22 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "with no session nothing is taken and nothing is read: NotSignedIn",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ApiClients> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
-      const take = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }).pipe(answerOf)
-      expect(take).toBeInstanceOf(NotSignedIn)
-      const read = yield* member.AllowanceToday.get("org_prairie", { atLeast: [] }).pipe(answerOf)
-      expect(read).toBeInstanceOf(NotSignedIn)
+      const notSignedIn = NotSignedIn.make({ reason: "The test names no person of this model." })
+      const take = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }).pipe(Effect.result)
+      assertFailure(take, notSignedIn)
+      const read = yield* member.AllowanceToday.get("org_prairie", { atLeast: [] }).pipe(Effect.result)
+      assertFailure(read, notSignedIn)
+      const watched = yield* member.AllowanceToday.watch("org_prairie").pipe(
+        Stream.take(1),
+        Stream.runDrain,
+        Effect.result
+      )
+      assertFailure(watched, notSignedIn)
+      const authenticated = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [] })
+      expect(authenticated).toBeNull()
     }, Effect.scoped)
   )
 
@@ -90,9 +96,8 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
       const server = yield* UsageServerApi.clientInProcess
       const refused = yield* server
         .TakeCall({ organizationId: "org_prairie", purpose: "check" }, as(vic))
-        .pipe(answerOf)
-      expect(refused).toBeInstanceOf(NotPermitted)
-      expect(refused).toMatchObject({ required: "editor" })
+        .pipe(Effect.result)
+      assertFailure(refused, NotPermitted.make({ required: "editor" }))
     }, Effect.scoped)
   )
 
@@ -102,12 +107,14 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const taken = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
-      const take = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(hal)).pipe(answerOf)
-      expect(take).toBeInstanceOf(AllowanceNotFound)
-      const read = yield* member.AllowanceToday.get("org_prairie", { ...as(hal), atLeast: [taken] }).pipe(answerOf)
-      expect(read).toBeInstanceOf(AllowanceNotFound)
-      const watched = yield* member.AllowanceToday.watch("org_prairie", as(hal)).pipe(Stream.runCollect, answerOf)
-      expect(watched).toBeInstanceOf(AllowanceNotFound)
+      const take = yield* server
+        .TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(hal))
+        .pipe(Effect.result)
+      assertFailure(take, AllowanceNotFound.make({}))
+      const read = yield* member.AllowanceToday.get("org_prairie", { ...as(hal), atLeast: [taken] }).pipe(Effect.result)
+      assertFailure(read, AllowanceNotFound.make({}))
+      const watched = yield* member.AllowanceToday.watch("org_prairie", as(hal)).pipe(Stream.runCollect, Effect.result)
+      assertFailure(watched, AllowanceNotFound.make({}))
       // Their own organization's count is theirs to read.
       const own = yield* member.AllowanceToday.get("org_harbor", { ...as(hal), atLeast: [] })
       expect(own).toBeNull()
@@ -125,27 +132,70 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
       const delivered = yield* Queue.unbounded<unknown>()
       const watching = yield* member.AllowanceToday.watch("org_prairie", as(vic)).pipe(
         Stream.runForEach((state) => Queue.offer(delivered, state)),
-        answerOf,
+        Effect.result,
         Effect.forkScoped
       )
       // The watch has delivered the count as it is before the member is removed.
       const before = yield* Queue.take(delivered)
       expect(before).toMatchObject({ state: seen })
+      const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
+      const whileAuthorized = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [second] })
+      expect(whileAuthorized).toMatchObject({ taken: 2 })
+      const update = yield* Queue.take(delivered)
+      expect(update).toMatchObject({ state: whileAuthorized })
       yield* roster.remove(vic)
       yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
       const ended = yield* Fiber.join(watching)
-      expect(ended).toBeInstanceOf(AllowanceNotFound)
+      assertFailure(ended, AllowanceNotFound.make({}))
       // The change that ended it was never delivered.
       const after = yield* Queue.clear(delivered)
       expect(after).toEqual([])
       // A new read by the removed member is refused too; a member still in reads the change.
-      const read = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [] }).pipe(answerOf)
-      expect(read).toBeInstanceOf(AllowanceNotFound)
+      const read = yield* member.AllowanceToday.get("org_prairie", { ...as(vic), atLeast: [] }).pipe(Effect.result)
+      assertFailure(read, AllowanceNotFound.make({}))
       const stillIn = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [] })
       expect(seen).not.toBeNull()
       expect(O.map(O.fromNullOr(stillIn), (state) => state.taken)).toEqual(
-        O.map(O.fromNullOr(seen), (state) => state.taken + 1)
+        O.map(O.fromNullOr(seen), (state) => state.taken + 2)
       )
     }, Effect.scoped)
+  )
+
+  it.effect(
+    "stamps a call on the next UTC day when the test clock crosses midnight",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
+      yield* DateTime.makeUnsafe("2026-11-26T23:59:59.999Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const server = yield* UsageServerApi.clientInProcess
+      const member = yield* UsageMemberApi.clientInProcess
+      const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
+      const before = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [first] })
+      expect(before).toEqual({ day: 20_783, taken: 1 })
+
+      yield* TestClock.adjust("1 millis")
+      const second = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
+      const after = yield* member.AllowanceToday.get("org_prairie", { ...as(ana), atLeast: [second] })
+      expect(after).toEqual({ day: 20_784, taken: 1 })
+    }, Effect.scoped)
+  )
+})
+
+layer(AllowanceTodayAnyone)("AllowanceToday validator", (it) => {
+  it.effect(
+    "reports an invalid session ID as a tagged invariant defect",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, typeof AllowanceToday.Validator.Identifier> {
+      const validator = yield* AllowanceToday.Validator
+      const actor = Actor.make({ ...ana, memberId: "invalid member id" })
+      const validate = flow(
+        validator.validate,
+        Effect.mapError(() => AllowanceNotFound.make({}))
+      )
+      const exit = yield* validate({ mode: "get", key: Allowance.ref(ana.organizationId) }, null).pipe(
+        Effect.provideService(CurrentActor, actor),
+        Effect.exit
+      )
+      const defect = Exit.findDefect(exit)
+      expect(defect).toMatchObject({ success: expect.any(Invariant) })
+      expect(defect).toMatchObject({ success: { message: "Usage session supplied invalid kernel IDs" } })
+    })
   )
 })

@@ -22,6 +22,7 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
@@ -33,9 +34,14 @@ import { AllowanceNotFound } from "./Allowance.rejection.ts"
 export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonly brand: unique symbol }>()(
   S.Struct({
     day: S.Int.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
-    taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day took" }))
+    taken: S.Natural.pipe(S.annotateKey({ description: "How many calls that day took" }))
   }).annotate({ description: "The day of an organization's last model call, and how many calls that day took" })
-) {}
+) {
+  /** Count one call on its event's UTC day. */
+  static countCallOn(s: AllowanceTodayState, day: number): AllowanceTodayState {
+    return AllowanceTodayState.make(day === s.day ? { day: s.day, taken: s.taken + 1 } : { day, taken: 1 })
+  }
+}
 /** `AllowanceTodayState` on the wire. */
 export declare namespace AllowanceTodayState {
   export interface Encoded {
@@ -55,8 +61,7 @@ export class AllowanceToday extends Domain.View(
     state: AllowanceTodayState,
     initial: AllowanceTodayState.make({ day: 0, taken: 0 }),
     evolve: {
-      CallTaken: (s, e) =>
-        AllowanceTodayState.make(e.day === s.day ? { day: s.day, taken: s.taken + 1 } : { day: e.day, taken: 1 })
+      CallTaken: (s, e) => AllowanceTodayState.countCallOn(s, e.day)
     },
     // The library's count of changes to what the view computes, 0 by default (`@alchemy.run/domain/src/View.ts:260`):
     // a bump rebuilds every key from the history. The view has never been deployed, so nothing is rebuilt from an
@@ -84,10 +89,14 @@ export const AllowanceTodayLive = AllowanceToday.toLayer(
     > {
       const actor = yield* CurrentActor
       if (request.key.id !== actor.organizationId) return yield* AllowanceNotFound.make({})
-      const stillIn = yield* sessions.memberNow({
-        id: MemberId.make(actor.memberId),
-        organizationId: OrganizationId.make(actor.organizationId)
-      })
+      const ids = yield* Effect.all(
+        {
+          id: MemberId.makeEffect(actor.memberId),
+          organizationId: OrganizationId.makeEffect(actor.organizationId)
+        },
+        { concurrency: 1 }
+      ).pipe(Effect.catch(() => Effect.die(Invariant.make({ message: "Usage session supplied invalid kernel IDs" }))))
+      const stillIn = yield* sessions.memberNow(ids)
       if (O.isNone(stillIn)) return yield* AllowanceNotFound.make({})
     })
   })

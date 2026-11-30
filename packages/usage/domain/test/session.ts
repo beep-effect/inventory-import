@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -17,7 +18,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Headers from "effect/http/Headers"
 
-import * as Domain from "@alchemy.run/domain"
+import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -135,11 +136,15 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
 /** The view's `validate`, on a member record where everyone is still in: what a story and Verify are given. */
 export const AllowanceTodayAnyone = AllowanceTodayLive.pipe(Layer.provide(EveryoneStillIn))
 
+const memoryOnTestClock = Layer.unwrap(
+  Clock.clockWith((clock) => Effect.succeed(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer))
+)
+
 /** The usage model in memory, its view's `validate` given, and the test session in front of it. */
 export const UsageTest = Layer.merge(SessionTest, SessionSaidPerCall).pipe(
   Layer.provideMerge(
     Usage.layer(AllowanceTodayLive).pipe(
-      Layer.provide(Domain.InMemory),
+      Layer.provide(memoryOnTestClock),
       Layer.provide(SessionLookupTest),
       Layer.provideMerge(RosterTest)
     )

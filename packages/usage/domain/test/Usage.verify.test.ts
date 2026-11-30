@@ -24,10 +24,13 @@ import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type { BadArgument, PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { Story } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
@@ -49,16 +52,25 @@ const DEPTH = 3
  */
 const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
 
+const RuleKind = LiteralKit([
+  "invariant",
+  "transition",
+  "relation",
+  "model invariant",
+  "eventually",
+  "sometimes"
+]).annotate({ description: "The rule kinds written by Verify" })
+
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */
 const LockFile = S.fromJsonString(
   S.Struct({
-    version: S.Literal(1),
-    rules: S.Record(S.String, S.Record(S.String, S.Struct({ kind: S.String, source: S.String })))
+    version: S.tag(1),
+    rules: S.Record(S.String, S.Record(S.String, S.Struct({ kind: RuleKind, source: S.String })))
   })
 ).annotate({ description: "The lock file Verify keeps beside this test" })
 
 /** The kinds of rule a proof covers: an aggregate's invariant and transition, a decision's rule, a relation. */
-const provedKinds = ["invariant", "transition", "relation"]
+const provedKinds = RuleKind.pick(["invariant", "transition", "relation"])
 
 /** The rules the lock keeps that must stay proved, by the names the report gives them. */
 const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -72,7 +84,7 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
   const lock = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(LockFile)))
   const rules = yield* Effect.fromOption(R.get(lock.rules, Usage.modelName))
   const proved = A.map(
-    A.filter(R.toEntries(rules), ([, rule]) => A.contains(provedKinds, rule.kind)),
+    A.filter(R.toEntries(rules), ([, rule]) => S.is(provedKinds)(rule.kind)),
     ([name]) => name
   )
   // An empty list would require nothing: a lock with no rule a proof covers is a broken lock, not a pass.
@@ -82,6 +94,21 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
 }, Effect.orDie)
 
 layer(NodeServices.layer)("Usage", (it) => {
+  it.effect(
+    "refuses an unknown lock rule kind and a missing or unsupported version",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const decode = S.decodeEffect(LockFile)
+      const unknownKind = yield* Effect.result(
+        decode('{"version":1,"rules":{"Usage":{"Rule":{"kind":"invarant","source":"true"}}}}')
+      )
+      const missing = yield* Effect.result(decode('{"rules":{}}'))
+      const unsupported = yield* Effect.result(decode('{"version":2,"rules":{}}'))
+      expect(Result.isFailure(unknownKind)).toBe(true)
+      expect(Result.isFailure(missing)).toBe(true)
+      expect(Result.isFailure(unsupported)).toBe(true)
+    })
+  )
+
   it.effect(
     "every rule the lock keeps of a kind a proof covers is proved, the others hold in every sequence of up to three commands, and every command can be taken",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
