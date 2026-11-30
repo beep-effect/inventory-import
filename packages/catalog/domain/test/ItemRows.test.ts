@@ -21,6 +21,8 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { RuntimeContext } from "alchemy/RuntimeContext"
@@ -29,15 +31,19 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import type { ChangedSince } from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { CatalogApi } from "../src/Catalog.api.ts"
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
@@ -142,23 +148,23 @@ const handed = (...batches: ReadonlyArray<ReadonlyArray<ItemRowsInput>>): Effect
 describe("ItemRows, each event handed twice to its handler", () => {
   it.effect(
     "one ItemCreated handed twice writes one row, and the second hand writes nothing over a later replace",
-    () =>
-      Effect.gen(function* () {
-        const create = input(created, 1)
-        const once = yield* handed([create], [create])
-        expect(HashMap.size(once.rows)).toBe(1)
-        expect(HashMap.get(once.rows, bolt)).toEqual(O.some(rowAsFirst))
-        // Handed again after the replace was written, as a batch tried again from its start is.
-        const late = yield* handed([create], [input(replaced, 2)], [create])
-        expect(HashMap.size(late.rows)).toBe(1)
-        expect(HashMap.get(late.rows, bolt)).toEqual(
-          O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
-        )
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const create = input(created, 1)
+      const once = yield* handed([create], [create])
+      expect(HashMap.size(once.rows)).toBe(1)
+      expect(HashMap.get(once.rows, bolt)).toEqual(O.some(rowAsFirst))
+      // Handed again after the replace was written, as a batch tried again from its start is.
+      const late = yield* handed([create], [input(replaced, 2)], [create])
+      expect(HashMap.size(late.rows)).toBe(1)
+      expect(HashMap.get(late.rows, bolt)).toEqual(
+        O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+      )
+    })
   )
 
-  it.effect("one ItemReplaced handed twice keeps one copy, holding what was there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "one ItemReplaced handed twice keeps one copy, holding what was there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const replace = input(replaced, 2)
       const state = yield* handed([input(created, 1), replace], [input(created, 1), replace])
       expect(state.copies).toEqual([copyOfFirst])
@@ -168,8 +174,9 @@ describe("ItemRows, each event handed twice to its handler", () => {
     })
   )
 
-  it.effect("an ItemReplaced then an ItemRestored leaves the row and its version as before the replace", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an ItemReplaced then an ItemRestored leaves the row and its version as before the replace",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const restore = input(restored, 3)
       const state = yield* handed([input(created, 1), input(replaced, 2), restore], [restore])
       expect(HashMap.get(state.rows, bolt)).toEqual(O.some(rowAsFirst))
@@ -177,8 +184,9 @@ describe("ItemRows, each event handed twice to its handler", () => {
     })
   )
 
-  it.effect("an ItemRemoved deletes the row, and handed again after a later create deletes nothing more", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an ItemRemoved deletes the row, and handed again after a later create deletes nothing more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const remove = input(removed, 2)
       const state = yield* handed([input(created, 1), remove], [input(created, 3)], [remove])
       // The create at 3 brought the bolt back; the removal at 2, handed again, is already written.
@@ -219,8 +227,13 @@ const hosted = Effect.gen(function* () {
 })
 
 describe("ItemRows on the memory host, from the item's own commands", () => {
-  it.effect("a create, a replace, its take-back and the first import's take-back leave the rows their events say", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a create, a replace, its take-back and the first import's take-back leave the rows their events say",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ConsistencyTimeout | ItemNotFound | ChangedSince | RpcClientError.RpcClientError,
+      Scope.Scope
+    > {
       const { client, sent } = yield* hosted
       const afterCreate = yield* sent(
         client.CreateItem({
@@ -257,6 +270,6 @@ describe("ItemRows on the memory host, from the item's own commands", () => {
 
       const afterRemove = yield* sent(client.RemoveItem({ ...prairie, after: "v1", importId: first }))
       expect(HashMap.size(afterRemove.rows)).toBe(0)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 })

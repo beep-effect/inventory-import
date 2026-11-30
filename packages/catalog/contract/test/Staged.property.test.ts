@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import type * as Brand from "effect/Brand"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -114,14 +115,13 @@ describe("a staged head's notes", () => {
   it.effect.prop(
     "a file stored with more notes than an upload may send still reads, as the server reads it back",
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
-    ([head, note]) =>
-      Effect.gen(function* () {
-        const stored = StagedHead.make({ ...head, notes: [...head.notes, ...copies(note, maxNotes + 1)] })
-        const json = yield* S.encodeEffect(StagedHeadJson)(stored)
-        const read = yield* S.decodeEffect(StagedHeadJson)(json)
-        expect(read.notes.length).toBe(head.notes.length + 1001)
-        expect(read).toEqual(stored)
-      }),
+    Effect.fnUntraced(function* ([head, note]): Effect.fn.Return<void, S.SchemaError> {
+      const stored = StagedHead.make({ ...head, notes: [...head.notes, ...copies(note, maxNotes + 1)] })
+      const json = yield* S.encodeEffect(StagedHeadJson)(stored)
+      const read = yield* S.decodeEffect(StagedHeadJson)(json)
+      expect(read.notes.length).toBe(head.notes.length + 1001)
+      expect(read).toEqual(stored)
+    }),
     { arbitrary: { runs: 10 } }
   )
 
@@ -195,13 +195,21 @@ describe("the start of an upload", () => {
   it.effect.prop(
     "says which field is wrong when its pieces cannot carry its rows: the number of pieces",
     [Arbitrary.schema(UploadStart)],
-    ([start]) =>
-      Effect.gen(function* () {
-        const wire = yield* S.encodeEffect(UploadStart)(start)
-        const refused = yield* Effect.flip(S.decodeEffect(UploadStart)({ ...wire, chunkCount: wire.rowCount + 1 }))
-        const issues = SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues
-        expect(A.map(issues, (issue) => issue.path)).toEqual([["chunkCount"]])
-      }),
+    Effect.fnUntraced(function* ([start]): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | {
+          readonly key: string & Brand.Brand<"UploadKey">
+          readonly head: UploadHead
+          readonly rowCount: number
+          readonly chunkCount: number
+        }
+    > {
+      const wire = yield* S.encodeEffect(UploadStart)(start)
+      const refused = yield* Effect.flip(S.decodeEffect(UploadStart)({ ...wire, chunkCount: wire.rowCount + 1 }))
+      const issues = SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues
+      expect(A.map(issues, (issue) => issue.path)).toEqual([["chunkCount"]])
+    }),
     runs
   )
 

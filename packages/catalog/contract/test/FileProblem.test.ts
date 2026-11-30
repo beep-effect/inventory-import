@@ -57,27 +57,29 @@ const send = (body: unknown) =>
         HttpRouter.toWebHandler
       )
     ),
-    ({ handler }) =>
-      Effect.gen(function* () {
-        const text = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(body)
-        const response = yield* Effect.promise(() =>
-          handler(
-            new Request("http://localhost/stage", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: text
-            })
-          )
+    Effect.fnUntraced(function* ({
+      handler
+    }): Effect.fn.Return<{ readonly status: number; readonly json: unknown }, S.SchemaError> {
+      const text = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(body)
+      const response = yield* Effect.promise(() =>
+        handler(
+          new Request("http://localhost/stage", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: text
+          })
         )
-        const json: unknown = yield* Effect.promise(() => response.json())
-        return { status: response.status, json }
-      }),
+      )
+      const json: unknown = yield* Effect.promise(() => response.json())
+      return { status: response.status, json }
+    }),
     ({ dispose }) => Effect.promise(() => dispose())
   )
 
 describe("a file that cannot be staged", () => {
-  it.effect("is answered with 200 and its problem as data, and a file that can with what was made", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is answered with 200 and its problem as data, and a file that can with what was made",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // The body is the outcome as the wire carries it: each value built with its constructor, then encoded as JSON.
       const wire = S.encodeEffect(S.toCodecJson(StagingOutcome(Staged)))
       const empty = yield* send({ fileName: "items.csv", rows: 0 })
@@ -93,8 +95,9 @@ describe("a file that cannot be staged", () => {
     })
   )
 
-  it.effect("reads back as the same problem, with a heading for each kind", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads back as the same problem, with a heading for each kind",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const outcome = StagingOutcome(Staged)
       const problem = fileProblem.tooManyRows({ fileName: "stock.xlsx", rows: 60_000, limit: 50_000 })
       const encoded = yield* S.encodeEffect(S.toCodecJson(outcome))(Result.fail(problem))

@@ -33,8 +33,9 @@ const rowJson =
   '{"rowNumber":2,"cells":[{"text":"Fiberglass Crate"},{"text":""},{"text":"XRR-0266"},{"text":"false"},{"text":"2025-02-26"},{"text":"2024-01-03"},{"text":"3911"},{"text":"fragile"},{"text":"BX"},{"text":"packaging"},{"text":"Fiberglass crate, general purpose"},{"text":"4.58"}]}'
 
 describe("stored JSON", () => {
-  it.effect("a decision, the column choices, a file's head and a staged row decode and encode to the same bytes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a decision, the column choices, a file's head and a staged row decode and encode to the same bytes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       yield* sameBytes('{"accepted":["quantityOnHand"]}', S.fromJsonString(RowDecision))
       yield* sameBytes('{"out":true}', S.fromJsonString(RowDecision))
       const Choices = MappingChoice.pipe(S.Array, S.fromJsonString)
@@ -49,8 +50,9 @@ describe("stored JSON", () => {
 })
 
 describe("stocking", () => {
-  it.effect("is what the two stored columns say, and says them back; active with a day has no way to be written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is what the two stored columns say, and says them back; active with a day has no way to be written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const pairs = [
         { isActive: true, discontinuedOn: O.none<string>(), kind: "active" },
         { isActive: false, discontinuedOn: O.none<string>(), kind: "inactive" },
