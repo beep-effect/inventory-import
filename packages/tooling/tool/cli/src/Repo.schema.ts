@@ -5,7 +5,9 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -31,10 +33,20 @@ const names = S.Record(S.String, S.Unknown)
  */
 export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbol }>($I`BeepBlock`)(
   {
-    family: S.optionalKey(S.String).pipe(S.annotateKey({ description: "foundation, drivers, kernel, context, ..." })),
-    context: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The bounded context of a context package" })),
-    layer: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "contract, domain, host or web of a context; review or library of ui-system" })
+    family: S.String.pipe(
+      S.annotateKey({ description: "foundation, drivers, kernel, context, ..." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    context: S.String.pipe(
+      S.annotateKey({ description: "The bounded context of a context package" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    layer: S.String.pipe(
+      S.annotateKey({ description: "contract, domain, host or web of a context; review or library of ui-system" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   },
   $I.annote("BeepBlock", { description: "A workspace's family, and for a context package its context and layer" })
@@ -56,25 +68,50 @@ export declare namespace BeepBlock {
  */
 export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol }>($I`Manifest`)(
   {
-    name: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The package's name" })),
+    name: S.String.pipe(
+      S.annotateKey({ description: "The package's name" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     workspaces: S.String.pipe(
       S.Array,
-      S.optionalKey,
-      S.annotateKey({ description: "The workspace globs: only the repository's root has them" })
+      S.annotateKey({ description: "The workspace globs: only the repository's root has them" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     scripts: S.Record(S.String, S.String).pipe(
       S.annotateKey({ description: "Commands the workspace provides; no scripts when the field is absent" }),
       S.withConstructorDefault(Effect.succeed({})),
       S.withDecodingDefaultTypeKey(Effect.succeed({}))
     ),
-    exports: S.optionalKey(names).pipe(S.annotateKey({ description: "The export map, entry to target" })),
-    dependencies: S.optionalKey(names).pipe(S.annotateKey({ description: "Run-time dependencies" })),
-    devDependencies: S.optionalKey(names).pipe(S.annotateKey({ description: "Development dependencies" })),
-    peerDependencies: S.optionalKey(names).pipe(S.annotateKey({ description: "Peer dependencies" })),
-    beep: S.optionalKey(BeepBlock).pipe(S.annotateKey({ description: "What kind of package this is" }))
+    exports: names.pipe(
+      S.annotateKey({ description: "The export map, entry to target" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    ),
+    dependencies: names.pipe(
+      S.annotateKey({ description: "Run-time dependencies" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    ),
+    devDependencies: names.pipe(
+      S.annotateKey({ description: "Development dependencies" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    ),
+    peerDependencies: names.pipe(
+      S.annotateKey({ description: "Peer dependencies" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    ),
+    beep: BeepBlock.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
   },
   $I.annote("Manifest", { description: "The parts of a package.json the repository's rules read" })
-) {}
+) {
+  /** Dependency names in runtime, development, and peer order, including repeats. */
+  static readonly dependencyNames = (manifest: Manifest): ReadonlyArray<string> =>
+    A.flatMap([manifest.dependencies, manifest.devDependencies, manifest.peerDependencies], R.keys)
+}
 
 /** The encoded value of `Manifest`, written out. */
 export declare namespace Manifest {

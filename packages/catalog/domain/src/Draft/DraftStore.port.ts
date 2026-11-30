@@ -18,10 +18,13 @@ import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFie
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 
+import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
+import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import type { DraftFact } from "./values/DraftFact.value.ts"
 import type { DraftRead } from "./values/DraftRead.value.ts"
 import type { DraftWrite } from "./values/DraftWrite.value.ts"
+import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
  * What an import's review is compared against when a match is read: its staged file, the organization's stored items
@@ -46,6 +49,16 @@ export type DraftCompared = {
 export interface DraftStoreShape {
   /** The organization of the staged import, including before any act. */
   readonly organizationOf: (importId: ImportKey) => Effect.Effect<O.Option<string>>
+  /** One member's decisions, newest decision or undo first, strictly before the cursor when given. */
+  readonly mySteps: {
+    (by: string, before: number, take: number): (self: ImportKey) => Effect.Effect<ReadonlyArray<DecisionStep>>
+    (self: ImportKey, by: string, before: number, take: number): Effect.Effect<ReadonlyArray<DecisionStep>>
+  }
+  /** The undo input for an actor's current decision, identified by its change. */
+  readonly undoLevel: {
+    (by: string, change: Change): (self: ImportKey) => Effect.Effect<O.Option<UndoLevel>>
+    (self: ImportKey, by: string, change: Change): Effect.Effect<O.Option<UndoLevel>>
+  }
   /** The facts earlier inputs of the import wrote, in any order. */
   readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>>
   /** What the import's review is compared against. */

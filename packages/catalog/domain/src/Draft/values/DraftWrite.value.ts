@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { TakenBack } from "../../Import/values/TakenBack.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
+import { DecisionHistory } from "./DecisionHistory.value.ts"
 import { DecisionRow } from "./DecisionRow.value.ts"
 import { DraftFact } from "./DraftFact.value.ts"
 import { DraftPlace } from "./DraftPlace.value.ts"
@@ -35,6 +36,7 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import written" })),
     start: DraftStart.pipe(S.OptionFromOptionalKey),
+    decisionHistory: S.Array(DecisionHistory).annotateKey({ description: "The review history through this place" }),
     place: InputPlace,
     facts: S.Array(DraftFact).pipe(S.annotateKey({ description: "The facts the input adds" })),
     decisions: S.Array(DecisionRow).pipe(S.annotateKey({ description: "Each touched row's decision as it reads now" })),
@@ -56,6 +58,7 @@ export declare namespace DraftWrite {
   export interface Encoded {
     readonly importId: string
     readonly start?: DraftStart.Encoded
+    readonly decisionHistory: ReadonlyArray<DecisionHistory.Encoded>
     readonly place: InputPlace.Encoded
     readonly facts: ReadonlyArray<DraftFact.Encoded>
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>

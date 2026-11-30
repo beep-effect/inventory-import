@@ -10,6 +10,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import type * as Path from "effect/Path"
 
 import * as Prove from "@alchemy.run/domain/Prove"
@@ -26,11 +27,17 @@ const broken = (rule: string): RegExp =>
       '\\{ status: "Running", reading: 0, unit: "kWh", sealed: true, steps: -?\\d+, place: \\{ room: "[^"]*", floor: 1 \\}, label: null, multiplier: 2 \\}\\n'
   )
 
-const unread = (rule: string, command: string, field: string, schema: string): RegExp =>
-  new RegExp(
-    `✗ ${rule}\\n\\s+✗ ${command}: not supported\\n.*\\n\\s+` +
-      `leaves ${field} of ${schema}.make to a default the prover does not read\\n`
-  )
+const unread: {
+  (command: string, field: string, schema: string): (rule: string) => RegExp
+  (rule: string, command: string, field: string, schema: string): RegExp
+} = dual(
+  4,
+  (rule: string, command: string, field: string, schema: string): RegExp =>
+    new RegExp(
+      `✗ ${rule}\\n\\s+✗ ${command}: not supported\\n.*\\n\\s+` +
+        `leaves ${field} of ${schema}.make to a default the prover does not read\\n`
+    )
+)
 
 layer(NodeServices.layer)("a struct made without the fields that have a constructor default", (it) => {
   it.effect(

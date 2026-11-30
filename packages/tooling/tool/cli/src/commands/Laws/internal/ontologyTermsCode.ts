@@ -13,12 +13,14 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
-import type { Unread } from "./budget.ts"
-import { parseFailure, unreadable } from "./budget.ts"
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode } from "./tryCode.ts"
@@ -67,15 +69,47 @@ export interface ImportAt {
   readonly typeOnly: boolean
 }
 
-/** What reading one file gives, or where and why the law stopped. */
-export interface OntologyTermsRead {
-  readonly uses: ReadonlyArray<HelperUse>
-  readonly declarations: ReadonlyArray<Declaration>
-  /** The lines where a mark's annotation key is written by hand, with the key. */
-  readonly handKeys: ReadonlyArray<{ readonly line: number; readonly key: string }>
-  readonly imports: ReadonlyArray<ImportAt>
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+const $I = $RepoCliId.create("commands/Laws/internal/ontologyTermsCode")
+
+class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Read", {
+    uses: S.Array(
+      S.Struct({
+        line: S.Int,
+        helper: S.String,
+        from: S.String,
+        literal: S.Boolean,
+        owner: S.Option(S.String)
+      })
+    ),
+    declarations: S.Array(
+      S.Struct({
+        name: S.String,
+        line: S.Int,
+        constant: S.Boolean,
+        reads: S.Array(S.String)
+      })
+    ),
+    handKeys: S.Array(S.Struct({ line: S.Int, key: S.String })),
+    imports: S.Array(S.Struct({ line: S.Int, specifier: S.String, typeOnly: S.Boolean }))
+  }).pipe($I.annoteSchema("Read", { description: "Evidence from the ontology marks and imports in a parsed file" }))
+) {}
+
+class Stopped extends S.Opaque<Stopped, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Stopped", {
+    line: S.Int,
+    unread: Unread.schema
+  }).pipe($I.annoteSchema("Stopped", { description: "Where and why the ontology scanner stopped" }))
+) {}
+
+const OntologyTermsRead = S.Union([Read, Stopped]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annoteSchema("OntologyTermsRead", { description: "The result of reading a file for the ontology terms law" })
+)
+type OntologyTermsRead = typeof OntologyTermsRead.Type
+
+/** Dispatches on the scanner result. */
+export const matchOntologyTermsRead = OntologyTermsRead.match
 
 const isString = (node: Node): boolean => node.type === "Literal" && P.isString(node["value"])
 const stringOf = (node: Node): O.Option<string> =>
@@ -288,22 +322,21 @@ const importing = ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDecl
 /**
  * What `source` says of the vocabulary's marks.
  *
- * @example readOntologyTerms({ file: "a.ts", source: 'import { vocabulary } from "./Terms.vocab.ts"' }).imports.length // 1
+ * @example readOntologyTerms({ file: "a.ts", source: 'import { vocabulary } from "./Terms.vocab.ts"' })._tag // "Read"
  */
 export const readOntologyTerms = (input: { readonly file: string; readonly source: string }): OntologyTermsRead => {
   const lineOf = linesOf(input.source)
-  const none: Omit<OntologyTermsRead, "unread"> = { uses: [], declarations: [], handKeys: [], imports: [] }
   const refused = unreadable(input.source)
   if (refused !== undefined) {
-    return { ...none, unread: O.some({ line: lineOf(refused.at), unread: refused.unread }) }
+    return Stopped.make({ line: lineOf(refused.at), unread: refused.unread })
   }
   const parsed = parseSync(input.file, input.source)
   const failed = parseFailure(parsed.errors)
-  if (failed !== undefined) {
-    return { ...none, unread: O.some({ line: lineOf(failed.at), unread: failed.unread }) }
+  if (O.isSome(failed)) {
+    return Stopped.make({ line: lineOf(failed.value.at), unread: failed.value.unread })
   }
   const program: unknown = parsed.program
-  if (!isNode(program)) return { ...none, unread: O.none() }
+  if (!isNode(program)) return Read.make({ uses: [], declarations: [], handKeys: [], imports: [] })
 
   // The names this file knows the helpers by, each with the module it comes from: `import { aboutClass as mark }`,
   // and a namespace they are read from. An import of types brings no helper.
@@ -565,5 +598,5 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       declarations.push({ name, line: lineOf(node.start), constant, reads: read(node, O.some(name)) })
     }
   }
-  return { uses, declarations, handKeys, imports, unread: O.none() }
+  return Read.make({ uses, declarations, handKeys, imports })
 }

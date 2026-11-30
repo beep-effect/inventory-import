@@ -286,7 +286,9 @@ sign-in secret into `.dev.vars` the first time).
   editor for one item (`ItemEditor.screen.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
 - **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
-  it, and the audit trail of uploads, imports, take-backs and changes of role.
+  it, and the audit trail of uploads, imports, take-backs and changes of role. A confirm or take-back that failed on our
+  side is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
+  name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
 - **People** (`@inventory/access-web/People`): who is in the organization; an admin adds a person by the email they
   signed up with, changes a role or removes someone, and the organization always keeps an admin.
 - **One model service** (`@beep/openrouter`, set up by the app in `src/server/Model.layer.ts` and asked through `@inventory/catalog-host/Model`) with **one daily allowance** (the usage context's `ModelAllowanceGateway`, 40 calls a
@@ -312,10 +314,9 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
   public/samples/       The sample files the Upload step offers.
   cli/                  The app's own commands (`bun cli/src/bin.main.ts <group> <command>`, run by the package.json
                         lines): the local database, sign-in's schema, the dev server over HTTPS, the telemetry
-                        stack, the build's checks, the readers' snapshots and Lighthouse.
+                        stack, the build's checks, the readers' snapshots, Lighthouse and the two browser journeys
+                        (`journey grid-keys`, `journey two-reviewers`).
   src/build/            What the build reads: the production identity check's markers.
-  scripts/              The two browser journeys (`grid:keys`, `two-reviewers`) and the stylesheet's import walk,
-                        waiting for their ports (goals/commands-only).
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
                         models on Durable Objects, the usage model first. `src/ModelWorker.main.ts` is the Worker, its one
                         export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under

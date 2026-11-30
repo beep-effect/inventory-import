@@ -27,17 +27,21 @@ const columns = [
   ReviewColumn.make({ display: identity, id: "sku", label: "SKU" })
 ]
 const problemKinds = [ProblemKind.make({ id: "unit", label: "Unit", tone: "decision", fixable: false })]
-const held = (line: number, reason: string, cells: { readonly name: string; readonly sku: string }) =>
+const held = (row: {
+  readonly line: number
+  readonly reason: string
+  readonly cells: { readonly name: string; readonly sku: string }
+}) =>
   ReviewRow.make({
-    id: `row-${line}`,
-    line,
-    cells,
-    problem: O.some(Problem.make({ kind: "unit", reason: O.some(reason) }))
+    id: `row-${row.line}`,
+    line: row.line,
+    cells: row.cells,
+    problem: O.some(Problem.make({ kind: "unit", reason: O.some(row.reason) }))
   })
 const rows = [
-  held(2, 'Unit is "ea, each"', { name: "Bracket, 40 mm", sku: "=SUM(A1)" }),
-  held(3, "Two lines\nhere", { name: 'Bolt "M6"', sku: "+1" }),
-  held(4, "Old Mac line\rend", { name: "-5", sku: "@cmd" }),
+  held({ line: 2, reason: 'Unit is "ea, each"', cells: { name: "Bracket, 40 mm", sku: "=SUM(A1)" } }),
+  held({ line: 3, reason: "Two lines\nhere", cells: { name: 'Bolt "M6"', sku: "+1" } }),
+  held({ line: 4, reason: "Old Mac line\rend", cells: { name: "-5", sku: "@cmd" } }),
   ReviewRow.make({ id: "row-5", line: 5, cells: { name: "Washer", sku: "WSH-1" } })
 ]
 const file = heldCsv({

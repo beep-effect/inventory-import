@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -76,7 +77,8 @@ export class Command extends Domain.Command(
       patch: Patch.pipe(commandText(GroupPatches)),
       rows: Rows.pipe(commandText(GroupRows)),
       count: Size,
-      label: Label
+      label: Label,
+      redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
     },
     events: [GroupDecided.Event, GroupCounted.Event],
     rejects: [NotPermitted, ImportNotFound, NotOpen, StepTaken, ConfirmedSince, ReviewMovedOn, MatchedSince],
@@ -88,6 +90,23 @@ export class Command extends Domain.Command(
   },
   { description: "Decide a group of rows as one act, from a screen that has every change of the import" }
 ) {}
+
+/** The encoded DecideGroup command, including the optional Redo marker. */
+export declare namespace Command {
+  export interface Encoded {
+    readonly _tag: "DecideGroup"
+    readonly importId: string
+    readonly step: string
+    readonly opening: number
+    readonly seen: number
+    readonly madeOn: number
+    readonly patch: string
+    readonly rows: string
+    readonly count: number
+    readonly label: string
+    readonly redoes?: number | undefined
+  }
+}
 
 /** What the decision reads for `DecideGroup`: the import, and the group the command names. */
 type Reads = {
@@ -133,6 +152,7 @@ export const decide: {
     if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })
     if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })
     const change = life.state.changes + 1
+    const redoes = O.fromUndefinedOr(cmd.redoes)
     return [
       group.record(
         GroupDecided.Event.make({
@@ -156,7 +176,8 @@ export const decide: {
           rows: cmd.count,
           label: cmd.label,
           by: actor.memberId,
-          top: change
+          top: change,
+          ...(O.isSome(redoes) ? { redoes: redoes.value } : {})
         })
       )
     ]

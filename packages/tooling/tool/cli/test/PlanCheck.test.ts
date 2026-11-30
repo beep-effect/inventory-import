@@ -13,8 +13,11 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+
+import { ts } from "ts-morph"
 
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
@@ -28,6 +31,41 @@ import {
 } from "../src/commands/Infra/PlanCheck.check.ts"
 import { modelWorkerSource, stackSource } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
+
+const suppliesCollector = (source: string): boolean => {
+  const file = ts.createSourceFile(stackSource, source, ts.ScriptTarget.Latest, true)
+  const printer = ts.createPrinter({ removeComments: true })
+  const memberCall = (node: ts.Node, owner: string, member: string): node is ts.CallExpression =>
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    ts.isIdentifier(node.expression.expression) &&
+    node.expression.expression.text === owner &&
+    node.expression.name.text === member
+
+  const visit = (node: ts.Node): true | undefined => {
+    if (
+      ts.isYieldExpression(node) &&
+      P.isNotUndefined(node.asteriskToken) &&
+      P.isNotUndefined(node.expression) &&
+      memberCall(node.expression, "ModelWorker", "pipe") &&
+      A.some(node.expression.arguments, (argument) => {
+        if (!memberCall(argument, "Effect", "provideService")) return false
+        const [service, value] = argument.arguments
+        return (
+          P.isNotUndefined(service) &&
+          ts.isIdentifier(service) &&
+          service.text === "ModelWorkerCollector" &&
+          P.isNotUndefined(value) &&
+          Str.replaceAll(/\s+/g, "")(printer.printNode(ts.EmitHint.Expression, value, file)) ===
+            "O.map(modelCollectorFor(sendsTo),(to)=>Collector.make(to,{disableChecks:true}))"
+        )
+      })
+    )
+      return true
+    return ts.forEachChild(node, visit)
+  }
+  return visit(file) === true
+}
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -193,17 +231,21 @@ layer(here)("the model's Worker the guard names", (it) => {
     Effect.gen(function* () {
       const repo = yield* Repo
       const stack = yield* repo.text(repo.join(repo.root, stackSource))
-      const yielded = Str.match(/yield\* ModelWorker\.pipe\(([\s\S]*?)\n {2}\)\n/)(stack).pipe(
-        O.flatMap((found) => O.fromUndefinedOr(found[1]))
-      )
-      // Read with its spaces and line breaks taken out, so the call is matched whole however it is wrapped.
-      expect(
-        O.map(yielded, (text) =>
-          Str.includes(
-            "Effect.provideService(ModelWorkerCollector,O.map(modelCollectorFor(sendsTo),(to)=>Collector.make(to,{disableChecks:true})))"
-          )(Str.replaceAll(/\s+/g, "")(text))
-        )
-      ).toEqual(O.some(true))
+      expect(suppliesCollector(stack)).toBe(true)
     })
   )
+})
+
+it("rejects a collector that appears only in a comment", () => {
+  expect(
+    suppliesCollector(`
+    function* stack() {
+      yield* ModelWorker.pipe(
+        /* Effect.provideService(ModelWorkerCollector, O.map(modelCollectorFor(sendsTo),
+          (to) => Collector.make(to, { disableChecks: true }))), */
+        Effect.provideService(ModelWorkerCollector, O.none())
+      )
+    }
+  `)
+  ).toBe(false)
 })

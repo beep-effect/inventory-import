@@ -1,7 +1,4 @@
 {
-  "apps/inventory/vite.config.ts": {
-    "Compression only uses the Node request and response operations supplied by Vite Connect; its declarations unnecessarily require Express request extensions.": 1
-  },
   "packages/catalog/web/test/support/catalog.ts": {
     "HttpApiClient endpoint methods quantify over responseMode and select conditional return types; these test stand-ins implement only the decoded response mode used by the catalog screens, and tests provide every endpoint they exercise.": 1
   },

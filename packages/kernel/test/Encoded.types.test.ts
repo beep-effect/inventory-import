@@ -27,6 +27,7 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M2.MemberId.Encoded>().toEqualTypeOf<typeof M2.MemberId.Encoded>()
     expectTypeOf<M2.OrganizationId.Encoded>().toEqualTypeOf<typeof M2.OrganizationId.Encoded>()
     expectTypeOf<M2.RequestId.Encoded>().toEqualTypeOf<typeof M2.RequestId.Encoded>()
+    expectTypeOf<M2.TraceId.Encoded>().toEqualTypeOf<typeof M2.TraceId.Encoded>()
     expectTypeOf<M2.UserId.Encoded>().toEqualTypeOf<typeof M2.UserId.Encoded>()
     expectTypeOf<M3.Member.Encoded>().toEqualTypeOf<typeof M3.Member.Encoded>()
     expectTypeOf<M4.Role.Encoded>().toEqualTypeOf<typeof M4.Role.Encoded>()

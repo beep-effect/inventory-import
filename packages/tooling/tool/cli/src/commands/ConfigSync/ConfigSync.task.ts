@@ -59,6 +59,7 @@ import {
   stringsIn,
   syncTextReaders
 } from "../../Sync.rules.ts"
+import { syncSpan } from "../../Sync.rules.ts"
 import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
 
@@ -71,15 +72,15 @@ const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
  */
 export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>($I`PackageManifest`)(
   {
-    name: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The package's name" })),
+    name: S.String.pipe(S.annotateKey({ description: "The package's name" }), S.OptionFromOptionalKey),
     workspaces: S.String.pipe(
       S.Array,
-      S.optionalKey,
-      S.annotateKey({ description: "The workspace patterns: only the repository's root has them" })
+      S.annotateKey({ description: "The workspace patterns: only the repository's root has them" }),
+      S.withDecodingDefaultKey(Effect.succeed([]))
     ),
     scripts: S.Record(S.String, S.String).pipe(
-      S.optionalKey,
-      S.annotateKey({ description: "The package's scripts, name to command" })
+      S.annotateKey({ description: "The package's scripts, name to command" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
     )
   },
   $I.annote("PackageManifest", { description: "A package.json's name, workspace patterns and scripts" })
@@ -102,13 +103,13 @@ export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique
   {
     files: S.String.pipe(
       S.Array,
-      S.optionalKey,
-      S.annotateKey({ description: "The files it names: an empty list makes it a solution file" })
+      S.annotateKey({ description: "The files it names: an empty list makes it a solution file" }),
+      S.OptionFromOptionalKey
     ),
     references: S.Struct({ path: S.String }).pipe(
       S.Array,
-      S.optionalKey,
-      S.annotateKey({ description: "The projects it references, each a file or a folder" })
+      S.annotateKey({ description: "The projects it references, each a file or a folder" }),
+      S.OptionFromOptionalKey
     )
   },
   $I.annote("TsconfigFile", { description: "A tsconfig's file list and project references" })
@@ -145,9 +146,9 @@ const drift = (
   words: { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
 ): Drift => Drift.make({ file: at.file, line: lineAt(at.text)(span.start), start: span.start, end: span.end, ...words })
 
-const one = (plan: { readonly drifts?: ReadonlyArray<Drift>; readonly problems?: ReadonlyArray<Problem> }): Plan =>
-  Plan.make({ checked: 1, drifts: plan.drifts ?? [], problems: plan.problems ?? [] })
-const agreed = Plan.make({ checked: 1, drifts: [], problems: [] })
+const one = (plan: { readonly drifts?: ReadonlyArray<Drift>; readonly problems?: ReadonlyArray<Problem> }) =>
+  Plan.make({ checked: 1, ...plan })
+const agreed = Plan.make({ checked: 1 })
 
 /** Whether a stretch of a file holds a comment, which rewriting the stretch whole would lose. */
 const commentIn = (at: SyncText, span: { readonly start: number; readonly end: number }): boolean =>
@@ -163,7 +164,8 @@ const blockDrift = (
   words: { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
 ): Plan =>
   commentIn(at, span)
-    ? one({
+    ? Plan.make({
+        checked: 1,
         problems: [
           Problem.make({
             file: at.file,
@@ -171,8 +173,8 @@ const blockDrift = (
           })
         ]
       })
-    : one({ drifts: [drift(at, span, words)] })
-const nothing = Plan.make({ checked: 0, drifts: [], problems: [] })
+    : Plan.make({ checked: 1, drifts: [drift(at, span, words)] })
+const nothing = Plan.make({ checked: 0 })
 const quoted = (value: string) => `"${value}"`
 const listed = (values: ReadonlyArray<string>) => (A.isReadonlyArrayEmpty(values) ? "nothing" : A.join(values, ", "))
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
@@ -210,7 +212,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     )
     const block = arrayOf("source")(config.value.text)
     if (O.isNone(block)) {
-      return one({
+      return Plan.make({
+        checked: 1,
         problems: [
           Problem.make({
             file: config.value.file,
@@ -240,7 +243,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       Order.String
     )
     const text = config.value.text
-    const missing = one({
+    const missing = Plan.make({
+      checked: 1,
       problems: [
         Problem.make({
           file: config.value.file,
@@ -300,7 +304,6 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
   const folders = A.map(workspaces, folderOf)
   const coverage = Plan.make({
     checked: folders.length + patterns.length,
-    drifts: [],
     problems: A.appendAll(
       A.map(
         A.filter(folders, (folder) => !A.some(patterns, (pattern) => fits(pattern)(folder))),
@@ -402,11 +405,13 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     if (O.isNone(block)) return nothing
     const plans = yield* Effect.forEach(
       A.flatMap(stringsIn(block.value)(at.text), (script) =>
-        A.map(A.fromIterable(Str.matchAll(/(?<![\w./-])(?:\.\.\/)+[\w.@/-]+/g)(script.value)), (match): Found => ({
-          value: match[0],
-          start: script.start + (match.index ?? 0),
-          end: script.start + (match.index ?? 0) + match[0].length
-        }))
+        A.map(A.fromIterable(Str.matchAll(/(?<![\w./-])(?:\.\.\/)+[\w.@/-]+/g)(script.value)), (match) =>
+          syncSpan.string.make({
+            value: match[0],
+            start: script.start + (match.index ?? 0),
+            end: script.start + (match.index ?? 0) + match[0].length
+          })
+        )
       ),
       (found) => repairedPath(at, found, "a script's path"),
       { concurrency: 1 }
@@ -431,7 +436,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     return O.some({ at: at.value, config })
   })
   const isSolution = (config: TsconfigFile) =>
-    config.references !== undefined && config.files !== undefined && A.isReadonlyArrayEmpty(config.files)
+    O.isSome(config.references) && O.exists(config.files, A.isReadonlyArrayEmpty)
   const projectsOf = Effect.fn("ConfigSync.projectsOf")(function* (
     dir: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
@@ -481,7 +486,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     ): Effect.fn.Return<Plan, never> {
       const block = arrayOf("references")(at.text)
       if (O.isNone(block)) return nothing
-      const written = A.map(config.references ?? [], (reference) => reference.path)
+      const written = A.map(O.getOrElse(config.references, A.empty), (reference) => reference.path)
       const resolving = yield* Effect.filter(written, (path) => repo.exists(repo.resolve(dir, path)), {
         concurrency: 1
       })
@@ -559,13 +564,12 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
         linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],
         tested ? [["test", "vitest run"] as const] : []
       ])
-      const own = manifest.scripts ?? {}
+      const own = manifest.scripts
       const missing = A.filter(wantedScripts, ([name]) => !R.has(own, name))
       const block = objectOf("scripts")(at.text)
       if (O.isNone(block)) {
         return Plan.make({
           checked: wantedScripts.length,
-          drifts: [],
           problems: A.isReadonlyArrayEmpty(missing)
             ? []
             : [
@@ -620,8 +624,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       })
       return Plan.make({
         checked: wantedScripts.length + steps.length,
-        drifts: A.appendAll(adding, completing),
-        problems: []
+        drifts: A.appendAll(adding, completing)
       })
     }),
     { concurrency: 1 }
@@ -635,7 +638,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     const rootTasks = A.flatMap(R.keys(config.tasks), (name) =>
       Str.startsWith("//#")(name) ? [Str.slice(3)(name)] : []
     )
-    const own = rootManifest.scripts ?? {}
+    const own = rootManifest.scripts
     const unscripted = A.map(
       A.filter(rootTasks, (name) => !R.has(own, name)),
       (name) =>
@@ -724,13 +727,12 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     )
     const stale = A.filter(written, (pattern) => A.contains(ownCode, pattern))
     if (A.isReadonlyArrayEmpty(missing) && A.isReadonlyArrayEmpty(stale)) {
-      return Plan.make({ checked: wanted.length, drifts: [], problems: [] })
+      return Plan.make({ checked: wanted.length })
     }
     return O.match(block, {
       onNone: () =>
         Plan.make({
           checked: wanted.length,
-          drifts: [],
           problems: [
             Problem.make({
               file: config.value.file,

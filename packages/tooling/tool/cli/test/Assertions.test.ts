@@ -19,6 +19,7 @@ import {
   assertions,
   assertionsConfig,
   assertionsSentence,
+  castUses,
   countAssertions,
   holdsAssertion,
   unsafeAssertFile,
@@ -215,6 +216,34 @@ describe("laws assertions", () => {
         const said = yield* inTree(baseline, inRepository(after))
         expect(A.some(said, Str.includes("approvals only decrease"))).toBe(true)
       }
+    })
+  )
+
+  it("reads `cast` of effect/Function under an alias, a namespace, a re-export or a destructuring", () => {
+    const uses = (source: string) => castUses({ file: "a.ts", source })
+    expect(uses('import { cast } from "effect/Function"')).toEqual([1])
+    expect(uses('import { dual,\n  cast as trust } from "effect/Function"')).toEqual([2])
+    expect(uses('import * as F from "effect/Function"; F.cast(1)')).toEqual([1])
+    expect(uses('import * as F from "effect/Function"\nconst f = F["cast"]')).toEqual([2])
+    expect(uses('import * as F from "effect/Function"\nconst { cast } = F')).toEqual([2])
+    expect(uses('export { cast } from "effect/Function"')).toEqual([1])
+    expect(uses('export * from "effect/Function"')).toEqual([1])
+    expect(uses('import { pipe } from "effect/Function"; const cast = 1; pipe(cast)')).toEqual([])
+    expect(uses('import * as F from "effect/Function"; F.pipe(1)')).toEqual([])
+    expect(uses('import { cast } from "./cast.ts"')).toEqual([])
+  })
+
+  it.effect("refuses `cast` in a file of ours", () =>
+    Effect.gen(function* () {
+      const said = yield* inTree(
+        files,
+        inRepository({
+          "packages/x/src/c.ts": 'import { cast } from "effect/Function"\nexport const n: number = cast("1")\n'
+        })
+      )
+      expect(said).toContain(
+        `err:   packages/x/src/c.ts:1  reaches \`cast\` of effect/Function, a type assertion no rule sees: decode, narrow, or use unsafeAssert with a reason in ${unsafeAssertionsLedger}`
+      )
     })
   )
 

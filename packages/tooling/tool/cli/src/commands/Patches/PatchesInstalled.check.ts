@@ -131,7 +131,7 @@ export const patchesInstalled = Effect.fn("PatchesInstalled.patchesInstalled")(f
 > {
   const repo = yield* Repo
   const manifest = yield* repo.json(PatchedManifest)(repo.join(repo.root, "package.json"))
-  const registered = R.toEntries(manifest.patchedDependencies ?? {})
+  const registered = R.toEntries(manifest.patchedDependencies)
   const { cases } = PatchesInstalledFinding
   const perPackage = yield* Effect.forEach(
     registered,
