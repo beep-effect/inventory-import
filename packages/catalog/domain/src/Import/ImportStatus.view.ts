@@ -42,6 +42,7 @@ import * as ImportRemoved from "./events/ImportRemoved.event.ts"
 import * as ImportReopened from "./events/ImportReopened.event.ts"
 import * as ImportStaged from "./events/ImportStaged.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
+import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
 /**
@@ -80,6 +81,7 @@ export class ImportStatus extends Domain.View(
       GroupCounted: GroupCounted.evolve,
       SuggestionRecorded: SuggestionRecorded.evolve,
       ImportConfirmed: ImportConfirmed.evolve,
+      ItemsWritten: ItemsWritten.evolve,
       ImportTakenBack: ImportTakenBack.evolve,
       ImportReopened: ImportReopened.evolve,
       ImportRemoved: ImportRemoved.evolve

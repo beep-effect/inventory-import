@@ -18,12 +18,14 @@ import * as React from "react"
 import { session, sessionView } from "@inventory/access-web/Session"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { askBeforeLeaving, importViewShown } from "@inventory/catalog-web/Imports"
-import { KeptNotices } from "@inventory/catalog-web/KeptNotices"
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
+import { KeptNotices } from "@inventory/catalog-web/Notices/KeptNotices.component"
 import { importInAddress } from "@inventory/catalog-web/Route"
 import type { ChunkLoad } from "@inventory/client/Chunk"
 import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
 import { sayError } from "@inventory/client/SayError"
+import type { Role } from "@inventory/kernel/Role"
+import { hasRole } from "@inventory/kernel/Role"
 import { isNarrow } from "@inventory/ui/ContentWidth"
 import { contentBelow } from "@inventory/ui/ContentWidth"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine"
@@ -71,14 +73,26 @@ const peoplePath = "/people"
  */
 function PageSkeleton(props: { readonly path: string; readonly params: URLSearchParams }) {
   const { path, params } = props
+  const { actor } = useAtomValue(sessionView)
+  // A place is held for a page's action only for the person who gets one: on a phone the action has a row of its
+  // own under the title, so holding it for a viewer moves the page up when it arrives.
+  const may = (role: Role) => O.exists(actor, (member) => hasRole(member.role, role))
   if (path === "/items") {
-    return <TablePageSkeleton title="Items" line action caption="Items" columns={someColumns(7)} />
+    return <TablePageSkeleton title="Items" line action={may("editor")} caption="Items" columns={someColumns(7)} />
   }
   if (path === "/activity") {
     return <TablePageSkeleton title="Activity" views={2} caption="Activity" columns={someColumns(8)} />
   }
   if (path === peoplePath) {
-    return <TablePageSkeleton title="People" line caption="People in the organization" columns={someColumns(4)} />
+    return (
+      <TablePageSkeleton
+        title="People"
+        line
+        action={may("admin")}
+        caption="People in the organization"
+        columns={someColumns(4)}
+      />
+    )
   }
   const address = UrlParams.fromInput(params)
   const step = O.match(UrlParams.getFirst(address, "import"), {

@@ -1,0 +1,148 @@
+/**
+ * What a tab has to say of the person's unsaved decisions, as this browser keeps it, pinned as text: every case of a
+ * notice with every field, written and read back. A change to the stored shape that this file does not follow would
+ * make a tab's notices read as none after the next release, and the person would never be told.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Atom from "effect/reactivity/Atom"
+import * as TestClock from "effect/testing/TestClock"
+
+import { vi } from "vitest"
+
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import { leaveTakenUp } from "../../src/Notices/Notices.runtime.ts"
+import { Notice } from "../../src/Notices/values/Notice.value.ts"
+import { noticesFromText, noticesText } from "../../src/Notices/values/NoticesKept.value.ts"
+import { importId, registryOnTestClock, registryStart } from "../support/catalog.ts"
+import { memberOf, memberStart } from "../support/session.ts"
+
+const out = decisionFromFlags({ out: true })
+const kept = decisionFromFlags({ kept: true })
+const at = 1764400000000
+
+// Each case, with the fields that may be left out both there and left out. Made inside each test, so a stored shape
+// that changes fails there and not where the file is loaded.
+const notices = (): ReadonlyArray<Notice> => [
+  Notice.cases.TakenUp.make({
+    importId: "imp-1",
+    fileName: O.some("items_messy.csv"),
+    rows: ["row-1", "row-2"],
+    named: O.some(true),
+    at
+  }),
+  Notice.cases.TakenUp.make({ importId: "imp-1", fileName: O.none(), rows: ["row-1"], at }),
+  Notice.cases.Removed.make({
+    importId: "imp-2",
+    fileName: O.some("items_messy.csv"),
+    rows: { "row-1": O.some(out), "row-2": O.none() },
+    beside: { "row-1": [O.some(kept), O.none()] },
+    theirs: O.some({ "row-2": O.some(kept) }),
+    at
+  }),
+  Notice.cases.Removed.make({ importId: "imp-2", fileName: O.none(), rows: {}, beside: {}, at })
+]
+
+const noticesFixture =
+  `[{"_tag":"TakenUp","importId":"imp-1","fileName":"items_messy.csv","rows":["row-1","row-2"],"named":true,` +
+  `"at":1764400000000},{"_tag":"TakenUp","importId":"imp-1","fileName":null,"rows":["row-1"],"at":1764400000000},` +
+  `{"_tag":"Removed","importId":"imp-2","fileName":"items_messy.csv","rows":{"row-1":{"out":true},"row-2":null},` +
+  `"beside":{"row-1":[{"kept":true},null]},"theirs":{"row-2":{"kept":true}},"at":1764400000000},` +
+  `{"_tag":"Removed","importId":"imp-2","fileName":null,"rows":{},"beside":{},"at":1764400000000}]`
+
+describe("a tab's notices as this browser keeps them", () => {
+  it("kept as this text, are read and written again as the same text", () => {
+    expect(noticesText(noticesFromText(O.some(noticesFixture)))).toEqual(O.some(noticesFixture))
+  })
+
+  it("are written as this text, and read back to the same notices", () => {
+    expect(noticesText(O.some(notices()))).toEqual(O.some(noticesFixture))
+    expect(noticesFromText(O.some(noticesFixture))).toEqual(O.some(notices()))
+  })
+
+  it("none is null, and reads as none", () => {
+    expect(noticesText(O.none())).toEqual(O.some("null"))
+    expect(noticesFromText(O.some("null"))).toEqual(O.none())
+    expect(noticesFromText(O.none())).toEqual(O.none())
+  })
+
+  it("text that is not a record of notices, or a notice of a case it does not know, reads as none", () => {
+    expect(noticesFromText(O.some("{"))).toEqual(O.none())
+    expect(noticesFromText(O.some(`{"_tag":"TakenUp"}`))).toEqual(O.none())
+    expect(
+      noticesFromText(O.some(`[{"_tag":"Moved","importId":"imp-1","fileName":null,"rows":[],"at":1764400000000}]`))
+    ).toEqual(O.none())
+  })
+})
+
+describe("a notice left for another tab", () => {
+  it.effect(
+    "is written under that tab's key as this text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* TestClock.setTime(at)
+      const kept: Record<string, string> = {}
+      const storage = {
+        getItem: (key: string) => StorageTwin.getItem(kept, key),
+        setItem: (key: string, value: string) => {
+          kept[key] = value
+        },
+        removeItem: (key: string) => {
+          delete kept[key]
+        },
+        key: (index: number) => {
+          let n = 0
+          for (const key in kept) {
+            if (n === index) return key
+            n += 1
+          }
+          return null
+        },
+        get length() {
+          return R.keys(kept).length
+        }
+      }
+      const tab: Record<string, string> = { "inventory:tab": "tab-here" }
+      vi.stubGlobal("window", {
+        localStorage: storage,
+        sessionStorage: {
+          getItem: (key: string) => StorageTwin.getItem(tab, key),
+          setItem: (key: string, value: string) => {
+            tab[key] = value
+          }
+        },
+        location: { pathname: "/", search: "" },
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined
+      })
+      // No locks: the tab's id is its own at once.
+      vi.stubGlobal("navigator", {})
+      const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: {},
+        signedIn: dana.pipe((who) => Atom.make(who), O.some)
+      })
+      leaveTakenUp({
+        registry,
+        of: { organizationId: "org_prairie", id: "mem_dana" },
+        tab: "tab-gone",
+        from: { id: importId, fileName: O.some("items_messy.csv") },
+        rows: ["row-1"],
+        named: false
+      })
+      expect(kept).toEqual({
+        "progress:v1:org_prairie:mem_dana:notices%3Atab-gone":
+          `[{"_tag":"TakenUp","importId":"00000000-0000-4000-8000-000000000001","fileName":"items_messy.csv",` +
+          `"rows":["row-1"],"at":1764400000000}]`
+      })
+      vi.unstubAllGlobals()
+    })
+  )
+})

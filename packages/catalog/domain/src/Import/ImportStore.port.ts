@@ -10,6 +10,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
@@ -41,6 +42,7 @@ import type { FailedWrite } from "./values/FailedWrite.value.ts"
 import type { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead } from "./values/ItemsAsRead.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
+import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
 import type { TookBack } from "./values/TookBack.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
@@ -50,7 +52,19 @@ import type { Upload } from "./values/Upload.value.ts"
  * write lands only while both are still so: a save between that changed nothing moved no revision, and may still be
  * somebody's decision of a row that waited.
  */
-export type ComparedAt = { readonly revision: number; readonly saves: number }
+export class ComparedAt extends S.Opaque<ComparedAt, { readonly brand: unique symbol }>()(
+  S.Struct({ revision: S.Natural, saves: S.Natural }).annotate({
+    identifier: "ComparedAt",
+    description: "The draft revision and save count a waited save was compared at."
+  })
+) {}
+/** The comparison on the wire. */
+export declare namespace ComparedAt {
+  export interface Encoded {
+    readonly revision: number
+    readonly saves: number
+  }
+}
 
 /**
  * How many times a request worked out against a draft as read is tried before it gives up with nothing written: a
@@ -249,11 +263,13 @@ export interface ImportStoreShape {
   }
   /**
    * Opens a confirmed or taken-back import again for its rows to be decided. Items it created and still has are
-   * untouched. Opening one that is open already writes nothing.
+   * untouched. Opening one that is open already writes nothing. With `audit`, the batch also writes the "Reopened an
+   * import" line; without it, the line is the catalog model's to write (`DraftRows` on `ImportReopened`), and writing
+   * it here as well would say it twice.
    */
   readonly reopen: {
-    (actor: Member): (self: Draft) => Effect.Effect<void>
-    (self: Draft, actor: Member): Effect.Effect<void>
+    (actor: Member, options: { readonly audit: boolean }): (self: Draft) => Effect.Effect<void>
+    (self: Draft, actor: Member, options: { readonly audit: boolean }): Effect.Effect<void>
   }
   /** Every changed value the organization's imports wrote, newest import first. */
   readonly changes: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<ChangeRecord>>
@@ -308,6 +324,11 @@ export interface ImportStoreShape {
   readonly takeBackState: {
     (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackState>
     (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackState>
+  }
+  /** How many created and replaced items a take-back would keep because they changed since. */
+  readonly takeBackCounts: {
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackCounts>
+    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackCounts>
   }
   /** What the confirms did with each row of the file, by row. */
   readonly outcomes: {

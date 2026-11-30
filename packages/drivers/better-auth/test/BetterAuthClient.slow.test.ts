@@ -9,9 +9,11 @@ import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as S from "effect/Schema"
 
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { AuthOrganizationId, authSessionOf } from "@beep/better-auth/BetterAuthSession"
+import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 
 import { authServer, browser } from "./support/browser.ts"
@@ -21,8 +23,9 @@ const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "sess
 const dana = NewAccount.make({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
 
 describe("Better Auth's signed-in browser client", () => {
-  it.effect("creates the named account and signs the same account in from a fresh browser", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "creates the named account and signs the same account in from a fresh browser",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError | BetterAuthRefused> {
       const server = authServer()
       const first = browser(server)
       yield* first.client.signUp(dana)
@@ -36,8 +39,9 @@ describe("Better Auth's signed-in browser client", () => {
     })
   )
 
-  it.effect("fails a wrong password with Better Auth's status and sentence", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails a wrong password with Better Auth's status and sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthRefused> {
       const server = authServer()
       yield* browser(server).client.signUp(dana)
       const refused = yield* Effect.flip(
@@ -48,8 +52,9 @@ describe("Better Auth's signed-in browser client", () => {
     })
   )
 
-  it.effect("stores the organizations, switches to the other one, and revokes the former session cookie", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stores the organizations, switches to the other one, and revokes the former session cookie",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError | S.SchemaError | BetterAuthRefused> {
       const server = authServer()
       const page = browser(server)
       yield* page.client.signUp(dana)

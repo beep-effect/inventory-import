@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { maxNameLength, skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { shownText } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -32,6 +32,11 @@ import {
   twoDigitYear
 } from "./CellReading.rules.ts"
 import { DateField } from "./values/DateField.value.ts"
+
+/** Whether the text can be stored as an SKU. */
+export const isSku = S.is(ItemFields.fields.sku)
+
+const isName = S.is(ItemFields.fields.name)
 
 /**
  * The cell at a column of a row, when the row reaches that column.
@@ -159,7 +164,7 @@ export const nameFromDescription = (description: string): O.Option<string> => {
     ),
     " "
   )
-  return Str.isEmpty(name) || name.length > maxNameLength ? O.none() : O.some(name)
+  return O.liftPredicate(isName)(name)
 }
 
 /**
@@ -174,7 +179,7 @@ export const canonical: {
 } = dual(2, (field: Field, text: string): string => {
   const trimmed = Str.trim(text)
   if (field === "description") return text
-  if (field === "sku") return skuPattern.test(Str.toUpperCase(trimmed)) ? Str.toUpperCase(trimmed) : trimmed
+  if (field === "sku") return isSku(Str.toUpperCase(trimmed)) ? Str.toUpperCase(trimmed) : trimmed
   if (field === "uom") return isUom(Str.toUpperCase(trimmed)) ? Str.toUpperCase(trimmed) : trimmed
   if (field === "category") return isCategory(categoryKey(trimmed)) ? categoryKey(trimmed) : trimmed
   if (isBooleanField(field)) return O.match(booleanWord(trimmed), { onNone: () => trimmed, onSome: identity })
@@ -219,14 +224,10 @@ export const ruleFor = (input: {
   const trimmed = Str.trim(text)
   if (Str.isEmpty(trimmed)) return O.none()
   if (field === "sku") {
-    return text !== trimmed && skuPattern.test(trimmed)
-      ? O.some({ to: trimmed, rule: "spaces around the value" })
-      : O.none()
+    return text !== trimmed && isSku(trimmed) ? O.some({ to: trimmed, rule: "spaces around the value" }) : O.none()
   }
   if (field === "name") {
-    return text !== trimmed && trimmed.length <= maxNameLength
-      ? O.some({ to: trimmed, rule: "spaces around the value" })
-      : O.none()
+    return text !== trimmed && isName(trimmed) ? O.some({ to: trimmed, rule: "spaces around the value" }) : O.none()
   }
   if (field === "uom") {
     const upper = Str.toUpperCase(trimmed)

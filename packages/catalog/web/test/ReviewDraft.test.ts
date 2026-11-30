@@ -14,11 +14,13 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
@@ -37,6 +39,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { giveView, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { settle, testTime } from "@inventory/client/TestWorld"
 import { act, saved } from "@inventory/review/ReviewDraft"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
@@ -75,15 +78,18 @@ vi.mock("sonner", () => ({
 /** What the server answers a save with. */
 type Saved = SaveAnswer
 
-const settle = Effect.sleep("15 millis")
 const out = decisionFromFlags({ out: true })
 const kept = decisionFromFlags({ kept: true })
 
 /** The server's refusal of a save (the import is no longer open), or its own failure, which is sent again. */
 type Refusal = AlreadyImported | HttpApiError.InternalServerErrorProblem
 
-/** A server for one import: `get` and `decide` answer only when the test says so, and keep what they were sent. */
-const world = (id: ImportId) => {
+/**
+ * A server for one import: `get` and `decide` answer only when the test says so, and keep what they were sent. Every
+ * runtime keeps the test's clock (`time`), so a save's second try waits for `TestClock.adjust`, never for real.
+ */
+const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<never> }) => {
+  const { id, time } = options
   const gets: Array<Deferred.Deferred<ImportView>> = []
   const saves: Array<{
     readonly delta: DecisionDelta
@@ -92,7 +98,8 @@ const world = (id: ImportId) => {
   }> = []
   const registry = registryFor({
     ...registryStart,
-    writesRetried: true,
+    retryWrites: true,
+    time: O.some(time),
     endpoints: {
       imports: {
         get: () => {
@@ -174,6 +181,13 @@ const world = (id: ImportId) => {
   }
 }
 
+/** The server for one import, on the clock of the `it.effect` test that asks for it. */
+const world = (id: ImportId): Effect.Effect<ReturnType<typeof worldOn>> =>
+  Effect.map(testTime, (time) => worldOn({ id, time }))
+
+/** A save's first backoff (400 ms, `callWrite`), and a fifth more for its jitter: the second try has left by then. */
+const secondTry = "480 millis"
+
 /** The person changes rows on the screen. */
 const decide: {
   (id: ImportId, changes: RowChanges): (registry: AtomRegistry.AtomRegistry) => void
@@ -183,77 +197,76 @@ const decide: {
 )
 
 describe("a saved decision", () => {
-  it.live(
+  it.effect(
     "sends the rows the person changed and nothing else, and changes only the decisions and the revision of the view held",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(1)
-        const t = world(id)
-        t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
-        t.open()
-        yield* settle
-        decide(t.registry, id, { "row-1": O.some(out) })
-        yield* settle
-        expect(t.deltas()).toEqual([{ set: { "row-1": out }, clear: [] }])
-        // Suggestions arrive while the save is out.
-        const suggestions = [
-          Suggestion.cases.name.make({
-            id: SuggestionId.make("00000000-0000-4000-8000-000000000003"),
-            rowId: RowId.make("row-3"),
-            rowNumber: 3,
-            from: "",
-            to: "Bolt",
-            by: suggestedByRule,
-            confidence: "low",
-            basis: "Description names a bolt"
-          })
-        ]
-        t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept }, suggestions }))
-        yield* t.answerSave(0, 11, true)
-        yield* settle
-        const held = t.held()
-        expect([held.revision, held.decisions, held.suggestions]).toEqual([
-          11,
-          { "row-7": kept, "row-1": out },
-          suggestions
-        ])
-        // The next revision of this screen's own save: nothing to ask the server for.
-        expect(t.gets()).toBe(0)
-        expect(settled(t.draft())).toBe(true)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(1)
+      const t = yield* world(id)
+      t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
+      t.open()
+      yield* settle
+      decide(t.registry, id, { "row-1": O.some(out) })
+      yield* settle
+      expect(t.deltas()).toEqual([{ set: { "row-1": out }, clear: [] }])
+      // Suggestions arrive while the save is out.
+      const suggestions = [
+        Suggestion.cases.name.make({
+          id: SuggestionId.make("00000000-0000-4000-8000-000000000003"),
+          rowId: RowId.make("row-3"),
+          rowNumber: 3,
+          from: "",
+          to: "Bolt",
+          by: suggestedByRule,
+          confidence: "low",
+          basis: "Description names a bolt"
+        })
+      ]
+      t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept }, suggestions }))
+      yield* t.answerSave(0, 11, true)
+      yield* settle
+      const held = t.held()
+      expect([held.revision, held.decisions, held.suggestions]).toEqual([
+        11,
+        { "row-7": kept, "row-1": out },
+        suggestions
+      ])
+      // The next revision of this screen's own save: nothing to ask the server for.
+      expect(t.gets()).toBe(0)
+      expect(settled(t.draft())).toBe(true)
+    })
   )
 
-  it.live(
+  it.effect(
     "that finds someone else saved in between asks again, keeps the person's row on screen, and never sends theirs",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(2)
-        const t = world(id)
-        t.give(t.atRevision({ revision: 10 }))
-        t.open()
-        yield* settle
-        decide(t.registry, id, { "row-1": O.some(out) })
-        yield* settle
-        // Two revisions on: somebody else saved between.
-        yield* t.answerSave(0, 12, true)
-        yield* settle
-        expect(t.gets()).toBe(1)
-        expect(t.shown()).toEqual({ "row-1": out })
-        const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
-        yield* t.answerGet(0, t.atRevision({ revision: 12, decisions: theirs }))
-        yield* settle
-        expect([t.epoch(), t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([1, theirs, O.some(12)])
-        // The next decision carries its own row only.
-        decide(t.registry, id, { "row-9": O.some(out) })
-        yield* settle
-        expect(t.deltas()[1]).toEqual({ set: { "row-9": out }, clear: [] })
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(2)
+      const t = yield* world(id)
+      t.give(t.atRevision({ revision: 10 }))
+      t.open()
+      yield* settle
+      decide(t.registry, id, { "row-1": O.some(out) })
+      yield* settle
+      // Two revisions on: somebody else saved between.
+      yield* t.answerSave(0, 12, true)
+      yield* settle
+      expect(t.gets()).toBe(1)
+      expect(t.shown()).toEqual({ "row-1": out })
+      const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
+      yield* t.answerGet(0, t.atRevision({ revision: 12, decisions: theirs }))
+      yield* settle
+      expect([t.epoch(), t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([1, theirs, O.some(12)])
+      // The next decision carries its own row only.
+      decide(t.registry, id, { "row-9": O.some(out) })
+      yield* settle
+      expect(t.deltas()[1]).toEqual({ set: { "row-9": out }, clear: [] })
+    })
   )
 
-  it.live("that typed a SKU asks which items are already there, and the next save's answer does not end that ask", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "that typed a SKU asks which items are already there, and the next save's answer does not end that ask",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(3)
-      const t = world(id)
+      const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
       t.open()
       yield* settle
@@ -303,73 +316,106 @@ describe("a saved decision", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "that finds someone else saved, while a read that left after the save is out, asks once more: that read may have been served before the save was written",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(11)
-        const t = world(id)
-        t.give(t.atRevision({ revision: 10 }))
-        t.open()
-        yield* settle
-        decide(t.registry, id, { "row-1": O.some(out) })
-        yield* settle
-        // The import is read again after the save left (the person came back to the tab), and is still out.
-        t.registry.refresh(importView(id))
-        yield* settle
-        expect(t.gets()).toBe(1)
-        // Two revisions on: somebody else saved between. The read left before this answer, so it may not have it.
-        yield* t.answerSave(0, 12, true)
-        yield* settle
-        expect(t.gets()).toBe(1)
-        // It was: the server read the import before it wrote the save. It is asked once more, and that one has both.
-        yield* t.answerGet(0, t.atRevision({ revision: 10 }))
-        yield* settle
-        expect(t.gets()).toBe(2)
-        const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
-        yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
-        yield* settle
-        expect([t.gets(), t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([2, theirs, O.some(12)])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(11)
+      const t = yield* world(id)
+      t.give(t.atRevision({ revision: 10 }))
+      t.open()
+      yield* settle
+      decide(t.registry, id, { "row-1": O.some(out) })
+      yield* settle
+      // The import is read again after the save left (the person came back to the tab), and is still out.
+      yield* TestClock.adjust("1 millis")
+      t.registry.refresh(importView(id))
+      yield* settle
+      expect(t.gets()).toBe(1)
+      // Two revisions on: somebody else saved between. The read left before this answer, so it may not have it.
+      yield* TestClock.adjust("1 millis")
+      yield* t.answerSave(0, 12, true)
+      yield* settle
+      expect(t.gets()).toBe(1)
+      // It was: the server read the import before it wrote the save. It is asked once more, and that one has both.
+      yield* t.answerGet(0, t.atRevision({ revision: 10 }))
+      yield* settle
+      expect(t.gets()).toBe(2)
+      const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
+      yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
+      yield* settle
+      expect([t.gets(), t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([2, theirs, O.some(12)])
+    })
   )
 
-  it.live(
+  it.effect(
+    "does not ask twice when Confirm finds a read that started after the save answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(14)
+      const t = yield* world(id)
+      t.give(t.atRevision({ revision: 10 }))
+      t.open()
+      yield* settle
+      decide(t.registry, id, { "row-1": O.some(out) })
+      yield* settle
+      // Another person saved in between, so this tab asks for the new picture.
+      yield* TestClock.adjust("1 millis")
+      yield* t.answerSave(0, 12, true)
+      yield* settle
+      expect(t.gets()).toBe(1)
+
+      // Coming back to the tab starts a fresh read after the save's answer.
+      yield* TestClock.adjust("1 millis")
+      t.registry.refresh(importView(id))
+      yield* settle
+      expect(t.gets()).toBe(2)
+      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      yield* settle
+      expect(t.draft().heldBack).toMatchObject(O.some({ read: false }))
+      const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
+      yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
+      yield* settle
+      expect([t.gets(), t.shown(), t.held().revision]).toEqual([2, theirs, 12])
+    })
+  )
+
+  it.effect(
     "sent again after the server failed it, and answered while a read that left after the first try is out, asks once more",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(13)
-        const t = world(id)
-        t.give(t.atRevision({ revision: 10 }))
-        t.open()
-        yield* settle
-        decide(t.registry, id, { "row-1": O.some(out) })
-        yield* settle
-        // The first try fails on the server; the client sends it again after a pause.
-        yield* t.failSave(0)
-        // Meanwhile the import is read again, and the server answers that read before it writes the second try.
-        t.registry.refresh(importView(id))
-        yield* settle
-        expect([t.gets(), t.saves.length]).toEqual([1, 1])
-        yield* Effect.sleep("1500 millis")
-        expect(t.saves.length).toBe(2)
-        // The second try answers: somebody else saved between. The read out left before this answer.
-        yield* t.answerSave(1, 12, true)
-        yield* settle
-        yield* t.answerGet(0, t.atRevision({ revision: 10 }))
-        yield* settle
-        // Asked once more, and that one has the person's row and the other person's.
-        expect(t.gets()).toBe(2)
-        const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
-        yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
-        yield* settle
-        expect([t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([theirs, O.some(12)])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(13)
+      const t = yield* world(id)
+      t.give(t.atRevision({ revision: 10 }))
+      t.open()
+      yield* settle
+      decide(t.registry, id, { "row-1": O.some(out) })
+      yield* settle
+      // The first try fails on the server; the client sends it again after a pause.
+      yield* t.failSave(0)
+      // Meanwhile the import is read again, and the server answers that read before it writes the second try.
+      t.registry.refresh(importView(id))
+      yield* settle
+      expect([t.gets(), t.saves.length]).toEqual([1, 1])
+      yield* TestClock.adjust(secondTry)
+      yield* settle
+      expect(t.saves.length).toBe(2)
+      // The second try answers: somebody else saved between. The read out left before this answer.
+      yield* t.answerSave(1, 12, true)
+      yield* settle
+      yield* t.answerGet(0, t.atRevision({ revision: 10 }))
+      yield* settle
+      // Asked once more, and that one has the person's row and the other person's.
+      expect(t.gets()).toBe(2)
+      const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
+      yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
+      yield* settle
+      expect([t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([theirs, O.some(12)])
+    })
   )
 
-  it.live("that finds someone else saved, while a read that left before the save is out, asks once more after it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "that finds someone else saved, while a read that left before the save is out, asks once more after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(12)
-      const t = world(id)
+      const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
       t.open()
       yield* settle
@@ -394,10 +440,11 @@ describe("a saved decision", () => {
     })
   )
 
-  it.live("is not followed by a request when no SKU was typed, however many rows were decided", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is not followed by a request when no SKU was typed, however many rows were decided",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(4)
-      const t = world(id)
+      const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
       t.open()
       yield* settle
@@ -409,10 +456,11 @@ describe("a saved decision", () => {
     })
   )
 
-  it.live("the server refuses puts the screen back, asks again, and is not shown or sent again on the next visit", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the server refuses puts the screen back, asks again, and is not shown or sent again on the next visit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(5)
-      const t = world(id)
+      const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
       const leave = t.open()
       yield* settle
@@ -437,36 +485,36 @@ describe("a saved decision", () => {
 })
 
 describe("leaving the Review step and coming back", () => {
-  it.live(
+  it.effect(
     "while a save is out keeps the person's decision on screen; its answer is the person's own and starts nothing again",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(6)
-        const t = world(id)
-        t.give(t.atRevision({ revision: 10 }))
-        const leave = t.open()
-        yield* settle
-        decide(t.registry, id, { "row-12": O.some(out) })
-        yield* settle
-        leave()
-        yield* settle
-        const before = t.epoch()
-        yield* t.answerSave(0, 11, true)
-        yield* settle
-        expect([t.held().revision, t.held().decisions]).toEqual([11, { "row-12": out }])
-        // The answer moved the view by the person's own row, and let the draft go (nobody looks): one new epoch, for
-        // the let-go alone. Back on the step the region is drawn once, from the view as the save left it.
-        expect(t.epoch()).toBe(before + 1)
-        t.open()
-        yield* settle
-        expect([t.shown(), t.epoch()]).toEqual([{ "row-12": out }, before + 1])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(6)
+      const t = yield* world(id)
+      t.give(t.atRevision({ revision: 10 }))
+      const leave = t.open()
+      yield* settle
+      decide(t.registry, id, { "row-12": O.some(out) })
+      yield* settle
+      leave()
+      yield* settle
+      const before = t.epoch()
+      yield* t.answerSave(0, 11, true)
+      yield* settle
+      expect([t.held().revision, t.held().decisions]).toEqual([11, { "row-12": out }])
+      // The answer moved the view by the person's own row, and let the draft go (nobody looks): one new epoch, for
+      // the let-go alone. Back on the step the region is drawn once, from the view as the save left it.
+      expect(t.epoch()).toBe(before + 1)
+      t.open()
+      yield* settle
+      expect([t.shown(), t.epoch()]).toEqual([{ "row-12": out }, before + 1])
+    })
   )
 
-  it.live("keeps nothing of the draft once the server has everything", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps nothing of the draft once the server has everything",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(7)
-      const t = world(id)
+      const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
       const leave = t.open()
       yield* settle
@@ -483,10 +531,11 @@ describe("leaving the Review step and coming back", () => {
 })
 
 describe("a view put in place from a card's Continue", () => {
-  it.live("never replaces a later revision the tab holds, and asks the server for nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "never replaces a later revision the tab holds, and asks the server for nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(8)
-      const t = world(id)
+      const t = yield* world(id)
       t.registry.mount(giveView)
       // Nothing held: the card's view is the one, with no request.
       t.registry.set(giveView, t.atRevision({ revision: 10 }))
@@ -506,10 +555,11 @@ describe("a view put in place from a card's Continue", () => {
 })
 
 describe("the review's input", () => {
-  it.live("stays the same object when the import is read again and only its draft moved", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stays the same object when the import is read again and only its draft moved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(9)
-      const t = world(id)
+      const t = yield* world(id)
       const table = StagedTable.make({
         fileName: "items.csv",
         kind: "csv",
@@ -536,10 +586,11 @@ describe("the review's input", () => {
 })
 
 describe("the decisions the review is worked out from", () => {
-  it.live("stay the same object while the view answers the same and the screen's own state changes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stay the same object while the view answers the same and the screen's own state changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(10)
-      const t = world(id)
+      const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
       t.open()
       t.registry.mount(shownDecisions(id))
@@ -556,10 +607,11 @@ describe("the decisions the review is worked out from", () => {
 })
 
 describe("the region's decisions for one import", () => {
-  it.live("start once: nothing but a decision or a new draft works them out again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "start once: nothing but a decision or a new draft works them out again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(40)
-      const t = world(id)
+      const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
       t.open()
       let started = 0
@@ -577,10 +629,11 @@ describe("the region's decisions for one import", () => {
     })
   )
 
-  it.live("written by the region are shown, and the server is sent the rows the action changed, once", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "written by the region are shown, and the server is sent the rows the action changed, once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(41)
-      const t = world(id)
+      const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
       t.open()
       t.registry.mount(reviewState(id))
@@ -621,10 +674,11 @@ describe("the region's decisions for one import", () => {
     })
   )
 
-  it.live("of a region about to be drawn again from a newer draft are not handed to it first", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "of a region about to be drawn again from a newer draft are not handed to it first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(42)
-      const t = world(id)
+      const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
       t.open()
       yield* settle

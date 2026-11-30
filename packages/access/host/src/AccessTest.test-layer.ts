@@ -20,6 +20,8 @@ import type * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import * as Span from "@beep/observability/Span"
+
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -29,14 +31,32 @@ import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { MemberId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
+import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
+import { $AccessHostId } from "./internal/identity.ts"
 
-/** Who a request without the header acts as in a test. */
-const ActingHeader = MemberId.pipe(S.withDecodingDefault(Effect.succeed("mem_dana")))
+const $I = $AccessHostId.create("AccessTest")
+const ActingHeader = S.OptionFromUndefinedOr(MemberId).pipe(
+  $I.annoteSchema("ActingHeader", { description: "A supplied test member ID, or None when the header is omitted" })
+)
+const defaultMemberId = MemberId.make("mem_dana")
+
+const memberForHeader = Effect.fnUntraced(function* ({
+  directory,
+  header
+}: {
+  readonly directory: MemberDirectoryShape
+  readonly header: string | undefined
+}): Effect.fn.Return<Member, NotSignedIn> {
+  // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
+  const refused = () => NotSignedIn.make({ reason: "The test identity names no member of this app." })
+  const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.mapError(refused))
+  const member = yield* O.match(id, { onNone: () => directory.byId(defaultMemberId), onSome: directory.byId })
+  return yield* Effect.fromOption(member, refused)
+})
 
 /**
  * The test implementation of the `Identity` middleware: resolves the member named by the header. Marked pure, so a
@@ -48,31 +68,21 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
   /* @__PURE__ */ Effect.gen(function* () {
     const directory = yield* MemberDirectory
     return Identity.of(
-      Effect.fn("Identity")(function* (httpEffect): Effect.fn.Return<
+      Effect.fn("Identity.provide")(function* (httpEffect): Effect.fn.Return<
         HttpServerResponse.HttpServerResponse,
         NotSignedIn | Types.unhandled,
         HttpServerRequest.HttpServerRequest
       > {
         const request = yield* HttpServerRequest.HttpServerRequest
-        const header = request.headers[actingAsHeader]
-        const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.option)
-        const member = O.isSome(id) ? yield* directory.byId(id.value) : O.none()
-        if (O.isNone(member)) {
-          // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
-          return yield* NotSignedIn.make({ reason: "The test identity names no member of this app." })
-        }
-        const who = {
-          "actor.id": member.value.id,
-          "actor.role": member.value.role,
-          "organization.id": member.value.organizationId
-        }
-        yield* Effect.annotateCurrentSpan(who)
+        const member = yield* memberForHeader({ directory, header: request.headers[actingAsHeader] })
+        const who = Member.annotations(member)
+        yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
         // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
         return yield* httpEffect.pipe(
           Effect.withErrorReporting,
-          Effect.provideService(CurrentActor, member.value),
-          Effect.annotateSpans(who),
+          Effect.provideService(CurrentActor, member),
+          Span.under(who),
           Effect.annotateLogs(who)
         )
       })
@@ -93,11 +103,9 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
       headers: Headers.Headers
     ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
-      const id = yield* S.decodeEffect(ActingHeader)(headers[actingAsHeader]).pipe(Effect.option)
-      const member = O.isSome(id) ? yield* directory.byId(id.value) : O.none()
-      if (O.isNone(member)) return yield* NotSignedIn.make({ reason: "The test identity names no member of this app." })
+      const member = yield* memberForHeader({ directory, header: headers[actingAsHeader] })
       const at = yield* DateTime.now
-      return SessionVerdict.judged({ member: member.value, at, sessionEnds: O.none() })
+      return SessionVerdict.judged({ member, at, sessionEnds: O.none() })
     })
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
       member: Pick<Member, "id" | "organizationId">

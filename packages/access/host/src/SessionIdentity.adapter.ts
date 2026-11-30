@@ -19,6 +19,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import * as Span from "@beep/observability/Span"
 
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
@@ -29,12 +30,11 @@ import { signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
-import { UserId } from "@inventory/kernel/Ids"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 
 import { authSettings } from "./Auth.config.ts"
 import { SessionLookupLive } from "./SessionLookup.adapter.ts"
-import { seededAccounts, testAccountPassword } from "./internal/TestAccounts.ts"
+import { decodedSeededAccounts, testAccountPassword } from "./internal/TestAccounts.ts"
 import { $AccessHostId } from "./internal/identity.ts"
 import { signedIn } from "./internal/signedIn.ts"
 
@@ -50,7 +50,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
     return Identity.of(
-      Effect.fn("Identity")(function* (httpEffect): Effect.fn.Return<
+      Effect.fn("Identity.provide")(function* (httpEffect): Effect.fn.Return<
         HttpServerResponse.HttpServerResponse,
         NotSignedIn | Types.unhandled,
         HttpServerRequest.HttpServerRequest
@@ -60,13 +60,13 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
         const verdict = yield* sessions.verdictOf(request.headers)
         // Ids only, never a name or an email: every span and log line inside the request carries who acted.
         const who = SessionVerdict.annotations(verdict)
-        yield* Effect.annotateCurrentSpan(who)
+        yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
         // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
         return yield* httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, verdict.member),
-          Effect.annotateSpans(who),
+          Span.under(who),
           Effect.annotateLogs(who)
         )
       })
@@ -100,15 +100,15 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I`Sess
         const auth = yield* BetterAuth
         const directory = yield* MemberDirectory
         const settings = yield* authSettings(build)
-        const userIds = A.map(seededAccounts, (account) => UserId.make(account.userId))
+        const userIds = A.map(decodedSeededAccounts, (account) => account.userId)
         const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
           headers: Headers
         ): Effect.fn.Return<SessionState> {
           // A stage with its own password for the test accounts never offers them in one click: the page would
           // have to hand that password to whoever opens it.
-          const offered = settings.testAccounts && O.isNone(settings.testAccountPassword)
-          const found = offered ? yield* directory.testAccounts(userIds) : []
-          const accounts = offered ? O.some(found) : O.none()
+          const accounts = yield* settings.testAccounts && O.isNone(settings.testAccountPassword)
+            ? directory.testAccounts(userIds).pipe(Effect.asSome)
+            : Effect.succeedNone
           const features = SignInFeatures.make({
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })

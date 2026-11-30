@@ -395,7 +395,9 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         and write a CSV and an Excel workbook as Effect Schema codecs, and beep-effect's kit, vendored:
                         @beep/types (primitive/), @beep/identity, @beep/schema and @beep/utils (modeling/). Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
-                        rules and the makers of the typed helpers; it knows no term of the ERP. `@beep/unsafe-assert` (typing/) holds
+                        rules and the makers of the typed helpers; it knows no term of the ERP. And @beep/observability
+                        (primitive/observability): the registry of span attribute keys and metric labels, the three
+                        span helpers, and the logging and reporting layer both Workers install. `@beep/unsafe-assert` (typing/) holds
                         the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
                         (testing/) the sole `throw`, for a test double that fails as the platform does. Never edit
                         the kit: each vendor.json
@@ -460,18 +462,18 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | Layer | Packages | Endings its files have today, with their count | Held, no file yet |
 | --- | --- | --- | --- |
 | contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
-| domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
-| host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `route` 1 | `cli`, `cron`, `mcp`, `singleton`, `toolkit` |
-| web | 2 | `screen` 14, `atoms` 6, `state` 4, `data` 2, `runtime` 2, `form` 1, `rules` 1 | none |
+| domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `metrics` 1, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
+| host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `mcp`, `singleton`, `toolkit` |
+| web | 2 | `screen` 15, `atoms` 8, `state` 4, `form` 3, `runtime` 3, `data` 2, `rules` 2 | `browser`, `component`, `hook`, `main`, `value` |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
-| driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1 | `rules` |
+| driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1, `metrics` 1 | `rules` |
 | client | 1 | `atoms` 6, `browser` 2, `runtime` 2, `rules` 1 | `schema` |
-| review kit | 1 | `atoms` 3, `schema` 3, `component` 1, `data` 1, `hook` 1, `rules` 1 | none |
+| review kit | 1 | `atoms` 3, `schema` 3, `component` 1, `data` 1, `hook` 1, `rules` 1 | `browser`, `runtime`, `value` |
 | infrastructure | 1 | `stack` 4, `rules` 3, `schema` 1, `service` 1 | none |
 | ontology | 1 | `rules` 9, `command` 3, `data` 2, `service` 2, `main` 1, `schema` 1 | none |
 | tool | 2 | `check` 26, `task` 18, `command` 16, `schema` 13, `data` 4, `rules` 3, `service` 3, `errors` 2, `main` 2 | none |
-| app | 2 | `layer` 13, `component` 8, `rules` 5, `data` 4, `screen` 4, `main` 3, `runtime` 3, `service` 3, `atoms` 2, `config` 2, `host` 2, `route` 2, `browser` 1, `contract` 1, `handlers` 1 | `schema` |
-| library | 10 | `schema` 13, `component` 10, `atoms` 3, `errors` 2, `rules` 1, `vocab` 1; named for their module 127 | none |
+| app | 2 | `layer` 13, `component` 8, `rules` 5, `data` 4, `screen` 4, `main` 3, `runtime` 3, `service` 3, `atoms` 2, `config` 2, `host` 2, `metrics` 2, `route` 2, `browser` 1, `contract` 1, `handlers` 1 | `hook`, `schema`, `value` |
+| library | 10 | `schema` 13, `component` 10, `atoms` 3, `errors` 2, `rules` 2, `metrics` 1, `vocab` 1; named for their module 127 | `browser`, `data`, `hook`, `runtime`, `value` |
 
 What each kind's files declare is its row's `declares`. A word can mean another thing in another layer, and the row
 says so (`elsewhere`): a tool's `.command.ts` is a command of the terminal, the kernel's `.context.ts` a service a
@@ -501,8 +503,11 @@ contract 7, access's model 7 and contract 5, usage's model 9 and contract 3. `bu
 in a domain or a contract a key that names one file (`"./ItemStore": "./src/Item/ItemStore.port.ts"`) and a pattern
 of a kind the registry does not open to that layer. It resolves each import of a context's package, by the key as
 written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
-policy or a saga is never loaded by a screen. Every other package keeps a key for each file it exports
-(`@inventory/client/Api`, `@inventory/ui/Theme`).
+policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,
+rules, data and state the same way (`exportedBy`), each only once the app reads a file of it; `packages/catalog/web`
+opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
+`@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files; no law reads a web
+package's keys against the registry yet (`goals/ui-grammar`, step 6). Every other package keeps a key for each file it exports (`@inventory/client/Api`, `@inventory/ui/Theme`).
 
 A package with screens is named in two lists, or its classes are missing from the stylesheet and only the look is
 wrong: an `@source` line in `src/web/index.css` (development) and `screenPackages` in `vite.config.ts` (the build).

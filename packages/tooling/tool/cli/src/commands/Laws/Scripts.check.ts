@@ -14,14 +14,13 @@
  *    lines and comments not counted. Each is 1 place in that workflow. How a workflow and a line are read, and what
  *    that reading cannot see, is in `internal/scriptsCode.ts`.
  *
- * Two lists. `scriptsExceptions`: each path that keeps its scripts on purpose, with why; Benjamin's decisions, and an
- * exception that names no file fails the run. `ledgers/scripts.json`: the files that held places on 2026-11-29, each
- * with how many, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file
- * not listed is refused for its first place. A port takes its line off in the commit that deletes the script.
+ * One list, `scriptsExceptions`: each path that keeps its scripts on purpose, with why; Benjamin's decisions, and an
+ * exception that names no file fails the run. The law has no ledger: the places of 2026-11-29 were each ported to a
+ * command and the ledger deleted empty (goals/commands-only), so every place outside the exceptions is refused.
  *
  * The same reading of a path answers Claude Code's hook on `Write` (`laws scripts-hook`): a file the law would count
- * as a new script file is refused before it exists. The hook resolves the checkout the file is in (a worktree is one)
- * and reads that checkout's ledger, never the one the command was started from.
+ * as a script file is refused before it exists. The hook judges the file by the checkout it is in (a worktree is one),
+ * never the one the command was started from.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *
@@ -32,7 +31,6 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
@@ -46,23 +44,10 @@ import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out, render } from "../../Report.schema.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgersFolder,
-  readLedger,
-  readLedgerIn,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
-import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
+import { committedFiles } from "./internal/listed.ts"
 import { ScriptsKind, runLinesAllowed, scriptFileKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Scripts.rules")
-
-/** The ledger's file, from the root. */
-export const scriptsLedger = `${ledgersFolder}/scripts.json`
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/commands-only.md"
@@ -75,7 +60,7 @@ export interface ScriptsException {
 
 /**
  * The paths that keep their scripts on purpose, each Benjamin's decision (2026-11-29). Nothing else is excepted: a
- * file that is third-party or that a tool wants is in the ledger until he decides.
+ * file that is third-party or that a tool wants is refused until he decides.
  */
 export const scriptsExceptions: ReadonlyArray<ScriptsException> = [
   { path: ".agents/skills/", why: "vendored skills, kept as published" },
@@ -98,25 +83,25 @@ const isWorkflow = (file: string): boolean => /^\.github\/workflows\/[^/]+\.ya?m
 const isManifest = (file: string): boolean => file === "package.json" || Str.endsWith("/package.json")(file)
 
 /**
- * What `laws scripts` and its hook find: nothing; a refusal and each place, with its kind and what it runs; a listed
- * file whose number moved; what the ledger says; a file or an exception it could not read; and the hook's refusal.
+ * What `laws scripts` and its hook find: nothing; a refusal and each place, with its kind and what it runs; that git
+ * could not list the files; a file or an exception it could not read; and the hook's refusal.
  *
  * @category schemas
  */
 export const ScriptsFinding = S.TaggedUnion({
   Clean: {},
-  ...ledgerLawCases,
+  Refused: {
+    broken: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether a place breaks the rule, or only what the law reads does not hold" })
+    )
+  },
+  Unlisted: {
+    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+  },
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file, and the line where there is one, as file:line" })),
     kind: ScriptsKind.pipe(S.annotateKey({ description: "What kind of place runs a script" })),
     what: S.String.pipe(S.annotateKey({ description: "What it runs, in words; empty for a file by its name" }))
-  },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
-    ),
-    ...standingFindingFields()
   },
   Unread: {
     place: S.String.pipe(S.annotateKey({ description: "The file the law could not read, or an exception's path" })),
@@ -150,8 +135,6 @@ export declare namespace ScriptsFinding {
     | { readonly _tag: "Refused"; readonly broken: boolean }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string; readonly kind: ScriptsKind.Encoded; readonly what: string }
-    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
     | { readonly _tag: "Hook"; readonly file: string; readonly kind: ScriptsKind.Encoded }
 }
@@ -177,12 +160,12 @@ const insteadOf = (kind: ScriptsKind): string => {
   }
 }
 
-/** What the law reads, and what it leaves, as the output names them each time. */
+/** What the law leaves, as the output names it each time. */
 const notRead = (exceptions: ReadonlyArray<ScriptsException>) =>
   `${A.join(
     A.map(exceptions, ({ path }) => path),
     ", "
-  )} are excepted; the files in ${scriptsLedger} are listed`
+  )} are excepted`
 
 /**
  * The line each finding prints, for a law with `exceptions`.
@@ -200,15 +183,13 @@ export const scriptsSentence = (exceptions: ReadonlyArray<ScriptsException>): ((
         ? err(
             `scripts:check FAIL  a script is written where a command belongs. Write what each line says instead (${notRead(exceptions)}):`
           )
-        : err(`scripts:check FAIL  its ledger, or what it reads, does not hold (${notRead(exceptions)}):`),
+        : err(`scripts:check FAIL  what it reads does not hold (${notRead(exceptions)}):`),
     Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
     At: ({ kind, place, what }) => err(`${place}  ${Str.isEmpty(what) ? "" : `${what}: `}${insteadOf(kind)}`),
-    Standing: ({ file, words }) => err(`${file}  ${words}`),
-    Ledger: ({ said }) => err(said),
     Unread: ({ place, why }) => err(`${place}  ${why}`),
     Hook: ({ file, kind }) =>
       err(
-        `scripts:check  ${file} would be ${insteadOf(kind)}. If it must stay a script, ask Benjamin; an agent adds no exception or ledger line`
+        `scripts:check  ${file} would be ${insteadOf(kind)}. If it must stay a script, ask Benjamin; an agent adds no exception`
       )
   })
 
@@ -256,33 +237,8 @@ const placesIn = Effect.fn("Scripts.placesIn")(function* (
 /** A refusal and its problems, or a clean answer when there are none. */
 const answered = (problems: ReadonlyArray<ScriptsFinding>): ReadonlyArray<ScriptsFinding> =>
   A.isReadonlyArrayNonEmpty(problems)
-    ? A.prepend(
-        problems,
-        ScriptsFinding.cases.Refused.make({
-          broken: A.some(
-            problems,
-            (problem) => ScriptsFinding.guards.At(problem) || (ScriptsFinding.guards.Standing(problem) && problem.grew)
-          )
-        })
-      )
+    ? A.prepend(problems, ScriptsFinding.cases.Refused.make({ broken: A.some(problems, ScriptsFinding.guards.At) }))
     : A.of(ScriptsFinding.cases.Clean.make({}))
-
-/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<ScriptsFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, scriptsLedger), {
-          onNone: () => A.empty<ScriptsFinding>(),
-          // A file that gained a place shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const grew = Standing.$is("Grew")(standing)
-            const said = ScriptsFinding.cases.Standing.make({ file: at.file, words, grew })
-            return grew ? A.prepend(at.found, said) : A.of<ScriptsFinding>(said)
-          }
-        })
-    })
 
 /**
  * Reads every file git would commit, from the repository's root, but what `exceptions` names: the command passes
@@ -293,13 +249,6 @@ const againstLedger =
 export const scripts = Effect.fn("Scripts.scripts")(function* (
   exceptions: ReadonlyArray<ScriptsException>
 ): Effect.fn.Return<ReadonlyArray<ScriptsFinding>, RepoError, Repo> {
-  const ledger = yield* readLedger(scriptsLedger)
-  if (Result.isFailure(ledger)) {
-    return A.make(
-      ScriptsFinding.cases.Refused.make({ broken: false }),
-      ScriptsFinding.cases.Ledger.make({ said: ledger.failure })
-    )
-  }
   // Every file, code or not; one git still lists but the change deleted holds no place.
   const listed = yield* committedFiles(Str.isNonEmpty)
   if (Result.isFailure(listed)) {
@@ -321,28 +270,8 @@ export const scripts = Effect.fn("Scripts.scripts")(function* (
         )
   )
   const read = A.filter(files, (file) => !excepted(file))
-  const found = yield* Effect.forEach(
-    read,
-    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
-    { concurrency: 16 }
-  )
-  // An Unread is no place: it is said beside the file's places and never counted against the ledger.
-  const held = A.flatMap(found, ({ file, found: all }) =>
-    A.appendAll(
-      againstLedger(ledger.success)({ file, found: A.filter(all, ScriptsFinding.guards.At) }),
-      A.filter(all, ScriptsFinding.guards.Unread)
-    )
-  )
-  const against = yield* ledgerAgainst({ path: scriptsLedger, now: ledger.success, files: read })
-  return answered(
-    A.appendAll(
-      A.appendAll(
-        stale,
-        A.map(against, (said) => ScriptsFinding.cases.Ledger.make({ said }))
-      ),
-      held
-    )
-  )
+  const found = yield* Effect.forEach(read, placesIn, { concurrency: 16 })
+  return answered(A.appendAll(stale, A.flatten(found)))
 })
 
 /**
@@ -393,10 +322,9 @@ export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
 })
 
 /**
- * What the hook says of one payload: the refusal of a file the law would count as a new script file, or nothing. It
- * says nothing for a payload it cannot read, a file outside a checkout or that git ignores, an exception, a file the
- * ledger lists, or a checkout without the law's ledger; and nothing when anything fails: the hook never stops a write
- * it cannot judge.
+ * What the hook says of one payload: the refusal of a file the law would count as a script file, or nothing. It says
+ * nothing for a payload it cannot read, a file outside a checkout or that git ignores, or an exception; and nothing
+ * when anything fails: the hook never stops a write it cannot judge.
  *
  * @category rules
  */
@@ -419,8 +347,6 @@ export const scriptsHook = Effect.fn("Scripts.scriptsHook")(
     if (O.isNone(kind) || isExcepted(input.exceptions)(path)) return none
     const ignored = yield* repo.run("git", ["-C", root.value, "check-ignore", "-q", "--", path])
     if (ignored.code === 0) return none
-    const ledger = yield* readLedgerIn({ root: root.value, path: scriptsLedger })
-    if (Result.isFailure(ledger) || R.has(ledger.success, path)) return none
     return A.of(ScriptsFinding.cases.Hook.make({ file: path, kind: kind.value }))
   },
   Effect.catchCause(() => Effect.succeed(A.empty<ScriptsFinding>()))

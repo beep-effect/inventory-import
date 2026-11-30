@@ -90,7 +90,8 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { UsageServerClient as UsageServerClientOf } from "../../src/server/Models.service.ts"
 import { stage } from "../server/support/files.ts"
-import { upload } from "../server/support/upload.ts"
+import { pressed } from "../server/support/press.ts"
+import { beginUpload, finishUpload, sendChunk, upload } from "../server/support/upload.ts"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
 const stageName = "dev_stacktest"
@@ -113,20 +114,19 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
  * Every file under `dir`, or none when it is not there. Walked a folder at a time: the file system the harness
  * provides lists nothing with `recursive` (seen: a folder holding a database answered an empty list).
  */
-const filesUnder = (
+const filesUnder = Effect.fnUntraced(function* (
   dir: string
-): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const there = yield* fs.exists(dir)
-    if (!there) return A.empty<string>()
-    const info = yield* fs.stat(dir)
-    if (info.type === "File") return A.of(dir)
-    if (info.type !== "Directory") return A.empty<string>()
-    const names = yield* fs.readDirectory(dir)
-    const nested = yield* Effect.forEach(names, (name) => filesUnder(`${dir}/${name}`), { concurrency: 1 })
-    return A.flatten(nested)
-  })
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const there = yield* fs.exists(dir)
+  if (!there) return A.empty<string>()
+  const info = yield* fs.stat(dir)
+  if (info.type === "File") return A.of(dir)
+  if (info.type !== "Directory") return A.empty<string>()
+  const names = yield* fs.readDirectory(dir)
+  const nested = yield* Effect.forEach(names, (name) => filesUnder(`${dir}/${name}`), { concurrency: 1 })
+  return A.flatten(nested)
+})
 
 // What was under the runtime's folder before this run: only what the run adds is removed after it.
 const before = beforeAll(filesUnder(runtimeData))
@@ -377,7 +377,7 @@ test(
     const confirmed = yield* client.imports.commit({
       params: { id: staged.id },
       payload: ConfirmRequest.make(
-        { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -387,6 +387,19 @@ test(
     )
     const items = yield* client.items.list()
     deepStrictEqual(items.length, 25)
+    // The confirm reached the model's Worker as the member whose cookie the page sent (host-18): recorded by them,
+    // under the press's own id, with its items marked written.
+    const me = yield* client.identity.me()
+    const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+    const history = yield* member.ImportStatus.list(staged.id, { headers: { cookie: sent, origin: url } })
+    deepStrictEqual(
+      A.map(history.entries, ({ event }) => [event._tag, P.hasProperty(event, "by") ? event.by : undefined]),
+      [
+        ["ImportStaged", me.id],
+        ["ImportConfirmed", me.id],
+        ["ItemsWritten", undefined]
+      ]
+    )
 
     // The secret the stack minted, read from its state, is in no file under the runtime's folder.
     // The service is the effect that opens the store.
@@ -576,6 +589,60 @@ test(
   }).pipe(Effect.scoped),
   { timeout: 60_000 }
 )
+
+const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
+  void,
+  | Effect.Error<typeof stack>
+  | Effect.Error<ReturnType<typeof signIn>>
+  | Effect.Error<ReturnType<typeof stage>>
+  | Effect.Error<ReturnType<typeof beginUpload>>
+  | Effect.Error<ReturnType<typeof sendChunk>>
+  | Effect.Error<ReturnType<typeof finishUpload>>,
+  Effect.Services<typeof stack> | HttpClient.HttpClient | Scope.Scope
+> {
+  const outputs = yield* stack
+  const url = String(outputs.url)
+  const cookie = yield* signIn(url)
+  const headers = { origin: url, cookie }
+  const client = yield* HttpApiClient.make(Api, {
+    baseUrl: url,
+    transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders(headers))
+  })
+  const actor = yield* client.identity.me().pipe(Effect.orDie)
+  const table = yield* stage(new File([clean], "finish-retry.csv"))
+  const { id, chunks } = yield* beginUpload({ client, table, key: O.none() })
+  yield* Effect.forEach(chunks, (_, seq) => sendChunk({ client, id, chunks, seq }), { concurrency: 1, discard: true })
+  const first = yield* finishUpload({ client, id })
+  const retried = yield* finishUpload({ client, id })
+  // The retry answers what the lost first answer said. How many of the 25 rows are Ready depends on what earlier
+  // tests stored for this account (the first test confirms the same items), so the counts are compared, not fixed.
+  deepStrictEqual([first.id, first.fileName, first.progress.rows], [id, table.fileName, 25])
+  deepStrictEqual([retried.id, retried.fileName, retried.progress], [first.id, first.fileName, first.progress])
+  const rows = yield* client.imports.table({ params: { id } }).pipe(Effect.orDie)
+  deepStrictEqual(rows.rows, table.rows)
+  const uploads = yield* client.activity.recent().pipe(Effect.orDie)
+  deepStrictEqual(
+    A.map(
+      A.filter(uploads, (one) => one.action === "Uploaded a file" && Str.startsWith(table.fileName)(one.detail)),
+      (one) => [one.actorId, one.actorName, one.detail]
+    ),
+    [[actor.id, actor.name, "finish-retry.csv: 25 rows staged, nothing imported yet"]]
+  )
+  const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+  const history = yield* member.ImportStatus.list(id, { headers }).pipe(Effect.orDie)
+  deepStrictEqual(
+    A.map(history.entries, ({ event, envelope }) => ({
+      tag: event._tag,
+      commandId: envelope.commandId,
+      by: P.hasProperty(event, "by") ? event.by : undefined
+    })),
+    [{ tag: "ImportStaged", commandId: id, by: actor.id }]
+  )
+}, Effect.scoped)
+
+test("a finished upload can be retried across both Workers after the first answer is lost", retryFinishedUpload(), {
+  timeout: 60_000
+})
 
 test(
   "the model's Worker takes a call as the member whose cookie it is sent with, and refuses one sent with none",

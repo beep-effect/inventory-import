@@ -7,6 +7,13 @@
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 /** The two date fields: a cell of either reads as a day, written year-month-day once it is stored. */
-export const DateField = Field.pick(["firstReceivedOn", "discontinuedOn"])
+export const DateField = Field.pick(["firstReceivedOn", "discontinuedOn"]).annotate({
+  identifier: "DateField",
+  description: "The fields of an item that read as calendar dates."
+})
 /** The decoded value of `DateField`. */
 export type DateField = typeof DateField.Type
+/** `DateField` on the wire. */
+export declare namespace DateField {
+  export type Encoded = "firstReceivedOn" | "discontinuedOn"
+}

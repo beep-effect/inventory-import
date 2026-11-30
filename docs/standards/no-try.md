@@ -53,7 +53,7 @@ instead:
 
 ```
 packages/client/src/Tab.atoms.ts:17  a try statement with a catch: write Effect.try or Effect.tryPromise with a catch that returns a typed error inside an Effect, Result.try or Option.liftThrowable outside one
-apps/inventory/scripts/grid-keys.mjs:211  a try statement with a finally: write Effect.ensuring or Effect.acquireUseRelease for the finally
+packages/client/src/Tab.atoms.ts:31  a try statement with a finally: write Effect.ensuring or Effect.acquireUseRelease for the finally
 ```
 
 A doc comment's examples are read too: what follows an `@example` tag up to the next block tag (`@param`, `@since`

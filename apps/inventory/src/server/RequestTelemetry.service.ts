@@ -25,6 +25,7 @@ import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -100,7 +101,7 @@ let devToolsMissedAt = Number.NEGATIVE_INFINITY
 
 /** The members provided by `RequestTelemetry`. */
 export interface RequestTelemetryShape {
-  /** Starts tracing for one request. */
+  /** Starts tracing for one request and hands back the bounded work to schedule under waitUntil. */
   readonly begin: Effect.Effect<RequestScope>
 }
 
@@ -123,8 +124,8 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
         const begin: RequestTelemetryShape["begin"] = Effect.succeed(off)
         return RequestTelemetry.of({ begin })
       }
-      const begin: RequestTelemetryShape["begin"] = Effect.gen(function* () {
-        const scope = yield* Scope.make()
+      // What one request's scope holds, built into it: the exporters, DevTools around them, and the flush.
+      const builtIn = Effect.fnUntraced(function* (scope: Scope.Closeable): Effect.fn.Return<RequestScope> {
         const exports = O.isSome(collector)
           ? yield* collector.value(scope)
           : { tracer: Tracer.nativeTracer, context: Context.empty() }
@@ -151,15 +152,22 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
         const counting = countingOpenSpans(traced)
         return {
           context: Context.add(exports.context, Tracer.Tracer, counting.tracer),
-          // Closing the scope is the flush: each exporter sends what it holds as it closes, and the DevTools client
-          // drains its queue. Bounded, so a collector that does not answer holds the request's `waitUntil` a few
-          // seconds at most, and never the answer itself.
           done: Effect.gen(function* () {
             yield* counting.settled.pipe(Effect.timeoutOption("2 seconds"))
-            yield* Scope.close(scope, Exit.void).pipe(Effect.timeoutOption("4 seconds"))
+            // Scope.close runs finalizers uninterruptibly. Time the join so waitUntil can finish at its deadline
+            // even if a finalizer stalls. The OTLP exporters have their own shorter shutdown deadline.
+            const closing = yield* Effect.forkDetach(Scope.close(scope, Exit.void))
+            yield* Fiber.join(closing).pipe(Effect.timeoutOption("4 seconds"))
           })
         }
       })
+      // The scope is opened by hand, since it outlives the request's fiber (`done` closes it under `waitUntil`). So a
+      // build that fails, dies or is interrupted closes it here: nobody else holds it yet.
+      const begin: RequestTelemetryShape["begin"] = Effect.uninterruptibleMask((restore) =>
+        Effect.flatMap(Scope.make("parallel"), (scope) =>
+          restore(builtIn(scope)).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))))
+        )
+      )
       return RequestTelemetry.of({ begin })
     })
   )

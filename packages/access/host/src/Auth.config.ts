@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 
@@ -17,18 +18,26 @@ import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/valu
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
 import { testAccountPassword } from "./internal/TestAccounts.ts"
+import { $AccessHostId } from "./internal/identity.ts"
 
-/** An address setting: unset or blank is none, anything else must be an http(s) origin (`PublicUrl`). */
-const optionalUrl = (name: string) =>
-  Config.schema(S.Union([S.Literal(""), PublicUrl]), name).pipe(
-    Config.withDefault(""),
-    Config.map((url) => (P.isString(url) ? O.none() : O.some(url)))
-  )
+const $I = $AccessHostId.create("AuthConfig")
+
+const emptyUrl = ""
+const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
+  S.decodeTo(
+    S.Option(PublicUrl),
+    SchemaTransformation.transform({
+      decode: (url) => (P.isString(url) ? O.none() : O.some(url)),
+      encode: (url): "" | URL => O.match(url, { onNone: () => emptyUrl, onSome: (value) => value })
+    })
+  ),
+  $I.annoteSchema("OptionalPublicUrl", { description: "The public sign-in origin, or none for an empty setting" })
+)
 
 /**
  * A deployed stage's own password for its test accounts: any text but the password written in the repository. That
  * one opens the test accounts on every developer's machine, so a stage given it would open them to anyone who has read
- * the README. Blank stays allowed here: blank is no password at all (`present`).
+ * the README. Blank stays allowed here: blank is no password at all.
  *
  * @category settings
  */
@@ -39,7 +48,7 @@ export const StagePassword = S.String.check(
     description: "A stage's own password for its test accounts, never the one written in the repository",
     expected: "a password other than the one written in the repository"
   })
-).annotate({ description: "A deployed stage's own password for its test accounts" })
+).pipe($I.annoteSchema("StagePassword", { description: "A deployed stage's own password for its test accounts" }))
 /** The decoded value of `StagePassword`. */
 export type StagePassword = typeof StagePassword.Type
 /** The encoded value of `StagePassword`, written out: the password as the setting holds it. */
@@ -47,11 +56,46 @@ export declare namespace StagePassword {
   export type Encoded = string
 }
 
-const NonBlankSecret = S.String.check(S.isPattern(/\S/))
+const nonBlankCheck = S.isPattern(/\S/, {
+  identifier: "NonBlankSecret",
+  title: "Nonblank secret",
+  description: "A secret with at least one non-whitespace character"
+})
+const NonBlankSecret = S.String.check(nonBlankCheck).pipe(
+  $I.annoteSchema("NonBlankSecret", { description: "A secret with at least one non-whitespace character" })
+)
 
-/** A secret that is set but blank is the same as none. */
-const present = (key: O.Option<Redacted.Redacted<string>>) =>
-  O.filter(key, (value) => value.pipe(Redacted.value, S.is(NonBlankSecret)))
+const optionalSecret = ({
+  value,
+  nonBlank
+}: {
+  readonly value: typeof S.String
+  readonly nonBlank: typeof S.String
+}) => {
+  const redactedNonBlank = S.Redacted(nonBlank)
+  return value.pipe(
+    S.Redacted,
+    S.decodeTo(
+      S.Option(redactedNonBlank),
+      SchemaTransformation.transform({
+        decode: O.liftPredicate(S.is(redactedNonBlank)),
+        encode: O.match({ onNone: () => Redacted.make(""), onSome: (value) => value })
+      })
+    )
+  )
+}
+
+const SigningSecret = optionalSecret({ value: S.String, nonBlank: NonBlankSecret }).pipe(
+  $I.annoteSchema("SigningSecret", { description: "The cookie signing secret, or none for a blank setting" })
+)
+
+const OptionalStagePassword = optionalSecret({
+  value: StagePassword,
+  nonBlank: StagePassword.check(nonBlankCheck)
+}).pipe($I.annoteSchema("OptionalStagePassword", { description: "The stage's password, or none for a blank setting" }))
+
+/** Codecs for the optional origin and redacted secrets read from the environment. */
+export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword }
 
 /**
  * The sign-in settings. The shortest secret accepted, 32 characters, is `@beep/better-auth`'s rule. `production` is
@@ -79,13 +123,12 @@ const present = (key: O.Option<Redacted.Redacted<string>>) =>
  */
 export const authSettings = (build: { readonly production: boolean }) =>
   Config.all({
-    secret: Config.Redacted("BETTER_AUTH_SECRET").pipe(Config.option, Config.map(present)),
-    publicUrl: optionalUrl("BETTER_AUTH_URL"),
+    secret: Config.schema(SigningSecret, "BETTER_AUTH_SECRET").pipe(Config.withDefault(O.none())),
+    publicUrl: Config.schema(OptionalPublicUrl, "BETTER_AUTH_URL").pipe(Config.withDefault(O.none())),
     pwnedPasswordCheck: Config.Boolean("PWNED_PASSWORD_CHECK").pipe(Config.withDefault(build.production)),
     testAccounts: Config.Boolean("TEST_ACCOUNTS").pipe(Config.withDefault(!build.production)),
-    testAccountPassword: Config.schema(S.Redacted(StagePassword), "TEST_ACCOUNT_PASSWORD").pipe(
-      Config.option,
-      Config.map(present)
+    testAccountPassword: Config.schema(OptionalStagePassword, "TEST_ACCOUNT_PASSWORD").pipe(
+      Config.withDefault(O.none())
     ),
     signUp: Config.schema(SignUpSetting, "SIGN_UP").pipe(
       Config.withDefault(build.production ? SignUpInvited.make({ emails: [] }) : SignUpOpen.make({}))

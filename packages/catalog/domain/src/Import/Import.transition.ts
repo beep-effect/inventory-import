@@ -99,7 +99,7 @@ export const TheRestNameEveryChangeToo: Rule = ({ before, after, command }) =>
 
 /**
  * Every change has a number of its own: each raises the import's number by exactly one, and nothing else moves it.
- * A recorded suggestion is no change and leaves the number as it was.
+ * A recorded suggestion or completed item write leaves the number as it was.
  *
  * @category rules
  * @since 0.0.0
@@ -109,7 +109,9 @@ export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
   || ImportState.guards.Removed(before)
   || ImportState.guards.Unstaged(after)
   || ImportState.guards.Removed(after)
-  || after.changes === before.changes + (ImportCommand.guards.RecordSuggestion(command) ? 0 : 1)
+  || after.changes
+    === before.changes
+      + (ImportCommand.isAnyOf(["RecordSuggestion", "MarkItemsWritten", "AuthorizeConfirmPlanExpiry"])(command) ? 0 : 1)
 
 /**
  * Only an import with at least one confirm standing is taken back.
@@ -123,6 +125,18 @@ export const OnlyAnImportWithAConfirmStandingIsTakenBack: Rule = ({ before, afte
   || ImportState.guards.Removed(before)
   || ImportState.guards.Unstaged(after)
   || before.standing >= 1
+
+/**
+ * A take-back records only after the last standing confirm wrote its items.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const OnlyAConfirmWithItemsWrittenIsTakenBack: Rule = ({ before, command }) =>
+  !ImportCommand.guards.TakeBackImport(command)
+  || ImportState.guards.Unstaged(before)
+  || ImportState.guards.Removed(before)
+  || before.writtenAt === before.confirmedAt
 
 /**
  * A take-back is of everything in force: what was removed and what was kept add up to it, what stays in force is
@@ -156,16 +170,19 @@ export const AndOfEverythingReplaced: Rule = ({ before, command, events }) =>
   || A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.restored + e.keptReplaced === before.replaced)
 
 /**
- * Every event of the import says whose it is: it names the person acting, in `by`, or in `actor` for an
- * `ActCounted`, whose `by` is whose decision the row holds.
+ * Each event of a person acting names them in `by`, or in `actor` for an
+ * `ActCounted`, whose `by` is whose decision the row holds. `ItemsWritten` records the server finishing a plan.
  *
  * @category rules
  * @since 0.0.0
  */
 export const EveryEventSaysWhose: Asked = Effect.fn("Import.EveryEventSaysWhose")(function* ({ events }) {
   const actor = yield* CurrentActor
-  return A.every(events, (e) =>
-    ImportEvent.guards.ActCounted(e) ? e.actor === actor.memberId : e.by === actor.memberId
+  return A.every(
+    events,
+    (e) =>
+      ImportEvent.isAnyOf(["ItemsWritten", "ConfirmPlanFenced"])(e)
+      || (ImportEvent.guards.ActCounted(e) ? e.actor === actor.memberId : e.by === actor.memberId)
   )
 })
 

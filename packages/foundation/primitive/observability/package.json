@@ -1,0 +1,36 @@
+{
+  "name": "@beep/observability",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The span key registry, the metric label subset, the span helpers, and the logging and reporting layer both Workers install",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./Keys": "./src/Keys.vocab.ts",
+    "./Span": "./src/Span.rules.ts",
+    "./Meter": "./src/Meter.rules.ts",
+    "./Refusals": "./src/Refusals.metrics.ts",
+    "./Logging": "./src/Logging.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "primitive"
+  }
+}

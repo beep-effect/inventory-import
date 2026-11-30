@@ -5,12 +5,19 @@
  */
 
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
+import {
+  ConfirmPlanHistory,
+  containsPlanBoundary,
+  planToken,
+  unrecordedPlanHistory
+} from "../values/ConfirmPlanHistory.value.ts"
 
 /**
  * The import was confirmed: what became of its rows, as the four outcomes that add up to them.
@@ -20,7 +27,15 @@ import * as ImportState from "../Import.state.ts"
  */
 export class Event extends Domain.Event(
   "ImportConfirmed",
-  { change: Change, created: S.Natural, updated: S.Natural, already: S.Natural, notImported: S.Natural, by: S.String },
+  {
+    change: Change,
+    plan: S.String.annotateKey({ description: "The command id under which the confirm plan was staged" }),
+    created: S.Natural,
+    updated: S.Natural,
+    already: S.Natural,
+    notImported: S.Natural,
+    by: S.String
+  },
   { description: "The import was confirmed: how many rows were created, updated, already there and not imported" }
 ) {}
 
@@ -41,6 +56,7 @@ export class Event extends Domain.Event(
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  * const confirm = ImportConfirmed.Event.make({
  *   change: 1,
+ *   plan: "confirm-1",
  *   created: 2,
  *   updated: 1,
  *   already: 0,
@@ -68,12 +84,18 @@ export const evolve: {
   ImportState.guards.Open(s)
     ? ImportState.Imported.make({
         organizationId: s.organizationId,
+        planHistory:
+          s.planHistory.accepted === unrecordedPlanHistory || containsPlanBoundary(e.plan)
+            ? s.planHistory
+            : ConfirmPlanHistory.make({ ...s.planHistory, accepted: s.planHistory.accepted + planToken(e.plan) }),
         rows: s.rows,
         confirms: s.confirms + 1,
         matching: s.matching,
         columns: s.columns,
         changes: e.change,
         confirmedAt: e.change,
+        confirmedPlan: O.some(e.plan),
+        writtenAt: s.writtenAt,
         inForce: s.inForce + e.created,
         replaced: s.replaced + e.updated,
         standing: s.standing + 1,

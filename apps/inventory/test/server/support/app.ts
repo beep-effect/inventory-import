@@ -61,6 +61,7 @@ import {
   ItemStoreMemory,
   SuggestionStoreMemory
 } from "@inventory/catalog-domain/Catalog.memory"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -70,12 +71,13 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import { Handlers } from "../../../src/server/App.handlers.ts"
 import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
-import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
+import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 
@@ -163,20 +165,15 @@ export const SignedOutAuth = BetterAuthTest.signedOut
  */
 export const CatalogTwins = Layer.merge(draftRowsMemory, itemRowsMemory)
 
-/**
- * The app's models as `bun run dev` runs them: in memory, in this process (`Models.inMemoryOn`), on the session lookup
- * given beside them, the catalog's stores as their twins. The memory host stamps each command with the clock the test app is built on (the test clock in a
- * test's layer), not the wall clock `Domain.InMemory` reads, so a test moves the day by moving its clock. Each test app
- * builds its own, so the day's count starts at nothing in every one.
- */
-export const ModelsInMemory = Models.inMemoryOn({
-  platform: Layer.unwrap(
-    Effect.clockWith((clock) =>
-      Effect.succeed(InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() }).layer)
-    )
-  ),
-  catalogStores: CatalogTwins
-})
+// Both test hosts stamp commands with the fixture's clock.
+const clockedPlatform = Layer.unwrap(
+  Effect.clockWith((clock) =>
+    Effect.succeed(InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() }).layer)
+  )
+)
+
+/** The site's models on the fixture's D1, using the same projection adapters as the Worker. */
+export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogStoresD1 })
 
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
 export const TestApp = makeApp({
@@ -223,18 +220,27 @@ const InMemoryAccess = (member: Member) =>
  * lookup in front, over the in-memory access context's directory.
  */
 const InMemoryModels = ModelAllowanceOverUsage.pipe(
-  Layer.provideMerge(ModelsInMemory),
+  Layer.provideMerge(Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogTwins })),
   Layer.provideMerge(HeaderSessions)
 )
 
+/** The catalog's stores in memory, on one state of their own. */
+const InMemoryStores = Layer.mergeAll(
+  ImportStoreMemory,
+  ItemStoreMemory,
+  SuggestionStoreMemory,
+  AssistantLogMemory
+).pipe(Layer.provide(CatalogMemoryRef.layer))
+
 /**
  * The catalog's stores for the in-memory app: its twins, on one state of their own. The model and the allowance are
- * the real adapters, on the test's model service and the in-memory models.
+ * the real adapters, on the test's model service and the in-memory models. Confirm, Take back and Remove send their
+ * commands to the in-memory models as the Worker's do, over the same twins of the model's rows; an upload here is not
+ * recorded in the model, so each falls back to today's write (Benjamin, 2026-11-30).
  */
 const InMemoryStorage = Layer.mergeAll(
-  Layer.mergeAll(ImportStoreMemory, ItemStoreMemory, SuggestionStoreMemory, AssistantLogMemory).pipe(
-    Layer.provide(CatalogMemoryRef.layer)
-  ),
+  InMemoryStores,
+  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ConfirmPlanStoreMemory))),
   AnswererOpenRouter,
   ModelAllowanceViaUsage
 )

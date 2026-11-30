@@ -1,6 +1,6 @@
 /**
- * The access screens' forms, made once from the app's words: `accessForms.make(...)` defines a form here (Add person
- * now, sign-in and sign-up next). The one thing a reader must not break: a failure reaches the person only in
+ * The access screens' forms, made once from the app's words: `accessForms.make(...)` defines a form here (Add person,
+ * and sign-in and sign-up). The one thing a reader must not break: a failure reaches the person only in
  * `sayError`'s words, a server's refusal of a request included. The server's own message for a box is a schema's
  * text for whoever debugs, so a box it refused is said in the sentence `sayError` says of that box, never in it.
  *

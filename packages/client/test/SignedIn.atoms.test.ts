@@ -17,21 +17,27 @@ import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { onTestFinished } from "vitest"
 
 import { makeApiAtoms } from "@inventory/client/Api"
 import {
   NotSentElsewhere,
   answeredFor,
-  asPressed,
   askedOfAnswer,
   keptOfMember,
   memberOfAnswer,
+  notSentElsewhere,
   ofMember,
   provideMember,
   provideWhoIsSignedInAsked
@@ -73,13 +79,11 @@ const world = Effect.gen(function* () {
   const asked = Atom.make(false).pipe(Atom.keepAlive)
   const got: Array<string> = []
   const layer = Layer.sync(SaveServer, () => {
-    const save: SaveServerShape["save"] = Effect.fn("SaveServer.save")(
-      (what: string) =>
-        Effect.sync(() => {
-          got.push(what)
-          return what
-        }),
-      (send) => asPressed(send)
+    const save: SaveServerShape["save"] = Effect.fn("SaveServer.save")((what: string) =>
+      Effect.sync(() => {
+        got.push(what)
+        return what
+      })
     )
     return SaveServer.of({ save })
   })
@@ -96,8 +100,9 @@ const world = Effect.gen(function* () {
 })
 
 describe("a write pressed while who is signed in is asked again", () => {
-  it.effect("waits for the answer, and goes once it is the member who pressed it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "waits for the answer, and goes once it is the member who pressed it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.registry.set(t.asked, true)
       t.registry.set(t.save, "a name")
@@ -109,14 +114,15 @@ describe("a write pressed while who is signed in is asked again", () => {
     })
   )
 
-  it.effect("is not sent as somebody else: it fails, saying why", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is not sent as somebody else: it fails, saying why",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.registry.set(t.asked, true)
       t.registry.set(t.save, "a name")
       yield* settle
       // The person's own switch of organization has answered.
-      t.registry.set(t.who, someone("mem_dana_northline", "org_northline"))
+      t.registry.set(t.who, someone("mem_dana", "org_northline"))
       t.registry.set(t.asked, false)
       yield* settle
       const result = t.registry.get(t.save)
@@ -127,8 +133,9 @@ describe("a write pressed while who is signed in is asked again", () => {
     })
   )
 
-  it.effect("goes at once when nothing is asked", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "goes at once when nothing is asked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.registry.set(t.save, "a name")
       yield* settle
@@ -142,6 +149,7 @@ describe("state that is one member's", () => {
     const who = Atom.make(dana).pipe(Atom.keepAlive)
     const typed = keptOfMember(() => "")
     const registry = AtomRegistry.make({ initialValues: [provideMember(who)] })
+    onTestFinished(() => registry.dispose())
     // Written before anything reads it, as a press on a screen that is not drawn writes it.
     registry.set(typed, "hex bolt")
     // The same member, as a session asked again answers: a new object that says the same.
@@ -160,6 +168,7 @@ describe("state of a screen that is not drawn for a moment", () => {
     const who = Atom.make(dana).pipe(Atom.keepAlive)
     const typed = ofMember(() => "")
     const registry = AtomRegistry.make({ initialValues: [provideMember(who)], defaultIdleTTL: 400 })
+    onTestFinished(() => registry.dispose())
     registry.set(typed, "hex bolt")
     // Nobody is known for a moment, and then the same member: nothing reads the state meanwhile.
     registry.set(who, O.none())
@@ -171,11 +180,15 @@ describe("state of a screen that is not drawn for a moment", () => {
 })
 
 describe("state kept for the page", () => {
-  it.effect("leaves memory the moment the member changes, though nothing reads it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves memory the moment the member changes, though nothing reads it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const who = Atom.make(dana).pipe(Atom.keepAlive)
       const typed = keptOfMember(() => "")
-      const registry = AtomRegistry.make({ initialValues: [provideMember(who)] })
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() => AtomRegistry.make({ initialValues: [provideMember(who)] })),
+        (registry) => Effect.sync(() => registry.dispose())
+      )
       registry.set(typed, "hex bolt")
       const held = () =>
         A.some(A.fromIterable(registry.getNodes().values()), (node) =>
@@ -191,39 +204,46 @@ describe("state kept for the page", () => {
 })
 
 describe("a session's answer, as a page takes it", () => {
-  const take = (before: O.Option<Member>, after: O.Option<Member>, chosen: boolean) => {
+  const take = (before: O.Option<Member>, after: O.Option<Member>, chosen: boolean, answer: string) => {
     const left: Array<string> = []
-    return answeredFor({ answer: "the answer", before, after, chosen, leave: () => left.push("left") }).pipe(
+    return answeredFor({ answer, before, after, chosen, leave: () => left.push("left") }).pipe(
       Effect.timeoutOption("5 millis"),
       Effect.map((answer) => ({ answer, left }))
     )
   }
 
-  it.effect("is the page's while the member is the same, the page had nobody, or the person chose it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is the page's while the member is the same, the page had nobody, or the person chose it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const taking = yield* Effect.all(
         [
-          take(dana, someone("mem_dana", "org_prairie"), false),
-          take(O.none(), marcus, false),
-          take(O.none(), O.none(), false),
-          take(dana, someone("mem_dana_northline", "org_northline"), true)
+          take(dana, someone("mem_dana", "org_prairie"), false, "same member"),
+          take(O.none(), marcus, false, "first member"),
+          take(O.none(), O.none(), false, "still nobody"),
+          take(dana, someone("mem_dana_northline", "org_northline"), true, "chosen member")
         ],
         { concurrency: 1 }
       ).pipe(Effect.forkChild)
       // Time enough for each take's 5 ms, one after the other, so one that never answers ends as no answer.
       yield* TestClock.adjust("20 millis")
       const taken = yield* Fiber.join(taking)
-      expect(A.map(taken, ({ answer, left }) => [O.isSome(answer), left])).toEqual(A.makeBy(4, () => [true, []]))
+      expect(taken).toEqual([
+        { answer: O.some("same member"), left: [] },
+        { answer: O.some("first member"), left: [] },
+        { answer: O.some("still nobody"), left: [] },
+        { answer: O.some("chosen member"), left: [] }
+      ])
     })
   )
 
-  it.effect("leaves the page, which never hears it, when it is anybody else, another organization or nobody", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves the page, which never hears it, when it is anybody else, another organization or nobody",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const taking = yield* Effect.all(
         [
-          take(dana, marcus, false),
-          take(dana, someone("mem_dana", "org_northline"), false),
-          take(dana, O.none(), false)
+          take(dana, marcus, false, "another member"),
+          take(dana, someone("mem_dana", "org_northline"), false, "another organization"),
+          take(dana, O.none(), false, "signed out")
         ],
         { concurrency: 1 }
       ).pipe(Effect.forkChild)
@@ -238,13 +258,40 @@ describe("a session's answer, as a page takes it", () => {
     const answer = AsyncResult.success<O.Option<Member>, string>(dana)
     const unread = AsyncResult.fromExitWithPrevious(Exit.fail("the network"), O.some(answer))
     const memberOf = (one: O.Option<Member>) => one
-    const states = [AsyncResult.initial<O.Option<Member>, string>(true), answer, AsyncResult.waiting(answer), unread]
-    expect(A.map(states, (session) => O.isSome(memberOfAnswer({ session, memberOf })))).toEqual([
-      false,
-      true,
-      true,
-      true
+    const states = [
+      AsyncResult.initial<O.Option<Member>, string>(true),
+      answer,
+      AsyncResult.waiting(answer),
+      unread,
+      AsyncResult.success<O.Option<Member>, string>(O.none())
+    ]
+    expect(A.map(states, (session) => memberOfAnswer({ session, memberOf }))).toEqual([
+      O.none(),
+      dana,
+      dana,
+      dana,
+      O.none()
     ])
-    expect(A.map(states, askedOfAnswer)).toEqual([true, false, true, true])
+    expect(A.map(states, askedOfAnswer)).toEqual([true, false, true, true, false])
   })
+
+  it("defaults a constructed refusal and preserves an explicit reason", () => {
+    expect(notSentElsewhere().reason).toBe(
+      "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there."
+    )
+    expect(NotSentElsewhere.make({ reason: "Explicit reason." }).reason).toBe("Explicit reason.")
+  })
+
+  it.effect(
+    "requires a reason on the wire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSentElsewhere> {
+      const encoded = yield* S.encodeEffect(NotSentElsewhere)(notSentElsewhere()).pipe(Effect.orDie)
+      const missingReason = R.remove(encoded, "reason")
+      // This Effect version requires an expected issue string. Obtain its formatter's text without freezing it here.
+      const error = yield* S.decodeUnknownEffect(NotSentElsewhere)(missingReason).pipe(Effect.flip)
+      yield* new TestSchema.Asserts(NotSentElsewhere)
+        .decoding()
+        .failEffect(missingReason, SchemaIssue.makeFormatterDefault()(error.issue))
+    })
+  )
 })

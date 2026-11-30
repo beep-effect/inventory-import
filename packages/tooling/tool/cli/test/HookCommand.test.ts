@@ -1,0 +1,310 @@
+/**
+ * The `hook` group run through the command line, as Claude Code starts it (`Command.runWith`, standard error read
+ * through `TestConsole`, standard input and output through a stand-in `Stdio`): what each hook says, on which stream,
+ * and how it ends, for each case the old-against-new proof of step 4 compared (goals/commands-only/PLAN.md, "Step 4,
+ * as built"). A refusal is `HookRefused`, which the CLI's ending turns into exit 2; anything else ends well, with exit
+ * 0. A file an edit hook judges is planted under this checkout's git-ignored `.scratch/`, so the laws run here, in
+ * this process, as they do for an edit in the checkout the program is in; it is removed when the case ends.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as Runtime from "effect/Runtime"
+import type * as Scope from "effect/Scope"
+import type * as Stdio from "effect/Stdio"
+import * as Str from "effect/String"
+import type * as Terminal from "effect/Terminal"
+import type * as CliError from "effect/cli/CliError"
+import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { HookRefused } from "../src/Cli.errors.ts"
+import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
+import { prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
+import { consoleMark, linesSince } from "./support/console.ts"
+import { HookIO } from "./support/hookIO.ts"
+import { json } from "./support/tree.ts"
+
+const beep = Command.runWith(Command.make("beep").pipe(Command.withSubcommands(A.make(hookCommand))), {
+  version: "0.0.0"
+})
+
+/** What a hook runs with, the stand-in standard streams and settings among them. */
+type Services =
+  | HookIO
+  | Stdio.Stdio
+  | FileSystem.FileSystem
+  | Path.Path
+  | ChildProcessSpawner.ChildProcessSpawner
+  | Terminal.Terminal
+  | Digest.Digest
+
+/** What one run of `beep hook <name>` did: how it ended, what it wrote on standard output, its lines on standard error. */
+interface Hooked {
+  readonly ended: Result.Result<void, HookRefused | CliError.CliError>
+  readonly out: string
+  readonly err: ReadonlyArray<string>
+}
+
+/** Runs `beep hook <name>` with `stdin` as Claude Code's payload and `env` as the environment. */
+const hooked = Effect.fn("HookCommandTest.hooked")(function* (input: {
+  readonly hook: string
+  readonly stdin: string
+  readonly env?: Readonly<Record<string, string>>
+}): Effect.fn.Return<Hooked, never, Services> {
+  const io = yield* HookIO
+  yield* io.reset({ stdin: input.stdin, env: O.getOrElse(O.fromUndefinedOr(input.env), () => ({})) })
+  const mark = yield* consoleMark
+  const ended = yield* beep(["hook", input.hook]).pipe(Effect.result)
+  const [, errors] = yield* linesSince(mark)
+  const out = yield* io.output
+  return { ended, out, err: A.map(errors, String) }
+})
+
+/** A Bash call's payload, as Claude Code writes it. */
+const bash = (command: string) =>
+  json({ tool_name: "Bash", tool_input: { command }, cwd: "/work/repo", session_id: "s" })
+
+/** An edit's payload, as Claude Code writes it. */
+const edit = (file: string) =>
+  json({ session_id: "s1", tool_name: "Write", tool_input: { file_path: file, content: "x" } })
+
+/** Said nothing and ended well: exit 0. */
+const silent = (ran: Hooked) => {
+  expect(Result.isSuccess(ran.ended)).toBe(true)
+  expect([ran.out, ran.err]).toEqual(["", []])
+}
+
+/** This checkout's root: the folder the program under test is in. */
+const checkout = new URL("../../../../../", import.meta.url).pathname
+
+/** A folder of its own under this checkout's git-ignored `.scratch/`, removed when the case ends. */
+const planted = Effect.fn("HookCommandTest.planted")(function* (
+  files: Readonly<Record<string, string>>
+): Effect.fn.Return<string, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const scratch = path.join(checkout, ".scratch")
+  yield* fs.makeDirectory(scratch, { recursive: true })
+  const folder = yield* fs.makeTempDirectoryScoped({ directory: scratch, prefix: "hook-command-" })
+  yield* Effect.forEach(R.toEntries(files), ([name, text]) => fs.writeFileString(path.join(folder, name), text), {
+    concurrency: 1,
+    discard: true
+  })
+  return folder
+})
+
+const header = "/**\n * A module.\n *\n * @packageDocumentation\n */\n\n"
+
+const services = Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto))
+
+layer(services, { timeout: "60 seconds" })("hook bash, run as Claude Code runs it", (it) => {
+  it.effect(
+    "refuses gh pr create and gh pr edit --body with the line to write, on standard error, with exit 2",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Services> {
+      const create = yield* hooked({ hook: "bash", stdin: bash("gh pr create --fill") })
+      const body = yield* hooked({ hook: "bash", stdin: bash("gh pr edit 12 --body x") })
+      assertFailure(create.ended, HookRefused.make({}))
+      assertFailure(body.ended, HookRefused.make({}))
+      expect(HookRefused.make({})[Runtime.errorExitCode]).toBe(2)
+      expect(create.err).toEqual([O.getOrThrow(prHookOutput(bash("gh pr create --fill")))])
+      expect(body.err).toEqual([O.getOrThrow(prHookOutput(bash("gh pr edit 12 --body x")))])
+      expect([create.out, body.out]).toEqual(["", ""])
+      expect(
+        Str.includes("bun run beep pr open --title '<title>' --body-file <file.md>")(A.join(create.err, "\n"))
+      ).toBe(true)
+      expect(Str.includes("bun run beep pr body 12 --body-file")(A.join(body.err, "\n"))).toBe(true)
+    })
+  )
+
+  it.effect(
+    "refuses the pushes kept for Benjamin, a force, main and a tag, with exit 2",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Services> {
+      const runs = yield* Effect.forEach(
+        ["git push --force", "git push origin main", "git push origin v0.7.0"],
+        (command) => hooked({ hook: "bash", stdin: bash(command), env: { HOME: "/home/someone" } }),
+        { concurrency: 1 }
+      )
+      A.forEach(runs, (ran) => {
+        assertFailure(ran.ended, HookRefused.make({}))
+        expect(ran.out).toBe("")
+      })
+      const rule =
+        'CLAUDE.md: never push to `main` or a `release/*` branch, force-push or push a tag unless Benjamin asks in that message, and then he runs that push himself.\nPush the branch you work on instead: `git push -u origin <branch>`, then `bun run beep pr open` (CLAUDE.md, "Finished work becomes a pull request").'
+      expect(A.map(runs, (ran) => ran.err)).toEqual([
+        [`Refused: a force push (\`--force\`). ${rule}`],
+        [`Refused: a push to \`main\`. ${rule}`],
+        [`Refused: a push to the tag \`v0.7.0\`. ${rule}`]
+      ])
+    })
+  )
+
+  it.effect(
+    "says nothing and exits 0 for a Bash call that names neither, a pull request it lets through and a payload that is not JSON",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Services> {
+      const runs = yield* Effect.forEach(
+        [bash("ls -la"), bash("gh pr view 12"), "gh pr create, not json"],
+        (stdin) => hooked({ hook: "bash", stdin }),
+        { concurrency: 1 }
+      )
+      A.forEach(runs, silent)
+    })
+  )
+})
+
+/** What the law hooks are given to judge: a file each refuses, a file none refuses, and one no law reads. */
+const editedFiles = {
+  "fallbacks.ts": `${header}export const a = (x?: number, y?: number) => (x ?? 0) + (y ?? 0)\n`,
+  "good.ts": `${header}export const one = 1\n`,
+  "notes.md": "# notes\n"
+}
+
+/** A checkout of its own whose program, asked `hook <name>`, refuses with words of its own. */
+const otherCheckout = Effect.fn("HookCommandTest.otherCheckout")(function* (): Effect.fn.Return<
+  string,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "hook-command-other-" })
+  const files = {
+    "packages/x/src/a.ts": "export const a = 1\n",
+    "packages/tooling/tool/cli/src/commands/Hook/Hook.command.ts":
+      'Command.make("defaults", {}, () => run)\nCommand.make("idioms", {}, () => run)\n',
+    // A stand-in for that checkout's program: it says so on standard error and refuses.
+    "packages/tooling/tool/cli/src/bin.main.ts": 'console.error("said by its own checkout")\nprocess.exit(2)\n'
+  }
+  yield* Effect.forEach(
+    R.toEntries(files),
+    ([name, text]) =>
+      fs
+        .makeDirectory(path.dirname(path.join(root, name)), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(path.join(root, name), text))),
+    { concurrency: 1, discard: true }
+  )
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q", "-b", "main"], { cwd: root }))
+  return root
+})
+
+layer(services, { timeout: "120 seconds" })("the hooks after an edit, run as Claude Code runs them", (it) => {
+  it.effect(
+    "hook shapes says its laws' words on standard error for a file of this checkout they refuse, with exit 2",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const folder = yield* planted(editedFiles)
+      const ran = yield* hooked({ hook: "shapes", stdin: edit(path.join(folder, "fallbacks.ts")) })
+      const file = path.relative(checkout, path.join(folder, "fallbacks.ts"))
+      assertFailure(ran.ended, HookRefused.make({}))
+      expect(ran.out).toBe("")
+      expect(ran.err).toEqual([
+        `${file}  dual:check: 1 places where 0 are allowed, at lines 7; write a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); an optional or rest value becomes one options value\n1 new breaks in 1 files`
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "hook defaults and hook idioms say the words of the file's own checkout's program, with exit 2",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const other = yield* otherCheckout()
+      const runs = yield* Effect.forEach(
+        ["defaults", "idioms"],
+        (hook) => hooked({ hook, stdin: edit(`${other}/packages/x/src/a.ts`) }),
+        { concurrency: 1 }
+      )
+      A.forEach(runs, (ran) => {
+        assertFailure(ran.ended, HookRefused.make({}))
+        expect([ran.out, ran.err]).toEqual(["", ["said by its own checkout"]])
+      })
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "each says nothing and exits 0 for an edit that passes, an ending no law reads, a file that is gone and a payload that is not JSON",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const folder = yield* planted(editedFiles)
+      const payloads = [
+        edit(path.join(folder, "good.ts")),
+        edit(path.join(folder, "notes.md")),
+        edit(path.join(folder, "gone.ts")),
+        "not json"
+      ]
+      const runs = yield* Effect.forEach(
+        A.flatMap(["defaults", "shapes", "idioms"], (hook) => A.map(payloads, (stdin) => ({ hook, stdin }))),
+        hooked,
+        { concurrency: 1 }
+      )
+      A.forEach(runs, silent)
+    }, Effect.scoped)
+  )
+})
+
+const schemaSource = A.join(
+  ['import * as S from "effect/Schema";', "export const Wire = S.Struct({", "  timeoutMs: S.Number,", "});", ""],
+  "\n"
+)
+
+layer(services, { timeout: "60 seconds" })("hook schema-idiom, run as Claude Code runs it", (it) => {
+  it.effect(
+    "hints a schema field once on standard output, then says nothing; a state file that is a link is never followed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* planted({ "wire.ts": schemaSource })
+      const runtime = yield* fs.makeTempDirectoryScoped({ prefix: "hook-command-runtime-" })
+      const payload = json({
+        session_id: "s1",
+        tool_name: "Write",
+        tool_input: { file_path: path.join(folder, "wire.ts"), content: schemaSource }
+      })
+      const first = yield* hooked({ hook: "schema-idiom", stdin: payload, env: { XDG_RUNTIME_DIR: runtime } })
+      const again = yield* hooked({ hook: "schema-idiom", stdin: payload, env: { XDG_RUNTIME_DIR: runtime } })
+      const target = path.join(runtime, "target.json")
+      yield* fs.writeFileString(target, "{}")
+      yield* fs.symlink(target, path.join(runtime, "link.json"))
+      const linked = yield* hooked({
+        hook: "schema-idiom",
+        stdin: payload,
+        env: { XDG_RUNTIME_DIR: runtime, BEEP_SCHEMA_IDIOM_STATE: path.join(runtime, "link.json") }
+      })
+      expect(Result.isSuccess(first.ended)).toBe(true)
+      expect(first.err).toEqual([])
+      expect(Str.includes("timeoutMs")(first.out)).toBe(true)
+      expect(Str.endsWith("\n")(first.out)).toBe(true)
+      silent(again)
+      silent(linked)
+      const untouched = yield* fs.readFileString(target)
+      expect(untouched).toBe("{}")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "says nothing and exits 0 for a file it does not read and a payload that is not JSON",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const folder = yield* planted({ "notes.md": "timeoutMs: S.Number\n" })
+      const runs = yield* Effect.forEach(
+        [edit(path.join(folder, "notes.md")), "not json"],
+        (stdin) => hooked({ hook: "schema-idiom", stdin }),
+        { concurrency: 1 }
+      )
+      A.forEach(runs, silent)
+    }, Effect.scoped)
+  )
+})

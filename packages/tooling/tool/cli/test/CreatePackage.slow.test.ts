@@ -112,7 +112,6 @@ const copied = [
   "tsconfig.base.json",
   "tsconfig.config.json",
   "vitest.shared.ts",
-  "vitest.retries.ts",
   ".oxfmtrc.json",
   ".oxlintrc.assertions.jsonc",
   ".oxlintrc.atoms.jsonc",
@@ -159,7 +158,7 @@ const root = {
   // inherits no place in any of them.
   ...R.fromEntries(
     A.map(
-      ["assertions", "dual", "fn-gen", "promises", "readonly", "scripts", "unsafe-asserts"],
+      ["assertions", "dual", "readonly", "scripts", "unsafe-asserts"],
       (ledger) => [`packages/tooling/tool/cli/ledgers/${ledger}.json`, "{}\n"] as const
     )
   )
@@ -217,6 +216,12 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
     concurrency: 1,
     discard: true
   })
+  const domainTurbo = yield* repo.text(repo.join(repo.root, "packages/pricing/domain/turbo.json"))
+  const rootVitestInputs = A.filter(Str.split("\n")(domainTurbo), Str.includes('"$TURBO_ROOT$/vitest.'))
+  expect(A.map(rootVitestInputs, Str.trim)).toStrictEqual([
+    '"$TURBO_ROOT$/vitest.shared.ts"',
+    '"$TURBO_ROOT$/vitest.shared.ts"'
+  ])
   const made = yield* Effect.forEach(
     requests,
     (request) => targetOf(requestOf(request)).pipe(Effect.fromResult, Effect.orDie, Effect.map(folderOf)),
@@ -282,11 +287,10 @@ describe("create-package's empty shell", () => {
   // Twelve packages, each type-checked twice, linted and tested, and 27 laws: about two minutes on a workstation.
   it.effect(
     "passes the laws, config-sync, the formatter and its own check, lint and test, for every family and layer",
-    () =>
-      Effect.gen(function* () {
-        const failures = yield* inTree(root, madeAndChecked())
-        expect(failures).toStrictEqual([])
-      }),
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const failures = yield* inTree(root, madeAndChecked())
+      expect(failures).toStrictEqual([])
+    }),
     { timeout: 900_000 }
   )
 })

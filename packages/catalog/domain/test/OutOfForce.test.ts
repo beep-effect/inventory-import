@@ -37,6 +37,7 @@ import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
 import {
+  Compared,
   columnsAtOf,
   comparisonsChanged,
   outOfForce,
@@ -57,7 +58,7 @@ import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 
-import { as, marcus, stage, stagedTableOf } from "./support.ts"
+import { as, confirmPress, marcus, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
@@ -243,7 +244,7 @@ const storedFor = Effect.fn("storedFor")(function* (
     .commit({
       params: { id: first.id },
       payload: ConfirmRequest.make(
-        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -526,8 +527,9 @@ describe("a field matched to the column it already reads, or away and back", () 
 
 describe("a Replace or Keep-stored across a re-match of another column", () => {
   layer(App)("Refuse if it changes the row", (it) => {
-    it.effect("is taken back only where the row's comparison with its stored item changed; the other stands", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is taken back only where the row's comparison with its stored item changed; the other stands",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
         const storedItems = yield* storedFor(reviewed)
         const found = read({
           storedItems,
@@ -542,8 +544,9 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
       })
     )
 
-    it.effect("a group's Replace the same way: only on the row whose comparison changed", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a group's Replace the same way: only on the row whose comparison changed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
         const storedItems = yield* storedFor(reviewed)
         const found = read({
           storedItems,
@@ -555,8 +558,9 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
       })
     )
 
-    it.effect("is judged at each match against the column the field read before it", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is judged at each match against the column the field read before it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
         const storedItems = yield* storedFor(reviewed)
         // "List cost" at 1 (row 3 reads the stored 3), "Net cost" at 2 (9.00 again, as "unit_cost" read).
         const columnsAt = matchings(reviewed, [[to("unitCost", "List cost")], [to("unitCost", "Net cost")]])
@@ -573,49 +577,49 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
 
     it.effect(
       "is judged on its own field only: an accept or undone fix of a second field moved changes nothing of it",
-      () =>
-        Effect.gen(function* () {
-          // Each row's cost reads the same under "Net cost" as under "unit_cost", and its unit "EA" under "uom" as "ea"
-          // under "Pack unit", which a rule writes in capitals.
-          const table = tableOf(
-            [
-              {
-                ...item,
-                sku: "AAA-0001",
-                name: "Oak Crate",
-                unit_cost: "12.50",
-                "Net cost": "12.50",
-                "Pack unit": "ea"
-              },
-              { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "3", "Pack unit": "ea" }
-            ],
-            "two-moves.csv"
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
+        // Each row's cost reads the same under "Net cost" as under "unit_cost", and its unit "EA" under "uom" as "ea"
+        // under "Pack unit", which a rule writes in capitals.
+        const table = tableOf(
+          [
+            {
+              ...item,
+              sku: "AAA-0001",
+              name: "Oak Crate",
+              unit_cost: "12.50",
+              "Net cost": "12.50",
+              "Pack unit": "ea"
+            },
+            { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "3", "Pack unit": "ea" }
+          ],
+          "two-moves.csv"
+        )
+        const storedItems = yield* storedFor(table)
+        const found = read({
+          table,
+          storedItems,
+          columnsAt: matchings(table, [
+            [to("unitCost", "Net cost")],
+            [to("unitCost", "Net cost"), to("uom", "Pack unit")]
+          ]),
+          own: ownRows(
+            {
+              "row-2": { stored: "replace", accepted: ["uom"] },
+              "row-3": { stored: "replace", reverted: ["uom"] }
+            },
+            0
           )
-          const storedItems = yield* storedFor(table)
-          const found = read({
-            table,
-            storedItems,
-            columnsAt: matchings(table, [
-              [to("unitCost", "Net cost")],
-              [to("unitCost", "Net cost"), to("uom", "Pack unit")]
-            ]),
-            own: ownRows(
-              {
-                "row-2": { stored: "replace", accepted: ["uom"] },
-                "row-3": { stored: "replace", reverted: ["uom"] }
-              },
-              0
-            )
-          })
-          expect(named(found)).toEqual([
-            ["row-2", "uom", "accept", 2, none],
-            ["row-3", "uom", "undo", 2, none]
-          ])
         })
+        expect(named(found)).toEqual([
+          ["row-2", "uom", "accept", 2, none],
+          ["row-3", "uom", "undo", 2, none]
+        ])
+      })
     )
 
-    it.effect("is named by the field whose own move changes the comparison, though one match moved two", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is named by the field whose own move changes the comparison, though one match moved two",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
         // Row 2's unit reads the same under both unit columns; its cost reads the stored 3 only under "unit_cost".
         const table = tableOf(
           [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "9.00", "Pack unit": "EA" }],
@@ -632,8 +636,9 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
       })
     )
 
-    it.effect("is taken back when the row stops reading under the new column, though no difference changed", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is taken back when the row stops reading under the new column, though no difference changed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
         // Row 3 differs from its stored item on the name only; its cost reads 3 as stored. "Net cost" says "call".
         const table = tableOf(
           [
@@ -655,25 +660,25 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
 
     it.effect(
       "is taken back when the row agreed with its stored item and stops reading: no difference either side",
-      () =>
-        Effect.gen(function* () {
-          const table = tableOf(
-            [{ ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "call" }],
-            "agreeing.csv"
-          )
-          const storedItems = yield* storedFor(table)
-          const found = read({
-            table,
-            storedItems,
-            columnsAt: matchings(table, [[to("unitCost", "Net cost")]]),
-            own: ownRows({ "row-2": { stored: "keep" } }, 0)
-          })
-          expect(named(found)).toEqual([["row-2", "unitCost", "stored", 1, none]])
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
+        const table = tableOf(
+          [{ ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "call" }],
+          "agreeing.csv"
+        )
+        const storedItems = yield* storedFor(table)
+        const found = read({
+          table,
+          storedItems,
+          columnsAt: matchings(table, [[to("unitCost", "Net cost")]]),
+          own: ownRows({ "row-2": { stored: "keep" } }, 0)
         })
+        expect(named(found)).toEqual([["row-2", "unitCost", "stored", 1, none]])
+      })
     )
 
-    it.effect("is taken back when one match moves two fields and the row stops reading under both", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is taken back when one match moves two fields and the row stops reading under both",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
         const table = tableOf(
           [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "4.58", "Net cost": "9.99" }],
           "displaced.csv"
@@ -806,8 +811,9 @@ describe("what one match took back, as the view names it", () => {
 })
 
 describe("the columns at each matching, from the import's events", () => {
-  it.effect("are the staging's, then each match's, each read by the one encoder", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "are the staging's, then each match's, each read by the one encoder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly MatchingColumns[]> {
       const text = (choices: ReadonlyArray<MappingChoice>) =>
         S.encodeEffect(ColumnsText)(columnsUnder(reviewed, choices))
       const staged = ImportStaged.Event.make({
@@ -881,89 +887,105 @@ describe("what a match took back, read from the columns at each matching", () =>
     // another, beside the reader over the same matches as their columns and the same decisions with their matchings.
     // Each row is decided once: the reader reads the decisions that stand, and today's store rewrites a decision a
     // match took from. Groups are not in it: today's store has none, so a group's parts are the cases above alone.
-    it.effect("for any matches and decisions on the file, in any order", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "for any matches and decisions on the file, in any order",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
         const storedItems = yield* storedFor(reviewed)
         const { rows: _rows, ...fromTable } = reviewed
         const head = StagedHead.make(fromTable)
         const compare: CompareAtMatch = (asked) =>
-          Effect.succeed({
-            changed: comparisonsChanged({
-              table: reviewed,
-              ...asked,
-              storedItems,
-              createdIds: [],
-              suggestions: [],
-              itemsOf: itemsOfRow
-            }),
-            read: noItemsRead
-          })
+          Effect.succeed(
+            Compared.make({
+              changed: comparisonsChanged({
+                table: reviewed,
+                ...asked,
+                storedItems,
+                createdIds: [],
+                suggestions: [],
+                itemsOf: itemsOfRow
+              }),
+              read: noItemsRead
+            })
+          )
         const property = Effect.fn("property")(function* (steps: ReadonlyArray<Step>): Effect.fn.Return<boolean> {
           const startChoices: ReadonlyArray<MappingChoice> = []
           const startMoves: ReadonlyArray<ColumnMove> = []
           const startDecisions: SavedDecisions = {}
           const startTaken: ReadonlyArray<Taken> = []
           const startOwn: Readonly<Record<string, OwnMade>> = {}
-          let today = {
-            choices: startChoices,
-            moves: startMoves,
-            decisions: startDecisions,
-            revision: 0,
-            takenBack: startTaken
-          }
-          let model = {
-            change: 0,
-            matching: 0,
-            columns: columnsUnder(reviewed, []),
-            columnsAt: matchings(reviewed, []),
-            own: startOwn
-          }
-          for (const step of steps) {
-            if (step.match) {
-              const planned = yield* planMatch({
-                head,
-                choices: today.choices,
-                moves: today.moves,
-                decisions: today.decisions,
-                savedAt: {},
-                choice: { field: step.field, column: step.column < 0 ? O.none() : O.some(step.column) },
-                revision: today.revision,
-                compare
-              })
-              const columns = columnsUnder(reviewed, planned.choices)
-              // The same columns again are no match: the model records nothing.
-              if (!sameColumns(model.columns, columns)) {
-                const change = model.change + 1
-                const matching = model.matching + 1
-                model = {
-                  ...model,
-                  change,
-                  matching,
-                  columns,
-                  columnsAt: [...model.columnsAt, MatchingColumns.make({ matching, change, columns })]
-                }
-              }
-              const matching = model.matching
-              today = {
-                choices: planned.choices,
-                moves: planned.moves,
-                decisions: { ...today.decisions, ...planned.rewrites },
-                revision: planned.at,
-                takenBack: [...today.takenBack, ...A.map(planned.notApplied, (part) => ({ ...part, matching }))]
-              }
-            } else {
-              const rowId = `row-${step.row + 2}`
-              if (R.has(model.own, rowId)) continue
-              const decision = A.get(kinds, step.kind).pipe(O.getOrThrow, decisionFromFlags)
-              const change = model.change + 1
-              model = {
-                ...model,
-                change,
-                own: { ...model.own, [rowId]: { change, madeOn: model.matching, decision } }
-              }
-              today = { ...today, decisions: { ...today.decisions, [rowId]: decision }, revision: today.revision + 1 }
+          const initial = {
+            today: {
+              choices: startChoices,
+              moves: startMoves,
+              decisions: startDecisions,
+              revision: 0,
+              takenBack: startTaken
+            },
+            model: {
+              change: 0,
+              matching: 0,
+              columns: columnsUnder(reviewed, []),
+              columnsAt: matchings(reviewed, []),
+              own: startOwn
             }
           }
+          const { today, model } = yield* Effect.reduce(
+            steps,
+            () => initial,
+            Effect.fnUntraced(function* (state: typeof initial, step: Step): Effect.fn.Return<typeof initial> {
+              const { today, model } = state
+              if (step.match) {
+                const planned = yield* planMatch({
+                  head,
+                  choices: today.choices,
+                  moves: today.moves,
+                  decisions: today.decisions,
+                  savedAt: {},
+                  choice: { field: step.field, column: step.column < 0 ? O.none() : O.some(step.column) },
+                  revision: today.revision,
+                  compare
+                })
+                const columns = columnsUnder(reviewed, planned.choices)
+                const change = model.change + 1
+                const matching = model.matching + 1
+                // The same columns again are no match: the model records nothing.
+                const next = sameColumns(model.columns, columns)
+                  ? model
+                  : {
+                      ...model,
+                      change,
+                      matching,
+                      columns,
+                      columnsAt: [...model.columnsAt, MatchingColumns.make({ matching, change, columns })]
+                    }
+                return {
+                  model: next,
+                  today: {
+                    choices: planned.choices,
+                    moves: planned.moves,
+                    decisions: { ...today.decisions, ...planned.rewrites },
+                    revision: planned.at,
+                    takenBack: [
+                      ...today.takenBack,
+                      ...A.map(planned.notApplied, (part) => ({ ...part, matching: next.matching }))
+                    ]
+                  }
+                }
+              }
+              const rowId = `row-${step.row + 2}`
+              if (R.has(model.own, rowId)) return state
+              const decision = A.get(kinds, step.kind).pipe(O.getOrThrow, decisionFromFlags)
+              const change = model.change + 1
+              return {
+                model: {
+                  ...model,
+                  change,
+                  own: { ...model.own, [rowId]: { change, madeOn: model.matching, decision } }
+                },
+                today: { ...today, decisions: { ...today.decisions, [rowId]: decision }, revision: today.revision + 1 }
+              }
+            })
+          )
           const found = read({ storedItems, columnsAt: model.columnsAt, own: model.own })
           const sorted = (parts: ReadonlyArray<Taken>) => A.sort(A.map(parts, keyOf), Order.String)
           expect(sorted(found.takenBack)).toEqual(sorted(today.takenBack))

@@ -14,7 +14,9 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
@@ -22,12 +24,16 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import type { ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ModelCallsUsedUp, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
+import type { AiCheck } from "../../src/api/v1/Api.contract.ts"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp as TestApp, as, testAppWith } from "./support/app.ts"
 import { items } from "./support/columns.ts"
 
@@ -43,8 +49,13 @@ const modelOf = (answer: { readonly answeredBy: AnsweredBy }): string | null =>
   AnsweredBy.match(answer.answeredBy, { Model: (model) => model.model, Rules: () => null })
 
 layer(TestApp)("the table assistant with no AI key", (it) => {
-  it.effect("the rules answer the plain cases, say that they did, and write nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the rules answer the plain cases, say that they did, and write nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      TestApiNeeds<"activity" | "assistant">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["assistant", "activity"])
       const read = yield* client.assistant.view(request("Sort by name descending and only Box")).pipe(as("mem_priya"))
       assertTrue(Result.isSuccess(read), "expected readValue to be present")
@@ -71,8 +82,13 @@ layer(TestApp)("the table assistant with no AI key", (it) => {
     })
   )
 
-  it.effect("a request with no words is a 400 that says what to give", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a request with no words is a 400 that says what to give",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Result.Result<ViewAnswer, ViewRefusal>,
+      TestApiNeeds<"assistant">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["assistant"])
       const failed = yield* client.assistant.view(request("   ")).pipe(as("mem_priya"), Effect.flip)
       expect(String(failed)).not.toBe("")
@@ -104,30 +120,33 @@ layer(
 )("the table assistant with a model", (it) => {
   it.effect(
     "the model's answer is checked, names the model and what it could not do, and is audited per organization",
-    () =>
-      Effect.gen(function* () {
-        const client = yield* HttpApiTest.groups(Api, ["assistant", "activity"])
-        const read = yield* client.assistant.view(request("show items we count with no vendor")).pipe(as("mem_priya"))
-        assertTrue(Result.isSuccess(read), "expected readValue to be present")
-        const readValue = read.success
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      TestApiNeeds<"activity" | "assistant">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["assistant", "activity"])
+      const read = yield* client.assistant.view(request("show items we count with no vendor")).pipe(as("mem_priya"))
+      assertTrue(Result.isSuccess(read), "expected readValue to be present")
+      const readValue = read.success
 
-        expect(modelOf(readValue)).toBe("scripted/model")
-        expect(readValue.note).toEqual(
-          O.some("This table has no vendor column, so items with no vendor could not be picked out.")
-        )
-        expect(readValue.changes).toEqual([{ kind: "filter", column: "counted", operator: "eq", values: ["true"] }])
+      expect(modelOf(readValue)).toBe("scripted/model")
+      expect(readValue.note).toEqual(
+        O.some("This table has no vendor column, so items with no vendor could not be picked out.")
+      )
+      expect(readValue.changes).toEqual([{ kind: "filter", column: "counted", operator: "eq", values: ["true"] }])
 
-        const trail = yield* client.activity.recent().pipe(as("mem_marcus"))
-        const lines = A.filter(trail, (row) => row.action === "Asked for a view")
-        expect(A.map(lines, (row) => [row.detail, row.agent])).toEqual([
-          ["Items: 1 change to the view, answered by scripted/model", O.some("Table assistant")]
-        ])
-        // The person's words are not in the trail.
-        expect(lines[0]?.detail).not.toContain("vendor")
-        // Another organization's trail never shows it.
-        const elsewhere = yield* client.activity.recent().pipe(as("mem_tom"))
-        expect(A.filter(elsewhere, (row) => row.action === "Asked for a view")).toEqual([])
-      })
+      const trail = yield* client.activity.recent().pipe(as("mem_marcus"))
+      const lines = A.filter(trail, (row) => row.action === "Asked for a view")
+      expect(A.map(lines, (row) => [row.detail, row.agent])).toEqual([
+        ["Items: 1 change to the view, answered by scripted/model", O.some("Table assistant")]
+      ])
+      // The person's words are not in the trail.
+      expect(lines[0]?.detail).not.toContain("vendor")
+      // Another organization's trail never shows it.
+      const elsewhere = yield* client.activity.recent().pipe(as("mem_tom"))
+      expect(A.filter(elsewhere, (row) => row.action === "Asked for a view")).toEqual([])
+    })
   )
 })
 
@@ -136,8 +155,13 @@ layer(
     answering({ changes: [{ kind: "filter", column: "vendor", operator: "isEmpty", values: [] }], cannot: "" })
   )
 )("the table assistant with a model that names a column the table does not have", (it) => {
-  it.effect("the answer is refused whole, with a sentence and the model's name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the answer is refused whole, with a sentence and the model's name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      TestApiNeeds<"assistant">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["assistant"])
       const read = yield* client.assistant.view(request("items with no vendor")).pipe(as("mem_priya"))
       assertTrue(Result.isFailure(read), "expected readValue to be present")
@@ -159,8 +183,13 @@ const searchable = (prompt: string) => ({
 })
 
 layer(TestApp)("the table assistant filling a table's search box, with no AI key", (it) => {
-  it.effect("the rules put the words after find into the search box, and only where there is one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the rules put the words after find into the search box, and only where there is one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      TestApiNeeds<"assistant">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["assistant"])
       const read = yield* client.assistant.view(searchable("find the steel brackets")).pipe(as("mem_priya"))
       assertTrue(Result.isSuccess(read), "expected readValue to be present")
@@ -177,8 +206,18 @@ layer(TestApp)("the table assistant filling a table's search box, with no AI key
 layer(testAppWith(answering({ changes: [{ kind: "search", text: "  steel bracket  " }], cannot: "" })))(
   "the table assistant with a model that fills the search box",
   (it) => {
-    it.effect("the model's search is checked, trimmed and named as the model's", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the model's search is checked, trimmed and named as the model's",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | S.SchemaError
+        | NotSignedIn
+        | BadRequestProblem
+        | InternalServerErrorProblem
+        | CrossSiteRequest
+        | HttpClientError,
+        TestApiNeeds<"assistant">
+      > {
         const client = yield* HttpApiTest.groups(Api, ["assistant"])
         const read = yield* client.assistant.view(searchable("show me the steel brackets")).pipe(as("mem_priya"))
         assertTrue(Result.isSuccess(read), "expected readValue to be present")
@@ -209,37 +248,46 @@ layer(testAppWith(answering({ changes: [{ kind: "sort", column: "name", directio
   (it) => {
     it.effect(
       "takes a call from the shared allowance, then answers by the rules and says why, until midnight UTC",
-      () =>
-        Effect.gen(function* () {
-          const client = yield* HttpApiTest.groups(Api, ["assistant", "system"])
-          const ask = client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
-          const answers = yield* Effect.forEach(A.range(1, dailyModelCalls + 1), () => ask, { concurrency: 1 })
-          const by = A.map(answers, (answer) => Result.match(answer, { onSuccess: who, onFailure: who }))
-          expect(A.filter(by, (who) => who === "model").length).toBe(dailyModelCalls)
-          const lastOption = A.last(answers)
-          assertTrue(O.isSome(lastOption), "expected last to be present")
-          const last = lastOption.value
-          assertTrue(Result.isSuccess(last), "expected lastValue to be present")
-          const lastValue = last.success
-          expect(lastValue.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: usedUpSentence(usedUpWords) }))
-          // The rules still do the work: the same sort, read from the words.
-          expect(lastValue.changes).toEqual([{ kind: "sort", column: "name", direction: "asc" }])
-          // The allowance is the organization's, shared: the check that the key works is refused too, in words.
-          const check = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.flip)
-          expect(S.is(ModelCallsUsedUp)(check) ? check.reason : check).toBe(
-            `The day's ${dailyModelCalls} AI calls are used. They come back at midnight UTC.`
-          )
-          // Another organization has its own allowance.
-          const elsewhere = yield* client.assistant.view(request("sort by name")).pipe(as("mem_tom"))
-          assertTrue(Result.isSuccess(elsewhere), "expected elsewhereValue to be present")
-          const elsewhereValue = elsewhere.success
-          expect(who(elsewhereValue)).toBe("model")
-          yield* TestClock.adjust("25 hours")
-          const later = yield* ask
-          assertTrue(Result.isSuccess(later), "expected laterValue to be present")
-          const laterValue = later.success
-          expect(who(laterValue)).toBe("model")
-        })
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | S.SchemaError
+        | AiCheck
+        | NotSignedIn
+        | BadRequestProblem
+        | InternalServerErrorProblem
+        | CrossSiteRequest
+        | HttpClientError,
+        TestApiNeeds<"system" | "assistant">
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["assistant", "system"])
+        const ask = client.assistant.view(request("sort by name")).pipe(as("mem_priya"))
+        const answers = yield* Effect.forEach(A.range(1, dailyModelCalls + 1), () => ask, { concurrency: 1 })
+        const by = A.map(answers, (answer) => Result.match(answer, { onSuccess: who, onFailure: who }))
+        expect(A.filter(by, (who) => who === "model").length).toBe(dailyModelCalls)
+        const lastOption = A.last(answers)
+        assertTrue(O.isSome(lastOption), "expected last to be present")
+        const last = lastOption.value
+        assertTrue(Result.isSuccess(last), "expected lastValue to be present")
+        const lastValue = last.success
+        expect(lastValue.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: usedUpSentence(usedUpWords) }))
+        // The rules still do the work: the same sort, read from the words.
+        expect(lastValue.changes).toEqual([{ kind: "sort", column: "name", direction: "asc" }])
+        // The allowance is the organization's, shared: the check that the key works is refused too, in words.
+        const check = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.flip)
+        expect(S.is(ModelCallsUsedUp)(check) ? check.reason : check).toBe(
+          `The day's ${dailyModelCalls} AI calls are used. They come back at midnight UTC.`
+        )
+        // Another organization has its own allowance.
+        const elsewhere = yield* client.assistant.view(request("sort by name")).pipe(as("mem_tom"))
+        assertTrue(Result.isSuccess(elsewhere), "expected elsewhereValue to be present")
+        const elsewhereValue = elsewhere.success
+        expect(who(elsewhereValue)).toBe("model")
+        yield* TestClock.adjust("25 hours")
+        const later = yield* ask
+        assertTrue(Result.isSuccess(later), "expected laterValue to be present")
+        const laterValue = later.success
+        expect(who(laterValue)).toBe("model")
+      })
     )
   }
 )

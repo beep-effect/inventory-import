@@ -17,6 +17,7 @@ import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.c
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
+import { conflictMarkers, conflictMarkersSentence } from "./ConflictMarkers.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
@@ -29,10 +30,18 @@ import {
   causeStringSentence,
   die,
   dieSentence,
+  loggers,
+  loggersSentence,
+  metrics,
+  metricsSentence,
   reporting,
   reportingSentence,
   runs,
   runsSentence,
+  scopes,
+  scopesSentence,
+  spanKeys,
+  spanKeysSentence,
   squash,
   squashSentence,
   swallow,
@@ -55,6 +64,7 @@ import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
+import { registryOrder, registryOrderSentence } from "./RegistryOrder.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
 import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
@@ -128,6 +138,11 @@ export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(),
   Command.withDescription("No key-shaped string is in any file git would commit")
 )
 
+/** `laws registry-order`: the root's scripts and turbo.json's tasks are in name order. */
+export const registryOrderCommand = Command.make("registry-order", {}, () =>
+  Effect.flatMap(registryOrder(), emit(registryOrderSentence))
+).pipe(Command.withDescription("The root's package.json scripts and turbo.json's tasks are in name order"))
+
 /** `laws ontology-terms`: the vocabulary's marks are typed helpers' and only the ontology package loads its value. */
 export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
   Effect.flatMap(ontologyTerms(), emit(ontologyTermsSentence))
@@ -137,12 +152,17 @@ export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
   )
 )
 
+/** `laws conflict-markers`: no line of a merge conflict in any file git would commit. */
+export const conflictMarkersCommand = Command.make("conflict-markers", {}, () =>
+  Effect.flatMap(conflictMarkers(), emit(conflictMarkersSentence))
+).pipe(Command.withDescription("No line of a merge conflict is left in any file git would commit"))
+
 /** `laws private-paths`: no home path or private folder named in the scratchpad. */
 export const privatePathsCommand = Command.make("private-paths", {}, () =>
   Effect.flatMap(privatePaths(), emit(privatePathsSentence))
 ).pipe(Command.withDescription("No home path or private folder is named in any file of the scratchpad"))
 
-/** `laws scripts`: every runnable thing is a command, but in the files its ledger names. */
+/** `laws scripts`: every runnable thing is a command, but under the law's exceptions. */
 export const scriptsCommand = Command.make("scripts", {}, () =>
   Effect.flatMap(scripts(scriptsExceptions), emit(scriptsSentence(scriptsExceptions)))
 ).pipe(
@@ -153,7 +173,7 @@ export const scriptsCommand = Command.make("scripts", {}, () =>
 
 /**
  * `laws scripts-hook`: Claude Code's `PreToolUse` hook on `Write`. Reads the payload from standard input and refuses,
- * with exit 2, a file the scripts law would count as a new script file; says nothing otherwise.
+ * with exit 2, a file the scripts law would count as a script file; says nothing otherwise.
  */
 export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scriptsHookMain(scriptsExceptions)).pipe(
   Command.withDescription(
@@ -386,6 +406,43 @@ export const runsCommand = Command.make("runs", { files }, (flags) =>
 )
 
 /**
+ * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger (goals/rich-telemetry,
+ * step 1). Given files it reads only those.
+ */
+export const loggersCommand = Command.make("loggers", { files }, (flags) =>
+  Effect.flatMap(loggers(flags.files), emit(loggersSentence))
+).pipe(
+  Command.withDescription(
+    "No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span"
+  )
+)
+
+/**
+ * `laws span-keys [file...]`: a span attribute is written through `@beep/observability/Span`, whose keys are the
+ * registry's (goals/rich-telemetry, step 2). Given files it reads only those.
+ */
+export const spanKeysCommand = Command.make("span-keys", { files }, (flags) =>
+  Effect.flatMap(spanKeys(flags.files), emit(spanKeysSentence))
+).pipe(Command.withDescription("No span attribute written by hand: the span helpers take the registry's keys alone"))
+
+/**
+ * `laws metrics [file...]`: a metric is declared in a `.metrics.ts` file and labelled through
+ * `@beep/observability/Meter`, whose labels are the allowed subset (goals/rich-telemetry, step 4). Given files it
+ * reads only those.
+ */
+export const metricsCommand = Command.make("metrics", { files }, (flags) =>
+  Effect.flatMap(metrics(flags.files), emit(metricsSentence))
+).pipe(Command.withDescription("No metric made outside a .metrics.ts file, and none labelled past the allowed subset"))
+
+/**
+ * `laws scopes [file...]`: a scope opened by hand (`Scope.make` of `effect/Scope`) has, in its file, the guard that
+ * closes it on every exit (goals/rich-telemetry, step 6). Given files it reads only those.
+ */
+export const scopesCommand = Command.make("scopes", { files }, (flags) =>
+  Effect.flatMap(scopes(flags.files), emit(scopesSentence))
+).pipe(Command.withDescription("No scope opened by hand without the guard that closes it on every exit"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -477,6 +534,7 @@ export const lawsCommand = Command.make("laws").pipe(
     blockFilesCommand,
     boundariesCommand,
     collectionsCommand,
+    conflictMarkersCommand,
     defaultsCommand,
     deprecatedApisCommand,
     diagnosticsCommand,
@@ -499,11 +557,16 @@ export const lawsCommand = Command.make("laws").pipe(
     reportingCommand,
     dieCommand,
     runsCommand,
+    loggersCommand,
+    spanKeysCommand,
+    metricsCommand,
+    scopesCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,
     opaqueStructsCommand,
     privatePathsCommand,
+    registryOrderCommand,
     promisesCommand,
     readonlyCommand,
     refCallbacksCommand,

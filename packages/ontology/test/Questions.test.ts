@@ -17,19 +17,23 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, vi } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import * as oxigraph from "oxigraph"
 
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
-import { aboutClass, aboutPath, noTerm } from "@inventory/kernel/TermsPointer"
+import { aboutPath, noTerm } from "@inventory/kernel/TermsPointer"
 
 import mutantThroughPerson from "../fixtures/cq/CQ-P06.M5.rq?raw"
 import membersAndRoles from "../fixtures/cq/CQ-P06.rq?raw"
@@ -37,12 +41,12 @@ import rolesAtScope from "../fixtures/cq/CQ-P11.rq?raw"
 import { overreach, unshown } from "../src/Fixture.rules.ts"
 import type { Triple } from "../src/Graph.schema.ts"
 import { ObjectNode, byCodePoint, linesOf, link, literal, without } from "../src/Graph.schema.ts"
+import type { LiftRefused } from "../src/Lift.rules.ts"
 import { lift } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
 import type { TurtleRefused } from "../src/Turtle.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
-import type { NotAsked } from "./support/ask.ts"
-import { ask, askWhether } from "./support/ask.ts"
+import { NotAsked, ask, askWhether } from "./support/ask.ts"
 import {
   bareType,
   bareTypeQuery,
@@ -57,6 +61,7 @@ import {
   tenancy,
   trading
 } from "./support/fixtures.ts"
+import { memberWith } from "./support/member.ts"
 
 const type = `${RdfVocab.rdf.iri}type`
 const subClassOf = `${RdfVocab.rdfs.iri}subClassOf`
@@ -152,8 +157,7 @@ const asked: {
 )
 
 /** `Member`'s fields with `role` built afresh from `Role`, pointed at `inv:Member`: never enrolled. */
-const memberWithRole = (mark: S.Annotations.Key<Role>) =>
-  S.Struct({ ...Member.fields, role: Role.pipe(S.annotateKey(mark)) }).pipe(S.annotate(aboutClass("inv:Member")))
+const memberWithRole = (mark: S.Annotations.Key<Role>) => memberWith({ role: Role.pipe(S.annotateKey(mark)) })
 
 const tradingVariables = ["tenant", "organization"]
 const tenancyVariables = ["record", "tenants"]
@@ -203,8 +207,9 @@ const typesOf: {
 )
 
 describe("gate 8, the questions", () => {
-  it.effect("CQ-P06: the two members of the two organizations, each with the role its grant gives", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "CQ-P06: the two members of the two organizations, each with the role its grant gives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const expected = yield* expectedMembers
       const rows = yield* asked(graph, membersAndRoles, membersVariables)
@@ -212,8 +217,9 @@ describe("gate 8, the questions", () => {
     })
   )
 
-  it.effect("CQ-P06 for one organization is the rows with that tenant: Ravi is admin of the first only", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "CQ-P06 for one organization is the rows with that tenant: Ravi is admin of the first only",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const n = yield* names
       const rows = yield* asked(graph, membersAndRoles, membersVariables)
@@ -227,71 +233,71 @@ describe("gate 8, the questions", () => {
   // optional, since the People page lists a member with no account and a missing name should not lose a member.
   it.effect(
     "CQ-P06 lists a member with no account with no email, and a member whose person has no name with no name",
-    () =>
-      Effect.gen(function* () {
-        const graph = yield* threadGraph()
-        const n = yield* names
-        const noAccount = dropped(graph, n.raviSecond, n.inv("memberAccount"))
-        expect(noAccount).toHaveLength(graph.length - 1)
-        const unaccounted = yield* asked(noAccount, membersAndRoles, membersVariables)
-        expect(unaccounted).toStrictEqual([
-          raviRow(n.person, n.works, n.raviWorks, n.admin, raviEmail),
-          raviRow(n.person, n.second, n.raviSecond, n.viewer, "")
-        ])
-        // Planted: the account untyped, so the email is read from nothing the vocabulary calls an account.
-        const untypedAccount = A.filter(graph, (triple) => !(triple.subject === n.account && triple.predicate === type))
-        expect(untypedAccount).toHaveLength(graph.length - 1)
-        const unsigned = yield* asked(untypedAccount, membersAndRoles, membersVariables)
-        expect(unsigned).toStrictEqual([
-          raviRow(n.person, n.works, n.raviWorks, n.admin, ""),
-          raviRow(n.person, n.second, n.raviSecond, n.viewer, "")
-        ])
-        // Planted: the person's name left out. Both members stay listed, each with no name (decision 177); the tenants'
-        // lifted names do not stand in for it.
-        const nameless = dropped(graph, n.person, n.inv("name"))
-        expect(nameless).toHaveLength(graph.length - 1)
-        expect(A.some(nameless, withPredicate(n.inv("name")))).toBe(true)
-        const unnamed = yield* asked(nameless, membersAndRoles, membersVariables)
-        expect(unnamed).toStrictEqual([
-          [n.works, n.person, "", n.raviWorks, raviEmail, n.admin],
-          [n.second, n.person, "", n.raviSecond, raviEmail, n.viewer]
-        ])
-        // The rejected reading, the name required as step 11 built it: the same graph loses both members. The near miss,
-        // the committed graph with its name, gives the same rows either way.
-        const required = Str.replace("OPTIONAL { ?person inv:name ?name }", "?person inv:name ?name .")(membersAndRoles)
-        expect(required).not.toBe(membersAndRoles)
-        const lost = yield* asked(nameless, required, membersVariables)
-        expect(lost).toStrictEqual([])
-        const expected = yield* expectedMembers
-        const named = yield* asked(graph, required, membersVariables)
-        expect(named).toStrictEqual(expected)
-        // M5 reads the name as the question does, so the nameless graph keeps its four rows, each with no name.
-        const mutant = yield* asked(nameless, mutantThroughPerson, membersVariables)
-        expect(A.sort(A.map(mutant, A.join(" ")), byCodePoint)).toStrictEqual(
-          A.sort(
-            A.map(
-              [
-                [n.works, n.person, "", n.raviWorks, raviEmail, n.admin],
-                [n.works, n.person, "", n.raviWorks, raviEmail, n.viewer],
-                [n.second, n.person, "", n.raviSecond, raviEmail, n.admin],
-                [n.second, n.person, "", n.raviSecond, raviEmail, n.viewer]
-              ],
-              A.join(" ")
-            ),
-            byCodePoint
-          )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
+      const graph = yield* threadGraph()
+      const n = yield* names
+      const noAccount = dropped(graph, n.raviSecond, n.inv("memberAccount"))
+      expect(noAccount).toHaveLength(graph.length - 1)
+      const unaccounted = yield* asked(noAccount, membersAndRoles, membersVariables)
+      expect(unaccounted).toStrictEqual([
+        raviRow(n.person, n.works, n.raviWorks, n.admin, raviEmail),
+        raviRow(n.person, n.second, n.raviSecond, n.viewer, "")
+      ])
+      // Planted: the account untyped, so the email is read from nothing the vocabulary calls an account.
+      const untypedAccount = A.filter(graph, (triple) => !(triple.subject === n.account && triple.predicate === type))
+      expect(untypedAccount).toHaveLength(graph.length - 1)
+      const unsigned = yield* asked(untypedAccount, membersAndRoles, membersVariables)
+      expect(unsigned).toStrictEqual([
+        raviRow(n.person, n.works, n.raviWorks, n.admin, ""),
+        raviRow(n.person, n.second, n.raviSecond, n.viewer, "")
+      ])
+      // Planted: the person's name left out. Both members stay listed, each with no name (decision 177); the tenants'
+      // lifted names do not stand in for it.
+      const nameless = dropped(graph, n.person, n.inv("name"))
+      expect(nameless).toHaveLength(graph.length - 1)
+      expect(A.some(nameless, withPredicate(n.inv("name")))).toBe(true)
+      const unnamed = yield* asked(nameless, membersAndRoles, membersVariables)
+      expect(unnamed).toStrictEqual([
+        [n.works, n.person, "", n.raviWorks, raviEmail, n.admin],
+        [n.second, n.person, "", n.raviSecond, raviEmail, n.viewer]
+      ])
+      // The rejected reading, the name required as step 11 built it: the same graph loses both members. The near miss,
+      // the committed graph with its name, gives the same rows either way.
+      const required = Str.replace("OPTIONAL { ?person inv:name ?name }", "?person inv:name ?name .")(membersAndRoles)
+      expect(required).not.toBe(membersAndRoles)
+      const lost = yield* asked(nameless, required, membersVariables)
+      expect(lost).toStrictEqual([])
+      const expected = yield* expectedMembers
+      const named = yield* asked(graph, required, membersVariables)
+      expect(named).toStrictEqual(expected)
+      // M5 reads the name as the question does, so the nameless graph keeps its four rows, each with no name.
+      const mutant = yield* asked(nameless, mutantThroughPerson, membersVariables)
+      expect(A.sort(A.map(mutant, A.join(" ")), byCodePoint)).toStrictEqual(
+        A.sort(
+          A.map(
+            [
+              [n.works, n.person, "", n.raviWorks, raviEmail, n.admin],
+              [n.works, n.person, "", n.raviWorks, raviEmail, n.viewer],
+              [n.second, n.person, "", n.raviSecond, raviEmail, n.admin],
+              [n.second, n.person, "", n.raviSecond, raviEmail, n.viewer]
+            ],
+            A.join(" ")
+          ),
+          byCodePoint
         )
-        // The person's type left out: decision 177 makes the name optional and says nothing of the type step, which stays
-        // required, so a node with a name that the vocabulary calls no person gives no row.
-        const untypedPerson = A.filter(graph, (triple) => !(triple.subject === n.person && triple.predicate === type))
-        expect(untypedPerson).toHaveLength(graph.length - 1)
-        const unpersoned = yield* asked(untypedPerson, membersAndRoles, membersVariables)
-        expect(unpersoned).toStrictEqual([])
-      })
+      )
+      // The person's type left out: decision 177 makes the name optional and says nothing of the type step, which stays
+      // required, so a node with a name that the vocabulary calls no person gives no row.
+      const untypedPerson = A.filter(graph, (triple) => !(triple.subject === n.person && triple.predicate === type))
+      expect(untypedPerson).toHaveLength(graph.length - 1)
+      const unpersoned = yield* asked(untypedPerson, membersAndRoles, membersVariables)
+      expect(unpersoned).toStrictEqual([])
+    })
   )
 
-  it.effect("CQ-P11: each member's role with the scope it is held at", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "CQ-P11: each member's role with the scope it is held at",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const expected = yield* expectedScopes
       const rows = yield* asked(graph, rolesAtScope, scopeVariables)
@@ -299,8 +305,9 @@ describe("gate 8, the questions", () => {
     })
   )
 
-  it.effect("the committed query files name the vocabulary's namespace, and RDF's and RDFS's for the walk", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the committed query files name the vocabulary's namespace, and RDF's and RDFS's for the walk",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const { vocabulary } = yield* threadContext
       for (const query of [
         membersAndRoles,
@@ -380,8 +387,9 @@ const inOrder: {
 )
 
 describe("gate 8, every question walks the subclasses (decision 27)", () => {
-  it.effect("planted: the query written `a inv:Organization` misses the node typed only a Tenant", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: the query written `a inv:Organization` misses the node typed only a Tenant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const { vocabulary } = yield* threadContext
       const fixture = yield* readTurtle(vocabulary.base, bareType)
       const node = `${vocabulary.base}/fixture/Tenant/test_TenantOnly`
@@ -396,8 +404,9 @@ describe("gate 8, every question walks the subclasses (decision 27)", () => {
     })
   )
 
-  it.effect("the walk reads the OWL file: without it no organization is found, with it the tenant is", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the walk reads the OWL file: without it no organization is found, with it the tenant is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const { vocabulary } = yield* threadContext
       const fixture = yield* readTurtle(vocabulary.base, bareType)
       const owl = yield* ontologyGraph
@@ -411,8 +420,9 @@ ASK { ?organization ${walk} inv:Organization }`
     })
   )
 
-  it.effect("each question gives the same rows with every typed node one subclass down, its bare twin none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "each question gives the same rows with every typed node one subclass down, its bare twin none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       expect(movedDown(graph)).toHaveLength(graph.length + 5)
       const tradingGraph = yield* fixtureGraph(trading.fixture)
@@ -461,8 +471,9 @@ ASK { ?organization ${walk} inv:Organization }`
 })
 
 describe("gate 8, the must-fail cases of CQ-P06", () => {
-  it.effect("M1: the hand-written fixture cannot answer alone", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "M1: the hand-written fixture cannot answer alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { written } = yield* parts
       expect(written).toHaveLength(10)
       const rows = yield* asked(written, membersAndRoles, membersVariables)
@@ -470,8 +481,9 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M2, planted: with the two grantsRole triples removed, both expected rows are missing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "M2, planted: with the two grantsRole triples removed, both expected rows are missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { graph } = yield* parts
       const n = yield* names
       const less = A.filter(graph, (triple) => !withPredicate(n.inv("grantsRole"))(triple))
@@ -481,8 +493,9 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M3, ban 4: a role written on the member, with no grant, is no answer", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "M3, ban 4: a role written on the member, with no grant, is no answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { graph, lifted } = yield* parts
       const n = yield* names
       const grants = A.map(A.filter(lifted, withPredicate(n.inv("grantedTo"))), (triple) => ({
@@ -510,14 +523,20 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M4: the answer comes from the record's value: an editor in the row is an editor in the answer", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "M4: the answer comes from the record's value: an editor in the row is an editor in the answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const context = yield* threadContext
       const n = yield* names
-      const rows = yield* S.decodeUnknownEffect(S.Array(S.Record(S.String, S.String)))(threadRows)
-      const changed = A.map(rows, (row) => (row["id"] === "test_RaviWorks" ? { ...row, role: "editor" } : row))
-      expect(changed).not.toStrictEqual(rows)
-      const graph = yield* graphOf(context, Member, changed, threadHandWritten)
+      const members = S.Array(Member)
+      const rows = yield* S.decodeUnknownEffect(members)(threadRows)
+      const changed = A.map(rows, (row) =>
+        row.id === "test_RaviWorks" ? Member.make({ ...row, role: "editor" }) : row
+      )
+      expect(A.map(rows, (row) => row.role)).toStrictEqual(["admin", "viewer"])
+      expect(A.map(changed, (row) => row.role)).toStrictEqual(["editor", "viewer"])
+      const encoded = yield* S.encodeEffect(members)(changed)
+      const graph = yield* graphOf(context, Member, encoded, threadHandWritten)
       const answer = yield* asked(graph, membersAndRoles, membersVariables)
       expect(answer).toStrictEqual([
         raviRow(n.person, n.works, n.raviWorks, n.editor, raviEmail),
@@ -526,8 +545,9 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M5, ban 3: asked through the person, a role held in one organization shows in the other", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "M5, ban 3: asked through the person, a role held in one organization shows in the other",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const n = yield* names
       const rows = yield* asked(graph, mutantThroughPerson, membersVariables)
@@ -555,8 +575,9 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M6: a role field that stands for no term gives no grant, in the graph and from the lift itself", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "M6: a role field that stands for no term gives no grant, in the graph and from the lift itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { context, written } = yield* parts
       const n = yield* names
       const copy = memberWithRole(noTerm("screen"))
@@ -578,8 +599,9 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     })
   )
 
-  it.effect("M7: a path without its fixed scope writes no scope, so neither question has an answer", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "M7: a path without its fixed scope writes no scope, so neither question has an answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { context, written, lifted } = yield* parts
       const n = yield* names
       const copy = memberWithRole(
@@ -604,8 +626,9 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
 })
 
 describe("gate 8, what CQ-P06 asks of a node's type", () => {
-  it.effect("a member that is not typed a Member, or a grant not typed a Grant, is no row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a member that is not typed a Member, or a grant not typed a Grant, is no row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { graph } = yield* parts
       const n = yield* names
       const expected = yield* expectedMembers
@@ -629,8 +652,31 @@ describe("gate 8, what CQ-P06 asks of a node's type", () => {
 })
 
 describe("gate 8, the must-fail case of CQ-P11", () => {
-  it.effect("with the two grantScope triples removed there is no row: a scope needs a grant that states it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "returns the actual scope in CQ-P11 and filters out a non-organization scope in CQ-P06",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
+      const { graph } = yield* parts
+      const n = yield* names
+      const grant = `${n.raviWorks}/role`
+      const scope = n.inv("SyntheticTestScope")
+      const changed = A.map(graph, (triple) =>
+        triple.subject === grant && triple.predicate === n.inv("grantScope")
+          ? link(grant, triple.predicate, scope)
+          : triple
+      )
+      const scoped = yield* asked(changed, rolesAtScope, scopeVariables)
+      const members = yield* asked(changed, membersAndRoles, membersVariables)
+      expect(scoped).toEqual([
+        [n.raviWorks, n.admin, scope],
+        [n.raviSecond, n.viewer, n.organizationScope]
+      ])
+      expect(members).toEqual([raviRow(n.person, n.second, n.raviSecond, n.viewer, raviEmail)])
+    })
+  )
+
+  it.effect(
+    "with the two grantScope triples removed there is no row: a scope needs a grant that states it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const { graph } = yield* parts
       const n = yield* names
       const less = A.filter(graph, (triple) => !withPredicate(n.inv("grantScope"))(triple))
@@ -640,6 +686,33 @@ describe("gate 8, the must-fail case of CQ-P11", () => {
     })
   )
 })
+
+const hasDisposer = (store: object): store is Disposable =>
+  Symbol.dispose in store && P.isFunction(store[Symbol.dispose])
+
+it.effect(
+  "disposes the Oxigraph store after SELECT, ASK, and a malformed query",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, NotAsked> {
+    const prototype: object = oxigraph.Store.prototype
+    assertTrue(hasDisposer(prototype), "Oxigraph exposes its store disposer")
+    yield* Effect.acquireUseRelease(
+      Effect.sync(() => vi.spyOn(prototype, Symbol.dispose)),
+      Effect.fnUntraced(function* (dispose): Effect.fn.Return<void, NotAsked> {
+        const selected = yield* ask([], "SELECT ?answer WHERE { BIND(42 AS ?answer) }", ["answer"])
+        expect(selected).toEqual([["42"]])
+        expect(dispose).toHaveBeenCalledTimes(1)
+        const answered = yield* askWhether([], "ASK { }")
+        expect(answered).toBe(true)
+        expect(dispose).toHaveBeenCalledTimes(2)
+        const refusal = yield* Effect.flip(askWhether([], "not a query")).pipe(Effect.orDie)
+        expect(S.is(NotAsked)(refusal)).toBe(true)
+        expect(refusal.reason).toBe("Error: error at 1:10: expected CONSTRUCT")
+        expect(dispose).toHaveBeenCalledTimes(3)
+      }),
+      (dispose) => Effect.sync(() => dispose.mockRestore())
+    )
+  })
+)
 
 /** CQ-P07 as committed with one clause changed: each plant below is checked to change the text. */
 const plantedStewardship: {
@@ -654,8 +727,9 @@ const plantedStewardship: {
 describe("gate 8, CQ-P07 and its must-fail cases", () => {
   // Report 04 section 3.1 with decision 136: a tenant whose only admin is not active and a tenant with no members are
   // the rows; test_FlourMill, an organization that is no tenant, is none; test_ExampleWorks keeps an active admin.
-  it.effect("CQ-P07: the tenant whose only admin is revoked and the tenant with no members keep no admin", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "CQ-P07: the tenant whose only admin is revoked and the tenant with no members keep no admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const rows = yield* asked(graph, stewardship.query, stewardshipVariables)
@@ -668,8 +742,9 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("the answer comes from the stage: the revoked admin made active keeps test_SecondOrg out of the rows", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the answer comes from the stage: the revoked admin made active keeps test_SecondOrg out of the rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const former = n.member("test_SecondFormerAdmin")
@@ -683,8 +758,9 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
 
   // Decision 136: only an active admin counts. With the active admin's stage left out, test_ExampleWorks keeps only
   // test_WorksInvitee, whose stage is pending, and becomes a row; read as "any stage but revoked", it would stay out.
-  it.effect("the pending stage counts for nothing: test_ExampleWorks with only its pending admin is a row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the pending stage counts for nothing: test_ExampleWorks with only its pending admin is a row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const unstaged = dropped(graph, n.member("test_WorksAdmin"), n.inv("membershipStatus"))
@@ -707,31 +783,28 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
   // no type is neither. The revoked admin made active is the near miss, typed, which keeps test_SecondOrg out.
   it.effect(
     "a node with a member's properties and no Member type, or a grant's and no Grant type, is not counted",
-    () =>
-      Effect.gen(function* () {
-        const n = yield* partyNames
-        const graph = yield* fixtureGraph(stewardship.fixture)
-        const former = n.member("test_SecondFormerAdmin")
-        const formerGrant = n.grant("test_SecondFormerAdminGrant")
-        const status = n.inv("membershipStatus")
-        const restored = [
-          ...dropped(graph, former, status),
-          link(former, status, n.inv("MembershipStatusScheme-active"))
-        ]
-        const kept = yield* asked(restored, stewardship.query, stewardshipVariables)
-        expect(kept).toStrictEqual([[n.data("test_EmptyOrg", "Tenant", "test_EmptyOrg")]])
-        const memberless = dropped(restored, former, type)
-        const grantless = dropped(restored, formerGrant, type)
-        expect([memberless.length, grantless.length]).toStrictEqual([graph.length - 1, graph.length - 1])
-        const withoutMember = yield* asked(memberless, stewardship.query, stewardshipVariables)
-        const withoutGrant = yield* asked(grantless, stewardship.query, stewardshipVariables)
-        const expected = [[n.data("test_EmptyOrg", "Tenant", "test_EmptyOrg")], [n.second]]
-        expect([withoutMember, withoutGrant]).toStrictEqual([expected, expected])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
+      const n = yield* partyNames
+      const graph = yield* fixtureGraph(stewardship.fixture)
+      const former = n.member("test_SecondFormerAdmin")
+      const formerGrant = n.grant("test_SecondFormerAdminGrant")
+      const status = n.inv("membershipStatus")
+      const restored = [...dropped(graph, former, status), link(former, status, n.inv("MembershipStatusScheme-active"))]
+      const kept = yield* asked(restored, stewardship.query, stewardshipVariables)
+      expect(kept).toStrictEqual([[n.data("test_EmptyOrg", "Tenant", "test_EmptyOrg")]])
+      const memberless = dropped(restored, former, type)
+      const grantless = dropped(restored, formerGrant, type)
+      expect([memberless.length, grantless.length]).toStrictEqual([graph.length - 1, graph.length - 1])
+      const withoutMember = yield* asked(memberless, stewardship.query, stewardshipVariables)
+      const withoutGrant = yield* asked(grantless, stewardship.query, stewardshipVariables)
+      const expected = [[n.data("test_EmptyOrg", "Tenant", "test_EmptyOrg")], [n.second]]
+      expect([withoutMember, withoutGrant]).toStrictEqual([expected, expected])
+    })
   )
 
-  it.effect("planted: without the stage, the revoked admin still counts, and test_SecondOrg is no row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: without the stage, the revoked admin still counts, and test_SecondOrg is no row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const stageless = plantedStewardship(
@@ -744,8 +817,9 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("planted: started from the memberships, the tenant with no members is missed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: started from the memberships, the tenant with no members is missed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const fromMemberships = plantedStewardship(
@@ -757,8 +831,9 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("planted: started from the organizations, test_FlourMill, which is no tenant, is a row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: started from the organizations, test_FlourMill, which is no tenant, is a row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const fromOrganizations = plantedStewardship(
@@ -771,8 +846,9 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("planted: any role counts, so test_SecondOrg's active editor stands in for an admin", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: any role counts, so test_SecondOrg's active editor stands in for an admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(stewardship.fixture)
       const anyRole = plantedStewardship("inv:grantsRole inv:MemberRoleScheme-admin .", "inv:grantsRole ?role .")
@@ -781,8 +857,9 @@ describe("gate 8, CQ-P07 and its must-fail cases", () => {
     })
   )
 
-  it.effect("planted: an admin of any tenant counts for every tenant once the membership's tenant is not read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: an admin of any tenant counts for every tenant once the membership's tenant is not read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const graph = yield* fixtureGraph(stewardship.fixture)
       const anyTenant = plantedStewardship(
         `inv:membershipIn ?tenant ;
@@ -809,8 +886,9 @@ const withoutWorkspaceClause = (query: string) => {
 // A Sutton member holds no grant (decision 131), so the membership below, naming a workspace beside a grant, is a plant
 // made in the test, as report 18 section 10 says of CQ-P07's; the same membership naming none is the near miss.
 describe("gate 8, a membership that names a source's workspace (decision 154)", () => {
-  it.effect("CQ-P06: test_RaviWorks naming a workspace is no row; without the clause, or the link, it is one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "CQ-P06: test_RaviWorks naming a workspace is no row; without the clause, or the link, it is one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const n = yield* names
       const p = yield* partyNames
@@ -832,33 +910,28 @@ describe("gate 8, a membership that names a source's workspace (decision 154)", 
 
   it.effect(
     "CQ-P07: an active admin naming a workspace keeps test_SecondOrg a row; without the clause, or the link, it is none",
-    () =>
-      Effect.gen(function* () {
-        const p = yield* partyNames
-        const graph = yield* fixtureGraph(stewardship.fixture)
-        const empty = p.data("test_EmptyOrg", "Tenant", "test_EmptyOrg")
-        const member = p.member("test_SecondSuttonAdmin")
-        const grant = p.grant("test_SecondSuttonAdminGrant")
-        const admin = [
-          link(member, type, p.inv("Member")),
-          link(member, p.inv("membershipIn"), p.second),
-          link(member, p.inv("membershipStatus"), p.inv("MembershipStatusScheme-active")),
-          link(grant, type, p.inv("Grant")),
-          link(grant, p.inv("grantedTo"), member),
-          link(grant, p.inv("grantsRole"), p.admin)
-        ]
-        const naming = [
-          ...graph,
-          ...admin,
-          link(member, p.inv("membershipWorkspace"), p.record("test_SuttonWorkspace"))
-        ]
-        const rows = yield* asked(naming, stewardship.query, stewardshipVariables)
-        expect(rows).toStrictEqual([[empty], [p.second]])
-        const planted = yield* asked(naming, withoutWorkspaceClause(stewardship.query), stewardshipVariables)
-        expect(planted).toStrictEqual([[empty]])
-        const nearMiss = yield* asked([...graph, ...admin], stewardship.query, stewardshipVariables)
-        expect(nearMiss).toStrictEqual([[empty]])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
+      const p = yield* partyNames
+      const graph = yield* fixtureGraph(stewardship.fixture)
+      const empty = p.data("test_EmptyOrg", "Tenant", "test_EmptyOrg")
+      const member = p.member("test_SecondSuttonAdmin")
+      const grant = p.grant("test_SecondSuttonAdminGrant")
+      const admin = [
+        link(member, type, p.inv("Member")),
+        link(member, p.inv("membershipIn"), p.second),
+        link(member, p.inv("membershipStatus"), p.inv("MembershipStatusScheme-active")),
+        link(grant, type, p.inv("Grant")),
+        link(grant, p.inv("grantedTo"), member),
+        link(grant, p.inv("grantsRole"), p.admin)
+      ]
+      const naming = [...graph, ...admin, link(member, p.inv("membershipWorkspace"), p.record("test_SuttonWorkspace"))]
+      const rows = yield* asked(naming, stewardship.query, stewardshipVariables)
+      expect(rows).toStrictEqual([[empty], [p.second]])
+      const planted = yield* asked(naming, withoutWorkspaceClause(stewardship.query), stewardshipVariables)
+      expect(planted).toStrictEqual([[empty]])
+      const nearMiss = yield* asked([...graph, ...admin], stewardship.query, stewardshipVariables)
+      expect(nearMiss).toStrictEqual([[empty]])
+    })
   )
 })
 
@@ -904,8 +977,9 @@ const contactRows = Effect.map(contactNames, (c) => ({
 }))
 
 describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which purpose", () => {
-  it.effect("test_Pat billing at test_Bakery and receiving at test_Mill, test_Sam at test_Bakery with no purpose", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "test_Pat billing at test_Bakery and receiving at test_Mill, test_Sam at test_Bakery with no purpose",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
       const rows = yield* asked(graph, contacts.query, contactsVariables)
@@ -915,8 +989,9 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
 
   // Report 04: joining the purpose on the person or on the point alone mixes the accounts, since both of test_Pat's
   // assignments name one person and one point.
-  it.effect("must-fail: the purpose read through the person, or through the point, lists each at both accounts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: the purpose read through the person, or through the point, lists each at both accounts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
@@ -941,8 +1016,9 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
     })
   )
 
-  it.effect("an assignment with no purpose is listed under none; with the purpose required it is missing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an assignment with no purpose is listed under none; with the purpose required it is missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
       const required = plantedContacts(ownPurpose, "?assignment inv:servesPurpose ?purpose .")
@@ -952,8 +1028,9 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
   )
 
   // Each type step: the node left untyped loses its rows, and the query with that step taken out lists them again.
-  it.effect("an assignment, account, person or point that is not typed so is no row, each by its own type step", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an assignment, account, person or point that is not typed so is no row, each by its own type step",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
@@ -980,8 +1057,9 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
     })
   )
 
-  it.effect("must-fail: an assignment that states no tenant is no row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: an assignment that states no tenant is no row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
@@ -995,8 +1073,9 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
   // Decision 159: the tenant's record of the person gives the point, which both of test_Pat's assignments name; the
   // query reads neither the record nor its link (report 18 section 10). Decision 140: each record is one of a source
   // that records a contact's purpose, test_Ledger, never Sutton's.
-  it.effect("the point is the email field of the person's record, and the answer stands without the records", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the point is the email field of the person's record, and the answer stands without the records",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const r = yield* contactRows
       const graph = yield* fixtureGraph(contacts.fixture)
@@ -1023,8 +1102,9 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
 
   // Decisions 126 and 140: no contact assignment is made for a Sutton record, so sutton-party.ttl, which states a
   // contact, its company and its points, gives CQ-P03 no row.
-  it.effect("must-fail: sutton-party.ttl, a source that records no contact's purpose, gives no row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: sutton-party.ttl, a source that records no contact's purpose, gives no row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const c = yield* contactNames
       const graph = yield* fixtureGraph(suttonParty)
       expect(A.some(graph, withPredicate(c.inv("contactAt")))).toBe(true)
@@ -1035,8 +1115,9 @@ describe("gate 8, CQ-P03: the people a tenant reaches at each account, for which
   )
 
   // Decision 12: Party is never typed directly, so the account's type step needs the walk even on the graph as typed.
-  it.effect("the walk: the same rows one subclass down, and its bare twin finds no account typed a Party", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the walk: the same rows one subclass down, and its bare twin finds no account typed a Party",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const graph = yield* fixtureGraph(contacts.fixture)
       const rows = yield* asked(graph, contacts.query, contactsVariables)
       const below = yield* asked(movedDown(graph), contacts.query, contactsVariables)
@@ -1121,16 +1202,18 @@ const placementFaults: {
 })
 
 describe("gate 8, sutton-party.ttl: each record states what the coverage table places on it", () => {
-  it.effect("near miss: the committed file has no fault", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "near miss: the committed file has no fault",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const s = yield* suttonNames
       const graph = yield* fixtureGraph(suttonParty)
       expect(placementFaults(graph, s)).toStrictEqual([])
     })
   )
 
-  it.effect("planted: each misplacement is one fault, a flag on the contact's record first (decision 168)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: each misplacement is one fault, a flag on the contact's record first (decision 168)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const s = yield* suttonNames
       const graph = yield* fixtureGraph(suttonParty)
       const flag = (subject: string, key: string, value: string) =>
@@ -1208,8 +1291,9 @@ const absentAsFalse = Str.replace(
 const vendorFlagOnly = Str.replace("          inv:isCustomer false ;\n", "")
 
 describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to", () => {
-  it.effect("each tenant's co-packer, read on its own record; for one tenant, its rows alone", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "each tenant's co-packer, read on its own record; for one tenant, its rows alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const rows = yield* asked(graph, trading.query, tradingVariables)
@@ -1223,8 +1307,9 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
     })
   )
 
-  it.effect("must-fail: with isCustomer removed from test_CoPacker's record, its row is missing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: with isCustomer removed from test_CoPacker's record, its row is missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const less = dropped(graph, n.record("test_WorksCoPacker"), n.inv("isCustomer"))
@@ -1234,8 +1319,9 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
     })
   )
 
-  it.effect("must-fail: test_SharedCo, a customer of one tenant and a vendor of the other, is listed for neither", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: test_SharedCo, a customer of one tenant and a vendor of the other, is listed for neither",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const shared = n.organization("test_SharedCo")
@@ -1254,8 +1340,9 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
     })
   )
 
-  it.effect("must-fail: the record of a person, both flags true, is never listed as an organization", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: the record of a person, both flags true, is never listed as an organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const trader = n.individual("test_SoleTrader")
@@ -1271,8 +1358,9 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
     })
   )
 
-  it.effect("its fixture states each record's three source keys and one capturedAt, its latest read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "its fixture states each record's three source keys and one capturedAt, its latest read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(trading.fixture)
       const records = A.map(
@@ -1298,7 +1386,8 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
       const second = n.record("test_SecondOtherCoPacker")
       expect(records).toContain(works)
       expect(records).toContain(second)
-      expect(works).not.toBe(second)
+      expect(objectsOf(graph, works, n.inv("inTenant"))).toStrictEqual([n.works])
+      expect(objectsOf(graph, second, n.inv("inTenant"))).toStrictEqual([n.second])
       expect(idOf(works)).toMatchObject([{ kind: "literal", value: "0001" }])
       expect(idOf(second)).toStrictEqual(idOf(works))
     })
@@ -1306,8 +1395,9 @@ describe("gate 8, CQ-P01: the organizations a tenant both buys from and sells to
 })
 
 describe("gate 8, CQ-P02: the organizations a tenant's record says hold no trading role", () => {
-  it.effect("only a record that states both flags false: the dormant company here, the open company there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "only a record that states both flags false: the dormant company here, the open company there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(roleless.fixture)
       const rows = yield* asked(graph, roleless.query, tradingVariables)
@@ -1321,42 +1411,41 @@ describe("gate 8, CQ-P02: the organizations a tenant's record says hold no tradi
 
   it.effect(
     "must-fail: the open reading, no flag stated, is not listed, whatever the other tenant's record states",
-    () =>
-      Effect.gen(function* () {
-        const n = yield* partyNames
-        const graph = yield* fixtureGraph(roleless.fixture)
-        const open = n.organization("test_OpenCo")
-        const rows = yield* asked(graph, roleless.query, tradingVariables)
-        expect(rows).not.toContainEqual([n.works, open])
-        // Planted: a flag not stated true read as false lists the open reading, the half-known record and the workspace.
-        const mutant = absentAsFalse(roleless.query)
-        expect(mutant).not.toBe(roleless.query)
-        const wrong = yield* asked(graph, mutant, tradingVariables)
-        expect(wrong).toStrictEqual([
-          [n.works, n.works],
-          [n.works, n.organization("test_DormantCo")],
-          [n.works, n.organization("test_HalfKnownCo")],
-          [n.works, open],
-          [n.second, open]
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
+      const n = yield* partyNames
+      const graph = yield* fixtureGraph(roleless.fixture)
+      const open = n.organization("test_OpenCo")
+      const rows = yield* asked(graph, roleless.query, tradingVariables)
+      expect(rows).not.toContainEqual([n.works, open])
+      // Planted: a flag not stated true read as false lists the open reading, the half-known record and the workspace.
+      const mutant = absentAsFalse(roleless.query)
+      expect(mutant).not.toBe(roleless.query)
+      const wrong = yield* asked(graph, mutant, tradingVariables)
+      expect(wrong).toStrictEqual([
+        [n.works, n.works],
+        [n.works, n.organization("test_DormantCo")],
+        [n.works, n.organization("test_HalfKnownCo")],
+        [n.works, open],
+        [n.second, open]
+      ])
+    })
   )
 
   it.effect(
     "must-fail: with the dormant company's isVendor false removed, its record is open and its row is gone",
-    () =>
-      Effect.gen(function* () {
-        const n = yield* partyNames
-        const graph = yield* fixtureGraph(roleless.fixture)
-        const less = dropped(graph, n.record("test_WorksDormantCo"), n.inv("isVendor"))
-        expect(less).toHaveLength(graph.length - 1)
-        const rows = yield* asked(less, roleless.query, tradingVariables)
-        expect(rows).toStrictEqual([[n.second, n.organization("test_OpenCo")]])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
+      const n = yield* partyNames
+      const graph = yield* fixtureGraph(roleless.fixture)
+      const less = dropped(graph, n.record("test_WorksDormantCo"), n.inv("isVendor"))
+      expect(less).toHaveLength(graph.length - 1)
+      const rows = yield* asked(less, roleless.query, tradingVariables)
+      expect(rows).toStrictEqual([[n.second, n.organization("test_OpenCo")]])
+    })
   )
 
-  it.effect("must-fail: the record of a person, both flags false, is never listed as an organization", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: the record of a person, both flags false, is never listed as an organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(roleless.fixture)
       const retiree = n.individual("test_Retiree")
@@ -1376,8 +1465,9 @@ describe("gate 8, CQ-P02: the organizations a tenant's record says hold no tradi
     })
   )
 
-  it.effect("must-fail: the buyer, isCustomer true and isVendor false, holds a trading role and is not listed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: the buyer, isCustomer true and isVendor false, holds a trading role and is not listed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(roleless.fixture)
       const buyer = n.organization("test_BuyerCo")
@@ -1397,8 +1487,9 @@ describe("gate 8, CQ-P02: the organizations a tenant's record says hold no tradi
 })
 
 describe("gate 8, CQ-P09's party half: a party record held by no tenant, or by two", () => {
-  it.effect("one violation each for the record held by none and the record held by two", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "one violation each for the record held by none and the record held by two",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(tenancy.fixture)
       const rows = yield* asked(graph, tenancy.query, tenancyVariables)
@@ -1409,8 +1500,9 @@ describe("gate 8, CQ-P09's party half: a party record held by no tenant, or by t
     })
   )
 
-  it.effect("must-fail: with the only inTenant of the record held once removed, it is a violation too", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: with the only inTenant of the record held once removed, it is a violation too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(tenancy.fixture)
       const less = dropped(graph, n.record("test_HeldOnce"), n.inv("inTenant"))
@@ -1424,8 +1516,9 @@ describe("gate 8, CQ-P09's party half: a party record held by no tenant, or by t
     })
   )
 
-  it.effect("near miss: each record given exactly one tenant gives no row, beside the three records it reads", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "near miss: each record given exactly one tenant gives no row, beside the three records it reads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(tenancy.fixture)
       const twice = n.record("test_HeldTwice")
@@ -1643,19 +1736,19 @@ const idsHeld: {
 describe("gate 8, CQ-P04: the pairs of a tenant's records decided to be one party", () => {
   it.effect(
     'test_AcmeA and test_AcmeB, by test_Dana at 09:00, on the evidence "same tax id"; the second tenant none',
-    () =>
-      Effect.gen(function* () {
-        const n = yield* partyNames
-        const graph = yield* fixtureGraph(identity.fixture)
-        const inForce = yield* pairInForce
-        const rows = yield* asked(graph, identity.query, identityVariables)
-        expect(rows).toStrictEqual([inForce])
-        expect(A.filter(rows, ([tenant]) => tenant === n.second)).toStrictEqual([])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
+      const n = yield* partyNames
+      const graph = yield* fixtureGraph(identity.fixture)
+      const inForce = yield* pairInForce
+      const rows = yield* asked(graph, identity.query, identityVariables)
+      expect(rows).toStrictEqual([inForce])
+      expect(A.filter(rows, ([tenant]) => tenant === n.second)).toStrictEqual([])
+    })
   )
 
-  it.effect("must-fail: a reversed decision gives no row, and the reversal alone hides test_AcmeE and test_AcmeF", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: a reversed decision gives no row, and the reversal alone hides test_AcmeE and test_AcmeF",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const reversed = [n.record("test_AcmeE"), n.record("test_AcmeF")]
@@ -1682,8 +1775,9 @@ describe("gate 8, CQ-P04: the pairs of a tenant's records decided to be one part
     })
   )
 
-  it.effect("must-fail: the second tenant's decisions add no row to the first's answer and hide none of it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: the second tenant's decisions add no row to the first's answer and hide none of it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const rows = yield* asked(graph, identity.query, identityVariables)
@@ -1718,56 +1812,56 @@ describe("gate 8, CQ-P04: the pairs of a tenant's records decided to be one part
 
   it.effect(
     "must-fail: a decision the other tenant holds neither reverses this tenant's pair nor joins its records",
-    () =>
-      Effect.gen(function* () {
-        const n = yield* partyNames
-        const graph = yield* fixtureGraph(identity.fixture)
-        const rows = yield* asked(graph, identity.query, identityVariables)
-        // Planted: test_SecondOrg holds a later decision about the first tenant's A and B, and a sameParty decision
-        // about the first tenant's C and D. Neither is that tenant's to make about those records.
-        const reversal = yield* decisionTriples({
-          name: "test_ForeignReversal",
-          tenant: n.second,
-          pair: ["test_AcmeA", "test_AcmeB"],
-          outcome: "differentParties",
-          decider: "test_Kim",
-          at: "2026-11-01T14:00:00Z"
-        })
-        const joining = yield* decisionTriples({
-          name: "test_ForeignJoin",
-          tenant: n.second,
-          pair: ["test_AcmeC", "test_AcmeD"],
-          outcome: "sameParty",
-          decider: "test_Kim",
-          at: "2026-11-01T14:00:00Z"
-        })
-        const crossed = [...graph, ...reversal, ...joining]
-        const answer = yield* asked(crossed, identity.query, identityVariables)
-        expect(answer).toStrictEqual(rows)
-        // Without the later decision's tenant, the other tenant's reversal hides A and B.
-        const anyLater = laterOfAnyTenant(identity.query)
-        expect(anyLater).not.toBe(identity.query)
-        const hidden = yield* asked(crossed, anyLater, identityVariables)
-        expect(hidden).toStrictEqual([])
-        // Without the records' tenant, the other tenant's decision joins C and D for it.
-        const anyRecords = recordsOfAnyTenant(identity.query)
-        expect(anyRecords).not.toBe(identity.query)
-        const joined = yield* asked(crossed, anyRecords, identityVariables)
-        expect(joined).toContainEqual([
-          n.second,
-          n.record("test_AcmeC"),
-          n.record("test_AcmeD"),
-          n.member("test_Kim"),
-          "2026-11-01T14:00:00Z",
-          ""
-        ])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
+      const n = yield* partyNames
+      const graph = yield* fixtureGraph(identity.fixture)
+      const rows = yield* asked(graph, identity.query, identityVariables)
+      // Planted: test_SecondOrg holds a later decision about the first tenant's A and B, and a sameParty decision
+      // about the first tenant's C and D. Neither is that tenant's to make about those records.
+      const reversal = yield* decisionTriples({
+        name: "test_ForeignReversal",
+        tenant: n.second,
+        pair: ["test_AcmeA", "test_AcmeB"],
+        outcome: "differentParties",
+        decider: "test_Kim",
+        at: "2026-11-01T14:00:00Z"
       })
+      const joining = yield* decisionTriples({
+        name: "test_ForeignJoin",
+        tenant: n.second,
+        pair: ["test_AcmeC", "test_AcmeD"],
+        outcome: "sameParty",
+        decider: "test_Kim",
+        at: "2026-11-01T14:00:00Z"
+      })
+      const crossed = [...graph, ...reversal, ...joining]
+      const answer = yield* asked(crossed, identity.query, identityVariables)
+      expect(answer).toStrictEqual(rows)
+      // Without the later decision's tenant, the other tenant's reversal hides A and B.
+      const anyLater = laterOfAnyTenant(identity.query)
+      expect(anyLater).not.toBe(identity.query)
+      const hidden = yield* asked(crossed, anyLater, identityVariables)
+      expect(hidden).toStrictEqual([])
+      // Without the records' tenant, the other tenant's decision joins C and D for it.
+      const anyRecords = recordsOfAnyTenant(identity.query)
+      expect(anyRecords).not.toBe(identity.query)
+      const joined = yield* asked(crossed, anyRecords, identityVariables)
+      expect(joined).toContainEqual([
+        n.second,
+        n.record("test_AcmeC"),
+        n.record("test_AcmeD"),
+        n.member("test_Kim"),
+        "2026-11-01T14:00:00Z",
+        ""
+      ])
+    })
   )
 
   // Decision 179: C and D share only a name, "Acme Industrial", which no other record states; sharing it makes them no
   // pair. Only a decision of the tenant's does.
-  it.effect("must-fail: test_AcmeC and test_AcmeD, two records that share only a name, give no pair", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: test_AcmeC and test_AcmeD, two records that share only a name, give no pair",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const undecided = [n.record("test_AcmeC"), n.record("test_AcmeD")]
@@ -1812,8 +1906,9 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("must-fail: test_Decision1 finding different parties gives no row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: test_Decision1 finding different parties gives no row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const decision = n.decision("test_Decision1")
@@ -1827,8 +1922,9 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("the evidence is read through citesEvidence and evidenceText; without the link the row has none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the evidence is read through citesEvidence and evidenceText; without the link the row has none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const evidence = n.evidence("test_SameTaxId")
@@ -1847,8 +1943,9 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("must-fail: a decision pairing a record of one tenant with a record of the other gives no row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: a decision pairing a record of one tenant with a record of the other gives no row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const rows = yield* asked(graph, identity.query, identityVariables)
@@ -1914,8 +2011,9 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("must-fail: a later decision about one record of the pair and a third leaves the pair in force", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: a later decision about one record of the pair and a third leaves the pair in force",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const inForce = yield* pairInForce
@@ -1958,8 +2056,9 @@ SELECT ?a ?b WHERE {
     })
   )
 
-  it.effect("must-fail: a node that states a decision's properties and no type is no decision", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "must-fail: a node that states a decision's properties and no type is no decision",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const rows = yield* asked(graph, identity.query, identityVariables)
@@ -1992,62 +2091,62 @@ SELECT ?a ?b WHERE {
 
   it.effect(
     "the fixture states what the question does not read: tenants, source keys and deciders (report 18 section 10)",
-    () =>
-      Effect.gen(function* () {
-        const n = yield* partyNames
-        const graph = yield* fixtureGraph(identity.fixture)
-        expect(holdingFaults(graph, n.inv)).toStrictEqual([])
-        // The two tenants' records reuse the ids A0001 and A0002 and stay four records (decision 34).
-        expect(idsHeld(graph, n.inv, n.works)).toStrictEqual(["A0001", "A0002", "A0003", "A0004", "A0005", "A0006"])
-        expect(idsHeld(graph, n.inv, n.second)).toStrictEqual(["A0001", "A0002"])
-        // Planted, one at a time: the evidence's tenant dropped, its type dropped, test_Decision3 decided by
-        // test_Kim, test_Dana's membership dropped, and test_AcmeC's source id dropped. Each is one fault.
-        const evidence = n.evidence("test_SameTaxId")
-        const third = n.decision("test_Decision3")
-        const dana = n.member("test_Dana")
-        const acmeC = n.record("test_AcmeC")
-        const plants = [
-          dropped(graph, evidence, n.inv("inTenant")),
-          dropped(graph, evidence, type),
-          [...dropped(graph, third, n.inv("decidedBy")), link(third, n.inv("decidedBy"), n.member("test_Kim"))],
-          dropped(graph, dana, n.inv("membershipIn")),
-          dropped(graph, acmeC, n.inv("sourceId"))
-        ]
-        expect(A.map(plants, (planted) => holdingFaults(planted, n.inv))).toStrictEqual([
-          [`${evidence} states ${n.inv("inTenant")} 0 times`],
-          [`${evidence} states a tenant and holds no type`],
-          [`${third} is decided by ${n.member("test_Kim")}, no member of its tenant`],
-          [
-            `${dana} states ${n.inv("membershipIn")} 0 times`,
-            `${n.decision("test_Decision1")} is decided by ${dana}, no member of its tenant`,
-            `${n.decision("test_Decision2")} is decided by ${dana}, no member of its tenant`,
-            `${third} is decided by ${dana}, no member of its tenant`
-          ],
-          [`${acmeC} states ${n.inv("sourceId")} 0 times`]
-        ])
-        // test_SecondAcmeA's id changed is no fault of its own: the ids it holds say it.
-        const secondA = n.record("test_SecondAcmeA")
-        const renumbered = [
-          ...dropped(graph, secondA, n.inv("sourceId")),
-          literal(secondA, n.inv("sourceId"), "A0009", `${RdfVocab.xsd.iri}string`)
-        ]
-        expect(holdingFaults(renumbered, n.inv)).toStrictEqual([])
-        expect(idsHeld(renumbered, n.inv, n.second)).toStrictEqual(["A0002", "A0009"])
-        // Near miss: the evidence's text reworded is no holding, and no fault.
-        const reworded = [
-          ...dropped(graph, evidence, n.inv("evidenceText")),
-          literal(evidence, n.inv("evidenceText"), "same bank account", `${RdfVocab.xsd.iri}string`)
-        ]
-        expect(holdingFaults(reworded, n.inv)).toStrictEqual([])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
+      const n = yield* partyNames
+      const graph = yield* fixtureGraph(identity.fixture)
+      expect(holdingFaults(graph, n.inv)).toStrictEqual([])
+      // The two tenants' records reuse the ids A0001 and A0002 and stay four records (decision 34).
+      expect(idsHeld(graph, n.inv, n.works)).toStrictEqual(["A0001", "A0002", "A0003", "A0004", "A0005", "A0006"])
+      expect(idsHeld(graph, n.inv, n.second)).toStrictEqual(["A0001", "A0002"])
+      // Planted, one at a time: the evidence's tenant dropped, its type dropped, test_Decision3 decided by
+      // test_Kim, test_Dana's membership dropped, and test_AcmeC's source id dropped. Each is one fault.
+      const evidence = n.evidence("test_SameTaxId")
+      const third = n.decision("test_Decision3")
+      const dana = n.member("test_Dana")
+      const acmeC = n.record("test_AcmeC")
+      const plants = [
+        dropped(graph, evidence, n.inv("inTenant")),
+        dropped(graph, evidence, type),
+        [...dropped(graph, third, n.inv("decidedBy")), link(third, n.inv("decidedBy"), n.member("test_Kim"))],
+        dropped(graph, dana, n.inv("membershipIn")),
+        dropped(graph, acmeC, n.inv("sourceId"))
+      ]
+      expect(A.map(plants, (planted) => holdingFaults(planted, n.inv))).toStrictEqual([
+        [`${evidence} states ${n.inv("inTenant")} 0 times`],
+        [`${evidence} states a tenant and holds no type`],
+        [`${third} is decided by ${n.member("test_Kim")}, no member of its tenant`],
+        [
+          `${dana} states ${n.inv("membershipIn")} 0 times`,
+          `${n.decision("test_Decision1")} is decided by ${dana}, no member of its tenant`,
+          `${n.decision("test_Decision2")} is decided by ${dana}, no member of its tenant`,
+          `${third} is decided by ${dana}, no member of its tenant`
+        ],
+        [`${acmeC} states ${n.inv("sourceId")} 0 times`]
+      ])
+      // test_SecondAcmeA's id changed is no fault of its own: the ids it holds say it.
+      const secondA = n.record("test_SecondAcmeA")
+      const renumbered = [
+        ...dropped(graph, secondA, n.inv("sourceId")),
+        literal(secondA, n.inv("sourceId"), "A0009", `${RdfVocab.xsd.iri}string`)
+      ]
+      expect(holdingFaults(renumbered, n.inv)).toStrictEqual([])
+      expect(idsHeld(renumbered, n.inv, n.second)).toStrictEqual(["A0002", "A0009"])
+      // Near miss: the evidence's text reworded is no holding, and no fault.
+      const reworded = [
+        ...dropped(graph, evidence, n.inv("evidenceText")),
+        literal(evidence, n.inv("evidenceText"), "same bank account", `${RdfVocab.xsd.iri}string`)
+      ]
+      expect(holdingFaults(reworded, n.inv)).toStrictEqual([])
+    })
   )
 })
 
 describe("gate 8, CQ-P05: no identity is stated by the construct CQ-P05 asks for", () => {
   // Decision 179: test_AcmeC and test_AcmeD share the name "Acme Industrial", and the ASK stays false: a shared name
   // states no identity.
-  it.effect("on CQ-P04's fixture the ASK answers false: two records that share only a name are two records", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "on CQ-P04's fixture the ASK answers false: two records that share only a name are two records",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
       const n = yield* partyNames
       const graph = yield* fixtureGraph(identity.fixture)
       const owl = yield* ontologyGraph
@@ -2060,33 +2159,33 @@ describe("gate 8, CQ-P05: no identity is stated by the construct CQ-P05 asks for
 
   it.effect(
     "must-fail: CQ-P05's statement added and test_Decision1 removed, CQ-P04 has no row and the ASK is true",
-    () =>
-      Effect.gen(function* () {
-        const n = yield* partyNames
-        const graph = yield* fixtureGraph(identity.fixture)
-        const stated = yield* fixtureGraph(sameness.fixture)
-        const owl = yield* ontologyGraph
-        // The file holds one statement, from test_AcmeA to test_AcmeB, by a predicate CQ-P04's fixture never uses.
-        expect(A.map(stated, (triple) => [triple.subject, iriOf(triple)])).toStrictEqual([
-          [n.record("test_AcmeA"), n.record("test_AcmeB")]
-        ])
-        expect(A.some(graph, (triple) => A.some(stated, (given) => given.predicate === triple.predicate))).toBe(false)
-        const swapped = [...withoutSubjects(graph, [n.decision("test_Decision1")]), ...stated]
-        const rows = yield* asked(swapped, identity.query, identityVariables)
-        expect(rows).toStrictEqual([])
-        const answer = yield* askWhether([...swapped, ...owl], sameness.query)
-        expect(answer).toBe(true)
-        // Near miss: a record stated the same as itself says nothing, and the ASK answers false.
-        const reflexive = [...graph, ...A.map(stated, (given) => link(given.subject, given.predicate, given.subject))]
-        const itself = yield* askWhether([...reflexive, ...owl], sameness.query)
-        expect(itself).toBe(false)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused | NotAsked> {
+      const n = yield* partyNames
+      const graph = yield* fixtureGraph(identity.fixture)
+      const stated = yield* fixtureGraph(sameness.fixture)
+      const owl = yield* ontologyGraph
+      // The file holds one statement, from test_AcmeA to test_AcmeB, by a predicate CQ-P04's fixture never uses.
+      expect(A.map(stated, (triple) => [triple.subject, iriOf(triple)])).toStrictEqual([
+        [n.record("test_AcmeA"), n.record("test_AcmeB")]
+      ])
+      expect(A.some(graph, (triple) => A.some(stated, (given) => given.predicate === triple.predicate))).toBe(false)
+      const swapped = [...withoutSubjects(graph, [n.decision("test_Decision1")]), ...stated]
+      const rows = yield* asked(swapped, identity.query, identityVariables)
+      expect(rows).toStrictEqual([])
+      const answer = yield* askWhether([...swapped, ...owl], sameness.query)
+      expect(answer).toBe(true)
+      // Near miss: a record stated the same as itself says nothing, and the ASK answers false.
+      const reflexive = [...graph, ...A.map(stated, (given) => link(given.subject, given.predicate, given.subject))]
+      const itself = yield* askWhether([...reflexive, ...owl], sameness.query)
+      expect(itself).toBe(false)
+    })
   )
 })
 
 describe("gate 8, the guards on the fixture's two parts", () => {
-  it.effect("guard 1: the hand-written text states nothing the lift states", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "guard 1: the hand-written text states nothing the lift states",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
       const { written, lifted } = yield* parts
       expect(lifted).toHaveLength(14)
       expect(linesOf(overreach(written, lifted))).toStrictEqual([])
@@ -2112,56 +2211,55 @@ describe("gate 8, the guards on the fixture's two parts", () => {
 
   it.effect(
     "guard 1 reports a hand-written grant, tenant link and type on lifted nodes, and passes a type on another",
-    () =>
-      Effect.gen(function* () {
-        const { written, lifted } = yield* parts
-        const n = yield* names
-        const grant = `${n.raviWorks}/role`
-        const taken = [
-          link(grant, n.inv("grantsRole"), n.admin),
-          link(n.raviWorks, n.inv("membershipIn"), n.works),
-          link(n.raviWorks, type, n.inv("Member")),
-          link(grant, type, n.inv("Grant"))
-        ]
-        expect(linesOf(overreach([...written, ...taken], lifted))).toStrictEqual(linesOf(taken))
-        // Near miss (report 18 section 7, "only when"): a member type on a node no record holds is stated by no lifted
-        // triple of that subject, so it passes, as CQ-P07's fixture writes its members.
-        const p = yield* partyNames
-        const unlifted = link(p.member("test_Dana"), type, n.inv("Member"))
-        expect(linesOf(overreach([...written, unlifted], lifted))).toStrictEqual([])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
+      const { written, lifted } = yield* parts
+      const n = yield* names
+      const grant = `${n.raviWorks}/role`
+      const taken = [
+        link(grant, n.inv("grantsRole"), n.admin),
+        link(n.raviWorks, n.inv("membershipIn"), n.works),
+        link(n.raviWorks, type, n.inv("Member")),
+        link(grant, type, n.inv("Grant"))
+      ]
+      expect(linesOf(overreach([...written, ...taken], lifted))).toStrictEqual(linesOf(taken))
+      // Near miss (report 18 section 7, "only when"): a member type on a node no record holds is stated by no lifted
+      // triple of that subject, so it passes, as CQ-P07's fixture writes its members.
+      const p = yield* partyNames
+      const unlifted = link(p.member("test_Dana"), type, n.inv("Member"))
+      expect(linesOf(overreach([...written, unlifted], lifted))).toStrictEqual([])
+    })
   )
 
   // Decision 171: the lift writes each tenant's name, so a predicate alone would take the person's hand-written name
   // for one the lift states. Subject and predicate together tell them apart.
   it.effect(
     "guard 1 reports a hand-written tenant name and passes the person's, whose predicate the lift uses too",
-    () =>
-      Effect.gen(function* () {
-        const { written, lifted } = yield* parts
-        const n = yield* names
-        const name = n.inv("name")
-        const personName = A.filter(written, (triple) => triple.subject === n.person && triple.predicate === name)
-        expect(personName).toHaveLength(1)
-        expect(A.filter(lifted, withPredicate(name))).toHaveLength(2)
-        expect(linesOf(overreach(personName, lifted))).toStrictEqual([])
-        const tenantName = literal(n.works, name, "Example Works (test)", `${RdfVocab.xsd.iri}string`)
-        // Planted with another value: the guard reads what a triple is about and by which property, not its value.
-        const renamed = literal(n.second, name, "Another name", `${RdfVocab.xsd.iri}string`)
-        expect(linesOf(overreach([...written, tenantName, renamed], lifted))).toStrictEqual(
-          linesOf([tenantName, renamed])
-        )
-        // Decision 179: the shared name CQ-P04's fixture states on test_AcmeC and test_AcmeD is on subjects the lift
-        // states nothing of, so it passes as the person's does.
-        const identityGraph = yield* fixtureGraph(identity.fixture)
-        const sharedNames = A.filter(identityGraph, withPredicate(name))
-        expect(sharedNames).toHaveLength(2)
-        expect(linesOf(overreach(sharedNames, lifted))).toStrictEqual([])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
+      const { written, lifted } = yield* parts
+      const n = yield* names
+      const name = n.inv("name")
+      const personName = A.filter(written, (triple) => triple.subject === n.person && triple.predicate === name)
+      expect(personName).toHaveLength(1)
+      expect(A.filter(lifted, withPredicate(name))).toHaveLength(2)
+      expect(linesOf(overreach(personName, lifted))).toStrictEqual([])
+      const tenantName = literal(n.works, name, "Example Works (test)", `${RdfVocab.xsd.iri}string`)
+      // Planted with another value: the guard reads what a triple is about and by which property, not its value.
+      const renamed = literal(n.second, name, "Another name", `${RdfVocab.xsd.iri}string`)
+      expect(linesOf(overreach([...written, tenantName, renamed], lifted))).toStrictEqual(
+        linesOf([tenantName, renamed])
+      )
+      // Decision 179: the shared name CQ-P04's fixture states on test_AcmeC and test_AcmeD is on subjects the lift
+      // states nothing of, so it passes as the person's does.
+      const identityGraph = yield* fixtureGraph(identity.fixture)
+      const sharedNames = A.filter(identityGraph, withPredicate(name))
+      expect(sharedNames).toHaveLength(2)
+      expect(linesOf(overreach(sharedNames, lifted))).toStrictEqual([])
+    })
   )
 
-  it.effect("guard 2: the graph less the hand-written triples is the lift of the two rows, triple for triple", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "guard 2: the graph less the hand-written triples is the lift of the two rows, triple for triple",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
       const { context, graph, written, lifted } = yield* parts
       const decoded = yield* Effect.forEach(threadRows, (row) => S.decodeUnknownEffect(Member)(row), { concurrency: 1 })
       const direct = yield* Effect.forEach(decoded, (value) => lift(context, Member, value), { concurrency: 1 })
@@ -2178,164 +2276,164 @@ describe("gate 8, the guards on the fixture's two parts", () => {
   // 12's twenty-nine, so with one left out guard 3 reports its own.
   it.effect(
     "guard 3 reads every hand-written fixture text: with CQ-P06's alone or left out, a property is unshown",
-    () =>
-      Effect.gen(function* () {
-        const { context } = yield* parts
-        expect(A.map(handWrittenFixtures, ([name]) => name)).toStrictEqual([
-          "CQ-P06.fixture.ttl",
-          "bare-type.fixture.ttl",
-          "CQ-P01.fixture.ttl",
-          "CQ-P02.fixture.ttl",
-          "CQ-P09.fixture.ttl",
-          "CQ-P04.fixture.ttl",
-          "CQ-P05.fixture.ttl",
-          "model-call.ttl",
-          "CQ-P07.fixture.ttl",
-          "CQ-P03.fixture.ttl",
-          "sutton-party.ttl"
-        ])
-        const texts = yield* Effect.forEach(
-          handWrittenFixtures,
-          ([name, text]) => Effect.map(readTurtle(context.vocabulary.base, text), (graph) => ({ name, graph })),
-          { concurrency: 1 }
-        )
-        expect(
-          unshown(
-            context.vocabulary,
-            A.flatMap(texts, ({ graph }) => graph)
-          )
-        ).toStrictEqual([])
-        const kept = A.filter(texts, ({ name }) => name !== "CQ-P06.fixture.ttl")
-        const others = A.flatMap(kept, ({ graph }) => graph)
-        expect(others).not.toStrictEqual([])
-        expect(unshown(context.vocabulary, others)).toStrictEqual(["membershipOf"])
-        const sixes = A.filter(texts, ({ name }) => name === "CQ-P06.fixture.ttl")
-        const alone = A.flatMap(sixes, ({ graph }) => graph)
-        expect(alone).not.toStrictEqual([])
-        expect(unshown(context.vocabulary, alone)).toStrictEqual([
-          "recordOf",
-          "decidesOn",
-          "identityOutcome",
-          "decidedBy",
-          "citesEvidence",
-          "membershipStatus",
-          "callPurpose",
-          "calledFor",
-          "hasPostalAddress",
-          "addressPurpose",
-          "defaultFor",
-          "hasContactPoint",
-          "contactPointKind",
-          "contactPerson",
-          "contactAccount",
-          "assignmentPoint",
-          "servesPurpose",
-          "contactAt",
-          "contactType",
-          "contactOwner",
-          "primaryContact",
-          "accountStatus",
-          "membershipWorkspace",
-          "memberContactPoint",
-          "sourceSystem",
-          "sourceType",
-          "sourceId",
-          "capturedAt",
-          "isCustomer",
-          "isVendor",
-          "eventTime",
-          "evidenceText",
-          "calledAt",
-          "addressLines",
-          "locality",
-          "region",
-          "postalCode",
-          "countryCode",
-          "contactValue",
-          "extension",
-          "givenName",
-          "middleName",
-          "familyName",
-          "jobTitle",
-          "profileImage",
-          "profileText"
-        ])
-        const notIdentity = A.filter(texts, ({ name }) => name !== "CQ-P04.fixture.ttl")
-        const withoutIdentity = A.flatMap(notIdentity, ({ graph }) => graph)
-        expect(withoutIdentity).not.toStrictEqual([])
-        expect(unshown(context.vocabulary, withoutIdentity)).toStrictEqual([
-          "decidesOn",
-          "identityOutcome",
-          "decidedBy",
-          "citesEvidence",
-          "eventTime",
-          "evidenceText"
-        ])
-        // Step 11's two fixtures: CQ-P07's states the stage, as sutton-party.ttl does from step 12 for the Sutton member
-        // (report 18 section 4.1), so with both left out guard 3 reports it, and with CQ-P07's alone left out nothing;
-        // model-call.ttl alone states the model call's three.
-        const notStewardship = A.filter(texts, ({ name }) => name !== "CQ-P07.fixture.ttl")
-        const withoutStewardship = A.flatMap(notStewardship, ({ graph }) => graph)
-        expect(withoutStewardship).not.toStrictEqual([])
-        expect(unshown(context.vocabulary, withoutStewardship)).toStrictEqual([])
-        const unstaged = A.filter(notStewardship, ({ name }) => name !== "sutton-party.ttl")
-        const withoutStages = A.flatMap(unstaged, ({ graph }) => graph)
-        const allButSutton = A.filter(texts, ({ name }) => name !== "sutton-party.ttl")
-        const suttonOnly = unshown(
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
+      const { context } = yield* parts
+      expect(A.map(handWrittenFixtures, ([name]) => name)).toStrictEqual([
+        "CQ-P06.fixture.ttl",
+        "bare-type.fixture.ttl",
+        "CQ-P01.fixture.ttl",
+        "CQ-P02.fixture.ttl",
+        "CQ-P09.fixture.ttl",
+        "CQ-P04.fixture.ttl",
+        "CQ-P05.fixture.ttl",
+        "model-call.ttl",
+        "CQ-P07.fixture.ttl",
+        "CQ-P03.fixture.ttl",
+        "sutton-party.ttl"
+      ])
+      const texts = yield* Effect.forEach(
+        handWrittenFixtures,
+        ([name, text]) => Effect.map(readTurtle(context.vocabulary.base, text), (graph) => ({ name, graph })),
+        { concurrency: 1 }
+      )
+      expect(
+        unshown(
           context.vocabulary,
-          A.flatMap(allButSutton, ({ graph }) => graph)
+          A.flatMap(texts, ({ graph }) => graph)
         )
-        expect(
-          A.filter(unshown(context.vocabulary, withoutStages), (key) => !A.contains(suttonOnly, key))
-        ).toStrictEqual(["membershipStatus"])
-        const notCalls = A.filter(texts, ({ name }) => name !== "model-call.ttl")
-        const withoutCalls = A.flatMap(notCalls, ({ graph }) => graph)
-        expect(withoutCalls).not.toStrictEqual([])
-        expect(unshown(context.vocabulary, withoutCalls)).toStrictEqual(["callPurpose", "calledFor", "calledAt"])
-        // Step 12's two fixtures: CQ-P03's alone states the assignment's four, and sutton-party.ttl alone the coverage's
-        // twenty-three; the point a record gives and its text both state.
-        const notContacts = A.filter(texts, ({ name }) => name !== "CQ-P03.fixture.ttl")
-        const withoutContacts = A.flatMap(notContacts, ({ graph }) => graph)
-        expect(withoutContacts).not.toStrictEqual([])
-        expect(unshown(context.vocabulary, withoutContacts)).toStrictEqual([
-          "contactPerson",
-          "contactAccount",
-          "assignmentPoint",
-          "servesPurpose"
-        ])
-        const notSutton = A.filter(texts, ({ name }) => name !== "sutton-party.ttl")
-        const withoutSutton = A.flatMap(notSutton, ({ graph }) => graph)
-        expect(withoutSutton).not.toStrictEqual([])
-        expect(unshown(context.vocabulary, withoutSutton)).toStrictEqual([
-          "hasPostalAddress",
-          "addressPurpose",
-          "defaultFor",
-          "contactPointKind",
-          "contactAt",
-          "contactType",
-          "contactOwner",
-          "primaryContact",
-          "accountStatus",
-          "membershipWorkspace",
-          "memberContactPoint",
-          "addressLines",
-          "locality",
-          "region",
-          "postalCode",
-          "countryCode",
-          "extension",
-          "givenName",
-          "middleName",
-          "familyName",
-          "jobTitle",
-          "profileImage",
-          "profileText"
-        ])
-      })
+      ).toStrictEqual([])
+      const kept = A.filter(texts, ({ name }) => name !== "CQ-P06.fixture.ttl")
+      const others = A.flatMap(kept, ({ graph }) => graph)
+      expect(others).not.toStrictEqual([])
+      expect(unshown(context.vocabulary, others)).toStrictEqual(["membershipOf"])
+      const sixes = A.filter(texts, ({ name }) => name === "CQ-P06.fixture.ttl")
+      const alone = A.flatMap(sixes, ({ graph }) => graph)
+      expect(alone).not.toStrictEqual([])
+      expect(unshown(context.vocabulary, alone)).toStrictEqual([
+        "recordOf",
+        "decidesOn",
+        "identityOutcome",
+        "decidedBy",
+        "citesEvidence",
+        "membershipStatus",
+        "callPurpose",
+        "calledFor",
+        "hasPostalAddress",
+        "addressPurpose",
+        "defaultFor",
+        "hasContactPoint",
+        "contactPointKind",
+        "contactPerson",
+        "contactAccount",
+        "assignmentPoint",
+        "servesPurpose",
+        "contactAt",
+        "contactType",
+        "contactOwner",
+        "primaryContact",
+        "accountStatus",
+        "membershipWorkspace",
+        "memberContactPoint",
+        "sourceSystem",
+        "sourceType",
+        "sourceId",
+        "capturedAt",
+        "isCustomer",
+        "isVendor",
+        "eventTime",
+        "evidenceText",
+        "calledAt",
+        "addressLines",
+        "locality",
+        "region",
+        "postalCode",
+        "countryCode",
+        "contactValue",
+        "extension",
+        "givenName",
+        "middleName",
+        "familyName",
+        "jobTitle",
+        "profileImage",
+        "profileText"
+      ])
+      const notIdentity = A.filter(texts, ({ name }) => name !== "CQ-P04.fixture.ttl")
+      const withoutIdentity = A.flatMap(notIdentity, ({ graph }) => graph)
+      expect(withoutIdentity).not.toStrictEqual([])
+      expect(unshown(context.vocabulary, withoutIdentity)).toStrictEqual([
+        "decidesOn",
+        "identityOutcome",
+        "decidedBy",
+        "citesEvidence",
+        "eventTime",
+        "evidenceText"
+      ])
+      // Step 11's two fixtures: CQ-P07's states the stage, as sutton-party.ttl does from step 12 for the Sutton member
+      // (report 18 section 4.1), so with both left out guard 3 reports it, and with CQ-P07's alone left out nothing;
+      // model-call.ttl alone states the model call's three.
+      const notStewardship = A.filter(texts, ({ name }) => name !== "CQ-P07.fixture.ttl")
+      const withoutStewardship = A.flatMap(notStewardship, ({ graph }) => graph)
+      expect(withoutStewardship).not.toStrictEqual([])
+      expect(unshown(context.vocabulary, withoutStewardship)).toStrictEqual([])
+      const unstaged = A.filter(notStewardship, ({ name }) => name !== "sutton-party.ttl")
+      const withoutStages = A.flatMap(unstaged, ({ graph }) => graph)
+      const allButSutton = A.filter(texts, ({ name }) => name !== "sutton-party.ttl")
+      const suttonOnly = unshown(
+        context.vocabulary,
+        A.flatMap(allButSutton, ({ graph }) => graph)
+      )
+      expect(A.filter(unshown(context.vocabulary, withoutStages), (key) => !A.contains(suttonOnly, key))).toStrictEqual(
+        ["membershipStatus"]
+      )
+      const notCalls = A.filter(texts, ({ name }) => name !== "model-call.ttl")
+      const withoutCalls = A.flatMap(notCalls, ({ graph }) => graph)
+      expect(withoutCalls).not.toStrictEqual([])
+      expect(unshown(context.vocabulary, withoutCalls)).toStrictEqual(["callPurpose", "calledFor", "calledAt"])
+      // Step 12's two fixtures: CQ-P03's alone states the assignment's four, and sutton-party.ttl alone the coverage's
+      // twenty-three; the point a record gives and its text both state.
+      const notContacts = A.filter(texts, ({ name }) => name !== "CQ-P03.fixture.ttl")
+      const withoutContacts = A.flatMap(notContacts, ({ graph }) => graph)
+      expect(withoutContacts).not.toStrictEqual([])
+      expect(unshown(context.vocabulary, withoutContacts)).toStrictEqual([
+        "contactPerson",
+        "contactAccount",
+        "assignmentPoint",
+        "servesPurpose"
+      ])
+      const notSutton = A.filter(texts, ({ name }) => name !== "sutton-party.ttl")
+      const withoutSutton = A.flatMap(notSutton, ({ graph }) => graph)
+      expect(withoutSutton).not.toStrictEqual([])
+      expect(unshown(context.vocabulary, withoutSutton)).toStrictEqual([
+        "hasPostalAddress",
+        "addressPurpose",
+        "defaultFor",
+        "contactPointKind",
+        "contactAt",
+        "contactType",
+        "contactOwner",
+        "primaryContact",
+        "accountStatus",
+        "membershipWorkspace",
+        "memberContactPoint",
+        "addressLines",
+        "locality",
+        "region",
+        "postalCode",
+        "countryCode",
+        "extension",
+        "givenName",
+        "middleName",
+        "familyName",
+        "jobTitle",
+        "profileImage",
+        "profileText"
+      ])
+    })
   )
 
-  it.effect("guard 3: every property whose evidence is the fixture is stated by the hand-written texts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "guard 3: every property whose evidence is the fixture is stated by the hand-written texts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused> {
       const { context } = yield* parts
       const n = yield* names
       const texts = yield* Effect.forEach(
@@ -2356,24 +2454,33 @@ describe("gate 8, the guards on the fixture's two parts", () => {
 })
 
 describe("the question runner", () => {
-  it.effect("refuses a query that does not parse, as a value", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a query that does not parse, as a value",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | readonly (readonly string[])[] | LiftRefused | TurtleRefused
+    > {
       const graph = yield* threadGraph()
       const refusal = yield* Effect.flip(ask(graph, "SELECT ?member WHERE {", ["member"]))
       expect(refusal.reason).toContain("error at 1:23")
     })
   )
 
-  it.effect("answers a query that parses and matches nothing with no rows, not with a refusal", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answers a query that parses and matches nothing with no rows, not with a refusal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const rows = yield* ask(graph, "SELECT ?member WHERE { ?member <https://example.org/none> ?nothing }", ["member"])
       expect(rows).toStrictEqual([])
     })
   )
 
-  it.effect("refuses an ASK as a table, so a yes is never read as rows", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an ASK as a table, so a yes is never read as rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | readonly (readonly string[])[] | LiftRefused | TurtleRefused
+    > {
       const graph = yield* threadGraph()
       const refusal = yield* Effect.flip(ask(graph, "ASK { ?member ?p ?o }", ["member"]))
       expect(refusal.reason).toBe("the query returned no table of solutions")
@@ -2385,8 +2492,9 @@ describe("the boolean runner", () => {
   const holds = "ASK { ?member ?p ?o }"
   const fails = "ASK { ?member <https://example.org/none> ?nothing }"
 
-  it.effect("answers an ASK with its boolean: true when the pattern has a solution, false when it has none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answers an ASK with its boolean: true when the pattern has a solution, false when it has none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
       const graph = yield* threadGraph()
       const yes = yield* askWhether(graph, holds)
       const no = yield* askWhether(graph, fails)
@@ -2394,8 +2502,9 @@ describe("the boolean runner", () => {
     })
   )
 
-  it.effect("refuses a SELECT, whose rows are no yes or no, and a query that does not parse, as values", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a SELECT, whose rows are no yes or no, and a query that does not parse, as values",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, boolean | S.SchemaError | LiftRefused | TurtleRefused> {
       const graph = yield* threadGraph()
       const select = yield* Effect.flip(askWhether(graph, "SELECT ?member WHERE { ?member ?p ?o }"))
       expect(select.reason).toBe("the query returned no boolean: it is not an ASK")

@@ -24,6 +24,7 @@ import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 
 interface SignUpDetails {
@@ -58,8 +59,13 @@ const refusedWith =
     Effect.flip(request).pipe(Effect.map((error) => expect(S.is(refusal)(error)).toBe(true)))
 
 layer(TypedApp)("people", (it) => {
-  it.effect("an admin adds a person who has signed up; nobody else can, and no organization loses its last admin", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an admin adds a person who has signed up; nobody else can, and no organization loses its last admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      void,
+      SqlClient.SqlClient | TestApiNeeds<"activity" | "people">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["people", "activity"])
       yield* signedUp("usr_dana", {
         name: "Dana Whitfield",

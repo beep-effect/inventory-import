@@ -38,6 +38,7 @@ import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rej
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
@@ -91,6 +92,7 @@ const Step = S.TaggedUnion({
     already: Small,
     addsUp: S.Boolean
   },
+  MarkWritten: { who: Sender, plan: S.String },
   TakeBack: { who: Sender, seen: Off, kept: Small, keptReplaced: Small },
   Reopen: { who: Sender, seen: Off },
   Remove: { who: Sender, seen: Off }
@@ -111,6 +113,7 @@ type Refused =
   | Effect.Error<ReturnType<Clients["member"]["MatchColumn"]>>
   | Effect.Error<ReturnType<Clients["server"]["RecordSuggestion"]>>
   | Effect.Error<ReturnType<Clients["server"]["ConfirmImport"]>>
+  | Effect.Error<ReturnType<Clients["server"]["MarkItemsWritten"]>>
   | Effect.Error<ReturnType<Clients["server"]["TakeBackImport"]>>
   | Effect.Error<ReturnType<Clients["member"]["ReopenImport"]>>
   | Effect.Error<ReturnType<Clients["server"]["RemoveImport"]>>
@@ -188,12 +191,17 @@ const actOf: {
         planAt: last(planAt),
         shown: "plan-1",
         plan: asShown ? "plan-1" : "plan-2",
+        planId: `confirm-${last(seen) + 1}`,
         created,
         updated,
         already,
         notImported: addsUp && rest >= 0 ? rest : 1
       }
       return { command: ConfirmImport.Command.make(input), send: (c, o) => c.server.ConfirmImport(input, o) }
+    },
+    MarkWritten: ({ plan }): Act => {
+      const input = { importId, plan, created: 0, updated: 0, skipped: [] }
+      return { command: MarkItemsWritten.Command.make(input), send: (c, o) => c.server.MarkItemsWritten(input, o) }
     },
     TakeBack: ({ kept, keptReplaced, seen }): Act => {
       const input = { importId, seen: last(seen), kept, keptReplaced }
@@ -240,13 +248,16 @@ const sameAsTheHost = Effect.fnUntraced(function* (
 ): Effect.fn.Return<number, ReadFailed, Scope.Scope> {
   const clients = yield* hosted
   const ana = clients.ana.member
-  let last: O.Option<Sent["commits"]> = O.none()
-  let accepted = 0
-  yield* Effect.forEach(
+  const initial: { readonly last: O.Option<Sent["commits"]>; readonly accepted: number } = {
+    last: O.none(),
+    accepted: 0
+  }
+  const { accepted } = yield* Effect.reduce(
     steps,
-    Effect.fnUntraced(function* (step, index): Effect.fn.Return<void, ReadFailed> {
+    () => initial,
+    Effect.fnUntraced(function* (state, step, index): Effect.fn.Return<typeof initial, ReadFailed> {
       // What Ana's screen holds: the view's state and cursor once it has every write so far.
-      const held = yield* O.match(last, {
+      const held = yield* O.match(state.last, {
         onNone: () => Effect.succeed({ state: Import.definition.initial, cursor: 0 }),
         onSome: (commits) =>
           ana.ImportStatus.snapshot(importId, { atLeast: commits }).pipe(
@@ -267,17 +278,15 @@ const sameAsTheHost = Effect.fnUntraced(function* (
       const sent = yield* Effect.result(act.send(clients[whoOf(step.who)], { commandId, consistency: "strong" }))
       if ("rejection" in prediction) {
         expect(sent).toEqual(Result.fail(prediction.rejection))
-        return
+        return state
       }
       // A prediction the model cannot make here is a failure too: every `decide` of an import runs synchronously.
       expect("events" in prediction ? "Accepted" : prediction).toBe("Accepted")
-      if (!("events" in prediction)) return
+      if (!("events" in prediction)) return state
       const receipt = yield* Result.match(sent, {
         onFailure: (refused) => Effect.die(refused),
         onSuccess: Effect.succeed
       })
-      accepted += 1
-      last = O.some(receipt.commits)
       const recorded = yield* ana.ImportStatus.list(importId, { atLeast: receipt.commits, after: held.cursor })
       expect(A.map(recorded.entries, ({ event }) => event)).toEqual(prediction.events)
       expect(A.map(recorded.entries, ({ envelope }) => [envelope.seq, envelope.commandId])).toEqual(
@@ -285,8 +294,8 @@ const sameAsTheHost = Effect.fnUntraced(function* (
       )
       const after = yield* ana.ImportStatus.get(importId, { atLeast: receipt.commits })
       expect(after).toEqual(prediction.state)
-    }),
-    { concurrency: 1, discard: true }
+      return { last: O.some(receipt.commits), accepted: state.accepted + 1 }
+    })
   )
   return accepted
 })
@@ -314,12 +323,13 @@ describe("Import.predict, against the memory host", () => {
           already: 0,
           addsUp: true
         }),
+        Step.cases.MarkWritten.make({ who: 0, plan: "confirm-2" }),
         // Nothing kept, so nothing stays in force and the import can be removed.
         Step.cases.TakeBack.make({ who: 0, seen: 2, kept: 0, keptReplaced: 0 }),
         Step.cases.Reopen.make({ who: 0, seen: 2 }),
         Step.cases.Remove.make({ who: 0, seen: 2 })
       ])
-      expect(accepted).toBe(7)
+      expect(accepted).toBe(8)
     }, Effect.scoped)
   )
 

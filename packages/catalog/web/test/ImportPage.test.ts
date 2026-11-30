@@ -1,4 +1,4 @@
-import { RegistryContext } from "@effect/atom-react"
+import { RegistryContext, useAtomMount } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -13,6 +13,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import * as React from "react"
 import * as ReactDOMStatic from "react-dom/static"
@@ -23,18 +24,18 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { ImportPage, readAgainWhenBack } from "@inventory/catalog-web/ImportPage"
 import { followRemoval, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
+import { answersAfter, settle } from "@inventory/client/TestWorld"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { emptyTable } from "./support/catalog.ts"
-import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 const id = importNo(98)
 
-// A desk-wide page at the import's review, and what a component mounts while it is drawn: drawn on a server, where no
-// effect runs, so each is mounted as it is drawn.
-const browser = vi.hoisted(() => {
-  const mounted: Array<unknown> = []
+// A desk-wide page at the import's review. What a component mounts while it is drawn is read from the calls of
+// `useAtomMount`, which is watched, not replaced: drawn on a server, where no effect runs, nothing is mounted by it.
+vi.hoisted(() => {
   Object.assign(globalThis, {
     document: Object.assign(new EventTarget(), { cookie: "", visibilityState: "visible", querySelector: () => null }),
     window: Object.assign(new EventTarget(), {
@@ -43,45 +44,38 @@ const browser = vi.hoisted(() => {
       matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })
     })
   })
-  return { mounted }
 })
-vi.mock("@effect/atom-react", (original) =>
-  original<typeof import("@effect/atom-react")>().then((all) => ({
-    ...all,
-    useAtomMount: (atom: unknown) => {
-      browser.mounted.push(atom)
-    }
-  }))
-)
+vi.mock("@effect/atom-react", { spy: true })
+const mounted = vi.mocked(useAtomMount)
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, success: () => 0, error: () => 0 })
 }))
 vi.mock("../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
 vi.mock("../src/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
 
-// A cold start of the page's modules, on a busy machine.
-
-const settle = Effect.sleep("30 millis")
-
 type Refusal = ImportNotFound | HttpApiError.InternalServerErrorProblem
+type PageAnswer = { readonly answer: Effect.Effect<ImportView, Refusal>; readonly reads: number }
+type PageWorld = {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly server: MutableRef.MutableRef<PageAnswer>
+}
 
 /** A page on one import, whose reads answer as the test says. */
 const pageStart = Effect.succeed(viewAt({ id, revision: 4, fileName: "items.csv", result: O.none() }))
-const world = (first: Effect.Effect<ImportView, Refusal>) => {
+const world = Effect.fnUntraced(function* (first: Effect.Effect<ImportView, Refusal>): Effect.fn.Return<PageWorld> {
   const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
-  const server: MutableRef.MutableRef<{ readonly answer: Effect.Effect<ImportView, Refusal>; readonly reads: number }> =
-    MutableRef.make<{ readonly answer: Effect.Effect<ImportView, Refusal>; readonly reads: number }>({
-      answer: first,
-      reads: 0
-    })
-  const registry = registryFor({
+  const server = MutableRef.make<PageAnswer>({
+    answer: first,
+    reads: 0
+  })
+  const registry = yield* registryOnTestClock({
     ...registryStart,
     endpoints: {
       imports: {
         get: () =>
           Effect.suspend(() => {
             server.current = { ...server.current, reads: server.current.reads + 1 }
-            return Effect.sleep("2 millis").pipe(Effect.andThen(server.current.answer))
+            return answersAfter("2 millis")(server.current.answer)
           }),
         table: () => Effect.succeed(emptyTable)
       }
@@ -93,16 +87,23 @@ const world = (first: Effect.Effect<ImportView, Refusal>) => {
   registry.mount(importViewShown(id))
   registry.mount(importTable(id))
   return { registry, server }
-}
+})
+
+// The stand-in takes 2 ms per request. A transient failure can send one more request.
+const readsAnswer = settle.pipe(Effect.andThen(TestClock.adjust("4 millis")), Effect.andThen(settle))
 
 /** What the page draws now, as a browser would be given it. */
 const drawn = (registry: AtomRegistry.AtomRegistry) =>
-  Effect.promise(() => {
-    browser.mounted.length = 0
-    return ReactDOMStatic.prerender(
-      React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))
-    ).then(({ prelude }) => new Response(prelude).text())
-  })
+  Effect.sync(() => mounted.mockClear()).pipe(
+    Effect.andThen(
+      Effect.promise(() =>
+        ReactDOMStatic.prerender(
+          React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))
+        )
+      )
+    ),
+    Effect.flatMap(({ prelude }) => Effect.promise(() => new Response(prelude).text()))
+  )
 
 const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
 const notFound = Effect.fail(
@@ -125,36 +126,38 @@ const inStepBox = (html: string) =>
   Str.includes('<div class="flex h-full flex-col">')(html)
 
 describe("the import page", () => {
-  it.live("keeps the step drawn, the same one, when a later read fails, also while it is asked once more", () =>
-    Effect.gen(function* () {
-      const t = world(pageStart)
-      yield* settle
+  it.effect(
+    "keeps the step drawn, the same one, when a later read fails, also while it is asked once more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world(pageStart)
+      yield* readsAnswer
       const before = yield* drawn(t.registry)
       expect([says(before), inStepBox(before)]).toEqual([["THE REVIEW"], true])
       t.server.current = { ...t.server.current, answer: down }
       importView(id).askAgain(t.registry, O.none())
-      yield* settle
+      yield* readsAnswer
       const after = yield* drawn(t.registry)
       expect([says(after), inStepBox(after)]).toEqual([[line, "THE REVIEW"], true])
       importView(id).askAgain(t.registry, O.none())
       const asking = yield* drawn(t.registry)
       expect(says(asking)).toEqual([line, "THE REVIEW"])
-      yield* settle
+      yield* readsAnswer
       t.server.current = { ...t.server.current, answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() })) }
       importView(id).askAgain(t.registry, O.none())
-      yield* settle
+      yield* readsAnswer
       const back = yield* drawn(t.registry)
       expect(says(back)).toEqual(["THE REVIEW"])
     })
   )
 
-  it.live("draws nothing from before for an import found gone, also while it is asked once more", () =>
-    Effect.gen(function* () {
-      const t = world(pageStart)
-      yield* settle
+  it.effect(
+    "draws nothing from before for an import found gone, also while it is asked once more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world(pageStart)
+      yield* readsAnswer
       t.server.current = { ...t.server.current, answer: notFound }
       importView(id).askAgain(t.registry, O.none())
-      yield* settle
+      yield* readsAnswer
       const found = yield* drawn(t.registry)
       expect(says(found)).toEqual([gone])
       importView(id).askAgain(t.registry, O.none())
@@ -164,47 +167,50 @@ describe("the import page", () => {
     })
   )
 
-  it.live("says a first read that failed in the step's place", () =>
-    Effect.gen(function* () {
-      const t = world(down)
-      yield* settle
+  it.effect(
+    "says a first read that failed in the step's place",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world(down)
+      yield* readsAnswer
       const html = yield* drawn(t.registry)
       expect(says(html)).toEqual([couldNot])
     })
   )
 
-  it.live("follows the import being removed, and what could not be read being read again, on any of its steps", () =>
-    Effect.gen(function* () {
-      const t = world(pageStart)
-      yield* settle
+  it.effect(
+    "follows the import being removed, and what could not be read being read again, on any of its steps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world(pageStart)
+      yield* readsAnswer
       yield* drawn(t.registry)
-      const follows = (atom: Atom.Atom<unknown>) => A.some(browser.mounted, (one) => one === atom)
+      const follows = (atom: Atom.Atom<unknown>) => A.some(mounted.mock.calls, ([one]) => one === atom)
       expect([follows(followRemoval(id)), follows(readAgainWhenBack(id))]).toEqual([true, true])
       // Found gone too: there is no step then, and the page still follows it.
       t.server.current = { ...t.server.current, answer: notFound }
       importView(id).askAgain(t.registry, O.none())
-      yield* settle
+      yield* readsAnswer
       yield* drawn(t.registry)
       expect(follows(followRemoval(id))).toBe(true)
     })
   )
 
-  it.live("reads what could not be read again by itself: online, or once the server has answered anything", () =>
-    Effect.gen(function* () {
-      const t = world(pageStart)
+  it.effect(
+    "reads what could not be read again by itself: online, or once the server has answered anything",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world(pageStart)
       t.registry.mount(readAgainWhenBack(id))
-      yield* settle
+      yield* readsAnswer
       for (const back of [() => window.dispatchEvent(new Event("online")), () => serverAnswered(200)]) {
         t.server.current = { ...t.server.current, answer: down }
         importView(id).askAgain(t.registry, O.none())
-        yield* settle
+        yield* readsAnswer
         expect(AsyncResult.isFailure(t.registry.get(importView(id)))).toBe(true)
         t.server.current = {
           ...t.server.current,
           answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() }))
         }
         back()
-        yield* settle
+        yield* readsAnswer
         expect(AsyncResult.isSuccess(t.registry.get(importView(id)))).toBe(true)
       }
     })

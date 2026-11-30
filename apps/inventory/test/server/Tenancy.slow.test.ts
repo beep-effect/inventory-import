@@ -35,8 +35,9 @@ const notTenantData = ["organization", "user", "session", "account", "verificati
 const crossTenantIndexes = ["member_userId_idx"]
 
 layer(TestDatabase)("tenancy in the database", (it) => {
-  it.effect("every table of customer data has organizationId, and every index on one starts with it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "every table of customer data has organizationId, and every index on one starts with it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SqlError.SqlError, D1Client.D1Client> {
       const sql = yield* D1Client.D1Client
       const tables = yield* SqlSchema.findAll({
         Request: S.Void,
@@ -47,6 +48,8 @@ layer(TestDatabase)("tenancy in the database", (it) => {
       const tenant = A.filter(tables, (table) => !A.contains(notTenantData, table.name))
       expect(A.map(tenant, (table) => table.name)).toEqual([
         "activity",
+        "confirmPlan",
+        "confirmPlanPiece",
         "importBatch",
         "importChange",
         "importChunk",
@@ -96,8 +99,13 @@ layer(TestDatabase)("tenancy in the database", (it) => {
     })
   )
 
-  it.effect("refuses a row that points at another organization's member, import, confirm or item", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a row that points at another organization's member, import, confirm or item",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError | readonly SqlConnection.Row[],
+      D1Client.D1Client
+    > {
       const sql = yield* D1Client.D1Client
       // Example Works' own rows: an import by its admin, one confirm of it, and one item it created.
       yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,

@@ -303,15 +303,28 @@ export type ImportStoreKit = typeof shared & {
   readonly random: SecureRandom.SecureRandom["Service"]
 }
 
+/**
+ * What every part of the store is handed, built from the layer's clients: the shared schemas, SQL, D1's batch and run,
+ * and randomness. `ImportStoreD1` builds its parts on it, and so does an adapter that reads with the same statements
+ * (`TakeBackPreviewStoreD1`), so a statement is defined once.
+ */
+export const importStoreKit: Effect.Effect<
+  ImportStoreKit,
+  never,
+  SqlClient.SqlClient | D1 | SecureRandom.SecureRandom
+> = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  const d1 = yield* D1
+  const { batch, run } = d1
+  const random = yield* SecureRandom.SecureRandom
+  return { ...shared, sql, batch, run, random }
+})
+
 /** `ImportStore` on D1: every statement as it was, each write one atomic batch. */
 export const ImportStoreD1 = Layer.effect(
   ImportStore,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
-    const d1 = yield* D1
-    const { batch, run } = d1
-    const random = yield* SecureRandom.SecureRandom
-    const kit = { ...shared, sql, batch, run, random }
+    const kit = yield* importStoreKit
     const reads = readsOf(kit)
     const { findDraft, findChanges, findOutcomes, findItems, findUploadRow } = reads
     const uploads = uploadsOf({
@@ -363,6 +376,7 @@ export const ImportStoreD1 = Layer.effect(
     const failed: ImportStoreShape["failed"] = failings.failed
     const history: ImportStoreShape["history"] = takeBacks.history
     const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
+    const takeBackCounts: ImportStoreShape["takeBackCounts"] = takeBacks.takeBackCounts
     const decisions: ImportStoreShape["decisions"] = staged.decisions
     const decide: ImportStoreShape["decide"] = lists.decide
     const reopen: ImportStoreShape["reopen"] = lists.reopen
@@ -437,6 +451,7 @@ export const ImportStoreD1 = Layer.effect(
       failed,
       history,
       takeBackState,
+      takeBackCounts,
       decisions,
       decide,
       reopen,

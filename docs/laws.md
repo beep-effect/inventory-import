@@ -75,7 +75,7 @@ profile, its copied tests included, with no override.
   (`packages/foundation/typing/unsafe-assert`), a dependency-free foundation package owned here, outside the hashed
   kit. Use it only for a library typing gap that cannot be expressed by the library's types. It performs no runtime
   check. Each call needs an approved, nonempty string-literal reason in
-  `packages/tooling/tool/cli/ledgers/unsafe-asserts.json`, counted by file and exact reason. `assertions:check` refuses
+  `ledgers/unsafe-asserts.json` of the package that holds the file, counted by file and exact reason. `assertions:check` refuses
   unlisted calls, stale entries, indirect helper values and counts or reasons added against the branch's base, even when source and ledger
   change together. The first ledger is a proposal for Benjamin's approval; later approvals only decrease. Fewer than
   15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
@@ -87,18 +87,17 @@ profile, its copied tests included, with no override.
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
   callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
   so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
-  written (`promises:check`): by name, by oxlint's typed rules, and by TypeScript's checker, which refuses every
-  expression typed as a Promise that no slot's own type asks for, outside the files `promiseEntryPoints` names (the
-  Worker's and the browser's roots, Better Auth's hooks, Web Locks in `Locks.browser.ts`; Benjamin, 2026-11-29).
-  `ledgers/promises.json` holds today's files at the numbers the first two measured, and only falls;
-  `goals/promise-ledger` empties it.
+  written (`promises:check`). The law reads every code file git would commit outside `.agents/`, the scratchpad
+  and `vendor/` by name, with oxlint's typed rules, and with TypeScript's checker. The checker refuses a Promise
+  expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
+  and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in
+  `Locks.browser.ts` (Benjamin, 2026-11-29).
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
   same way, and an endpoint group names each endpoint as a `const` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
   states `Effect.fn.Return<A, E, R>`, and no function returns `Effect.gen(…)` but is written `Effect.fn` or
-  `Effect.fnUntraced` (`fn-return:check`; the wrapped generators' ledger, `ledgers/fn-gen.json`, holds the tests'
-  `it.effect` callbacks and only falls until goals/fn-gen-everywhere deletes it); every named generator of two values or more is `dual`, its
+  `Effect.fnUntraced` (`fn-return:check`); every named generator of two values or more is `dual`, its
   subject first, and so is every plain function named at module scope but a React hook (`dual:check`, beside its
   older rule on helpers that name their subject; goals/dual-everywhere emptied and deleted the plain functions'
   ledger); every exported schema
@@ -137,10 +136,23 @@ profile, its copied tests included, with no override.
   (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`); and browser
   code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review` and the UI package) runs
   on the page's runtime, never through a global `Effect.runFork`, `runPromise`, `runPromiseExit`, `runSync`,
-  `runSyncExit` or `runCallback` (`runs:check`; the `*With` forms, which name their context, pass). None has a
+  `runSyncExit` or `runCallback` (`runs:check`; the `*With` forms, which name their context, pass); and a
+  `Logger.layer` outside the browser lists `Logger.tracerLogger` or passes `mergeWithExisting: true`, so a log line
+  stays an event on its span (`loggers:check`); and a span attribute is written through the helpers of
+  `@beep/observability/Span`, whose keys are the registry's, never by `Effect.annotateCurrentSpan`,
+  `Effect.annotateSpans` or an `attributes` in a span's options (`span-keys:check`; the helpers' own package is where
+  those calls live); and a metric is made in a `.metrics.ts` file and labelled through `Meter.put` of
+  `@beep/observability/Meter`, whose labels are the allowed subset, never by `Metric.withAttributes`
+  (`metrics:check`); and a scope opened by hand (`Scope.make` of `effect/Scope`) has, in its file, the guard that
+  closes it on every exit: an `Effect.onError`, `onExit`, `ensuring`, `acquireRelease` or `acquireUseRelease` that
+  holds a `Scope.close` (`scopes:check`). None has a
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
+- **Site Worker OTLP export uses the stage's collector rule.** Supply the same optional collector and secret
+  authorization as the model Worker. Use the one stage trace sampling rate for the site Worker's OTLP traces and
+  Cloudflare's head sampling. Keep exporter I/O in the request that owns it and schedule a bounded flush with
+  `waitUntil`. The Worker telemetry tests exercise authorization, sampling and the deadline with a stand-in.
 - **Time in a test is `TestClock`'s** (Benjamin, 2026-11-29; `docs/standards/engineering.md`, "Tests",
   goals/test-services): no test waits in real time, through `Effect.sleep` or a call of `setTimeout` (bare or through
   `globalThis`, `window` or `self`), and no source reads the wall clock through `DateTime.nowUnsafe`, which `TestClock`
@@ -157,8 +169,8 @@ profile, its copied tests included, with no override.
   `TestClock.withLive`; `vi.useFakeTimers({ shouldAdvanceTime: true })`, which moves with the real clock; a wait in
   the code a test calls, ours or a library's; and in source, `Date.now()`, `new Date()` with no argument and
   `performance.now()`. A test may read the wall clock. Whether to refuse any of these is Benjamin's decision. Its
-  ledger (`packages/tooling/tool/cli/ledgers/waits.json`) holds the files that wait or read the wall clock today and
-  only shrinks, compared with main's as the bans' ledgers are; a place it lets through for good is a named exception
+  ledger (`ledgers/waits.json`, in each package) is empty everywhere today, so no package has the file; one a
+  branch adds is refused, compared with main's as the bans' ledgers are; a place it lets through for good is a named exception
   in its source (`waitsExceptions` in `Laws/Waits.check.ts`), with its reason. It names none yet, and adding one is
   Benjamin's decision.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,

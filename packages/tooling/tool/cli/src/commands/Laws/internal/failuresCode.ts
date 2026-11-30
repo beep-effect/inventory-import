@@ -112,6 +112,184 @@ const listIn: {
   return A.isArray(value) ? value : []
 })
 
+/** True for `Logger.tracerLogger`, the logger that keeps each line as an event on its span. */
+const isTracerLogger = (value: unknown): boolean => {
+  const node = bare(value)
+  return isMemberNamed(node, ["tracerLogger"]) && isNode(node) && isNamed(bare(node["object"]), ["Logger"])
+}
+
+/** True for an options object that says `mergeWithExisting: true`, so the loggers already there are kept. */
+const mergesWithExisting = (value: unknown): boolean => {
+  const node = bare(value)
+  return (
+    isNode(node) &&
+    node.type === "ObjectExpression" &&
+    A.some(listIn(node, "properties"), (property) => {
+      if (!isNode(property) || !isNamed(property["key"], ["mergeWithExisting"])) return false
+      const written = bare(property["value"])
+      return isNode(written) && written.type === "Literal" && written["value"] === true
+    })
+  )
+}
+
+/**
+ * The offset of each `Logger.layer([...])` outside the browser and outside a test that replaces the loggers and
+ * drops the tracer's: one whose list does not name `Logger.tracerLogger` and whose options do not say
+ * `mergeWithExisting: true`. The browser's two are its own design (it plugs its exporters in later).
+ *
+ * @example replacedLoggers(program, { file: "apps/inventory/src/server/a.ts", source, comments }) // [offset of `Logger.layer`]
+ */
+export const replacedLoggers: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || isBrowserCode(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    if (!isMemberNamed(callee, ["layer"]) || !isNode(callee) || !isNamed(bare(callee["object"]), ["Logger"])) return []
+    const [list, options] = listIn(node, "arguments")
+    const listed = bare(list)
+    const keepsTracer =
+      isNode(listed) && listed.type === "ArrayExpression" && A.some(listIn(listed, "elements"), isTracerLogger)
+    return keepsTracer || mergesWithExisting(options) ? [] : [node.start]
+  })
+})
+
+/** Where the span helpers live: the one place that calls Effect's own annotators, under the registry's types. */
+const spanHelpers = /^packages\/foundation\/primitive\/observability\/src\//
+
+/** Effect's calls that write attributes on a span from a plain record, which no registry holds to its keys. */
+const spanAnnotators: ReadonlyArray<string> = ["annotateCurrentSpan", "annotateSpans"]
+
+/** Effect's calls that open a span and take its options, where `attributes` can be written by hand. */
+const spanOpeners: ReadonlyArray<string> = [
+  "fn",
+  "withSpan",
+  "withSpanScoped",
+  "makeSpan",
+  "makeSpanScoped",
+  "useSpan",
+  "span"
+]
+
+/** True for an object literal with a key `key`: the options of a call that name it. */
+const namesKey =
+  (key: string) =>
+  (value: unknown): boolean => {
+    const node = bare(value)
+    return (
+      isNode(node) &&
+      node.type === "ObjectExpression" &&
+      A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], [key]))
+    )
+  }
+
+/** A span's options that write `attributes` by hand. */
+const namesAttributes = namesKey("attributes")
+
+/**
+ * The offset of each span attribute written by hand, outside a test and outside the span helpers' own package: an
+ * `Effect.annotateCurrentSpan` or `Effect.annotateSpans`, and an `attributes` among the options of `Effect.fn`,
+ * `Effect.withSpan` and the other calls that open a span (on `Effect` or `Layer`). The helpers of
+ * `@beep/observability/Span` take the registry's keys alone, so the type then holds the keys.
+ *
+ * @example handWrittenAttributes(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Effect.annotateCurrentSpan`]
+ */
+export const handWrittenAttributes: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || spanHelpers.test(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    if (!isNode(callee) || callee.type !== "MemberExpression") return []
+    const owner = bare(callee["object"])
+    if (isMemberNamed(callee, spanAnnotators) && isNamed(owner, ["Effect"])) return [node.start]
+    const opens = isMemberNamed(callee, spanOpeners) && isNamed(owner, ["Effect", "Layer"])
+    return opens && A.some(listIn(node, "arguments"), namesAttributes) ? [node.start] : []
+  })
+})
+
+/** Effect's calls that make a metric instrument. */
+const metricMakers: ReadonlyArray<string> = [
+  "counter",
+  "gauge",
+  "frequency",
+  "histogram",
+  "summary",
+  "summaryWithTimestamp",
+  "timer"
+]
+
+/** A file of the kind that declares instruments. */
+const metricsFile = /\.metrics\.ts$/
+
+/** The one module that labels a metric, under the allowed subset's type. */
+const meterHelpers = /^packages\/foundation\/primitive\/observability\/src\/Meter\.rules\.ts$/
+
+/**
+ * The offset of each metric made or labelled out of place, outside a test: a `Metric.counter`, `Metric.histogram`
+ * or another of Effect's makers in a file that is not a `.metrics.ts`, and a `Metric.withAttributes` outside
+ * `@beep/observability/Meter`, whose `put` and `read` take the allowed labels alone.
+ *
+ * @example strayMetrics(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Metric.counter`]
+ */
+export const strayMetrics: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    if (!isNode(callee) || callee.type !== "MemberExpression" || !isNamed(bare(callee["object"]), ["Metric"])) return []
+    const made = isMemberNamed(callee, metricMakers) && !metricsFile.test(read.file)
+    const labelled = isMemberNamed(callee, ["withAttributes"]) && !meterHelpers.test(read.file)
+    return made || labelled ? [node.start] : []
+  })
+})
+
+/** The calls that run a finalizer when their effect ends: where a scope opened by hand is closed. */
+const guards = ["onError", "onExit", "ensuring", "acquireRelease", "acquireUseRelease"]
+
+/** Whether a node is a call of `object.member(...)`, for one of the members named. */
+const callOf =
+  (named: { readonly object: string; readonly members: ReadonlyArray<string> }) =>
+  (node: Node): boolean => {
+    if (node.type !== "CallExpression") return false
+    const callee = bare(node["callee"])
+    return isNode(callee) && isMemberNamed(callee, named.members) && isNamed(bare(callee["object"]), [named.object])
+  }
+
+const isGuard = callOf({ object: "Effect", members: guards })
+const isScopeClose = callOf({ object: "Scope", members: ["close"] })
+const isScopeMake = callOf({ object: "Scope", members: ["make"] })
+
+/** Whether the file takes `Scope` from Effect: other modules have a `Scope` of their own (a store's key). */
+const importsEffectScope = (program: Node): boolean =>
+  A.some(
+    nodesOf(program),
+    (node) => node.type === "ImportDeclaration" && isNode(node["source"]) && node["source"]["value"] === "effect/Scope"
+  )
+
+/**
+ * The offset of each `Scope.make(…)` of `effect/Scope` in a file that is not a test and holds no guard: a call of
+ * `Effect.onError`, `onExit`, `ensuring`, `acquireRelease` or `acquireUseRelease` with a `Scope.close` inside it.
+ *
+ * @example openScopes(program, { file: "apps/x/src/a.ts", source, comments }) // [offset of `Scope.make()`]
+ */
+export const openScopes: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || !importsEffectScope(program)) return []
+  const all = nodesOf(program)
+  const guarded = A.some(all, (node) => isGuard(node) && A.some(nodesOf(node), isScopeClose))
+  return guarded ? [] : A.flatMap(all, (node) => (isScopeMake(node) ? [node.start] : []))
+})
+
 /**
  * The offset of each cause made text by `String(…)` or in a template, in a file that is not a test.
  *
@@ -135,15 +313,8 @@ export const causeStrings: {
   })
 })
 
-/** An object literal with a key `log`: the options that name a swallow's log level. */
-const namesLog = (value: unknown): boolean => {
-  const node = bare(value)
-  return (
-    isNode(node) &&
-    node.type === "ObjectExpression" &&
-    A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], ["log"]))
-  )
-}
+/** The options that name a swallow's log level, `log`. */
+const namesLog = namesKey("log")
 
 /** `Effect.ignore` or `Effect.ignoreCause`, as a plain member. */
 const isIgnore = (value: unknown): boolean => {

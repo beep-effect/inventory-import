@@ -14,19 +14,36 @@ import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type { SchemaError } from "effect/Schema"
 import * as Str from "effect/String"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 import * as SqlClient from "effect/sql/SqlClient"
+import type { SqlError } from "effect/sql/SqlError"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type {
+  AcceptsTakenBack,
+  AlreadyImported,
+  DraftBusy,
+  DraftMoved,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
+import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 const columns = A.map(
@@ -75,15 +92,34 @@ const reasonOfRow2 = (view: ImportView): O.Option<string> =>
   )
 
 layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
-  it.effect("is left out with a reason that quotes the cell, and the confirm and the Result answer", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is left out with a reason that quotes the cell, and the confirm and the Result answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const staged = yield* upload({ client, table }).pipe(marcus)
       yield* client.imports
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make(
-            { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -109,85 +145,120 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
 
   it.effect(
     "a reason a past version stored longer than the result reads keeps each problem, its long value shortened",
-    () =>
-      Effect.gen(function* () {
-        const client = yield* HttpApiTest.groups(Api, ["imports"])
-        const staged = yield* upload({ client, table }).pipe(marcus)
-        yield* client.imports
-          .commit({
-            params: { id: staged.id },
-            payload: ConfirmRequest.make(
-              { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(marcus)
-        const sql = yield* SqlClient.SqlClient
-        const stored = `Category "${Str.repeat(6000)("y")}" is not one of the 5 categories. Unit of measure "XX" is not one of EA, KG.`
-        yield* sql`UPDATE importOutcome SET reason = ${stored} WHERE importId = ${staged.id} AND rowNumber = 2`
-        const view = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
-        assertSome(
-          reasonOfRow2(view),
-          `Category "${Str.repeat(80)("y")}…" (6,000 characters) is not one of the 5 categories. Unit of measure "XX" is not one of EA, KG.`
-        )
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError
+      | SqlError,
+      SqlClient.SqlClient | TestApiNeeds<"imports">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const staged = yield* upload({ client, table }).pipe(marcus)
+      yield* client.imports
+        .commit({
+          params: { id: staged.id },
+          payload: ConfirmRequest.make(
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(marcus)
+      const sql = yield* SqlClient.SqlClient
+      const stored = `Category "${Str.repeat(6000)("y")}" is not one of the 5 categories. Unit of measure "XX" is not one of EA, KG.`
+      yield* sql`UPDATE importOutcome SET reason = ${stored} WHERE importId = ${staged.id} AND rowNumber = 2`
+      const view = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      assertSome(
+        reasonOfRow2(view),
+        `Category "${Str.repeat(80)("y")}…" (6,000 characters) is not one of the 5 categories. Unit of measure "XX" is not one of EA, KG.`
+      )
+    })
   )
 
   it.effect(
     "a row whose SKU and name are each a full cell long is left out, and the confirm and the Result answer",
-    () =>
-      Effect.gen(function* () {
-        const client = yield* HttpApiTest.groups(Api, ["imports"])
-        const [longSku, longName] = [Str.repeat(32_767)("S"), Str.repeat(32_767)("é")]
-        const staged = yield* upload({
-          client,
-          table: StagedTable.make({
-            ...table,
-            fileName: "long-place.csv",
-            rows: [
-              {
-                rowNumber: 2,
-                cells: A.map([longSku, longName, "packaging", "XX", "1", "1"], (text) =>
-                  StagedCell.make({ text, shown: O.none() })
-                )
-              },
-              {
-                rowNumber: 3,
-                cells: A.map(["AAA-0003", "Steel Nut", "packaging", "EA", "3", "4"], (text) =>
-                  StagedCell.make({
-                    text,
-                    shown: O.none()
-                  })
-                )
-              }
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const [longSku, longName] = [Str.repeat(32_767)("S"), Str.repeat(32_767)("é")]
+      const staged = yield* upload({
+        client,
+        table: StagedTable.make({
+          ...table,
+          fileName: "long-place.csv",
+          rows: [
+            {
+              rowNumber: 2,
+              cells: A.map([longSku, longName, "packaging", "XX", "1", "1"], (text) =>
+                StagedCell.make({ text, shown: O.none() })
+              )
+            },
+            {
+              rowNumber: 3,
+              cells: A.map(["AAA-0003", "Steel Nut", "packaging", "EA", "3", "4"], (text) =>
+                StagedCell.make({
+                  text,
+                  shown: O.none()
+                })
+              )
+            }
+          ]
+        })
+      }).pipe(marcus)
+      yield* client.imports
+        .commit({
+          params: { id: staged.id },
+          payload: ConfirmRequest.make(
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(marcus)
+      const view = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      assertSome(
+        O.flatMap(view.result, (result) =>
+          O.map(
+            A.findFirst(result.rows, (row) => row.rowNumber === 2),
+            (row) => [
+              result.created,
+              result.notImported,
+              row.sku.length,
+              row.name.length,
+              O.exists(outcomeReasonOf(row), (reason) => Str.isNonEmpty(reason) && reason.length <= maxReason)
             ]
-          })
-        }).pipe(marcus)
-        yield* client.imports
-          .commit({
-            params: { id: staged.id },
-            payload: ConfirmRequest.make(
-              { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(marcus)
-        const view = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
-        assertSome(
-          O.flatMap(view.result, (result) =>
-            O.map(
-              A.findFirst(result.rows, (row) => row.rowNumber === 2),
-              (row) => [
-                result.created,
-                result.notImported,
-                row.sku.length,
-                row.name.length,
-                O.exists(outcomeReasonOf(row), (reason) => Str.isNonEmpty(reason) && reason.length <= maxReason)
-              ]
-            )
-          ),
-          [1, 1, 32_767, 32_767, true]
-        )
-      })
+          )
+        ),
+        [1, 1, 32_767, 32_767, true]
+      )
+    })
   )
 })

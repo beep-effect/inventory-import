@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -35,7 +36,27 @@ const fetchRuntime = ManagedRuntime.make(FetchHttpClient.layer)
  */
 export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
   HttpClient.HttpClient,
-  Effect.map(Effect.service(HttpClient.HttpClient), HttpClient.filterStatusOk)
+  Effect.map(
+    Effect.service(HttpClient.HttpClient),
+    HttpClient.transformResponse(
+      Effect.flatMap((response) =>
+        HttpClientResponse.filterStatusOk(response).pipe(
+          Effect.tapError(() =>
+            HttpClientResponse.toWeb(response).pipe(
+              O.flatMap((native) => O.fromNullOr(native.body)),
+              O.match({
+                onNone: () => Effect.void,
+                onSome: (body) =>
+                  Effect.tryPromise({ try: () => body.cancel(), catch: (cause) => new Cause.UnknownError(cause) }).pipe(
+                    Effect.catch((error) => Effect.logDebug("Could not cancel the rejected model response body", error))
+                  )
+              })
+            )
+          )
+        )
+      )
+    )
+  )
 ).pipe(Layer.provide(FetchHttpClient.layer))
 
 /**

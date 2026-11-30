@@ -5,12 +5,14 @@
  */
 
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
 import * as ImportState from "../Import.state.ts"
 import { Columns } from "../values/Columns.value.ts"
+import { ConfirmPlanHistory } from "../values/ConfirmPlanHistory.value.ts"
 import { StagedFileName } from "../values/StagedFileName.value.ts"
 
 /**
@@ -61,6 +63,13 @@ export class Event extends Domain.Event(
 export const evolve: {
   (e: Event): (s: ImportState.State) => ImportState.State
   (s: ImportState.State, e: Event): ImportState.State
-} = dual(2, (_: ImportState.State, e: Event): ImportState.State =>
-  ImportState.Open.make({ organizationId: e.organizationId, rows: e.rows, columns: e.columns })
-)
+} = dual(2, (_: ImportState.State, e: Event): ImportState.State => {
+  const history = ConfirmPlanHistory.make({ accepted: "", fenced: "" })
+  return ImportState.Open.make({
+    organizationId: e.organizationId,
+    rows: e.rows,
+    columns: e.columns,
+    confirmedPlan: O.none(),
+    planHistory: history
+  })
+})

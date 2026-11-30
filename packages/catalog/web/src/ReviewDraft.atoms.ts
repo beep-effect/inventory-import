@@ -11,11 +11,13 @@ import * as Cause from "effect/Cause"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -30,17 +32,19 @@ import {
   DraftMoved,
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { apiNow, perKey } from "@inventory/client/Api"
+import { apiNow, nextMicrotask, onceEnded, perKey, registryOf } from "@inventory/client/Api"
 import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
-import { isTransient, sayError, toastError } from "@inventory/client/SayError"
+import { failureOf, isTransient, sayError, toastError } from "@inventory/client/SayError"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { hasRole } from "@inventory/kernel/Role"
@@ -139,9 +143,6 @@ export const reviewInput = perKey((id: ImportId) =>
   })
 )
 export type ReviewInput = Omit<Parameters<typeof review>[0], "decisions">
-
-/** The registry these atoms live in, for what answers later. */
-const registryOf = Atom.readable((get) => get.registry)
 
 /** A write with nothing to read. */
 const noValue = (): void => undefined
@@ -279,27 +280,39 @@ const perform = (input: {
         if (!signedInAs({ registry, owner })) return happened(DraftEvent.SaveSignedOut({ id: sent }))
         // Its bounds are checked as the save is encoded, as before.
         const payload = SaveRequest.make({ madeOn, over, ...delta }, { disableChecks: true })
-        void callWrite((api) => api.imports.decide({ params: { id }, payload })).then(
-          ({ changed, decidedSince, notApplied, revision }) => {
-            answered(registry, id)
-            happened(DraftEvent.SaveAnswered({ id: sent, revision, changed, notApplied, decidedSince }))
-          },
-          (error: unknown) => {
-            answered(registry, id)
-            // Nobody signed in is not a refusal: the rows wait, kept in this browser, and are sent after sign-in; the
-            // page's idea of who is signed in is out of date, so it is asked again (the tab then shows the sign-in page
-            // or whoever is signed in now), and nothing of the draft is sent until it answers. Nor is a draft too busy
-            // to work the save out against (others matching at the same moment): nothing was written, and the rows
-            // wait to be sent again, as after a failure that may pass.
-            if (S.is(NotSignedIn)(error)) askWhoIsSignedIn(registry)
-            happened(
-              S.is(NotSignedIn)(error)
-                ? DraftEvent.SaveSignedOut({ id: sent })
-                : isTransient(error) || S.is(DraftBusy)(error)
-                  ? DraftEvent.SaveFailed({ id: sent })
-                  : DraftEvent.SaveRefused({ id: sent, reason: sayError(error, { fields: {} }).sentence })
+        catalogRuntime().runFork(
+          callWrite((api) => api.imports.decide({ params: { id }, payload })).pipe(
+            onceEnded((exit) =>
+              Exit.match(exit, {
+                onSuccess: ({ changed, decidedSince, notApplied, revision }) => {
+                  answered(registry, id)
+                  happened(DraftEvent.SaveAnswered({ id: sent, revision, changed, notApplied, decidedSince }))
+                },
+                onFailure: (cause) => {
+                  answered(registry, id)
+                  // Nobody signed in is not a refusal: the rows wait, kept in this browser, and are sent after
+                  // sign-in; the page's idea of who is signed in is out of date, so it is asked again (the tab then
+                  // shows the sign-in page or whoever is signed in now), and nothing of the draft is sent until it
+                  // answers. Nor is a draft too busy to work the save out against (others matching at the same
+                  // moment): nothing was written, and the rows wait to be sent again, as after a failure that may
+                  // pass. A save cut off (the page's runtime let go) is no refusal either: the rows wait, as then.
+                  O.match(failureOf(cause), {
+                    onNone: () => happened(DraftEvent.SaveFailed({ id: sent })),
+                    onSome: (error) => {
+                      if (S.is(NotSignedIn)(error)) askWhoIsSignedIn(registry)
+                      happened(
+                        S.is(NotSignedIn)(error)
+                          ? DraftEvent.SaveSignedOut({ id: sent })
+                          : isTransient(error) || S.is(DraftBusy)(error)
+                            ? DraftEvent.SaveFailed({ id: sent })
+                            : DraftEvent.SaveRefused({ id: sent, reason: sayError(error, { fields: {} }).sentence })
+                      )
+                    }
+                  })
+                }
+              })
             )
-          }
+          )
         )
       }),
     // Said only when the machine says so: an answer it no longer waits for is not told to anybody.
@@ -378,13 +391,22 @@ const perform = (input: {
       importView(id).askAgain(registry, registry.get(lastAnswered(id)))
       const now = registry.get(draftOf(id))
       if (now.onScreen || O.isSome(now.held)) return
-      void call((api) => api.imports.get({ params: { id } })).then(
-        (view) => {
-          const then = registry.get(draftOf(id))
-          if (!then.onScreen && O.isNone(then.held)) registry.set(draftEvents(id), arrivedFrom(view, false))
-        },
-        // Not read (the network, the import gone): what waits stays, and the next press or visit asks again.
-        () => undefined
+      catalogRuntime().runFork(
+        call((api) => api.imports.get({ params: { id } })).pipe(
+          // Handed over on the next microtask, as a Promise's callback was: never inside the write that asked.
+          Effect.flatMap((view) =>
+            nextMicrotask.pipe(
+              Effect.andThen(
+                Effect.sync(() => {
+                  const then = registry.get(draftOf(id))
+                  if (!then.onScreen && O.isNone(then.held)) registry.set(draftEvents(id), arrivedFrom(view, false))
+                })
+              )
+            )
+          ),
+          // Not read (the network, the import gone): what waits stays, and the next press or visit asks again.
+          Effect.ignoreCause({ log: "Debug", message: "The import was not read for the rows that wait" })
+        )
       )
     },
     // Only the decisions and the revision, and never over a later revision already held.
@@ -415,33 +437,50 @@ const perform = (input: {
           })
           return happened(DraftEvent.ConfirmFailed({ id: sent }))
         }
-        return void call((api) =>
-          api.imports.commit({
-            params: { id },
-            // Its bounds are checked as the confirm is encoded, as before.
-            payload: ConfirmRequest.make({ revision, madeOn, ...delta }, { disableChecks: true })
-          })
-        ).then(
-          (view) => {
-            answered(registry, id)
-            const onScreen = registry.get(draftOf(id)).onScreen
-            putConfirmed({ registry, view })
-            // The picture the confirm answered with: rows decided while it was out are named on the result.
-            happened(DraftEvent.ConfirmDone({ id: sent, revision: view.revision, decisions: view.decisions }))
-            forget(registry, id)
-            if (onScreen) navigate(importAddress(view.id, "result"), { replace: false })
-          },
-          (error: unknown) => {
-            answered(registry, id)
-            if (S.is(DraftMoved)(error)) return happened(DraftEvent.ConfirmMoved({ id: sent }))
-            if (S.is(AcceptsTakenBack)(error)) {
-              return happened(DraftEvent.ConfirmStale({ id: sent, accepts: error.accepts }))
-            }
-            // Closed already, or the answer was lost: the machine sends nothing and asks for the import, whose picture
-            // says what was written.
-            toastError(error, { lead: O.none() })
-            happened(DraftEvent.ConfirmFailed({ id: sent }))
-          }
+        // The press's own id, made once here and sent again with any retry of this request, and what the view the
+        // screen holds names of the import (its last change, and what a confirm would do): the server sends both to
+        // the catalog's model, which refuses a confirm of anything else than the screen was shown.
+        const commandId = ConfirmId.make(SecureRandom.uuidV4Unsafe())
+        const named = pressOf(O.flatMap(importView(id).peek(registry), (view) => view.press))
+        // Its bounds are checked as the confirm is encoded, as before.
+        const payload = ConfirmRequest.make(
+          { commandId, seen: named.seen, shown: named.shown, revision, madeOn, ...delta },
+          { disableChecks: true }
+        )
+        catalogRuntime().runFork(
+          call((api) => api.imports.commit({ params: { id }, payload })).pipe(
+            onceEnded((exit) =>
+              Exit.match(exit, {
+                onSuccess: (view) => {
+                  answered(registry, id)
+                  const onScreen = registry.get(draftOf(id)).onScreen
+                  putConfirmed({ registry, view })
+                  // The picture the confirm answered with: rows decided while it was out are named on the result.
+                  happened(DraftEvent.ConfirmDone({ id: sent, revision: view.revision, decisions: view.decisions }))
+                  forget(registry, id)
+                  if (onScreen) navigate(importAddress(view.id, "result"), { replace: false })
+                },
+                onFailure: (cause) => {
+                  answered(registry, id)
+                  // A confirm cut off (the page's runtime let go) says nothing: the machine asks for the import, whose
+                  // picture says what was written.
+                  O.match(failureOf(cause), {
+                    onNone: () => happened(DraftEvent.ConfirmFailed({ id: sent })),
+                    onSome: (error) => {
+                      if (S.is(DraftMoved)(error)) return happened(DraftEvent.ConfirmMoved({ id: sent }))
+                      if (S.is(AcceptsTakenBack)(error)) {
+                        return happened(DraftEvent.ConfirmStale({ id: sent, accepts: error.accepts }))
+                      }
+                      // Closed already, or the answer was lost: the machine sends nothing and asks for the import,
+                      // whose picture says what was written.
+                      toastError(error, { lead: O.none() })
+                      happened(DraftEvent.ConfirmFailed({ id: sent }))
+                    }
+                  })
+                }
+              })
+            )
+          )
         )
       })
   })
@@ -800,7 +839,8 @@ export const reviewState = perKey((id: ImportId) =>
         kept,
         progressWith({
           before: ctx.get(kept),
-          change: { step: "review", review: O.some(storedReview(next)), decided: R.keys(decisions).length }
+          change: { step: "review", review: O.some(storedReview(next)), decided: R.keys(decisions).length },
+          now: apiNow(ctx.get(registryOf))
         })
       )
     }
@@ -842,7 +882,10 @@ export const reviewStateAt = perKey((id: ImportId) =>
 
 /** The current region keeps its fix-group ticks with the rest of this import's saved progress. */
 export const reviewUntickedAt = perKey((id: ImportId) => {
-  const source = progressUnticked(Atom.map(member, (signedIn) => scopeFor(signedIn, id)))
+  const source = progressUnticked(
+    Atom.map(member, (signedIn) => scopeFor(signedIn, id)),
+    apiNow
+  )
   return perKey((epoch: number) => {
     const read = whileCurrent({ id, epoch, source })
     return Atom.writable(

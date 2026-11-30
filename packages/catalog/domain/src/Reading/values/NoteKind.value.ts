@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What kind of thing a Note reports. The screen may group or filter by it. */
-export const NoteKind = S.Literals([
+export const NoteKind = LiteralKit([
   "rowsAboveHeader",
   "blankRows",
   "secondTable",

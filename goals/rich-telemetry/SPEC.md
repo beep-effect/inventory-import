@@ -2,7 +2,7 @@
 type: Goal
 title: "rich-telemetry"
 description: Spans, log lines and metrics that carry ids, counts and outcomes from one vocabulary, exported from both Workers and torn down on every exit, with the standard, the laws and the skill reference that keep it so.
-status: active
+status: done
 from: explorations/observability
 ---
 

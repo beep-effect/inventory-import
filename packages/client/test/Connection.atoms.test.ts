@@ -9,24 +9,30 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import type { HttpClientError } from "effect/http/HttpClientError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
-import { beforeEach } from "vitest"
+import { afterEach, beforeEach, vi } from "vitest"
 
-import { makeApiAtoms } from "@inventory/client/Api"
+import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api"
 import { askedAgainWhenBack, serverAnswered } from "@inventory/client/ConnectionAtoms"
 import { request } from "@inventory/client/Http"
 import { provideMember } from "@inventory/client/MemberAtoms"
@@ -37,12 +43,15 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { registryOnTestClock, settle } from "./TestWorld.fixture"
+import { heldFetch, libraryClockFaked, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
+import { makeFetch } from "./support/Fetch.fixture"
 
 beforeEach(() => {
-  Object.assign(globalThis, { window: new EventTarget() })
+  vi.stubGlobal("window", new EventTarget())
 })
+
+afterEach(() => vi.unstubAllGlobals())
 
 type Refusal = HttpApiError.InternalServerErrorProblem | Forbidden
 interface RowServerShape {
@@ -80,8 +89,9 @@ const world = Effect.gen(function* () {
 })
 
 describe("a read that could not be made", () => {
-  it.effect("is made again when the browser is online, and when the server has answered something else", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is made again when the browser is online, and when the server has answered something else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       yield* settle
       t.server.current = { ...t.server.current, answer: t.down }
@@ -105,25 +115,66 @@ describe("a read that could not be made", () => {
     })
   )
 
-  it.effect("is made again when a request made outside the atoms has been answered (the session's, a sign-in's)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves an active recovery alone when online and server answers arrive",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world
+      yield* settle
+      t.server.current = { ...t.server.current, answer: t.down }
+      t.rows.askAgain(t.registry, O.none())
+      yield* settle
+      expect(AsyncResult.isFailure(t.read())).toBe(true)
+
+      const recovery = yield* Deferred.make<string>()
+      t.server.current = { ...t.server.current, answer: Deferred.await(recovery) }
+      const failed = t.server.current.times
+      window.dispatchEvent(new Event("online"))
+      yield* settle
+      const recovering = t.read()
+      expect([AsyncResult.isFailure(recovering), recovering.waiting, t.server.current.times]).toEqual([
+        true,
+        true,
+        failed + 1
+      ])
+
+      window.dispatchEvent(new Event("online"))
+      serverAnswered(200)
+      yield* settle
+      expect(t.read()).toBe(recovering)
+      expect(t.server.current.times).toBe(failed + 1)
+
+      yield* Deferred.succeed(recovery, "fresh rows")
+      yield* settle
+      expect(AsyncResult.value(t.read())).toEqual(O.some("fresh rows"))
+      expect(t.read().waiting).toBe(false)
+      expect(t.server.current.times).toBe(failed + 1)
+    })
+  )
+
+  it.effect(
+    "is made again when a request made outside the atoms has been answered (the session's, a sign-in's)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, HttpClientError | Cause.UnknownError, Scope.Scope> {
       const t = yield* world
       yield* settle
       t.server.current = { ...t.server.current, answer: t.down }
       t.rows.askAgain(t.registry, O.none())
       yield* settle
       t.server.current = { ...t.server.current, answer: Effect.succeed("fresh rows") }
-      const context = yield* Effect.context<never>()
       const signal = yield* Effect.abortSignal
-      let observed: RequestInit | undefined
       const native = new Response("native response", { status: 201 })
-      Object.assign(globalThis, {
-        location: { href: "http://localhost/" },
-        fetch: (_input: unknown, init: RequestInit) => {
-          observed = init
-          return Effect.runPromiseWith(context)(Effect.succeed(native))
-        }
-      })
+      const context = yield* Effect.context<never>()
+      let observed: { readonly input: RequestInfo | URL; readonly init: RequestInit } | undefined
+      vi.stubGlobal("location", { href: "http://localhost/" })
+      vi.stubGlobal(
+        "fetch",
+        makeFetch({
+          context,
+          observe: (init, input) => {
+            observed = { input, init }
+          },
+          response: native
+        })
+      )
       const response = yield* request("/api/v1/items", {
         method: "POST",
         body: "request body",
@@ -134,25 +185,54 @@ describe("a read that could not be made", () => {
         signal
       })
       assertDefined(observed)
-      expect([observed.credentials, observed.cache, observed.redirect, observed.integrity]).toEqual([
+      const { input, init } = observed
+      const forwardedRequest = new Request(input, init)
+      expect(forwardedRequest.url).toBe("http://localhost/api/v1/items")
+      expect(forwardedRequest.method).toBe("POST")
+      const body = yield* Effect.tryPromise({
+        try: () => forwardedRequest.text(),
+        catch: (cause) => new Cause.UnknownError(cause)
+      })
+      expect(body).toBe("request body")
+      expect([init.credentials, init.cache, init.redirect, init.integrity]).toEqual([
         "include",
         "no-store",
         "manual",
         "sha256-example"
       ])
-      const observedSignal = O.fromNullishOr(observed.signal)
+      const observedSignal = O.fromNullishOr(init.signal)
       const forwarded = assertedValue(observedSignal)
       expect(forwarded.aborted).toBe(false)
       expect(response).toBe(native)
-      const text = yield* Effect.promise(() => response.text())
+      const text = yield* Effect.tryPromise({
+        try: () => response.text(),
+        catch: (cause) => new Cause.UnknownError(cause)
+      })
       expect(text).toBe("native response")
+      const reread = yield* Effect.exit(
+        Effect.tryPromise({ try: () => response.text(), catch: (cause) => new Cause.UnknownError(cause) })
+      )
+      expect(Exit.isFailure(reread) && O.exists(Cause.findErrorOption(reread.cause), Cause.isUnknownError)).toBe(true)
       yield* settle
       expect(AsyncResult.value(t.read())).toEqual(O.some("fresh rows"))
     })
   )
 
-  it.effect("is not made again for a refusal, for the server failing elsewhere, or once nothing follows it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "aborts the signal received by fetch when an in-flight request is interrupted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const { started } = yield* heldFetch
+      const sending = yield* request("/api/v1/held", { method: "POST", body: "held" }).pipe(Effect.forkChild)
+      const signal = yield* started
+      expect(signal.aborted).toBe(false)
+      yield* Fiber.interrupt(sending)
+      expect(signal.aborted).toBe(true)
+    })
+  )
+
+  it.effect(
+    "is not made again for a refusal, for the server failing elsewhere, or once nothing follows it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       yield* settle
       t.server.current = {
@@ -170,23 +250,29 @@ describe("a read that could not be made", () => {
       t.rows.askAgain(t.registry, O.none())
       yield* settle
       const failed = t.server.current.times
-      serverAnswered(503)
+      serverAnswered(500)
       serverAnswered(429)
       yield* settle
       expect(t.server.current.times).toBe(failed)
+      serverAnswered(499)
+      yield* settle
+      const afterAnswer = t.server.current.times
+      expect(afterAnswer).toBeGreaterThan(failed)
       t.registry.mount(t.rows)
       t.stop()
       yield* settle
       serverAnswered(200)
+      window.dispatchEvent(new Event("online"))
       yield* settle
-      expect(t.server.current.times).toBe(failed)
+      expect(t.server.current.times).toBe(afterAnswer)
     })
   )
 })
 
 describe("a read that could not be made, on a quiet page", () => {
-  it.effect("is made again every half minute while it stays failed, and no more once it is answered", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is made again every half minute while it stays failed, and no more once it is answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       const tick = (by: Duration.Input) => TestClock.adjust(by)
       yield* tick("1 second")
@@ -246,7 +332,9 @@ interface WatchedWorld {
  * A watched key on a model's client stub, run on the test's clock: the stub's `watch` answers as the test says, its
  * state then kept open, and `times` counts how often it was opened. Seen by a page signed in as Dana.
  */
-const watchedWorld = Effect.fnUntraced(function* (first: WatchAnswer): Effect.fn.Return<WatchedWorld> {
+const watchedWorld = Effect.fnUntraced(function* (
+  first: WatchAnswer
+): Effect.fn.Return<WatchedWorld, never, Scope.Scope> {
   const server = MutableRef.make<{ readonly answer: Stream.Stream<number, WatchError>; readonly times: number }>({
     answer: first,
     times: 0
@@ -289,34 +377,34 @@ const answers = (total: number) => Stream.concat(Stream.make(total), Stream.neve
 describe("a watched read whose connection was lost", () => {
   it.effect(
     "shows the failure once, is opened again when online and after half a minute, and not once it answers",
-    () =>
-      Effect.gen(function* () {
-        const lost = Stream.fail(lostConnection)
-        const t = yield* watchedWorld(lost)
-        const tick = (by: Duration.Input) => TestClock.adjust(by)
-        yield* tick("1 second")
-        expect([t.server.current.times, t.failures(), AsyncResult.isFailure(t.read())]).toEqual([1, 1, true])
-        // Back online: opened again, still lost, and said once more.
-        window.dispatchEvent(new Event("online"))
-        yield* tick("1 second")
-        expect([t.server.current.times, t.failures()]).toEqual([2, 2])
-        // Nothing else on a quiet page: half a minute after it failed, and not before.
-        yield* tick("28 seconds")
-        expect(t.server.current.times).toBe(2)
-        t.server.current = { ...t.server.current, answer: answers(7) }
-        yield* tick("2 seconds")
-        expect([t.server.current.times, AsyncResult.value(t.read())]).toEqual([3, O.some(7)])
-        // Answered and open: never opened again by itself.
-        window.dispatchEvent(new Event("online"))
-        serverAnswered(200)
-        yield* tick("2 minutes")
-        expect([t.server.current.times, t.failures()]).toEqual([3, 2])
-        t.stop()
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const lost = Stream.fail(lostConnection)
+      const t = yield* watchedWorld(lost)
+      const tick = (by: Duration.Input) => TestClock.adjust(by)
+      yield* tick("1 second")
+      expect([t.server.current.times, t.failures(), AsyncResult.isFailure(t.read())]).toEqual([1, 1, true])
+      // Back online: opened again, still lost, and said once more.
+      window.dispatchEvent(new Event("online"))
+      yield* tick("1 second")
+      expect([t.server.current.times, t.failures()]).toEqual([2, 2])
+      // Nothing else on a quiet page: half a minute after it failed, and not before.
+      yield* tick("28 seconds")
+      expect(t.server.current.times).toBe(2)
+      t.server.current = { ...t.server.current, answer: answers(7) }
+      yield* tick("2 seconds")
+      expect([t.server.current.times, AsyncResult.value(t.read())]).toEqual([3, O.some(7)])
+      // Answered and open: never opened again by itself.
+      window.dispatchEvent(new Event("online"))
+      serverAnswered(200)
+      yield* tick("2 minutes")
+      expect([t.server.current.times, t.failures()]).toEqual([3, 2])
+      t.stop()
+    })
   )
 
-  it.effect("whose view fell behind, is opened again by itself, as the library's own ConsistencyTimeout", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "whose view fell behind, is opened again by itself, as the library's own ConsistencyTimeout",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // The read waited for a write its view had not handled in time: the next try may find it caught up.
       const behind = ConsistencyTimeout.make({ view: "CounterTotal", key: "c-1", stream: "Counter/c-1", version: 4 })
       const fellBehind = Stream.fail(behind)
@@ -332,8 +420,9 @@ describe("a watched read whose connection was lost", () => {
     })
   )
 
-  it.effect("refused by the model, is never opened again by itself", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refused by the model, is never opened again by itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // A role taken away: refused, as it would be on every try.
       const refused = Stream.fail(Forbidden.make({ reason: "Your role is viewer.", required: "editor" }))
       const t = yield* watchedWorld(refused)
@@ -348,3 +437,75 @@ describe("a watched read whose connection was lost", () => {
     })
   )
 })
+
+it.effect(
+  "disposes a mounted query, an open watch and an unwatched hold without starting more work",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    let reads = 0
+    let opened = 0
+    let closed = 0
+    const row = Effect.sync(() => ++reads)
+    const api = makeApiAtoms(AtomRegistry.AtomRegistry)
+    const query = api.query(() => row, { keep: "unwatched", reactivityKeys: O.none() })
+    const left = api.query(() => row, { keep: "unwatched", reactivityKeys: O.none() })
+    const stub = Layer.sync(WatchServer, () => {
+      const total: WatchServerShape["total"] = () =>
+        Stream.concat(Stream.fromEffect(Effect.sync(() => ++opened)), Stream.never).pipe(
+          Stream.ensuring(
+            Effect.sync(() => {
+              closed++
+            })
+          )
+        )
+      return WatchServer.of({ total })
+    })
+    const total = makeModelAtoms(WatchServer, { liveClient: () => stub }).watched((client, key: string) =>
+      client.total(key)
+    )
+    const registry = yield* registryOnTestClock({ api: Layer.empty, initialValues: [], idleTTL: O.none() })
+    registry.mount(query)
+    registry.mount(total("open"))
+    const leave = registry.mount(left)
+    yield* settle
+    leave()
+    yield* settle
+    expect(registry.getNodes().has(left)).toBe(false)
+    expect(left.peek(registry)).toEqual(O.some(2))
+    expect([reads, opened, closed]).toEqual([2, 1, 0])
+    expect(() => registry.dispose()).not.toThrow()
+    yield* TestClock.adjust("6 minutes")
+    yield* settle
+    expect([reads, opened, closed, registry.getNodes().size]).toEqual([2, 1, 1, 0])
+    expect(heldReadMembers()).toEqual([])
+  })
+)
+
+it.effect(
+  "closes the watched stream before the surrounding fixture scope releases its resources",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const released: Array<string> = []
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* libraryClockFaked
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            released.push("host")
+          })
+        )
+        const live = Stream.succeed(1).pipe(
+          Stream.concat(Stream.never),
+          Stream.ensuring(
+            Effect.sync(() => {
+              released.push("stream")
+            })
+          )
+        )
+        const t = yield* watchedWorld(live)
+        yield* settle
+        expect(AsyncResult.value(t.read())).toEqual(O.some(1))
+        expect(released).toEqual([])
+      })
+    )
+    expect(released).toEqual(["stream", "host"])
+  })
+)

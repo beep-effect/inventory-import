@@ -92,6 +92,8 @@ where it is.
 | `alchemy`, `@alchemy.run/*`, `@distilled.cloud/*` | A beta pinned as one set to one commit of its library and kept as files (`vendor/alchemy`). `bun run alchemy:repin -- main` moves the pin (a commit in place of `main` for that commit), and `deps:update` prints that command beside them |
 | `@types/node` | Held at the Node that CI runs and `engines.node` names (22), so a type for an API the runner does not have fails the type-check. `version-sync` names an `@types/node` of another major, and the workflows |
 | `better-auth` | Its tables are a migration written by hand ([Sign-in](auth.md)), and a new version can want a table or a column they do not make. `bun run check` fails then (`apps/inventory/test/server/AuthSchema.slow.test.ts`); `bun run auth:schema` prints the migration to add |
+| `cloudflare` | The Cloudflare SDK that wrangler pins (5.2.0), named by `@inventory/patches` so its patch is tested on the build wrangler installs. It moves when wrangler asks for another version, with its patch re-made or dropped ([Patching a dependency](patches.md)) |
+| `pako`, `@types/pako` | The Alchemy re-pin deflates with pako 2.1.0 so its archives equal zlib 1.x's byte for byte and a re-pin to the same commit changes no hash. pako 3 writes other bytes (`AlchemyRules.test.ts` fails on it); a new version moves only if that test passes |
 | `xlsx` | SheetJS publishes at its own address, and the registry's `xlsx` stopped at 0.18.5. It is written as an address and moved by hand |
 
 To hold another dependency, add a group to `updateGroups` with its reason as the `label`, ending ` To move: ` and
@@ -150,7 +152,7 @@ depends on where it is and what it holds is written from that.
 | paths | a `$schema`, an `extends` and a path in a script that names nothing where it is, and would from the root | the depth of the folder it is in |
 | references | a solution file (`"files": []`) references every project beside it, the root's also each package's projects other than its `tsconfig.json`; a reference that names nothing is removed, one a person added is kept. A package's own projects are type-checked from source and have no references; none is derived | the `tsconfig*.json` files on disk |
 | scripts | `check` type-checks each of the package's projects and counts against its ceiling file; `test` exists beside a `vitest.config.ts`; `lint` exists unless the package is vendored | what the package holds |
-| tasks | `check`, `check:full` and `check:ci` (CI's main job) run every root task `turbo.json` defines and no other; each has a root script (a problem when it has none) | the `//#name` tasks of `turbo.json` |
+| tasks | each root task `turbo.json` defines has a root script (a problem when it has none); `check`, `check:full` and `check:ci` read them from `turbo.json` and name none | the `//#name` tasks of `turbo.json` |
 | vendored | the formatter's `ignorePatterns` name every vendored package, and no package of the repository's own | the packages with a `vendor.json` |
 
 A reference a person added by hand to a solution file is kept while it names something. The scratchpad is no workspace, and no rule reads it. A list or object that holds
@@ -183,7 +185,13 @@ list (the install's files, a workflow, the check commands' own rules) and the do
 `check profile` all read them; each job's subjects are in that file's `jobs` table.
 
 
-`bun run check`, `check:full` and `check:ci` run `bun run beep check run -- turbo run <tasks>`. The runner
+`bun run check`, `check:ci` and `check:full` run `bun run beep check run --tier loop`, `--tier ci` and
+`--tier full`. A tier's package tasks are a three-line table in the CLI
+(`packages/tooling/tool/cli/src/commands/Check/CheckTier.schema.ts`); its root tasks are every `//#name` key of
+`turbo.json`, read from there, so a new law is one task in `turbo.json` and one script, each where its name sorts
+(`bun run registry-order:check`), and no list names it a second time (goals/merge-conflicts, step 5). The words
+after `--` go to turbo (`bun run check:ci -- --filter=…`). `check run -- <command>`, without `--tier`, runs the
+command as it is written. The runner
 passes the task list and flags to turbo, adds `--continue --summarize` and a structured `--log-file`, and
 inherits the terminal streams. Every task can finish, even when another fails. A successful run prints only
 turbo's output. A failed run ends with each failed task's diagnostic lines and its log path, then the number

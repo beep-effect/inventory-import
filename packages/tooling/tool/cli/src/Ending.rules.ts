@@ -1,7 +1,7 @@
 /**
  * What the CLI prints when a run ends in failure, once, at its root (`bin.main.ts`, before `runMain`, which is told not
  * to print). The one thing a reader must not break: every failure that reaches the root is said exactly once. What was
- * already said is not said again: a rule's findings (`CheckFailed`), an edit hook's refusal (`HookRefused`), a Turbo
+ * already said is not said again: a rule's findings (`CheckFailed`), a rule that stopped (`CheckStopped`), an edit hook's refusal (`HookRefused`), a Turbo
  * run that printed its own failures (`CheckRunFailed`), the help
  * shown for a command typed wrong and a message the command line printed itself. A command that could not do its work
  * (`RepoError`) prints its one sentence. Anything else, a defect or a failure no command names, prints its whole cause,
@@ -19,12 +19,13 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as CliError from "effect/cli/CliError"
 
-import { CheckFailed, HookRefused, RepoError } from "./Cli.errors.ts"
+import { CheckFailed, CheckStopped, HookRefused, RepoError } from "./Cli.errors.ts"
 import { CheckRunFailed } from "./commands/Check/CheckSummary.schema.ts"
 
 /** A failure whose words are already on the screen: the exit code is all that is left of it. */
 const alreadySaid = (error: unknown): boolean =>
   S.is(CheckFailed)(error) ||
+  S.is(CheckStopped)(error) ||
   S.is(HookRefused)(error) ||
   // Turbo printed what failed, and the failure only carries its exit code.
   S.is(CheckRunFailed)(error) ||

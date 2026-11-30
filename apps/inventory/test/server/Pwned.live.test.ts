@@ -6,6 +6,7 @@ import * as Str from "effect/String"
 
 import { pwnedPasswordMessage } from "@inventory/access-host/AuthOptions"
 
+import type { TestFetch } from "./support/app.ts"
 import { browser, signInApp, signInStart } from "./support/app.ts"
 
 // The breach check against the real Have I Been Pwned service, through the Worker's own composition with
@@ -16,8 +17,9 @@ import { browser, signInApp, signInStart } from "./support/app.ts"
 layer(signInApp({ ...signInStart, settings: { PWNED_PASSWORD_CHECK: "true" } }), { timeout: "60 seconds" })(
   "the breach check against the real service",
   (it) => {
-    it.effect("refuses a password from known breaches and accepts a strong one", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "refuses a password from known breaches and accepts a strong one",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
         const refused = yield* browser("10.4.0.1").send("/api/auth/sign-up/email", {
           method: "POST",
           body: O.some({

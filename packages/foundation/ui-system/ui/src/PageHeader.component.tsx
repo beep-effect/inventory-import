@@ -1,6 +1,8 @@
 /**
- * The title, facts, actions and saved views at the top of a page.
- * Keep the facts line the same height while it loads so the table below stays in place.
+ * The top of a page, a flat compound as shadcn writes its parts: `PageHeader` holds `PageHeaderContent` (the
+ * `PageHeaderTitle` and the `PageHeaderLine` under it) and `PageHeaderActions`; `PageHeaderSkeleton` draws the same
+ * parts while the page's code is on its way. Keep the line the same height while it loads, so the table below stays in
+ * place, and keep the skeleton on these parts, so the two cannot drift.
  *
  * @packageDocumentation
  */
@@ -9,46 +11,102 @@ import type * as React from "react"
 
 import { Skeleton } from "./components/skeleton.tsx"
 
-/** The grey line under a page's title while the fact it states is on its way: as tall as that line. */
-export function LineSkeleton() {
+/** The parts of the page header. */
+export type PageHeaderProps = { readonly children: React.ReactNode }
+
+/**
+ * The top of a screen: its content (the job as the `h1`, one grey line of facts under it) and the actions at the
+ * right. The content asks for 15rem before the actions may sit beside it: on a phone the actions go under it instead
+ * of cutting the title short.
+ */
+export function PageHeader(props: PageHeaderProps) {
   return (
-    <div className="mt-0.5 flex h-5 items-center">
-      <Skeleton className="h-3.5 w-24" />
+    <div data-slot="page-header" className="flex flex-wrap items-start justify-between gap-4 px-4 pt-5 pb-3 sm:px-9">
+      {props.children}
     </div>
   )
+}
+
+/** The title and the line under it. */
+export type PageHeaderContentProps = { readonly children: React.ReactNode }
+
+/** The column that holds the title and its line, beside the actions while there is room. */
+export function PageHeaderContent(props: PageHeaderContentProps) {
+  return (
+    <div data-slot="page-header-content" className="min-w-0 flex-1 basis-60">
+      {props.children}
+    </div>
+  )
+}
+
+/** The job the page does, in words. */
+export type PageHeaderTitleProps = { readonly children: React.ReactNode }
+
+/** The page's `h1`: the job ("Review records"), never the file name. */
+export function PageHeaderTitle(props: PageHeaderTitleProps) {
+  return (
+    <h1 data-slot="page-header-title" className="truncate text-xl font-semibold tracking-tight">
+      {props.children}
+    </h1>
+  )
+}
+
+/** The facts the line states, or `loading` while they are on their way. */
+export type PageHeaderLineProps = { readonly children?: React.ReactNode; readonly loading?: boolean }
+
+/**
+ * The one grey line of facts under the title (the file name, a count). While `loading`, a grey bar as tall as the
+ * line holds its place, so the table under it does not move when the facts arrive.
+ */
+export function PageHeaderLine({ children, loading = false }: PageHeaderLineProps) {
+  return loading ? (
+    <div data-slot="page-header-line" className="mt-0.5 flex h-5 items-center">
+      <Skeleton className="h-3.5 w-24" />
+    </div>
+  ) : (
+    <p data-slot="page-header-line" className="mt-0.5 truncate text-sm text-muted-foreground tabular-nums">
+      {children}
+    </p>
+  )
+}
+
+/** The page's buttons, the one filled button last. */
+export type PageHeaderActionsProps = { readonly children: React.ReactNode }
+
+/** The actions at the right of the title, or under it on a phone. */
+export function PageHeaderActions(props: PageHeaderActionsProps) {
+  return (
+    <div data-slot="page-header-actions" className="flex flex-wrap items-center gap-2">
+      {props.children}
+    </div>
+  )
+}
+
+/** What the page already knows while its code is on its way: the title, whether it has a line, whether an action. */
+export type PageHeaderSkeletonProps = {
+  readonly title?: string
+  readonly line?: boolean
+  readonly action?: boolean
 }
 
 /**
- * The top of a screen: the job as the `h1`, one grey line of facts under it, and the actions at the right. `line`
- * is "loading" while its fact is on its way, so the line's place is kept and the table under it does not move. The
- * title asks for 15rem before the actions may sit beside it: on a phone the actions go under it instead of cutting
- * it short.
+ * A page's top while the page's code is on its way, drawn with the header's own parts: its title (a bar when even
+ * that depends on data), the grey line while it loads and the place of an action.
  */
-export function PageHeader(props: {
-  readonly title: string
-  readonly line?: React.ReactNode | "loading"
-  readonly actions?: React.ReactNode
-}) {
+export function PageHeaderSkeleton(props: PageHeaderSkeletonProps) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4 px-4 pt-5 pb-3 sm:px-9">
-      <div className="min-w-0 flex-1 basis-60">
-        <h1 className="truncate text-xl font-semibold tracking-tight">{props.title}</h1>
-        {props.line === undefined ? null : props.line === "loading" ? (
-          <LineSkeleton />
+    <PageHeader>
+      <PageHeaderContent>
+        {props.title === undefined ? (
+          <div className="flex h-7 items-center">
+            <Skeleton className="h-5 w-56" />
+          </div>
         ) : (
-          <p className="mt-0.5 truncate text-sm text-muted-foreground tabular-nums">{props.line}</p>
+          <PageHeaderTitle>{props.title}</PageHeaderTitle>
         )}
-      </div>
-      {props.actions === undefined ? null : <div className="flex flex-wrap items-center gap-2">{props.actions}</div>}
-    </div>
-  )
-}
-
-/** A row of saved views ("All 178", "Ready 137"): each a ghost button that says whether it is the one showing. */
-export function Views(props: { readonly label: string; readonly children: React.ReactNode }) {
-  return (
-    <div role="group" aria-label={props.label} className="flex flex-wrap gap-1 px-4 pb-2 sm:px-8">
-      {props.children}
-    </div>
+        {props.line === true ? <PageHeaderLine loading /> : null}
+      </PageHeaderContent>
+      {props.action === true ? <Skeleton className="h-9 w-28" /> : null}
+    </PageHeader>
   )
 }

@@ -99,9 +99,16 @@ const staged = Effect.gen(function* () {
   return { member, stage, status, commits: () => memory.control.commits.length }
 })
 
+// What a test of a press can fail with: the staging, a read of the import, and each act the test sends.
+type Host = Effect.Success<typeof staged>
+type Acts = "DecideRow" | "UndoRowStep" | "DecideGroup" | "UndoGroup"
+type ActError<K extends Acts> = Effect.Error<ReturnType<Host["member"][K]>>
+type HostError = Effect.Error<typeof staged> | Effect.Error<ReturnType<Host["status"]>>
+
 describe("What a row's act, a row's undo, a group's act and a group's undo answer, through CatalogMemberApi", () => {
-  it.effect("a DecideRow that changes the row names its change; the same press again answers 0, nothing recorded", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a DecideRow that changes the row names its change; the same press again answers 0, nothing recorded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, HostError | ActError<"DecideRow">, Scope.Scope> {
       const { member, status, commits } = yield* staged
       const first = yield* member.DecideRow(press, { commandId: "press-1" })
       expect(first.reply).toEqual({ change: 1 })
@@ -114,11 +121,12 @@ describe("What a row's act, a row's undo, a group's act and a group's undo answe
       const read2 = yield* status({ atLeast: [again] })
       expect(read2).toMatchObject({ changes: 1 })
       expect(commits()).toBe(recorded)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("the same commandId sent twice returns the first reply, and nothing more is committed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the same commandId sent twice returns the first reply, and nothing more is committed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, HostError | ActError<"DecideRow">, Scope.Scope> {
       const { member, status, commits } = yield* staged
       const first = yield* member.DecideRow(press, { commandId: "press-1" })
       const recorded = commits()
@@ -129,11 +137,16 @@ describe("What a row's act, a row's undo, a group's act and a group's undo answe
       const read3 = yield* status({ atLeast: [resent] })
       expect(read3).toMatchObject({ changes: 1 })
       expect(commits()).toBe(recorded)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("an UndoRowStep names its change; the same undo again answers 0, and a resend the first reply", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an UndoRowStep names its change; the same undo again answers 0, and a resend the first reply",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      HostError | ActError<"DecideRow"> | ActError<"UndoRowStep">,
+      Scope.Scope
+    > {
       const { member, status, commits } = yield* staged
       yield* member.DecideRow(press, { commandId: "press-1" })
       const first = yield* member.UndoRowStep(undo, { commandId: "undo-1" })
@@ -148,11 +161,21 @@ describe("What a row's act, a row's undo, a group's act and a group's undo answe
       const read5 = yield* status({ atLeast: [again, resent] })
       expect(read5).toMatchObject({ changes: 2 })
       expect(commits()).toBe(recorded)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("a DecideGroup and its UndoGroup each name their change, and a resend returns the first reply", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a DecideGroup and its UndoGroup each name their change, and a resend returns the first reply",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | HostError
+      | ActError<"DecideRow">
+      | ActError<"UndoRowStep">
+      | ActError<"DecideGroup">
+      | ActError<"UndoGroup">
+      | Effect.Success<ReturnType<Host["member"]["DecideGroup"]>>,
+      Scope.Scope
+    > {
       const { member, status, commits } = yield* staged
       yield* member.DecideRow(press, { commandId: "press-1" })
       yield* member.UndoRowStep(undo, { commandId: "undo-1" })
@@ -178,7 +201,7 @@ describe("What a row's act, a row's undo, a group's act and a group's undo answe
       const read7 = yield* status({})
       expect(read7).toMatchObject({ changes: 4 })
       expect(commits()).toBe(afterUndo)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 })
 

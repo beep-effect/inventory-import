@@ -23,9 +23,9 @@ and the decisions behind them in `DECISIONS.md`.
 | A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/foundation/ui-system/ui/src/components/data-table/`, `packages/catalog/web/src/ItemsPage.screen.tsx` |
 | A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx` |
 | A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
-| Something on its way | `PageHeaderSkeleton`, `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes | `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`) |
+| Something on its way | `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes; `PageHeaderSkeleton` beside the header's parts and `ViewsSkeleton` beside `Views` | `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`), `@inventory/ui/PageHeader` (`PageHeader.component.tsx`), `@inventory/ui/Views` (`Views.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError`; `answeredByLine` in `packages/catalog/web/src/internal/answeredBy.ts` |
-| Every problem of a form at once | `formProblems` and `problemOf`, shown with `FieldError` under each field (the record editor reads its form with `readRecordForm` from the domain instead) | `src/web/lib/Form.rules.ts`, `packages/catalog/web/src/ItemEditor.screen.tsx` |
+| A form and its problems | `@inventory/form`: declare it through the context's `makeForms` factory and open it with the definition's `useForm` | [Forms standard](standards/forms.md), `packages/catalog/web/src/ItemEdit.form.ts` and `ItemEditor.screen.tsx` |
 | Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api`, `@inventory/client/OptimisticAtoms`; `packages/catalog/web/src/Catalog.data.ts`, `packages/access/web/src/Access.data.ts` |
 | Act on selected rows or cells | `ActionBar`, passed to `DataGrid` as `actionBar` | `packages/foundation/ui-system/ui/src/components/action-bar.tsx` |
 | A change before it happens | `ProposedValue`: `<del>` and `<ins>` with hidden "was" and "now" | `packages/foundation/ui-system/ui/src/ProposedValue.component.tsx` |
@@ -350,9 +350,10 @@ const save = useAtomSet(saveRecord)
   before the server answers is optimistic (`optimisticWrite` from `@inventory/client/OptimisticAtoms`); one only the
   server knows (a confirm, a take-back, adding a person by email) is `ask` and shows its progress instead. A write is
   sent again only by `send` and `write`, and only for a failure that may pass.
-- **Every problem of a form at once**: run every field's check (`readRecordForm` in `packages/catalog/contract/src/Item/Item.read.ts`, or
-  `formProblems` from `src/web/lib/Form.rules.ts`), show each under its field with `FieldError`, and send nothing while one is
-  open. In the record editor an empty Name and a price with three decimals are both named after one press.
+- **Every problem of a form at once.** Open the definition with `useForm`. Draw boxes with the bound `TextField`,
+  `LongTextField`, `ChoiceField` and `SwitchField` on `form.AppField`. Use `FormProblem` for problems of the whole form
+  and `SubmitButton` for its submit. The layer marks all invalid boxes on Save, then checks them as the person types.
+  An empty Name and a price with three decimals are both named after one press. [Forms standard](standards/forms.md)
 - **A failure in words**: `sayError(error)` gives `{ title, sentence, problems }` for any failure the browser can
   meet (a typed API error, a refused request with every field named, the network, a server error, an answer that
   could not be read, a file's problem). The screen shows those; the raw failure goes to the console once. A
@@ -360,8 +361,8 @@ const save = useAtomSet(saveRecord)
   the server words `AiUnavailable` with too: no key, a key refused or out of credit, busy, a bad answer, not
   answering), and
   `answeredByLine(answeredBy)` says which path answered ("Answered by the rules: …").
-- **Loading, empty, error, data**: a skeleton in the real boxes while it loads (`@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`): the page
-  header, a table's frame and header with 36px rows, the review's bands, the upload), a sentence and what to do when
+- **Loading, empty, error, data**: a skeleton in the real boxes while it loads (`@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`): a table's
+  frame and header with 36px rows, the review's bands, the upload; the page header's is `PageHeaderSkeleton` in `@inventory/ui/PageHeader`), a sentence and what to do when
   empty, `sayError` with "Try again" (disabled while it refetches) on error.
 
 ## Tables
@@ -431,7 +432,7 @@ bun run check
   repository's bans like our own code (Benjamin, 2026-11-23: "Hold them to the rules"): `bun run check` refuses a
   property that is not `readonly`, a helper that names its subject and is not `dual`, a type assertion, a Promise and
   an `@effect-diagnostics` comment. A component already there is held at the number of places its ledger records
-  (`packages/tooling/tool/cli/ledgers/`), which only falls as it is cleaned; a fresh one has no line in any ledger,
+  (`ledgers/<law>.json` in each package, the root's own for a file of no package), which only falls as it is cleaned; a fresh one has no line in any ledger,
   so write `readonly` on its props and types and fix the rest before `bun run check` passes. Never add it to a ledger.
 - **Never `--overwrite`.** The starter's components were changed after installing (the table grid, the data grid,
   the stepper); an overwrite puts the upstream version back without saying so. `yes n |` keeps them.
@@ -447,7 +448,7 @@ bun run check
   - `components/faceted.tsx`, `components/sortable.tsx`, `components/calendar.tsx`, `components/slider.tsx`
   - batch 2, the data grid: `components/data-grid/` (the files `.oxlintrc.kit.json` names)
   - batch 3, the frame and the form pieces: `hooks/use-mobile.ts`; `components/sidebar.tsx`, `sticky-table.tsx`,
-    `form.tsx`, `field.tsx`, `toggle-group.tsx`, `input-otp.tsx`, `chart.tsx`, `carousel.tsx`
+    `field.tsx`, `toggle-group.tsx`, `input-otp.tsx`, `chart.tsx`, `carousel.tsx`
   - batch 4: `components/stepper.tsx`, `file-upload.tsx`, `tour.tsx`, `action-bar.tsx`; the kit's
     `use-ref-with-init`, `use-value-as-ref` and `use-isomorphic-layout-effect` are deleted (Benjamin, 2026-11-29)
   - every other kit file imports React's values by name (no `import * as React`), its types read through React's

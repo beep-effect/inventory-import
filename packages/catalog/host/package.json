@@ -13,6 +13,8 @@
     "./ImportStoreD1": "./src/ImportStore.adapter.ts",
     "./DraftStoreD1": "./src/DraftStore.adapter.ts",
     "./ItemRowStoreD1": "./src/ItemRowStore.adapter.ts",
+    "./TakeBackPreviewStoreD1": "./src/TakeBackPreviewStore.adapter.ts",
+    "./ConfirmPlanStoreD1": "./src/ConfirmPlanStore.adapter.ts",
     "./ItemStoreD1": "./src/ItemStore.adapter.ts",
     "./Model": "./src/Answerer.adapter.ts",
     "./ItemRow": "./src/internal/itemRow.ts",
@@ -22,7 +24,8 @@
     "./AuditLine": "./src/internal/auditLine.ts",
     "./CatalogTest": "./src/CatalogTest.test-layer.ts",
     "./ImportRows": "./src/internal/importRows.ts",
-    "./Pieces": "./src/internal/pieces.ts"
+    "./Pieces": "./src/internal/pieces.ts",
+    "./UploadMetrics": "./src/Upload.metrics.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -31,6 +34,7 @@
   },
   "dependencies": {
     "@beep/d1": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/openrouter": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",

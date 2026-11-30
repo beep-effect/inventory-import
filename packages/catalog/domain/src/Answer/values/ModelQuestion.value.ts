@@ -18,7 +18,7 @@ export class ModelQuestion extends S.Opaque<ModelQuestion, { readonly brand: uni
     system: S.Option(S.String).pipe(
       S.annotateKey({ description: "What the model is told about its job; none for none" })
     ),
-    maxOutputTokens: S.Option(S.Int).pipe(
+    maxOutputTokens: S.Option(S.Int.check(S.isGreaterThanOrEqualTo(1))).pipe(
       S.annotateKey({ description: "The longest answer it may give; none for the provider's own limit" })
     )
   }).annotate({ identifier: "ModelQuestion", description: "One question for the model" })

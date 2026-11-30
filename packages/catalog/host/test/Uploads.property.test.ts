@@ -26,19 +26,18 @@ describe("an upload's statements", () => {
   it.effect.prop(
     "a cut-off drops an upload exactly when the upload began before it",
     [Arbitrary.schema(UploadInsert), Arbitrary.schema(AbandonedBefore)],
-    ([upload, cutOff]) =>
-      Effect.gen(function* () {
-        const { at } = yield* S.encodeEffect(UploadInsert)(upload)
-        const { before } = yield* S.encodeEffect(AbandonedBefore)(cutOff)
-        const began = momentOf(at)
-        const cut = momentOf(before)
-        assertTrue(O.isSome(began), "expected the tested value to be present")
-        assertTrue(O.isSome(cut), "expected the tested value to be present")
-        {
-          // `importUpload.createdAt < before`, as SQLite compares two texts.
-          expect(Str.Order(at, before) === -1).toBe(began.value < cut.value)
-        }
-      }),
+    Effect.fnUntraced(function* ([upload, cutOff]): Effect.fn.Return<void, S.SchemaError> {
+      const { at } = yield* S.encodeEffect(UploadInsert)(upload)
+      const { before } = yield* S.encodeEffect(AbandonedBefore)(cutOff)
+      const began = momentOf(at)
+      const cut = momentOf(before)
+      assertTrue(O.isSome(began), "expected the tested value to be present")
+      assertTrue(O.isSome(cut), "expected the tested value to be present")
+      {
+        // `importUpload.createdAt < before`, as SQLite compares two texts.
+        expect(Str.Order(at, before) === -1).toBe(began.value < cut.value)
+      }
+    }),
     runs
   )
 })

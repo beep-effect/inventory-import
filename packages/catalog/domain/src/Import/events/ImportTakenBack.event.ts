@@ -5,6 +5,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -44,7 +45,7 @@ export class Event extends Domain.Event(
  *
  * const confirmed = ImportConfirmed.evolve(
  *   ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" }),
- *   ImportConfirmed.Event.make({ change: 1, created: 3, updated: 0, already: 0, notImported: 0, by: "member-1" })
+ *   ImportConfirmed.Event.make({ change: 1, plan: "confirm-1", created: 3, updated: 0, already: 0, notImported: 0, by: "member-1" })
  * )
  * const takeBack = ImportTakenBack.Event.make({
  *   change: 2,
@@ -71,16 +72,30 @@ export const evolve: {
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)
-    ? ImportState.Open.make({ ...s, changes: e.change, confirmedAt: 0, inForce: e.kept, replaced: 0, standing: 0 })
+    ? ImportState.Open.make({
+        ...s,
+        changes: e.change,
+        confirmedAt: 0,
+        confirmedPlan: O.none(),
+        writtenAt: 0,
+        pendingCreates: 0,
+        pendingUpdates: 0,
+        inForce: e.kept,
+        replaced: 0,
+        standing: 0
+      })
     : ImportState.guards.Imported(s)
       ? ImportState.TakenBack.make({
           organizationId: s.organizationId,
+          planHistory: s.planHistory,
           rows: s.rows,
           confirms: s.confirms,
           matching: s.matching,
           columns: s.columns,
           changes: e.change,
           confirmedAt: 0,
+          confirmedPlan: O.none(),
+          writtenAt: 0,
           inForce: e.kept,
           replaced: 0,
           standing: 0,

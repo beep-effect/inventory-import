@@ -227,7 +227,7 @@ const snapshot = Effect.fn("DraftStoreTest.snapshot")(function* (input: {
   const { store, id } = input
   const organization = yield* store.organizationOf(id)
   const facts = yield* store.facts(id)
-  const compared = yield* store.compared(id)
+  const compared = yield* store.compared({ importId: id })
   const read = yield* store.read(id)
   const steps = yield* store.mySteps(id, dana, Infinity, 10)
   const newestOnly = yield* store.mySteps(dana, 100, 1)(id)
@@ -400,8 +400,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
           'model', 'medium', 'From the file', ${dana}, ${at})`
       const { start } = scenario(id)
       yield* d1.write([start])
-      const own = yield* d1.compared(id)
-      const other = yield* d1.compared(otherId)
+      const own = yield* d1.compared({ importId: id })
+      const other = yield* d1.compared({ importId: otherId })
       expect(own.table).toEqual(table)
       expect(A.map(own.storedItems, (item) => item.name)).toEqual(["Prairie bracket"])
       expect(own.createdIds).toEqual(["row-2.1"])
@@ -409,6 +409,64 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       expect(A.map(other.storedItems, (item) => item.name)).toEqual(["Northline bracket"])
       expect(other.createdIds).toEqual([])
       expect(other.suggestions).toEqual([])
+    })
+  )
+
+  it.effect(
+    "materializes one finished upload, keeps its pieces in order, and leaves redelivery inert",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError,
+      Layer.Success<typeof draftDatabase>
+    > {
+      const d1 = yield* DraftStore
+      const sql = yield* SqlClient.SqlClient
+      const id = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
+      const table = yield* stage(
+        new File(
+          ["SKU,Name,Category,UOM,Unit Cost\nABC-1234,Bracket,components,EA,1.20\nABC-5555,Clamp,components,EA,2.00"],
+          fileName
+        )
+      )
+      const { rows, ...head } = table
+      const headJson = yield* S.encodeEffect(StagedHeadJson)(StagedHead.make(head))
+      yield* sql`INSERT INTO importUpload
+        (organizationId, id, actorId, actorName, requestKey, fileName, headJson, rowCount, chunkCount, createdAt)
+        VALUES (${org}, ${id}, ${dana}, 'Name when the upload began', ${id}, ${fileName}, ${headJson}, 2, 2, ${at})`
+      for (const [seq, row] of A.map(rows, (row, seq) => [seq, row] as const)) {
+        const rowsJson = yield* S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))([row])
+        yield* sql`INSERT INTO importUploadChunk (organizationId, uploadId, seq, rowCount, rowsJson)
+          VALUES (${org}, ${id}, ${seq}, 1, ${rowsJson})`
+      }
+      const staged = O.some({ organizationId: org, by: dana })
+      const before = yield* d1.compared({ importId: id, staging: staged })
+      expect(before.table).toEqual(table)
+      const { start } = scenario(id)
+      const detail = `Upload ${id}: 2 rows staged, nothing imported yet`
+      const transfer = DraftWrite.make({
+        ...start,
+        start: O.map(start.start, (one) =>
+          DraftStart.make({ ...one, activity: DraftUploadActivity.make({ ...one.activity, detail }) })
+        ),
+        fromUpload: true
+      })
+      yield* d1.write([transfer, transfer])
+      const after = yield* d1.compared({ importId: id })
+      expect(after.table).toEqual(table)
+      const drafts = yield* sql`SELECT fileName, rowCount, status, needsAtStart FROM importDraft
+        WHERE organizationId = ${org} AND id = ${id}`
+      expect(drafts).toEqual([{ fileName, rowCount: 2, status: "open", needsAtStart: 1 }])
+      const uploads = yield* sql`SELECT id FROM importUpload WHERE organizationId = ${org} AND id = ${id}`
+      const pieces = yield* sql`SELECT seq FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${id}`
+      const lines = yield* sql`SELECT actorName FROM activity WHERE organizationId = ${org} AND detail = ${detail}`
+      expect([uploads, pieces, lines]).toEqual([[], [], [{ actorName: "Dana Whitfield" }]])
+
+      // A cancellation that already removed the upload leaves no empty draft or upload Activity.
+      const cancelled = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
+      const cancelledStart = scenario(cancelled).start
+      yield* d1.write([DraftWrite.make({ ...cancelledStart, fromUpload: true })])
+      const absent = yield* d1.read(cancelled)
+      expect(absent.start).toEqual(O.none())
     })
   )
 

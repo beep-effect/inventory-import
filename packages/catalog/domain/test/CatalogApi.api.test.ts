@@ -17,14 +17,18 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type * as Api from "@alchemy.run/domain/Api"
 
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -94,12 +98,22 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
         planAt: 0,
         shown: "plan",
         plan: "plan",
+        planId: "confirm-1",
         created: 3,
         updated: 0,
         already: 0,
         notImported: 0
       })
     ),
+  AuthorizeConfirmPlanExpiry: (client) =>
+    answer(
+      client.AuthorizeConfirmPlanExpiry({
+        importId,
+        plan: ConfirmId.make("00000000-0000-4000-8000-000000000025")
+      })
+    ),
+  MarkItemsWritten: (client) =>
+    answer(client.MarkItemsWritten({ importId, plan: "confirm-1", created: 0, updated: 0, skipped: [] })),
   TakeBackImport: (client) => answer(client.TakeBackImport({ importId, seen: 0, kept: 0, keptReplaced: 0 })),
   ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),
   RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 })),
@@ -182,18 +196,14 @@ const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unkno
 }
 
 /** The name of an entry an Api serves: a command's tag, a view's, stream's or query's name. */
-const nameOf = (entry: Api.Servable): string => {
-  switch (entry.kind) {
-    case "Command":
-      return entry.tag
-    case "View":
-      return entry.viewName
-    case "Stream":
-      return entry.streamName
-    case "Query":
-      return entry.queryName
-  }
-}
+const nameOf = Match.type<Api.Servable>().pipe(
+  Match.discriminatorsExhaustive("kind")({
+    Command: (entry) => entry.tag,
+    View: (entry) => entry.viewName,
+    Stream: (entry) => entry.streamName,
+    Query: (entry) => entry.queryName
+  })
+)
 
 /**
  * The model on a memory host of its own, and the record of every event a command committed. `clientAs` builds a client
@@ -296,8 +306,12 @@ describe("CatalogApi, served in process through Session", () => {
 
   // The same calls from an editor of Prairie: each is answered by the import's state, and none by who sends it, so
   // the three tests after this one say something about the sender and not about the calls.
-  it.effect("an editor of Prairie is answered every case by the import's state, never as the sender", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an editor of Prairie is answered every case by the import's state, never as the sender",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+    > {
       const { answers, items } = yield* answersOf(sessionAs(ana))
       // Each of the item's four is taken, in turn: created, replaced, restored, removed.
       expect(R.map(items, named)).toEqual(R.map(itemCases, () => "accepted"))
@@ -306,6 +320,8 @@ describe("CatalogApi, served in process through Session", () => {
         MatchColumn: "accepted",
         RecordSuggestion: "accepted",
         ConfirmImport: "ReviewMovedOn",
+        AuthorizeConfirmPlanExpiry: "accepted",
+        MarkItemsWritten: "accepted",
         TakeBackImport: "NotImported",
         ReopenImport: "NotClosed",
         RemoveImport: "ReviewMovedOn",
@@ -317,8 +333,12 @@ describe("CatalogApi, served in process through Session", () => {
     })
   )
 
-  it.effect("with no session every command is refused NotSignedIn, and nothing is committed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "with no session every command is refused NotSignedIn, and nothing is committed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+    > {
       const { answers, items, staged, after } = yield* answersOf(noSession)
       expect(answers).toEqual(R.map(cases, () => ({ refused: "NotSignedIn" })))
       expect(items).toEqual(R.map(itemCases, () => ({ refused: "NotSignedIn" })))
@@ -326,8 +346,12 @@ describe("CatalogApi, served in process through Session", () => {
     })
   )
 
-  it.effect("a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+    > {
       const { answers, items, staged, after } = yield* answersOf(sessionAs(priya))
       expect(answers).toEqual(R.map(cases, () => ({ refused: "NotPermitted", required: "editor" })))
       expect(items).toEqual(R.map(itemCases, () => ({ refused: "NotPermitted", required: "editor" })))
@@ -337,13 +361,15 @@ describe("CatalogApi, served in process through Session", () => {
 
   it.effect(
     "a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
-    () =>
-      Effect.gen(function* () {
-        const { answers, items, staged, after } = yield* answersOf(sessionAs(elena))
-        expect(answers).toEqual(R.map(cases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
-        // An item of Prairie's is answered as one that is not there, the create included.
-        expect(items).toEqual(R.map(itemCases, () => ({ refused: "ItemNotFound" })))
-        expect(after).toBe(staged)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+    > {
+      const { answers, items, staged, after } = yield* answersOf(sessionAs(elena))
+      expect(answers).toEqual(R.map(cases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
+      // An item of Prairie's is answered as one that is not there, the create included.
+      expect(items).toEqual(R.map(itemCases, () => ({ refused: "ItemNotFound" })))
+      expect(after).toBe(staged)
+    })
   )
 })

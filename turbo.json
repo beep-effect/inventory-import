@@ -15,9 +15,8 @@
     // a result stored on one may be replayed on the other (goals/ci-speed).
     "envMode": "strict",
     // Let through and not hashed, because none of them changes whether a task passes:
-    // - `CI` and `GITHUB_ACTIONS`: Vitest refuses to write a new snapshot under CI, and a retried test is reported as
-    //   an annotation on GitHub's runner (vitest.retries.ts). The one task whose answer depends on `CI` is the
-    //   model's `verify`, which names it in its own `env`.
+    // - `CI` and `GITHUB_ACTIONS`: Vitest refuses new snapshots under CI and enables its GitHub Actions reporter on
+    //   GitHub's runner. The model's `verify` names `CI` in its own `env` because it affects the result.
     // - `VITEST_MAX_WORKERS`: how many workers a test run may start; CI gives one (docs/standards/engineering.md).
     // - `LEDGER_BASE`: the commit CI names for the laws with a ledger, which are never replayed.
     // - `JAVA_HOME` and `XDG_CACHE_HOME`: where the reasoner finds Java and keeps its jar; `reason` is never replayed.
@@ -33,112 +32,38 @@
     ]
   },
   "tasks": {
-    // A task with no script anywhere: depending on `^transit` folds every workspace dependency's source into a
-    // task's hash, so a cached check cannot survive a change in a package it imports. Packages export TypeScript
-    // source and never build, so `check` has no `^build` edge to do this.
-    // It also waits for what is installed to hold every patch (`//#patches:installed`, below), and so does every
-    // task that depends on it: the type-check, the tests, the fold, the slow tests and the build.
-    "transit": {
-      "dependsOn": ["^transit", "//#patches:installed"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**"]
-    },
-    // Type-check with the Effect diagnostics.
-    // A package's check may run the repository's own commands (quality strict, laws exports). Their source, and the
-    // kit it is built on, reach the hash through the CLI's own `transit`, and nothing else does it: the root has no
-    // dependency on the CLI, which would put its source into every task's hash, a proof's included (goals/ci-speed).
-    // It waits for each package's drift test of its written-out Encoded types (`//#encoded:write`, below), which git
-    // ignores: the type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
-    "check": {
-      "dependsOn": ["transit", "@beep/repo-cli#transit", "//#encoded:write"],
-      "outputs": []
-    },
-    // oxlint, and the design-system lint in packages with screens. A package's own lint profile is in its files; the
-    // root profiles they extend (the atoms rule, the design lints) are inputs too, so a change to one is not replayed.
-    "lint": {
-      "dependsOn": ["//#patches:installed"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxlintrc*.json"],
-      "outputs": []
-    },
-    // The fast tests. Their limits and retries are the root's (vitest.shared.ts, vitest.retries.ts), which every
-    // package's vitest.config.ts imports. `PROPERTY_RUNS` gives the longest properties fewer runs on a pull request
-    // (vitest.shared.ts), so it is in the hash: a result made at one count is never replayed at the other.
-    // It too waits for `//#encoded:write`, so Vitest never collects a drift test while it is written.
-    "test": {
-      "dependsOn": ["transit", "//#encoded:write"],
-      "env": ["PROPERTY_RUNS"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
-      "outputs": []
-    },
-    // The proofs of a model's rules (`*.prove.test.ts`, the "prove" project of a package's Vitest): minutes on a busy
-    // machine, and part of `bun run check`. No `transit` edge: a proof reads the model's own files and the library, so
-    // a package that has proofs names exactly those in its own turbo.json, and a proof is replayed until one changes.
-    "prove": { "dependsOn": ["//#patches:installed"], "outputs": [] },
-    // The search of a whole model under Verify (`*.verify.test.ts`, the "verify" project): every proof again, then
-    // every short sequence of commands and the longer walks. Longer than the proofs, so only `bun run check:full`
-    // runs it. Like `prove` it has no `transit` edge and names its own inputs, and is replayed until one changes.
-    "verify": { "dependsOn": ["//#patches:installed"], "outputs": [] },
-    // The nightly's longer search of a whole model (`*.explore.test.ts`, the "explore" project): every short sequence
-    // again, then thousands of walks on a seed taken from the day. Never cached: the same files are searched another
-    // way each night. Only the nightly workflow runs it.
-    "explore": { "dependsOn": ["//#patches:installed"], "cache": false, "passThroughEnv": ["EXPLORE_SEED"] },
-    // The mutants of a model: each one change to its code, which its proofs or its stories must notice. A package that
-    // has them names their inputs in its own turbo.json. The sample is in `bun run check:full`; all of them run in
-    // the nightly workflow.
-    "mutants:sample": { "dependsOn": ["//#patches:installed"], "outputs": [] },
-    "mutants": { "dependsOn": ["//#patches:installed"], "outputs": [] },
-    // A long property beside a package's fast tests (`*.fold.test.ts`, the "fold" project): the review's model held
-    // against the review region, over a minute. Like the fast tests it reads its package and what it depends on, so
-    // it is replayed until one of them changes; it is in `bun run check:full`, not in `bun run check`.
-    "fold": {
-      "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
-      "outputs": []
-    },
-    // The slow tests: workerd, a real D1 database and sign-in. Everything they read is in their package or one it
-    // imports, so like the fast tests they are replayed until one of those changes.
-    "test:slow": {
-      "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
-      "outputs": []
-    },
-    // A test that calls a real service on the network (`*.live.test.ts`: the breach check against Have I Been
-    // Pwned). The service's answer is in no file, so a result is never replayed.
-    "test:live": { "dependsOn": ["transit"], "cache": false },
-    // The production build and its identity check. Cloudflare's Vite plugin copies a `.dev.vars` (and a `.env`) it
-    // finds beside the app into `dist`, for `vite preview`; that file holds the workstation's secrets, so it is
-    // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
-    // What the build reads from the environment is in its hash: which of wrangler's environments it builds for, the
-    // bundle report's switch, and the mark Alchemy sets when it runs the build itself.
-    "build": {
-      "dependsOn": ["transit"],
-      "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
-      "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
-    },
-    "dev": { "dependsOn": ["//#patches:installed"], "cache": false, "persistent": true },
-    // Repository checks: root scripts that do not call turbo.
-    // Every file but the scratchpad's: the formatter leaves it alone (.oxfmtrc.json), and an experiment that is not
-    // formatted, or does not parse, fails nothing here.
-    "//#format:check": { "inputs": ["$TURBO_DEFAULT$", "!scratchpad/**"], "outputs": [] },
-    // Vendored kit packages still match the beep-effect files they were copied from (`beep vendor check`).
-    "//#vendor:check": {
+    // The Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash for hash, and the
+    // overrides, the README's table and the lockfile agree with it (`beep vendor alchemy check`). About a second, so
+    // it runs every time and names no inputs.
+    "//#alchemy:check": { "cache": false },
+    // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
+    // (`beep laws assertions`).
+    "//#assertions:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
       "inputs": [
-        "packages/**/vendor.json",
-        "packages/**/package.json",
-        "packages/**/src/**",
-        "packages/**/test/**",
+        ".oxlintrc.assertions.jsonc",
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
     },
-    // The Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash for hash, and the
-    // overrides, the README's table and the lockfile agree with it (`vendor/alchemy/repin.py --check`; needs
-    // python3). A third of a second, so it runs every time and names no inputs.
-    "//#alchemy:check": { "cache": false },
-    // Every stage C ceiling adds up to at most 0: stage C ended on 2026-11-29 (`beep quality ceilings`).
-    "//#ceilings:check": {
-      // The CLI's source is named below; the kit it imports comes with its `transit`, as for a package's `check`.
-      "dependsOn": ["@beep/repo-cli#transit"],
-      "inputs": ["apps/*/strict-ceiling.json", "packages/**/strict-ceiling.json", "packages/tooling/tool/cli/src/**"],
+    // Every block of a model is in the file its ending names, a file with a block's ending holds only that block, and
+    // `.command.ts` and `.external.ts` are kept for their block (`beep laws block-files`).
+    "//#block-files:check": {
+      "inputs": [
+        "packages/**/package.json",
+        "packages/**/src/**/*.{ts,tsx}",
+        "!**/node_modules/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
       "outputs": []
     },
     // Which package may import which (`beep laws boundaries`): every package.json and every import under src and test.
@@ -160,147 +85,42 @@
       ],
       "outputs": []
     },
-    // Every tsconfig that compiles files is named for fallow's type-aware pass, and nothing else is (goals/fallow).
-    "//#fallow-projects:check": {
-      "dependsOn": ["@beep/repo-cli#transit"],
-      "inputs": [".fallowrc.jsonc", "**/tsconfig.json", "**/tsconfig.*.json", "packages/tooling/tool/cli/src/**"],
-      "outputs": []
-    },
-    // Every package with screens is in both lists Tailwind reads class names from (`beep laws screens`).
-    "//#screens:check": {
-      "dependsOn": ["@beep/repo-cli#transit"],
-      "inputs": [
-        "apps/inventory/package.json",
-        "apps/inventory/src/web/index.css",
-        "apps/inventory/vite.config.ts",
-        "packages/**/package.json",
-        "packages/**/src/**/*.tsx",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // Every block of a model is in the file its ending names, a file with a block's ending holds only that block, and
-    // `.command.ts` and `.external.ts` are kept for their block (`beep laws block-files`).
-    "//#block-files:check": {
-      "inputs": [
-        "packages/**/package.json",
-        "packages/**/src/**/*.{ts,tsx}",
-        "!**/node_modules/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each
-    // task of its package that reads it: verify, the mutants, prove (`beep laws model-inputs`). The walk can leave a
-    // package's src, so every code file under packages/ is read.
-    "//#model-inputs:check": {
-      "inputs": [
-        "packages/**/package.json",
-        "packages/**/turbo.json",
-        "packages/**/*.{ts,tsx}",
-        "!**/node_modules/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // Every ref is a DOM ref or a callback that stays the same across draws (`beep laws ref-callbacks`).
-    // Its inputs are the law's own pathspec: every .tsx git would commit, the vendored kit, the skills and the
-    // scratchpad left out; and
-    // every package.json, whose exports name the modules of hooks.
-    "//#refs:check": {
-      "dependsOn": ["@beep/repo-cli#transit"],
-      "inputs": [
-        "**/*.tsx",
-        "!**/node_modules/**",
-        "!packages/foundation/ui-system/ui/src/components/**",
-        "!packages/foundation/ui-system/ui/src/hooks/**",
-        "!.agents/**",
-        "!scratchpad/**",
-        "apps/**/package.json",
-        "packages/**/package.json",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // Absence, starting values and clean-ups are a schema's (`beep laws defaults`): no file holds more fallbacks,
-    // comparisons with null or undefined, Options turned back into missing values, or clean-ups outside a schema than
-    // `defaults-baseline.json` allows it. The baseline only falls.
-    "//#defaults:check": {
-      // Its baseline is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+    // A cause is made text by Formatter.format, never String(cause) (`beep laws cause-string`).
+    "//#cause-string:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
-        "apps/*/src/**/*.{ts,tsx}",
-        "apps/*/test/**/*.{ts,tsx}",
-        "packages/**/src/**/*.{ts,tsx}",
-        "packages/**/test/**/*.{ts,tsx}",
-        "packages/client/**/*.{ts,tsx}",
-        "packages/review/**/*.{ts,tsx}",
-        "packages/foundation/ui-system/ui/**/*.{ts,tsx}",
-        "packages/**/vendor.json",
-        "defaults-baseline.json",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // No `_tag` is told apart or built by hand in our own code and every test (`beep laws tags`), with no file
-    // excepted: a count per file would let one hand-written tag be swapped for another.
-    "//#tags:check": {
-      "inputs": [
-        "apps/*/src/**/*.{ts,tsx}",
-        "apps/*/test/**/*.{ts,tsx}",
-        "packages/**/src/**/*.{ts,tsx}",
-        "packages/**/test/**/*.{ts,tsx}",
-        "packages/client/**/*.{ts,tsx}",
-        "packages/review/**/*.{ts,tsx}",
-        "packages/foundation/ui-system/ui/**/*.{ts,tsx}",
-        "packages/**/vendor.json",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // Every Effect import from its own path under its own name, and every path and React import as
-    // docs/standards/imports.md writes it (`beep laws imports`, docs/standards/effect-imports.md): code, the examples
-    // in its comments, and the standing documents. A package's exports decide which name a test writes (IM-4).
-    "//#imports:check": {
-      "inputs": [
-        "apps/**/*.{ts,tsx,mts,mjs}",
-        "packages/**/*.{ts,tsx,mts,mjs}",
-        "apps/**/package.json",
-        "packages/**/package.json",
-        "packages/**/vendor.json",
-        "*.md",
-        "docs/**/*.md",
-        ".claude/agents/*.md",
-        "bun.lock"
-      ],
-      "outputs": []
-    },
-    // Every version and date written in more than one place equals its one source (`beep version-sync`): the
-    // package.json files, the workflows, the standing documents, the wrangler files, the stacks and the CLI's own
-    // source. The installed @effect/tsgo it compares a `$schema` with is hashed through bun.lock.
-    "//#version-sync": {
-      "inputs": [
-        "packages/foundation/modeling/identity/src/**",
-        "packages/foundation/modeling/schema/src/**",
-        "packages/foundation/modeling/utils/src/**",
-        "package.json",
-        "apps/**/package.json",
-        "packages/**/package.json",
-        ".github/workflows/**",
-        "CLAUDE.md",
-        "AGENTS.md",
-        "README.md",
-        "docs/**/*.md",
-        ".claude/agents/*.md",
-        "tsconfig*.json",
-        "apps/**/tsconfig*.json",
-        "packages/**/tsconfig*.json",
-        "apps/**/wrangler*.jsonc",
-        "packages/**/wrangler*.jsonc",
-        "packages/**/src/**/*.ts",
-        "vendor/alchemy/sources.json",
+        ".gitignore",
         "bun.lock",
-        "!**/node_modules/**"
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every stage C ceiling adds up to at most 0: stage C ended on 2026-11-29 (`beep quality ceilings`).
+    "//#ceilings:check": {
+      // The CLI's source is named below; the kit it imports comes with its `transit`, as for a package's `check`.
+      "dependsOn": ["@beep/repo-cli#transit"],
+      "inputs": ["apps/*/strict-ceiling.json", "packages/**/strict-ceiling.json", "packages/tooling/tool/cli/src/**"],
+      "outputs": []
+    },
+    // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
+    "//#collections:check": {
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
     },
@@ -333,6 +153,45 @@
       ],
       "outputs": []
     },
+    // The root's own .ts files and each package's vitest.config.ts type-check (tsconfig.config.json). Only the
+    // linter of `//#deprecated:check` reads that project otherwise, and an import that does not resolve there would
+    // hide a deprecated call.
+    "//#configs:check": {
+      "dependsOn": ["//#patches:installed"],
+      "inputs": [
+        "tsconfig.config.json",
+        "tsconfig.base.json",
+        "*.ts",
+        "packages/**/*.{ts,tsx}",
+        "packages/**/package.json",
+        "!packages/**/{node_modules,dist}/**",
+        "package.json",
+        "bun.lock"
+      ],
+      "outputs": []
+    },
+    // Scan git-visible text for unresolved conflict markers. Every file is an input.
+    "//#conflict-markers:check": { "outputs": [] },
+    // Absence, starting values and clean-ups are a schema's (`beep laws defaults`): no file holds more fallbacks,
+    // comparisons with null or undefined, Options turned back into missing values, or clean-ups outside a schema than
+    // `defaults-baseline.json` allows it. The baseline only falls.
+    "//#defaults:check": {
+      // Its baseline is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "apps/*/src/**/*.{ts,tsx}",
+        "apps/*/test/**/*.{ts,tsx}",
+        "packages/**/src/**/*.{ts,tsx}",
+        "packages/**/test/**/*.{ts,tsx}",
+        "packages/client/**/*.{ts,tsx}",
+        "packages/review/**/*.{ts,tsx}",
+        "packages/foundation/ui-system/ui/**/*.{ts,tsx}",
+        "packages/**/vendor.json",
+        "defaults-baseline.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // No deprecated API is used (`beep laws deprecated-apis`), read from every file's types: a new `@deprecated` in one
     // file, in a tsconfig's reach or in an installed package changes the answer for a file that did not change. So every
     // code file and tsconfig is an input, in a folder nobody listed too, with every workspace's manifest and what is
@@ -362,92 +221,6 @@
       ],
       "outputs": []
     },
-    // The vocabulary's marks and its one value are used as report 14 section 6.7 says (`beep laws ontology-terms`,
-    // gate 7): every code file git would commit is an input, with what says where an import leads (every
-    // `package.json` and tsconfig), the enrolment list, `.gitignore`, `bun.lock` (the parser's version) and the law's
-    // own source. Left out as for `try:check`: what the law does not read, and what is installed or built.
-    "//#ontology-terms:check": {
-      "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mjs}",
-        "**/package.json",
-        "**/*.json",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // No `try` statement is written (`beep laws try`), in the code or in a doc comment's example, read from each file's
-    // own syntax tree: every code file git would commit is an input, in a folder nobody listed too (`.claude` and
-    // `.codex` among them), with `.gitignore`, `bun.lock` (the parser's version) and the law's own source. Left out
-    // by name: what the law does not read (`.agents`, the scratchpad and theme-init.js), what is installed or built,
-    // and `.claude/worktrees`, which git ignores and which in the main checkout holds every other checkout.
-    "//#try:check": {
-      "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "!apps/inventory/public/theme-init.js",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // No `throw` statement is written (`beep laws throw`), read as `try:check` reads: every code file git would
-    // commit is an input, with `.gitignore`, `bun.lock` (the parser's version) and the law's own source, which names
-    // the vendored kit's folders. Left out by name: what the law does not read (`.agents`, the scratchpad, the kit's
-    // components and hooks, beep-effect's four packages and the helper's file), what is installed or built, and
-    // `.claude/worktrees`.
-    "//#throw:check": {
-      "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "!packages/foundation/ui-system/ui/src/{components,hooks}/**",
-        "!packages/foundation/primitive/types/**",
-        "!packages/foundation/modeling/{identity,schema,utils}/**",
-        "!packages/foundation/testing/test-throw/src/throwInTest.ts",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // No Promise is written (`beep laws promises`), but in the files its lists name: every code file git would commit
-    // is an input, as for the try law, with the law's own source, and what its typed half reads besides: its profile,
-    // every tsconfig and every package.json, so a cached answer is never replayed over a changed one.
-    "//#promises:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
-      "inputs": [
-        ".oxlintrc.promises.jsonc",
-        "**/tsconfig*.json",
-        "**/package.json",
-        "!**/node_modules/**",
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
     // No `@effect-diagnostics` directive turns a rule off (`beep laws diagnostics`), but in the files it lists.
     "//#diagnostics:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -465,8 +238,56 @@
       ],
       "outputs": []
     },
+    // A defect is a tagged error, never a text given to Effect.die (`beep laws die`).
+    "//#die:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    "//#docs:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
+      "inputs": [
+        "DECISIONS.md",
+        "VERDICTS.md",
+        "decisions/**",
+        "docs/**",
+        "explorations/**",
+        "goals/**",
+        "packages/tooling/tool/cli/src/**",
+        ".agents/skills/okf-open-knowledge-format/**"
+      ],
+      "outputs": []
+    },
     // Every helper declared with two values or more takes the one it acts on first and is dual (`beep laws dual`).
     "//#dual:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every emptiness test is a predicate of effect/Array or effect/String (`beep laws empty-checks`).
+    "//#empty-checks:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
@@ -503,8 +324,20 @@
       ],
       "outputs": ["{apps,packages}/**/test/Encoded.types.test.ts", "!**/node_modules/**"]
     },
-    // Every emptiness test is a predicate of effect/Array or effect/String (`beep laws empty-checks`).
-    "//#empty-checks:check": {
+    // Every tsconfig that compiles files is named for fallow's type-aware pass, and nothing else is (goals/fallow).
+    "//#fallow-projects:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
+      "inputs": [".fallowrc.jsonc", "**/tsconfig.json", "**/tsconfig.*.json", "packages/tooling/tool/cli/src/**"],
+      "outputs": []
+    },
+    // Every file of screens exports components only (`beep laws fast-refresh`, `.oxlintrc.fast-refresh.jsonc`).
+    "//#fast-refresh:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false
+    },
+    // Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return, and no function returns Effect.gen
+    // (`beep laws fn-return`).
+    "//#fn-return:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
@@ -516,6 +349,96 @@
         "!packages/**/{dist,.turbo}/**",
         "!.claude/worktrees/**",
         "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Repository checks: root scripts that do not call turbo.
+    // Every file but the scratchpad's: the formatter leaves it alone (.oxfmtrc.json), and an experiment that is not
+    // formatted, or does not parse, fails nothing here.
+    "//#format:check": { "inputs": ["$TURBO_DEFAULT$", "!scratchpad/**"], "outputs": [] },
+    // Every Effect import from its own path under its own name, and every path and React import as
+    // docs/standards/imports.md writes it (`beep laws imports`, docs/standards/effect-imports.md): code, the examples
+    // in its comments, and the standing documents. A package's exports decide which name a test writes (IM-4).
+    "//#imports:check": {
+      "inputs": [
+        "apps/**/*.{ts,tsx,mts,mjs}",
+        "packages/**/*.{ts,tsx,mts,mjs}",
+        "apps/**/package.json",
+        "packages/**/package.json",
+        "packages/**/vendor.json",
+        "*.md",
+        "docs/**/*.md",
+        ".claude/agents/*.md",
+        "bun.lock"
+      ],
+      "outputs": []
+    },
+    // Every file git would commit, so its hash is the whole repository's, the scratchpad's experiments included: a
+    // key in an experiment is refused like any other, and this is the one root task an edit there re-runs.
+    "//#keys:check": { "outputs": [] },
+    // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
+    // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
+    // bun's cache, never the network, and compared with bun.lock byte for byte; the working tree is never written.
+    // bun's own `--frozen-lockfile` misses a workspace's `workspace:*` dependency that bun.lock lacks.
+    "//#lockfile:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
+      "inputs": [
+        "package.json",
+        "apps/**/package.json",
+        "packages/**/package.json",
+        "packages/patches/**",
+        "vendor/alchemy/*.tgz",
+        "bun.lock",
+        "bunfig.toml",
+        "packages/tooling/tool/cli/src/**",
+        "!**/node_modules/**"
+      ],
+      "outputs": []
+    },
+    // A Logger.layer outside the browser keeps the tracer's logger (`beep laws loggers`).
+    "//#loggers:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // A metric is declared in a .metrics.ts file and labelled through the meter helpers (`beep laws metrics`).
+    "//#metrics:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each
+    // task of its package that reads it: verify, the mutants, prove (`beep laws model-inputs`). The walk can leave a
+    // package's src, so every code file under packages/ is read.
+    "//#model-inputs:check": {
+      "inputs": [
+        "packages/**/package.json",
+        "packages/**/turbo.json",
+        "packages/**/*.{ts,tsx}",
+        "!**/node_modules/**",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
@@ -554,8 +477,28 @@
       ],
       "outputs": []
     },
-    // A cause reaches words whole, never through Cause.squash (`beep laws squash`).
-    "//#squash:check": {
+    // The vocabulary's marks and its one value are used as report 14 section 6.7 says (`beep laws ontology-terms`,
+    // gate 7): every code file git would commit is an input, with what says where an import leads (every
+    // `package.json` and tsconfig), the enrolment list, `.gitignore`, `bun.lock` (the parser's version) and the law's
+    // own source. Left out as for `try:check`: what the law does not read, and what is installed or built.
+    "//#ontology-terms:check": {
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mjs}",
+        "**/package.json",
+        "**/*.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every named struct schema is an S.Opaque class (`beep laws opaque-structs`).
+    "//#opaque-structs:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
@@ -571,8 +514,68 @@
       ],
       "outputs": []
     },
-    // A cause is made text by Formatter.format, never String(cause) (`beep laws cause-string`).
-    "//#cause-string:check": {
+    // Every patch to a dependency has its header and its test, is for what bun.lock holds, applies to the kept file
+    // it names, and is what is installed (`beep patches check`, docs/patches.md). The last is read from
+    // node_modules, which no input can stand for: bun leaves a patch out with one warning line and exit 0. So this
+    // runs every time; it takes about a second.
+    "//#patches:check": { "cache": false },
+    // What is in node_modules holds what every registered patch writes (`beep patches installed`). The patch files
+    // are in every task's hash and node_modules is in none, so a task run after a patch changed and before
+    // `bun install` would run on the package as it was and be stored under the new patch's hash, then replayed
+    // after the install. So every task that runs or type-checks code waits for this one, whichever script started
+    // it (`bun run test` and `bun run proofs` too), and a failure here runs none of them: every package task below
+    // (`beep patches check` refuses one that does not), and the two root tasks that read installed types. Never
+    // replayed; under a second. A waiting task takes this one's hash into its own: the files bun applies, which
+    // every task has already, and the root's package.json, which says which file bun applies to which package
+    // (turbo adds a package's own package.json to each of its tasks). So an edit to the root's package.json runs
+    // every task again: without it, a line taken out of `patchedDependencies` would replay results made with the
+    // patch.
+    "//#patches:installed": { "cache": false, "inputs": ["packages/patches/*.patch"] },
+    // Each patch's test fails beside the package with that one patch left out and the others applied (`beep patches
+    // prove`): the patches and their tests, the kept files they are applied to, and what the tests are run with.
+    "//#patches:prove": {
+      "dependsOn": ["@beep/repo-cli#transit"],
+      "inputs": [
+        "packages/patches/**",
+        "!packages/patches/node_modules/**",
+        "vendor/alchemy/*.tgz",
+        "package.json",
+        "bun.lock",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // No home path or private folder is named in the scratchpad (`beep laws private-paths`): every file in it.
+    "//#private-paths:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
+      "inputs": ["scratchpad/**", "!scratchpad/**/node_modules/**", "packages/tooling/tool/cli/src/**"],
+      "outputs": []
+    },
+    // No Promise is written (`beep laws promises`) but in an entry point it names: every code file git would commit
+    // is an input, as for the try law, with the law's own source, and what its typed halves read besides: its profile,
+    // every tsconfig and every package.json, so a cached answer is never replayed over a changed one.
+    "//#promises:check": {
+      // TypeScript's checker also reads the installed packages' types, which turbo does not hash: never replayed.
+      "cache": false,
+      "inputs": [
+        ".oxlintrc.promises.jsonc",
+        "**/tsconfig*.json",
+        "**/package.json",
+        "!**/node_modules/**",
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every property of an object type or an interface is readonly (`beep laws readonly`).
+    "//#readonly:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
@@ -588,42 +591,33 @@
       ],
       "outputs": []
     },
-    // A failure dropped on purpose names its log level (`beep laws swallow`).
-    "//#swallow:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+    // Every ref is a DOM ref or a callback that stays the same across draws (`beep laws ref-callbacks`).
+    // Its inputs are the law's own pathspec: every .tsx git would commit, the vendored kit, the skills and the
+    // scratchpad left out; and
+    // every package.json, whose exports name the modules of hooks.
+    "//#refs:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
       "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "**/*.tsx",
         "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!packages/foundation/ui-system/ui/src/components/**",
+        "!packages/foundation/ui-system/ui/src/hooks/**",
+        "!.agents/**",
+        "!scratchpad/**",
+        "apps/**/package.json",
+        "packages/**/package.json",
         "packages/tooling/tool/cli/src/**"
       ],
+      "outputs": []
+    },
+    // The root's scripts and these tasks are in name order (`beep laws registry-order`), so two lanes' new lines are
+    // at two places and git merges them: the tiers of the check read the root tasks from here (goals/merge-conflicts).
+    "//#registry-order:check": {
+      "inputs": ["package.json", "turbo.json", "packages/tooling/tool/cli/src/**"],
       "outputs": []
     },
     // Every error class with a 4xx status declares how it is reported (`beep laws reporting`).
     "//#reporting:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
-      "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // A defect is a tagged error, never a text given to Effect.die (`beep laws die`).
-    "//#die:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
@@ -656,56 +650,6 @@
       ],
       "outputs": []
     },
-    // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
-    "//#collections:check": {
-      "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return, and no function returns Effect.gen
-    // (`beep laws fn-return`).
-    "//#fn-return:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
-      "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // Every named struct schema is an S.Opaque class (`beep laws opaque-structs`).
-    "//#opaque-structs:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
-      "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
     // Every exported schema exports its types under its own name (`beep laws schema-types`).
     "//#schema-types:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -723,6 +667,40 @@
       ],
       "outputs": []
     },
+    // A scope opened by hand has the guard that closes it on every exit (`beep laws scopes`).
+    "//#scopes:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every package with screens is in both lists Tailwind reads class names from (`beep laws screens`).
+    "//#screens:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
+      "inputs": [
+        "apps/inventory/package.json",
+        "apps/inventory/src/web/index.css",
+        "apps/inventory/vite.config.ts",
+        "packages/**/package.json",
+        "packages/**/src/**/*.tsx",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every runnable thing is a command (`beep laws scripts`): it reads the name of every file git would commit, every
+    // package.json and every workflow, so, as for the key scan, every file is an input. Its ledger is compared with
+    // main's, and main is no file turbo can hash: never replayed from the cache.
+    "//#scripts:check": { "cache": false, "outputs": [] },
     // Every service's shape is a named XShape interface and its layers name each member (`beep laws service-shape`).
     "//#service-shape:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -737,44 +715,6 @@
         "!.claude/worktrees/**",
         "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
         "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // Every property of an object type or an interface is readonly (`beep laws readonly`).
-    "//#readonly:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
-      "inputs": [
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "packages/tooling/tool/cli/src/**"
-      ],
-      "outputs": []
-    },
-    // Every file of screens exports components only (`beep laws fast-refresh`, `.oxlintrc.fast-refresh.jsonc`).
-    "//#fast-refresh:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false
-    },
-    // A type-only import stands on its own line, `import type { A } from "x"` (oxlint, `.oxlintrc.type-imports.jsonc`,
-    // from the root); `type-imports:fix` repairs code.
-    "//#type-imports:check": {
-      "inputs": [
-        ".oxlintrc.type-imports.jsonc",
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**"
       ],
       "outputs": []
     },
@@ -794,13 +734,11 @@
       ],
       "outputs": []
     },
-    // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
-    // (`beep laws assertions`).
-    "//#assertions:check": {
+    // A span attribute is written through the span helpers, whose keys are the registry's (`beep laws span-keys`).
+    "//#span-keys:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
-        ".oxlintrc.assertions.jsonc",
         ".gitignore",
         "bun.lock",
         "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -813,19 +751,169 @@
       ],
       "outputs": []
     },
-    // The root's own .ts files and each package's vitest.config.ts type-check (tsconfig.config.json). Only the linter
-    // above reads that project otherwise, and an import that does not resolve there would hide a deprecated call.
-    "//#configs:check": {
-      "dependsOn": ["//#patches:installed"],
+    // A cause reaches words whole, never through Cause.squash (`beep laws squash`).
+    "//#squash:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
       "inputs": [
-        "tsconfig.config.json",
-        "tsconfig.base.json",
-        "*.ts",
-        "packages/**/*.{ts,tsx}",
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // A failure dropped on purpose names its log level (`beep laws swallow`).
+    "//#swallow:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // No `_tag` is told apart or built by hand in our own code and every test (`beep laws tags`), with no file
+    // excepted: a count per file would let one hand-written tag be swapped for another.
+    "//#tags:check": {
+      "inputs": [
+        "apps/*/src/**/*.{ts,tsx}",
+        "apps/*/test/**/*.{ts,tsx}",
+        "packages/**/src/**/*.{ts,tsx}",
+        "packages/**/test/**/*.{ts,tsx}",
+        "packages/client/**/*.{ts,tsx}",
+        "packages/review/**/*.{ts,tsx}",
+        "packages/foundation/ui-system/ui/**/*.{ts,tsx}",
+        "packages/**/vendor.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // No `throw` statement is written (`beep laws throw`), read as `try:check` reads: every code file git would
+    // commit is an input, with `.gitignore`, `bun.lock` (the parser's version) and the law's own source, which names
+    // the vendored kit's folders. Left out by name: what the law does not read (`.agents`, the scratchpad, the kit's
+    // components and hooks, beep-effect's four packages and the helper's file), what is installed or built, and
+    // `.claude/worktrees`.
+    "//#throw:check": {
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!packages/foundation/ui-system/ui/src/{components,hooks}/**",
+        "!packages/foundation/primitive/types/**",
+        "!packages/foundation/modeling/{identity,schema,utils}/**",
+        "!packages/foundation/testing/test-throw/src/throwInTest.ts",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // No `try` statement is written (`beep laws try`), in the code or in a doc comment's example, read from each file's
+    // own syntax tree: every code file git would commit is an input, in a folder nobody listed too (`.claude` and
+    // `.codex` among them), with `.gitignore`, `bun.lock` (the parser's version) and the law's own source. Left out
+    // by name: what the law does not read (`.agents`, the scratchpad and theme-init.js), what is installed or built,
+    // and `.claude/worktrees`, which git ignores and which in the main checkout holds every other checkout.
+    "//#try:check": {
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!apps/inventory/public/theme-init.js",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // A type-only import stands on its own line, `import type { A } from "x"` (oxlint, `.oxlintrc.type-imports.jsonc`,
+    // from the root); `type-imports:fix` repairs code.
+    "//#type-imports:check": {
+      "inputs": [
+        ".oxlintrc.type-imports.jsonc",
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**"
+      ],
+      "outputs": []
+    },
+    // Vendored kit packages still match the beep-effect files they were copied from (`beep vendor check`).
+    "//#vendor:check": {
+      "inputs": [
+        "packages/**/vendor.json",
         "packages/**/package.json",
-        "!packages/**/{node_modules,dist}/**",
+        "packages/**/src/**",
+        "packages/**/test/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every version and date written in more than one place equals its one source (`beep version-sync`): the
+    // package.json files, the workflows, the standing documents, the wrangler files, the stacks and the CLI's own
+    // source. The installed @effect/tsgo it compares a `$schema` with is hashed through bun.lock.
+    "//#version-sync": {
+      "inputs": [
+        "packages/foundation/modeling/identity/src/**",
+        "packages/foundation/modeling/schema/src/**",
+        "packages/foundation/modeling/utils/src/**",
         "package.json",
-        "bun.lock"
+        "apps/**/package.json",
+        "packages/**/package.json",
+        ".github/workflows/**",
+        "CLAUDE.md",
+        "AGENTS.md",
+        "README.md",
+        "docs/**/*.md",
+        ".claude/agents/*.md",
+        "tsconfig*.json",
+        "apps/**/tsconfig*.json",
+        "packages/**/tsconfig*.json",
+        "apps/**/wrangler*.jsonc",
+        "packages/**/wrangler*.jsonc",
+        "packages/**/src/**/*.ts",
+        "vendor/alchemy/sources.json",
+        "bun.lock",
+        "!**/node_modules/**"
+      ],
+      "outputs": []
+    },
+    // No test waits in real time and no source reads the wall clock (`beep laws waits`), but in the files its ledger
+    // names: every code file under apps/ and packages/ is an input, with its ledger and the law's own source.
+    "//#waits:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "packages/foundation/**/vendor.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/waits.json",
+        "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
     },
@@ -849,7 +937,6 @@
         "$TURBO_ROOT$/apps/*/turbo.json",
         "$TURBO_ROOT$/packages/**/turbo.json",
         "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vitest.retries.ts",
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
@@ -858,99 +945,89 @@
       ],
       "outputs": []
     },
-    // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
-    // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
-    // bun's cache, never the network, and compared with bun.lock byte for byte; the working tree is never written.
-    // bun's own `--frozen-lockfile` misses a workspace's `workspace:*` dependency that bun.lock lacks.
-    "//#lockfile:check": {
-      "dependsOn": ["@beep/repo-cli#transit"],
-      "inputs": [
-        "package.json",
-        "apps/**/package.json",
-        "packages/**/package.json",
-        "packages/patches/**",
-        "vendor/alchemy/*.tgz",
-        "bun.lock",
-        "bunfig.toml",
-        "packages/tooling/tool/cli/src/**",
-        "!**/node_modules/**"
-      ],
+    // The production build and its identity check. Cloudflare's Vite plugin copies a `.dev.vars` (and a `.env`) it
+    // finds beside the app into `dist`, for `vite preview`; that file holds the workstation's secrets, so it is
+    // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
+    // What the build reads from the environment is in its hash: which of wrangler's environments it builds for, the
+    // bundle report's switch, and the mark Alchemy sets when it runs the build itself.
+    // Its `tsc -b` type-checks the tests too, so like `check` it waits for `//#encoded:write`: the drift tests are
+    // git-ignored, and one left by another branch would otherwise be checked as it stands.
+    "build": {
+      "dependsOn": ["transit", "//#encoded:write"],
+      "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
+      "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
+    },
+    // Type-check with the Effect diagnostics.
+    // A package's check may run the repository's own commands (quality strict, laws exports). Their source, and the
+    // kit it is built on, reach the hash through the CLI's own `transit`, and nothing else does it: the root has no
+    // dependency on the CLI, which would put its source into every task's hash, a proof's included (goals/ci-speed).
+    // It waits for each package's drift test of its written-out Encoded types (`//#encoded:write`, above), which git
+    // ignores: the type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
+    "check": {
+      "dependsOn": ["transit", "@beep/repo-cli#transit", "//#encoded:write"],
       "outputs": []
     },
-    // Every patch to a dependency has its header and its test, is for what bun.lock holds, applies to the kept file
-    // it names, and is what is installed (`beep patches check`, docs/patches.md). The last is read from
-    // node_modules, which no input can stand for: bun leaves a patch out with one warning line and exit 0. So this
-    // runs every time; it takes about a second.
-    "//#patches:check": { "cache": false },
-    // What is in node_modules holds what every registered patch writes (`beep patches installed`). The patch files
-    // are in every task's hash and node_modules is in none, so a task run after a patch changed and before
-    // `bun install` would run on the package as it was and be stored under the new patch's hash, then replayed
-    // after the install. So every task that runs or type-checks code waits for this one, whichever script started
-    // it (`bun run test` and `bun run proofs` too), and a failure here runs none of them: every package task above
-    // (`beep patches check` refuses one that does not), and the two root tasks that read installed types. Never
-    // replayed; under a second. A waiting task takes this one's hash into its own: the files bun applies, which
-    // every task has already, and the root's package.json, which says which file bun applies to which package
-    // (turbo adds a package's own package.json to each of its tasks). So an edit to the root's package.json runs
-    // every task again: without it, a line taken out of `patchedDependencies` would replay results made with the
-    // patch.
-    "//#patches:installed": { "cache": false, "inputs": ["packages/patches/*.patch"] },
-    // Each patch's test fails beside the package with that one patch left out and the others applied (`beep patches
-    // prove`): the patches and their tests, the kept files they are applied to, and what the tests are run with.
-    "//#patches:prove": {
-      "dependsOn": ["@beep/repo-cli#transit"],
-      "inputs": [
-        "packages/patches/**",
-        "!packages/patches/node_modules/**",
-        "vendor/alchemy/*.tgz",
-        "package.json",
-        "bun.lock",
-        "packages/tooling/tool/cli/src/**"
-      ],
+    "dev": { "dependsOn": ["//#patches:installed"], "cache": false, "persistent": true },
+    // The nightly's longer search of a whole model (`*.explore.test.ts`, the "explore" project): every short sequence
+    // again, then thousands of walks on a seed taken from the day. Never cached: the same files are searched another
+    // way each night. Only the nightly workflow runs it.
+    "explore": { "dependsOn": ["//#patches:installed"], "cache": false, "passThroughEnv": ["EXPLORE_SEED"] },
+    // A long property beside a package's fast tests (`*.fold.test.ts`, the "fold" project): the review's model held
+    // against the review region, over a minute. Like the fast tests it reads its package and what it depends on, so
+    // it is replayed until one of them changes; it is in `bun run check:full`, not in `bun run check`.
+    "fold": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
-    // No home path or private folder is named in the scratchpad (`beep laws private-paths`): every file in it.
-    "//#private-paths:check": {
-      "dependsOn": ["@beep/repo-cli#transit"],
-      "inputs": ["scratchpad/**", "!scratchpad/**/node_modules/**", "packages/tooling/tool/cli/src/**"],
+    // oxlint, and the design-system lint in packages with screens. A package's own lint profile is in its files; the
+    // root profiles they extend (the atoms rule, the design lints) are inputs too, so a change to one is not replayed.
+    "lint": {
+      "dependsOn": ["//#patches:installed"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxlintrc*.json"],
       "outputs": []
     },
-    // Every file git would commit, so its hash is the whole repository's, the scratchpad's experiments included: a
-    // key in an experiment is refused like any other, and this is the one root task an edit there re-runs.
-    "//#keys:check": { "outputs": [] },
-    // Every runnable thing is a command (`beep laws scripts`): it reads the name of every file git would commit, every
-    // package.json and every workflow, so, as for the key scan, every file is an input. Its ledger is compared with
-    // main's, and main is no file turbo can hash: never replayed from the cache.
-    "//#scripts:check": { "cache": false, "outputs": [] },
-    // No test waits in real time and no source reads the wall clock (`beep laws waits`), but in the files its ledger
-    // names: every code file under apps/ and packages/ is an input, with its ledger and the law's own source.
-    "//#waits:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
-      "inputs": [
-        ".gitignore",
-        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "packages/foundation/**/vendor.json",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "packages/tooling/tool/cli/ledgers/waits.json",
-        "packages/tooling/tool/cli/src/**"
-      ],
+    "mutants": { "dependsOn": ["//#patches:installed"], "outputs": [] },
+    // The mutants of a model: each one change to its code, which its proofs or its stories must notice. A package that
+    // has them names their inputs in its own turbo.json. The sample is in `bun run check:full`; all of them run in
+    // the nightly workflow.
+    "mutants:sample": { "dependsOn": ["//#patches:installed"], "outputs": [] },
+    // The proofs of a model's rules (`*.prove.test.ts`, the "prove" project of a package's Vitest): minutes on a busy
+    // machine, and part of `bun run check`. No `transit` edge: a proof reads the model's own files and the library, so
+    // a package that has proofs names exactly those in its own turbo.json, and a proof is replayed until one changes.
+    "prove": { "dependsOn": ["//#patches:installed"], "outputs": [] },
+    // The fast tests. Their limits are the root's (vitest.shared.ts), which every
+    // package's vitest.config.ts imports. `PROPERTY_RUNS` gives the longest properties fewer runs on a pull request
+    // (vitest.shared.ts), so it is in the hash: a result made at one count is never replayed at the other.
+    // It too waits for `//#encoded:write`, so Vitest never collects a drift test while it is written.
+    "test": {
+      "dependsOn": ["transit", "//#encoded:write"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
-    "//#docs:check": {
-      "dependsOn": ["@beep/repo-cli#transit"],
-      "inputs": [
-        "DECISIONS.md",
-        "VERDICTS.md",
-        "decisions/**",
-        "docs/**",
-        "explorations/**",
-        "goals/**",
-        "packages/tooling/tool/cli/src/**",
-        ".agents/skills/okf-open-knowledge-format/**"
-      ],
+    // A test that calls a real service on the network (`*.live.test.ts`: the breach check against Have I Been
+    // Pwned). The service's answer is in no file, so a result is never replayed.
+    "test:live": { "dependsOn": ["transit"], "cache": false },
+    // The slow tests: workerd, a real D1 database and sign-in. Everything they read is in their package or one it
+    // imports, so like the fast tests they are replayed until one of those changes.
+    "test:slow": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
-    }
+    },
+    // A task with no script anywhere: depending on `^transit` folds every workspace dependency's source into a
+    // task's hash, so a cached check cannot survive a change in a package it imports. Packages export TypeScript
+    // source and never build, so `check` has no `^build` edge to do this.
+    // It also waits for what is installed to hold every patch (`//#patches:installed`, above), and so does every
+    // task that depends on it: the type-check, the tests, the fold, the slow tests and the build.
+    "transit": {
+      "dependsOn": ["^transit", "//#patches:installed"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**"]
+    },
+    // The search of a whole model under Verify (`*.verify.test.ts`, the "verify" project): every proof again, then
+    // every short sequence of commands and the longer walks. Longer than the proofs, so only `bun run check:full`
+    // runs it. Like `prove` it has no `transit` edge and names its own inputs, and is replayed until one changes.
+    "verify": { "dependsOn": ["//#patches:installed"], "outputs": [] }
   }
 }

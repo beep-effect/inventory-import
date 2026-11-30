@@ -10,8 +10,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 
+import type { Layer } from "../src/commands/Laws/Kinds.schema.ts"
 import {
   Placement,
   endingOf,
@@ -80,6 +82,80 @@ describe("the registry of kinds", () => {
       Placement.cases.WrongLayer.make({ ending: "form", heldBy: ["web"] })
     )
     expect(importedBy("form")).toEqual(O.some(["web", "app"]))
+  })
+
+  // The UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29; the app's two, 2026-11-30): no new kind,
+  // more holders. Each holder it adds, and a layer it leaves out of each row, which still refuses the file.
+  const batch: ReadonlyArray<readonly [file: string, joins: ReadonlyArray<Layer>, refuses: Layer]> = [
+    ["src/Items/ItemsTable.component.tsx", ["web"], "domain"],
+    ["src/Items/values/Filter.value.ts", ["web", "review", "app", "library"], "client"],
+    ["src/Clipboard.browser.ts", ["web", "review", "library"], "domain"],
+    ["src/Items/Items.hook.ts", ["web", "app", "library"], "client"],
+    ["src/Review.runtime.ts", ["review", "library"], "kernel"],
+    ["src/Units.data.ts", ["library"], "driver"],
+    ["src/Reader.main.ts", ["web"], "review"]
+  ]
+
+  it("holds each kind of the UI layers' batch in the layers it joins, and still refuses it elsewhere", () => {
+    for (const [file, joins, refuses] of batch) {
+      for (const layer of joins) expect(place({ file, layer })).toEqual(Placement.cases.Held.make({}))
+      expect(Placement.guards.WrongLayer(place({ file, layer: refuses }))).toBe(true)
+    }
+    expect(place({ file: "src/Items/ItemsTable.component.tsx", layer: "host" })).toEqual(
+      Placement.cases.WrongLayer.make({ ending: "component", heldBy: ["web", "review", "app", "library"] })
+    )
+    expect(place({ file: "src/Filter.value.ts", layer: "client" })).toEqual(
+      Placement.cases.WrongLayer.make({
+        ending: "value",
+        heldBy: ["contract", "domain", "web", "review", "app", "library"]
+      })
+    )
+    expect(place({ file: "src/Items.hook.ts", layer: "client" })).toEqual(
+      Placement.cases.WrongLayer.make({ ending: "hook", heldBy: ["web", "driver", "review", "app", "library"] })
+    )
+  })
+
+  // A word that means another thing in a UI layer says so there (`elsewhere`), and keeps its first meaning.
+  it("says what a UI layer's file of the batch holds where the ending first meant another thing", () => {
+    const said = (ending: string, layer: Layer) =>
+      O.flatMap(R.get(kinds, ending), (kind) => R.get(kind.elsewhere, layer))
+    for (const layer of ["web", "review", "app", "library"] as const) {
+      expect(said("value", layer)).toEqual(
+        O.some("one exported UI shape, the file named for it, with its helpers and the lists only it uses")
+      )
+      expect(said("hook", layer)).toEqual(O.some("use<X> functions, each a React hook"))
+    }
+    expect(said("value", "domain")).toEqual(O.none())
+    expect(said("hook", "driver")).toEqual(O.none())
+    expect(said("main", "web")).toEqual(O.some("an entry: the spreadsheet reader's worker"))
+    expect(said("state", "web")).toEqual(
+      O.some(
+        "one machine: State, Message, Intent, initial and update, with the state's own cases, read whole as <Stem>State"
+      )
+    )
+    const aRuntime =
+      "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
+    expect(said("runtime", "review")).toEqual(O.some(aRuntime))
+    expect(said("runtime", "library")).toEqual(O.some(aRuntime))
+  })
+
+  // A slice's web package opens the kinds the app reads of it (explorations/ideal-architecture, 2026-11-30); what the
+  // review region, the client, the kit and the app open is still Benjamin's, asked at each one's step.
+  it("opens from a web package the seven kinds the app reads, and nothing from the other UI layers", () => {
+    const opened = A.filter(R.toEntries(kinds), ([, kind]) => A.contains(kind.exportedBy, "web"))
+    expect(
+      A.sort(
+        A.map(opened, ([ending]) => ending),
+        Order.String
+      )
+    ).toEqual(["atoms", "component", "data", "rules", "runtime", "screen", "state"])
+    const others: ReadonlyArray<Layer> = ["review", "app", "library", "client"]
+    expect(
+      A.filter(R.toEntries(kinds), ([, kind]) => A.some(others, (layer) => A.contains(kind.exportedBy, layer)))
+    ).toEqual([])
+    expect(O.map(R.get(kinds, "value"), (kind) => kind.exportedBy)).toEqual(O.some(["contract", "domain"]))
+    expect(O.map(R.get(kinds, "rules"), (kind) => kind.exportedBy)).toEqual(O.some(["contract", "domain", "web"]))
+    expect(O.map(R.get(kinds, "state"), (kind) => kind.exportedBy)).toEqual(O.some(["domain", "web"]))
   })
 
   it("gives every kind a layer that holds it and someone who may import it", () => {

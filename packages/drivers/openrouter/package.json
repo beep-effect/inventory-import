@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@effect/ai-openrouter": "4.1.7",
     "effect": "catalog:"

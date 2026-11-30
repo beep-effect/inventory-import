@@ -30,13 +30,19 @@ import { Role } from "@inventory/kernel/Role"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
 import { auditLine } from "./internal/auditLine.ts"
+import { $AccessHostId } from "./internal/identity.ts"
+
+const $I = $AccessHostId.create("PeopleStore")
 
 class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
-  S.Struct({ org: OrganizationId, id: MemberId }).annotate({
-    description: "One member of one organization, by id"
-  })
+  S.Struct({
+    org: OrganizationId.pipe(S.annotateKey({ description: "The tenant where the member is looked up" })),
+    id: MemberId.pipe(S.annotateKey({ description: "The member to find in the tenant" }))
+  }).pipe($I.annoteSchema("Scope", { description: "One member of one organization, by id" }))
 ) {}
-const Ids = S.Array(S.Struct({ id: S.String })).annotate({ description: "The ids a write returned" })
+const Ids = S.Array(
+  S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The id reported by the write" })) })
+).pipe($I.annoteSchema("Ids", { description: "The ids a write returned" }))
 
 /**
  * `PeopleStore` over `member` and `user`, each write one atomic batch with its audit line.
@@ -69,7 +75,10 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
       execute: (email) => sql`SELECT id AS userId, name FROM user WHERE lower(email) = ${email}`
     })
     const findMembership = SqlSchema.findOneOption({
-      Request: S.Struct({ org: OrganizationId, userId: UserId }),
+      Request: S.Struct({
+        org: OrganizationId.pipe(S.annotateKey({ description: "The tenant in which to find the membership" })),
+        userId: UserId.pipe(S.annotateKey({ description: "The user whose membership is looked up" }))
+      }),
       Result: Person,
       execute: ({ org, userId }) =>
         sql`${select} WHERE m.organizationId = ${org} AND m.userId = ${userId} AND m.removedAt IS NULL`
@@ -82,12 +91,12 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
 
     const insertMember = D1.statement({
       Request: S.Struct({
-        org: OrganizationId,
-        id: MemberId,
-        userId: UserId,
-        name: DisplayName,
-        role: Role,
-        at: Instant
+        org: OrganizationId.pipe(S.annotateKey({ description: "The tenant the new member joins" })),
+        id: MemberId.pipe(S.annotateKey({ description: "The ID assigned to the new membership" })),
+        userId: UserId.pipe(S.annotateKey({ description: "The account linked to the new membership" })),
+        name: DisplayName.pipe(S.annotateKey({ description: "The name stored on the new membership" })),
+        role: Role.pipe(S.annotateKey({ description: "The role granted when the member joins" })),
+        at: Instant.pipe(S.annotateKey({ description: "The time the new membership was created" }))
       }),
       Result: Ids,
       execute: (r) => sql`INSERT INTO member (id, organizationId, userId, name, role, createdAt)
@@ -100,7 +109,11 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
     })
 
     const updateRole = D1.statement({
-      Request: S.Struct({ org: OrganizationId, member: MemberId, role: Role }),
+      Request: S.Struct({
+        org: OrganizationId.pipe(S.annotateKey({ description: "The tenant where the role changes" })),
+        member: MemberId.pipe(S.annotateKey({ description: "The member whose role changes" })),
+        role: Role.pipe(S.annotateKey({ description: "The role granted by this update" }))
+      }),
       Result: Ids,
       execute: (r) => sql`UPDATE member SET role = ${r.role}
         WHERE organizationId = ${r.org} AND id = ${r.member}
@@ -118,15 +131,21 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
 
     // A member may be removed while they are not the last admin: the audit line and the removal share it.
     const removable = (r: { readonly org: string; readonly member: string }) =>
-      sql`EXISTS (SELECT 1 FROM member WHERE organizationId = ${r.org} AND id = ${r.member} AND removedAt IS NULL
-        AND (role != 'admin' OR ${anotherAdmin(r.org, r.member)}))`
-    const removedLine = auditLine({ sql, guard: removable })
+      sql`organizationId = ${r.org} AND id = ${r.member} AND removedAt IS NULL
+        AND (role != 'admin' OR ${anotherAdmin(r.org, r.member)})`
+    const removedLine = auditLine({
+      sql,
+      guard: (r) => sql`EXISTS (SELECT 1 FROM member WHERE ${removable(r)})`
+    })
     const unlinkMember = D1.statement({
-      Request: S.Struct({ org: OrganizationId, member: MemberId, at: Instant }),
+      Request: S.Struct({
+        org: OrganizationId.pipe(S.annotateKey({ description: "The tenant where the membership ends" })),
+        member: MemberId.pipe(S.annotateKey({ description: "The member whose account is unlinked" })),
+        at: Instant.pipe(S.annotateKey({ description: "The time the membership ended" }))
+      }),
       Result: Ids,
       execute: (r) => sql`UPDATE member SET userId = NULL, removedAt = ${r.at}
-        WHERE organizationId = ${r.org} AND id = ${r.member} AND removedAt IS NULL
-          AND (role != 'admin' OR ${anotherAdmin(r.org, r.member)})
+        WHERE ${removable(r)}
         RETURNING id`
     })
 

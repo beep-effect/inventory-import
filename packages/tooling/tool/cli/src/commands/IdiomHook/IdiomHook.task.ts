@@ -196,10 +196,6 @@ export const idiomHookOutput: {
       if (refusedState || !A.isReadonlyArrayNonEmpty(accepting)) {
         return O.none<string>()
       }
-      yield* Effect.annotateCurrentSpan(
-        "idiomHook.scanners",
-        A.map(accepting, (scanner) => scanner.id)
-      )
       const text = yield* fs.readFileString(file)
       const source = IdiomScanSource.make({ file, text, written: writtenFragments(input) })
       const parsed = parseIdiomSource(file, text)

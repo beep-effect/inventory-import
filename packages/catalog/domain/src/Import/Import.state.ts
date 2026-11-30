@@ -7,9 +7,19 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import type * as Types from "effect/Types"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
+import { ConfirmPlanHistory, unrecordedPlanHistory } from "./values/ConfirmPlanHistory.value.ts"
+
+/** Where every count of an open import starts. */
+const zero = Effect.succeed(0)
+const unrecorded = Effect.succeed(ConfirmPlanHistory.make({ accepted: unrecordedPlanHistory, fenced: "" }))
+const decodedPlanHistory = ConfirmPlanHistory.pipe(S.withDecodingDefaultTypeKey(unrecorded))
+const planHistory = decodedPlanHistory.pipe(S.withConstructorDefault(unrecorded))
 
 /**
  * What every import that was staged and not removed keeps, whatever its status. `replaced` adds each confirm's
@@ -17,6 +27,7 @@ import { Columns } from "./values/Columns.value.ts"
  * senders said.
  */
 const staged = {
+  planHistory,
   organizationId: S.String.pipe(S.annotateKey({ description: "The organization the import belongs to" })),
   rows: S.Natural.pipe(S.annotateKey({ description: "How many rows the file has" })),
   confirms: S.Int.pipe(
@@ -30,6 +41,14 @@ const staged = {
   changes: Change.pipe(S.annotateKey({ description: "The number of its last change" })),
   confirmedAt: Change.pipe(
     S.annotateKey({ description: "The number of the last confirm that stands; 0 when none does" })
+  ),
+  confirmedPlan: S.String.pipe(
+    S.annotateKey({ description: "The staged plan id of the last confirm that stands" }),
+    S.OptionFromOptionalKey
+  ),
+  writtenAt: Change.pipe(
+    S.annotateKey({ description: "The change of the most recent confirm marked written; 0 when none stands" }),
+    S.withDecodingDefaultTypeKey(zero)
   ),
   inForce: S.Natural.pipe(S.annotateKey({ description: "Items its confirms created that are in force" })),
   replaced: S.Natural.pipe(
@@ -49,6 +68,7 @@ const staged = {
 /** The fields shared by staged imports on the wire. */
 declare namespace Staged {
   export interface Encoded {
+    readonly planHistory?: ConfirmPlanHistory.Encoded
     readonly organizationId: string
     readonly rows: number
     readonly confirms: number
@@ -56,6 +76,8 @@ declare namespace Staged {
     readonly columns: Columns.Encoded
     readonly changes: Change.Encoded
     readonly confirmedAt: Change.Encoded
+    readonly confirmedPlan?: string
+    readonly writtenAt?: Change.Encoded
     readonly inForce: number
     readonly replaced: number
     readonly standing: number
@@ -63,9 +85,6 @@ declare namespace Staged {
     readonly topGroup: Change.Encoded
   }
 }
-
-/** Where every count of an open import starts. */
-const zero = Effect.succeed(0)
 
 /**
  * **Details**
@@ -123,15 +142,30 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Open"),
     ...staged,
+    planHistory: decodedPlanHistory.pipe(
+      S.withConstructorDefault(Effect.succeed(ConfirmPlanHistory.make({ accepted: "", fenced: "" })))
+    ),
     confirms: staged.confirms.pipe(S.withConstructorDefault(zero)),
     matching: staged.matching.pipe(S.withConstructorDefault(zero)),
     changes: staged.changes.pipe(S.withConstructorDefault(zero)),
     confirmedAt: staged.confirmedAt.pipe(S.withConstructorDefault(zero)),
+    confirmedPlan: staged.confirmedPlan.pipe(S.withConstructorDefault(Effect.succeedNone)),
+    writtenAt: staged.writtenAt.pipe(S.withConstructorDefault(zero)),
     inForce: staged.inForce.pipe(S.withConstructorDefault(zero)),
     replaced: staged.replaced.pipe(S.withConstructorDefault(zero)),
     standing: staged.standing.pipe(S.withConstructorDefault(zero)),
     lastGroup: staged.lastGroup.pipe(S.withConstructorDefault(zero)),
     topGroup: staged.topGroup.pipe(S.withConstructorDefault(zero)),
+    pendingCreates: S.Natural.pipe(
+      S.annotateKey({ description: "The last standing confirm's planned creates while writes are pending" }),
+      S.withConstructorDefault(zero),
+      S.withDecodingDefaultTypeKey(zero)
+    ),
+    pendingUpdates: S.Natural.pipe(
+      S.annotateKey({ description: "The last standing confirm's planned replacements while writes are pending" }),
+      S.withConstructorDefault(zero),
+      S.withDecodingDefaultTypeKey(zero)
+    ),
     suggestions: S.Int.pipe(
       S.annotateKey({ description: "How many suggestions were recorded in this opening" }),
       S.withConstructorDefault(zero)
@@ -143,6 +177,8 @@ export declare namespace Open {
   export interface Encoded extends Staged.Encoded {
     readonly status: "Open"
     readonly suggestions: number
+    readonly pendingCreates?: number
+    readonly pendingUpdates?: number
   }
 }
 
@@ -229,6 +265,7 @@ export declare namespace TakenBack {
 export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Removed"),
+    planHistory: staged.planHistory,
     organizationId: staged.organizationId
   }).annotate({ description: "An import that was removed" })
 ) {}
@@ -236,6 +273,7 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
 export declare namespace Removed {
   export interface Encoded {
     readonly status: "Removed"
+    readonly planHistory?: ConfirmPlanHistory.Encoded
     readonly organizationId: string
   }
 }
@@ -316,9 +354,9 @@ export const { guards, cases, isAnyOf } = State
  * @category models
  * @since 0.0.0
  */
-export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "Removed"] satisfies ReadonlyArray<
-  State["status"]
->).annotate({ description: "Where an import is in its life, as a status" })
+export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).annotate({
+  description: "Where an import is in its life, as a status"
+})
 /**
  * The decoded value of `Status`: the `status` of one of `State`'s five cases.
  *
@@ -326,6 +364,9 @@ export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "
  * @since 0.0.0
  */
 export type Status = typeof Status.Type
+
+const statusMatchesState: Types.Equals<Status, State["status"]> = true
+void statusMatchesState
 /** `Status` on the wire. */
 export declare namespace Status {
   export type Encoded = "Unstaged" | "Open" | "Imported" | "TakenBack" | "Removed"

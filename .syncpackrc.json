@@ -43,6 +43,16 @@
       "isIgnored": true
     },
     {
+      "label": "The Cloudflare SDK that wrangler pins (wrangler 4 asks for exactly 5.2.0), named by @inventory/patches so its patch (packages/patches/cloudflare) is tested against the build wrangler installs. A newer one here would test a build nothing else uses. To move: when wrangler asks for another version (`bun info wrangler dependencies`), write that one in packages/patches/package.json, re-make or drop the patch (docs/patches.md, \"When a patched dependency moves\"), `bun install`, then `bun run check:full`",
+      "dependencies": ["cloudflare"],
+      "isIgnored": true
+    },
+    {
+      "label": "The Alchemy re-pin (`beep vendor alchemy repin`) deflates with pako so the archives it writes equal zlib 1.x's, byte for byte, and a re-pin to the same commit changes no hash (explorations/ideal-architecture/decisions/2026-11-29-commands-only-repin-deflates-with-pako.md). pako 3 deflates to other bytes: AlchemyRules.test.ts fails on it (10068 bytes for 10215). To move: write the new pako (and @types/pako, or drop it if pako ships its own types) in packages/tooling/tool/cli/package.json, `bun install`, and move only if `bun run --cwd packages/tooling/tool/cli test` passes; otherwise it stays",
+      "dependencies": ["pako", "@types/pako"],
+      "isIgnored": true
+    },
+    {
       "label": "SheetJS publishes at its own address, and the registry's xlsx stopped at 0.18.5. Written as an address and moved by hand. To move: change the address in packages/foundation/modeling/xlsx/package.json to the new file on cdn.sheetjs.com, then `bun install`",
       "dependencies": ["xlsx"],
       "isIgnored": true
@@ -98,7 +108,6 @@
         "react",
         "react-day-picker",
         "react-dom",
-        "react-hook-form",
         "react-resizable-panels",
         "recharts",
         "sonner",

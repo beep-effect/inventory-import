@@ -4,6 +4,7 @@ import * as O from "effect/Option"
 
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
+import type { TestFetch } from "./support/app.ts"
 import { browser, signInApp, signInStart } from "./support/app.ts"
 
 // The test accounts on a deployed test or preview stage (decision "infra, the test accounts' password"), through the
@@ -16,8 +17,9 @@ const dana = "dana@example-works.test"
 layer(signInApp({ ...signInStart, production: true, settings: { TEST_ACCOUNT_PASSWORD: stagePassword } }), {
   timeout: "60 seconds"
 })("a production build with a preview stage's settings", (it) => {
-  it.effect("signs a test account in with the stage's password and not with the repository's", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "signs a test account in with the stage's password and not with the repository's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const stranger = browser("10.0.3.1")
       const known = yield* stranger.send("/api/auth/sign-in/email", {
         method: "POST",
@@ -41,8 +43,9 @@ layer(signInApp({ ...signInStart, production: true, settings: { TEST_ACCOUNT_PAS
     })
   )
 
-  it.effect("makes no account for anyone, and tells the page to offer no test account and no sign-up", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "makes no account for anyone, and tells the page to offer no test account and no sign-up",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const stranger = browser("10.0.3.3")
       const refused = yield* stranger.send("/api/auth/sign-up/email", {
         method: "POST",
@@ -72,8 +75,9 @@ layer(
     timeout: "60 seconds"
   }
 )("a stage with its own password and TEST_ACCOUNTS on", (it) => {
-  it.effect("still offers no test account in one click", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "still offers no test account in one click",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const page = yield* browser("10.0.3.4").send("/api/v1/identity/session", {
         method: "GET",
         body: O.none(),
@@ -87,8 +91,9 @@ layer(
 layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" })(
   "a build with no stage password, as on a developer's machine",
   (it) => {
-    it.effect("signs a test account in with the repository's password, as before", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "signs a test account in with the repository's password, as before",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
         const signIn = yield* browser("10.0.3.5").send("/api/auth/sign-in/email", {
           method: "POST",
           body: O.some({

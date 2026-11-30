@@ -10,7 +10,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import {
   Suggestion,
   suggestionField as suggestionFieldOf,
@@ -42,32 +41,29 @@ import {
   isBooleanField,
   isCountField,
   isDateField,
+  isSku,
   ruleFor
 } from "../CellRules.rules.ts"
 import { keepSome } from "../Mapping.rules.ts"
-import type { ProblemKindId, Proposal } from "../Review.rules.ts"
+import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
+import { Proposal } from "../values/Proposal.value.ts"
 import type { Context, FileRow } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
 const quoted = (text: string): string => (Str.isEmpty(text) ? "An empty cell" : said(text))
 
 /** A fixed rule's proposal: no stored suggestion behind it. */
-const proposal = (parts: Omit<Proposal, "by" | "suggestionId">): Proposal => ({
-  ...parts,
-  by: "rule",
-  suggestionId: O.none()
-})
+const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by" | "suggestionId">): Proposal =>
+  Proposal.make({
+    ...parts,
+    by: "rule",
+    suggestionId: O.none()
+  })
 
 /**
  * The picks of a proposal with one value to take: no other value to pick, no words for it (it speaks for itself),
  * and it writes its own field. A proposal that asks spreads it first and gives what it has.
  */
-const oneReading: Pick<Proposal, "alternatives" | "labels" | "targets"> = {
-  alternatives: [],
-  labels: [],
-  targets: []
-}
-
 /** The kind a form-only fix is filed under, by its field. */
 const ruleKind = (field: Field): ProblemKindId =>
   field === "sku" || field === "name"
@@ -117,20 +113,18 @@ const proposeStored: {
         s.from === row.file[field] &&
         suggestionFits({ kind: s.kind, to: s.to, file: row.file })
     ),
-    (s): Proposal => ({
-      field,
-      kind: Suggestion.guards.name(s) ? "missing" : "category",
-      to: s.to,
-      by: s.by.kind,
-      suggestionId: O.some(s.id),
-      lossless: false,
-      confidence: s.confidence,
-      basis: s.basis,
-      alternatives: [],
-      labels: [],
-      targets: [],
-      group: `${field}:suggested:${row.id}`
-    })
+    (s): Proposal =>
+      Proposal.make({
+        field,
+        kind: Suggestion.guards.name(s) ? "missing" : "category",
+        to: s.to,
+        by: s.by.kind,
+        suggestionId: O.some(s.id),
+        lossless: false,
+        confidence: s.confidence,
+        basis: s.basis,
+        group: `${field}:suggested:${row.id}`
+      })
   )
 )
 
@@ -157,7 +151,6 @@ const proposeByRule: {
               : `${quoted(trimmed)} on ${rows}; ${others} ${to}.`
     return O.some(
       proposal({
-        ...oneReading,
         field,
         kind: ruleKind(field),
         to,
@@ -171,11 +164,10 @@ const proposeByRule: {
   if (Str.isEmpty(trimmed) && field !== "isActive") return O.none()
   if (field === "sku") {
     const upper = inCapitals(trimmed)
-    if (!skuPattern.test(trimmed) && skuPattern.test(upper)) {
+    if (!isSku(trimmed) && isSku(upper)) {
       const also = ctx.countOf("sku", upper)
       return O.some(
         proposal({
-          ...oneReading,
           field,
           kind: "sku",
           to: upper,
@@ -192,7 +184,6 @@ const proposeByRule: {
     if (O.isSome(near)) {
       return O.some(
         proposal({
-          ...oneReading,
           field,
           kind: "category",
           to: near.value,
@@ -213,7 +204,6 @@ const proposeByRule: {
       if (once && O.isSome(readDecimal(asDecimal))) {
         return O.some(
           proposal({
-            ...oneReading,
             field,
             kind: "cost",
             to: digits,
@@ -228,7 +218,6 @@ const proposeByRule: {
       if (O.isSome(readDecimal(digits))) {
         return O.some(
           proposal({
-            ...oneReading,
             field,
             kind: "cost",
             to: digits,
@@ -245,7 +234,6 @@ const proposeByRule: {
       if (O.isSome(readDecimal(asDecimal))) {
         return O.some(
           proposal({
-            ...oneReading,
             field,
             kind: "cost",
             to: asDecimal,
@@ -262,7 +250,6 @@ const proposeByRule: {
     const digits = Str.replaceAll(",", "")(trimmed)
     return O.some(
       proposal({
-        ...oneReading,
         field,
         kind: "number",
         to: digits,
@@ -276,7 +263,6 @@ const proposeByRule: {
   if (isBooleanField(field) && Str.isNonEmpty(trimmed) && text !== "true" && text !== "false") {
     return O.some(
       proposal({
-        ...oneReading,
         field,
         kind: "boolean",
         to: "true",
@@ -298,7 +284,6 @@ const proposeByRule: {
       if (byDay > 0 && byMonth === 0) {
         return O.some(
           proposal({
-            ...oneReading,
             field,
             kind: "date",
             to: dayFirst.value,
@@ -312,7 +297,6 @@ const proposeByRule: {
       if (byMonth > 0 && byDay === 0) {
         return O.some(
           proposal({
-            ...oneReading,
             field,
             kind: "date",
             to: monthFirst.value,
@@ -325,7 +309,6 @@ const proposeByRule: {
       }
       return O.some(
         proposal({
-          ...oneReading,
           field,
           kind: "date",
           to: monthFirst.value,
@@ -345,7 +328,6 @@ const proposeByRule: {
     const date = cellValue(row.file.discontinuedOn)
     return O.some(
       proposal({
-        ...oneReading,
         field,
         kind: "discontinued",
         to: "false",
@@ -374,7 +356,6 @@ const proposeByRule: {
         )
         const asked = O.map(A.head(picks), (head) =>
           proposal({
-            ...oneReading,
             field,
             kind: "vendors",
             to: head.to,

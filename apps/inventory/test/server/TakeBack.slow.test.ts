@@ -11,30 +11,74 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type { SchemaError } from "effect/Schema"
 import * as Str from "effect/String"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 
+import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type {
+  AcceptsTakenBack,
+  AlreadyImported,
+  DraftBusy,
+  DraftMoved,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
+import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
+import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { OrganizationId } from "@inventory/kernel/Ids"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import { digits } from "../support/cost.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { recorded, statusOf } from "./support/model.ts"
+import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a take-back after two confirms", (it) => {
-  it.effect("says every item it removed, in its event and in the audit trail, and Items is empty", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says every item it removed, in its event and in the audit trail, and Items is empty",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"activity" | "imports" | "items">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "items_messy.csv"))
@@ -44,7 +88,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
         .commit({
           params,
           payload: ConfirmRequest.make(
-            { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -65,6 +109,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
           params,
           payload: ConfirmRequest.make(
             {
+              ...pressed(reopened),
               revision: reopened.revision,
               madeOn: { "row-55": reopened.revision },
               set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
@@ -77,9 +122,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       expect([second.takeBack.confirms.length, second.takeBack.removable]).toEqual([2, 156])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(156)
 
-      const back = yield* client.imports
-        .takeBack({ params, payload: { confirms: second.takeBack.confirms } })
-        .pipe(marcus)
+      const back = yield* client.imports.takeBack({ params, payload: takeBackOf(second) }).pipe(marcus)
       const takeBacks = A.filter(back.history, ImportEvent.guards.TakenBack)
       expect(A.map(takeBacks, (event) => [event.removed, event.kept])).toEqual([[156, 0]])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
@@ -96,19 +139,18 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
 
   it.effect(
     "a row with two problems names both: row 56 has two preferred vendors and shares its SKU with row 151",
-    () =>
-      Effect.gen(function* () {
-        const table = yield* stage(new File([messy], "items_messy.csv"))
-        const rows = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] }).rows
-        const leftOutOption = A.findFirst(rows, (row) => row.rowNumber === 56)
-        assertTrue(O.isSome(leftOutOption), "expected leftOut to be present")
-        const leftOut = leftOutOption.value
-        const reason = A.join(leftOut.reasons, " ")
-        expect([
-          Str.includes("vendors are marked preferred")(reason),
-          Str.includes("is also on row 151")(reason)
-        ]).toEqual([true, true])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const table = yield* stage(new File([messy], "items_messy.csv"))
+      const rows = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] }).rows
+      const leftOutOption = A.findFirst(rows, (row) => row.rowNumber === 56)
+      assertTrue(O.isSome(leftOutOption), "expected leftOut to be present")
+      const leftOut = leftOutOption.value
+      const reason = A.join(leftOut.reasons, " ")
+      expect([
+        Str.includes("vendors are marked preferred")(reason),
+        Str.includes("is also on row 151")(reason)
+      ]).toEqual([true, true])
+    })
   )
 })
 
@@ -122,7 +164,9 @@ interface Replacement {
 }
 
 // The clean sample, then a copy whose row 2 (SKU SHH-9574) has another name and cost, replaced as the person chose.
-const replaceRow2 = Effect.fn("test.replaceRow2")(function* (): Effect.fn.Return<
+const importWithReplacement = Effect.fn("test.importWithReplacement")(function* (
+  createAlso: boolean
+): Effect.fn.Return<
   Replacement,
   | Effect.Error<ReturnType<typeof upload>>
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
@@ -136,22 +180,24 @@ const replaceRow2 = Effect.fn("test.replaceRow2")(function* (): Effect.fn.Return
     .commit({
       params: { id: first.id },
       payload: ConfirmRequest.make(
-        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
     .pipe(marcus)
+  const source = createAlso ? Str.replace("GZN-1338,", "AAA-0002,")(clean) : clean
   const copy = Str.replace(
     "SHH-9574,Oak Foam Insert,Oak foam insert for general use.,packaging,EA,12.33,",
     "SHH-9574,Oak Foam Insert XL,Oak foam insert for general use.,packaging,EA,14.10,"
-  )(clean)
-  expect(copy).not.toBe(clean)
+  )(source)
+  expect(copy).not.toBe(source)
   const second = yield* upload({ client, table: yield* stage(new File([copy], "items_changed.csv")) }).pipe(marcus)
   const replaced = yield* client.imports
     .commit({
       params: { id: second.id },
       payload: ConfirmRequest.make(
         {
+          ...pressed(second),
           revision: second.revision,
           madeOn: { "row-2": second.revision },
           set: { "row-2": decisionFromFlags({ stored: "replace" }) },
@@ -164,7 +210,7 @@ const replaceRow2 = Effect.fn("test.replaceRow2")(function* (): Effect.fn.Return
   const replacedResultOption = replaced.result
   assertTrue(O.isSome(replacedResultOption), "expected replacedResult to be present")
   const replacedResult = replacedResultOption.value
-  expect([replacedResult.updated, replacedResult.created]).toEqual([1, 0])
+  expect([replacedResult.updated, replacedResult.created]).toEqual([1, createAlso ? 1 : 0])
   const stored = yield* client.items.list().pipe(marcus)
   const insertOption = A.findFirst(stored, (item) => item.sku === "SHH-9574")
   assertTrue(O.isSome(insertOption), "expected insert to be present")
@@ -173,15 +219,36 @@ const replaceRow2 = Effect.fn("test.replaceRow2")(function* (): Effect.fn.Return
   return { client, marcus, first, second, replaced, insert }
 })
 
+const replaceRow2 = () => importWithReplacement(false)
+
 layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => {
-  it.effect("puts the item back with its original name and cost, and says it restored 1", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "puts the item back with its original name and cost, and says it restored 1",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"items" | "imports" | "activity">
+    > {
       const { client, marcus, first, second, replaced } = yield* replaceRow2()
       expect([replaced.takeBack.removable, replaced.takeBack.restorable, replaced.takeBack.changedCount]).toEqual([
         0, 1, 0
       ])
       const back = yield* client.imports
-        .takeBack({ params: { id: second.id }, payload: { confirms: replaced.takeBack.confirms } })
+        .takeBack({ params: { id: second.id }, payload: takeBackOf(replaced) })
         .pipe(marcus)
       const eventOption = A.findFirst(back.history, ImportEvent.guards.TakenBack)
       assertTrue(O.isSome(eventOption), "expected event to be present")
@@ -210,9 +277,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       const original = yield* client.imports.get({ params: { id: first.id } }).pipe(marcus)
       expect(original.takeBack.removable).toBe(25)
       // A second press finds nothing in force and writes nothing.
-      yield* client.imports
-        .takeBack({ params: { id: second.id }, payload: { confirms: replaced.takeBack.confirms } })
-        .pipe(marcus)
+      yield* client.imports.takeBack({ params: { id: second.id }, payload: takeBackOf(replaced) }).pipe(marcus)
       const recent = yield* client.activity.recent().pipe(marcus)
       expect(A.filter(recent, (e) => e.action === "Took back an import")).toHaveLength(1)
     })
@@ -220,8 +285,29 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
 })
 
 layer(TypedApp)("a take-back of an import whose replaced item was edited since", (it) => {
-  it.effect("keeps the edited item as it is and names it, and restores nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the edited item as it is and names it, and restores nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | ItemNotFound
+      | ItemChanged
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"items" | "imports" | "activity">
+    > {
       const { client, marcus, second, insert } = yield* replaceRow2()
       yield* client.items
         .edit({
@@ -245,7 +331,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       expect([before.takeBack.restorable, before.takeBack.changedCount]).toEqual([0, 1])
       expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["SHH-9574"])
       const back = yield* client.imports
-        .takeBack({ params: { id: second.id }, payload: { confirms: before.takeBack.confirms } })
+        .takeBack({ params: { id: second.id }, payload: takeBackOf(before) })
         .pipe(marcus)
       const eventOption = A.findFirst(back.history, ImportEvent.guards.TakenBack)
       assertTrue(O.isSome(eventOption), "expected event to be present")
@@ -266,6 +352,183 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
       expect(line.detail).toBe("items_changed.csv: removed 0 items, kept 1 that had changed since")
+    })
+  )
+})
+
+layer(TypedApp)("take-back counts from D1", (it) => {
+  it.effect(
+    "counts one edited replacement and one edited creation in their own fields",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof importWithReplacement>> | Effect.Error<ReturnType<TestClient["items"]["edit"]>>,
+      TestApiNeeds<"imports" | "items" | "activity"> | ImportStore
+    > {
+      const { client, marcus, second, insert } = yield* importWithReplacement(true)
+      const store = yield* ImportStore
+      const org = OrganizationId.make("org_prairie")
+      const stored = yield* client.items.list().pipe(marcus)
+      const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
+      assertTrue(O.isSome(created), "expected created to be present")
+
+      yield* client.items
+        .edit({
+          params: { id: insert.id },
+          payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert XL, edited" })
+        })
+        .pipe(marcus)
+      const replacementOnly = yield* store.takeBackCounts(second.id, org)
+      expect(replacementOnly).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 1 }))
+
+      yield* client.items
+        .edit({
+          params: { id: created.value.id },
+          payload: ItemEdit.make({ ...created.value, name: "Poly Label Roll, edited" })
+        })
+        .pipe(marcus)
+      const bothEdited = yield* store.takeBackCounts(second.id, org)
+      expect(bothEdited).toEqual(TakeBackCounts.make({ kept: 1, keptReplaced: 1 }))
+    })
+  )
+})
+
+layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
+  "what a take-back would do now, as TakeBackPreview's store reads it from D1",
+  (it) => {
+    it.effect(
+      "names and counts the edited creation and the edited replacement in one batch, its counts adding up, as takeBackState reads them",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<ReturnType<typeof importWithReplacement>> | Effect.Error<ReturnType<TestClient["items"]["edit"]>>,
+        TestApiNeeds<"imports" | "items" | "activity"> | ImportStore | TakeBackPreviewStore
+      > {
+        const { client, marcus, second, insert } = yield* importWithReplacement(true)
+        const store = yield* ImportStore
+        const org = OrganizationId.make("org_prairie")
+        const previews = yield* TakeBackPreviewStore
+        const previewOf = previews.preview(second.id, org)
+        const before = yield* previewOf
+        const stored = yield* client.items.list().pipe(marcus)
+        const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
+        assertTrue(O.isSome(created), "expected created to be present")
+        yield* client.items
+          .edit({
+            params: { id: insert.id },
+            payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert XL, edited" })
+          })
+          .pipe(marcus)
+        yield* client.items
+          .edit({
+            params: { id: created.value.id },
+            payload: ItemEdit.make({ ...created.value, name: "Poly Label Roll, edited" })
+          })
+          .pipe(marcus)
+        const after = yield* previewOf
+        expect([after.removable, after.restorable]).toEqual([before.removable - 1, before.restorable - 1])
+        expect(
+          A.sort(
+            A.map(after.changed, (item) => item.sku),
+            Str.Order
+          )
+        ).toEqual(["AAA-0002", "SHH-9574"])
+        expect([after.changedCount, after.changedCreatedCount, after.changedReplacedCount]).toEqual([2, 1, 1])
+        expect(after.changedCreatedCount + after.changedReplacedCount).toBe(after.changedCount)
+        // The same statements `ImportStore` runs: no second definition of what a take-back would do.
+        const state = yield* store.takeBackState(second.id, org)
+        const counts = yield* store.takeBackCounts(second.id, org)
+        expect(after).toEqual(
+          TakeBackPreviewRead.make({
+            removable: state.removable,
+            restorable: state.restorable,
+            changed: state.changed,
+            changedCount: state.changedCount,
+            kept: state.kept,
+            keptCount: state.keptCount,
+            changedCreatedCount: counts.kept,
+            changedReplacedCount: counts.keptReplaced
+          })
+        )
+      })
+    )
+  }
+)
+
+layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
+  it.effect(
+    "records ImportTakenBack with what D1 counts; pressed again it writes nothing and answers the import as it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | ItemNotFound
+      | ItemChanged
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"items" | "imports" | "activity"> | Models
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const marcus = as("mem_marcus")
+      const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
+      yield* client.imports
+        .commit({
+          params: { id: staged.id },
+          payload: ConfirmRequest.make(
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(marcus)
+      const stored = yield* client.items.list().pipe(marcus)
+      const firstOption = A.head(stored)
+      assertTrue(O.isSome(firstOption), "expected a stored item")
+      const first = firstOption.value
+      yield* client.items
+        .edit({ params: { id: first.id }, payload: ItemEdit.make({ ...first, name: `${first.name}, edited` }) })
+        .pipe(marcus)
+
+      const shown = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      const back = yield* client.imports
+        .takeBack({ params: { id: staged.id }, payload: takeBackOf(shown) })
+        .pipe(marcus)
+      const stateOption = yield* statusOf({ importId: staged.id, memberId: "mem_marcus" })
+      assertTrue(O.isSome(stateOption), "expected the model to hold the import")
+      expect(stateOption.value).toMatchObject({ status: "TakenBack", removed: stored.length - 1, kept: 1 })
+      const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
+      const tags = A.map(events, (event) => event.tag)
+      expect(tags).toEqual(["ImportStaged", "ImportConfirmed", "ItemsWritten", "ImportTakenBack"])
+      expect(
+        A.map(
+          A.filter(events, (event) => event.tag === "ImportTakenBack"),
+          (event) => event.by
+        )
+      ).toEqual([O.some("mem_marcus")])
+
+      // Pressed again from the screen it read before: nothing is written, and the answer is the import as it is.
+      const again = yield* client.imports
+        .takeBack({ params: { id: staged.id }, payload: takeBackOf(shown) })
+        .pipe(marcus)
+      expect([again.status, again.revision, again.history.length]).toEqual([
+        back.status,
+        back.revision,
+        back.history.length
+      ])
+      const left = yield* client.items.list().pipe(marcus)
+      expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
+      const trail = yield* client.activity.recent().pipe(marcus)
+      expect(A.filter(trail, (entry) => entry.action === "Took back an import")).toHaveLength(1)
+      const after = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
+      expect(A.map(after, (event) => event.tag)).toEqual(tags)
     })
   )
 })

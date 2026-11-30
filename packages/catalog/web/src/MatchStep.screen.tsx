@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
@@ -17,9 +17,16 @@ import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnM
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import { press, registryOf } from "@inventory/client/Api"
 import { toastCause } from "@inventory/client/SayError"
 import { NotSet } from "@inventory/ui/NotSet"
-import { PageHeader } from "@inventory/ui/PageHeader"
+import {
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderContent,
+  PageHeaderLine,
+  PageHeaderTitle
+} from "@inventory/ui/PageHeader"
 import { navigate } from "@inventory/ui/Route"
 import { StatusPill } from "@inventory/ui/StatusPill"
 import { Button } from "@inventory/ui/components/button"
@@ -51,10 +58,17 @@ export function MatchStep(props: {
 }) {
   const { view, table } = props
   const matching = useAtomValue(matchColumn).waiting
-  const matchOne = useAtomSet(matchColumn, { mode: "promiseExit" })
+  const registry = useAtomValue(registryOf)
   const match = (input: { readonly field: Field; readonly column: O.Option<number> }) =>
-    void matchOne({ id: view.id, field: input.field, column: input.column }).then((exit) => {
-      if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
+    press({
+      registry,
+      write: matchColumn,
+      value: { id: view.id, field: input.field, column: input.column },
+      ended: (exit) =>
+        Exit.match(exit, {
+          onSuccess: () => undefined,
+          onFailure: (cause) => toastCause(cause, { lead: O.none() })
+        })
     })
 
   const rows: ReadonlyArray<Row> = A.map(view.mapping, (entry) => ({ match: entry }))
@@ -116,26 +130,26 @@ export function MatchStep(props: {
   const wrongFile = matched === 0 && A.isReadonlyArrayNonEmpty(view.mapping)
   return (
     <div className="flex h-full flex-col">
-      <PageHeader
-        title="Match columns"
-        line={`${view.fileName} · ${matched} of ${view.mapping.length} fields matched`}
-        actions={
-          <>
-            {wrongFile ? (
-              <Button variant="outline" onClick={() => navigate(importAddress(view.id, "upload"), { replace: false })}>
-                Choose another file
-              </Button>
-            ) : null}
-            <Button
-              variant={wrongFile ? "outline" : "default"}
-              disabled={A.isReadonlyArrayNonEmpty(missing)}
-              onClick={() => navigate(importAddress(view.id, "review"), { replace: false })}
-            >
-              Review {view.progress.rows} rows
+      <PageHeader>
+        <PageHeaderContent>
+          <PageHeaderTitle>Match columns</PageHeaderTitle>
+          <PageHeaderLine>{`${view.fileName} · ${matched} of ${view.mapping.length} fields matched`}</PageHeaderLine>
+        </PageHeaderContent>
+        <PageHeaderActions>
+          {wrongFile ? (
+            <Button variant="outline" onClick={() => navigate(importAddress(view.id, "upload"), { replace: false })}>
+              Choose another file
             </Button>
-          </>
-        }
-      />
+          ) : null}
+          <Button
+            variant={wrongFile ? "outline" : "default"}
+            disabled={A.isReadonlyArrayNonEmpty(missing)}
+            onClick={() => navigate(importAddress(view.id, "review"), { replace: false })}
+          >
+            Review {view.progress.rows} rows
+          </Button>
+        </PageHeaderActions>
+      </PageHeader>
       {A.match(missing, {
         onEmpty: () => null,
         onNonEmpty: (missing) => {

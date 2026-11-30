@@ -66,8 +66,9 @@ const mixed = (count: number) =>
   )}`
 
 describe("laws fast-refresh", () => {
-  it.effect("passes a file of components only, and refuses an export beside them that is not one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a file of components only, and refuses an export beside them that is not one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const clean = yield* inTree({ [screen]: components }, inRepository())
       expect(clean).toEqual([expect.stringContaining("out: fast-refresh:check OK")])
       const said = yield* inTree({ [screen]: mixed(1) }, inRepository())
@@ -80,21 +81,26 @@ describe("laws fast-refresh", () => {
   // A JetBrains terminal sets this variable, and oxlint then names each file by a `file://` address of its whole
   // path. The law compares the name with the ledger's, so before it read the report through `oxlintReport` it said of
   // the listed file that it "breaks the rule no more", and printed the new place as an address.
-  it.effect("reads a report whose files are file:// addresses as it reads one with paths from the root", () =>
-    Effect.gen(function* () {
-      vi.stubEnv("TERMINAL_EMULATOR", "JetBrains-JediTerm")
-      const held = { [fastRefreshLedger]: json({ [screen]: 2 }), [screen]: mixed(2) }
-      const kept = yield* inTree(held, inRepository())
-      expect(kept).toEqual([expect.stringContaining("out: fast-refresh:check OK")])
-      const said = yield* inTree({ [screen]: mixed(1) }, inRepository())
-      expect(said).toContain(
-        `err: ${screen}:3  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
-      )
-    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())))
+  it.effect(
+    "reads a report whose files are file:// addresses as it reads one with paths from the root",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, RepoError> {
+        vi.stubEnv("TERMINAL_EMULATOR", "JetBrains-JediTerm")
+        const held = { [fastRefreshLedger]: json({ [screen]: 2 }), [screen]: mixed(2) }
+        const kept = yield* inTree(held, inRepository())
+        expect(kept).toEqual([expect.stringContaining("out: fast-refresh:check OK")])
+        const said = yield* inTree({ [screen]: mixed(1) }, inRepository())
+        expect(said).toContain(
+          `err: ${screen}:3  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
+        )
+      },
+      Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))
+    )
   )
 
-  it.effect("does not read the registry's components and hooks, or code outside the screen folders", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "does not read the registry's components and hooks, or code outside the screen folders",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(
         {
           "packages/foundation/ui-system/ui/src/components/button.tsx": mixed(1),
@@ -107,8 +113,9 @@ describe("laws fast-refresh", () => {
     })
   )
 
-  it.effect("holds a listed file at its number, against its ledger and against main's", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds a listed file at its number, against its ledger and against main's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = { [fastRefreshLedger]: json({ [screen]: 2 }), [screen]: mixed(2) }
       const kept = yield* inTree(held, inRepository())
       expect(kept).toEqual([expect.stringContaining("out: fast-refresh:check OK")])
@@ -126,8 +133,9 @@ describe("laws fast-refresh", () => {
     })
   )
 
-  it.effect("refuses a comment that turns the rule off, and a profile loosened", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a comment that turns the rule off, and a profile loosened",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const off = Str.trim(`oxlint-disable-next-line react/only-export-components`)
       const said = yield* inTree({ [screen]: `${components}// ${off}\nexport const limit = 1\n` }, inRepository())
       expect(said).toContain(

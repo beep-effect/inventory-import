@@ -9,7 +9,19 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vitest.retries.ts",
+        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "$TURBO_ROOT$/package.json"
+      ],
+      "outputs": []
+    },
+    // The patches' mutants, each one wrong reading of a model the prover was taught, run against its patch's test
+    // (docs/patches.md). The runner is the repository's own command (`beep-cli mutants patches`): the CLI's
+    // `transit` brings its source, as the catalog's mutants have it. What else it reads is what the tests read.
+    "mutants": {
+      "dependsOn": ["//#patches:installed", "@beep/repo-cli#transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
         "$TURBO_ROOT$/vendor/alchemy/*.tgz",
         "$TURBO_ROOT$/package.json"
       ],

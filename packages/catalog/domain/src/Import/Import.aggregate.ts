@@ -47,13 +47,16 @@ import {
   EveryChangeHasItsOwnNumber,
   EveryEventSaysWhose,
   NothingIsWrittenBeforeConfirm,
+  OnlyAConfirmWithItemsWrittenIsTakenBack,
   OnlyAnImportWithAConfirmStandingIsTakenBack,
   OnlyAnImportWithNothingInForceIsRemoved,
   OnlyItsOwnOrganizationChangesAnImport,
   TheMatchingMovesOnlyOnAnOpenImport,
   TheRestNameEveryChangeToo
 } from "./Import.transition.ts"
+import * as AuthorizeConfirmPlanExpiry from "./commands/AuthorizeConfirmPlanExpiry.command.ts"
 import * as ConfirmImport from "./commands/ConfirmImport.command.ts"
+import * as MarkItemsWritten from "./commands/MarkItemsWritten.command.ts"
 import * as MatchColumn from "./commands/MatchColumn.command.ts"
 import * as RecordSuggestion from "./commands/RecordSuggestion.command.ts"
 import * as RemoveImport from "./commands/RemoveImport.command.ts"
@@ -62,12 +65,14 @@ import * as StageImport from "./commands/StageImport.command.ts"
 import * as TakeBackImport from "./commands/TakeBackImport.command.ts"
 import * as ActCounted from "./events/ActCounted.event.ts"
 import * as ColumnMatched from "./events/ColumnMatched.event.ts"
+import * as ConfirmPlanFenced from "./events/ConfirmPlanFenced.event.ts"
 import * as GroupCounted from "./events/GroupCounted.event.ts"
 import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
 import * as ImportRemoved from "./events/ImportRemoved.event.ts"
 import * as ImportReopened from "./events/ImportReopened.event.ts"
 import * as ImportStaged from "./events/ImportStaged.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
+import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
 /**
@@ -102,6 +107,7 @@ export class Import extends Domain.Aggregate(
       TheRestNameEveryChangeToo,
       EveryChangeHasItsOwnNumber,
       OnlyAnImportWithAConfirmStandingIsTakenBack,
+      OnlyAConfirmWithItemsWrittenIsTakenBack,
       ATakeBackIsOfEverythingInForce,
       AndOfEverythingReplaced,
       EveryEventSaysWhose,
@@ -125,17 +131,22 @@ export class Import extends Domain.Aggregate(
       MatchColumn.Command,
       RecordSuggestion.Command,
       ConfirmImport.Command,
+      MarkItemsWritten.Command,
+      AuthorizeConfirmPlanExpiry.Command,
       TakeBackImport.Command,
       ReopenImport.Command,
       RemoveImport.Command
     ],
     events: [ActCounted.Event, GroupCounted.Event],
     keyOf: (cmd) => cmd.importId,
+    reply: { AuthorizeConfirmPlanExpiry: AuthorizeConfirmPlanExpiry.reply },
     decide: {
       StageImport: StageImport.decide,
       MatchColumn: MatchColumn.decide,
       RecordSuggestion: RecordSuggestion.decide,
       ConfirmImport: ConfirmImport.decide,
+      MarkItemsWritten: MarkItemsWritten.decide,
+      AuthorizeConfirmPlanExpiry: AuthorizeConfirmPlanExpiry.decide,
       TakeBackImport: TakeBackImport.decide,
       ReopenImport: ReopenImport.decide,
       RemoveImport: RemoveImport.decide
@@ -147,6 +158,8 @@ export class Import extends Domain.Aggregate(
       GroupCounted: GroupCounted.evolve,
       SuggestionRecorded: SuggestionRecorded.evolve,
       ImportConfirmed: ImportConfirmed.evolve,
+      ItemsWritten: ItemsWritten.evolve,
+      ConfirmPlanFenced: ConfirmPlanFenced.evolve,
       ImportTakenBack: ImportTakenBack.evolve,
       ImportReopened: ImportReopened.evolve,
       ImportRemoved: ImportRemoved.evolve

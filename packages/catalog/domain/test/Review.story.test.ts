@@ -7,6 +7,7 @@
 
 import { it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -42,6 +43,7 @@ import {
   NotWhatWasShown,
   PlanBehind
 } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
@@ -51,7 +53,11 @@ import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImpor
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
-import { MoreKeptThanInForce, NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import {
+  ItemsStillBeingWritten,
+  MoreKeptThanInForce,
+  NotImported
+} from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
@@ -60,6 +66,7 @@ import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRe
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
 import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
@@ -226,15 +233,37 @@ const undone = (
 }
 const counts = { created: 155, updated: 0, already: 0, notImported: 45 }
 const confirm = (input: { readonly seen: number; readonly planAt: number }) =>
-  ConfirmImport.Command.make({ importId: id, shown: "155", plan: "155", ...counts, ...input })
+  ConfirmImport.Command.make({
+    importId: id,
+    shown: "155",
+    plan: "155",
+    planId: `confirm-${input.seen + 1}`,
+    ...counts,
+    ...input
+  })
 // A confirm recorded as change `change`, by Ana with the sample's counts, unless `more` says otherwise.
 const confirmedAs: {
   (more: Partial<typeof counts & { readonly by: string }>): (change: number) => ImportConfirmed.Event
   (change: number, more: Partial<typeof counts & { readonly by: string }>): ImportConfirmed.Event
 } = dual(2, (change: number, more: Partial<typeof counts & { readonly by: string }>): ImportConfirmed.Event =>
-  ImportConfirmed.Event.make({ change, ...counts, by: "ana", ...more })
+  ImportConfirmed.Event.make({ change, plan: `confirm-${change}`, ...counts, by: "ana", ...more })
 )
 const confirmed = (change: number) => confirmedAs(change, {})
+const written = (input: { readonly change: number; readonly created: number; readonly updated: number }) =>
+  ItemsWritten.Event.make({
+    plan: `confirm-${input.change}`,
+    created: input.created,
+    updated: input.updated,
+    skipped: []
+  })
+const markWritten = (input: { readonly change: number; readonly created: number; readonly updated: number }) =>
+  MarkItemsWritten.Command.make({
+    importId: id,
+    plan: `confirm-${input.change}`,
+    created: input.created,
+    updated: input.updated,
+    skipped: []
+  })
 const level = (input: {
   readonly change: number
   readonly by: string
@@ -618,6 +647,7 @@ it.effect("an import whose confirm stands is not removed, even when it created n
       life,
       staged,
       confirmedAs(1, { created: 0, already: 155 }),
+      written({ change: 1, created: 0, updated: 0 }),
       ImportReopened.Event.make({ change: 2, by: "ana" })
     ),
     Story.provide(CurrentActor, ana),
@@ -634,7 +664,13 @@ it.effect("an import whose confirm stands is not removed, even when it created n
 )
 it.effect("an import with items in force is not removed: a take-back that keeps some leaves them in force", () =>
   story(
-    Story.given(life, staged, confirmed(1), ImportReopened.Event.make({ change: 2, by: "ana" })),
+    Story.given(
+      life,
+      staged,
+      confirmed(1),
+      written({ change: 1, created: 155, updated: 0 }),
+      ImportReopened.Event.make({ change: 2, by: "ana" })
+    ),
     Story.provide(CurrentActor, ana),
     Story.when(RemoveImport.Command.make({ importId: id, seen: 2 })),
     Story.rejected(HasItemsInForce.make({})),
@@ -673,6 +709,7 @@ it.effect("a plan that would do something else than the button said is refused: 
         importId: id,
         seen: 0,
         planAt: 0,
+        planId: "confirm-1",
         shown: "155 new",
         plan: "155 there",
         created: 0,
@@ -711,6 +748,7 @@ it.effect(
           importId: id,
           seen: 2,
           planAt: 2,
+          planId: "confirm-3",
           shown: "x",
           plan: "x",
           created: 0,
@@ -726,6 +764,7 @@ it.effect(
           importId: id,
           seen: 2,
           planAt: 2,
+          planId: "confirm-3",
           shown: "x",
           plan: "x",
           created: 0,
@@ -736,7 +775,15 @@ it.effect(
       ),
       Story.then(
         life,
-        ImportConfirmed.Event.make({ change: 3, created: 0, updated: 0, already: 154, notImported: 46, by: "ana" })
+        ImportConfirmed.Event.make({
+          change: 3,
+          plan: "confirm-3",
+          created: 0,
+          updated: 0,
+          already: 154,
+          notImported: 46,
+          by: "ana"
+        })
       ),
       Story.when(ReopenImport.Command.make({ importId: id, seen: 3 })),
       Story.then(life, ImportReopened.Event.make({ change: 4, by: "ana" })),
@@ -746,6 +793,7 @@ it.effect(
           importId: id,
           seen: 4,
           planAt: 4,
+          planId: "confirm-5",
           shown: "x",
           plan: "x",
           created: 46,
@@ -759,33 +807,41 @@ it.effect(
 )
 
 // ---- take-back, reopen, remove
-it.effect("a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused", () =>
-  story(
-    Story.given(
-      life,
-      staged,
-      confirmed(1),
-      ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
-      ImportReopened.Event.make({ change: 3, by: "ana" }),
-      confirmed(4)
-    ),
-    Story.provide(CurrentActor, ana),
-    Story.when(TakeBackImport.Command.make({ importId: id, seen: 1, kept: 0, keptReplaced: 0 })),
-    Story.rejected(ReviewMovedOn.make({ last: 4 })),
-    Story.when(ReopenImport.Command.make({ importId: id, seen: 2 })),
-    Story.rejected(ReviewMovedOn.make({ last: 4 })),
-    Story.when(TakeBackImport.Command.make({ importId: id, seen: 4, kept: 0, keptReplaced: 0 })),
-    Story.then(
-      life,
-      ImportTakenBack.Event.make({ change: 5, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
-    ),
-    Story.when(ReopenImport.Command.make({ importId: id, seen: 5 })),
-    Story.then(life, ImportReopened.Event.make({ change: 6, by: "ana" })),
-    Story.when(RemoveImport.Command.make({ importId: id, seen: 5 })),
-    Story.rejected(ReviewMovedOn.make({ last: 6 })),
-    Story.when(RemoveImport.Command.make({ importId: id, seen: 6 })),
-    Story.then(life, ImportRemoved.Event.make({ change: 7, by: "ana" }))
-  )
+it.effect(
+  "a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    Effect.Error<ReturnType<typeof story>>,
+    Effect.Services<ReturnType<typeof story>>
+  > {
+    yield* story(
+      Story.given(
+        life,
+        staged,
+        confirmed(1),
+        ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+        ImportReopened.Event.make({ change: 3, by: "ana" }),
+        confirmed(4),
+        written({ change: 4, created: 155, updated: 0 })
+      ),
+      Story.provide(CurrentActor, ana),
+      Story.when(TakeBackImport.Command.make({ importId: id, seen: 3, kept: 0, keptReplaced: 0 })),
+      Story.rejected(ReviewMovedOn.make({ last: 4 })),
+      Story.when(ReopenImport.Command.make({ importId: id, seen: 2 })),
+      Story.rejected(ReviewMovedOn.make({ last: 4 })),
+      Story.when(TakeBackImport.Command.make({ importId: id, seen: 4, kept: 0, keptReplaced: 0 })),
+      Story.then(
+        life,
+        ImportTakenBack.Event.make({ change: 5, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      ),
+      Story.when(ReopenImport.Command.make({ importId: id, seen: 5 })),
+      Story.then(life, ImportReopened.Event.make({ change: 6, by: "ana" })),
+      Story.when(RemoveImport.Command.make({ importId: id, seen: 5 })),
+      Story.rejected(ReviewMovedOn.make({ last: 6 })),
+      Story.when(RemoveImport.Command.make({ importId: id, seen: 6 })),
+      Story.then(life, ImportRemoved.Event.make({ change: 7, by: "ana" }))
+    )
+  })
 )
 it.effect("a take-back takes back everything in force: the second round's items and the first's", () =>
   story(
@@ -796,6 +852,7 @@ it.effect("a take-back takes back everything in force: the second round's items 
         importId: id,
         seen: 2,
         planAt: 2,
+        planId: "confirm-3",
         shown: "10",
         plan: "10",
         created: 10,
@@ -806,8 +863,20 @@ it.effect("a take-back takes back everything in force: the second round's items 
     ),
     Story.then(
       life,
-      ImportConfirmed.Event.make({ change: 3, created: 10, updated: 0, already: 155, notImported: 35, by: "ana" })
+      ImportConfirmed.Event.make({
+        change: 3,
+        plan: "confirm-3",
+        created: 10,
+        updated: 0,
+        already: 155,
+        notImported: 35,
+        by: "ana"
+      })
     ),
+    Story.when(TakeBackImport.Command.make({ importId: id, seen: 3, kept: 0, keptReplaced: 0 })),
+    Story.rejected(ItemsStillBeingWritten.make({})),
+    Story.when(markWritten({ change: 3, created: 10, updated: 0 })),
+    Story.then(life, written({ change: 3, created: 10, updated: 0 })),
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 3, kept: 0, keptReplaced: 0 })),
     Story.then(
       life,
@@ -825,6 +894,8 @@ it.effect("an import opened again is taken back without confirming it again", ()
   story(
     Story.given(life, staged, confirmed(1), ImportReopened.Event.make({ change: 2, by: "ana" })),
     Story.provide(CurrentActor, ana),
+    Story.when(markWritten({ change: 1, created: 155, updated: 0 })),
+    Story.then(life, written({ change: 1, created: 155, updated: 0 })),
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 2, kept: 5, keptReplaced: 0 })),
     Story.then(
       life,
@@ -840,6 +911,7 @@ it.effect(
         life,
         staged,
         confirmedAs(1, { created: 100, updated: 50, notImported: 50 }),
+        written({ change: 1, created: 100, updated: 50 }),
         ImportReopened.Event.make({ change: 2, by: "ana" })
       ),
       Story.provide(CurrentActor, ana),

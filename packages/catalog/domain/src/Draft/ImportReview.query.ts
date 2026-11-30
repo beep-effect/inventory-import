@@ -35,6 +35,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -50,9 +51,12 @@ import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { itemsOfRow, needsAtStart } from "../Review/Review.rules.ts"
+import { Part } from "../Review/values/Part.value.ts"
+import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
+import { Step } from "../values/Step.value.ts"
 import { reviewDraft } from "./DraftReview.rules.ts"
-import { DraftRows } from "./DraftRows.projection.ts"
+import { DraftRows, reviewFoldAt } from "./DraftRows.projection.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
@@ -65,14 +69,22 @@ import { DraftPlace } from "./values/DraftPlace.value.ts"
  */
 export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: unique symbol }>()(
   S.Struct({
-    needsAtStart: S.Int.pipe(S.annotateKey({ description: "Rows that needed the person when the file was staged" })),
-    needs: S.Int.pipe(S.annotateKey({ description: "Rows that still need the person: decision and cannot together" })),
-    decision: S.Int.pipe(S.annotateKey({ description: "Rows that wait for a proposal or a choice: Needs a decision" })),
-    cannot: S.Int.pipe(S.annotateKey({ description: "Rows that wait for a typed value: Cannot import" })),
-    ready: S.Int.pipe(S.annotateKey({ description: "Rows a confirm would write now" })),
-    fixedRows: S.Int.pipe(S.annotateKey({ description: "Rows with a value a form-only rule changed, still in force" })),
-    fixedCells: S.Int.pipe(S.annotateKey({ description: "Values a form-only rule changed, still in force" })),
-    rows: S.Int.pipe(S.annotateKey({ description: "Record rows in the file: every row but blank and total rows" }))
+    needsAtStart: S.Natural.pipe(
+      S.annotateKey({ description: "Rows that needed the person when the file was staged" })
+    ),
+    needs: S.Natural.pipe(
+      S.annotateKey({ description: "Rows that still need the person: decision and cannot together" })
+    ),
+    decision: S.Natural.pipe(
+      S.annotateKey({ description: "Rows that wait for a proposal or a choice: Needs a decision" })
+    ),
+    cannot: S.Natural.pipe(S.annotateKey({ description: "Rows that wait for a typed value: Cannot import" })),
+    ready: S.Natural.pipe(S.annotateKey({ description: "Rows a confirm would write now" })),
+    fixedRows: S.Natural.pipe(
+      S.annotateKey({ description: "Rows with a value a form-only rule changed, still in force" })
+    ),
+    fixedCells: S.Natural.pipe(S.annotateKey({ description: "Values a form-only rule changed, still in force" })),
+    rows: S.Natural.pipe(S.annotateKey({ description: "Record rows in the file: every row but blank and total rows" }))
   }).annotate({ description: "How far the review is: rows that needed the person at first, and now" })
 ) {}
 /**
@@ -116,6 +128,24 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
     decisions: S.Array(DecisionRow).pipe(
       S.annotateKey({ description: "Every row that holds a decision, as it reads through the groups in force" })
     ),
+    own: S.Record(
+      S.String,
+      S.Struct({
+        change: Change,
+        madeOn: S.Natural.annotateKey({ description: "The matching on which the decision was made" }),
+        by: S.String.annotateKey({ description: "The member who made the decision" }),
+        decision: RowDecision
+      })
+    ).annotateKey({ description: "Each row's own decision before any group is laid over it, by row id" }),
+    groups: S.Array(
+      S.Struct({
+        step: Step,
+        change: Change,
+        madeOn: S.Natural.annotateKey({ description: "The matching on which the group was made" }),
+        by: S.String.annotateKey({ description: "The member who made the group" }),
+        parts: S.Array(Part).annotateKey({ description: "The rows split by the exact patch each got" })
+      })
+    ).annotateKey({ description: "The groups in force at the read's place, oldest first" }),
     takenBack: S.Array(TakenBack).pipe(
       S.annotateKey({ description: "The parts the import's matches took back, oldest match first" })
     ),
@@ -154,6 +184,24 @@ export declare namespace ImportReviewRead {
   export interface Encoded {
     readonly place: DraftPlace.Encoded
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
+    readonly own: Readonly<
+      Record<
+        string,
+        {
+          readonly change: Change.Encoded
+          readonly madeOn: number
+          readonly by: string
+          readonly decision: RowDecision.Encoded
+        }
+      >
+    >
+    readonly groups: ReadonlyArray<{
+      readonly step: Step.Encoded
+      readonly change: Change.Encoded
+      readonly madeOn: number
+      readonly by: string
+      readonly parts: ReadonlyArray<Part.Encoded>
+    }>
     readonly takenBack: ReadonlyArray<TakenBack.Encoded>
     readonly columnsAt: ColumnsAt.Encoded
     readonly fileName: string
@@ -194,7 +242,7 @@ export class ImportReview extends Domain.Query(
   },
   {
     description:
-      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes"
+      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes, with its own row decisions and the groups in force"
   }
 ) {}
 
@@ -212,7 +260,7 @@ export const ImportReviewLive = ImportReview.toLayer(
     const sessions = yield* SessionLookup
     const imports = yield* Import
     const status = yield* ImportStatus
-    return Effect.fn("ImportReview")(function* ({
+    return Effect.fn("ImportReview.read")(function* ({
       importId
     }): Effect.fn.Return<ImportReviewRead, ImportNotFound, CurrentActor> {
       const actor = yield* CurrentActor
@@ -220,34 +268,39 @@ export const ImportReviewLive = ImportReview.toLayer(
       if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
       const written = yield* store.read(importId)
       const facts = yield* store.facts(importId)
-      const compared = yield* store.compared(importId)
-      const { table } = compared
-      // A read without a receipt can come before DraftRows has written the start: it is read from the committed
-      // staging, with the same initial review.
-      const start = yield* O.match(written.start, {
-        onSome: (recorded) => Effect.succeed({ fileName: recorded.fileName, needsAtStart: recorded.needsAtStart }),
-        onNone: Effect.fnUntraced(function* (): Effect.fn.Return<
-          { readonly fileName: string; readonly needsAtStart: number },
-          ImportNotFound
-        > {
+      // Before DraftRows writes the draft, read the upload named by the committed event.
+      const staged = yield* O.match(written.start, {
+        onSome: () => Effect.succeedNone,
+        onNone: Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<ImportStaged.Event>, ImportNotFound> {
           const page = yield* status.list(Import.ref(importId), { take: 1 })
           const first = A.head(page.entries)
           if (O.isNone(first) || !S.is(ImportStaged.Event)(first.value.event)) return yield* notThere
-          return { fileName: first.value.event.fileName, needsAtStart: needsAtStart({ table, itemsOf: itemsOfRow }) }
+          return O.some(first.value.event)
         })
+      })
+      const compared = yield* store.compared({ importId, staging: staged })
+      const { table } = compared
+      const fileName = O.match(written.start, {
+        onSome: (start) => start.fileName,
+        onNone: () => O.match(staged, { onSome: (event) => event.fileName, onNone: () => table.fileName })
+      })
+      const neededAtStart = O.match(written.start, {
+        onSome: (start) => start.needsAtStart,
+        onNone: () => needsAtStart({ table, itemsOf: itemsOfRow })
       })
       const { current, columnsAt, choices } = reviewDraft({ written, facts, compared })
       return ImportReviewRead.make({
         place: written.place,
         decisions: written.decisions,
+        ...reviewFoldAt(facts, written.place.change),
         takenBack: written.takenBack,
         columnsAt,
-        fileName: start.fileName,
+        fileName,
         choices,
         mapping: current.mapping,
         unusedColumns: current.unusedColumns,
         progress: ReviewProgress.make({
-          needsAtStart: start.needsAtStart,
+          needsAtStart: neededAtStart,
           needs: current.counts.needs,
           decision: current.counts.decision,
           cannot: current.counts.cannot,

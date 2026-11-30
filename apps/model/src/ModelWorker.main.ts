@@ -26,16 +26,18 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
 
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 
 import { address } from "./Address.data.ts"
 import { backfillWait } from "./BackfillWait.data.ts"
 import { bindingsFromStack, boundDatabase } from "./Bindings.rules.ts"
 import { catalogStoresOn } from "./Catalog.host.ts"
+import { ConfirmPlanSweep } from "./ConfirmPlanSweep.host.ts"
 import { modelD1 } from "./Database.layer.ts"
-import { workerOn } from "./Models.host.ts"
+import { modelsOn, modelsWorker } from "./Models.host.ts"
 import { modelRetention } from "./Retention.data.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
-import { ModelTelemetry } from "./Telemetry.layer.ts"
+import { ModelObservability } from "./Telemetry.layer.ts"
 
 /**
  * The bindings the stack gives this Worker beyond its own Durable Objects (`Bindings.rules.ts`), from the one entry the stack
@@ -45,6 +47,7 @@ export { ModelWorkerEnv, modelWorkerEnv } from "./Bindings.rules.ts"
 
 /** The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry. */
 export { Collector, ModelWorkerCollector } from "./Telemetry.layer.ts"
+export { traceSamplingRate } from "./TraceSampling.config.ts"
 
 /**
  * The platform of every model of the Worker: Cloudflare's Durable Objects, one set of options (receipts kept for
@@ -88,6 +91,24 @@ const CatalogStoresOnWorker = Layer.unwrap(
   })
 )
 
+const ConfirmPlansOnWorker = Layer.unwrap(
+  Effect.gen(function* () {
+    const env = yield* Cloudflare.WorkerEnvironment
+    return ConfirmPlanStoreD1.pipe(Layer.provide(modelD1(boundDatabase(env))))
+  })
+)
+
+const ModelRuntime = Effect.gen(function* () {
+  const models = modelsOn({
+    platform: DurableObjects,
+    sessions: SessionsOnWorker,
+    catalogStores: CatalogStoresOnWorker
+  })
+  const services = yield* Layer.build(Layer.mergeAll(models, ConfirmPlansOnWorker, ModelObservability))
+  yield* ConfirmPlanSweep.pipe(Effect.provideContext(services))
+  return yield* modelsWorker.pipe(Effect.provideContext(services))
+}).pipe(Effect.scoped)
+
 /**
  * The model's Worker. Its Durable Objects are declared by the platform itself as each model's Layer is built, named
  * after the model: at Domain version 1 one class a model (`Usage.Domain`, `Catalog.Domain`), each block a route of it
@@ -98,10 +119,5 @@ const CatalogStoresOnWorker = Layer.unwrap(
 export default class ModelWorker extends Cloudflare.Worker<ModelWorker>()(
   "ModelWorker",
   bindingsFromStack({ main: import.meta.url, ...address }),
-  workerOn({
-    platform: DurableObjects,
-    sessions: SessionsOnWorker,
-    catalogStores: CatalogStoresOnWorker,
-    telemetry: ModelTelemetry
-  })
+  ModelRuntime
 ) {}

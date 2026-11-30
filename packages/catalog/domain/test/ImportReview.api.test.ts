@@ -15,6 +15,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -22,8 +23,11 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
 
+import type { QueryError } from "@alchemy.run/domain/Api"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
+import { vi } from "vitest"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -46,17 +50,35 @@ import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
+import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import type {
+  DecidedBeforeTheConfirm,
+  GroupedAfter,
+  GroupedSince,
+  NotYourStep,
+  UndoneSince
+} from "@inventory/catalog-domain/Review/Review.rejection"
+import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import type {
+  DecidedSince,
+  NoLongerThere,
+  PutBackSince
+} from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
+import type { ImportReview } from "../src/Draft/ImportReview.query.ts"
 import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
 import { columnsByHeading, skuInA, uomUnit, uomUnitTagsNone } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
@@ -352,8 +374,13 @@ describe("StageImport through CatalogServerApi", () => {
 })
 
 describe("ImportReview, read right after the act it follows", () => {
-  it.effect("a fresh import: no row decided, change 0, the staging's columns, and what it is compared against", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a fresh import: no row decided, change 0, the staging's columns, and what it is compared against",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | S.SchemaError | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
       const { asAna, receipt } = yield* staged
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: receipt.commits })
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
@@ -374,11 +401,25 @@ describe("ImportReview, read right after the act it follows", () => {
           rows: 3
         })
       )
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("an act on a row: that row as decided, under its maker, at its change, and the place at it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an act on a row: that row as decided, under its maker, at its change, and the place at it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | AlreadyStaged
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | GroupedSince
+      | DecidedSince
+      | PutBackSince
+      | NoLongerThere
+      | UndoneSince
+      | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
       const { asAna } = yield* staged
       const act = yield* asAna.member.DecideRow(typeRowThree)
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: act.commits })
@@ -386,11 +427,30 @@ describe("ImportReview, read right after the act it follows", () => {
         decisionRow({ row: "row-3", flags: { edits: { name: "Hex bolt M8" } }, holds: 1, by: "ana" })
       ])
       expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "open" }))
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("an act on a group: each of its rows with the group's decision laid on, once every commit is in", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an act on a group: each of its rows with the group's decision laid on, once every commit is in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | AlreadyStaged
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | ReviewMovedOn
+      | GroupedSince
+      | GroupedAfter
+      | NotYourStep
+      | DecidedBeforeTheConfirm
+      | DecidedSince
+      | PutBackSince
+      | NoLongerThere
+      | UndoneSince
+      | StepTaken
+      | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
       const { asAna } = yield* staged
       const first = yield* asAna.member.DecideRow(typeRowThree)
       yield* asAna.member.ImportReview({ importId }, { atLeast: first.commits })
@@ -402,15 +462,42 @@ describe("ImportReview, read right after the act it follows", () => {
         decisionRow({ row: "row-4", flags: { out: true }, holds: 2, by: "ana" })
       ])
       expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "open" }))
+      expect(read).toMatchObject({
+        own: {
+          "row-3": { change: 1, madeOn: 0, by: "ana", decision: decisionFromFlags({ edits: { name: "Hex bolt M8" } }) }
+        },
+        groups: [
+          {
+            step: "g1",
+            change: 2,
+            madeOn: 0,
+            by: "ana",
+            parts: [{ patch: { kind: "leaveOut" }, rows: ["row-3", "row-4"] }]
+          }
+        ]
+      })
       // Rows 3 and 4 left out: only row 2 still needs the person, as it did at the start.
       expect([read.progress.needsAtStart, read.progress.needs, read.progress.cannot, read.progress.rows]).toEqual([
         3, 1, 1, 3
       ])
-    }).pipe(Effect.scoped)
+      const undo = yield* asAna.member.UndoGroup({ importId, step: "g1", undo: 2, opening: 0, seen: 2 })
+      const after = yield* asAna.member.ImportReview({ importId }, { atLeast: undo.commits })
+      expect(after.place).toEqual(DraftPlace.make({ change: 3, standing: "open" }))
+      expect(after.groups).toEqual([])
+      expect(after.own).toEqual(read.own)
+      expect(after.decisions).toEqual([
+        decisionRow({ row: "row-3", flags: { edits: { name: "Hex bolt M8" } }, holds: 1, by: "ana" })
+      ])
+    }, Effect.scoped)
   )
 
-  it.effect("a match: the columns at the staging and at the new matching, the place at the match", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a match: the columns at the staging and at the new matching, the place at the match",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | S.SchemaError | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
       const { asAna } = yield* staged
       const match = yield* asAna.member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: match.commits })
@@ -421,13 +508,18 @@ describe("ImportReview, read right after the act it follows", () => {
         MatchingColumns.make({ matching: 1, change: 1, columns: byHand })
       ])
       expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "open" }))
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 })
 
 describe("ImportReview, the review it runs", () => {
-  it.effect("a hand match: the choices read back from the columns, each with its matching, and the mapping", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a hand match: the choices read back from the columns, each with its matching, and the mapping",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
       const { asAna } = yield* staged
       const first = yield* asAna.member.MatchColumn({ importId, columns: uomUnit, saw: 0, opening: 0 })
       yield* asAna.member.ImportReview({ importId }, { atLeast: first.commits })
@@ -451,32 +543,52 @@ describe("ImportReview, the review it runs", () => {
       ])
       expect(read.fileName).toBe("items.csv")
       expect(A.map(read.unusedColumns, (column) => column.index)).toEqual([3, 4, 5, 7, 8, 9])
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 })
 
 describe("ImportReview, when a fact is past the place", () => {
-  it.effect("a match the place has not passed is not among the columns (its fact set by hand on the twin)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a match and group past the place stay out of the first read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | S.SchemaError | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
       const { asAna, receipt, written } = yield* staged
       yield* asAna.member.ImportReview({ importId }, { atLeast: receipt.commits })
       // A match's fact written while an act on a group before it waits for its rows: the place stays at 0.
       const later = DraftFact.cases.Matched.make({ matching: 1, change: 3, columns: skuInA })
+      const laterGroup = DraftFact.cases.Group.make({
+        step: "g1",
+        change: 2,
+        by: "ana",
+        madeOn: 0,
+        label: "2 rows",
+        patch: leaveOutPatch,
+        rows: rowsThreeAndFour
+      })
       yield* Ref.update(written, (state) => ({
         ...state,
-        facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later])
+        facts: HashMap.modify(state.facts, importId, (facts) => [...facts, later, laterGroup])
       }))
       const read = yield* asAna.member.ImportReview({ importId })
       const byHeading = yield* columnsOf(columnsByHeading)
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
-    }).pipe(Effect.scoped)
+      expect(read).toMatchObject({ own: {}, groups: [] })
+    }, Effect.scoped)
   )
 })
 
 describe("ImportReview, on an import the twin holds no file for", () => {
-  it.effect("reads as a file of no columns: no choices, nothing to count, and no defect", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads as a file of no columns: no choices, nothing to count, and no defect",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
       const { asAna } = yield* staged
       const receipt = yield* asAna.server.StageImport({
         importId: noFileStaged,
@@ -488,22 +600,32 @@ describe("ImportReview, on an import the twin holds no file for", () => {
       expect(read.fileName).toBe("items.csv")
       expect(read.choices).toEqual([])
       expect(read.progress.rows).toBe(0)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 })
 
 describe("ImportReview, who may read it", () => {
-  it.effect("a viewer of the import's organization reads it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a viewer of the import's organization reads it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
       const { clientsAs, receipt } = yield* staged
       const asPriya = yield* clientsAs(sessionAs(priya))
       const read = yield* asPriya.member.ImportReview({ importId }, { atLeast: receipt.commits })
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("another organization's member, an import never staged, and a member removed since read the same", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "another organization's member, an import never staged, and a member removed since read the same",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError,
+      Scope.Scope
+    > {
       const { asAna, clientsAs, remove, receipt } = yield* staged
       const asElena = yield* clientsAs(sessionAs(elena))
       const another = yield* answer(asElena.member.ImportReview({ importId }, { atLeast: receipt.commits }))
@@ -513,16 +635,21 @@ describe("ImportReview, who may read it", () => {
       yield* remove(ana)
       const removedSince = yield* answer(asAna.member.ImportReview({ importId }))
       expect(removedSince).toEqual(notThere)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("nobody signed in is refused before the import is looked at", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "nobody signed in is refused before the import is looked at",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError,
+      Scope.Scope
+    > {
       const { clientsAs } = yield* staged
       const nobody = yield* clientsAs(noSession)
       const refused = yield* answer(nobody.member.ImportReview({ importId }))
       expect(refused).toEqual({ refused: "NotSignedIn" })
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 })
 
@@ -547,23 +674,40 @@ const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
 describe("ImportReview, when the rows do not come", () => {
   it.effect(
     "a read after a staging the projection never handles fails ConsistencyTimeout, the staging still committed",
-    () =>
-      Effect.gen(function* () {
-        const host = yield* hostedOn(stalled)
-        const asAna = yield* host.clientsAs(sessionAs(ana))
-        const receipt = yield* asAna.server.StageImport({
-          importId,
-          fileName: "items.csv",
-          rows: 20,
-          columns: columnsByHeading
-        })
-        const late = yield* answer(asAna.member.ImportReview({ importId }, { atLeast: receipt.commits }))
-        expect(late).toEqual({ refused: "ConsistencyTimeout" })
-        // Without a receipt, the initial reading uses the committed staging before DraftRows has written it.
-        const now = yield* asAna.member.ImportReview({ importId })
-        expect(now.fileName).toBe("items.csv")
-        expect(now.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
-      }).pipe(Effect.scoped),
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | QueryError<typeof ImportReview>,
+      Scope.Scope
+    > {
+      const host = yield* hostedOn(stalled)
+      const asAna = yield* host.clientsAs(sessionAs(ana))
+      const receipt = yield* asAna.server.StageImport({
+        importId,
+        fileName: "items.csv",
+        rows: 20,
+        columns: columnsByHeading
+      })
+      // Alchemy polls using Effect's default clock, outside the test's TestClock.
+      const late = yield* Effect.acquireUseRelease(
+        Effect.sync(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })),
+        Effect.fnUntraced(function* (): Effect.fn.Return<unknown> {
+          const read = yield* answer(asAna.member.ImportReview({ importId }, { atLeast: receipt.commits })).pipe(
+            Effect.forkChild({ startImmediately: true })
+          )
+          yield* Effect.promise(() => vi.runAllTimersAsync())
+          return yield* Fiber.join(read)
+        }),
+        () =>
+          Effect.sync(() => {
+            vi.useRealTimers()
+          })
+      )
+      expect(late).toEqual({ refused: "ConsistencyTimeout" })
+      // Without a receipt, the initial reading uses the committed staging before DraftRows has written it.
+      const now = yield* asAna.member.ImportReview({ importId })
+      expect(now.fileName).toBe("items.csv")
+      expect(now.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
+    }, Effect.scoped),
     { timeout: 30_000 }
   )
 })

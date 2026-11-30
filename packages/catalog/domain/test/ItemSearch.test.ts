@@ -52,8 +52,9 @@ const like: {
 })
 
 describe("the search in the query", () => {
-  it.effect("is part of the query, at most 200 characters, and an address without it searches nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is part of the query, at most 200 characters, and an address without it searches nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ItemQuery> {
       const longest = Str.repeat(maxSearch)("x")
       const ok = yield* decodeQuery({ ...asked, search: longest })
       expect(ok.search).toBe(longest)
@@ -97,12 +98,12 @@ describe("the words of a search", () => {
     expect(wordsToCheck(["m8", "nut", "washr", "lock"])).toEqual(["washr", "lock"])
     const planned = plan({ words: ["m8", "nut", "washr", "lock"], found: ["lock"] })
     expect(planned).toEqual([
-      WordMatch.Contains({ word: "m8", patterns: ["%m8%"] }),
-      WordMatch.Indexed({ word: "nut", phrase: '"nut"' }),
-      WordMatch.Close({ word: "washr", patterns: closeMatches("washr") }),
-      WordMatch.Indexed({ word: "lock", phrase: '"lock"' })
+      WordMatch.cases.Contains.make({ word: "m8", patterns: ["%m8%"] }),
+      WordMatch.cases.Indexed.make({ word: "nut", phrase: '"nut"' }),
+      WordMatch.cases.Close.make({ word: "washr", patterns: closeMatches("washr") }),
+      WordMatch.cases.Indexed.make({ word: "lock", phrase: '"lock"' })
     ])
-    const patterns = WordMatch.$match({
+    const patterns = WordMatch.match({
       Contains: (word) => word.patterns.length,
       Indexed: () => 0,
       Close: (word) => word.patterns.length

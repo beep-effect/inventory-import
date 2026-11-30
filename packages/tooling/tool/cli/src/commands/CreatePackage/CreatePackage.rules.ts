@@ -227,7 +227,7 @@ export const depthOf = (folder: string): number => Str.split("/")(folder).length
 
 /**
  * The path from a folder to a file of the repository, both from the root: from `packages/pricing/web` to
- * `packages/ui/src/theme.css` is `../../ui/src/theme.css`.
+ * `packages/foundation/ui-system/ui/src/theme.css` is `../../foundation/ui-system/ui/src/theme.css`.
  *
  * @category rules
  */

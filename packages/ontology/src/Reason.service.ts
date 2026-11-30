@@ -13,11 +13,14 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual, identity, pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -44,13 +47,21 @@ import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Reason")
 
+const Sha256 = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
+  $I.annoteSchema("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
+)
+const JavaMajor = S.Int.check(S.isGreaterThan(0)).annotate({ description: "A positive Java major version" })
+const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER))).pipe(
+  $I.annoteSchema("ObservedJarBytes", { description: "The byte count of a jar on the machine" })
+)
+
 /**
  * The pin Benjamin approved (decisions 112 and 113): one release of ROBOT by the address, size and sha256 of its
  * jar, and Java by its major version. `robot.lock.json` is its one copy.
  */
 export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbol }>($I`RobotLock`)(
   {
-    tool: S.Literal("ROBOT").pipe(S.annotateKey({ description: "The tool the pin is of" })),
+    tool: S.tag("ROBOT").pipe(S.annotateKey({ description: "The tool the pin is of" })),
     release: S.String.check(S.isPattern(/^v\d+\.\d+\.\d+$/)).pipe(
       S.annotateKey({ description: "The release, as its tag is written" })
     ),
@@ -60,13 +71,17 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
     url: S.String.check(S.isPattern(/^https:\/\/github\.com\/ontodev\/robot\/releases\/download\/[^\s]+$/)).pipe(
       S.annotateKey({ description: "Where the jar is fetched from: the release's own asset" })
     ),
-    bytes: S.Int.check(S.isGreaterThan(0)).pipe(S.annotateKey({ description: "The jar's size in bytes" })),
-    sha256: S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
-      S.annotateKey({ description: "The sha256 of the jar's bytes, in lower-case hex" })
+    bytes: S.Int.check(S.isGreaterThan(0)).pipe(
+      S.annotateKey({ description: "The jar's size in bytes" }),
+      S.decodeTo(
+        S.ByteSizeFromNumber.check(
+          S.isGreaterThanBigInt(0n),
+          S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER))
+        )
+      )
     ),
-    javaMajor: S.Int.check(S.isGreaterThan(0)).pipe(
-      S.annotateKey({ description: "The major version of the Java that runs the jar" })
-    )
+    sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the jar's bytes, in lower-case hex" })),
+    javaMajor: JavaMajor.pipe(S.annotateKey({ description: "The major version of the Java that runs the jar" }))
   },
   { description: "The pin of the reasoner's two tools" }
 ) {}
@@ -90,11 +105,51 @@ export declare namespace RobotLock {
  */
 export const robotPin = S.decodeUnknownEffect(RobotLock)(lock)
 
+/**
+ * The major version a Java's version text names: `17.0.2` is 17, and the old form `1.8.0_292` is 8.
+ *
+ * @example majorOf("17.0.21.1") // O.some(17)
+ */
+export const majorOf = (version: string): O.Option<number> =>
+  pipe(
+    // The old form names its major after "1.": tried first, so `1.8.0_292` is 8 and a plain `17.0.2` is 17.
+    O.orElse(Str.match(/^1\.(\d+)/)(version), () => Str.match(/^(\d+)/)(version)),
+    O.flatMap(A.get(1)),
+    O.map(Number),
+    O.filter(S.is(JavaMajor))
+  )
+
+/** The version a Java probe reports and the major it names, when readable. */
+export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "The original version text" })),
+    major: S.Option(JavaMajor).pipe(S.annotateKey({ description: "The major version, when readable" }))
+  }).pipe($I.annoteSchema("JavaVersion", { description: "The version text and its parsed Java major" }))
+) {}
+
+/** `JavaVersion` before the version text codec is applied. */
+export declare namespace JavaVersion {
+  export interface Encoded {
+    readonly text: string
+    readonly major: O.Option<number>
+  }
+}
+
+const JavaVersionFromString = S.String.pipe(
+  S.decodeTo(
+    JavaVersion,
+    SchemaTransformation.transform({
+      decode: (text) => ({ text, major: majorOf(text) }),
+      encode: (version) => version.text
+    })
+  )
+)
+
 /** One place the machine may keep a Java, and the version found there: none when no Java answers there. */
 export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symbol }>()(
   S.Struct({
     where: S.String.pipe(S.annotateKey({ description: "The path of the java looked at" })),
-    version: S.Option(S.String).pipe(
+    version: S.Option(JavaVersionFromString).pipe(
       S.annotateKey({ description: "The version it says it is; none when nothing answers there" })
     )
   }).pipe($I.annoteSchema("JavaFound", { description: "One place a Java may be, and the version found there" }))
@@ -110,8 +165,8 @@ export declare namespace JavaFound {
 /** The jar as the machine holds it: the sha256 and the size of its bytes. */
 export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol }>()(
   S.Struct({
-    sha256: S.String.pipe(S.annotateKey({ description: "The sha256 of the bytes on the machine, in hex" })),
-    bytes: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description: "How many bytes are there" }))
+    sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the bytes on the machine, in hex" })),
+    bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "How many bytes are there" }))
   }).pipe($I.annoteSchema("JarFound", { description: "The jar as the machine holds it" }))
 ) {}
 /** `JarFound` on the wire. */
@@ -145,8 +200,10 @@ export declare namespace RobotResult {
 export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand: unique symbol }>($I`JavaNotPinned`)(
   "JavaNotPinned",
   {
-    major: S.Int.pipe(S.annotateKey({ description: "The major version the pin names" })),
-    found: S.Array(S.String).pipe(S.annotateKey({ description: "Each place looked at and what answered there" }))
+    major: JavaMajor.pipe(S.annotateKey({ description: "The major version the pin names" })),
+    found: S.Array(S.String.annotateKey({ description: "One rendered Java probe" })).pipe(
+      S.annotateKey({ description: "Each place looked at and what answered there" })
+    )
   },
   $I.annoteError<JavaNotPinned>("JavaNotPinned", { description: "No Java of the pinned major version is installed." })
 ) {}
@@ -208,9 +265,9 @@ export declare namespace JarNotFetched {
 export class JarNotPinned extends S.TaggedError<JarNotPinned, { readonly brand: unique symbol }>($I`JarNotPinned`)(
   "JarNotPinned",
   {
-    expected: S.String.pipe(S.annotateKey({ description: "The sha256 the pin names" })),
-    found: S.String.pipe(S.annotateKey({ description: "The sha256 of the jar on the machine" })),
-    bytes: S.Int.pipe(S.annotateKey({ description: "The size of the jar on the machine" }))
+    expected: Sha256.pipe(S.annotateKey({ description: "The sha256 the pin names" })),
+    found: Sha256.pipe(S.annotateKey({ description: "The sha256 of the jar on the machine" })),
+    bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "The size of the jar on the machine" }))
   },
   $I.annoteError<JarNotPinned>("JarNotPinned", { description: "The reasoner's jar is not the approved file." })
 ) {}
@@ -248,6 +305,34 @@ export declare namespace RunRefused {
   }
 }
 
+/** The two commands gate 9 runs in order. */
+export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
+  $I.annoteSchema("RobotCommand", { description: "The profile validation or reasoning command" })
+)
+/** Runtime type of {@link RobotCommand}. */
+export type RobotCommand = typeof RobotCommand.Type
+/** `RobotCommand` on the wire. */
+export declare namespace RobotCommand {
+  export type Encoded = "validate-profile" | "reason"
+}
+
+/** One command to run with the chosen Java and the joined Turtle document. */
+export class RobotRequest extends S.Opaque<RobotRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    java: S.String.pipe(S.annotateKey({ description: "The Java executable" })),
+    command: RobotCommand.pipe(S.annotateKey({ description: "The ROBOT subcommand" })),
+    document: S.String.pipe(S.annotateKey({ description: "The joined Turtle document" }))
+  }).pipe($I.annoteSchema("RobotRequest", { description: "A request to run one ROBOT command" }))
+) {}
+/** `RobotRequest` on the wire. */
+export declare namespace RobotRequest {
+  export interface Encoded {
+    readonly java: string
+    readonly command: RobotCommand.Encoded
+    readonly document: string
+  }
+}
+
 /**
  * What the machine gate 9 runs on does: the Javas it has, the jar it holds, the fetch of the jar, and ROBOT itself.
  *
@@ -261,11 +346,7 @@ export interface MachineShape {
   /** Fetches the jar from `url` to where `jar` reads it. */
   readonly fetch: (url: string) => Effect.Effect<void, JarNotFetched>
   /** Runs one command of ROBOT on one Turtle document, with the Java at `java`. */
-  readonly robot: (input: {
-    readonly java: string
-    readonly command: "validate-profile" | "reason"
-    readonly document: string
-  }) => Effect.Effect<RobotResult>
+  readonly robot: (input: RobotRequest) => Effect.Effect<RobotResult>
 }
 
 /**
@@ -295,21 +376,35 @@ export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
         description: "The forbidden conclusion it stands for and which side of it, or the fixture it holds consistent"
       })
     ),
-    files: S.Array(S.String).pipe(S.annotateKey({ description: "The Turtle texts it joins, the ontology first" })),
+    files: S.String.pipe(
+      S.annotateKey({ description: "A Turtle document to join" }),
+      S.NonEmptyArray,
+      S.annotateKey({ description: "The Turtle texts it joins, the ontology first" })
+    ),
     must: Verdict.pipe(S.annotateKey({ description: "What the reasoner must find for the gate to pass" }))
   }).pipe($I.annoteSchema("Run", { description: "One run of the reasoner and what it must come to" }))
-) {}
+) {
+  /**
+   * The files of a run as one Turtle document. ROBOT's own `merge` reads each file alone, and a file of data alone
+   * declares no property, so its statements are read as annotations and the profile check refuses the merge
+   * (tried on v1.9.11). In one document the ontology's declarations come first. A later file's `@base` and prefixes
+   * are read from where they stand, so the document states the triples the files state apart, which a test holds.
+   *
+   * @example Run.documentOf(runs[0]) // the generated ontology, then the thread's graph
+   */
+  static readonly documentOf = (run: Run): string => A.join(run.files, "\n")
+}
 /** `Run` on the wire. */
 export declare namespace Run {
   export interface Encoded {
     readonly name: string
     readonly ban: string
-    readonly files: ReadonlyArray<string>
+    readonly files: readonly [string, ...ReadonlyArray<string>]
     readonly must: Verdict.Encoded
   }
 }
 
-const thread: ReadonlyArray<string> = [ontology, graph]
+const thread = [ontology, graph] as const
 
 /**
  * Where the party slice's fixtures live (decision 148), from the repository's root: a run of one of them is named by
@@ -424,20 +519,6 @@ export const runs: ReadonlyArray<Run> = [
   })
 ]
 
-/**
- * The major version a Java's version text names: `17.0.2` is 17, and the old form `1.8.0_292` is 8.
- *
- * @example majorOf("17.0.21.1") // O.some(17)
- */
-export const majorOf = (version: string): O.Option<number> =>
-  pipe(
-    // The old form names its major after "1.": tried first, so `1.8.0_292` is 8 and a plain `17.0.2` is 17.
-    O.orElse(Str.match(/^1\.(\d+)/)(version), () => Str.match(/^(\d+)/)(version)),
-    O.flatMap(A.get(1)),
-    O.map(Number),
-    O.filter((major) => Number.isSafeInteger(major) && major > 0)
-  )
-
 /** The first Java of the pinned major version, with the version it said it is, or the refusal naming every place
  * looked at. */
 const pinnedJava = Effect.fnUntraced(function* (
@@ -447,8 +528,8 @@ const pinnedJava = Effect.fnUntraced(function* (
   const found = yield* machine.javas
   const pinned = A.findFirst(found, (java) =>
     O.map(
-      O.filter(java.version, (version) => O.contains(majorOf(version), pin.javaMajor)),
-      (version) => ({ where: java.where, version })
+      O.filter(java.version, (version) => O.contains(version.major, pin.javaMajor)),
+      (version) => ({ where: java.where, version: version.text })
     )
   )
   if (O.isNone(pinned)) {
@@ -456,7 +537,8 @@ const pinnedJava = Effect.fnUntraced(function* (
       major: pin.javaMajor,
       found: A.map(
         found,
-        (java) => `${java.where}: ${O.match(java.version, { onNone: () => "no Java answers there", onSome: identity })}`
+        (java) =>
+          `${java.where}: ${O.match(java.version, { onNone: () => "no Java answers there", onSome: (version) => version.text })}`
       )
     })
   }
@@ -476,21 +558,15 @@ const pinnedJar = Effect.fnUntraced(function* (
   if (O.isNone(held)) {
     return yield* JarNotFetched.make({ url: pin.url, reason: "the fetch ended and no jar is there" })
   }
-  if (held.value.sha256 !== pin.sha256 || held.value.bytes !== pin.bytes) {
-    return yield* JarNotPinned.make({ expected: pin.sha256, found: held.value.sha256, bytes: held.value.bytes })
+  if (held.value.sha256 !== pin.sha256 || !ByteSize.Equivalence(held.value.bytes, pin.bytes)) {
+    return yield* JarNotPinned.make({
+      expected: pin.sha256,
+      found: held.value.sha256,
+      bytes: held.value.bytes
+    })
   }
   return O.isNone(kept)
 })
-
-/**
- * The files of a run as one Turtle document. ROBOT's own `merge` reads each file alone, and a file of data alone
- * declares no property, so its statements are read as annotations and the profile check refuses the merge
- * (tried on v1.9.11). In one document the ontology's declarations come first. A later file's `@base` and prefixes
- * are read from where they stand, so the document states the triples the files state apart, which a test holds.
- *
- * @example documentOf(runs[0]) // the generated ontology, then the thread's graph
- */
-export const documentOf = (run: Run): string => A.join(run.files, "\n")
 
 /** One run: the profile check, then the reasoner, held to what the run must come to. Answers its line of the report. */
 const reasonOne: {
@@ -500,8 +576,8 @@ const reasonOne: {
   2,
   Effect.fnUntraced(function* (java: string, run: Run): Effect.fn.Return<string, RunRefused, Machine> {
     const machine = yield* Machine
-    const document = documentOf(run)
-    const profile = yield* machine.robot({ java, command: "validate-profile", document })
+    const document = Run.documentOf(run)
+    const profile = yield* machine.robot(RobotRequest.make({ java, command: "validate-profile", document }))
     if (profile.code !== 0) {
       return yield* RunRefused.make({
         run: run.name,
@@ -509,7 +585,7 @@ const reasonOne: {
         output: profile.output
       })
     }
-    const reasoned = yield* machine.robot({ java, command: "reason", document })
+    const reasoned = yield* machine.robot(RobotRequest.make({ java, command: "reason", document }))
     const inconsistent = reasoned.code !== 0 && Str.includes("The ontology is inconsistent")(reasoned.output)
     if (run.must === "consistent" && reasoned.code !== 0) {
       return yield* RunRefused.make({
@@ -536,6 +612,8 @@ const reasonOne: {
   })
 )
 
+type ReasonRefusal = S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused
+
 /**
  * Gate 9: reads the pin, holds Java and the jar to it, and makes every run. Answers the lines of its report, one for
  * the tools, naming the version the Java that ran said it is, and one for each run, each naming the forbidden
@@ -548,7 +626,7 @@ const reasonOne: {
  */
 export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
-  S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused,
+  ReasonRefusal,
   Machine
 > {
   const pin = yield* robotPin
@@ -566,18 +644,14 @@ export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Retur
  *
  * @example refusalSentence(JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })) // "Java 17 is not installed: …"
  */
-export const refusalSentence = (refusal: unknown): string => {
-  if (S.is(JavaNotPinned)(refusal)) {
-    return `Java ${refusal.major} is not installed, and the pin names it (decision 113). Looked at ${A.join(refusal.found, "; ")}. Install Java ${refusal.major} or set JAVA_HOME to it.`
-  }
-  if (S.is(JarNotFetched)(refusal)) {
-    return `The reasoner's jar is not on this machine and could not be fetched from ${refusal.url}: ${refusal.reason}`
-  }
-  if (S.is(JarNotPinned)(refusal)) {
-    return `The reasoner's jar is not the approved file (decision 112): its sha256 is ${refusal.found} over ${refusal.bytes} bytes, and the pin names ${refusal.expected}. Delete it and run again to fetch the pinned one.`
-  }
-  if (S.is(RunRefused)(refusal)) {
-    return `${refusal.run}: ${refusal.reason}.\n${refusal.output}`
-  }
-  return `robot.lock.json is not a pin, or the gate stopped for a reason of its own: ${String(refusal)}`
-}
+export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
+  JavaNotPinned: (refusal) =>
+    `Java ${refusal.major} is not installed, and the pin names it (decision 113). Looked at ${A.join(refusal.found, "; ")}. Install Java ${refusal.major} or set JAVA_HOME to it.`,
+  JarNotFetched: (refusal) =>
+    `The reasoner's jar is not on this machine and could not be fetched from ${refusal.url}: ${refusal.reason}`,
+  JarNotPinned: (refusal) =>
+    `The reasoner's jar is not the approved file (decision 112): its sha256 is ${refusal.found} over ${ByteSize.toNumberUnsafe(refusal.bytes)} bytes, and the pin names ${refusal.expected}. Delete it and run again to fetch the pinned one.`,
+  RunRefused: (refusal) => `${refusal.run}: ${refusal.reason}.\n${refusal.output}`,
+  SchemaError: (refusal) =>
+    `robot.lock.json is not a pin, or the gate stopped for a reason of its own: ${String(refusal)}`
+})

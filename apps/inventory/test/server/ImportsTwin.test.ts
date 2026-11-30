@@ -7,31 +7,77 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import type { SchemaError } from "effect/Schema"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  AcceptsTakenBack,
+  AlreadyImported,
+  DraftBusy,
+  DraftMoved,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import { prepareConfirm } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
+import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
+import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { digits } from "../support/cost.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 const marcus = Member.make({
@@ -45,8 +91,27 @@ const marcus = Member.make({
 layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }))(
   "the messy sample, over the twins",
   (it) => {
-    it.effect("stages, confirms, loads again and takes back with the numbers D1 gives", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "stages, confirms, loads again and takes back with the numbers D1 gives",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | SchemaError
+        | FileProblem
+        | Forbidden
+        | NotSignedIn
+        | UploadNotFound
+        | ImportNotFound
+        | AlreadyImported
+        | DraftBusy
+        | RevisionAhead
+        | DraftMoved
+        | AcceptsTakenBack
+        | BadRequestProblem
+        | InternalServerErrorProblem
+        | CrossSiteRequest
+        | HttpClientError,
+        TestApiNeeds<"imports" | "items">
+      > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
         const staged = yield* upload({ client, table })
@@ -79,7 +144,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const confirmed = yield* client.imports.commit({
           params,
           payload: ConfirmRequest.make(
-            { revision: saved.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -132,7 +197,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const second = yield* client.imports.commit({
           params: { id: again.id },
           payload: ConfirmRequest.make(
-            { revision: again.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -142,7 +207,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
 
         // Taking the first import back removes its 155 and keeps the second's one.
-        const back = yield* client.imports.takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } })
+        const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) })
         const taken = A.filter(back.history, ImportEvent.guards.TakenBack)
         expect(A.map(taken, (event) => [event.removed, event.kept])).toEqual([[155, 0]])
         const left = yield* client.items.list()
@@ -150,4 +215,120 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
       })
     )
   }
+)
+
+it.effect(
+  "stages the messy sample through the model Api and accepts the plan matching the projected review",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const table = yield* stage(new File([messy], "items_messy.csv")).pipe(Effect.orDie)
+    const organizationId = marcus.organizationId
+    const importId = ImportId.make("00000000-0000-4000-8000-000000000025")
+    const commandId = ConfirmId.make("00000000-0000-4000-8000-000000000026")
+    const memory = InMemory.make({ manual: true })
+    const drafts = yield* Layer.build(draftRowsMemory)
+    const compared = { table, storedItems: [], createdIds: [], suggestions: [] }
+    yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) => ({
+      ...state,
+      compared: HashMap.set(state.compared, importId, compared)
+    }))
+    const verdictOf: SessionLookupShape["verdictOf"] = () =>
+      Effect.fail(NotSignedIn.make({ reason: "This test supplies the member's session." }))
+    const memberNow: SessionLookupShape["memberNow"] = () => Effect.succeedSome(marcus)
+    const directory = Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow }))
+    const services = yield* Layer.build(
+      Catalog.layer(CatalogHandlers).pipe(
+        Layer.provide(memory.layer),
+        Layer.provideMerge(
+          Layer.mergeAll(Layer.succeedContext(drafts), itemRowsMemory, ConfirmPlanStoreMemory, directory)
+        )
+      )
+    ).pipe(Effect.orDie)
+    const actor = Actor.make({ organizationId, memberId: marcus.id, role: marcus.role, agent: O.none() })
+    const session = Session.of((effect) =>
+      effect.pipe(Effect.provideService(CurrentActor, actor), Effect.annotateLogs("session", "session given by a test"))
+    )
+    const over = Context.add(services, Session, session)
+    const server = yield* CatalogServerApi.clientInProcess.pipe(Effect.provideContext(over))
+    const member = yield* CatalogMemberApi.clientInProcess.pipe(Effect.provideContext(over))
+    const initial = review({ ...compared, itemsOf: itemsOfRow, choices: [], decisions: {} })
+    const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(initial.mapping)).pipe(Effect.orDie)
+    const staged = yield* server
+      .StageImport({
+        importId,
+        fileName: table.fileName,
+        rows: table.rows.length,
+        columns
+      })
+      .pipe(Effect.orDie)
+    yield* memory.control.drain
+    const opened = yield* member.ImportReview({ importId }, { atLeast: staged.commits }).pipe(Effect.orDie)
+    expect(opened.progress).toMatchObject({ ready: 155, needs: 45, rows: 200 })
+
+    const flags = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ accepted: ["unitCost"] })).pipe(Effect.orDie)
+    yield* member
+      .DecideRow({
+        importId,
+        row: RowId.make("row-55"),
+        step: "accept-55",
+        sawGroup: 0,
+        covered: false,
+        asItReads: false,
+        opening: 0,
+        saw: 0,
+        sawUndone: 0,
+        flags,
+        madeOn: 0,
+        label: "Accept row 55 cost"
+      })
+      .pipe(Effect.orDie)
+    const reverted = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ reverted: ["uom"] })).pipe(Effect.orDie)
+    const decided = yield* member
+      .DecideRow({
+        importId,
+        row: RowId.make("row-18"),
+        step: "revert-18",
+        sawGroup: 0,
+        covered: false,
+        asItReads: false,
+        opening: 0,
+        saw: 0,
+        sawUndone: 0,
+        flags: reverted,
+        madeOn: 0,
+        label: "Revert row 18 unit"
+      })
+      .pipe(Effect.orDie)
+    yield* memory.control.drain
+    const read = yield* member.ImportReview({ importId }, { atLeast: decided.commits }).pipe(Effect.orDie)
+    const current = review({
+      ...compared,
+      itemsOf: itemsOfRow,
+      choices: read.choices,
+      decisions: R.fromEntries(A.map(read.decisions, (row) => [row.row, row.decision] as const))
+    })
+    const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: [] })).pipe(Effect.orDie)
+    const imports = Context.get(services, Import)
+    const prepared = yield* prepareConfirm({
+      importId,
+      commandId,
+      organizationId,
+      seen: read.place.change,
+      shown,
+      readLastChange: imports
+        .get(Import.ref(importId))
+        .pipe(Effect.map((state) => (ImportState.guards.Open(state) ? state.changes : 0))),
+      readStoredItems: Effect.succeed([]),
+      readAuthor: () => Effect.succeedSome(marcus.name)
+    }).pipe(Effect.provideContext(services), Effect.orDie)
+    const confirmed = yield* server.ConfirmImport(prepared, { commandId }).pipe(Effect.orDie)
+    yield* memory.control.drain
+    const status = yield* member.ImportStatus.get(importId, { atLeast: confirmed.commits }).pipe(Effect.orDie)
+    expect(status).toMatchObject({
+      status: "Imported",
+      created: 155,
+      updated: 0,
+      already: 0,
+      notImported: 45
+    })
+  }, Effect.scoped)
 )

@@ -199,6 +199,13 @@ const outside: ReadonlyArray<Layer> = [
 ]
 /** A kind every package may hold but a context's host and web: schemas and functions that ask for no service. */
 const plain: ReadonlyArray<Layer> = [...words, ...outside]
+/**
+ * A slice's web package opens the kinds the app reads of it, and only those: screen, component, atoms, runtime, rules,
+ * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads).
+ * Its value, browser, hook, main and form files stay closed. What the review region, the client, the kit and the app's
+ * web folder open is asked at each one's step of goals/ui-grammar.
+ */
+const opensToTheApp: ReadonlyArray<Layer> = ["web"]
 
 /** A block of a model that a file of its own ending holds alone: a view, a query, a policy. */
 const placed: {
@@ -236,6 +243,12 @@ const placed: {
     })
 )
 
+/** What a UI layer's `.value.ts` declares: a shape another file imports (2026-11-29, a UI shape is a file for each). */
+const aUiShape = "one exported UI shape, the file named for it, with its helpers and the lists only it uses"
+
+/** What a UI layer's `.hook.ts` declares: React hooks (the UI layers' batch of kinds, 2026-11-29). */
+const useFunctions = "use<X> functions, each a React hook"
+
 /** What a command's file holds beside it: its events and its rejections. */
 const itsCommands = ["command", "event", "rejection"]
 
@@ -261,10 +274,12 @@ export const kinds: Readonly<Record<string, Kind>> = {
     exportedBy: ["contract"],
     folder: O.some("values")
   }),
-  // A value object: one to a file named for it, with what is worked out of it (decision 22).
+  // A value object: one to a file named for it, with what is worked out of it (decision 22). A UI layer holds one too
+  // since the UI layers' batch of kinds (2026-11-29; the app's, 2026-11-30): a shape another file imports.
   value: Kind.make({
     declares: "one value object, the file named for it, with what is worked out of it",
-    heldBy: words,
+    heldBy: [...words, "web", "review", "app", "library"],
+    elsewhere: { web: aUiShape, review: aUiShape, app: aUiShape, library: aUiShape },
     importedBy: everyone,
     exportedBy: words,
     folder: O.some("values")
@@ -328,11 +343,15 @@ export const kinds: Readonly<Record<string, Kind>> = {
     folder: O.some("events"),
     holds: ["event"]
   }),
+  // A web package's is one machine, read whole as `<Stem>State` (2026-11-29, a web state file has one shape).
   state: Kind.make({
     declares: "the tagged union of the states a subject is in, with the pure functions over it",
     heldBy: ["domain", "web"],
+    elsewhere: {
+      web: "one machine: State, Message, Intent, initial and update, with the state's own cases, read whole as <Stem>State"
+    },
     importedBy: everyone,
-    exportedBy: ["domain"]
+    exportedBy: ["domain", ...opensToTheApp]
   }),
   transition: Kind.make({
     declares: "the rules of a step, each by its name",
@@ -349,7 +368,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "functions that ask for no service",
     heldBy: [...plain, "web"],
     importedBy: everyone,
-    exportedBy: words
+    exportedBy: [...words, ...opensToTheApp]
   }),
   aggregate: Kind.make({
     declares: "one Domain.Aggregate",
@@ -474,17 +493,36 @@ export const kinds: Readonly<Record<string, Kind>> = {
     elsewhere: { driver: "the settings a driver is made with, as schemas a host fills from its Config" },
     importedBy: ["host", "app"]
   }),
-  // Screens.
-  screen: Kind.make({ declares: "one React screen", heldBy: ["web", "app"], importedBy: screens }),
+  // Screens. What each UI kind's file holds is the sentence of goals/ui-grammar, "The grammar"; the layers that hold
+  // each are the UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29 and 2026-11-30).
+  screen: Kind.make({
+    declares: "one component, the screen, which places components and reads atoms: no other component, no atom built",
+    heldBy: ["web", "app"],
+    importedBy: screens,
+    exportedBy: opensToTheApp
+  }),
+  // No atom is built outside an atoms file or a runtime file (2026-11-29, the atoms rule refined after the dry run).
   atoms: Kind.make({
-    declares: "atoms",
+    declares: "atoms, write atoms and functions that answer an atom",
     heldBy: ["web", "client", "review", "app", "library"],
-    importedBy: screens
+    importedBy: screens,
+    exportedBy: opensToTheApp
   }),
   runtime: Kind.make({
-    declares: "the context's atom runtime; in the client and an app, the runtime every context's is built on",
-    heldBy: ["web", "client", "app"],
-    importedBy: screens
+    declares:
+      "the context's atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+    heldBy: ["web", "client", "review", "app", "library"],
+    elsewhere: {
+      client:
+        "the atom runtime every context's is built on, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+      review:
+        "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+      app: "the atom runtime every context's is built on, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+      library:
+        "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
+    },
+    importedBy: screens,
+    exportedBy: opensToTheApp
   }),
   // One file is one form, made with `@inventory/form`, so a form is found by its name and its parity test stands
   // beside it (decision 37).
@@ -510,35 +548,50 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["app"],
     importedBy: everyone
   }),
+  // A web package's is an entry: the spreadsheet reader's worker (the UI layers' batch of kinds).
   main: Kind.make({
     declares: "a process's entry: it wires the Layers and runs",
-    heldBy: ["ontology", "tool", "app"],
+    heldBy: ["web", "ontology", "tool", "app"],
+    elsewhere: { web: "an entry: the spreadsheet reader's worker" },
     importedBy: everyone
   }),
   stack: Kind.make({ declares: "one Alchemy stack, or an entry of one", heldBy: ["infra"], importedBy: everyone }),
   data: Kind.make({
     declares: "a table of constants",
-    heldBy: ["web", "review", "ontology", "tool", "app"],
-    importedBy: everyone
+    heldBy: ["web", "review", "ontology", "tool", "app", "library"],
+    importedBy: everyone,
+    exportedBy: opensToTheApp
   }),
   vocab: Kind.make({
     declares: "a vocabulary, as one registry value",
     heldBy: ["kernel", "library"],
     importedBy: everyone
   }),
-  component: Kind.make({
-    declares: "React components that are no screen",
-    heldBy: ["review", "app", "library"],
-    importedBy: everyone
+  metrics: Kind.make({
+    declares: "metric instruments, each once, and nothing else",
+    heldBy: ["domain", "host", "driver", "app", "library"],
+    importedBy: everyone,
+    exportedBy: ["domain"]
   }),
+  // A flat compound: the root named for the stem, each part starting with it (2026-11-29, a house compound component
+  // is spelled flat).
+  component: Kind.make({
+    declares:
+      "React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props",
+    heldBy: ["web", "review", "app", "library"],
+    importedBy: everyone,
+    exportedBy: opensToTheApp
+  }),
+  // A driver's is a function Better Auth calls back; a UI layer's holds React hooks only.
   hook: Kind.make({
     declares: "a function a framework calls back: a React hook, a Better Auth hook",
-    heldBy: ["driver", "review"],
+    heldBy: ["web", "driver", "review", "app", "library"],
+    elsewhere: { web: useFunctions, review: useFunctions, app: useFunctions, library: useFunctions },
     importedBy: everyone
   }),
   browser: Kind.make({
     declares: "a browser API, as calls that answer an Option or an Effect",
-    heldBy: ["client", "app"],
+    heldBy: ["web", "client", "review", "app", "library"],
     importedBy: everyone
   }),
   check: Kind.make({

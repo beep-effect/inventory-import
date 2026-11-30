@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { Instant } from "@inventory/kernel/Text"
@@ -16,9 +17,11 @@ import { personName } from "../internal/Described.ts"
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import { ImportId } from "../values/ImportId.id.ts"
 import { RowId } from "../values/RowId.id.ts"
+import { PressPicture } from "./Press.payload.ts"
 import { ColumnMatch } from "./values/ColumnMatch.value.ts"
 import { ImportEvent } from "./values/ImportEvent.value.ts"
 import { ImportResult } from "./values/ImportResult.value.ts"
+import { ImportStatus } from "./values/ImportStatus.value.ts"
 import { MappingChoice } from "./values/MappingChoice.value.ts"
 import { MatchTakeBack } from "./values/MatchTakeBack.value.ts"
 import { PastImport } from "./values/PastImport.value.ts"
@@ -37,7 +40,7 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       description: "The file's name as it was chosen",
       examples: ["items_messy.csv"]
     }),
-    status: S.Literals(["open", "imported", "takenBack"]).annotateKey({
+    status: ImportStatus.annotateKey({
       description: "Under review, confirmed, or confirmed and then taken back"
     }),
     startedBy: personName("Who uploaded the file"),
@@ -88,7 +91,14 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       description:
         "What each match of this open import took back from the stored decisions, oldest first: what a screen names as taken back. Empty once the import is confirmed",
       default: []
-    })
+    }),
+    press: PressPicture.pipe(
+      nullAsNone({
+        description:
+          "What a press of Confirm, Take back or Remove names, as the server read it with this view: send `seen` with each, and `shown` with Confirm. Null where no model records the import (a server run without one)"
+      }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   },
   {
     description:
@@ -100,7 +110,7 @@ export declare namespace ImportView {
   export interface Encoded {
     readonly id: string
     readonly fileName: string
-    readonly status: "open" | "imported" | "takenBack"
+    readonly status: ImportStatus.Encoded
     readonly startedBy: string
     readonly createdAt: string
     readonly rowCount: number
@@ -127,6 +137,7 @@ export declare namespace ImportView {
     readonly history: ReadonlyArray<ImportEvent.Encoded>
     readonly takeBack: TakeBackState.Encoded
     readonly takenBack: ReadonlyArray<MatchTakeBack.Encoded>
+    readonly press: PressPicture.Encoded | null
   }
 }
 

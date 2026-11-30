@@ -3,7 +3,7 @@
   "name": "inventory",
   "main": "src/server/worker.main.ts",
   "compatibility_date": "2026-11-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
   // The Worker answers /api/*. Everything else is the built React app.
   "assets": {
     "not_found_handling": "single-page-application",

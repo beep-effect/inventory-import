@@ -1,0 +1,92 @@
+import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { FileMoved } from "@inventory/client/File"
+import { LockRefused } from "@inventory/client/Locks"
+import { NotSentElsewhere } from "@inventory/client/MemberAtoms"
+
+import { Out } from "../src/internal/out.schema.ts"
+import { Owed } from "../src/internal/owed.schema.ts"
+import { Commit } from "../src/internal/receipt.schema.ts"
+import { SavedPress } from "../src/internal/savedPress.schema.ts"
+
+it("generates valid entries for requests, receipts and saved presses", () => {
+  new TestSchema.Asserts(Out).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(Owed).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(SavedPress).arbitrary().verifyGeneration()
+})
+
+it("keeps request identities distinct at the same time", () => {
+  const at = DateTime.makeUnsafe(0)
+  const first = Out.make({ at })
+  const second = Out.make({ at })
+  expect(first).toEqual(second)
+  expect(first).not.toBe(second)
+})
+
+it("preserves the values Effect hashes in both reactivity key forms and accepts the signed-out member key", () => {
+  const receipt = Commit.make({ stream: "Counter/c-1", version: 4 })
+  const at = DateTime.makeUnsafe(0)
+  const key = Symbol("counter")
+  const target = { id: "c-1" }
+  const array = Owed.make({ id: 1, keys: [key, target], receipt, at })
+  assertTrue(A.isArray<Owed["keys"]>(array.keys))
+  expect(array.keys[0]).toBe(key)
+  expect(array.keys[1]).toBe(target)
+  const keyed = Owed.make({ id: 2, keys: { counters: [key, target] }, receipt, at })
+  assertTrue(!A.isArray<Owed["keys"]>(keyed.keys))
+  expect(keyed.keys.counters?.[0]).toBe(key)
+  expect(keyed.keys.counters?.[1]).toBe(target)
+  expect(SavedPress.make({ press: 1, member: "" }).member).toBe("")
+})
+
+it("describes the browser errors and their keys", () => {
+  expect(S.resolveAnnotations(LockRefused)?.description).toBe("A lock request the browser refused")
+  expect(S.resolveAnnotationsKey(LockRefused.fields.lock)?.description).toBe("The name of the requested lock")
+  expect(S.resolveAnnotationsKey(LockRefused.fields.reason)?.description).toBe(
+    "Why the browser refused the lock request"
+  )
+  expect(S.resolveAnnotations(ChunkNotLoaded)?.description).toBe(
+    "A piece of the page's code that the browser could not load"
+  )
+  expect(S.resolveAnnotations(FileMoved)?.description).toBe("A chosen file that the browser could no longer read")
+  expect(S.resolveAnnotations(NotSentElsewhere)?.description).toBe(
+    "A write withheld after the page changed organization"
+  )
+  expect(S.resolveAnnotationsKey(NotSentElsewhere.fields.reason)?.description).toBe(
+    "Why the write was not sent and where it can be tried again"
+  )
+})
+
+it.effect(
+  "encodes the browser errors with their original tags and fields",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const cause = "The browser refused"
+    yield* new TestSchema.Asserts(LockRefused)
+      .encoding()
+      .succeedEffect(LockRefused.make({ lock: "inventory-tab", reason: cause }), {
+        ...R.singleton<"_tag", "LockRefused">("_tag", "LockRefused"),
+        lock: "inventory-tab",
+        reason: cause
+      })
+    yield* new TestSchema.Asserts(ChunkNotLoaded).encoding().succeedEffect(ChunkNotLoaded.make({ cause }), {
+      ...R.singleton<"_tag", "ChunkNotLoaded">("_tag", "ChunkNotLoaded"),
+      cause
+    })
+    yield* new TestSchema.Asserts(FileMoved).encoding().succeedEffect(FileMoved.make({ cause }), {
+      ...R.singleton<"_tag", "FileMoved">("_tag", "FileMoved"),
+      cause
+    })
+    yield* new TestSchema.Asserts(NotSentElsewhere).encoding().succeedEffect(NotSentElsewhere.make({ reason: cause }), {
+      ...R.singleton<"_tag", "NotSentElsewhere">("_tag", "NotSentElsewhere"),
+      reason: cause
+    })
+  })
+)

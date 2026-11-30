@@ -22,6 +22,7 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -60,7 +61,7 @@ import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.value.ts"
 import { memoryConfirms } from "./internal/memoryConfirms.ts"
 import { memoryDrafts } from "./internal/memoryDrafts.ts"
-import type {
+import {
   MemChange,
   MemConfirm,
   MemDraft,
@@ -74,29 +75,42 @@ import { isOpen, line } from "./internal/memoryState.ts"
 import { memoryUploads } from "./internal/memoryUploads.ts"
 
 /** Everything the catalog keeps, as the twins hold it. */
-export type CatalogState = {
-  readonly uploads: ReadonlyArray<MemUpload>
-  readonly drafts: ReadonlyArray<MemDraft>
-  readonly items: ReadonlyArray<MemItem>
-  readonly confirms: ReadonlyArray<MemConfirm>
-  readonly outcomes: ReadonlyArray<MemOutcome>
-  readonly changes: ReadonlyArray<MemChange>
-  readonly replaced: ReadonlyArray<MemReplaced>
-  readonly suggestions: ReadonlyArray<MemSuggestion>
-  /** Every audit line the catalog wrote, oldest first: what a test reads to see that a write left its line. */
-  readonly activity: ReadonlyArray<Activity>
-}
-
-const empty: CatalogState = {
-  uploads: [],
-  drafts: [],
-  items: [],
-  confirms: [],
-  outcomes: [],
-  changes: [],
-  replaced: [],
-  suggestions: [],
-  activity: []
+export class CatalogState extends S.Opaque<CatalogState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    uploads: S.Array(MemUpload).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemUpload>))),
+    drafts: S.Array(MemDraft).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemDraft>))),
+    items: S.Array(MemItem).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemItem>))),
+    confirms: S.Array(MemConfirm).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemConfirm>))),
+    outcomes: S.Array(MemOutcome).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemOutcome>))),
+    changes: S.Array(MemChange).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemChange>))),
+    replaced: S.Array(MemReplaced).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemReplaced>))),
+    suggestions: S.Array(MemSuggestion).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemSuggestion>))),
+    activity: S.Array(Activity).pipe(S.withConstructorDefault(Effect.sync(A.empty<Activity>)))
+  }).annotate({ identifier: "CatalogState", description: "The records held by the catalog's memory adapters." })
+) {}
+/** The in-memory catalog state on the wire. */
+export declare namespace CatalogState {
+  export interface Encoded {
+    readonly uploads: ReadonlyArray<MemUpload.Encoded>
+    readonly drafts: ReadonlyArray<MemDraft.Encoded>
+    readonly items: ReadonlyArray<MemItem.Encoded>
+    readonly confirms: ReadonlyArray<MemConfirm.Encoded>
+    readonly outcomes: ReadonlyArray<MemOutcome.Encoded>
+    readonly changes: ReadonlyArray<MemChange.Encoded>
+    readonly replaced: ReadonlyArray<MemReplaced.Encoded>
+    readonly suggestions: ReadonlyArray<MemSuggestion.Encoded>
+    readonly activity: ReadonlyArray<{
+      readonly id: string
+      readonly organizationId: string
+      readonly actorId: string
+      readonly actorName: string
+      readonly action: string
+      readonly detail: string
+      readonly agent: string | null
+      readonly reference: string | null
+      readonly createdAt: string
+    }>
+  }
 }
 
 /** The state the catalog's twins share, as one `Ref`. */
@@ -107,7 +121,7 @@ export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogM
   "@inventory/catalog-domain/Catalog.memory/CatalogMemoryRef"
 ) {
   /** An empty catalog. */
-  static readonly layer: Layer.Layer<CatalogMemoryRef> = Layer.effect(CatalogMemoryRef, Ref.make(empty))
+  static readonly layer: Layer.Layer<CatalogMemoryRef> = Layer.effect(CatalogMemoryRef, Ref.make(CatalogState.make({})))
 }
 
 // -- Items: the page's questions, answered over a list --------------------------------------------------------
@@ -224,19 +238,17 @@ const sortKey: {
   })
 )
 
-const compareBy =
-  (sorting: ReadonlyArray<ItemSort>) =>
-  (a: StoredItem, b: StoredItem): -1 | 0 | 1 => {
-    for (const sort of sorting) {
+const compareBy = (sorting: ReadonlyArray<ItemSort>): Order.Order<StoredItem> =>
+  Order.combineAll([
+    ...A.map(sorting, (sort): Order.Order<StoredItem> => (a, b) => {
       const left = sortKey(a, sort.id)
       const right = sortKey(b, sort.id)
-      if (left !== right) {
-        const up = left < right ? -1 : 1
-        return sort.desc ? (up === -1 ? 1 : -1) : up
-      }
-    }
-    return a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0
-  }
+      if (left === right) return 0
+      const up = left < right ? -1 : 1
+      return sort.desc ? (up === -1 ? 1 : -1) : up
+    }),
+    Order.mapInput(Order.String, (item: StoredItem) => item.sku)
+  ])
 
 const pageOf: {
   (items: ReadonlyArray<StoredItem>, query: ItemQuery): ItemPage
@@ -278,7 +290,7 @@ const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
   const range = (read: (item: StoredItem) => number) => {
     const values = A.map(items, read)
     return A.isReadonlyArrayNonEmpty(values)
-      ? { min: O.some(Math.min(...values)), max: O.some(Math.max(...values)) }
+      ? { min: O.some(A.min(values, Order.Number)), max: O.some(A.max(values, Order.Number)) }
       : { min: O.none<number>(), max: O.none<number>() }
   }
   return {
@@ -330,6 +342,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const failed: ImportStoreShape["failed"] = confirms.failed
     const history: ImportStoreShape["history"] = confirms.history
     const takeBackState: ImportStoreShape["takeBackState"] = confirms.takeBackState
+    const takeBackCounts: ImportStoreShape["takeBackCounts"] = confirms.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = confirms.outcomes
     const items: ImportStoreShape["items"] = confirms.items
     return ImportStore.of({
@@ -360,6 +373,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       failed,
       history,
       takeBackState,
+      takeBackCounts,
       outcomes,
       items
     })
@@ -501,7 +515,9 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
             ...state,
             suggestions: [
               ...state.suggestions,
-              ...A.map(made, (suggestion) => ({ organizationId: org, importId: write.draft, suggestion }))
+              ...A.map(made, (suggestion) =>
+                MemSuggestion.make({ organizationId: org, importId: write.draft, suggestion })
+              )
             ],
             activity: A.append(state.activity, write.audit)
           }

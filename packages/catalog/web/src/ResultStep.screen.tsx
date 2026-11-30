@@ -7,6 +7,7 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
@@ -25,12 +26,19 @@ import { outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOu
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import { answerOf, invalidate, perKey } from "@inventory/client/Api"
+import { answerOf, apiNow, invalidate, perKey, press, registryOf } from "@inventory/client/Api"
 import { toastCause } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { whenShort } from "@inventory/ui/Dates"
-import { PageHeader, Views } from "@inventory/ui/PageHeader"
+import {
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderContent,
+  PageHeaderLine,
+  PageHeaderTitle
+} from "@inventory/ui/PageHeader"
 import { navigate } from "@inventory/ui/Route"
+import { Views } from "@inventory/ui/Views"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -103,12 +111,14 @@ const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`
 
 /** An item someone changed, in words: its SKU and name, who changed it and when. */
 function Changed(props: { readonly item: ChangedItem }) {
+  // Read where the line is drawn: the take-back dialog's lines are drawn when it opens, which may be long after the page.
+  const registry = useAtomValue(registryOf)
   return (
     <>
       <Code>{props.item.sku}</Code> {props.item.name}
       {O.match(props.item.changedBy, { onNone: () => ", changed since", onSome: (who) => `, changed by ${who}` })}
       {/* The moment is said when it was stored. */}
-      {O.match(props.item.changedAt, { onNone: () => "", onSome: (at) => ` on ${whenShort(at)}` })}
+      {O.match(props.item.changedAt, { onNone: () => "", onSome: (at) => ` on ${whenShort(at, apiNow(registry))}` })}
     </>
   )
 }
@@ -128,12 +138,13 @@ function ChangedList(props: { readonly items: ReadonlyArray<ChangedItem>; readon
 }
 
 /** One line of the import's history, from what its confirms and take-backs stored. */
-const eventLine: (event: ImportEvent) => string = ImportEvent.match({
-  Confirmed: (event) =>
-    `Imported ${items(event.created)}${event.updated === 0 ? "" : `, updated ${event.updated}`}, ${event.by}, ${whenShort(event.at)}`,
-  TakenBack: (event) =>
-    `Took back ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}, ${event.by}, ${whenShort(event.at)}`
-})
+const eventLine = (now: DateTime.Utc): ((event: ImportEvent) => string) =>
+  ImportEvent.match({
+    Confirmed: (event) =>
+      `Imported ${items(event.created)}${event.updated === 0 ? "" : `, updated ${event.updated}`}, ${event.by}, ${whenShort(event.at, now)}`,
+    TakenBack: (event) =>
+      `Took back ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}, ${event.by}, ${whenShort(event.at, now)}`
+  })
 
 /** The view the person chose on one import's result; none until they choose, and the step opens on its own. */
 const chosenFilter = perKey((_id: ImportId) => Atom.make<O.Option<Filter>>(O.none()))
@@ -209,34 +220,47 @@ export function ResultStep(props: {
   const [chosen, choose] = useAtom(chosenFilter(view.id))
   const filter = filterOf({ view, result, chosen })
   const setFilter = (next: Filter) => choose(O.some(next))
+  const registry = useAtomValue(registryOf)
+  const now = apiNow(registry)
+  const showEvent = eventLine(now)
   const reopening = useAtomValue(reopenImport).waiting
-  const reopenNow = useAtomSet(reopenImport, { mode: "promiseExit" })
   const reopen = () =>
-    void reopenNow(view.id).then((exit) => {
-      if (Exit.isSuccess(exit)) navigate(importAddress(exit.value.id, "review"), { replace: false })
-      else toastCause(exit.cause, { lead: O.none() })
+    press({
+      registry,
+      write: reopenImport,
+      value: view.id,
+      ended: (exit) =>
+        Exit.match(exit, {
+          onSuccess: (reopened) => navigate(importAddress(reopened.id, "review"), { replace: false }),
+          onFailure: (cause) => toastCause(cause, { lead: O.none() })
+        })
     })
   const saveNow = useAtomSet(saveNotImported)
   const takingBack = useAtomValue(takeBackImport).waiting
-  const takeBackNow = useAtomSet(takeBackImport, { mode: "promiseExit" })
   const takeBack = () =>
-    void takeBackNow(view).then((exit) => {
-      if (Exit.isFailure(exit)) {
-        toastCause(exit.cause, { lead: O.none() })
-        invalidate(catalogKeys.import(view.id))
-        return
-      }
-      const done = exit.value
-      const last = O.filter(A.last(done.history), ImportEvent.guards.TakenBack)
-      toast.success(
-        O.match(last, {
-          // The event's numbers are the whole take-back's, over every confirm it undid.
-          onSome: (event) =>
-            `Took back ${items(event.removed)} from ${done.fileName}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}`,
-          onNone: () => `${done.fileName} has nothing left to take back`
+    press({
+      registry,
+      write: takeBackImport,
+      value: view,
+      ended: (exit) =>
+        Exit.match(exit, {
+          onFailure: (cause) => {
+            toastCause(cause, { lead: O.none() })
+            invalidate(catalogKeys.import(view.id))
+          },
+          onSuccess: (done) => {
+            const last = O.filter(A.last(done.history), ImportEvent.guards.TakenBack)
+            toast.success(
+              O.match(last, {
+                // The event's numbers are the whole take-back's, over every confirm it undid.
+                onSome: (event) =>
+                  `Took back ${items(event.removed)} from ${done.fileName}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}`,
+                onNone: () => `${done.fileName} has nothing left to take back`
+              })
+            )
+            setFilter("takenBack")
+          }
         })
-      )
-      setFilter("takenBack")
     })
   const shown = useAtomValue(shownRows(view.id))
   const views: ReadonlyArray<readonly [Filter, string, number]> = [
@@ -346,19 +370,23 @@ export function ResultStep(props: {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader
-        title={takenBack ? `Took back ${view.fileName}` : `Imported ${view.fileName}`}
-        line={O.match(
-          O.filter(lastTakeBack, () => takenBack),
-          {
-            onSome: (lastTakeBack) =>
-              `${lastTakeBack.by} · ${when(lastTakeBack.at)} · removed ${items(lastTakeBack.removed)}${lastTakeBack.restored > 0 ? ` · restored ${lastTakeBack.restored}` : ""}`,
-            onNone: () =>
-              `${result.importedBy} · ${when(result.importedAt)}${result.fixed.cells === 0 ? "" : ` · ${result.fixed.cells} values fixed for you in ${result.fixed.rows} ${result.fixed.rows === 1 ? "row" : "rows"}`}`
-          }
-        )}
-        actions={
-          takenBack ? (
+      <PageHeader>
+        <PageHeaderContent>
+          <PageHeaderTitle>{takenBack ? `Took back ${view.fileName}` : `Imported ${view.fileName}`}</PageHeaderTitle>
+          <PageHeaderLine>
+            {O.match(
+              O.filter(lastTakeBack, () => takenBack),
+              {
+                onSome: (lastTakeBack) =>
+                  `${lastTakeBack.by} · ${when(lastTakeBack.at)} · removed ${items(lastTakeBack.removed)}${lastTakeBack.restored > 0 ? ` · restored ${lastTakeBack.restored}` : ""}`,
+                onNone: () =>
+                  `${result.importedBy} · ${when(result.importedAt)}${result.fixed.cells === 0 ? "" : ` · ${result.fixed.cells} values fixed for you in ${result.fixed.rows} ${result.fixed.rows === 1 ? "row" : "rows"}`}`
+              }
+            )}
+          </PageHeaderLine>
+        </PageHeaderContent>
+        <PageHeaderActions>
+          {takenBack ? (
             <>
               <Button variant="outline" onClick={() => navigate("/items", { replace: false })}>
                 View items
@@ -380,9 +408,9 @@ export function ResultStep(props: {
               {takeBackButton}
               <Button onClick={() => navigate("/items", { replace: false })}>View items</Button>
             </>
-          )
-        }
-      />
+          )}
+        </PageHeaderActions>
+      </PageHeader>
       {O.match(O.map(leftOver, leftOverLines), {
         onNone: () => null,
         onSome: (lines) => (
@@ -452,7 +480,7 @@ export function ResultStep(props: {
           {A.map(view.history, (event, index) => (
             <li key={`${event.batchId}:${event._tag}`} className="tabular-nums">
               {index === 0 ? "" : "Then: "}
-              {eventLine(event)}
+              {showEvent(event)}
             </li>
           ))}
         </ol>

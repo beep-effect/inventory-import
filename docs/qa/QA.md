@@ -918,3 +918,59 @@ the page does not notice until its next request.
 
 Not tested: a real second tab switching account from the menu (the other tabs hear it at once), the Reload press after
 the no-session alert, the dark theme, a narrow window, a screen reader. Screenshot: `.scratch/shots/stale-page-alert.png`.
+
+## 2026-11-30: kept notices moved into the Notices module folder (commit bb853571, branch ui-grammar/step-3-pilot-notices)
+
+Own headless Playwright (`playwright-qa`), dev server on 5174 served from the `ui-grammar` worktree, signed in as Dana
+Whitfield, Example Works (test), Admin. Fresh database: the Upload step listed no past import.
+
+What I did, taken up by another tab, at 1440 × 900:
+
+1. Upload: pressed "Use items_messy.csv". Review read "200 rows read · 20 values fixed for you", Needs a decision 24,
+   Cannot import 21, Ready 155, All 200, "Import 155, skip 45". Tab A's `inventory:tab` was `ff9b450d-…`.
+2. Set the context offline, pressed "Leave out 2" on the Category group "Finished Good (2) → finished-goods". The page
+   said "2 decisions are not saved yet" / "The server did not take them. They are kept in this browser and sent with
+   your next decision, or now. …" / "Save again"; counts 20 / 21 / 157 / Left out 2 / All 200. localStorage held
+   `progress:v1:org_prairie:mem_dana:import%3A<id>%3Awaiting%3Aff9b450d-…`.
+3. Closed tab A, set the context online, opened tab B (`153523e1-…`) at the same import's Review. The waiting key was
+   gone, `…notices%3Aff9b450d-…` was written, B showed Left out 2, and B showed no alert.
+4. Opened a new tab whose init script set `sessionStorage["inventory:tab"]` to A's id before load (by hand, only the
+   tab id). Above the Review an alert read: "Your decisions were taken up by another tab" / "Row 148, row 195 of
+   items_messy.csv: another tab of yours has your decisions now, and this tab no longer does." / "Dismiss". It sits
+   inside `main` at x 280, y 64, 1136 × 72, above the review heading, and the page does not scroll.
+5. Reached Dismiss by Tab (the 11th press from the top of the page) and pressed Enter: the alert went and the notices
+   key went with it. Reload of that tab (the id kept in sessionStorage): no alert. Tab B: no alert.
+6. Repeated 2 to 5 with a second leave-out (rows 135 and 172) at 390 × 844 with the dark theme (the theme button):
+   the alert read "Your decisions were taken up by another tab" / "Row 135, row 172 of items_messy.csv: …" /
+   "Dismiss", 358 px wide at x 16, nothing past the right edge, light text on the dark card. Dismiss by click, reload:
+   gone. Counts after: Needs a decision 18, Cannot import 21, Ready 157, Left out 4, All 200 (adds up).
+7. Items: heading "Items", "0 items", "No items yet. Import a file to create them." (no table: nothing imported).
+   People: heading "People", "Example Works (test) · 3 people", a table of 3 rows at 1440. No alert, no console error.
+
+The shorter path (an import removed by another tab) did not run: Remove failed on the server, see finding 1.
+
+Step 6 values, Review of items_messy.csv, Needs a decision view, Category group open:
+
+| Measure | 1440 × 900 | 390 × 844 |
+| --- | --- | --- |
+| page does not scroll | true | true |
+| filled buttons | ["Use components for the 1 ticked"] | ["Accept for 2"] |
+| words / sentences outside the table | 91 / 0 | 16 / 0 |
+| data rows wholly in view | 1 | null (no table) |
+| table does not scroll sideways | true | true |
+| past the right edge | [] | [] |
+
+Console: no error on any page except the expected `net::ERR_INTERNET_DISCONNECTED` on
+`/api/v1/imports/<id>/decisions` (three, while offline) and the 500s of finding 1.
+
+| # | Finding | Steps | Expected | What happened, in the page's words |
+| --- | --- | --- | --- | --- |
+| 1 | Remove of an open import with decisions fails on the server (not this change: no server file in the commit) | Upload step, items_messy.csv with 4 rows left out, Remove, Remove in "Remove items_messy.csv?" | The import goes, the list empties | DELETE `/api/v1/imports/<id>` returns 500 three times; the dev log says `D1_ERROR: FOREIGN KEY constraint failed: SQLITE_CONSTRAINT_FOREIGNKEY`. Toast: "Something went wrong on our side" / "items_messy.csv was not removed. It may not have gone through. Reload the page to see what is stored before trying again." / "Reference 43af45fb510bf0037b9b9b37286b4e72". The import is still listed and still returned by GET |
+| 2 | Words outside the table above the limit on the Review at 1440 | Open the Review, Needs a decision | at most 40 | 91 (not caused by this change; the notice was dismissed when measured) |
+| 3 | Data rows in view at 1440 below 12 | Same | at least 12 | 1: the open group (Category, 3 rows) fills the frame with its rule lines |
+| 4 | Focus is lost after Dismiss | Tab to Dismiss, Enter | Focus moves to the next control or the page heading | `document.activeElement` is BODY; the next Tab starts from the top of the page |
+
+Not tested: the "was removed" notice (blocked by finding 1), two notices at once, a second organization or a viewer,
+a screen reader, the focus ring's look on Dismiss (only its computed style, outline none with a box-shadow ring), and
+the main import end to end through Confirm (this pass was about the notice). Screenshots:
+`.scratch/shots/notices-01-taken-up-1440.png`, `.scratch/shots/notices-02-taken-up-dark-390.png`.
