@@ -134,7 +134,7 @@ readers. Before changing one of those files, read [docs/verify.md](verify.md).
   `import text from "../../public/samples/items_messy.csv?raw"`. `node:fs` fails `bun run check`. A test that
   reads a binary file (a PDF) is to read it without `node:fs` and without a diagnostics comment; no reader for that is
   set up yet. The eight test files that read one through `node:fs` today do it under an `@effect-diagnostics` comment
-  held in `packages/tooling/tool/cli/ledgers/diagnostics.json`, and come off as they move. No new such comment is
+  held in `ledgers/diagnostics.json` of each package, and come off as they move. No new such comment is
   written (`diagnostics:check` refuses one), and a test writes no Promise: for example no `async` function,
   `await`, `new Promise`, `Promise.*` call or `.then` chain (`promises:check`; a Promise a call hands back without naming one
   is caught by TypeScript's checker, unless it is returned into a slot whose own type asks for one). Provide layers with `layer(...)` from `@effect/vitest`, not `Effect.provide` inside the test.

@@ -179,7 +179,7 @@ const liveRegistry = (options: {
   readonly client: CatalogApiClient
 }): AtomRegistry.AtomRegistry => {
   const { client, input } = options
-  const run: CatalogBinding["call"] = (use) => Effect.runPromise(use(client))
+  const run: CatalogBinding["call"] = (use) => use(client)
   const callWrite =
     input.writesRetried === true ? makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient).callWrite : run
   const runtime = ManagedRuntime.make(Layer.empty)

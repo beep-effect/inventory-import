@@ -61,7 +61,7 @@ const worldOn = (time: Layer.Layer<never>) => {
   const press = (view: typeof first) => {
     registry.mount(removeImport(view.id))
     registry.set(removeImport(view.id), view)
-    return Effect.promise(() => Effect.runPromiseExit(AtomRegistry.getResult(registry, removeImport(view.id))))
+    return Effect.exit(AtomRegistry.getResult(registry, removeImport(view.id)))
   }
   return { registry, first, second, press }
 }

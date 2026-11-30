@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
@@ -74,11 +75,7 @@ const browser = vi.hoisted(() => {
     window: Object.assign(new EventTarget(), {
       location: { pathname: "/items", search: "" },
       history: { pushState: () => undefined, replaceState: () => undefined }
-    }),
-    fetch: (_address: unknown, init: RequestInit) => {
-      asked.push(O.fromUndefinedOr(init.method))
-      return Promise.resolve(new Response(null, { status: 204 }))
-    }
+    })
   })
   return { readers, asked, said: Array<string>(), described: Array<O.Option<string>>(), lines: Array<string>() }
 })
@@ -102,6 +99,14 @@ vi.mock("sonner", () => ({
   })
 }))
 vi.mock("../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
+// What is asked of the server as the page goes, at the app's own edge to the browser's fetch: each method, answered.
+vi.mock("@inventory/client/Http", () => ({
+  request: (_input: RequestInfo | URL, init?: RequestInit) =>
+    Effect.sync(() => {
+      browser.asked.push(O.fromUndefinedOr(init?.method))
+      return new Response(null, { status: 204 })
+    })
+}))
 
 const uploadId = importId
 const head = {
@@ -113,76 +118,96 @@ const head = {
   notes: []
 } satisfies PlainHead
 
-/** A page on which Dana has chosen a file: the server takes each step, or not until the test says. */
-const worldOn = (time: Layer.Layer<never>) => {
-  const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
-  const sent: Array<string> = []
-  const finished = Deferred.makeUnsafe<Result.Result<ImportView, FileProblem>>()
-  // Whether each request was handed the page's registry: without it the API's client names no member.
-  const named: Array<boolean> = []
-  const step = <A>(name: string, answer: A) =>
-    Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (page) => {
-      sent.push(name)
-      named.push(O.isSome(page))
-      return Result.succeed(answer)
+/**
+ * A page on which Dana has chosen a file: the server takes each step, or not until the test says. With `holdDelete`,
+ * the server answers the upload's delete only once the test lets `deleted` go.
+ */
+const worldWith = (holdDelete: boolean) =>
+  Effect.map(testTime, (time) => {
+    const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
+    const sent: Array<string> = []
+    const finished = Deferred.makeUnsafe<Result.Result<ImportView, FileProblem>>()
+    const deleted = Deferred.makeUnsafe<void>()
+    if (!holdDelete) Deferred.doneUnsafe(deleted, Exit.void)
+    // Whether each request was handed the page's registry: without it the API's client names no member.
+    const named: Array<boolean> = []
+    const step = <A>(name: string, answer: A) =>
+      Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (page) => {
+        sent.push(name)
+        named.push(O.isSome(page))
+        return Result.succeed(answer)
+      })
+    // The stand-in holds only the endpoints an upload calls: the rest of the client is never reached.
+    const client = catalogClientWith({
+      imports: {
+        beginUpload: () => step("begin", { id: uploadId }),
+        putChunk: () => step("chunk", { seq: 0, rows: 0 }),
+        finishUpload: () =>
+          Effect.suspend(() => {
+            sent.push("finish")
+            return Deferred.await(finished)
+          }),
+        discardUpload: () =>
+          Effect.suspend(() => {
+            sent.push("discard")
+            return Effect.as(Deferred.await(deleted), uploadDiscard(true))
+          })
+      }
     })
-  // The stand-in holds only the endpoints an upload calls: the rest of the client is never reached.
-  const client = catalogClientWith({
-    imports: {
-      beginUpload: () => step("begin", { id: uploadId }),
-      putChunk: () => step("chunk", { seq: 0, rows: 0 }),
-      finishUpload: () =>
-        Effect.suspend(() => {
-          sent.push("finish")
-          return Deferred.await(finished)
-        }),
-      discardUpload: () =>
-        Effect.sync(() => {
-          sent.push("discard")
-          return uploadDiscard(true)
-        })
+    const registry = registryFor({
+      ...registryStart,
+      time: O.some(time),
+      endpoints: client,
+      signedIn: O.some(session.signedIn),
+      asked: O.some(session.asked)
+    })
+    configureCatalog({
+      ...makeApi(ManagedRuntime.make(Layer.mergeAll(catalogLayer(client), recorded, time)), CatalogClient),
+      runtime: ManagedRuntime.make(time),
+      apiPrefix: "/api/v1"
+    })
+    browser.said.length = 0
+    browser.described.length = 0
+    browser.asked.length = 0
+    const ended: Array<UploadEnd> = []
+    registry.mount(startUpload)
+    registry.set(startUpload, { sheet: O.none(), file: new File(["a"], "items.csv"), onEnd: (end) => ended.push(end) })
+    const requiredEntry1 = A.get(browser.readers, browser.readers.length - 1)
+    assertTrue(O.isSome(requiredEntry1), "expected browser.readers[browser.readers.length - 1]")
+    const reader = requiredEntry1.value
+    const says = (message: ReadMessage) => reader.onmessage?.({ data: message })
+    /** The file's head is read: the upload begins. */
+    const begin = () => says(ReadMessage.Head({ head, chunkSizes: [1, 1], workbook: null }))
+    const chunk = (seq: number) => says(ReadMessage.Chunk({ seq, rows: [] }))
+    /** She picks her other organization, and the session answers it. */
+    const switchOrganization = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      session.choose("org_northline")
+      registry.refresh(session.signedIn)
+      yield* settle
+      yield* session.answer(
+        memberOf({ ...memberStart, id: "mem_dana_northline", organization: "org_northline", account: "mem_dana" })
+      )
+      yield* settle
+    })
+    const state = () => registry.get(uploadState)
+    return {
+      session,
+      registry,
+      sent,
+      named,
+      ended,
+      reader,
+      says,
+      begin,
+      chunk,
+      switchOrganization,
+      state,
+      finished,
+      deleted
     }
   })
-  const registry = registryFor({
-    ...registryStart,
-    time: O.some(time),
-    endpoints: client,
-    signedIn: O.some(session.signedIn),
-    asked: O.some(session.asked)
-  })
-  configureCatalog({
-    ...makeApi(ManagedRuntime.make(Layer.mergeAll(catalogLayer(client), recorded, time)), CatalogClient),
-    runtime: ManagedRuntime.make(time),
-    apiPrefix: "/api/v1"
-  })
-  browser.said.length = 0
-  browser.described.length = 0
-  browser.asked.length = 0
-  const ended: Array<UploadEnd> = []
-  registry.mount(startUpload)
-  registry.set(startUpload, { sheet: O.none(), file: new File(["a"], "items.csv"), onEnd: (end) => ended.push(end) })
-  const requiredEntry1 = A.get(browser.readers, browser.readers.length - 1)
-  assertTrue(O.isSome(requiredEntry1), "expected browser.readers[browser.readers.length - 1]")
-  const reader = requiredEntry1.value
-  const says = (message: ReadMessage) => reader.onmessage?.({ data: message })
-  /** The file's head is read: the upload begins. */
-  const begin = () => says(ReadMessage.Head({ head, chunkSizes: [1, 1], workbook: null }))
-  const chunk = (seq: number) => says(ReadMessage.Chunk({ seq, rows: [] }))
-  /** She picks her other organization, and the session answers it. */
-  const switchOrganization = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    session.choose("org_northline")
-    registry.refresh(session.signedIn)
-    yield* settle
-    yield* session.answer(
-      memberOf({ ...memberStart, id: "mem_dana_northline", organization: "org_northline", account: "mem_dana" })
-    )
-    yield* settle
-  })
-  const state = () => registry.get(uploadState)
-  return { session, registry, sent, named, ended, reader, says, begin, chunk, switchOrganization, state, finished }
-}
 
-const world = Effect.map(testTime, worldOn)
+const world = worldWith(false)
 
 describe("an upload", () => {
   it.effect(
@@ -337,6 +362,24 @@ describe("an upload, when the person presses another organization", () => {
       ])
       yield* t.switchOrganization()
       expect(t.sent).toEqual(["begin", "chunk", "discard"])
+    })
+  )
+
+  it.effect(
+    "still sending, with the server slow to delete: the switch waits for the delete's answer before it is sent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* worldWith(true)
+      t.begin()
+      yield* settle
+      t.chunk(0)
+      yield* settle
+      const switching = yield* Effect.forkChild(settledBeforeOwnSwitch(t.registry))
+      yield* settle
+      // The delete is asked and not yet answered: the switch is still waiting on it.
+      expect([ended(switching), t.sent]).toEqual([false, ["begin", "chunk", "discard"]])
+      yield* Deferred.succeed(t.deleted, undefined)
+      yield* settle
+      expect([ended(switching), t.state()]).toEqual([true, UploadState.cases.Idle.make({})])
     })
   )
 

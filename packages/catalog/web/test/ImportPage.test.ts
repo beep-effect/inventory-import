@@ -1,4 +1,4 @@
-import { RegistryContext } from "@effect/atom-react"
+import { RegistryContext, useAtomMount } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -33,10 +33,9 @@ import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 const id = importNo(98)
 
-// A desk-wide page at the import's review, and what a component mounts while it is drawn: drawn on a server, where no
-// effect runs, so each is mounted as it is drawn.
-const browser = vi.hoisted(() => {
-  const mounted: Array<unknown> = []
+// A desk-wide page at the import's review. What a component mounts while it is drawn is read from the calls of
+// `useAtomMount`, which is watched, not replaced: drawn on a server, where no effect runs, nothing is mounted by it.
+vi.hoisted(() => {
   Object.assign(globalThis, {
     document: Object.assign(new EventTarget(), { cookie: "", visibilityState: "visible", querySelector: () => null }),
     window: Object.assign(new EventTarget(), {
@@ -45,16 +44,9 @@ const browser = vi.hoisted(() => {
       matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })
     })
   })
-  return { mounted }
 })
-vi.mock("@effect/atom-react", (original) =>
-  original<typeof import("@effect/atom-react")>().then((all) => ({
-    ...all,
-    useAtomMount: (atom: unknown) => {
-      browser.mounted.push(atom)
-    }
-  }))
-)
+vi.mock("@effect/atom-react", { spy: true })
+const mounted = vi.mocked(useAtomMount)
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, success: () => 0, error: () => 0 })
 }))
@@ -102,12 +94,16 @@ const readsAnswer = settle.pipe(Effect.andThen(TestClock.adjust("4 millis")), Ef
 
 /** What the page draws now, as a browser would be given it. */
 const drawn = (registry: AtomRegistry.AtomRegistry) =>
-  Effect.promise(() => {
-    browser.mounted.length = 0
-    return ReactDOMStatic.prerender(
-      React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))
-    ).then(({ prelude }) => new Response(prelude).text())
-  })
+  Effect.sync(() => mounted.mockClear()).pipe(
+    Effect.andThen(
+      Effect.promise(() =>
+        ReactDOMStatic.prerender(
+          React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))
+        )
+      )
+    ),
+    Effect.flatMap(({ prelude }) => Effect.promise(() => new Response(prelude).text()))
+  )
 
 const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
 const notFound = Effect.fail(
@@ -187,7 +183,7 @@ describe("the import page", () => {
       const t = yield* world(pageStart)
       yield* readsAnswer
       yield* drawn(t.registry)
-      const follows = (atom: Atom.Atom<unknown>) => A.some(browser.mounted, (one) => one === atom)
+      const follows = (atom: Atom.Atom<unknown>) => A.some(mounted.mock.calls, ([one]) => one === atom)
       expect([follows(followRemoval(id)), follows(readAgainWhenBack(id))]).toEqual([true, true])
       // Found gone too: there is no step then, and the page still follows it.
       t.server.current = { ...t.server.current, answer: notFound }

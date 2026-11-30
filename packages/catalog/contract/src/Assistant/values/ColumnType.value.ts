@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What kind of value a column holds, which decides the comparisons it allows. */
-export const ColumnType = S.Literals(["text", "number", "boolean", "select"]).annotate({
+export const ColumnType = LiteralKit(["text", "number", "boolean", "select"]).annotate({
   description: "text is searched, number compared, boolean yes or no, select one of a fixed list of values"
 })
 /** The decoded value of `ColumnType`. */
