@@ -1,0 +1,384 @@
+/**
+ * What this browser keeps for the review, pinned byte for byte before any file moves: the localStorage keys, the
+ * IndexedDB database and store names, and the stored text of the saved progress and the row height. The rule that
+ * would hurt if wrong: a move that changes a key orphans what the person kept, and a change to the stored text makes
+ * it read as none and be overwritten. Every expected key and text here is written out, never built from the source.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
+import * as ByteSize from "effect/ByteSize"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { vi } from "vitest"
+
+import { kept } from "@inventory/review/Kept"
+import { ReviewDecision, kept as keptPlace, leftOut } from "@inventory/review/ReviewDecision"
+import type { ProgressScope } from "@inventory/review/SavedProgress"
+import { SavedProgress, StoredFile, StoredReview, StoredStep, progressKey } from "@inventory/review/SavedProgress"
+import type { FileNotKept } from "@inventory/review/SavedProgressHook"
+import { dropFile, loadFile, progressOf, saveFile } from "@inventory/review/SavedProgressHook"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import { Density, density } from "../src/Density.atoms.ts"
+
+// The browser's storage, which outlives a refresh.
+const browser = vi.hoisted(() => {
+  const items: Record<string, string> = {}
+  const state = { items }
+  Object.assign(globalThis, {
+    window: {
+      localStorage: {
+        getItem: (key: string) => StorageTwin.getItem(state.items, key),
+        setItem: (key: string, value: string) => {
+          state.items[key] = value
+        },
+        removeItem: (key: string) => {
+          delete state.items[key]
+        }
+      }
+    }
+  })
+  return state
+})
+
+/** A test's pages share one scheduler, and a disposed page loses its queued work. */
+const testPages = () => {
+  const tasks = MutableHashSet.empty<() => void>()
+  const page = Effect.acquireRelease(
+    Effect.sync(() =>
+      AtomRegistry.make({
+        defaultIdleTTL: 400,
+        scheduleTask: (task) => {
+          const run = () => {
+            MutableHashSet.remove(tasks, run)
+            task()
+          }
+          MutableHashSet.add(tasks, run)
+          return () => MutableHashSet.remove(tasks, run)
+        }
+      })
+    ),
+    (registry) => Effect.sync(() => registry.dispose())
+  )
+  const settle = Effect.sync(() => {
+    for (const task of tasks) task()
+  })
+  return { page, settle }
+}
+const fresh = Effect.sync(() => {
+  browser.items = {}
+})
+
+const dana: ProgressScope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+const savedAt = DateTime.makeUnsafe("2026-11-29T12:00:00.000Z")
+
+// Every case of the stored shape at once: a file with its sheet, each place a row can stand in, accepted, reverted and
+// typed values, a step before with and without a decision, focus present and absent, redo, and unticked rows.
+const full = SavedProgress.make({
+  version: 1,
+  step: "review",
+  file: O.some(
+    StoredFile.make({
+      name: "items_messy.xlsx",
+      size: ByteSize.bytes(1797),
+      lastModified: DateTime.makeUnsafe(1_763_000_000_000),
+      sheet: O.some("Inventory")
+    })
+  ),
+  review: O.some(
+    StoredReview.make({
+      decisions: {
+        "row-2": ReviewDecision.make({ edits: { qty: "2000" } }),
+        "row-3": ReviewDecision.make({ place: keptPlace, accepted: ["sku"] }),
+        "row-4": ReviewDecision.make({ place: leftOut(false), reverted: ["unit"] }),
+        "row-5": ReviewDecision.make({ place: leftOut(true) })
+      },
+      undo: [
+        StoredStep.make({
+          label: "1 fix accepted",
+          before: [
+            ["row-3", O.none()],
+            ["row-4", O.some(ReviewDecision.make({ place: keptPlace }))]
+          ],
+          focus: O.some("row-3")
+        })
+      ],
+      redo: [StoredStep.make({ label: "1 row left out", before: [["row-5", O.none()]], focus: O.none() })]
+    })
+  ),
+  unticked: { "unit:each": ["row-6", "row-7"] },
+  decided: 3,
+  needed: 7,
+  savedAt
+})
+const fullText =
+  '{"version":1,"step":"review","file":{"name":"items_messy.xlsx","size":1797,"lastModified":1763000000000,"sheet":"Inventory"},"review":{"decisions":{"row-2":{"edits":{"qty":"2000"}},"row-3":{"kept":true,"accepted":["sku"]},"row-4":{"out":true,"reverted":["unit"]},"row-5":{"out":true,"kept":true}},"undo":[{"label":"1 fix accepted","before":[["row-3",null],["row-4",{"kept":true}]],"focus":"row-3"}],"redo":[{"label":"1 row left out","before":[["row-5",null]],"focus":null}]},"unticked":{"unit:each":["row-6","row-7"]},"decided":3,"needed":7,"savedAt":"2026-11-29T12:00:00.000Z"}'
+
+// A file with no sheet picked, nothing reviewed yet, and no unticked rows: the key is left out.
+const chosen = SavedProgress.make({
+  file: O.some(
+    StoredFile.make({
+      name: "items.csv",
+      size: ByteSize.bytes(0),
+      lastModified: DateTime.makeUnsafe(0),
+      sheet: O.none()
+    })
+  ),
+  savedAt
+})
+const chosenText =
+  '{"version":1,"step":"upload","file":{"name":"items.csv","size":0,"lastModified":0,"sheet":null},"review":null,"decided":0,"needed":0,"savedAt":"2026-11-29T12:00:00.000Z"}'
+
+const first = SavedProgress.first(savedAt)
+const firstText =
+  '{"version":1,"step":"upload","file":null,"review":null,"decided":0,"needed":0,"savedAt":"2026-11-29T12:00:00.000Z"}'
+
+describe("the localStorage key of saved progress", () => {
+  it("is progress:v1 with the organization, the member and the screen", () => {
+    expect(progressKey(dana)).toBe("progress:v1:org_prairie:mem_dana:import")
+  })
+
+  it("escapes only the separator and the escape character in each part", () => {
+    expect(progressKey({ organizationId: "org:a%b", memberId: "mem 1", screen: "import" })).toBe(
+      "progress:v1:org%3Aa%25b:mem 1:import"
+    )
+  })
+
+  it.effect("is where a write lands, as the stored text", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { page, settle } = testPages()
+        yield* fresh
+        const here = yield* page
+        here.set(progressOf(O.some(dana)), O.some(full))
+        yield* settle
+        expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": fullText })
+        expect((yield* page).get(progressOf(O.some(dana)))).toEqual(O.some(full))
+      })
+    )
+  )
+})
+
+describe("the stored text of saved progress", () => {
+  const asText = new TestSchema.Asserts(S.fromJsonString(SavedProgress))
+
+  for (const [name, value, text] of [
+    ["every case filled in", full, fullText],
+    ["a file with no sheet and nothing reviewed", chosen, chosenText],
+    ["the first save", first, firstText]
+  ] as const)
+    it.effect(
+      `decodes and encodes ${name} byte for byte`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        yield* asText.decoding().succeedEffect(text, value)
+        yield* asText.encoding().succeedEffect(value, text)
+      })
+    )
+
+  // An older or newer version, or text that is not JSON, reads as none, is left as it is, and the next write
+  // replaces it.
+  for (const [name, stale] of [
+    ["version 0", '{"version":0,"step":"review"}'],
+    ["version 2", Str.replace('"version":1', '"version":2')(fullText)],
+    ["text that is not JSON", "not json"]
+  ] as const)
+    it.effect(`reads ${name} as none, and the next write replaces it`, () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { page, settle } = testPages()
+          yield* fresh
+          browser.items["progress:v1:org_prairie:mem_dana:import"] = stale
+          const here = yield* page
+          expect(here.get(progressOf(O.some(dana)))).toEqual(O.none())
+          yield* settle
+          expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": stale })
+          here.set(progressOf(O.some(dana)), O.some(first))
+          yield* settle
+          expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": firstText })
+        })
+      )
+    )
+})
+
+// Records every name the code asks IndexedDB for. A request answers once its transaction commits.
+const namedFiles = () => {
+  const records: Record<string, unknown> = {}
+  const opened: Array<readonly [string, number]> = []
+  const created: Array<string> = []
+  const used: Array<string> = []
+  const pending: Array<() => void> = []
+  let storeExists = false
+  const db = {
+    createObjectStore: (name: string) => {
+      created.push(name)
+      storeExists = true
+    },
+    close: () => undefined,
+    transaction: (name: string) => {
+      used.push(name)
+      let write = () => {}
+      const tx = {
+        oncomplete: () => undefined,
+        onabort: () => undefined,
+        onerror: () => undefined,
+        objectStore: (store: string) => {
+          used.push(store)
+          return {
+            get: (key: string) => ({ result: records[key] }),
+            put: (value: unknown, key: string) => {
+              write = () => {
+                records[key] = value
+              }
+              return { result: key }
+            },
+            delete: (key: string) => {
+              write = () => {
+                delete records[key]
+              }
+              return { result: undefined }
+            }
+          }
+        }
+      }
+      pending.push(() => {
+        write()
+        tx.oncomplete()
+      })
+      return tx
+    }
+  }
+  const factory = {
+    open: (name: string, version: number) => {
+      opened.push([name, version])
+      const request = { result: db, onupgradeneeded: () => undefined, onsuccess: () => undefined }
+      pending.push(() => {
+        if (!storeExists) request.onupgradeneeded()
+        request.onsuccess()
+      })
+      return request
+    }
+  }
+  const run = Effect.fnUntraced(function* <A, E>(work: Effect.Effect<A, E>): Effect.fn.Return<A, E> {
+    const fiber = yield* Effect.forkChild(work, { startImmediately: true })
+    // The open, then the transaction.
+    for (const _ of [0, 1]) {
+      const next = pending.shift()
+      assertDefined(next)
+      next()
+    }
+    return yield* Fiber.join(fiber)
+  })
+  return { factory, records, opened, created, used, run }
+}
+
+describe("the chosen file kept in IndexedDB", () => {
+  it.effect(
+    "is in the database saved-progress, version 1, store files, under the progress key",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, FileNotKept> {
+        const db = namedFiles()
+        vi.stubGlobal("indexedDB", db.factory)
+        const file = new File(["sku,qty"], "items.csv")
+        yield* db.run(saveFile(dana, file))
+        expect(R.keys(db.records)).toEqual(["progress:v1:org_prairie:mem_dana:import"])
+        const loaded = yield* db.run(loadFile(dana))
+        expect(loaded).toEqual(O.some(file))
+        yield* db.run(dropFile(dana))
+        expect(R.keys(db.records)).toEqual([])
+        expect(db.opened).toEqual([
+          ["saved-progress", 1],
+          ["saved-progress", 1],
+          ["saved-progress", 1]
+        ])
+        expect(db.created).toEqual(["files"])
+        expect(db.used).toEqual(["files", "files", "files", "files", "files", "files"])
+      },
+      Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))
+    )
+  )
+})
+
+describe("a value kept by another screen", () => {
+  it.effect("is under the key its caller gives, as is, and none is no entry", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { page, settle } = testPages()
+        yield* fresh
+        const waiting = kept({
+          key: "progress:v1:org_prairie:mem_dana:items",
+          schema: S.OptionFromNullOr(S.String),
+          defaultValue: () => O.none<string>()
+        })
+        const here = yield* page
+        here.set(waiting, O.some("row-2"))
+        yield* settle
+        expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:items": '"row-2"' })
+        here.set(waiting, O.none())
+        yield* settle
+        expect(browser.items).toEqual({})
+      })
+    )
+  )
+})
+
+describe("the row height kept in this browser", () => {
+  it.effect("is under review-density, as a JSON string of compact or comfortable", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { page, settle } = testPages()
+        yield* fresh
+        const here = yield* page
+        here.set(density, "comfortable")
+        yield* settle
+        expect(browser.items).toEqual({ "review-density": '"comfortable"' })
+        here.set(density, "compact")
+        yield* settle
+        expect(browser.items).toEqual({ "review-density": '"compact"' })
+        browser.items["review-density"] = '"comfortable"'
+        expect((yield* page).get(density)).toBe("comfortable")
+      })
+    )
+  )
+
+  it.effect(
+    "accepts only the two words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      const words = new TestSchema.Asserts(Density)
+      yield* words.decoding().succeedEffect("compact")
+      yield* words.decoding().succeedEffect("comfortable")
+      const refused = yield* Effect.flip(S.decodeUnknownEffect(Density)("tall"))
+      expect(S.isSchemaError(refused)).toBe(true)
+    })
+  )
+
+  for (const [name, stale] of [
+    ["a word it does not know", '"tall"'],
+    ["an unknown bare word", "tall"],
+    ["a number", "42"],
+    ["text that is not JSON", "not json"]
+  ] as const)
+    it.effect(`reads ${name} as compact and leaves it as it is`, () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { page, settle } = testPages()
+          yield* fresh
+          browser.items["review-density"] = stale
+          expect((yield* page).get(density)).toBe("compact")
+          yield* settle
+          expect(browser.items).toEqual({ "review-density": stale })
+        })
+      )
+    )
+})

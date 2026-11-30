@@ -41,7 +41,6 @@ import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { apiNow, nextMicrotask, onceEnded, perKey, registryOf } from "@inventory/client/Api"
 import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
-import { pageRuntime } from "@inventory/client/PageRuntime"
 import { failureOf, isTransient, sayError, toastError } from "@inventory/client/SayError"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -278,7 +277,7 @@ const perform = (input: {
         if (!signedInAs({ registry, owner })) return happened(DraftEvent.SaveSignedOut({ id: sent }))
         // Its bounds are checked as the save is encoded, as before.
         const payload = SaveRequest.make({ madeOn, over, ...delta }, { disableChecks: true })
-        pageRuntime().runFork(
+        catalogRuntime().runFork(
           callWrite((api) => api.imports.decide({ params: { id }, payload })).pipe(
             onceEnded((exit) =>
               Exit.match(exit, {
@@ -389,7 +388,7 @@ const perform = (input: {
       importView(id).askAgain(registry, registry.get(lastAnswered(id)))
       const now = registry.get(draftOf(id))
       if (now.onScreen || O.isSome(now.held)) return
-      pageRuntime().runFork(
+      catalogRuntime().runFork(
         call((api) => api.imports.get({ params: { id } })).pipe(
           // Handed over on the next microtask, as a Promise's callback was: never inside the write that asked.
           Effect.flatMap((view) =>
@@ -435,7 +434,7 @@ const perform = (input: {
           })
           return happened(DraftEvent.ConfirmFailed({ id: sent }))
         }
-        pageRuntime().runFork(
+        catalogRuntime().runFork(
           call((api) =>
             api.imports.commit({
               params: { id },
@@ -833,7 +832,8 @@ export const reviewState = perKey((id: ImportId) =>
         kept,
         progressWith({
           before: ctx.get(kept),
-          change: { step: "review", review: O.some(storedReview(next)), decided: R.keys(decisions).length }
+          change: { step: "review", review: O.some(storedReview(next)), decided: R.keys(decisions).length },
+          now: apiNow(ctx.get(registryOf))
         })
       )
     }
@@ -875,7 +875,10 @@ export const reviewStateAt = perKey((id: ImportId) =>
 
 /** The current region keeps its fix-group ticks with the rest of this import's saved progress. */
 export const reviewUntickedAt = perKey((id: ImportId) => {
-  const source = progressUnticked(Atom.map(member, (signedIn) => scopeFor(signedIn, id)))
+  const source = progressUnticked(
+    Atom.map(member, (signedIn) => scopeFor(signedIn, id)),
+    apiNow
+  )
   return perKey((epoch: number) => {
     const read = whileCurrent({ id, epoch, source })
     return Atom.writable(

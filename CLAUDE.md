@@ -56,8 +56,8 @@ the line to write; `bun run imports:fix` repairs code. The order of the imports,
   `effect/cli` command in a `*.command.ts` on the `bin.main.ts` of the CLI that owns it: the app's
   (`apps/inventory/cli`), the repository's (`bun run beep`), or a package's own. No `.mjs`, `.sh` or `.py` file, no
   `scripts/` folder, no `.ts` run directly, no `node -e` in a `package.json`, no inline script in a workflow.
-  `bun run check` refuses each (`scripts:check`); the files that wait for a port are in a ledger that only shrinks
-  (`goals/commands-only`). An exception is Benjamin's to give: ask, never add one.
+  `bun run check` refuses each (`scripts:check`), wherever it is: the law has no ledger, since `goals/commands-only`
+  ported every script it listed. An exception is Benjamin's to give: ask, never add one.
 - **Commit at each working step** with a conventional message (`feat:`, `fix:`, `test:`, `docs:`, `chore:`,
   `refactor:`) that describes the change to the app. Run `bun run check:changed` before every commit and
   `bun run check` before every push, and

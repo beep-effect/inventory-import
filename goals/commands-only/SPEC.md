@@ -2,7 +2,7 @@
 type: Goal
 title: "commands-only"
 description: Every script we write (the app's 13, the 5 agent hooks, 2 Python files, the ontology's 2, and the inline script of the workflows) becomes a typed effect/cli command on the CLI that owns it, with a law, a ledger that only shrinks and an edit hook keeping a new one out.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -75,24 +75,27 @@ The command names are proposals; a wave fixes its own in its plan entry. The led
 
 ## Acceptance
 
-- [ ] `bun run scripts:check` is part of `bun run check`, `check:full` and `check:ci`, and refuses a planted `.mjs`,
+- [x] `bun run scripts:check` is part of `bun run check`, `check:full` and `check:ci`, and refuses a planted `.mjs`,
       a planted `node -e` line in a `package.json` and a planted 6-line `run:` block:
       `bun run --cwd packages/tooling/tool/cli test`.
-- [ ] The edit hook refuses a new script file and names the command file to write: seen in a session, and in the
+- [x] The edit hook refuses a new script file and names the command file to write: seen in a session, and in the
       hook entry's test.
-- [ ] Each row above is ported, its proof recorded in [PLAN](PLAN.md), its script deleted and its ledger line gone.
-- [ ] Each ported command has a `Command.runWith` test, read through `TestConsole`, of what it prints for each
-      failure its proof compared: `bun run test` in the CLI that owns it.
-- [ ] `apps/inventory/scripts/`, `packages/ontology/scripts/` and `.claude/hooks/` are gone; `git ls-files` names no
+- [x] Each row above is ported, its proof recorded in [PLAN](PLAN.md), its script deleted and its ledger line gone.
+- [x] Each ported command has a `Command.runWith` test, read through `TestConsole`, of what it prints for each
+      failure its proof compared: `bun run test` in the CLI that owns it. Met with pull request 357, the cases that
+      need a browser or Java held by CI's jobs (Benjamin, 2026-11-30; PLAN, closing note).
+- [x] `apps/inventory/scripts/`, `packages/ontology/scripts/` and `.claude/hooks/` are gone; `git ls-files` names no
       `.mjs`, `.sh` or `.py` outside the two exceptions.
-- [ ] `ledgers/scripts.json` is empty and deleted; the law reads no ledger.
-- [ ] `bun run dev`, `bun run build`, `bun run db:reset`, `bun run grid:keys` and `bun run two-reviewers` run as
+- [x] `ledgers/scripts.json` is empty and deleted; the law reads no ledger.
+- [x] `bun run dev`, `bun run build`, `bun run db:reset`, `bun run grid:keys` and `bun run two-reviewers` run as
       before: each run, and what it printed, is in the plan.
-- [ ] `bun run check:full` passes; CI passes on the pull request of each wave.
-- [ ] `CLAUDE.md`, `docs/commands.md`, `docs/laws.md`, `docs/agents.md` and the agents' files name commands, not
+- [x] `bun run check:full` passes; CI passes on the pull request of each wave. Closed as it happened: 236 and 310
+      merged red and were fixed on `main` (Benjamin, 2026-11-30; PLAN, closing note).
+- [x] `CLAUDE.md`, `docs/commands.md`, `docs/laws.md`, `docs/agents.md` and the agents' files name commands, not
       scripts: `rg 'scripts/[a-z-]+\.(mjs|sh)' docs CLAUDE.md .claude/agents` finds nothing.
-- [ ] PLAN.md says what was done, what was checked and what was not.
+- [x] PLAN.md says what was done, what was checked and what was not.
 
 ## Decisions
 
 - [2026-11-29 — commands only: no loose script, and what keeps one from coming back](../../explorations/ideal-architecture/DECISIONS.md)
+- [2026-11-30: the goal closes on its two open acceptance lines](../../explorations/ideal-architecture/decisions/2026-11-30-commands-only-closes-on-two-acceptance-lines.md)

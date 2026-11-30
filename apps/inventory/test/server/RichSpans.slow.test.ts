@@ -114,7 +114,8 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
         expect(piece).toMatchObject({ "import.id": staged.id, "app.outcome": "ok" })
         expect(count(piece["upload.rows"])).toBeGreaterThan(0)
         expect(count(piece["upload.chars"])).toBeGreaterThan(0)
-        expect(lastOf("Imports.finishUpload")).toMatchObject({
+        // The finish is the host's since uploads are staged through the catalog's model: its span says the same.
+        expect(lastOf("StageUpload.stage")).toMatchObject({
           "import.id": staged.id,
           "import.result": "finished",
           "app.outcome": "ok"

@@ -1,5 +1,6 @@
 /**
- * `build identity` on a planted `dist/`: a clean Worker build passes and says how many files it read, a marker of a
+ * `build identity` run through the app's command line (`Command.runWith`, read through `TestConsole`) on a planted
+ * `dist/`, for the cases step 2's proof compared: a clean Worker build passes and says how many files it read, a marker of a
  * test session in the Worker's entry or in one of its chunks fails it with the file and the marker, and a `dist/`
  * that holds no Worker, or two, fails it before anything is read.
  *
@@ -11,9 +12,12 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
-import { cleanSentence, foundSentence, identity, notOneSentence } from "../src/commands/Build/Identity.command.ts"
+import { buildCommand } from "../src/commands/Build/Build.command.ts"
+import { cleanSentence, foundSentence, notOneSentence } from "../src/commands/Build/Identity.command.ts"
 import type { Tree } from "./support/folder.ts"
-import { inFolder } from "./support/folder.ts"
+import { cliOf, ranIn } from "./support/folder.ts"
+
+const identity = (tree: Tree) => ranIn({ tree, run: cliOf(buildCommand)(["build", "identity"]) })
 
 const worker: Tree = {
   "dist/inventory/wrangler.json": "{}",
@@ -27,7 +31,7 @@ const failedWith = (message: string) => Result.fail(CommandFailed.make({ message
 
 describe("build identity", () => {
   it.effect("passes a clean Worker build and counts the entry and each chunk, not a map beside them", () =>
-    inFolder({ tree: worker, command: identity() }).pipe(
+    identity(worker).pipe(
       Effect.map((ran) => {
         expect(ran.out).toEqual([cleanSentence(2)])
         expect(ran.result).toEqual(Result.succeed(undefined))
@@ -36,13 +40,10 @@ describe("build identity", () => {
   )
 
   it.effect("fails on a test session's marker in the entry and in a chunk, naming each", () =>
-    inFolder({
-      tree: {
-        ...worker,
-        "dist/inventory/index.js": `n("session given by a test, with no sign-in")`,
-        "dist/inventory/assets/zz.js": "h.get('x-test-person')"
-      },
-      command: identity()
+    identity({
+      ...worker,
+      "dist/inventory/index.js": `n("session given by a test, with no sign-in")`,
+      "dist/inventory/assets/zz.js": "h.get('x-test-person')"
     }).pipe(
       Effect.map((ran) => {
         expect(ran.out).toEqual([])
@@ -61,9 +62,9 @@ describe("build identity", () => {
   it.effect("fails when dist/ holds two Worker builds, or none, or is not there", () =>
     Effect.all(
       [
-        inFolder({ tree: { ...worker, "dist/other/wrangler.json": "{}" }, command: identity() }),
-        inFolder({ tree: { "dist/client/index.html": "" }, command: identity() }),
-        inFolder({ tree: { "package.json": "{}" }, command: identity() })
+        identity({ ...worker, "dist/other/wrangler.json": "{}" }),
+        identity({ "dist/client/index.html": "" }),
+        identity({ "package.json": "{}" })
       ],
       { concurrency: 1 }
     ).pipe(

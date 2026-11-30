@@ -1,6 +1,6 @@
 /**
- * The commands-only law: each of the three kinds of place is refused at its file and line, the exceptions pass, the
- * ledger only shrinks, the allowed package.json lines pass, and the edit hook refuses a new script file.
+ * The commands-only law: each of the three kinds of place is refused at its file and line, the exceptions pass, no
+ * ledger lets a file through, the allowed package.json lines pass, and the edit hook refuses a new script file.
  *
  * @packageDocumentation
  */
@@ -29,7 +29,6 @@ import {
   scriptsExceptions,
   scriptsHook,
   scriptsHookMain,
-  scriptsLedger,
   scriptsSentence
 } from "../src/commands/Laws/Scripts.check.ts"
 import { lineRuns, workflowPlaces } from "../src/commands/Laws/internal/scriptsCode.ts"
@@ -37,8 +36,7 @@ import { consoleLines } from "./support/console.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
-// git answers "every file git would commit", and the ledger is compared with main: main holds what `inTree` wrote
-// (an empty ledger unless the tree has one), and `after` is the branch's change.
+// git answers "every file git would commit": main holds what `inTree` wrote, and `after` is the branch's change.
 const inRepositoryWith = Effect.fn("inRepositoryWith")(function* (change: {
   readonly after: Tree
   readonly exceptions: ReadonlyArray<ScriptsException>
@@ -46,7 +44,6 @@ const inRepositoryWith = Effect.fn("inRepositoryWith")(function* (change: {
   const { after, exceptions } = change
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
-  if (!(yield* repo.exists(here(scriptsLedger)))) yield* repo.write(here(scriptsLedger), json({}))
   yield* onMain()
   yield* Effect.forEach(R.toEntries(after), ([file, text]) => repo.write(here(file), text), {
     concurrency: 1,
@@ -254,79 +251,43 @@ describe("laws scripts", () => {
     })
   )
 
-  describe("the ledger", () => {
+  describe("no ledger", () => {
     const manifest = (lines: Readonly<Record<string, string>>) => json({ name: "x", scripts: lines })
-    const held: Tree = {
-      // Each file in its own package's part of the ledger: the package's under its folder, the root's at the root.
-      [scriptsLedger]: json({ "tools/old.sh": 1 }),
-      [`packages/x/${scriptsLedger}`]: json({ "packages/x/package.json": 1 }),
+    // A ledger as the law kept one until goals/commands-only emptied it: the root's part and a package's.
+    const leftOver: Tree = {
+      "ledgers/scripts.json": json({ "tools/old.sh": 1 }),
+      "packages/x/ledgers/scripts.json": json({ "packages/x/package.json": 1 }),
       "packages/x/package.json": manifest({ a: "node a.mjs", b: "vite build" }),
       "tools/old.sh": "echo old\n"
     }
 
     it.effect(
-      "passes a listed file that holds its number",
+      "refuses every place, the files a ledger left behind would have listed too",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-        const report = yield* inTree(held, inRepository)
-        expect(places(report)).toEqual(["out: scripts:check OK"])
-      })
-    )
-
-    it.effect(
-      "refuses a listed file that gains a place, and shows its places",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-        const report = yield* inTree(
-          held,
-          inRepositoryAfter({ "packages/x/package.json": manifest({ a: "node a.mjs", b: "node -e 1" }) })
-        )
+        const report = yield* inTree(leftOver, inRepository)
         expect(report.failed).toBe(true)
-        expect(places(report)).toEqual([
-          refused,
-          "err: packages/x/package.json",
-          "err: packages/x/package.json:1",
-          "err: packages/x/package.json:1"
-        ])
-        expect(A.some(printed(report), Str.includes("more than the 1"))).toBe(true)
+        expect(places(report)).toEqual([refused, "err: packages/x/package.json:1", "err: tools/old.sh"])
+        expect(A.some(printed(report), Str.includes("ledgers/scripts.json"))).toBe(false)
       })
     )
 
     it.effect(
-      "refuses a new file, which the ledger does not list",
+      "refuses a new file at its first place",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-        const report = yield* inTree(held, inRepositoryAfter({ "tools/new.mjs": "export {}\n" }))
+        const report = yield* inTree({}, inRepositoryAfter({ "tools/new.mjs": "export {}\n" }))
         expect(places(report)).toEqual([refused, "err: tools/new.mjs"])
-      })
-    )
-
-    it.effect(
-      "refuses a line added to the ledger, and a number raised above main's",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-        const report = yield* inTree(
-          held,
-          inRepositoryAfter({
-            "tools/new.mjs": "export {}\n",
-            "packages/x/package.json": manifest({ a: "node a.mjs", b: "node b.mjs" }),
-            [scriptsLedger]: json({ "tools/old.sh": 1, "tools/new.mjs": 1 }),
-            [`packages/x/${scriptsLedger}`]: json({ "packages/x/package.json": 2 })
-          })
-        )
-        expect(report.failed).toBe(true)
-        const said = printed(report)
-        expect(A.some(said, Str.includes("tools/new.mjs  is in"))).toBe(true)
-        expect(A.some(said, Str.includes("packages/x/package.json  is held at 2"))).toBe(true)
       })
     )
   })
 })
 
 describe("laws scripts-hook", () => {
-  /** What the hook says for a Write of `file` (from the root) in a checkout whose ledger lists one file. */
+  /** What the hook says for a Write of `file` (from the root) in a fresh checkout. */
   const hookFor = Effect.fn("hookFor")(function* (
     file: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
     const repo = yield* Repo
     yield* repo.run("git", ["init", "-q"])
-    yield* repo.write(repo.join(repo.root, scriptsLedger), json({ "tools/listed.sh": 1 }))
     const stdin = json({ tool_name: "Write", tool_input: { file_path: repo.join(repo.root, file), content: "" } })
     const found = yield* scriptsHook({ stdin, exceptions: scriptsExceptions })
     return printed(render(scriptsSentence(scriptsExceptions))(found))
@@ -337,20 +298,29 @@ describe("laws scripts-hook", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree({}, hookFor("apps/inventory/tools/foo.mjs"))
       expect(said).toEqual([
-        "err: scripts:check  apps/inventory/tools/foo.mjs would be a script file: write a command: a *.command.ts on the owning CLI's bin.main.ts (apps/inventory/cli for the app, packages/tooling/tool/cli for the repository, the package's own src/bin.main.ts otherwise); see docs/standards/commands-only.md. If it must stay a script, ask Benjamin; an agent adds no exception or ledger line"
+        "err: scripts:check  apps/inventory/tools/foo.mjs would be a script file: write a command: a *.command.ts on the owning CLI's bin.main.ts (apps/inventory/cli for the app, packages/tooling/tool/cli for the repository, the package's own src/bin.main.ts otherwise); see docs/standards/commands-only.md. If it must stay a script, ask Benjamin; an agent adds no exception"
       ])
     })
   )
 
   it.effect(
-    "says nothing for a .ts file, an exception, a listed file, an ignored file or a payload it cannot read",
+    "refuses a file a ledger left behind still names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree({ "ledgers/scripts.json": json({ "tools/listed.sh": 1 }) }, hookFor("tools/listed.sh"))
+      expect(A.map(said, (line) => O.getOrElse(A.head(Str.split(" would be")(line)), () => line))).toEqual([
+        "err: scripts:check  tools/listed.sh"
+      ])
+    })
+  )
+
+  it.effect(
+    "says nothing for a .ts file, an exception, an ignored file or a payload it cannot read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const ts = yield* inTree({}, hookFor("apps/inventory/src/foo.ts"))
       const skill = yield* inTree({}, hookFor(".agents/skills/okf/run.sh"))
-      const listed = yield* inTree({}, hookFor("tools/listed.sh"))
       const ignored = yield* inTree({ ".gitignore": ".scratch/\n" }, hookFor(".scratch/try.mjs"))
       const unread = yield* inTree({}, scriptsHook({ stdin: "not json", exceptions: scriptsExceptions }))
-      expect([ts, skill, listed, ignored, unread]).toEqual([[], [], [], [], []])
+      expect([ts, skill, ignored, unread]).toEqual([[], [], [], []])
     })
   )
 
@@ -371,7 +341,6 @@ describe("laws scripts-hook", () => {
   > {
     const repo = yield* Repo
     yield* repo.run("git", ["init", "-q"])
-    yield* repo.write(repo.join(repo.root, scriptsLedger), json({}))
     const stdin = json({ tool_name: "Write", tool_input: { file_path: repo.join(repo.root, file), content: "" } })
     const stdio = Stdio.make({
       args: Effect.succeed([]),

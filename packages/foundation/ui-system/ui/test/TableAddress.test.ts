@@ -60,6 +60,7 @@ afterEach(() => {
 })
 
 it("cancels a queued name filter when cleared back to the current address", () => {
+  // The vendored one-timer schedules the address write with setTimeout in components/data-table/data-table-state.ts:215.
   vi.useFakeTimers()
   const { store, query, dispose } = table(startAddress, config)
   const typed = filterFixture({ id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" })
@@ -147,6 +148,7 @@ it.each([
   ["timer", "?name=brass&name=steel", 0],
   ["pagination", "?name=brass&name=steel&page=4", 3]
 ])("writes repeated typed filters in order after a %s flush", (trigger, expectedQuery, expectedPage) => {
+  // The vendored one-timer schedules the address write with setTimeout in components/data-table/data-table-state.ts:215.
   vi.useFakeTimers()
   const { store, query, dispose } = table(startAddress, config)
   const filters = [

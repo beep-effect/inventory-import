@@ -5,7 +5,7 @@
  * request through the refusing proxy (`RefusingProxy.service.ts`). Then the hosts it asked for are counted, and the
  * install fails when it ended badly, asked for the registry, went through the proxy for nothing, changed `bun.lock`,
  * or left a pinned package missing, at another version, or without this commit's notice where its addresses were
- * rewritten. Every sentence is `vendor/alchemy/repin.py`'s.
+ * rewritten. Every sentence is the one the Python script it replaced printed.
  *
  * What it reads is each pinned package's version where it is installed at the top of `node_modules`, and this commit's
  * notice in the ones whose addresses were rewritten. That each comes from its file here is the lockfile's, which names

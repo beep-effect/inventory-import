@@ -1,5 +1,5 @@
 /**
- * A forward proxy for one install, as `vendor/alchemy/repin.py`'s `RefusingProxy` was: it listens on a free port of
+ * A forward proxy for one install, as the Python script this command replaced had one: it listens on a free port of
  * 127.0.0.1, tunnels a `CONNECT` to every host but the library's registry (and its subdomains), refuses the registry
  * and any plain HTTP request with a 403, and remembers every host asked for. A tunnel ends when either side closes, or
  * when neither has sent anything for 300 seconds.
