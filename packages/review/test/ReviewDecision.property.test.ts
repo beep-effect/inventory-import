@@ -244,8 +244,9 @@ it("documents optional review fields on the encoded keys", () => {
 
 describe("review counts", () => {
   for (const seed of [0, 1, 62123]) {
-    it.effect(`completes 50 Counts cases with seed ${seed}`, () =>
-      Effect.gen(function* () {
+    it.effect(
+      `completes 50 Counts cases with seed ${seed}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         let nonzero = false
         const checked = yield* Arbitrary.checkEffect(
           Arbitrary.schema(Counts),
@@ -296,15 +297,14 @@ describe("stored forms round-trip", () => {
   it.effect.prop(
     "a decision is written as flags the stored form accepts, and written again as the same flags",
     [Arbitrary.schema(ReviewDecision)],
-    ([decision]) =>
-      Effect.gen(function* () {
-        const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
-        expect(S.is(S.toEncoded(DecisionFlags))(flags)).toBe(true)
-        expect(toFlags(decision)).toEqual(flags)
-        const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(flags)
-        const again = yield* S.encodeEffect(ReviewDecisionFromFlags)(back)
-        expect(again).toEqual(flags)
-      }),
+    Effect.fnUntraced(function* ([decision]): Effect.fn.Return<void, S.SchemaError> {
+      const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
+      expect(S.is(S.toEncoded(DecisionFlags))(flags)).toBe(true)
+      expect(toFlags(decision)).toEqual(flags)
+      const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(flags)
+      const again = yield* S.encodeEffect(ReviewDecisionFromFlags)(back)
+      expect(again).toEqual(flags)
+    }),
     runs
   )
 
@@ -318,8 +318,9 @@ describe("stored forms round-trip", () => {
     new TestSchema.Asserts(GroupRows).verifyRoundTripEffect(runs.arbitrary)
   )
 
-  it.effect("preserves a reverted column in saved review JSON", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "preserves a reverted column in saved review JSON",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const progress = SavedProgress.make({
         savedAt: DateTime.makeUnsafe("2026-11-29T00:00:00Z"),
         review: StoredReview.makeOption({
@@ -345,14 +346,13 @@ describe("stored forms round-trip", () => {
   it.effect.prop(
     "saved progress written again as the same JSON text",
     [Arbitrary.schema(SavedProgress)],
-    ([progress]) =>
-      Effect.gen(function* () {
-        const codec = S.fromJsonString(SavedProgress)
-        const text = yield* S.encodeEffect(codec)(progress)
-        const back = yield* S.decodeEffect(codec)(text)
-        const again = yield* S.encodeEffect(codec)(back)
-        expect(again).toBe(text)
-      }),
+    Effect.fnUntraced(function* ([progress]): Effect.fn.Return<void, S.SchemaError> {
+      const codec = S.fromJsonString(SavedProgress)
+      const text = yield* S.encodeEffect(codec)(progress)
+      const back = yield* S.decodeEffect(codec)(text)
+      const again = yield* S.encodeEffect(codec)(back)
+      expect(again).toBe(text)
+    }),
     runs
   )
 })

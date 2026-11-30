@@ -21,11 +21,13 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
 import type { Detected } from "../src/commands/Pr/Session.task.ts"
 import { LOOKUP_BUDGET, detectSession } from "../src/commands/Pr/Session.task.ts"
 import { SessionSources, SessionSourcesLive, codexRootQuery } from "../src/commands/Pr/SessionSources.service.ts"
+import type { LookupFailed } from "../src/commands/Pr/Sources.schema.ts"
 import {
   ClaudeIndex,
   ClaudeTranscriptLine,
@@ -107,8 +109,9 @@ const ROW_JSON =
   '[{"id":"codex-root","name":null,"model":"gpt-6.2-sol","source":"exec","title":"RAW PROMPT: fix the secret thing","first_user_message":"RAW PROMPT: fix the secret thing"}]'
 
 layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sources", (it) => {
-  it.effect("a sub-agent under T3 is named by its root thread: the root's id and title, never its own task", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a sub-agent under T3 is named by its root thread: the root's id and title, never its own task",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting(
         { ...T3, ...CLAUDE },
         {
@@ -142,8 +145,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     })
   )
 
-  it.effect("a T3 CLI that fails: the thread id stays, no title, the line reads untitled, the lookup is named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a T3 CLI that fails: the thread id stays, no title, the line reads untitled, the lookup is named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting(T3, { t3: { "child-thread": { fails: "exit 1: database is locked" } } })
       assertSome(found.facts.threadId, "child-thread")
       assertNone(found.facts.threadTitle)
@@ -155,8 +159,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     })
   )
 
-  it.effect("a walk that fails at the parent publishes no title at all, never the sub-agent's", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a walk that fails at the parent publishes no title at all, never the sub-agent's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting(T3, {
         t3: {
           "child-thread": {
@@ -170,8 +175,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     })
   )
 
-  it.effect("a T3 CLI that hangs is given up after the budget: untitled, and detection still ends", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a T3 CLI that hangs is given up after the budget: untitled, and detection still ends",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const fiber = yield* Effect.forkChild(detecting({ ...T3, ...CLAUDE }, { t3: { "child-thread": "hangs" } }))
       const found = yield* pastTheBudget(fiber)
       assertNone(found.facts.threadTitle)
@@ -179,8 +185,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     })
   )
 
-  it.effect("no T3 CLI path: the thread id is kept and the note names the variable", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "no T3 CLI path: the thread id is kept and the note names the variable",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting({ T3CODE_THREAD_ID: "child-thread" }, {})
       assertSome(found.facts.threadId, "child-thread")
       expect(found.facts.entrypoint).toBe("t3-code")
@@ -188,8 +195,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     })
   )
 
-  it.effect("titles off: no title is read or kept, the ids, harness and model still are", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "titles off: no title is read or kept, the ids, harness and model still are",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting(
         { ...T3, ...CLAUDE },
         {
@@ -210,8 +218,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     })
   )
 
-  it.effect("Claude Code alone: an index of another session is not read; the title sidecar names it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "Claude Code alone: an index of another session is not read; the title sidecar names it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting(CLAUDE, {
         claudeIndex: {
           ok: O.some(ClaudeIndex.make({ sessionId: "someone-else", name: O.some("wrong"), entrypoint: O.none() }))
@@ -227,23 +236,23 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
 
   it.effect(
     "Codex: the root thread's name and model; its title and first message, the raw prompt, are never read",
-    () =>
-      Effect.gen(function* () {
-        const rows = yield* decodeRows(ROW_JSON)
-        const root = O.map(A.head(rows), (row) => CodexThreadRow.make({ ...row, name: O.some("refactor the reader") }))
-        const found = yield* detecting({ CODEX_THREAD_ID: "codex-child" }, { codexRoot: { ok: root } })
-        expect(found.facts.harness).toBe("codex")
-        assertSome(found.facts.sessionId, "codex-root")
-        assertSome(found.facts.sessionName, "refactor the reader")
-        expect(found.facts.entrypoint).toBe("codex-exec")
-        expect(found.facts.model).toBe("gpt-6.2-sol")
-        const published = yield* S.encodeEffect(S.fromJsonString(SessionFacts))(found.facts)
-        expect(Str.includes("RAW PROMPT")(published)).toBe(false)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, SessionSources | SessionFixture> {
+      const rows = yield* decodeRows(ROW_JSON)
+      const root = O.map(A.head(rows), (row) => CodexThreadRow.make({ ...row, name: O.some("refactor the reader") }))
+      const found = yield* detecting({ CODEX_THREAD_ID: "codex-child" }, { codexRoot: { ok: root } })
+      expect(found.facts.harness).toBe("codex")
+      assertSome(found.facts.sessionId, "codex-root")
+      assertSome(found.facts.sessionName, "refactor the reader")
+      expect(found.facts.entrypoint).toBe("codex-exec")
+      expect(found.facts.model).toBe("gpt-6.2-sol")
+      const published = yield* S.encodeEffect(S.fromJsonString(SessionFacts))(found.facts)
+      expect(Str.includes("RAW PROMPT")(published)).toBe(false)
+    })
   )
 
-  it.effect("Codex with no name: the session index's, else untitled with the id kept", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "Codex with no name: the session index's, else untitled with the id kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, SessionSources | SessionFixture> {
       const rows = yield* decodeRows(ROW_JSON)
       const named = yield* detecting(
         { CODEX_THREAD_ID: "codex-child" },
@@ -257,8 +266,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     })
   )
 
-  it.effect("Codex inside Claude Code is Codex's session; Codex under T3 says t3", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "Codex inside Claude Code is Codex's session; Codex under T3 says t3",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting(
         { ...CLAUDE, ...T3, CODEX_THREAD_ID: "codex-child" },
         { t3: { "child-thread": { ok: thread({ threadId: "child-thread", title: "Owning thread" }) } } }
@@ -270,8 +280,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     })
   )
 
-  it.effect("no variable at all: unknown, untitled, nothing asked but the titles setting", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "no variable at all: unknown, untitled, nothing asked but the titles setting",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting({}, {})
       expect(found.facts.harness).toBe("unknown")
       expect(found.facts.entrypoint).toBe("unknown")
@@ -282,8 +293,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
     })
   )
 
-  it.effect("a malformed variable is left out, not trusted", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a malformed variable is left out, not trusted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting({ CLAUDE_CODE_SESSION_ID: "bad id; rm -rf /", CLAUDE_PID: "x" }, {})
       expect(found.facts.harness).toBe("unknown")
     })
@@ -393,8 +405,8 @@ const live = <A, E>(body: (root: string) => Effect.Effect<A, E, SessionSources |
 
 describe("the real sources, on a temporary folder", () => {
   it.effect("walks a T3 thread to its root through the CLI and names it by the root's title", () =>
-    live((root) =>
-      Effect.gen(function* () {
+    live(
+      Effect.fnUntraced(function* (root): Effect.fn.Return<void, never, SessionSources> {
         const found = yield* detectSession.pipe(
           withEnv({ HOME: `${root}/home`, T3CODE_THREAD_ID: "child", T3CODE_CLI_PATH: `${root}/bin/t3` })
         )
@@ -407,8 +419,8 @@ describe("the real sources, on a temporary folder", () => {
   )
 
   it.effect("a T3 CLI that exits with an error leaves the line untitled and says what it said", () =>
-    live((root) =>
-      Effect.gen(function* () {
+    live(
+      Effect.fnUntraced(function* (root): Effect.fn.Return<void, never, SessionSources> {
         const found = yield* detectSession.pipe(
           withEnv({ HOME: `${root}/home`, T3CODE_THREAD_ID: "child", T3CODE_CLI_PATH: `${root}/bin/t3-fails` })
         )
@@ -421,8 +433,8 @@ describe("the real sources, on a temporary folder", () => {
   )
 
   it.effect("a T3 CLI that does not answer is stopped at the budget, and detection ends untitled", () =>
-    live((root) =>
-      Effect.gen(function* () {
+    live(
+      Effect.fnUntraced(function* (root): Effect.fn.Return<void, never, SessionSources> {
         const fiber = yield* Effect.forkChild(
           detectSession.pipe(
             withEnv({ HOME: `${root}/home`, T3CODE_THREAD_ID: "child", T3CODE_CLI_PATH: `${root}/bin/t3-hangs` })
@@ -436,8 +448,8 @@ describe("the real sources, on a temporary folder", () => {
   )
 
   it.effect("titles off in the repository's git config: no title is read", () =>
-    live((root) =>
-      Effect.gen(function* () {
+    live(
+      Effect.fnUntraced(function* (root): Effect.fn.Return<void, RepoError, Repo | SessionSources> {
         const repo = yield* Repo
         yield* repo.run("git", ["config", "beep.provenance.titles", "off"])
         const found = yield* detectSession.pipe(
@@ -453,8 +465,8 @@ describe("the real sources, on a temporary folder", () => {
   it.effect(
     "reads Claude Code's index for its own session, its sidecar under any project, the transcript's last model",
     () =>
-      live((root) =>
-        Effect.gen(function* () {
+      live(
+        Effect.fnUntraced(function* (root): Effect.fn.Return<void, LookupFailed, SessionSources> {
           const sources = yield* SessionSources
           const env = withEnv({ HOME: `${root}/home` })
           const own = yield* sources.claudeIndex(4242).pipe(env)
@@ -477,8 +489,8 @@ describe("the real sources, on a temporary folder", () => {
   )
 
   it.effect("reads a Codex thread's last name in the session index; with no database there is no row", () =>
-    live((root) =>
-      Effect.gen(function* () {
+    live(
+      Effect.fnUntraced(function* (root): Effect.fn.Return<void, LookupFailed, SessionSources> {
         const sources = yield* SessionSources
         const env = withEnv({ HOME: `${root}/home` })
         const named = yield* sources.codexIndexName("codex-1").pipe(env)

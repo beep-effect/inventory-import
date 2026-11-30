@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -18,12 +19,13 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { calendarDayPattern, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+import { IsoDate, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
+const isIsoDate = S.is(IsoDate)
 const twoDigits = Str.padStart(2, "0")
 // Twelve whole digits at most: a cost is below 10^12 dollars.
 const trillion = BigDecimal.fromBigInt(1_000_000_000_000n)
@@ -72,9 +74,9 @@ const agrees = (parts: DayParts): void => {
   const text = `${parts.year}-${twoDigits(`${parts.month}`)}-${twoDigits(`${parts.day}`)}`
   // The clock's calendar rolls the 31st of April over into May: the day it lands on is the day only on the calendar.
   const landsOn = DateTime.getPartUtc(DateTime.makeUnsafe(parts), "day")
-  expect(calendarDayPattern.test(text)).toBe(landsOn === parts.day)
+  expect(isIsoDate(text)).toBe(landsOn === parts.day)
   // The import reads a file's dates with `isoDate`: an edit may store a day exactly when a file may.
-  expect(calendarDayPattern.test(text)).toBe(O.isSome(isoDate(parts)))
+  expect(isoDate(parts)).toEqual(landsOn === parts.day ? O.some(text) : O.none())
 }
 
 const schemas: Readonly<Record<string, S.Codec<unknown, unknown>>> = {
@@ -86,10 +88,12 @@ const schemas: Readonly<Record<string, S.Codec<unknown, unknown>>> = {
 
 describe("an item's values", () => {
   for (const [name, schema] of R.toEntries(schemas)) {
-    it.effect(`${name} draws 100 values without a discard`, () =>
-      Effect.gen(function* () {
+    it.effect(
+      `${name} draws 100 values without a discard`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
         const drawn = yield* draw(schema)
         expect(drawn.length).toBe(100)
+        expect(A.every(drawn, S.is(schema))).toBe(true)
       })
     )
   }
@@ -108,14 +112,34 @@ describe("an item's values", () => {
       const years = [100 * drawn.century, 400 * drawn.fourCenturies, 4 * drawn.fourYears, drawn.year]
       for (const year of years) agrees(DayParts.make({ year, month: 2, day: 29 }))
       // A century is a leap year exactly when it divides by 400: 2000 is, 1900 is not.
-      expect(calendarDayPattern.test(`${100 * drawn.century}-02-29`)).toBe(drawn.century % 4 === 0)
-      expect(calendarDayPattern.test(`${400 * drawn.fourCenturies}-02-29`)).toBe(true)
+      expect(isIsoDate(`${100 * drawn.century}-02-29`)).toBe(drawn.century % 4 === 0)
+      expect(isIsoDate(`${400 * drawn.fourCenturies}-02-29`)).toBe(true)
     },
     { arbitrary: { runs: 300 } }
   )
 
-  it.effect("a drawn cost is never negative, with at most four decimals and twelve whole digits", () =>
-    Effect.gen(function* () {
+  it("pads valid calendar dates and refuses out-of-range parts", () => {
+    expect(isoDate({ year: 2024, month: 3, day: 4 })).toEqual(O.some("2024-03-04"))
+    expect(isoDate({ year: 2000, month: 2, day: 29 })).toEqual(O.some("2000-02-29"))
+    for (const invalid of [
+      { year: 1900, month: 2, day: 29 },
+      { year: 999, month: 1, day: 1 },
+      { year: 2024, month: 13, day: 1 },
+      { year: 2024, month: 1, day: 32 },
+      { year: 2024.5, month: 3, day: 4 },
+      { year: 2024, month: 3.5, day: 4 },
+      { year: 2024, month: 3, day: 1.5 },
+      { year: Infinity, month: 3, day: 4 },
+      { year: 2024, month: NaN, day: 4 },
+      { year: 2024, month: 3, day: -Infinity }
+    ]) {
+      assertNone(isoDate(invalid))
+    }
+  })
+
+  it.effect(
+    "a drawn cost is never negative, with at most four decimals and twelve whole digits",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
       const costs = yield* draw(UnitCost)
       for (const cost of costs) {
         // Read off the decimal itself, not through the cost's own pattern.
@@ -126,8 +150,9 @@ describe("an item's values", () => {
     })
   )
 
-  it.effect("a drawn item's dates are days on the calendar", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a drawn item's dates are days on the calendar",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
       const items = yield* draw(ItemFields)
       for (const item of items) {
         const days = [...O.toArray(item.firstReceivedOn), ...O.toArray(discontinuedOn(item.stocking))]

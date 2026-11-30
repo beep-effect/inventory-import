@@ -32,7 +32,13 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
       examples: [1]
     })
   }).annotate({ identifier: "StoredItem", description: "An item as stored for one organization" })
-) {}
+) {
+  /** The item's fields without its id, creation metadata, or revision. */
+  static readonly fieldsOf = (item: StoredItem): ItemFields => {
+    const { id: _id, createdAt: _at, createdBy: _by, revision: _revision, ...fields } = item
+    return ItemFields.make(fields, { disableChecks: true })
+  }
+}
 /** `StoredItem` on the wire. */
 export declare namespace StoredItem {
   export interface Encoded {
@@ -58,7 +64,4 @@ export declare namespace StoredItem {
 }
 
 /** The item itself, without what storing it added (id, who, when, revision): what a file's row is compared with. */
-export const fieldsOf = (item: StoredItem): ItemFields => {
-  const { id: _id, createdAt: _at, createdBy: _by, revision: _revision, ...fields } = item
-  return ItemFields.make(fields, { disableChecks: true })
-}
+export const fieldsOf = StoredItem.fieldsOf

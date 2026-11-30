@@ -54,8 +54,12 @@ export const start = Effect.gen(function* () {
   plugIn({ tracer: Context.get(context, Tracer.Tracer), loggers: [...Context.get(context, Logger.CurrentLoggers)] })
   const flusher = Context.get(context, OtlpExporter.Flusher)
   const services = yield* Effect.context<never>()
+  const flush = flusher.flush.pipe(
+    Effect.catchCause((cause) => Effect.logWarning("Browser telemetry could not flush", cause))
+  )
+  const run = Effect.runForkWith(services)
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") void Effect.runPromiseWith(services)(flusher.flush)
+    if (document.visibilityState === "hidden") run(flush)
   })
   const path = { "page.path": window.location.pathname }
   yield* Metric.update(Metric.withAttributes(pageLoads, path), 1)

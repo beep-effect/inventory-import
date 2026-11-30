@@ -25,12 +25,12 @@ import { DefinitionError, UnvalidatedRead } from "@alchemy.run/domain/Definition
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { ImportActsLive } from "../src/Draft/ImportActs.stream.ts"
 import { ImportReviewLive } from "../src/Draft/ImportReview.query.ts"

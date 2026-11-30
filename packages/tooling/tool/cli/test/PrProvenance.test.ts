@@ -148,8 +148,9 @@ describe("the visible footer", () => {
     ])
   })
 
-  it.effect("shows the newest six sessions and counts the rest; the twin keeps all of them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "shows the newest six sessions and counts the rest; the twin keeps all of them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const sessions = A.makeBy(9, (index) =>
         line({ threadId: O.some(`thread-${index}`), threadTitle: O.some(`Session ${index}`) }, "pushed", 9 - index)
       )
@@ -169,8 +170,9 @@ describe("the visible footer", () => {
     expect(A.some(lines, Str.startsWith("- Packets"))).toBe(false)
   })
 
-  it.effect("renders the whole footer: the rule, the markers on their own lines, the twin in a comment", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "renders the whole footer: the rule, the markers on their own lines, the twin in a comment",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const rendered = yield* renderFooter(footerOf([line({}, "opened", 0)], {}))
       expect(Str.startsWith("---\n\n<!-- pr-provenance:start -->\n## Provenance\n")(rendered)).toBe(true)
       expect(Str.endsWith("\n  ]\n}\n-->\n<!-- pr-provenance:end -->\n")(rendered)).toBe(true)
@@ -215,8 +217,9 @@ describe("a title, sanitised at the schema's edge", () => {
     )
   })
 
-  it.effect("cannot close the twin's comment: `<`, `>` and `&` are unicode escapes inside it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "cannot close the twin's comment: `<`, `>` and `&` are unicode escapes inside it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const rendered = yield* renderFooter(
         footerOf([line({ threadTitle: O.some("a --> b <!-- c & d") }, "opened", 0)], {})
       )
@@ -274,8 +277,9 @@ describe("splicing the footer into a body", () => {
 })
 
 describe("the JSON twin", () => {
-  it.effect("reads back the value it was rendered from", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads back the value it was rendered from",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const footer = footerOf(
         [line({}, "pushed", 1), line({ threadId: O.some("t-0"), sessionId: O.none() }, "opened", 0)],
         {}
@@ -286,8 +290,9 @@ describe("the JSON twin", () => {
     })
   )
 
-  it.effect("a twin that does not decode reads as none, and the stamp starts from the current session alone", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a twin that does not decode reads as none, and the stamp starts from the current session alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const corrupt =
         "Body\n\n---\n\n<!-- pr-provenance:start -->\n## Provenance\n\n<!-- pr-provenance\n{ not json\n-->\n<!-- pr-provenance:end -->\n"
       assertNone(O.flatMap(findFooter(corrupt), readTwin))
@@ -384,8 +389,9 @@ describe("merging the current session", () => {
 })
 
 describe("a whole stamp", () => {
-  it.effect("a second run with nothing new leaves the body as it is", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a second run with nothing new leaves the body as it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const first = yield* stamp({ live: "Summary\n", replacement: O.none(), context: context() })
       expect(first.changed).toBe(true)
       const second = yield* stamp({
@@ -400,23 +406,22 @@ describe("a whole stamp", () => {
 
   it.effect(
     "a replacement takes the body's place; a footer pasted into it is dropped; the live footer's sessions stay",
-    () =>
-      Effect.gen(function* () {
-        const opened = yield* stamp({
-          live: "Old summary\n",
-          replacement: O.none(),
-          context: context({ facts: facts({ threadId: O.some("t-0") }) })
-        })
-        const live = `${opened.body}\nSummary by CodeRabbit\n`
-        const replaced = yield* stamp({
-          live,
-          replacement: O.some(`New summary\n\n${FOOTER}`),
-          context: context({ role: "pushed", now: at(5) })
-        })
-        expect(Str.startsWith("New summary\n\n---\n\n<!-- pr-provenance:start -->")(replaced.body)).toBe(true)
-        expect(Str.includes("Old summary")(replaced.body)).toBe(false)
-        expect(Str.endsWith("<!-- pr-provenance:end -->\n\nSummary by CodeRabbit\n")(replaced.body)).toBe(true)
-        expect(A.map(replaced.footer.sessions, (session) => session.role)).toEqual(["pushed", "opened"])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const opened = yield* stamp({
+        live: "Old summary\n",
+        replacement: O.none(),
+        context: context({ facts: facts({ threadId: O.some("t-0") }) })
       })
+      const live = `${opened.body}\nSummary by CodeRabbit\n`
+      const replaced = yield* stamp({
+        live,
+        replacement: O.some(`New summary\n\n${FOOTER}`),
+        context: context({ role: "pushed", now: at(5) })
+      })
+      expect(Str.startsWith("New summary\n\n---\n\n<!-- pr-provenance:start -->")(replaced.body)).toBe(true)
+      expect(Str.includes("Old summary")(replaced.body)).toBe(false)
+      expect(Str.endsWith("<!-- pr-provenance:end -->\n\nSummary by CodeRabbit\n")(replaced.body)).toBe(true)
+      expect(A.map(replaced.footer.sessions, (session) => session.role)).toEqual(["pushed", "opened"])
+    })
   )
 })
