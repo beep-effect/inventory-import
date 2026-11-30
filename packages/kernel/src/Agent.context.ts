@@ -10,6 +10,8 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 
+import * as Span from "@beep/observability/Span"
+
 import { AgentRun } from "./AgentRun.schema.ts"
 import { $KernelId } from "./internal/identity.ts"
 
@@ -42,6 +44,7 @@ export const asAgent: {
   return effect.pipe(
     Effect.provideService(CurrentAgent, run),
     Effect.annotateLogs(annotations),
-    Effect.withSpan("Agent.run", { attributes: annotations })
+    Span.before(annotations),
+    Effect.withSpan("Agent.run")
   )
 })

@@ -43,7 +43,7 @@ export const organizationOf = (state: ImportState.State): O.Option<string> =>
  * @category rules
  * @since 0.0.0
  */
-export const mayRead = Effect.fn("mayRead")(function* (read: {
+export const mayRead = Effect.fn("ImportReader.mayRead")(function* (read: {
   readonly organization: O.Option<string>
   readonly actor: Actor
   readonly sessions: SessionLookupShape

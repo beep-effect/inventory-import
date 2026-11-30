@@ -122,7 +122,7 @@ type AddFailure = Effect.Error<ReturnType<AccessApiClient["people"]["add"]>> | N
  * Sends what was read and waits for the answer. Not optimistic: only the server knows whose email it is. An answer
  * that adds nobody fails with its `AddPersonProblem`; one that adds them says so and closes the dialog.
  */
-const add = Effect.fn("People.add")(function* (
+const add = Effect.fn("AddPerson.send")(function* (
   payload: AddPerson
 ): Effect.fn.Return<Person, AddFailure, AtomRegistry.AtomRegistry | Scope.Scope> {
   const registry = yield* AtomRegistry.AtomRegistry

@@ -18,6 +18,8 @@ import { CopyIcon, EraserIcon, ScissorsIcon, Trash2Icon } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
 
+// Local change: clipboard actions use the page runtime at the menu event boundary.
+import { pageRuntime } from "@inventory/ui/PageRuntime"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { ContextMenuState } from "@inventory/ui/components/data-grid/data-grid-types"
 import {
@@ -87,11 +89,11 @@ function ContextMenuImpl<TData extends RowData>({ table, dataGridRef, contextMen
   }
 
   function onCopy() {
-    void table.copySelectedCells()
+    pageRuntime().runFork(table.copySelectedCells())
   }
 
   function onCut() {
-    void table.cutSelectedCells()
+    pageRuntime().runFork(table.cutSelectedCells())
   }
 
   function onClear() {

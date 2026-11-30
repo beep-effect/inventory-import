@@ -27,6 +27,7 @@ import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/
 import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import {
   taken as callTaken,
   usedUp as callsUsedUp
@@ -82,8 +83,9 @@ const rowOf: {
 })
 
 describe("the guard", () => {
-  it.effect("turns down a category outside the five, a name over 120 characters and a row nobody asked about", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "turns down a category outside the five, a name over 120 characters and a row nobody asked about",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const source = yield* sourceOf([], {})
       // Rows 7 and 83 have no name and a description; row 142 has neither, so nothing is asked about it.
       expect(A.map(digest(source).rowsWithoutName, (row) => row.rowNumber)).toEqual([7, 83])
@@ -132,8 +134,9 @@ describe("the guard", () => {
 })
 
 describe("a stored suggestion", () => {
-  it.effect("never applies itself: the row stays Cannot import until the person accepts it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "never applies itself: the row stays Cannot import until the person accepts it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const blank = yield* sourceOf([], {})
       const made = guard({
         source: blank,
@@ -172,8 +175,9 @@ describe("a stored suggestion", () => {
 layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("noKey", ModelId.make("test/model")))))(
   "with no model",
   (it) => {
-    it.effect("the rules answer and say so: a name from each description, no category, and no call is taken", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the rules answer and say so: a name from each description, no category, and no call is taken",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Answerer> {
         const source = yield* sourceOf([], {})
         const taken = yield* Ref.make(0)
         const proposed = yield* propose({
@@ -211,8 +215,9 @@ const scripted = OpenRouterTest.scripted([{ text: answer, modelId: O.none() }], 
 })
 
 layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (it) => {
-  it.effect("one call is taken, the answer goes through the guard, and with the allowance used the rules answer", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "one call is taken, the answer goes through the guard, and with the allowance used the rules answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Answerer> {
       const source = yield* sourceOf([], {})
       const taken = yield* Ref.make(0)
       const proposed = yield* propose({

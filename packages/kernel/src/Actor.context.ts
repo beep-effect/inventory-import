@@ -39,7 +39,7 @@ export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShap
  *
  * @category guards
  */
-export const requireRole = Effect.fn("requireRole")(function* (
+export const requireRole = Effect.fn("Actor.requireRole")(function* (
   minimum: Role
 ): Effect.fn.Return<Member, Forbidden, CurrentActor> {
   const actor = yield* CurrentActor

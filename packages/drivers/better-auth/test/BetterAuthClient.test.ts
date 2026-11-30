@@ -90,6 +90,7 @@ describe("Better Auth's browser client refusals", () => {
       const client = clientWithFetch(() => throwInTest(new TypeError("Failed to fetch")))
       const refused = yield* Effect.flip(client.signOut)
       assertNone(refused.status)
+      assertNone(refused.code)
       assertNone(refused.sentence)
     })
   )
@@ -110,7 +111,33 @@ describe("Better Auth's browser client refusals", () => {
       const client = clientWithResponse(Response.json({}, { status: 429 }))
       const refused = yield* Effect.flip(client.signOut)
       assertSome(refused.status, 429)
+      assertNone(refused.code)
       assertNone(refused.sentence)
+    })
+  )
+
+  it.effect(
+    "keeps the status and sentence when the SDK's code is malformed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
+      const client = clientWithResponse(Response.json({ code: null, message: "Try again." }, { status: 400 }))
+      const refused = yield* Effect.flip(client.signOut)
+      assertSome(refused.status, 400)
+      assertSome(refused.sentence, "Try again.")
+      assertNone(refused.code)
+    })
+  )
+
+  it.effect.each(["USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "PASSWORD_COMPROMISED", "FUTURE_REFUSAL"])(
+    "retains the SDK's %s code alongside the status and message",
+    Effect.fnUntraced(function* (code: string): Effect.fn.Return<void, void> {
+      const message = "The account could not be made."
+      const client = clientWithResponse(Response.json({ code, message }, { status: 400 }))
+      const refused = yield* Effect.flip(
+        client.signUp(NewAccount.make({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" }))
+      )
+      assertSome(refused.status, 400)
+      assertSome(refused.code, code)
+      assertSome(refused.sentence, message)
     })
   )
 })
@@ -122,8 +149,8 @@ describe("the SDK's message field", () => {
     "accepts omission and explicit undefined, and encodes None as omission",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const omitted = yield* decode({ error: { status: 429 } })
-      const explicit = yield* decode({ error: { status: 429, message: undefined } })
-      assertSome(omitted.error, { status: 429, message: O.none() })
+      const explicit = yield* decode({ error: { status: 429, code: undefined, message: undefined } })
+      assertSome(omitted.error, { status: 429, code: O.none(), message: O.none() })
       assertSome(explicit.error, omitted.error.value)
       const encoded = yield* S.encodeEffect(ClientAnswer)(explicit)
       expect(encoded).toStrictEqual({ error: { status: 429 } })
@@ -135,8 +162,8 @@ describe("the SDK's message field", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ClientAnswer> {
       const empty = yield* decode({ error: { status: 429, message: "" } })
       const text = yield* decode({ error: { status: 429, message: "Try again." } })
-      assertSome(empty.error, { status: 429, message: O.some("") })
-      assertSome(text.error, { status: 429, message: O.some("Try again.") })
+      assertSome(empty.error, { status: 429, code: O.none(), message: O.some("") })
+      assertSome(text.error, { status: 429, code: O.none(), message: O.some("Try again.") })
       const issue = yield* Effect.flip(decode({ error: { status: 429, message: null } }))
       expect(issue.message).toContain('["error"]["message"]')
     })

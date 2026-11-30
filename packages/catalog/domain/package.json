@@ -39,6 +39,7 @@
   "dependencies": {
     "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
     "@beep/csv": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/xlsx": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
