@@ -20,24 +20,43 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { Digest } from "../Import/values/Digest.value.ts"
-import type { ReviewedRow } from "../Review/Review.rules.ts"
+import type { ReviewedRow, RowOutcome } from "../Review/Review.rules.ts"
 import { RowStatus } from "../values/RowStatus.value.ts"
 import { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 
-const pictureJson = S.Struct({
-  row: RowId,
-  outcome: S.Literals(["ready", "decision", "cannot", "out", "already"]),
-  sku: S.String,
-  name: S.String,
-  update: S.Boolean,
-  item: S.OptionFromNullOr(ItemFields),
-  compared: S.OptionFromNullOr(S.Tuple([ConfirmReplacement, ItemFields])),
-  reasons: S.Array(S.String),
-  leftOutFor: S.OptionFromNullOr(RowId)
-}).pipe(S.Array, S.fromJsonString)
-type ConfirmPicture = typeof pictureJson.Type
-const byRow = Order.mapInput(Order.String, (entry: ConfirmPicture[number]) => entry.row)
-const encodePicture = S.encodeEffect(pictureJson)
+/** One reviewed row and its stored comparison, as captured for the digest. */
+export class ConfirmPictureRow extends S.Opaque<ConfirmPictureRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    row: RowId,
+    outcome: S.Literals(["ready", "decision", "cannot", "out", "already"]),
+    sku: S.String,
+    name: S.String,
+    update: S.Boolean,
+    item: S.OptionFromNullOr(ItemFields),
+    compared: S.OptionFromNullOr(S.Tuple([ConfirmReplacement, ItemFields])),
+    reasons: S.Array(S.String),
+    leftOutFor: S.OptionFromNullOr(RowId)
+  }).annotate({ identifier: "ConfirmPictureRow", description: "One reviewed row captured for the confirm digest" })
+) {}
+
+/** The reviewed row as encoded in the confirm digest's JSON. */
+export declare namespace ConfirmPictureRow {
+  export interface Encoded {
+    readonly row: RowId.Encoded
+    readonly outcome: RowOutcome
+    readonly sku: string
+    readonly name: string
+    readonly update: boolean
+    readonly item: ItemFields.Encoded | null
+    readonly compared: readonly [ConfirmReplacement.Encoded, ItemFields.Encoded] | null
+    readonly reasons: ReadonlyArray<string>
+    readonly leftOutFor: RowId.Encoded | null
+  }
+}
+
+type ConfirmPicture = ReadonlyArray<ConfirmPictureRow>
+const byRow = Order.mapInput(Order.String, (entry: ConfirmPictureRow) => entry.row)
+const encodePicture = S.encodeEffect(ConfirmPictureRow.pipe(S.Array, S.fromJsonString))
 const encodeHex = S.encodeEffect(S.Uint8ArrayFromHex)
 
 /** Capture what the review shows and the exact stored items used for replacements and skips. */
@@ -46,27 +65,32 @@ export const confirmPicture = (input: {
   readonly storedItems: ReadonlyArray<StoredItem>
 }): ConfirmPicture => {
   const stored = HashMap.fromIterable(A.map(input.storedItems, (item) => Tuple.make(skuKey(item), item)))
-  return A.map(input.rows, (row) => ({
-    row: row.id,
-    outcome: row.outcome,
-    sku: row.values.sku,
-    name: row.values.name,
-    update: row.update,
-    item: RowStatus.is.ready(row.status) ? row.item : O.none(),
-    compared:
-      row.update || RowStatus.is.already(row.status)
-        ? O.map(
-            O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
-            (item) =>
-              Tuple.make(
-                ConfirmReplacement.make({ row: row.id, itemId: item.id, revision: item.revision }),
-                fieldsOf(item)
+  return A.map(input.rows, (row) =>
+    ConfirmPictureRow.make(
+      {
+        row: row.id,
+        outcome: row.outcome,
+        sku: row.values.sku,
+        name: row.values.name,
+        update: row.update,
+        item: RowStatus.is.ready(row.status) ? row.item : O.none(),
+        compared:
+          row.update || RowStatus.is.already(row.status)
+            ? O.map(
+                O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
+                (item) =>
+                  Tuple.make(
+                    ConfirmReplacement.make({ row: row.id, itemId: item.id, revision: item.revision }),
+                    fieldsOf(item)
+                  )
               )
-          )
-        : O.none(),
-    reasons: row.reasons,
-    leftOutFor: row.leftOutFor
-  }))
+            : O.none(),
+        reasons: row.reasons,
+        leftOutFor: row.leftOutFor
+      },
+      { disableChecks: true }
+    )
+  )
 }
 
 /**

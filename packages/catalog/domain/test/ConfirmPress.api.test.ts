@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -35,6 +36,7 @@ import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/Stag
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
@@ -51,7 +53,6 @@ import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
-import { DraftFact } from "../src/Draft/values/DraftFact.value.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
@@ -77,6 +78,16 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
   const store = yield* Layer.build(draftRowsMemory)
   const plans = yield* Layer.build(ConfirmPlanStoreMemory)
   const drafts = Context.get(store, DraftStore)
+  const draftStoreLayer = Layer.sync(DraftStore, () => {
+    const organizationOf: DraftStoreShape["organizationOf"] = drafts.organizationOf
+    const mySteps: DraftStoreShape["mySteps"] = drafts.mySteps
+    const undoLevel: DraftStoreShape["undoLevel"] = drafts.undoLevel
+    const facts: DraftStoreShape["facts"] = drafts.facts
+    const compared: DraftStoreShape["compared"] = drafts.compared
+    const read: DraftStoreShape["read"] = drafts.read
+    const write: DraftStoreShape["write"] = drafts.write
+    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
+  })
   const held = yield* Ref.make<ReadonlyArray<Effect.Effect<void>>>([])
   const projection = DraftRows.toLayer(
     Effect.gen(function* () {
@@ -112,7 +123,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provide(itemRowsMemory),
-      Layer.provide(Layer.succeed(DraftStore, drafts))
+      Layer.provide(draftStoreLayer)
     )
   )
   const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
@@ -168,11 +179,19 @@ const press = (host: Hosted) => ({
   timeout: "50 millis" as const
 })
 
-const prepare = (input: Parameters<typeof prepareConfirm<never, never>>[0], host: Hosted) =>
+type PrepareInput = Parameters<typeof prepareConfirm<never, never>>[0]
+type PrepareEffect = ReturnType<typeof prepareConfirm<never, never>>
+type Prepared = Effect.Effect<Effect.Success<PrepareEffect>, Effect.Error<PrepareEffect>>
+
+const prepare: {
+  (host: Hosted): (input: PrepareInput) => Prepared
+  (input: PrepareInput, host: Hosted): Prepared
+} = dual(2, (input: PrepareInput, host: Hosted): Prepared =>
   prepareConfirm(input).pipe(
     Effect.provideService(DraftStore, host.drafts),
     Effect.provideService(ConfirmPlanStore, host.plans)
   )
+)
 
 describe("preparing a confirm press on the memory host", () => {
   it.effect("the server accepts the prepared command with the review's four counts and replays its receipt", () =>
