@@ -33,7 +33,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { silencings } from "./internal/directives.ts"
-import { Standing, ledgerAgainst, ledgersFolder, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 
 const $I = $RepoCliId.create("commands/Laws/FastRefresh.rules")
@@ -42,7 +42,7 @@ const $I = $RepoCliId.create("commands/Laws/FastRefresh.rules")
 export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 
 /** The ledger's file, from the root. */
-export const fastRefreshLedger = `${ledgersFolder}/fast-refresh.json`
+export const fastRefreshLedger = ledgerShard("fast-refresh")
 
 /** The folders of screen code that are read, from the root. */
 export const screenFolders: ReadonlyArray<string> = [
