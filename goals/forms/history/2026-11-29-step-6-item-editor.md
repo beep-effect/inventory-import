@@ -94,7 +94,7 @@ Someone else's save:
   session Marcus Oyelaran (Editor) opened the same item, typed `3848` in Qty on hand and saved: "Saved SHH-9574".
 - Dana pressed Save: the editor closed, the row read 3,848 EA (Marcus's), and a notice read "Changed by someone
   else: Oak Foam Insert XL was changed by someone else just before you saved, so your change was not saved. Their
-  values are showing." with "Edit again". It went after about four seconds.
+  values are showing." with "Edit again". On an earlier try it was no longer there five seconds after the Save.
 - Edit again: the editor with "Changed by someone else: Someone changed SHH-9574 while you were editing it. Here is
   the item as it is now: make your change again." above the boxes; Dana's description and `410` kept; no box
   marked; focus in Name.
