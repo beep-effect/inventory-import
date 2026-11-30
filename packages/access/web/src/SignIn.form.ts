@@ -3,9 +3,8 @@
  * name, an email, a new password and the organization's name). The one thing a reader must not break: each box
  * refuses what the browser's own check refused before the forms moved here (`required`, `type="email"` and, for a new
  * password, `minLength` 12), no more and no less, which the parity tests hold, but for the one difference Benjamin
- * chose (a name of spaces only is refused); and Better Auth's refusal is said of
- * the form, in its own sentence (`authSentence`), never on a box: "Invalid email or password" must not tell anyone
- * which of the two was wrong.
+ * chose (a name of spaces only is refused). Sign-up puts a duplicate email or a breached password on its box.
+ * "Invalid email or password" stays on the form, as do other refusals.
  *
  * @packageDocumentation
  */
@@ -24,7 +23,7 @@ import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 
-import { sayRequestIssue } from "@inventory/client/SayError"
+import { sayError, sayRequestIssue } from "@inventory/client/SayError"
 import { fieldCodec } from "@inventory/form/Form"
 
 import { refreshSession } from "./Session.atoms.ts"
@@ -202,8 +201,34 @@ export declare namespace SignInRefused {
   }
 }
 
+/** Better Auth refused one box when making an account, in the sentence the person already reads. */
+class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>()(
+  "SignUpFieldRefused",
+  {
+    field: S.Literals(["email", "password"]).pipe(
+      S.annotateKey({ description: "The sign-up box Better Auth refused" })
+    ),
+    reason: S.String.pipe(S.annotateKey({ description: "Better Auth's sentence for the person" }))
+  },
+  $I.annote("SignUpFieldRefused", { description: "Better Auth refused a sign-up email or password." })
+) {}
+
 /** A refusal of Better Auth's in the person's sentence. */
 const refusedOf = (refused: BetterAuthRefused): SignInRefused => SignInRefused.make({ reason: authSentence(refused) })
+
+/** The codes Better Auth defines for a duplicate account and the Have I Been Pwned plugin's password refusal. */
+const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused => {
+  const { status, code, sentence } = refused
+  if (O.contains(status, 429) || O.isNone(sentence) || !O.exists(trimmed(sentence.value), Str.isNonEmpty))
+    return refusedOf(refused)
+  if (O.contains(code, "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") || O.contains(code, "USER_ALREADY_EXISTS")) {
+    return SignUpFieldRefused.make({ field: "email", reason: sentence.value })
+  }
+  if (O.contains(code, "PASSWORD_COMPROMISED")) {
+    return SignUpFieldRefused.make({ field: "password", reason: sentence.value })
+  }
+  return refusedOf(refused)
+}
 
 /** Asks who is signed in again, as the page does after any sign-in: the app's first screen follows the answer. */
 const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
@@ -213,8 +238,8 @@ const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, 
 
 /**
  * The two forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done
- * what was asked, never after a refusal. Each box shows its problem on its button, then as it is typed in; Better
- * Auth's refusal is said of the form.
+ * what was asked, never after a refusal. Each box shows its problem on its button, then as it is typed in. A
+ * duplicate email or breached password at sign-up is said on its box. Other refusals are said of the form.
  */
 export const makeSignInForms = (options: {
   readonly auth: BetterAuthClient
@@ -230,11 +255,11 @@ export const makeSignInForms = (options: {
   /** Makes the account, then its organization: one Better Auth refused is the last step taken. */
   const signUp = Effect.fn("SignIn.signUp")(function* (
     account: SignUpForm
-  ): Effect.fn.Return<void, SignInRefused, AtomRegistry.AtomRegistry> {
+  ): Effect.fn.Return<void, SignInRefused | SignUpFieldRefused, AtomRegistry.AtomRegistry> {
     const slug = yield* slugFor(account.organization)
     yield* options.auth
       .signUp(NewAccount.make({ name: account.name, email: account.email, password: account.password }))
-      .pipe(Effect.mapError(refusedOf))
+      .pipe(Effect.mapError(signUpRefusedOf))
     yield* options.auth
       .createOrganization(NewOrganization.make({ name: account.organization, slug }))
       .pipe(Effect.mapError(refusedOf))
@@ -243,7 +268,16 @@ export const makeSignInForms = (options: {
 
   return {
     signInForm: accessForms.make({ schema: SignInForm, submit: signIn }),
-    signUpForm: accessForms.make({ schema: SignUpForm, submit: signUp })
+    signUpForm: accessForms.make({
+      schema: SignUpForm,
+      submit: signUp,
+      refused: {
+        SignUpFieldRefused: (error) => {
+          sayError(error, { fields: {} })
+          return [{ path: error.field, message: error.reason }]
+        }
+      }
+    })
   }
 }
 
