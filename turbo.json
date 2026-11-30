@@ -935,8 +935,10 @@
     // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
     // What the build reads from the environment is in its hash: which of wrangler's environments it builds for, the
     // bundle report's switch, and the mark Alchemy sets when it runs the build itself.
+    // Its `tsc -b` type-checks the tests too, so like `check` it waits for `//#encoded:write`: the drift tests are
+    // git-ignored, and one left by another branch would otherwise be checked as it stands.
     "build": {
-      "dependsOn": ["transit"],
+      "dependsOn": ["transit", "//#encoded:write"],
       "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
       "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
     },
