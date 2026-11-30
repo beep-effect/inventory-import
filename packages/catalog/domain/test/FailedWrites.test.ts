@@ -103,6 +103,7 @@ const BreakingStore = Layer.effect(
     const fixed: ImportStoreShape["fixed"] = inner.fixed
     const history: ImportStoreShape["history"] = inner.history
     const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
     const commit: ImportStoreShape["commit"] = (write) =>
@@ -143,6 +144,7 @@ const BreakingStore = Layer.effect(
       fixed,
       history,
       takeBackState,
+      takeBackCounts,
       outcomes,
       items,
       commit,

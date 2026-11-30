@@ -133,6 +133,7 @@ His answers of the second round, the same day: the Result step reads "Writing yo
 
 Built on 2026-11-29:
 
+- **catalog-20**, the model and ports: `ImportStore.takeBackCounts` reads changed creations and changed replacements of the confirms in force. Memory stories cover the command refusals and the second press; the in-process server Api test covers a resend under the same command id. The D1 slow test is written for the two counts. Its Workerd run and the HTTP and Result step wiring are pending.
 - **web-09**, the browser client. `Models.runtime.ts` binds Catalog's member Api beside Usage at
   `/api/model/catalog/member`. Commands and one-shot reads carry the page member header. Each live read
   opens on its member's address. `Catalog.runtime.ts` gives the catalog screens model atoms beside the HTTP
