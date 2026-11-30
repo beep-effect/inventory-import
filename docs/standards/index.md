@@ -17,6 +17,7 @@
 
 * [The phone gets its own design](phone.md) - Below 768 px the review is an approval flow, one decision at a time, not a squeezed table.
 * [Building screens](building-screens.md) - The installed components and a reference's components before anything hand-built, every table on tablecn, the product's own look, and taste checked with a tool.
+* [Forms](forms.md) - How a context declares a form and supplies its words, when boxes are marked, and what Edit again keeps.
 * [Reading the file](reading-files.md) - A .csv or .xlsx is read as it is, what the reader noticed reaches the person, and a refused file says what to do.
 * [Complete without an AI key](without-a-key.md) - The whole job works with no AI key, someone without a key still sees the AI path, a provider's outage falls back in order, and keys stay secret.
 * [Schema first](schema-first.md) - Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, and exports its types under its own name, every struct an S.Opaque class.
