@@ -44,6 +44,19 @@ status: draft
   `apps/inventory/test/server/RefusalLines.test.ts`, for a viewer's write (the actor's id, the refused method, path
   and error, and none of the request's cookie, token or body), and `apps/inventory/test/server/Security.test.ts`, for a
   write another site asked for, which is refused before identity is read, so who acted is the site the browser named.
+- **An outcome a person could ask about is logged once, by ids and counts**: a Confirm ("Confirm wrote the
+  import", or "Confirm wrote nothing" with why in `import.result`), a take-back, a write to sign-in ("Auth request
+  answered", by the endpoint's template and the status), a model's answer ("Model answered" with the model, the
+  tokens, the cost and whether a fallback answered, or "Model did not answer" with `error.type`) and the day's
+  allowance used up. Each is one Info line written by `Span.line` of `@beep/observability/Span`, where the outcome
+  is known, with keys from the registry alone: never a file's name, an email or a value of the file. Check:
+  `apps/inventory/test/server/RichSpans.slow.test.ts` (Confirm and take-back, on the real store),
+  `packages/drivers/better-auth/test/BetterAuth.layer.test.ts`, `packages/drivers/openrouter/test/OpenRouter.test.ts`
+  and `apps/inventory/test/server/ModelGateway.test.ts`.
+- **The provider's own error text is logged in development only** (`ai.detail`, with the key replaced): it can
+  quote a row of the person's file. A production build logs the failed attempt's model and `error.type` and never
+  the text (`providerText` of `OpenRouterSettings`, set from the build in `src/server/Model.layer.ts`). Check: the
+  test "a deployed stage" in `packages/drivers/openrouter/test/OpenRouter.test.ts`.
 
 ## Failures
 

@@ -271,6 +271,7 @@ export class Catalog extends Domain.Model(
       AColumnCanBeMatched: (all) => recorded(all.Import, ImportEvent.guards.ColumnMatched),
       ASuggestionCanBeRecorded: (all) => recorded(all.Import, ImportEvent.guards.SuggestionRecorded),
       AnImportCanBeConfirmed: (all) => recorded(all.Import, ImportEvent.guards.ImportConfirmed),
+      AnImportsItemsCanBeWritten: (all) => recorded(all.Import, ImportEvent.guards.ItemsWritten),
       AnImportCanBeTakenBack: (all) => recorded(all.Import, ImportEvent.guards.ImportTakenBack),
       AnImportCanBeReopened: (all) => recorded(all.Import, ImportEvent.guards.ImportReopened),
       AnImportCanBeRemoved: (all) => recorded(all.Import, ImportEvent.guards.ImportRemoved),

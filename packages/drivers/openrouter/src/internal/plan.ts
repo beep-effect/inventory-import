@@ -23,6 +23,8 @@ import * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Prompt from "effect/ai/Prompt"
 
+import * as Span from "@beep/observability/Span"
+
 import { ModelPolicy } from "../OpenRouter.config.ts"
 import { ModelUnavailable } from "../OpenRouter.errors.ts"
 import type { ModelId, ModelPrompt } from "../OpenRouter.schema.ts"
@@ -91,80 +93,116 @@ export const attemptCodecs = { timedOut: AttemptTimedOut }
  * Asks the model in `models` (a `LanguageModel` context) for one object, under `policy`. `model` and `fallbackModels`
  * say which answer was a fallback.
  */
-export const ask = Effect.fnUntraced(function* <Sc extends AnswerSchema>(options: {
-  readonly models: Context.Context<LanguageModel.LanguageModel>
-  readonly model: ModelId
-  readonly fallbackModels: ReadonlyArray<ModelId>
-  readonly policy: ModelPolicy
-  readonly prompt: ModelPrompt
-  readonly schema: Sc
-  readonly withConfig: <A, E, R>(
-    effect: Effect.Effect<A, E, R>,
-    maxOutputTokens: O.Option<number>
-  ) => Effect.Effect<A, E, R>
-  readonly sanitizeDetail: (detail: string) => string
-}): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
-  const { policy, prompt } = options
-  const message = O.match(prompt.system, {
-    onNone: () => Prompt.make(prompt.prompt),
-    onSome: (system) => Prompt.setSystem(Prompt.make(prompt.prompt), system)
-  })
-  const plan = ExecutionPlan.make({
-    provide: options.models,
-    attempts: policy.retries + 1,
-    schedule: ModelPolicy.schedule(policy),
-    while: (error: AiError.AiError | AttemptTimedOut) => AiError.isAiError(error) && isTransient(error)
-  })
-  const attempt = options
-    .withConfig(
-      LanguageModel.generateObject({ prompt: message, schema: options.schema, objectName: prompt.name }),
-      prompt.maxOutputTokens
+export const ask = Effect.fnUntraced(
+  function* <Sc extends AnswerSchema>(options: {
+    readonly models: Context.Context<LanguageModel.LanguageModel>
+    readonly model: ModelId
+    readonly fallbackModels: ReadonlyArray<ModelId>
+    readonly policy: ModelPolicy
+    readonly prompt: ModelPrompt
+    readonly schema: Sc
+    readonly withConfig: <A, E, R>(
+      effect: Effect.Effect<A, E, R>,
+      maxOutputTokens: O.Option<number>
+    ) => Effect.Effect<A, E, R>
+    /**
+     * How the provider's own error text is cleaned before it is logged as `ai.detail`; none where it is not logged at
+     * all, which is every deployed stage: the text can quote a row of the person's file.
+     */
+    readonly providerText: O.Option<(detail: string) => string>
+  }): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
+    const { policy, prompt } = options
+    const message = O.match(prompt.system, {
+      onNone: () => Prompt.make(prompt.prompt),
+      onSome: (system) => Prompt.setSystem(Prompt.make(prompt.prompt), system)
+    })
+    const plan = ExecutionPlan.make({
+      provide: options.models,
+      attempts: policy.retries + 1,
+      schedule: ModelPolicy.schedule(policy),
+      while: (error: AiError.AiError | AttemptTimedOut) => AiError.isAiError(error) && isTransient(error)
+    })
+    const attempt = options
+      .withConfig(
+        LanguageModel.generateObject({ prompt: message, schema: options.schema, objectName: prompt.name }),
+        prompt.maxOutputTokens
+      )
+      .pipe(
+        Effect.timeoutOrElse({ duration: policy.attemptTimeout, orElse: () => Effect.fail(AttemptTimedOut.make({})) }),
+        Effect.tapError((error) => {
+          // The attempt's failure by its name alone: the provider's reason, or the timeout.
+          const failed = AiError.isAiError(error) ? error.reason : error
+          return Effect.logWarning("Model call failed").pipe(
+            Effect.annotateLogs({
+              "gen_ai.request.model": options.model,
+              "error.type": Span.errorType(failed),
+              ...O.match(options.providerText, {
+                onNone: () => ({}),
+                onSome: (clean) => ({
+                  "ai.detail": Str.takeLeft(300)(
+                    clean(AiError.isAiError(error) ? warningDetail(error.reason) : "timed out")
+                  )
+                })
+              })
+            })
+          )
+        })
+      )
+    const response = yield* attempt.pipe(
+      Effect.withExecutionPlan(plan),
+      Effect.mapError((error): ModelUnavailable => {
+        if (AiError.isAiError(error)) {
+          const { trouble, retryable } = troubleOf(error)
+          return ModelUnavailable.make({ trouble, retryable })
+        }
+        return ModelUnavailable.make({ trouble: "down", retryable: true })
+      }),
+      Effect.timeoutOrElse({
+        duration: policy.deadline,
+        orElse: () => Effect.fail(ModelUnavailable.make({ trouble: "down", retryable: true }))
+      })
     )
-    .pipe(
-      Effect.timeoutOrElse({ duration: policy.attemptTimeout, orElse: () => Effect.fail(AttemptTimedOut.make({})) }),
-      Effect.tapError((error) =>
-        Effect.logWarning("Model call failed").pipe(
-          Effect.annotateLogs({
-            "ai.model": options.model,
-            "ai.detail": Str.takeLeft(300)(
-              options.sanitizeDetail(AiError.isAiError(error) ? warningDetail(error.reason) : "timed out")
-            )
+
+    const model = A.findFirst(response.content, (part) => part.type === "response-metadata").pipe(
+      O.flatMap((part) => S.decodeUnknownOption(ModelName)(part.modelId)),
+      O.match({ onNone: () => options.model, onSome: identity })
+    )
+    const costMicroUsd = A.findFirst(response.content, (part) => part.type === "finish").pipe(
+      O.flatMap((part) => S.decodeUnknownOption(ProviderCostUsd)(part.metadata.openrouter?.usage?.cost))
+    )
+    const { inputTokens, outputTokens } = yield* S.decodeEffect(ReportedTokenTotals)({
+      inputTokens: response.usage.inputTokens.total,
+      outputTokens: response.usage.outputTokens.total
+    }).pipe(Effect.orDie)
+    return {
+      value: response.value,
+      answered: ModelAnswered.make({
+        model,
+        fallback: A.some(options.fallbackModels, (fallback) => Str.startsWith(fallback)(model)),
+        usage: ModelUsage.make({ inputTokens, outputTokens, costMicroUsd })
+      })
+    }
+  },
+  // One Info line for each call, however many attempts it took: the model asked, then either the one that answered,
+  // whether it was a fallback, the tokens and the cost, or the trouble it ended in. Never the prompt, the answer or
+  // the provider's text.
+  (effect, options) =>
+    effect.pipe(
+      Effect.tap(({ answered }) =>
+        Span.line("Model answered", {
+          "gen_ai.request.model": options.model,
+          "gen_ai.response.model": answered.model,
+          "app.ai.fallback": answered.fallback,
+          "gen_ai.usage.input_tokens": answered.usage.inputTokens,
+          "gen_ai.usage.output_tokens": answered.usage.outputTokens,
+          ...O.match(answered.usage.costMicroUsd, {
+            onNone: () => ({}),
+            onSome: (cost) => ({ "app.ai.cost_micro_usd": cost })
           })
-        )
+        })
+      ),
+      Effect.tapError((error) =>
+        Span.line("Model did not answer", { "gen_ai.request.model": options.model, "error.type": error.trouble })
       )
     )
-  const response = yield* attempt.pipe(
-    Effect.withExecutionPlan(plan),
-    Effect.mapError((error): ModelUnavailable => {
-      if (AiError.isAiError(error)) {
-        const { trouble, retryable } = troubleOf(error)
-        return ModelUnavailable.make({ trouble, retryable })
-      }
-      return ModelUnavailable.make({ trouble: "down", retryable: true })
-    }),
-    Effect.timeoutOrElse({
-      duration: policy.deadline,
-      orElse: () => Effect.fail(ModelUnavailable.make({ trouble: "down", retryable: true }))
-    })
-  )
-
-  const model = A.findFirst(response.content, (part) => part.type === "response-metadata").pipe(
-    O.flatMap((part) => S.decodeUnknownOption(ModelName)(part.modelId)),
-    O.match({ onNone: () => options.model, onSome: identity })
-  )
-  const costMicroUsd = A.findFirst(response.content, (part) => part.type === "finish").pipe(
-    O.flatMap((part) => S.decodeUnknownOption(ProviderCostUsd)(part.metadata.openrouter?.usage?.cost))
-  )
-  const { inputTokens, outputTokens } = yield* S.decodeEffect(ReportedTokenTotals)({
-    inputTokens: response.usage.inputTokens.total,
-    outputTokens: response.usage.outputTokens.total
-  }).pipe(Effect.orDie)
-  return {
-    value: response.value,
-    answered: ModelAnswered.make({
-      model,
-      fallback: A.some(options.fallbackModels, (fallback) => Str.startsWith(fallback)(model)),
-      usage: ModelUsage.make({ inputTokens, outputTokens, costMicroUsd })
-    })
-  }
-})
+)

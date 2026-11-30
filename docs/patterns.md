@@ -112,7 +112,8 @@ Model I/O is `effect/ai` with `@effect/ai-openrouter`, behind the `OpenRouter` s
 - **Errors**: `AiUnavailable.reason` is the contract's sentence for its `kind` (`modelSentences` in
   `packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`), the same five sentences every screen shows; the driver's `ModelUnavailable.trouble`
   is mapped to it by `aiUnavailableOf`. An empty OpenRouter credit (HTTP 402) is `refused`. The driver masks the
-  configured key in the provider's detail before truncating and logging it once per failed attempt (`ai.detail`).
+  configured key in the provider's detail before truncating and logging it once per failed attempt (`ai.detail`), in
+  development only: a production build logs the attempt's error tag and never the provider's text.
 - The driver has no streaming or tool-calling call: nothing uses one. Adding one is a driver change (a method beside
   `generateObject`, under the same `ModelPolicy`), not a direct `LanguageModel` call in a feature.
 - Send the model the minimum: headers and digested values (next point), never a whole file or raw rows. Batch
@@ -304,7 +305,7 @@ the row, never a 400 or a 500. The import shows the whole shape.
 - **No personal data or secrets in a log line or a span**: ids, never names, file contents or a person's input; a
   secret is a `Redacted`. A typed error's `reason` is for the person and may name their organization, so it is not
   printed by the reporter; put what a developer needs in a log line where the failure happens (the `OpenRouter` service logs
-  the sanitized provider detail as `ai.detail`).
+  the sanitized provider detail as `ai.detail`, in development only).
 - **Failures are reported once, by the HTTP layer**, to `logReporter`: a defect at Error with its stack
   (`Cause.pretty`), a typed failure at Info. A defect is a bug: never catch it to hide it.
 - **Every service method is `Effect.fn("Service.method")`**, a span. The identity middleware stamps every span and
