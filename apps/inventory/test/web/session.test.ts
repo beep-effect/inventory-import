@@ -772,7 +772,8 @@ describe("the person's own switch, pressed while who is signed in is already ask
         title: "That did not work",
         sentence:
           "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there.",
-        problems: []
+        problems: [],
+        reference: O.none()
       })
     })
   )

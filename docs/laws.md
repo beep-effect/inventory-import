@@ -131,8 +131,12 @@ profile, its copied tests included, with no override.
   `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`); and every error class with a 4xx
   `httpApiStatus` declares `[ErrorReporter.severity]`, Warn for a 409 and a 429 and Info for the rest, so a refusal
   is one line at that level with no stack (`reporting:check`); and `Effect.die` takes an `Invariant`
-  (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`). None has a
-  ledger or an exception, and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
+  (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`); and browser
+  code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review` and the UI package) runs
+  on the page's runtime, never through a global `Effect.runFork`, `runPromise`, `runPromiseExit`, `runSync`,
+  `runSyncExit` or `runCallback` (`runs:check`; the `*With` forms, which name their context, pass). None has a
+  ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
+  which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
 - **Time in a test is `TestClock`'s** (Benjamin, 2026-11-29; `docs/standards/engineering.md`, "Tests",
   goals/test-services): no test waits in real time, through `Effect.sleep` or a call of `setTimeout` (bare or through

@@ -35,12 +35,18 @@ export const prOpenCommand = Command.make(
       Flag.optional
     ),
     base,
-    draft: Flag.Boolean("draft").pipe(Flag.withDescription("Open it as a draft"), Flag.withDefault(false))
+    draft: Flag.Boolean("draft").pipe(Flag.withDescription("Open it as a draft"), Flag.withDefault(false)),
+    sweep: Flag.Boolean("sweep").pipe(
+      Flag.withDescription(
+        "A sweep: labelled `sweep`, and refused while another sweep is open (docs/standards/sweeps.md)"
+      ),
+      Flag.withDefault(false)
+    )
   },
   (args) =>
-    openPr(openRequest({ title: args.title, bodyFile: args.bodyFile, base: args.base, draft: args.draft })).pipe(
-      Effect.flatMap((outcome) => printed(outcomeLines(outcome)))
-    )
+    openPr(
+      openRequest({ title: args.title, bodyFile: args.bodyFile, base: args.base, draft: args.draft, sweep: args.sweep })
+    ).pipe(Effect.flatMap((outcome) => printed(outcomeLines(outcome))))
 ).pipe(
   Command.withDescription(
     "Open the branch's pull request with a provenance footer naming this session, or stamp the open one again. Never pushes"

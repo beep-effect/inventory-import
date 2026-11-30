@@ -8,6 +8,7 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -36,6 +37,7 @@ import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticA
 import { failureOf, sayError } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { NotSet } from "@inventory/ui/NotSet"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { navigate } from "@inventory/ui/Route"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
@@ -64,16 +66,22 @@ import { query } from "./internal/browser.ts"
 import { costOf, dimensionsText } from "./internal/itemText.ts"
 
 /** The item with an edit's values in it: what the table shows the moment the person saves. */
-const withEdit = (item: StoredItem, edit: ItemEdit): StoredItem => {
+const withEdit: {
+  (edit: ItemEdit): (item: StoredItem) => StoredItem
+  (item: StoredItem, edit: ItemEdit): StoredItem
+} = dual(2, (item: StoredItem, edit: ItemEdit): StoredItem => {
   const { revision: _revision, ...values } = edit
   return StoredItem.make({ ...item, ...values }, { disableChecks: true })
-}
+})
 
 /** Every fetched page of items, with `item` in place of the row that has its id. */
-const putItem = (page: ItemPage, item: StoredItem): ItemPage => ({
+const putItem: {
+  (item: StoredItem): (page: ItemPage) => ItemPage
+  (page: ItemPage, item: StoredItem): ItemPage
+} = dual(2, (page: ItemPage, item: StoredItem): ItemPage => ({
   ...page,
   data: A.map(page.data, (row) => (row.id === item.id ? item : row))
-})
+}))
 
 const isItemChanged = S.is(ItemChanged)
 
@@ -152,8 +160,12 @@ const openEditors = keptOfMember(() => HashMap.empty<string, OpenEditor>())
 const savedItems = keptOfMember(() => HashMap.empty<string, StoredItem>())
 
 /** The newer of the item an editor was opened on and the server's answer to its last save: the base of the next. */
-const newerOf = (base: StoredItem, saved: O.Option<StoredItem>): StoredItem =>
+const newerOf: {
+  (saved: O.Option<StoredItem>): (base: StoredItem) => StoredItem
+  (base: StoredItem, saved: O.Option<StoredItem>): StoredItem
+} = dual(2, (base: StoredItem, saved: O.Option<StoredItem>): StoredItem =>
   O.match(saved, { onNone: () => base, onSome: (answer) => (answer.revision > base.revision ? answer : base) })
+)
 
 /**
  * One item's editor: closed with nothing in it until it is opened, and again once it is closed. Its base is never
@@ -540,7 +552,10 @@ export function ItemEditor(props: {
                 onSome: (saveError) => (
                   <Alert variant="destructive">
                     <AlertTitle>Not saved</AlertTitle>
-                    <AlertDescription>{sayError(saveError, { fields: {} }).sentence}</AlertDescription>
+                    <AlertDescription>
+                      {sayError(saveError, { fields: {} }).sentence}
+                      <ReferenceLine reference={sayError(saveError, { fields: {} }).reference} />
+                    </AlertDescription>
                   </Alert>
                 )
               }

@@ -25,6 +25,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { effectIdiomsCommand } from "../src/commands/EffectIdioms/EffectIdioms.command.ts"
 import { EffectNeed } from "../src/commands/EffectIdioms/EffectIdioms.schema.ts"
 import { EFFECT_MODULE_INDEX_DIRECTORY } from "../src/commands/EffectIdioms/EffectIdiomsRender.rules.ts"
+import { consoleMark, printedSince } from "./support/console.ts"
 import { json } from "./support/tree.ts"
 const TestLayer = Layer.merge(TestConsole.layer, NodeServices.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto))
 const runEffectIdioms = Command.runWith(effectIdiomsCommand, { version: "0.0.0" })
@@ -34,20 +35,6 @@ const runIn = (root: string, args: ReadonlyArray<string>) =>
     Effect.flatMap((context) => Effect.provideContext(runEffectIdioms(args), context)),
     Effect.scoped
   )
-
-const consoleMark = Effect.all(
-  [Effect.map(TestConsole.logLines, A.length), Effect.map(TestConsole.errorLines, A.length)],
-  { concurrency: 1 }
-)
-
-const printedSince = Effect.fn("EffectIdiomsTest.printedSince")(function* ([logMark, errorMark]: readonly [
-  number,
-  number
-]): Effect.fn.Return<string> {
-  const logs = yield* TestConsole.logLines
-  const errors = yield* TestConsole.errorLines
-  return A.join(A.map(A.appendAll(A.drop(logs, logMark), A.drop(errors, errorMark)), String), "\n")
-})
 
 const capture: {
   (reportFailure: boolean): (self: ReturnType<typeof runIn>) => Effect.Effect<string, RunError, RunServices>

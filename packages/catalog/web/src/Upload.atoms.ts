@@ -152,7 +152,10 @@ const retrying = <A, E>(effect: Effect.Effect<A, E>) =>
 export const uploadState = keptOfMember((): UploadState => UploadState.cases.Idle.make({}))
 
 /** Says where the upload stands, in the registry it was started from (the tab's one). */
-const set = (registry: AtomRegistry.AtomRegistry, next: UploadState) => {
+const set: {
+  (next: UploadState): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, next: UploadState): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, next: UploadState): void => {
   registry.set(uploadState, next)
   if (UploadState.isAnyOf(["Preparing", "Cancelling"])(next)) {
     registry.update(
@@ -162,7 +165,7 @@ const set = (registry: AtomRegistry.AtomRegistry, next: UploadState) => {
   }
   // While the rows are saving, fetch the review's code, so it is ready when the import is.
   if (UploadState.guards.Saving(next)) prefetchChunk(() => import("./ReviewStep.screen.tsx"))
-}
+})
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
 export type UploadEnd = Data.TaggedEnum<{
@@ -538,13 +541,13 @@ const start = (input: {
         (prefix, id) => ({ prefix, id })
       ),
       ({ id, prefix }) => {
-        void request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, {
-          method: "DELETE",
-          keepalive: true
-        }).catch((cause: unknown) => {
-          // The page is leaving: nothing can be said. The server deletes what arrived within the hour.
-          catalogRuntime().runFork(Effect.logDebug("The upload could not be deleted on leaving the page", cause))
-        })
+        // Run at once, so the request is sent before the page goes; `keepalive` lets it outlive the page.
+        catalogRuntime().runFork(
+          request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).pipe(
+            // The page is leaving: nothing can be said. The server deletes what arrived within the hour.
+            Effect.catch((cause) => Effect.logDebug("The upload could not be deleted on leaving the page", cause))
+          )
+        )
       }
     )
   }

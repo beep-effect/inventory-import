@@ -26,7 +26,14 @@
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
-import { causeStrings, squashes, stringDies, swallows, undeclaredRefusals } from "./internal/failuresCode.ts"
+import {
+  causeStrings,
+  globalRuns,
+  squashes,
+  stringDies,
+  swallows,
+  undeclaredRefusals
+} from "./internal/failuresCode.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 
@@ -124,3 +131,29 @@ export const die = (only: ReadonlyArray<string>) => listedLawOf({ spec: dieSpec,
 
 /** The lines `laws die` prints. */
 export const dieSentence = listedSentence(dieSpec)
+
+/** What the browser-runtime law is. */
+export const runsSpec: ListedSpec = {
+  check: "runs:check",
+  rule: "browser code runs an Effect on the page's runtime, never on Effect's default one",
+  instead:
+    "an Effect.runFork, runPromise, runSync or another Effect.run* in browser code: it runs on Effect's default runtime, where the page's loggers, its tracer and its defect reporter are not, so a failure there reaches nobody. Run it on the page's runtime: pageRuntime().runFork(effect) from @inventory/client/PageRuntime (catalogRuntime() in the catalog screens, the runtime a review region is given), or make it an atom's Effect. A form that names the services it runs on (Effect.runForkWith(services)) is not refused",
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: globalRuns,
+  exceptions: [
+    {
+      file: "packages/catalog/web/src/internal/reader.worker.ts",
+      places: 1,
+      reason:
+        'the file reader\'s Web Worker entry: a worker has no page runtime to run on, and this is where its one Effect starts, as a main is (Benjamin, 2026-11-29, decision "run-law-one-exception")'
+    }
+  ]
+}
+
+/** `laws runs [file...]`: over the files named, or every file when none is. */
+export const runs = (only: ReadonlyArray<string>) => listedLawOf({ spec: runsSpec, only })
+
+/** The lines `laws runs` prints. */
+export const runsSentence = listedSentence(runsSpec)
