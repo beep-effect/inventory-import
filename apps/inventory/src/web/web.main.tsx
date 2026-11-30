@@ -13,9 +13,10 @@ import * as ReactDOMClient from "react-dom/client"
 
 import { modelSentences } from "@inventory/catalog-web/AnsweredByWords"
 import { prefetchChunk } from "@inventory/client/Chunk"
-import { installTroubleSentences } from "@inventory/client/SayError"
+import { installFailureReporting, installTroubleSentences } from "@inventory/client/SayError"
 
 import { appRuntime } from "@/lib/Api.runtime"
+import { failureReporting } from "@/lib/Failures.browser"
 import { startTelemetry } from "@/lib/Telemetry.layer"
 
 import { Root } from "./Root.component.tsx"
@@ -30,6 +31,9 @@ if (import.meta.env.DEV) {
 
 // A model failure is said in the contract's sentences, by kind.
 installTroubleSentences(modelSentences)
+
+// A failure that is said is logged on the page's runtime, and a defect is reported under a trace of its own.
+installFailureReporting(failureReporting)
 
 // Traces and logs to a collector when the server says telemetry is on (@/lib/telemetry); off, one small request.
 void appRuntime.runPromise(startTelemetry)
