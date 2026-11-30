@@ -1,5 +1,5 @@
 /**
- * Proves the import's 30 rules for each of its eight commands, for every state and every input. The import also folds
+ * Proves the import's 30 rules for each of its nine commands, for every state and every input. The import also folds
  * `ActCounted` and `GroupCounted`, which only the four decisions record: what they do to these rules is proved in
  * their own tests, and this test says that those two are the only events left to them. It also says that some state
  * lets each command record, and that the code did what the prover read. Seconds, in `prove`.
@@ -43,8 +43,9 @@ layer(NodeServices.layer)("Import", (it) => {
         "StageImport 38",
         "MatchColumn 50",
         "RecordSuggestion 114",
-        "ConfirmImport 58",
+        "ConfirmImport 90",
         "MarkItemsWritten 62",
+        "AuthorizeConfirmPlanExpiry 94",
         "TakeBackImport 78",
         "ReopenImport 50",
         "RemoveImport 50"
