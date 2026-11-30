@@ -10,15 +10,14 @@ from: explorations/ideal-architecture
 [SPEC](SPEC.md) has the rule, the table of what is ported and the acceptance. A step's status is `todo`, `doing` or
 `done`. Progress shows as `ledgers/scripts.json` shrinking; the goal is done when it is deleted.
 
-Step 1 is on branch `goal/commands-only`, cut from `main` at `3ce824d9`. Each later step is its own branch from
-`main` and its own pull request.
+Step 1 merged as pull request 160. Each later step is its own branch from `main` and its own pull request.
 
 ## Order
 
 | # | Step | Owner | Status |
 | --- | --- | --- | --- |
 | 0 | Decisions, two rounds (2026-11-29), in the decision log | Benjamin | done |
-| 1 | This packet, the standard, and the law: `beep laws scripts` with today's ledger, its tests, `//#scripts:check` in the three check lines, and the `Write` hook that refuses a new script | agent | doing |
+| 1 | This packet, the standard, and the law: `beep laws scripts` with today's ledger, its tests, `//#scripts:check` in the three check lines, and the `Write` hook that refuses a new script ([as built](#step-1-as-built); pull request 160) | agent | done |
 | 2 | The app's CLI (`apps/inventory/cli`, `bin.main.ts`, its `package.json` lines) and the eleven small ports of wave 2; the two imported modules become `.ts` | agent | done |
 | 3 | The two browser journeys (`grid:keys`, `two-reviewers`); CI's job calls the command; `apps/inventory/scripts/` deleted | agent | done |
 | 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | done |
