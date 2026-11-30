@@ -153,8 +153,9 @@ class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
 ) {}
 
 describe("saved progress", () => {
-  it.effect("decodes old progress with every row ticked and round-trips unticked rows by fix group", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes old progress with every row ticked and round-trips unticked rows by fix group",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const old: SavedProgress.Encoded = {
         version: 1,
         step: "review",
