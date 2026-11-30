@@ -18,6 +18,7 @@ import * as Command from "effect/cli/Command"
 
 import { checkCommand } from "./commands/Check/Check.command.ts"
 import { configSyncCommand } from "./commands/ConfigSync/ConfigSync.command.ts"
+import { createPackageCommand } from "./commands/CreatePackage/CreatePackage.command.ts"
 import { decisionsCommand } from "./commands/Decisions/Decisions.command.ts"
 import { depsCommand } from "./commands/Deps/Deps.command.ts"
 import { docsCommand } from "./commands/Docs/Docs.command.ts"
@@ -46,6 +47,7 @@ export const rootCommand = Command.make("beep").pipe(
   Command.withSubcommands([
     checkCommand,
     configSyncCommand,
+    createPackageCommand,
     decisionsCommand,
     depsCommand,
     docsCommand,
