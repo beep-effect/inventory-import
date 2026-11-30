@@ -63,7 +63,7 @@ import { Action, Primary, confirmLine, heldLine, importSummary, primary, result 
 import type { Region, RegionInput, RegionTable } from "./ReviewRegion.atoms.ts"
 import { Density, RegionScope, TableScope, density as keptDensity } from "./ReviewRegion.atoms.ts"
 import type { ReviewRegionProps, RowView } from "./ReviewRegion.schema.ts"
-import { ColumnMatch, notImported } from "./ReviewRegion.schema.ts"
+import { ColumnMatch, ReviewHistory, notImported } from "./ReviewRegion.schema.ts"
 import { FilterId } from "./ReviewRegion.schema.ts"
 import { GridScope } from "./internal/ReviewGrid.atoms.ts"
 import { ReviewGrid } from "./internal/ReviewGrid.tsx"
@@ -91,6 +91,7 @@ const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
 const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
 /** No keys while the region is only looking. */
 const noKeys: Atom.Atom<void> = Atom.readable(() => undefined)
+const noHistory = Atom.make(ReviewHistory.make({ undo: [], redo: [] }))
 
 // What a caller that says nothing is taken to say, each an atom as the caller's own would be.
 /** No rule to check a typed value with. */
@@ -140,6 +141,7 @@ export function ReviewRegion(props: ReviewRegionProps) {
         onState: props.onState,
         ...(props.unticked === undefined ? {} : { unticked: props.unticked }),
         onAct,
+        history: O.fromUndefinedOr(props.history),
         problemKinds: props.problemKinds,
         ruleFixes,
         words,
@@ -210,6 +212,9 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const own = useAtomValue(region.ui)
   const change = region.change
   const state = useAtomValue(region.input.decisions)
+  const stacks = useAtomValue(
+    O.match(region.input.history, { onNone: () => noHistory, onSome: ({ stacks }) => stacks })
+  )
   const { activityOpen, whyOpen, confirmOpen, search, said } = own
   const setPicked = (next: O.Option<FilterId>) => change(() => ({ picked: next }))
   const setKind = (next: O.Option<string>) => change(() => ({ kind: next }))
@@ -319,8 +324,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       : []),
     { id: "all", label: words.all, n: counts.total }
   ]
-  const lastStep = A.last(state.undo)
-  const nextRedo = A.last(state.redo)
+  const lastStep = O.isNone(region.input.history)
+    ? O.map(A.last(state.undo), (step) => step.label)
+    : O.map(A.head(stacks.undo), (step) => step.label)
+  const nextRedo = O.isNone(region.input.history)
+    ? O.map(A.last(state.redo), (step) => step.label)
+    : O.map(A.head(stacks.redo), (step) => step.label)
   const held = notImported(counts)
 
   const showAll = (
@@ -358,10 +367,10 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const undoButton = readOnly ? null : (
     <>
       <ToolButton
-        label={O.match(lastStep, { onNone: () => "Undo", onSome: (step) => `Undo: ${step.label}` })}
+        label={O.match(lastStep, { onNone: () => "Undo", onSome: (step) => `Undo: ${step}` })}
         tip={O.match(lastStep, {
           onNone: () => "Nothing to undo",
-          onSome: (step) => `Undo: ${ReviewText.word(step.label)} (${undoKeys})`
+          onSome: (step) => `Undo: ${ReviewText.word(step)} (${undoKeys})`
         })}
         narrow={narrow}
         disabled={O.isNone(lastStep)}
@@ -370,10 +379,10 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         <Undo2Icon aria-hidden />
       </ToolButton>
       <ToolButton
-        label={O.match(nextRedo, { onNone: () => "Redo", onSome: (step) => `Redo: ${step.label}` })}
+        label={O.match(nextRedo, { onNone: () => "Redo", onSome: (step) => `Redo: ${step}` })}
         tip={O.match(nextRedo, {
           onNone: () => "Nothing to redo",
-          onSome: (step) => `Redo: ${ReviewText.word(step.label)} (${redoKeys})`
+          onSome: (step) => `Redo: ${ReviewText.word(step)} (${redoKeys})`
         })}
         narrow={narrow}
         disabled={O.isNone(nextRedo)}

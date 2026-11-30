@@ -15,6 +15,8 @@ import type { BrowserStorage } from "@inventory/client/Storage"
 import { progressKey } from "@inventory/review/SavedProgress"
 
 import { ReviewActEntry } from "./QueuedReviewAct.schema.ts"
+import type { ReviewActSend } from "./reviewActQueue.ts"
+import { sendNextAct } from "./reviewActQueue.ts"
 
 /** The queue as a browser keeps it. None is no entry. */
 export const StoredReviewQueue = ReviewActEntry.pipe(S.Array, S.OptionFromNullOr).annotate({
@@ -83,4 +85,30 @@ export const saveReviewQueue = Effect.fn("ReviewQueue.save")(function* (input: {
   }
   const text = yield* S.encodeEffect(QueueText)(input.queue)
   return yield* Effect.sync(() => O.isSome(input.storage.write(input.key, text)))
+})
+
+/** A tab's queue must be stored before a command can leave the browser. */
+export class ReviewQueueNotKept extends S.TaggedError<ReviewQueueNotKept, { readonly brand: unique symbol }>()(
+  "ReviewQueueNotKept",
+  {},
+  { description: "The browser refused to save a review act before sending it" }
+) {}
+
+export declare namespace ReviewQueueNotKept {
+  export interface Encoded {
+    readonly _tag: "ReviewQueueNotKept"
+  }
+}
+
+/** Claim the next act so a reload can retry it under the original id. */
+export const claimReviewAct = Effect.fn("ReviewQueue.claim")(function* (input: {
+  readonly key: string
+  readonly queue: ReadonlyArray<ReviewActEntry>
+  readonly storage: Pick<BrowserStorage, "write" | "remove">
+}): Effect.fn.Return<O.Option<ReviewActSend>, S.SchemaError | ReviewQueueNotKept> {
+  const next = sendNextAct(input.queue)
+  if (O.isNone(next)) return next
+  const kept = yield* saveReviewQueue({ key: input.key, queue: O.some(next.value.queue), storage: input.storage })
+  if (!kept) return yield* ReviewQueueNotKept.make({})
+  return next
 })
