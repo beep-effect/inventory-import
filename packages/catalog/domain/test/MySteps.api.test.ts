@@ -114,7 +114,7 @@ const hosted = Effect.gen(function* () {
   })
   const synced = <E>(send: Effect.Effect<Committed, E>): Effect.Effect<void, E | ConsistencyTimeout> =>
     Effect.flatMap(send, wait)
-  yield* synced(commands.StageImport({ importId, rows: 3, columns: columnsByHeading }))
+  yield* synced(commands.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }))
   return { as, commands, synced }
 })
 

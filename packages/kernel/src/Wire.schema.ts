@@ -12,6 +12,9 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+/** Key annotations with a description for the encoded side. */
+type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
+
 /**
  * `S.OptionFromNullOr` for a struct field, with the field's description, last in the field's pipe. Use it where a field is described:
  * a key annotation put on `S.OptionFromNullOr` itself reaches the decoder (a missing key is said in its words) but
@@ -34,14 +37,12 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
  *
  * @category combinators
  */
-export const nullAsNone =
-  (key: S.Annotations.Key<never> & { readonly description: string }) =>
-  <Value extends S.Top>(schema: Value) => {
-    const decoded = schema.pipe(S.toType, S.Option)
-    return S.NullOr(schema)
-      .annotateKey({ description: key.description })
-      .pipe(S.decodeTo(decoded, SchemaTransformation.optionFromNullOr()), S.annotateKey(key))
-  }
+export const nullAsNone: {
+  (key: DescribedKey): <Value extends S.Top>(schema: Value) => S.OptionFromNullOr<Value>
+  <Value extends S.Top>(schema: Value, key: DescribedKey): S.OptionFromNullOr<Value>
+} = dual(2, <Value extends S.Top>(schema: Value, key: DescribedKey): S.OptionFromNullOr<Value> =>
+  S.OptionFromNullOr(schema).pipe(S.flip, S.annotateKey({ description: key.description }), S.flip, S.annotateKey(key))
+)
 
 /**
  * `S.OptionFromOptionalKey` for a struct field, with the field's description, last in the field's pipe: a key the
@@ -58,14 +59,18 @@ export const nullAsNone =
  *
  * @category combinators
  */
-export const absentAsNone =
-  (key: { readonly description: string }) =>
-  <Value extends S.Top>(schema: Value) => {
+export const absentAsNone: {
+  (key: { readonly description: string }): <Value extends S.Top>(schema: Value) => S.OptionFromOptionalKey<Value>
+  <Value extends S.Top>(schema: Value, key: { readonly description: string }): S.OptionFromOptionalKey<Value>
+} = dual(
+  2,
+  <Value extends S.Top>(schema: Value, key: { readonly description: string }): S.OptionFromOptionalKey<Value> => {
     const decoded = schema.pipe(S.toType, S.Option)
     return S.optionalKey(schema)
       .annotateKey({ description: key.description })
       .pipe(S.decodeTo(decoded, SchemaTransformation.optionFromOptionalKey()), S.annotateKey(key))
   }
+)
 
 /** A schema a key that may be left out can carry: no default of its own, and no service to decode or encode it. */
 type LeftOutField = S.Top &
