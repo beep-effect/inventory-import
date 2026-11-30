@@ -15,6 +15,7 @@
     "./*.event": "./src/*.event.ts",
     "./*.handler": "./src/*.handler.ts",
     "./*.memory": "./src/*.memory.ts",
+    "./*.metrics": "./src/*.metrics.ts",
     "./*.middleware": "./src/*.middleware.ts",
     "./*.model": "./src/*.model.ts",
     "./*.port": "./src/*.port.ts",

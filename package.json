@@ -60,6 +60,7 @@
     "lint:fix": "bun packages/tooling/tool/cli/src/bin.main.ts lint fix",
     "lockfile:check": "bun packages/tooling/tool/cli/src/bin.main.ts deps lockfile",
     "loggers:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws loggers",
+    "metrics:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws metrics",
     "model-inputs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws model-inputs",
     "module-headers:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws module-headers",
     "native-arrays:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws native-arrays",

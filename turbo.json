@@ -414,6 +414,23 @@
       ],
       "outputs": []
     },
+    // A metric is declared in a .metrics.ts file and labelled through the meter helpers (`beep laws metrics`).
+    "//#metrics:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each
     // task of its package that reads it: verify, the mutants, prove (`beep laws model-inputs`). The walk can leave a
     // package's src, so every code file under packages/ is read.
@@ -535,11 +552,11 @@
       "inputs": ["scratchpad/**", "!scratchpad/**/node_modules/**", "packages/tooling/tool/cli/src/**"],
       "outputs": []
     },
-    // No Promise is written (`beep laws promises`), but in the files its lists name: every code file git would commit
-    // is an input, as for the try law, with the law's own source, and what its typed half reads besides: its profile,
+    // No Promise is written (`beep laws promises`) but in an entry point it names: every code file git would commit
+    // is an input, as for the try law, with the law's own source, and what its typed halves read besides: its profile,
     // every tsconfig and every package.json, so a cached answer is never replayed over a changed one.
     "//#promises:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      // TypeScript's checker also reads the installed packages' types, which turbo does not hash: never replayed.
       "cache": false,
       "inputs": [
         ".oxlintrc.promises.jsonc",

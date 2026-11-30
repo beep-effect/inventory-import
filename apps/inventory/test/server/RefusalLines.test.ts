@@ -15,6 +15,8 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import * as Meter from "@beep/observability/Meter"
+import { refusals as refusalsCounted } from "@beep/observability/Refusals"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
@@ -70,6 +72,8 @@ layer(appAs(priya))("a viewer's write", (it) => {
       const session = `${"session-"}0123456789abcdef`
       const token = `${"token-"}fedcba9876543210`
       const mark = yield* logMark
+      const counted = Meter.read(refusalsCounted, { "error.type": "Forbidden" })
+      const before = yield* counted
       const refused = yield* send({
         method: "POST",
         actingAs: O.none(),
@@ -85,6 +89,9 @@ layer(appAs(priya))("a viewer's write", (it) => {
       expect(lines[0]).toContain('"actor.id":"mem_priya"')
       expect(lines[0]).toContain('"error.type":"@beep/inventory/kernel/AccessError/Forbidden"')
       expect(lines[0]).not.toContain("    at ")
+      // The refusal is counted once, by its short name.
+      const after = yield* counted
+      expect(after.count - before.count).toBe(1)
       // Nothing secret the request carried, and none of its content beyond ids (docs/standards/config-and-logs.md), in
       // any line the request wrote: the refusal, and the HTTP layer's own line for the response sent.
       const logged = yield* loggedSince(mark)

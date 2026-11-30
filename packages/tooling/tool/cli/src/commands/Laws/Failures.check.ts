@@ -32,6 +32,7 @@ import {
   handWrittenAttributes,
   replacedLoggers,
   squashes,
+  strayMetrics,
   stringDies,
   swallows,
   undeclaredRefusals
@@ -197,3 +198,22 @@ export const spanKeys = (only: ReadonlyArray<string>) => listedLawOf({ spec: spa
 
 /** The lines `laws span-keys` prints. */
 export const spanKeysSentence = listedSentence(spanKeysSpec)
+
+/** What the metrics law is. */
+export const metricsSpec: ListedSpec = {
+  check: "metrics:check",
+  rule: "a metric is declared in a .metrics.ts file and labelled through the meter helpers, whose labels are the allowed subset",
+  instead:
+    "a metric made or labelled out of place: Metric.counter, Metric.histogram and Effect's other makers outside a .metrics.ts file hide an instrument from whoever lists what the app measures, and Metric.withAttributes takes any label, so an organization's id, an import's id or what a person typed becomes a series nobody bounded. Declare the instrument once in a .metrics.ts file, and write on it with @beep/observability/Meter: Meter.put(instrument, { ... }, value), whose labels are the allowed subset (MetricLabel of @beep/observability/Keys); Meter.read(instrument, { ... }) reads it. A label the subset lacks is added there first, as a word from a bounded set and never an id (docs/standards/config-and-logs.md, Metrics)",
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: strayMetrics,
+  exceptions: []
+}
+
+/** `laws metrics [file...]`: over the files named, or every file when none is. */
+export const metrics = (only: ReadonlyArray<string>) => listedLawOf({ spec: metricsSpec, only })
+
+/** The lines `laws metrics` prints. */
+export const metricsSentence = listedSentence(metricsSpec)

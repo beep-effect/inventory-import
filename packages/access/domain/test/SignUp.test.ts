@@ -5,12 +5,16 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { mayCreateAccount, signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
+import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
 it.effect(
@@ -63,3 +67,49 @@ it.effect(
 it.prop("generates only normalized admission keys", [Arbitrary.schema(SignUpEmail)], ([key]) => {
   expect(S.is(SignUpEmail)(key)).toBe(true)
 })
+
+const setting = new TestSchema.Asserts(SignUpSetting)
+
+it.effect(
+  "decodes the setting and encodes the canonical words for each offer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const open = SignUpOpen.make({})
+    const closed = SignUpInvited.make({ emails: [] })
+    const invited = SignUpInvited.make({ emails: ["ada@example.com", "bo@example.com"] })
+    yield* setting.decoding().succeedEffect(" OPEN ", open)
+    yield* setting.decoding().succeedEffect("closed", closed)
+    yield* setting.decoding().succeedEffect("Ada@Example.com, ADA@example.com BO@example.com", invited)
+    yield* setting.encoding().succeedEffect(open, "open")
+    yield* setting.encoding().succeedEffect(closed, "")
+    yield* setting.encoding().succeedEffect(invited, "ada@example.com,bo@example.com")
+  })
+)
+
+it.effect("refuses to encode an invitation as unrestricted sign-up", () =>
+  setting
+    .encoding()
+    .failEffect(SignUpInvited.make({ emails: ["open"] }), "Invitations must be lowercase SIGN_UP email tokens")
+)
+
+it.effect("refuses to encode an invitation whose email changes under normalization", () =>
+  setting
+    .encoding()
+    .failEffect(
+      SignUpInvited.make({ emails: ["ADA@example.com"] }),
+      "Invitations must be lowercase SIGN_UP email tokens"
+    )
+)
+
+it.effect.prop("encodes every generated sign-up setting", [Arbitrary.schema(SignUpSetting)], ([rule]) =>
+  S.encodeEffect(SignUpSetting)(rule).pipe(Effect.asVoid)
+)
+
+it.effect(
+  "accepts a 254-character invitation and refuses a 255-character invitation",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const email = `${Str.repeat(252)("a")}@b`
+    yield* setting.decoding().succeedEffect(email, SignUpInvited.make({ emails: [email] }))
+    const refused = yield* Effect.isFailure(S.decodeEffect(SignUpSetting)(`${email}c`))
+    assertTrue(refused)
+  })
+)

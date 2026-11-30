@@ -87,11 +87,11 @@ profile, its copied tests included, with no override.
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
   callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
   so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
-  written (`promises:check`): by name, by oxlint's typed rules, and by TypeScript's checker, which refuses every
-  expression typed as a Promise that no slot's own type asks for, outside the files `promiseEntryPoints` names (the
-  Worker's and the browser's roots, Better Auth's hooks, Web Locks in `Locks.browser.ts`; Benjamin, 2026-11-29).
-  `ledgers/promises.json` holds today's files at the numbers the first two measured, and only falls;
-  `goals/promise-ledger` empties it.
+  written (`promises:check`). The law reads every code file git would commit outside `.agents/`, the scratchpad
+  and `vendor/` by name, with oxlint's typed rules, and with TypeScript's checker. The checker refuses a Promise
+  expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
+  and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in
+  `Locks.browser.ts` (Benjamin, 2026-11-29).
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
@@ -141,7 +141,9 @@ profile, its copied tests included, with no override.
   stays an event on its span (`loggers:check`); and a span attribute is written through the helpers of
   `@beep/observability/Span`, whose keys are the registry's, never by `Effect.annotateCurrentSpan`,
   `Effect.annotateSpans` or an `attributes` in a span's options (`span-keys:check`; the helpers' own package is where
-  those calls live). None has a
+  those calls live); and a metric is made in a `.metrics.ts` file and labelled through `Meter.put` of
+  `@beep/observability/Meter`, whose labels are the allowed subset, never by `Metric.withAttributes`
+  (`metrics:check`). None has a
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).

@@ -1,5 +1,5 @@
 /**
- * What adding a person comes to when it adds nobody, and when an add asked again is the same add.
+ * The problems a person sees when an add writes no membership.
  *
  * @packageDocumentation
  */
@@ -9,7 +9,6 @@ import * as O from "effect/Option"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { Role } from "@inventory/kernel/Role"
 import type { DisplayName } from "@inventory/kernel/Text"
 
 /**
@@ -43,12 +42,3 @@ export const alreadyMember = (found: {
     }),
     todo: "Change their role in the list instead."
   })
-
-/**
- * True when an add finds the person already there with the role asked for: a second press or a retry, so the same
- * add. The person comes back and nothing is written. Asked for another role, it is a role change, made on purpose.
- *
- * @category rules
- */
-export const sameAdd = (add: { readonly existing: O.Option<Person>; readonly role: Role }): boolean =>
-  O.isSome(add.existing) && add.existing.value.role === add.role

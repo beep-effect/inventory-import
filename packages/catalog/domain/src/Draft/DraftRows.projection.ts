@@ -500,6 +500,7 @@ export const writesOf = (input: {
             )
           : O.none(),
         activity,
+        fromUpload: isStaged(event) && one.envelope.commandId === one.key.id,
         removes,
         decisionHistory: O.match(organizationId, {
           onNone: A.empty,
@@ -557,7 +558,8 @@ export const DraftRowsLive = DraftRows.toLayer(
       if (O.isNone(first)) return
       const importId = first.value.key.id
       const stored = yield* store.facts(importId)
-      const compared = yield* store.compared(importId)
+      const event = first.value.event
+      const compared = yield* store.compared({ importId, staging: isStaged(event) ? O.some(event) : O.none() })
       const organizationId = yield* store.organizationOf(importId)
       yield* store.write(writesOf({ stored, compared, batch, organizationId }))
       for (const input of batch) {
