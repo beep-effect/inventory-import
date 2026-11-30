@@ -1,8 +1,9 @@
 /**
- * The pure parts of `beep vendor alchemy`, held to what `vendor/alchemy/repin.py` printed and wrote: an archive
- * written as Python's `tarfile` writes one (its SHA-256 is the one Python 3.15 gave the same two members), read back,
- * framed as `GzipFile` frames it; Python's `.1f`, `json.dumps` and `repr`; the one edit of a manifest; the overrides,
- * a workspace, the lockfile and the README written for a pin; and the problems the check finds, in its words.
+ * The pure parts of `beep vendor alchemy`, held to what the script it replaced (`vendor/alchemy/repin.py`) printed and
+ * wrote: an archive written as Python's `tarfile` writes one (its SHA-256 is the one Python 3.15 gave the same two
+ * members) and read back; a deflate and its frame as `GzipFile` writes them (the SHA-256 Python 3.15 gave 2,000
+ * lines); Python's `.1f`, `json.dumps` and `repr`; the one edit of a manifest; the overrides, a workspace, the
+ * lockfile and the README written for a pin; and the problems the check finds, in its words.
  *
  * @packageDocumentation
  */
@@ -10,6 +11,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -33,6 +35,7 @@ import {
   workspaceWritten
 } from "../src/commands/Alchemy/AlchemyPin.rules.ts"
 import { crc32, gzipFramed, tarArchive, tarMembers } from "../src/commands/Alchemy/AlchemyTar.rules.ts"
+import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 
 const encoder = new TextEncoder()
 
@@ -66,7 +69,15 @@ const long = member({
   mtime: 1700000000
 })
 
-layer(Digest.layerWebCrypto)("vendor alchemy, the archive", (it) => {
+/** 2,000 lines, as Python writes them: `"".join(f"line {i}: {(i*7919)%10007}\n" for i in range(2000))`. */
+const lines = encoder.encode(
+  A.join(
+    A.makeBy(2000, (i) => `line ${i}: ${(i * 7919) % 10007}\n`),
+    ""
+  )
+)
+
+layer(Layer.merge(Digest.layerWebCrypto, Deflate.layer))("vendor alchemy, the archive", (it) => {
   it.effect("writes the bytes Python's tarfile writes, a long name in a pax header", () =>
     Effect.gen(function* () {
       const archive = tarArchive([short, long])
@@ -83,6 +94,20 @@ layer(Digest.layerWebCrypto)("vendor alchemy, the archive", (it) => {
       Result.fail("././@PaxHeader: a member of type 'x', not a regular file")
     )
   })
+
+  it.effect('gzips as GzipFile(mtime=0, filename="") does, byte for byte, and reads it back', () =>
+    Effect.gen(function* () {
+      const deflate = yield* Deflate
+      const digest = yield* Digest.Digest
+      const deflated = yield* deflate.deflateRaw(lines)
+      const framed = gzipFramed({ raw: lines, deflated })
+      expect(framed.length).toBe(10215)
+      const hash = yield* digest.digestHex(Digest.sha256, framed)
+      expect(hash).toBe("864bdbe6c9ff56fc945b07f4cc8abebea8b9c852e169cbe21c4d5e617d4e9aea")
+      const back = yield* deflate.gunzip({ bytes: framed, what: "lines.gz" })
+      expect(A.fromIterable(back)).toEqual(A.fromIterable(lines))
+    })
+  )
 
   it("frames a deflate stream as GzipFile does, with gzip's CRC-32 and the size", () => {
     const raw = encoder.encode("123456789")
