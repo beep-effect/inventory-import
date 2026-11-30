@@ -7,6 +7,9 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import type * as Types from "effect/Types"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
@@ -340,9 +343,9 @@ export const { guards, cases, isAnyOf } = State
  * @category models
  * @since 0.0.0
  */
-export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "Removed"] satisfies ReadonlyArray<
-  State["status"]
->).annotate({ description: "Where an import is in its life, as a status" })
+export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).annotate({
+  description: "Where an import is in its life, as a status"
+})
 /**
  * The decoded value of `Status`: the `status` of one of `State`'s five cases.
  *
@@ -350,6 +353,9 @@ export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "
  * @since 0.0.0
  */
 export type Status = typeof Status.Type
+
+const statusMatchesState: Types.Equals<Status, State["status"]> = true
+void statusMatchesState
 /** `Status` on the wire. */
 export declare namespace Status {
   export type Encoded = "Unstaged" | "Open" | "Imported" | "TakenBack" | "Removed"

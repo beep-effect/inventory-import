@@ -23,21 +23,18 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
-import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemChanged, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
-import type {
-  ColumnNotFound,
-  DraftBusy,
-  ImportKept,
-  UploadNotFound
-} from "@inventory/catalog-contract/Import/Import.rejection"
+import type { DraftBusy, ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
   AcceptsTakenBack,
   AlreadyImported,
+  ColumnNotFound,
   DraftMoved,
   ImportNotFound,
   RevisionAhead
@@ -54,7 +51,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
-import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
@@ -73,7 +70,11 @@ import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import type { CurrentActor } from "@inventory/kernel/Actor"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 
+import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
 
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
@@ -518,7 +519,90 @@ describe("an import, over the twins", () => {
   })
 })
 
+layer(App, { buildPerTest: true })("matching a column", (it) => {
+  it.effect(
+    "refuses a missing column without moving the draft or recording a match",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | Forbidden | UploadNotFound | ImportView | ImportNotFound | Cause.NoSuchElementError,
+      SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+    > {
+      const imports = yield* importsEndpoints
+      const before = yield* stage(tableOf({ fileName: "match.csv", lines: fiveLines })).pipe(as(marcus))
+      const params = { id: before.id }
+      const matches = yield* said("Matched a column")
+      const refused = yield* imports
+        .match({ params, payload: { field: "unitCost", column: O.some(99) } })
+        .pipe(as(marcus), Effect.flip)
+      expect(refused).toEqual(ColumnNotFound.make({ reason: "match.csv has no column at that position." }))
+      const after = yield* imports.get({ params }).pipe(as(marcus))
+      expect([after.revision, after.mapping, after.choices]).toEqual([before.revision, before.mapping, before.choices])
+      const afterMatches = yield* said("Matched a column")
+      expect(afterMatches).toEqual(matches)
+    })
+  )
+})
+
 describe("suggestions, over the twins", () => {
+  layer(
+    withCrypto(
+      catalogMemoryWith({
+        answerer: Answerer.scripted({
+          model: "twin/model",
+          answers: [
+            ScriptedAnswer.cases.answer.make({
+              value: { names: [{ rowNumber: 5, name: "Copper Sheet" }], categories: [], columns: [] }
+            })
+          ]
+        }),
+        calls: 1
+      })
+    )
+  )("with one model call", (it) => {
+    it.effect(
+      "stores one model proposal and its provenance and leaves the same proposal on a second request",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ImportNotFound
+        | SuggestOutcome
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints.pipe(as(elena))
+        const view = yield* stage(tableOf({ fileName: "model.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        const ask = imports.suggest({ params }).pipe(as(marcus))
+        const first = yield* ask
+        expect(first.answeredBy).toEqual(
+          AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        )
+        expect(first.lines).toEqual(["Suggested 1 name"])
+        expect(first.made).toMatchObject([
+          {
+            rowId: "row-5",
+            kind: "name",
+            to: "Copper Sheet",
+            by: { kind: "model", model: "twin/model" }
+          }
+        ])
+        const second = yield* ask
+        expect(second.made).toEqual([])
+        expect(second.suggestions).toEqual(first.made)
+        const after = yield* imports.get({ params }).pipe(as(marcus))
+        expect(after.suggestions).toEqual(first.made)
+        expect(after.progress.ready).toBe(view.progress.ready)
+        const activity = yield* said("Asked for suggestions")
+        expect(activity).toEqual([
+          "Marcus Oyelaran: Asked for suggestions: model.csv: 1 suggestion for the review, answered by twin/model; nothing was changed"
+        ])
+      })
+    )
+  })
+
   layer(App)("with no model", (it) => {
     it.effect(
       "the rules suggest a name from the description, once, with one audit line, and change no row",
@@ -578,7 +662,8 @@ const request = (prompt: string) => ({
 })
 
 // A model that counts how often it is asked, and answers one sort.
-const sortByName: unknown = { changes: [{ kind: "sort", column: "name", direction: "desc" }], cannot: "" }
+const sortChanges = [{ kind: "sort", column: "name", direction: "desc" }]
+const sortByName: unknown = { changes: sortChanges, cannot: "" }
 const asked = Ref.makeUnsafe(0)
 const Counting = Layer.sync(Answerer, () => {
   const status: AnswererShape["status"] = "on"
@@ -589,6 +674,9 @@ const Counting = Layer.sync(Answerer, () => {
       schema: Sc
     ): Effect.fn.Return<ModelAnswered<Sc["Type"]>> {
       yield* Ref.update(asked, (n) => n + 1)
+      expect(self.prompt).toBe(
+        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
+      )
       yield* Effect.annotateCurrentSpan("ai.question", self.name)
       const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(sortByName).pipe(Effect.orDie)
       const answered: ModelAnswered<Sc["Type"]> = {
@@ -601,7 +689,317 @@ const Counting = Layer.sync(Answerer, () => {
   return Answerer.of({ status, ask })
 })
 
+layer(App)("stock-only edits", (it) => {
+  it.effect(
+    "persists cost-only and quantity-only edits once each",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const ready = yield* stage(tableOf({ fileName: "edits.csv", lines: A.take(fiveLines, 1) })).pipe(as(marcus))
+      yield* imports
+        .commit({
+          params: { id: ready.id },
+          payload: ConfirmRequest.make({ ...none, revision: ready.revision, madeOn: {} }, { disableChecks: true })
+        })
+        .pipe(as(marcus))
+      const items = yield* itemsEndpoints
+      const stored = items.list().pipe(as(marcus))
+      const before = yield* stored
+      const crate = O.getOrThrow(A.findFirst(before, (item) => item.sku === "AAA-0001"))
+      const read = Effect.map(stored, (all) => O.getOrThrow(A.findFirst(all, (item) => item.id === crate.id)))
+      const params = { id: crate.id }
+      const sameCost = BigDecimal.fromStringUnsafe("12.5000")
+      yield* items.edit({ params, payload: ItemEdit.make({ ...crate, unitCost: sameCost }) }).pipe(as(dana))
+      expect((yield* read).revision).toBe(crate.revision)
+      const unitCost = BigDecimal.fromStringUnsafe("12.75")
+      yield* items.edit({ params, payload: ItemEdit.make({ ...crate, unitCost }) }).pipe(as(dana))
+      const cost = yield* read
+      expect([BigDecimal.format(cost.unitCost), cost.revision]).toEqual(["12.75", crate.revision + 1])
+      const payload = ItemEdit.make({ ...cost, quantityOnHand: cost.quantityOnHand + 1 })
+      yield* items.edit({ params, payload }).pipe(as(dana))
+      const quantity = yield* read
+      expect([quantity.quantityOnHand, quantity.revision]).toEqual([cost.quantityOnHand + 1, cost.revision + 1])
+      yield* items.edit({ params, payload }).pipe(as(dana))
+      expect((yield* read).revision).toBe(quantity.revision)
+    })
+  )
+})
+
+layer(withCrypto(catalogMemory))("items pages", (it) => {
+  it.effect(
+    "filters and sorts before paging and counts only the actor's organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+      | S.SchemaError,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const items = yield* itemsEndpoints
+      const local = A.take(fiveLines, 3)
+      for (const actor of [marcus, elena]) {
+        const rows =
+          actor.id === marcus.id
+            ? local
+            : A.map(A.take(local, 1), (row) => ({ ...row, sku: "ZZZ-0001", name: "Zinc Crate" }))
+        const view = yield* stage(tableOf({ fileName: "items.csv", lines: rows })).pipe(as(actor))
+        yield* imports
+          .commit({
+            params: { id: view.id },
+            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(actor))
+      }
+      for (const [page, sku] of [
+        ["1", "AAA-0002"],
+        ["2", "AAA-0001"]
+      ] as const) {
+        const query = yield* S.decodeEffect(ItemQueryParams)({
+          page,
+          perPage: "1",
+          sort: '[{"id":"name","desc":true}]',
+          filters: '[{"id":"name","value":"t","variant":"text","operator":"iLike"}]',
+          joinOperator: "and"
+        })
+        const result = yield* items.page({ query }).pipe(as(marcus))
+        expect(A.map(result.data, (item) => item.sku)).toEqual([sku])
+        expect([result.total, result.pageCount]).toEqual([2, 2])
+      }
+      const filters =
+        '[{"id":"name","value":"Oak","variant":"text","operator":"iLike"},{"id":"name","value":"Steel","variant":"text","operator":"iLike"}]'
+      for (const [joinOperator, search, skus] of [
+        ["or", "", ["AAA-0001", "AAA-0002"]],
+        ["and", "", []],
+        ["or", "Oak", ["AAA-0001"]]
+      ] as const) {
+        const query = yield* S.decodeEffect(ItemQueryParams)({
+          page: "1",
+          perPage: "10",
+          sort: '[{"id":"sku","desc":false}]',
+          filters,
+          joinOperator,
+          search
+        })
+        const result = yield* items.page({ query }).pipe(as(marcus))
+        expect(A.map(result.data, (item) => item.sku)).toEqual(skus)
+        expect(result.total).toBe(skus.length)
+      }
+    })
+  )
+})
+
+layer(Layer.fresh(App))("item facets", (it) => {
+  it.effect(
+    "facets count values and ranges only in the actor's organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const items = yield* itemsEndpoints
+      const local = [
+        {
+          sku: "AAA-0001",
+          name: "Oak Crate",
+          category: "packaging",
+          uom: "EA",
+          unit_cost: "12.50",
+          quantity_on_hand: "10"
+        },
+        {
+          sku: "AAA-0002",
+          name: "Steel Bolt",
+          category: "components",
+          uom: "BX",
+          unit_cost: "3",
+          quantity_on_hand: "200"
+        },
+        {
+          sku: "AAA-0003",
+          name: "Pine Crate",
+          category: "packaging",
+          uom: "EA",
+          unit_cost: "4",
+          quantity_on_hand: "15"
+        }
+      ]
+      const remote = [
+        {
+          sku: "BBB-0001",
+          name: "Nylon Rope",
+          category: "raw-materials",
+          uom: "M",
+          unit_cost: "100",
+          quantity_on_hand: "500"
+        }
+      ]
+      for (const actor of [marcus, elena]) {
+        const view = yield* stage(tableOf({ fileName: "items.csv", lines: actor === marcus ? local : remote })).pipe(
+          as(actor)
+        )
+        yield* imports
+          .commit({
+            params: { id: view.id },
+            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(actor))
+      }
+      const facets = yield* items.facets().pipe(as(marcus))
+      expect(facets.total).toBe(3)
+      expect(facets.category).toEqual([
+        { value: "components", count: 1 },
+        { value: "packaging", count: 2 }
+      ])
+      expect(facets.quantityOnHand).toEqual({ min: O.some(10), max: O.some(200) })
+      expect(facets.unitCost).toEqual({ min: O.some(3), max: O.some(12.5) })
+      const empty = Member.make({ ...marcus, organizationId: OrganizationId.make("org_empty") })
+      const emptyFacets = yield* items.facets().pipe(as(empty))
+      expect(emptyFacets).toEqual({
+        total: 0,
+        category: [],
+        uom: [],
+        isActive: [],
+        lotTracked: [],
+        quantityOnHand: { min: O.none(), max: O.none() },
+        unitCost: { min: O.none(), max: O.none() }
+      })
+    })
+  )
+})
+
+layer(Layer.fresh(App))("decision history after take-back", (it) => {
+  it.effect(
+    "only the decision for the removed item is marked taken back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["takeBack"]>>
+      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const items = yield* itemsEndpoints
+      const view = yield* stage(tableOf({ fileName: "two.csv", lines: A.take(fiveLines, 2) })).pipe(as(marcus))
+      const params = { id: view.id }
+      const confirmed = yield* imports
+        .commit({
+          params,
+          payload: ConfirmRequest.make(
+            {
+              revision: view.revision,
+              madeOn: { "row-2": view.revision, "row-3": view.revision },
+              set: {
+                "row-2": decisionFromFlags({ edits: { name: "Oak Crate, large" } }),
+                "row-3": decisionFromFlags({ edits: { name: "Steel Bolt, large" } })
+              },
+              clear: []
+            },
+            { disableChecks: true }
+          )
+        })
+        .pipe(as(marcus))
+      const takenBackBySku = Effect.map(imports.changes().pipe(as(marcus)), (changes) =>
+        R.fromEntries(A.map(changes, ({ sku, takenBack }) => [sku, takenBack]))
+      )
+      const before = yield* takenBackBySku
+      expect(before).toEqual({ "AAA-0001": false, "AAA-0002": false })
+      const stock = yield* items.list().pipe(as(marcus))
+      const kept = O.getOrThrow(A.findFirst(stock, (item) => item.sku === "AAA-0001"))
+      yield* items
+        .edit({
+          params: { id: kept.id },
+          payload: ItemEdit.make({ ...kept, name: "Oak Crate, edited" })
+        })
+        .pipe(as(marcus))
+      yield* imports.takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } }).pipe(as(marcus))
+      const after = yield* takenBackBySku
+      expect(after).toEqual({ "AAA-0001": false, "AAA-0002": true })
+    })
+  )
+})
+
 describe("the table assistant, over the twins", () => {
+  layer(
+    withCrypto(
+      catalogMemoryWith({
+        answerer: Answerer.scripted({
+          model: "twin/model",
+          answers: [ScriptedAnswer.cases.trouble.make({ trouble: "busy", retryable: true })]
+        }),
+        calls: 1
+      })
+    )
+  )("one call that fails", (it) => {
+    it.effect(
+      "spends its call on a typed refusal and records no assistant Activity for the rules",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        never,
+        Effect.Services<typeof assistantEndpoints> | CatalogMemoryRef
+      > {
+        const assistant = yield* assistantEndpoints
+        const ask = assistant.view(request("sort by name descending")).pipe(as(priya))
+        const first = yield* ask
+        assertTrue(Result.isSuccess(first))
+        expect(first.success.changes).toEqual(sortChanges)
+        expect(first.success.answeredBy).toEqual(
+          AnsweredBy.cases.Rules.make({
+            reason: "The model is busy right now. Try again in a minute. The rules answered instead."
+          })
+        )
+        const second = yield* ask
+        assertTrue(Result.isSuccess(second))
+        expect(second.success.changes).toEqual(sortChanges)
+        expect(second.success.answeredBy).toEqual(
+          AnsweredBy.cases.Rules.make({
+            reason: usedUpSentence(memoryUsedUpWords)
+          })
+        )
+        const activity = yield* said("Asked for a view")
+        expect(activity).toEqual([])
+      })
+    )
+  })
+
+  layer(
+    withCrypto(
+      catalogMemoryWith({
+        answerer: Answerer.scripted({
+          model: "twin/model",
+          answers: [
+            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "That view has no stock column." } }),
+            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "" } })
+          ]
+        }),
+        calls: 2
+      })
+    )
+  )("model refusals", (it) => {
+    it.effect(
+      "uses the model's refusal sentence or the default and preserves who answered",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof assistantEndpoints>> {
+        const assistant = yield* assistantEndpoints
+        const answeredBy = AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        for (const reason of [
+          "That view has no stock column.",
+          "The model found nothing in that request to change in the view."
+        ]) {
+          const result = yield* assistant.view(request("hide stock")).pipe(as(priya))
+          expect(result).toEqual(Result.fail(ViewRefusal.make({ reason, answeredBy, note: O.none() })))
+        }
+      })
+    )
+  })
+
   layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("one call left", (it) => {
     it.effect(
       "the model answers once and leaves one line; with the allowance used the rules answer and no model is asked",
@@ -610,18 +1008,19 @@ describe("the table assistant, over the twins", () => {
         never,
         SecureRandom.SecureRandom | AssistantLog | ModelAllowance | Answerer | CatalogMemoryRef
       > {
-        const assistant = yield* assistantEndpoints
+        const assistant = yield* assistantEndpoints.pipe(as(elena))
         const first = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
         assertTrue(Result.isSuccess(first), "expected the tested value to be present")
         assertTrue(AnsweredBy.guards.Model(first.success.answeredBy))
         expect(first.success.answeredBy.model).toBe("twin/model")
+        expect(first.success.changes).toEqual(sortChanges)
         const second = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
         assertTrue(Result.isSuccess(second), "expected the tested value to be present")
         expect(second.success.answeredBy).toEqual(
           AnsweredBy.cases.Rules.make({ reason: usedUpSentence(memoryUsedUpWords) })
         )
         // The rules still do the work: the same sort, read from the words.
-        expect(A.map(second.success.changes, (change) => change.kind)).toEqual(["sort"])
+        expect(second.success.changes).toEqual(sortChanges)
         const got10 = yield* Ref.get(asked)
         expect(got10).toBe(1)
         const got11 = yield* lines
@@ -634,96 +1033,8 @@ describe("the table assistant, over the twins", () => {
 // The handler checks the confirm's revision before it plans the write; another person's save can still land between
 // that check and the store's write. The store checks the revision again, in the same step as the write: this store
 // makes Dana's save at that moment, once, and then hands Marcus's confirm to the twin.
-const danaSavesDuringTheConfirm = Layer.effect(
-  ImportStore,
-  Effect.gen(function* () {
-    const inner = yield* ImportStore
-    const raced = yield* Ref.make(false)
-    const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
-    const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
-    const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
-    const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
-    const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
-    const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
-    const find: ImportStoreShape["find"] = inner.find
-    const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
-    const listPast: ImportStoreShape["listPast"] = inner.listPast
-    const remove: ImportStoreShape["remove"] = inner.remove
-    const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const decide: ImportStoreShape["decide"] = inner.decide
-    const choices: ImportStoreShape["choices"] = inner.choices
-    const moves: ImportStoreShape["moves"] = inner.moves
-    const takenBack: ImportStoreShape["takenBack"] = inner.takenBack
-    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
-    const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-    const reopen: ImportStoreShape["reopen"] = inner.reopen
-    const changes: ImportStoreShape["changes"] = inner.changes
-    const table: ImportStoreShape["table"] = inner.table
-    const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
-    const fixed: ImportStoreShape["fixed"] = inner.fixed
-    const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
-    const failed: ImportStoreShape["failed"] = inner.failed
-    const history: ImportStoreShape["history"] = inner.history
-    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
-    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
-    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
-    const items: ImportStoreShape["items"] = inner.items
-    const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
-      write: ConfirmWrite
-    ): Effect.fn.Return<Confirmed> {
-      const first = !(yield* Ref.getAndSet(raced, true))
-      if (first) {
-        const found = yield* inner.find(write.draft, write.audit.organizationId)
-        yield* inner.decide(
-          O.getOrThrow(found),
-          dana,
-          DecisionDelta.make(
-            { set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] },
-            { disableChecks: true }
-          ),
-          noItemsRead,
-          O.none()
-        )
-      }
-      return yield* inner.commit(write)
-    })
-    return ImportStore.of({
-      beginUpload,
-      findUpload,
-      putChunk,
-      uploadChunks,
-      finishUpload,
-      discardUpload,
-      find,
-      listOpen,
-      listPast,
-      remove,
-      decisions,
-      decide,
-      choices,
-      moves,
-      takenBack,
-      matchColumn,
-      createdRows,
-      reopen,
-      changes,
-      table,
-      storedAmong,
-      fixed,
-      takeBack,
-      failed,
-      history,
-      takeBackState,
-      takeBackCounts,
-      outcomes,
-      items,
-      commit
-    })
-  })
-)
-
 describe("a confirm another save overtakes after the handler checked its revision", () => {
-  layer(withCrypto(Layer.provideMerge(danaSavesDuringTheConfirm, catalogMemory)))("the store's own check", (it) => {
+  layer(Layer.provideMerge(instrumentedImports, App))("the store's own check", (it) => {
     it.effect(
       "is DraftMoved at the revision the save left, and writes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -736,8 +1047,30 @@ describe("a confirm another save overtakes after the handler checked its revisio
         | ModelAllowance
         | Answerer
         | CatalogMemoryRef
+        | InstrumentedImports
       > {
-        const imports = yield* importsEndpoints
+        const inner = yield* ImportStore
+        const fixture = yield* InstrumentedImports
+        const raced = yield* Ref.make(false)
+        const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
+          write: ConfirmWrite
+        ): Effect.fn.Return<Confirmed> {
+          if (!(yield* Ref.getAndSet(raced, true))) {
+            const found = yield* inner.find(write.draft, write.audit.organizationId)
+            yield* inner.decide(
+              O.getOrThrow(found),
+              dana,
+              DecisionDelta.make(
+                { set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] },
+                { disableChecks: true }
+              ),
+              noItemsRead,
+              O.none()
+            )
+          }
+          return yield* inner.commit(write)
+        })
+        const imports = fixture.withImportStore(ImportStore.of({ ...inner, commit }))
         const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }

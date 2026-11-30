@@ -11,6 +11,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -143,7 +144,7 @@ describe("MySteps on the memory host", () => {
         const latest = yield* a.MySteps({ importId }, { take: 2 })
         expect(A.map(latest.entries, (step) => step.change)).toEqual([3, 2])
         expect(latest.cursor).toBe("2")
-        assertTrue(typeof latest.cursor === "string")
+        assertTrue(P.isString(latest.cursor))
         const oldest = yield* a.MySteps({ importId }, { after: latest.cursor })
         expect(A.map(oldest.entries, (step) => step.change)).toEqual([1])
         expect(oldest.cursor).toBeNull()
@@ -279,7 +280,7 @@ describe("MySteps on the memory host", () => {
         const page = yield* a.MySteps({ importId })
         expect(A.map(page.entries, (entry) => entry.change)).toEqual(A.reverse(A.range(2, 51)))
         expect(page.cursor).toBe("2")
-        assertTrue(typeof page.cursor === "string")
+        assertTrue(P.isString(page.cursor))
         const next = yield* a.MySteps({ importId }, { after: page.cursor })
         expect(A.map(next.entries, (entry) => entry.change)).toEqual([1])
         expect(next.cursor).toBeNull()
@@ -287,7 +288,7 @@ describe("MySteps on the memory host", () => {
         const newest = yield* a.MySteps({ importId }, { take: 1 })
         expect(readyToRedo(newest.entries)).toEqual([1])
         expect(newest.cursor).toBe("52")
-        assertTrue(typeof newest.cursor === "string")
+        assertTrue(P.isString(newest.cursor))
         const afterUndo = yield* a.MySteps({ importId }, { after: newest.cursor, take: 1 })
         expect(A.map(afterUndo.entries, (entry) => entry.change)).toEqual([51])
       })

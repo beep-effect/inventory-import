@@ -25,8 +25,8 @@ import { vocabulary } from "@inventory/kernel/Terms"
 import handWritten from "../fixtures/cq/CQ-P06.fixture.ttl?raw"
 import members from "../fixtures/cq/CQ-P06.members.json" with { type: "json" }
 import type { Triple } from "./Graph.schema.ts"
-import type { LiftContext, LiftRefused } from "./Lift.rules.ts"
-import { lift } from "./Lift.rules.ts"
+import type { LiftRefused } from "./Lift.rules.ts"
+import { LiftContext, lift } from "./Lift.rules.ts"
 import type { TurtleRefused } from "./Turtle.rules.ts"
 import { readTurtle } from "./Turtle.rules.ts"
 
@@ -37,12 +37,14 @@ const strict = { onExcessProperty: "error", errors: "all" } as const
  * `Tenant`, the class a record's organization is an instance of, and no organization beside the rows: each `Member`
  * names its own.
  */
-export const threadContext = Effect.map(S.decodeEffect(Vocabulary, strict)(vocabulary), (decoded): LiftContext => ({
-  vocabulary: decoded,
-  prefix: "inv",
-  tenant: "Tenant",
-  organization: O.none()
-}))
+export const threadContext = Effect.map(S.decodeEffect(Vocabulary, strict)(vocabulary), (decoded) =>
+  LiftContext.make({
+    vocabulary: decoded,
+    prefix: "inv",
+    tenant: "Tenant",
+    organization: O.none()
+  })
+)
 
 /**
  * A graph from rows and a hand-written text: each row is decoded through `record` and lifted, and the text's triples

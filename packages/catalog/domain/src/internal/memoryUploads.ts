@@ -29,7 +29,7 @@ import { Draft } from "../Import/values/Draft.value.ts"
 import { Upload } from "../Import/values/Upload.value.ts"
 import { abandonedAfterMinutes } from "../Staging/Upload.rules.ts"
 import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
-import type { MemDraft, MemUpload } from "./memoryRows.ts"
+import { MemDraft, MemUpload } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { line } from "./memoryState.ts"
 
@@ -95,19 +95,22 @@ export const memoryUploads = ({
             upload.organizationId === actor.organizationId && upload.actorId === actor.id && upload.key === key
         )
         if (O.isSome(same)) return [same.value.id, { ...state, uploads: kept }]
-        const upload: MemUpload = {
-          organizationId: actor.organizationId,
-          actorId: actor.id,
-          actorName: actor.name,
-          key,
-          id: ImportId.make(made),
-          head,
-          headJson,
-          rowCount: counts.rowCount,
-          chunkCount: counts.chunkCount,
-          createdAt: now,
-          chunks: []
-        }
+        const upload = MemUpload.make(
+          {
+            organizationId: actor.organizationId,
+            actorId: actor.id,
+            actorName: actor.name,
+            key,
+            id: ImportId.make(made),
+            head,
+            headJson,
+            rowCount: counts.rowCount,
+            chunkCount: counts.chunkCount,
+            createdAt: now,
+            chunks: []
+          },
+          { disableChecks: true }
+        )
         return [upload.id, { ...state, uploads: A.append(kept, upload) }]
       })
       const answer: Result.Result<ImportId, FileProblem> = Result.succeed(id)
@@ -164,38 +167,41 @@ export const memoryUploads = ({
         const found = uploadOf(state, actor, upload.id)
         if (O.isNone(found)) return [false, state]
         const staged = found.value
-        const draft: MemDraft = {
-          organizationId: actor.organizationId,
-          draft: Draft.make(
-            {
-              id: staged.id,
-              fileName: staged.head.fileName,
-              headJson: staged.headJson,
-              rowCount: staged.rowCount,
-              status: "open",
-              actorName: staged.actorName,
-              createdAt: at,
-              importedBy: O.none(),
-              importedAt: O.none(),
-              revision: 0,
-              needsAtStart,
-              choicesJson: "[]",
-              movesJson: "[]",
-              takenBackJson: "[]",
-              takenBackFrom: 0
-            },
-            { disableChecks: true }
-          ),
-          rows: A.flatMap(
-            A.sort(
-              staged.chunks,
-              Order.mapInput(Order.Number, (chunk: { readonly seq: number }) => chunk.seq)
+        const draft = MemDraft.make(
+          {
+            organizationId: actor.organizationId,
+            draft: Draft.make(
+              {
+                id: staged.id,
+                fileName: staged.head.fileName,
+                headJson: staged.headJson,
+                rowCount: staged.rowCount,
+                status: "open",
+                actorName: staged.actorName,
+                createdAt: at,
+                importedBy: O.none(),
+                importedAt: O.none(),
+                revision: 0,
+                needsAtStart,
+                choicesJson: "[]",
+                movesJson: "[]",
+                takenBackJson: "[]",
+                takenBackFrom: 0
+              },
+              { disableChecks: true }
             ),
-            (chunk: { readonly rows: ReadonlyArray<StagedRow> }) => chunk.rows
-          ),
-          decisions: [],
-          saves: 0
-        }
+            rows: A.flatMap(
+              A.sort(
+                staged.chunks,
+                Order.mapInput(Order.Number, (chunk: { readonly seq: number }) => chunk.seq)
+              ),
+              (chunk: { readonly rows: ReadonlyArray<StagedRow> }) => chunk.rows
+            ),
+            decisions: [],
+            saves: 0
+          },
+          { disableChecks: true }
+        )
         return [
           true,
           {
