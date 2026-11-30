@@ -104,8 +104,12 @@ export declare namespace Instances {
   }
 }
 
-const without = (list: ReadonlyArray<string>, item: string): ReadonlyArray<string> =>
+const without: {
+  (item: string): (list: ReadonlyArray<string>) => ReadonlyArray<string>
+  (list: ReadonlyArray<string>, item: string): ReadonlyArray<string>
+} = dual(2, (list: ReadonlyArray<string>, item: string): ReadonlyArray<string> =>
   A.filter(list, (entry) => entry !== item)
+)
 
 /** The place a row returns to when it is put back: kept when it had been kept, otherwise open. */
 const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
@@ -142,8 +146,12 @@ export const applyPatch: {
 const byChange = Order.mapInput(Order.Number, (group: GroupUnit) => group.change)
 
 /** The row's own decision was recorded at or after the group act: the group is not laid over it. */
-const decidedSince = (instances: Instances, row: string, group: GroupUnit): boolean =>
+const decidedSince: {
+  (row: string, group: GroupUnit): (instances: Instances) => boolean
+  (instances: Instances, row: string, group: GroupUnit): boolean
+} = dual(3, (instances: Instances, row: string, group: GroupUnit): boolean =>
   O.exists(R.get(instances.own, row), (own) => group.change <= own.change)
+)
 
 /** The patches a row reads through: of the groups in force that name it and came after its own decision. */
 export const patchesOver: {
