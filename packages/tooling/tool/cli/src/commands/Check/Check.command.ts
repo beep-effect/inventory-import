@@ -6,21 +6,24 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { emit } from "../../Report.schema.ts"
 import { checkAffects } from "./CheckAffects.command.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
-import { checkLaws } from "./CheckLaws.command.ts"
+import { checkLaws, checkTier } from "./CheckLaws.command.ts"
 import { checkPackages } from "./CheckPackages.command.ts"
 import { checkProfile } from "./CheckProfile.command.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 import { checkReplay } from "./CheckReplay.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
+import { CheckTier } from "./CheckTier.schema.ts"
 
 export { checkRun } from "./CheckRunner.task.ts"
 
@@ -28,11 +31,20 @@ export { checkRun } from "./CheckRunner.task.ts"
 export const checkSummaryCommand = Command.make("summary", {}, () =>
   checkSummary().pipe(Effect.flatMap(emit(checkSentence)))
 )
-/** Accepts turbo's task names and flags after `--`. */
+/**
+ * With `--tier`, runs that tier's package tasks and every root law `turbo.json` defines, with turbo's flags after
+ * `--`; without it, runs the command after `--` as it is written.
+ */
 export const checkRunCommand = Command.make(
   "run",
-  { args: Argument.String("args").pipe(Argument.variadic()) },
-  ({ args }) => checkRun(args)
+  {
+    tier: Flag.Literals("tier", CheckTier.literals).pipe(
+      Flag.withDescription("The tier of the check: loop (bun run check), ci (check:ci) or full (check:full)"),
+      Flag.optional
+    ),
+    args: Argument.String("args").pipe(Argument.variadic())
+  },
+  ({ tier, args }) => (O.isSome(tier) ? checkTier({ tier: tier.value, args }) : checkRun(args))
 )
 /** Checks changed packages and their dependents, with only the changed packages' own tests. */
 export const checkChangedCommand = Command.make(

@@ -66,7 +66,7 @@ class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique sym
 ) {}
 
 /** The structured logger in place of the default one, writing to the test's console (`TestConsole`). */
-const structuredLogs = Logger.layer([Logger.consoleStructured])
+const structuredLogs = Logger.layer([Logger.consoleStructured, Logger.tracerLogger])
 
 /** What each warning the test's console holds said, in order: the layer's own included, since it is built there. */
 const warned = Effect.map(TestConsole.logLines, (lines) =>
@@ -144,7 +144,22 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
   expect(span.value.attributes.get("auth.endpoint")).toBe(endpoint)
   expect(span.value.attributes.get("http.request.method")).toBe(request.method)
   expect(span.value.attributes.get("http.response.status_code")).toBe(response.status)
-  const attributes = Formatter.format([...span.value.attributes])
+  // A write (a sign-in, a sign-up, a sign-out) is said once, by the endpoint's template and the status; a read
+  // writes no line.
+  const lines = A.map(span.value.events, ([words, , annotations]) => [words, annotations])
+  if (request.method === "GET") expect(lines).toEqual([])
+  else
+    expect(lines).toMatchObject([
+      [
+        "Auth request answered",
+        {
+          "auth.endpoint": endpoint,
+          "http.request.method": request.method,
+          "http.response.status_code": response.status
+        }
+      ]
+    ])
+  const attributes = Formatter.format([[...span.value.attributes], lines])
   for (const marker of markers) expect(attributes).not.toContain(marker)
   return response.status
 })

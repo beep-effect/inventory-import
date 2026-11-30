@@ -267,20 +267,18 @@ export const Nested = S.Array(S.Struct({ a: S.String }))
   })
 })
 
-/** The wrapped generators' ledger, from the root: the one ledger the sweep still holds. */
-const fnGenLedger = O.getOrElse(fnGenSpec.ledger, () => "")
-
 describe("the shape-rules laws over a repository", () => {
-  it("keeps one ledger, the wrapped generators': the sweeps emptied and deleted the others (goals/shape-rules, step 7; goals/dual-everywhere)", () => {
+  it("keeps every shape rule in the sweep without a ledger", () => {
     const shapeSpecs = [
       serviceShapeSpec,
       fnReturnSpec,
+      fnGenSpec,
       dualGeneratorsSpec,
       dualPlainSpec,
       schemaTypesSpec,
       opaqueStructsSpec
     ]
-    expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([fnGenSpec])
+    expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([])
     expect(A.every(shapeSpecs, (spec) => A.contains(sweptSpecs, spec))).toBe(true)
   })
 
@@ -303,7 +301,7 @@ describe("the shape-rules laws over a repository", () => {
   )
 
   it.effect(
-    "names every place under a path, and lowers the ledgers left to what the tree holds",
+    "names every place under a path and has no ledgers to lower",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const generators =
         'import * as Effect from "effect/Effect"\nexport const f = Effect.fn("f")(function* () { return 1 })\n'
@@ -313,8 +311,7 @@ describe("the shape-rules laws over a repository", () => {
           "packages/x/src/b.ts": generators,
           "packages/x/src/c.ts": "export const add = (a: number, b: number): number => a + b\n",
           "packages/x/src/d.ts":
-            'import * as Effect from "effect/Effect"\nexport const g = (x: number) => Effect.gen(function* () { return x })\n',
-          [fnGenLedger]: '{\n  "packages/x/src/d.ts": 2\n}\n'
+            'import * as Effect from "effect/Effect"\nexport const g = (x: number) => Effect.gen(function* () { return x })\n'
         },
         Effect.gen(function* () {
           yield* onMain()
@@ -330,10 +327,7 @@ describe("the shape-rules laws over a repository", () => {
       expect(said.placed).toContain("out: packages/x/src/b.ts:2  fn-return:check")
       expect(said.placed).toContain("out: packages/x/src/c.ts:1  dual:check")
       expect(said.placed).toContain("out: packages/x/src/d.ts:2  fn-return:check")
-      expect(said.lowered).toEqual([
-        `out: lowered ${fnGenLedger}  packages/x/src/d.ts  2 -> 1`,
-        "out: 1 files lowered in 1 ledgers"
-      ])
+      expect(said.lowered).toEqual(["out: 0 files lowered in 0 ledgers"])
     })
   )
 
@@ -345,8 +339,7 @@ describe("the shape-rules laws over a repository", () => {
       const said = yield* inTree(
         {
           "packages/x/src/a.ts": source(2),
-          "packages/x/src/b.ts": "export const b = 1\n",
-          [fnGenLedger]: "{}\n"
+          "packages/x/src/b.ts": "export const b = 1\n"
         },
         Effect.gen(function* () {
           const found = yield* sweepFiles(["packages/x/src/a.ts", "packages/x/src/b.ts"])

@@ -155,19 +155,19 @@ const latestOwn = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, Dra
     O.exists(R.get(latest, fact.row), (was) => was.act >= fact.act) ? latest : R.set(latest, fact.row, fact)
   )
 
-/** The facts as they stood before change `bound`: what a match that `bound` recorded was read against. */
-const asOf: {
-  (bound: number): (facts: ReadonlyArray<DraftFact>) => ReadonlyArray<DraftFact>
-  (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<DraftFact>
-} = dual(2, (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<DraftFact> =>
+/** The facts that have arrived through an import change, inclusive. */
+const factsThrough: {
+  (change: number): (facts: ReadonlyArray<DraftFact>) => ReadonlyArray<DraftFact>
+  (facts: ReadonlyArray<DraftFact>, change: number): ReadonlyArray<DraftFact>
+} = dual(2, (facts: ReadonlyArray<DraftFact>, change: number) =>
   A.filter(facts, (fact) =>
     DraftFact.match(fact, {
-      Matched: (one) => one.change <= bound,
-      Own: (one) => one.act < bound,
-      Group: (one) => one.change < bound,
-      Undone: (one) => one.change < bound,
-      Counted: (one) => one.change < bound,
-      Stood: (one) => one.change < bound
+      Matched: (one) => one.change <= change,
+      Own: (one) => one.act <= change,
+      Group: (one) => one.change <= change,
+      Undone: (one) => one.change <= change,
+      Counted: (one) => one.change <= change,
+      Stood: (one) => one.change <= change
     })
   )
 )
@@ -230,6 +230,23 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
   )
   return { columnsAt, own: R.fromEntries(own), groups }
 }
+
+/** The inputs to the review fold at the place a reader will resume the stream from. */
+export const reviewFoldAt: {
+  (change: number): (facts: ReadonlyArray<DraftFact>) => ReturnType<typeof foldAt>
+  (facts: ReadonlyArray<DraftFact>, change: number): ReturnType<typeof foldAt>
+} = dual(2, (facts: ReadonlyArray<DraftFact>, change: number) => foldAt(knownOf(factsThrough(facts, change))))
+
+const foldAt = (known: Known) => ({
+  own: R.map(known.own, ({ made, by }) => ({ ...made, by })),
+  groups: A.map(
+    A.sort(
+      A.filter(known.groups, (group) => group.undoneAt === 0),
+      byChange
+    ),
+    ({ step, by, change, madeOn, parts }) => ({ step, by, change, madeOn, parts })
+  )
+})
 
 /** What the matches of the import put out of force, and what each row then reads as, by `outOfForce`. */
 const foundOf: {
@@ -401,8 +418,9 @@ const namedAt = (input: {
   readonly compared: DraftCompared
   readonly match: DraftFact.Matched
 }): ReadonlyArray<TakenBack> =>
-  A.filterMap(foundOf(knownOf(asOf(input.facts, input.match.change)), input.compared).takenBack, (part) =>
-    part.matching === input.match.matching ? Result.succeed(TakenBack.make(part)) : Result.failVoid
+  A.filterMap(
+    foundOf(knownOf([...factsThrough(input.facts, input.match.change - 1), input.match]), input.compared).takenBack,
+    (part) => (part.matching === input.match.matching ? Result.succeed(TakenBack.make(part)) : Result.failVoid)
   )
 
 /**
@@ -482,6 +500,7 @@ export const writesOf = (input: {
             )
           : O.none(),
         activity,
+        fromUpload: isStaged(event) && one.envelope.commandId === one.key.id,
         removes,
         decisionHistory: O.match(organizationId, {
           onNone: A.empty,
@@ -539,7 +558,8 @@ export const DraftRowsLive = DraftRows.toLayer(
       if (O.isNone(first)) return
       const importId = first.value.key.id
       const stored = yield* store.facts(importId)
-      const compared = yield* store.compared(importId)
+      const event = first.value.event
+      const compared = yield* store.compared({ importId, staging: isStaged(event) ? O.some(event) : O.none() })
       const organizationId = yield* store.organizationOf(importId)
       yield* store.write(writesOf({ stored, compared, batch, organizationId }))
       for (const input of batch) {

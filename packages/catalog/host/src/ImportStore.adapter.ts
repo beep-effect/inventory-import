@@ -363,6 +363,7 @@ export const ImportStoreD1 = Layer.effect(
     const failed: ImportStoreShape["failed"] = failings.failed
     const history: ImportStoreShape["history"] = takeBacks.history
     const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
+    const takeBackCounts: ImportStoreShape["takeBackCounts"] = takeBacks.takeBackCounts
     const decisions: ImportStoreShape["decisions"] = staged.decisions
     const decide: ImportStoreShape["decide"] = lists.decide
     const reopen: ImportStoreShape["reopen"] = lists.reopen
@@ -437,6 +438,7 @@ export const ImportStoreD1 = Layer.effect(
       failed,
       history,
       takeBackState,
+      takeBackCounts,
       decisions,
       decide,
       reopen,

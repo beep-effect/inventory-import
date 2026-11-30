@@ -173,15 +173,20 @@ const spanOpeners: ReadonlyArray<string> = [
   "span"
 ]
 
-/** True for an object literal with a key `attributes`: a span's options that write attributes by hand. */
-const namesAttributes = (value: unknown): boolean => {
-  const node = bare(value)
-  return (
-    isNode(node) &&
-    node.type === "ObjectExpression" &&
-    A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], ["attributes"]))
-  )
-}
+/** True for an object literal with a key `key`: the options of a call that name it. */
+const namesKey =
+  (key: string) =>
+  (value: unknown): boolean => {
+    const node = bare(value)
+    return (
+      isNode(node) &&
+      node.type === "ObjectExpression" &&
+      A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], [key]))
+    )
+  }
+
+/** A span's options that write `attributes` by hand. */
+const namesAttributes = namesKey("attributes")
 
 /**
  * The offset of each span attribute written by hand, outside a test and outside the span helpers' own package: an
@@ -204,6 +209,45 @@ export const handWrittenAttributes: {
     if (isMemberNamed(callee, spanAnnotators) && isNamed(owner, ["Effect"])) return [node.start]
     const opens = isMemberNamed(callee, spanOpeners) && isNamed(owner, ["Effect", "Layer"])
     return opens && A.some(listIn(node, "arguments"), namesAttributes) ? [node.start] : []
+  })
+})
+
+/** Effect's calls that make a metric instrument. */
+const metricMakers: ReadonlyArray<string> = [
+  "counter",
+  "gauge",
+  "frequency",
+  "histogram",
+  "summary",
+  "summaryWithTimestamp",
+  "timer"
+]
+
+/** A file of the kind that declares instruments. */
+const metricsFile = /\.metrics\.ts$/
+
+/** The one module that labels a metric, under the allowed subset's type. */
+const meterHelpers = /^packages\/foundation\/primitive\/observability\/src\/Meter\.rules\.ts$/
+
+/**
+ * The offset of each metric made or labelled out of place, outside a test: a `Metric.counter`, `Metric.histogram`
+ * or another of Effect's makers in a file that is not a `.metrics.ts`, and a `Metric.withAttributes` outside
+ * `@beep/observability/Meter`, whose `put` and `read` take the allowed labels alone.
+ *
+ * @example strayMetrics(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Metric.counter`]
+ */
+export const strayMetrics: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    if (!isNode(callee) || callee.type !== "MemberExpression" || !isNamed(bare(callee["object"]), ["Metric"])) return []
+    const made = isMemberNamed(callee, metricMakers) && !metricsFile.test(read.file)
+    const labelled = isMemberNamed(callee, ["withAttributes"]) && !meterHelpers.test(read.file)
+    return made || labelled ? [node.start] : []
   })
 })
 
@@ -230,15 +274,8 @@ export const causeStrings: {
   })
 })
 
-/** An object literal with a key `log`: the options that name a swallow's log level. */
-const namesLog = (value: unknown): boolean => {
-  const node = bare(value)
-  return (
-    isNode(node) &&
-    node.type === "ObjectExpression" &&
-    A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], ["log"]))
-  )
-}
+/** The options that name a swallow's log level, `log`. */
+const namesLog = namesKey("log")
 
 /** `Effect.ignore` or `Effect.ignoreCause`, as a plain member. */
 const isIgnore = (value: unknown): boolean => {

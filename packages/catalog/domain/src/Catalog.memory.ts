@@ -330,6 +330,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const failed: ImportStoreShape["failed"] = confirms.failed
     const history: ImportStoreShape["history"] = confirms.history
     const takeBackState: ImportStoreShape["takeBackState"] = confirms.takeBackState
+    const takeBackCounts: ImportStoreShape["takeBackCounts"] = confirms.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = confirms.outcomes
     const items: ImportStoreShape["items"] = confirms.items
     return ImportStore.of({
@@ -360,6 +361,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       failed,
       history,
       takeBackState,
+      takeBackCounts,
       outcomes,
       items
     })

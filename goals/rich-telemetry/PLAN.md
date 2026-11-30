@@ -14,9 +14,9 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 | --- | --- | --- | --- |
 | 1 | `packages/foundation/observability`: the key registry, the metric label subset, `Span.before`, `Span.after`, `Span.outcome`, and the logging and reporter layer both Workers install (trace and span ids on every line, `tracerLogger` kept) | the goal `failures-said` | done |
 | 2 | The fifteen spans of research 05 carry ids, counts by the five outcome words, sizes and `app.outcome`; outlier and duplicated names fixed; search and filter parameters redacted; a law holds keys to the registry | 1 | done |
-| 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | todo |
-| 4 | The `.metrics.ts` kind; instruments for model use, row outcomes, uploads and refusals | 1 | todo |
-| 5 | The site Worker exports under the model Worker's rule, with the authorization header, flushed under `waitUntil` with a timeout; one rate setting per stage, shared with Cloudflare's sampling | 1; turning it on is Benjamin's (a collector URL) | todo |
+| 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | done |
+| 4 | The `.metrics.ts` kind; instruments for model use, row outcomes, uploads and refusals | 1 | done |
+| 5 | The site Worker exports under the model Worker's rule, with the authorization header, flushed under `waitUntil` with a timeout; one rate setting per stage, shared with Cloudflare's sampling | 1; turning it on is Benjamin's (a collector URL) | done |
 | 6 | The per-request scope guarded on every exit, with a law for scopes opened by hand; reads stop when the client leaves and writes finish; one browser runtime under hot reload | a measurement of what a Worker is told when a connection drops | todo |
 | 7 | `config-and-logs.md` promoted from draft; the reference's telemetry half; the list of general fixes for create-beep-app and beep-effect | 1 to 6 | todo |
 
@@ -27,10 +27,10 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 - [x] A search for a word leaves that word in no span attribute and no log line (a test reads the exported spans).
 - [x] Every log line of a request carries its trace id and span id, in both Workers (a test for each).
 - [x] The model Worker honours `LOG_LEVEL` and `LOG_FORMAT` and reports a defect through the shared layer.
-- [ ] `bun run check` fails on an attribute key outside the registry, on a metric label outside its subset, and on
+- [x] `bun run check` fails on an attribute key outside the registry, on a metric label outside its subset, and on
       a metric declared outside a `.metrics.ts` file.
-- [ ] A model answer records tokens, cost and whether it was a fallback; a Confirm records its row outcomes (tests
-      over a fresh `Metric.MetricRegistry`).
+- [x] A model answer records tokens, cost and whether it was a fallback; a Confirm records its row outcomes (tests
+      that read each count before and after, not over a fresh registry: see the choices below).
 - [ ] With a collector URL set in a test stage, the site Worker's spans, logs and metrics arrive, and a request
       whose flush exceeds the timeout still answers. Not verified against a real collector until Benjamin names one.
 - [ ] A request that fails or is interrupted closes its telemetry scope (a test); a search whose client leaves ends
@@ -80,3 +80,31 @@ All in [the packet's decisions](../../explorations/observability/decisions/), on
   `auth.signed_in`: the registry's keys are snake case.
 - **Step 2: a search's log lines are read as the events on its spans**, at the default level (Info); the one line
   the search plan writes is at Debug and says a count. No test reads the console of a search.
+- **Step 3: the line is written by `Span.line`**, a fourth helper of the package, so a log line's keys are the
+  registry's by type as a span's are. The lines written before this step keep `Effect.annotateLogs`.
+- **Step 3: the Confirm's and the take-back's lines are the store's** (`Imports.commit`, `Imports.takeBack`), where
+  the answer that wrote nothing is known; who acted is on every line of a request already.
+- **Step 3: sign-in is said for a write only.** `BetterAuth.handle` logs every request that is not a GET (a
+  sign-in, a sign-up, a sign-out), by the endpoint's template and the status; the session a page reads logs nothing.
+- **Step 3: "development" is "not a production build"**: `providerText` is `!production` in `Model.layer.ts`, the
+  flag `App.layer.ts` already holds. A preview is a production build, so it logs no provider text either.
+- **Step 3: the failed attempt's Warn line stays**, one per attempt, now with `gen_ai.request.model` and
+  `error.type` in place of `ai.model`; the one Info line is the call's end.
+- **Step 4: the kind is held by a domain, a host, a driver, an app and a library**, the five layers that record a
+  number today. A contract, a web package and the kernel hold none.
+- **Step 4: a label outside the subset is a type error, and the law holds the door**: `metrics:check` refuses
+  `Metric.withAttributes` outside `Meter.rules.ts`, so `Meter.put`'s `MetricLabels` is the only way to label. The
+  subset gained `gen_ai.token.type`, `http.request.method` and `http.response.status_class`; the registry gained
+  the first and the last.
+- **Step 4: the three instruments that existed moved and were relabelled**: `http_requests` and `http_duration_ms`
+  now carry `http.request.method` and `http.response.status_class` (were `http.method`, `http.status_class`), and
+  `web_page_loads` carries `http.route` as the page's first segment (was `page.path`, the whole path). A dashboard
+  that grouped by the old names needs the new ones.
+- **Step 4: the tests read a count before and after**, not over a fresh `Metric.MetricRegistry`: a fresh one is a
+  native `Map`, which `collections:check` refuses in any code file.
+- **Step 4: rows are counted when a Confirm is stored**, in the handler, where the five words are known; uploads
+  are measured a piece at a time (`upload_piece_chars`, `upload_piece_duration_ms`), in characters of the stored
+  JSON, not bytes; refusals are counted by the reporter as it writes the refusal's line, so a refusal nothing
+  reports is not counted.
+- **Step 4: `.metrics.ts` holding "nothing else" is not checked**: the law reads where a maker is called, not what
+  else a metrics file declares.

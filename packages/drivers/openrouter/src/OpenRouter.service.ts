@@ -96,7 +96,8 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
         }
         const status: OpenRouterShape["status"] = modelStatusOf(access)
         const key = Redacted.value(access.apiKey)
-        const sanitizeDetail = Str.replaceAll(key, "[REDACTED]")
+        // The provider's text is logged in development only (Benjamin, 2026-11-29); there the key is cut out of it.
+        const providerText = settings.providerText ? O.some(Str.replaceAll(key, "[REDACTED]")) : O.none()
         const models = yield* Layer.build(
           OpenRouterLanguageModel.model(access.model, {
             models: [access.model, ...access.fallbackModels],
@@ -137,7 +138,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
               prompt: self,
               schema,
               withConfig: withMaxTokens,
-              sanitizeDetail
+              providerText
             })
           }, answerSpan)
         )

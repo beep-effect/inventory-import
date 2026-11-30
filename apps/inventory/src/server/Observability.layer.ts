@@ -49,9 +49,9 @@ export const RedactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
  * Not here: anything that sends spans out of the Worker. A client or exporter built once for the isolate keeps a
  * connection and a batching fiber that belong to the first request, and the Workers runtime will not let a later
  * request wake them (measured on 2026-11-17: Effect DevTools built here connected, then delivered nothing after the
- * first request). They are built per request instead and finished under `waitUntil` (RequestTelemetry.service.ts), which
- * delivered every span of 8 requests out of 8: Effect DevTools on the server in development, with
- * EFFECT_DEVTOOLS_URL. The browser has its own client (src/web/lib/DevTools.layer.ts, VITE_EFFECT_DEVTOOLS), and the Node
+ * first request). They are built per request instead and finished under `waitUntil` (RequestTelemetry.service.ts), for both
+ * OTLP and Effect DevTools. DevTools in development, with EFFECT_DEVTOOLS_URL, delivered every span of 8 requests
+ * out of 8. The browser has its own client (src/web/lib/DevTools.layer.ts, VITE_EFFECT_DEVTOOLS), and the Node
  * tests take one when EFFECT_DEVTOOLS_URL is set in the shell (test/server/support/app.ts).
  */
 export const layer = (options: { readonly production: boolean }) => Layer.merge(Logging.layer(options), RedactedParams)

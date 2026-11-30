@@ -28,7 +28,9 @@ export class Event extends Domain.Event(
   "CallTaken",
   {
     organizationId: IdText.pipe(S.annotateKey({ description: "The organization whose allowance the call is from" })),
-    day: S.Int.pipe(S.annotateKey({ description: "The UTC day it counts against, as days since 1970-01-01" })),
+    day: AllowanceState.UtcDay.pipe(
+      S.annotateKey({ description: "The UTC day it counts against, as days since 1970-01-01" })
+    ),
     by: IdText.pipe(S.annotateKey({ description: "The member who asked for the call" })),
     purpose: ModelCallPurpose.pipe(S.annotateKey({ description: "What the call was for" }))
   },
@@ -50,15 +52,19 @@ export const evolve: {
   (e: Event): (s: AllowanceState.State) => AllowanceState.State
   (s: AllowanceState.State, e: Event): AllowanceState.State
 } = dual(2, (s: AllowanceState.State, e: Event): AllowanceState.State =>
-  AllowanceState.guards.Counting(s) && s.day === e.day
-    ? AllowanceState.Counting.make({
-        organizationId: s.organizationId,
-        day: s.day,
-        taken: s.taken + 1
-      })
-    : AllowanceState.Counting.make({
-        organizationId: AllowanceState.guards.Counting(s) ? s.organizationId : e.organizationId,
-        day: e.day,
-        taken: 1
-      })
+  AllowanceState.State.match(s, {
+    Fresh: () => AllowanceState.Counting.make({ organizationId: e.organizationId, day: e.day, taken: 1 }),
+    Counting: (counting) =>
+      counting.day === e.day
+        ? AllowanceState.Counting.make({
+            organizationId: counting.organizationId,
+            day: counting.day,
+            taken: counting.taken + 1
+          })
+        : AllowanceState.Counting.make({
+            organizationId: counting.organizationId,
+            day: e.day,
+            taken: 1
+          })
+  })
 )

@@ -20,8 +20,12 @@ import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
+import * as Meter from "@beep/observability/Meter"
+
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
+import { uploadPieceChars, uploadPieceDuration } from "@inventory/catalog-host/UploadMetrics"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -57,6 +61,20 @@ const lastOf = (name: string): Record<string, unknown> => {
   return last.value
 }
 
+/** The lines logged inside the last span named `name`: each line's words and what it was annotated with. */
+const linesOf = (name: string): ReadonlyArray<readonly [string, Record<string, unknown>]> =>
+  O.match(
+    A.findLast(ended, (span) => span.name === name),
+    { onNone: () => [], onSome: (span) => A.map(span.events, ([words, , attributes]) => [words, attributes]) }
+  )
+
+/** What the row counter holds for each of the five outcome words, in the order the screens say them. */
+const rowsCounted = Effect.forEach(
+  ["ready", "needs_a_decision", "cannot_import", "left_out", "already_there"],
+  (outcome) => Effect.map(Meter.read(importRows, { "import.row.outcome": outcome }), (state) => state.count),
+  { concurrency: 1 }
+)
+
 /** A count as an attribute holds it, and 0 for one that is missing: a sum then shows the gap. */
 const count = (value: unknown): number => (P.isNumber(value) ? value : 0)
 
@@ -77,7 +95,15 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
         const marcus = as("mem_marcus")
         const table = yield* stage(new File([messy], "items_messy.csv"))
+        const rowsBefore = yield* rowsCounted
+        const piecesBefore = yield* Meter.read(uploadPieceChars, {})
         const staged = yield* upload({ client, table }).pipe(marcus)
+        // Each piece's size and the time to store it are on the two histograms, with no label.
+        const piecesAfter = yield* Meter.read(uploadPieceChars, {})
+        const timed = yield* Meter.read(uploadPieceDuration, {})
+        expect(piecesAfter.count - piecesBefore.count).toBeGreaterThan(0)
+        expect(piecesAfter.sum - piecesBefore.sum).toBeGreaterThan(0)
+        expect(timed.count).toBeGreaterThanOrEqual(piecesAfter.count - piecesBefore.count)
 
         expect(lastOf("Imports.beginUpload")).toMatchObject({
           "upload.rows": table.rows.length,
@@ -126,11 +152,38 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
           "import.result": "confirmed",
           "app.outcome": "ok"
         })
+        // The metric counts the same rows by the five words, once the store has written: they add up to 200.
+        const rowsAfter = yield* rowsCounted
+        const counted = A.zipWith(rowsAfter, rowsBefore, (now, then) => now - then)
+        expect(counted).toEqual([
+          155,
+          count(confirm["import.rows.needs_a_decision"]),
+          count(confirm["import.rows.cannot_import"]),
+          count(confirm["import.rows.left_out"]),
+          0
+        ])
+        expect(A.reduce(counted, 0, (total, rows) => total + rows)).toBe(200)
+        // The same outcome is one log line, by ids and counts: what a person asking "did my import go in?" is found by.
+        expect(linesOf("Imports.commit")).toMatchObject([
+          [
+            "Confirm wrote the import",
+            {
+              "import.id": staged.id,
+              "import.rows": 200,
+              "import.rows.created": 155,
+              "import.rows.not_imported": 45,
+              "import.result": "confirmed"
+            }
+          ]
+        ])
         // The driver's batch says how many statements it sent, in OpenTelemetry's name.
         expect(A.some(attributesOf("D1.batch"), (batch) => count(batch["db.operation.batch.size"]) > 1)).toBe(true)
 
         // A second confirm of an import already confirmed is refused, and its span names the refusal.
         yield* client.imports.commit({ params, payload }).pipe(marcus, Effect.flip)
+        // A confirm that was refused counts no row.
+        const rowsRefused = yield* rowsCounted
+        expect(rowsRefused).toEqual(rowsAfter)
         expect(lastOf("imports.confirmChecked")).toMatchObject({
           "import.id": staged.id,
           "app.outcome": "refused",
@@ -145,6 +198,15 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
           "import.result": "tookBack",
           "app.outcome": "ok"
         })
+        expect(linesOf("Imports.takeBack")).toMatchObject([
+          [
+            "Took back the import",
+            { "import.id": staged.id, "import.take_back.confirms": 1, "import.result": "tookBack" }
+          ]
+        ])
+        // No line of either holds the file's name.
+        const lines = Formatter.format([...linesOf("Imports.commit"), ...linesOf("Imports.takeBack")])
+        expect(Str.includes("items_messy")(lines)).toBe(false)
       })
     )
 

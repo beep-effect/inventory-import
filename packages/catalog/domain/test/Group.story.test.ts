@@ -264,7 +264,15 @@ const undoneToNothing = (
 }
 const counts = { created: 155, updated: 0, already: 0, notImported: 49_845 }
 const confirm = (seen: number) =>
-  ConfirmImport.Command.make({ importId: id, shown: "155", plan: "155", seen, planAt: seen, ...counts })
+  ConfirmImport.Command.make({
+    importId: id,
+    shown: "155",
+    plan: "155",
+    planId: `confirm-${seen + 1}`,
+    seen,
+    planAt: seen,
+    ...counts
+  })
 
 it.effect("ImportActs records a row act and both parts of a group act once before its undo", () => {
   const rowAct = { change: 1, step: "d1", by: "ana", flags: leftOut }
@@ -347,7 +355,7 @@ it.effect("a group of 6,000 rows is one act and one change, and a confirm has to
     Story.when(confirm(0)),
     Story.rejected(ReviewMovedOn.make({ last: 1 })),
     Story.when(confirm(1)),
-    Story.then(life, ImportConfirmed.Event.make({ change: 2, ...counts, by: "dana" }))
+    Story.then(life, ImportConfirmed.Event.make({ change: 2, plan: "confirm-2", ...counts, by: "dana" }))
   )
 )
 it.effect(
@@ -976,7 +984,7 @@ it.effect(
         life,
         staged,
         groupCounted({ change: 1 }),
-        ImportConfirmed.Event.make({ change: 2, ...counts, by: "ana" })
+        ImportConfirmed.Event.make({ change: 2, plan: "confirm-2", ...counts, by: "ana" })
       ),
       Story.given(g1, groupDecided({ change: 1 })),
       Story.provide(CurrentActor, ana),

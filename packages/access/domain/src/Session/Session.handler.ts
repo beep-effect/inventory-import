@@ -8,13 +8,14 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { NoOrganization, Ready, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { Member } from "@inventory/kernel/Member"
 
 import { MemberDirectory } from "./MemberDirectory.port.ts"
-import { noActorSentence, sessionStateOf, signInSentence } from "./Session.rules.ts"
+import { noActorSentence, signInSentence } from "./Session.rules.ts"
 import type { SignedInUser } from "./values/SignedInUser.value.ts"
 
 /**
@@ -46,12 +47,13 @@ export const sessionState = Effect.fnUntraced(function* (asked: {
   readonly features: SignInFeatures
 }): Effect.fn.Return<SessionState, never, MemberDirectory> {
   if (O.isNone(asked.user)) {
-    return sessionStateOf({ email: O.none(), actor: O.none(), organizations: [], features: asked.features })
+    return SignedOut.make({ features: asked.features })
   }
   const directory = yield* MemberDirectory
   const organizations = yield* directory.organizationsOf(asked.user.value.userId)
   const actor = yield* directory.actorFor(asked.user.value)
-  return sessionStateOf({ email: O.some(asked.user.value.email), actor, organizations, features: asked.features })
+  const signedIn = { email: asked.user.value.email, organizations, features: asked.features }
+  return O.isSome(actor) ? Ready.make({ ...signedIn, actor: actor.value }) : NoOrganization.make(signedIn)
 })
 
 /**

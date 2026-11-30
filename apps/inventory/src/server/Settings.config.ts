@@ -6,6 +6,8 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { traceSamplingRate } from "@inventory/model-app/TraceSampling"
+
 // SETTINGS. Every setting and secret the server reads is declared here, as an `effect/Config`, and nowhere else reads
 // the environment. The Worker builds a ConfigProvider from its `env` (worker.main.ts); a test passes its own. Secrets are
 // `Config.Redacted`: printed, logged or serialised they read "<redacted>", and only `Redacted.value` at the one call
@@ -62,6 +64,22 @@ export const aiSettings = Config.all({
 /** The decoded model settings. */
 export type AiSettings = Config.Success<typeof aiSettings>
 
+const HeaderValue = S.Trim.check(S.isNonEmpty())
+
+/** Decode escaped OTLP header values and accept literal values the same way as the browser relay. */
+const OtlpAuthorization = S.Union([HeaderValue.pipe(S.decodeTo(S.StringFromUriComponent)), HeaderValue]).annotate({
+  description: "A collector authorization value in the OTLP headers setting."
+})
+
+/** Read the collector's authorization from the standard comma-separated OTLP headers setting. */
+const authorization = (headers: Redacted.Redacted<string>): O.Option<Redacted.Redacted<string>> =>
+  headers.pipe(
+    Redacted.value,
+    Str.match(/(?:^|,)\s*authorization\s*=([^,]*)/i),
+    O.flatMap((entry) => S.decodeUnknownOption(OtlpAuthorization)(entry[1])),
+    O.map(Redacted.make)
+  )
+
 /**
  * Telemetry to a collector (src/server/Telemetry.layer.ts; `bun run telemetry` starts one locally).
  *
@@ -69,11 +87,17 @@ export type AiSettings = Config.Success<typeof aiSettings>
  *   stack). Unset, the default: off, and nothing is built or sent. Set, the Worker's and the browser's traces, metrics
  *   and logs go there; the browser's through the app's own /api/otlp.
  * - `OTEL_EXPORTER_OTLP_HEADERS`: the header the collector asks for, in OpenTelemetry's form
- *   (`authorization=Bearer%20x`). Unset, the default: none. Read only by Alchemy's relay of the browser's batches
- *   (`OtlpProxyRoute`), so the page never holds it; the Worker's own exporters send none.
+ *   (`authorization=Bearer%20x`). Unset, the default: none. Both the Worker's exporters and the browser relay send
+ *   it to the collector. The page never holds it.
+ * - `TELEMETRY_TRACE_SAMPLING_RATE`: the stage's rate, also used by Cloudflare. Default 1.
  * - `OTEL_SERVICE_NAME`: the service name the Worker's carry. Default `inventory`; the browser's are `inventory-web`.
  */
 export const telemetrySettings = Config.all({
   endpoint: optionalUrl("OTEL_EXPORTER_OTLP_ENDPOINT"),
+  authorization: Config.Redacted("OTEL_EXPORTER_OTLP_HEADERS").pipe(
+    Config.option,
+    Config.map(O.flatMap(authorization))
+  ),
+  traceSamplingRate,
   serviceName: Config.String("OTEL_SERVICE_NAME").pipe(Config.withDefault("inventory"))
 })

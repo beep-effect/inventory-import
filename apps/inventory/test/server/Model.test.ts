@@ -74,7 +74,10 @@ const modelOn: {
   (body: string, settings: Record<string, string>): (status: number) => Layer.Layer<OpenRouter>
   (status: number, body: string, settings: Record<string, string>): Layer.Layer<OpenRouter>
 } = dual(3, (status: number, body: string, settings: Record<string, string>): Layer.Layer<OpenRouter> =>
-  modelLayer.pipe(Layer.provide(openRouterAnswering(status, body)), Layer.provide(settingsLayer(settings)))
+  modelLayer({ production: false }).pipe(
+    Layer.provide(openRouterAnswering(status, body)),
+    Layer.provide(settingsLayer(settings))
+  )
 )
 
 describe("the model, as the app sees it", () => {

@@ -34,7 +34,11 @@ import * as CallTaken from "../events/CallTaken.event.ts"
  */
 export class DayUsedUp extends Domain.Rejection(
   "DayUsedUp",
-  { day: S.Int.pipe(S.annotateKey({ description: "The UTC day whose calls are used, as days since 1970-01-01" })) },
+  {
+    day: AllowanceState.UtcDay.pipe(
+      S.annotateKey({ description: "The UTC day whose calls are used, as days since 1970-01-01" })
+    )
+  },
   { description: "The day's model calls are used; they come back at midnight UTC", httpApiStatus: 429 }
 ) {
   /**
@@ -125,7 +129,7 @@ export const decide: {
     // The role first, then the organization, as the catalog asks them (DECISIONS.md, 2026-11-27).
     if (actor.role === "viewer" && cmd.purpose !== "view") return yield* NotPermitted.make({ required: "editor" })
     if (actor.organizationId !== cmd.organizationId) return yield* AllowanceNotFound.make({})
-    const today = Math.floor(DateTime.toEpochMillis(now) / AllowanceState.dayMs)
+    const today = AllowanceState.dayOf(now)
     // A later day starts its own count; a clock behind the stored day counts against the stored day.
     if (AllowanceState.guards.Fresh(s) || today > s.day) {
       return [

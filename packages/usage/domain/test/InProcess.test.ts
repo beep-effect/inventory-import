@@ -8,15 +8,19 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
+import type { AtLeast } from "@alchemy.run/domain/Query"
 import { expectTypeOf } from "vitest"
 
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
+import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -25,7 +29,7 @@ import { inProcess, usageInMemory } from "./inProcess.ts"
 import { ana, hal } from "./session.ts"
 
 /** Thursday 2026-11-26, 10:00 UTC, as milliseconds: day 20,783 since 1970-01-01. */
-const thursdayMorning = Date.UTC(2026, 10, 26, 10)
+const thursdayMorning = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-26T10:00:00.000Z"))
 
 type TakeCallEffect = ReturnType<Effect.Success<typeof UsageServerApi.Client>["TakeCall"]>
 type AllowanceReadEffect = ReturnType<Effect.Success<typeof UsageMemberApi.Client>["AllowanceToday"]["get"]>
@@ -35,7 +39,7 @@ describe("the usage model's Apis in process, as one member", () => {
     "take forty calls for the member's organization in a day, refuse the forty-first, and leave another's",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Effect.Error<TakeCallEffect | AllowanceReadEffect> | Effect.Success<TakeCallEffect>,
+      Effect.Error<TakeCallEffect | AllowanceReadEffect>,
       Scope.Scope
     > {
       const host = yield* Layer.build(usageInMemory(thursdayMorning))
@@ -52,10 +56,10 @@ describe("the usage model's Apis in process, as one member", () => {
         takeAs,
         { concurrency: 1 }
       )
-      const refused = yield* takeAs(ana).pipe(Effect.flip)
-      expect([taken.length, refused]).toEqual([40, DayUsedUp.make({ day: 20_783 })])
+      const refused = yield* Effect.result(takeAs(ana))
+      assertFailure(refused, DayUsedUp.make({ day: 20_783 }))
       // The other organization: nothing taken from it, and its first call counts one.
-      const readAs = (actor: typeof hal, after: ReadonlyArray<{ readonly stream: string; readonly version: number }>) =>
+      const readAs = (actor: typeof hal, after: ReadonlyArray<AtLeast>) =>
         Effect.service(UsageMemberApi.Client).pipe(
           Effect.flatMap((usage) => usage.AllowanceToday.get(actor.organizationId, { atLeast: after })),
           asMember(inProcess(UsageMemberApi, actor)),
@@ -65,7 +69,11 @@ describe("the usage model's Apis in process, as one member", () => {
       const first = yield* takeAs(hal)
       const harbor = yield* readAs(hal, [first])
       const prairie = yield* readAs(ana, A.takeRight(taken, 1))
-      expect([untouched, harbor, prairie]).toEqual([null, { day: 20_783, taken: 1 }, { day: 20_783, taken: 40 }])
+      expect([untouched, harbor, prairie]).toEqual([
+        null,
+        AllowanceTodayState.make({ day: 20_783, taken: 1 }),
+        AllowanceTodayState.make({ day: 20_783, taken: 40 })
+      ])
     }, Effect.scoped)
   )
 

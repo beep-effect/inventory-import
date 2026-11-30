@@ -10,6 +10,8 @@
     "./package.json": "./package.json",
     "./Keys": "./src/Keys.vocab.ts",
     "./Span": "./src/Span.rules.ts",
+    "./Meter": "./src/Meter.rules.ts",
+    "./Refusals": "./src/Refusals.metrics.ts",
     "./Logging": "./src/Logging.ts"
   },
   "scripts": {

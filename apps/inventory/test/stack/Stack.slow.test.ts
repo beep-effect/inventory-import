@@ -90,7 +90,7 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { UsageServerClient as UsageServerClientOf } from "../../src/server/Models.service.ts"
 import { stage } from "../server/support/files.ts"
-import { upload } from "../server/support/upload.ts"
+import { beginUpload, finishUpload, sendChunk, upload } from "../server/support/upload.ts"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
 const stageName = "dev_stacktest"
@@ -575,6 +575,60 @@ test(
   }).pipe(Effect.scoped),
   { timeout: 60_000 }
 )
+
+const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
+  void,
+  | Effect.Error<typeof stack>
+  | Effect.Error<ReturnType<typeof signIn>>
+  | Effect.Error<ReturnType<typeof stage>>
+  | Effect.Error<ReturnType<typeof beginUpload>>
+  | Effect.Error<ReturnType<typeof sendChunk>>
+  | Effect.Error<ReturnType<typeof finishUpload>>,
+  Effect.Services<typeof stack> | HttpClient.HttpClient | Scope.Scope
+> {
+  const outputs = yield* stack
+  const url = String(outputs.url)
+  const cookie = yield* signIn(url)
+  const headers = { origin: url, cookie }
+  const client = yield* HttpApiClient.make(Api, {
+    baseUrl: url,
+    transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders(headers))
+  })
+  const actor = yield* client.identity.me().pipe(Effect.orDie)
+  const table = yield* stage(new File([clean], "finish-retry.csv"))
+  const { id, chunks } = yield* beginUpload({ client, table, key: O.none() })
+  yield* Effect.forEach(chunks, (_, seq) => sendChunk({ client, id, chunks, seq }), { concurrency: 1, discard: true })
+  yield* finishUpload({ client, id }).pipe(Effect.asVoid)
+  const retried = yield* finishUpload({ client, id })
+  deepStrictEqual(
+    [retried.id, retried.fileName, retried.progress.rows, retried.progress.ready],
+    [id, table.fileName, 25, 25]
+  )
+  const rows = yield* client.imports.table({ params: { id } }).pipe(Effect.orDie)
+  deepStrictEqual(rows.rows, table.rows)
+  const uploads = yield* client.activity.recent().pipe(Effect.orDie)
+  deepStrictEqual(
+    A.map(
+      A.filter(uploads, (one) => one.action === "Uploaded a file" && Str.startsWith(table.fileName)(one.detail)),
+      (one) => [one.actorId, one.actorName, one.detail]
+    ),
+    [[actor.id, actor.name, "finish-retry.csv: 25 rows staged, nothing imported yet"]]
+  )
+  const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+  const history = yield* member.ImportStatus.list(id, { headers }).pipe(Effect.orDie)
+  deepStrictEqual(
+    A.map(history.entries, ({ event, envelope }) => ({
+      tag: event._tag,
+      commandId: envelope.commandId,
+      by: P.hasProperty(event, "by") ? event.by : undefined
+    })),
+    [{ tag: "ImportStaged", commandId: id, by: actor.id }]
+  )
+}, Effect.scoped)
+
+test("a finished upload can be retried across both Workers after the first answer is lost", retryFinishedUpload(), {
+  timeout: 60_000
+})
 
 test(
   "the model's Worker takes a call as the member whose cookie it is sent with, and refuses one sent with none",
