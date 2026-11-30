@@ -23,6 +23,7 @@ import { PastImportsList, pastImportColumns, pastImportsCaption } from "@invento
 import { ofMember } from "@inventory/client/MemberAtoms"
 import { failureOf, sayError } from "@inventory/client/SayError"
 import { PageHeader, Views } from "@inventory/ui/PageHeader"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
@@ -87,6 +88,7 @@ export function ActivityPage() {
               <AlertTitle>The activity could not be loaded</AlertTitle>
               <AlertDescription>
                 {sayError(failed, { fields: {} }).sentence}
+                <ReferenceLine reference={sayError(failed, { fields: {} }).reference} />
                 <Button variant="outline" size="sm" onClick={() => shown.refetch()}>
                   Try again
                 </Button>

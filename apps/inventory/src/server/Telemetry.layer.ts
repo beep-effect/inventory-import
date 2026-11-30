@@ -30,12 +30,14 @@ import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as HttpMiddleware from "effect/http/HttpMiddleware"
 import * as HttpRouter from "effect/http/HttpRouter"
@@ -50,6 +52,7 @@ import * as OtlpTracer from "effect/observability/OtlpTracer"
 
 import { relay } from "alchemy/TelemetryRelay"
 
+import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { loggers } from "./Observability.layer.ts"
@@ -170,6 +173,35 @@ export const RequestMetrics = HttpRouter.middleware(
       yield* Metric.update(Metric.withAttributes(httpDuration, attributes), Number(finished - started))
       return response
     }),
+  { global: true }
+)
+
+/** The trace id of the request this fiber serves, and none where no span is there: never a made-up id. */
+export const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
+  Effect.map((span) => S.decodeOption(TraceId)(span.traceId)),
+  Effect.orElseSucceed(O.none)
+)
+
+/**
+ * Puts the request's trace id in `referenceHeader` on every 5xx answer, the empty 500 of a handler that died
+ * included: the page shows it as the reference of "Something went wrong on our side" (decision "the reference is the
+ * trace id"). A pre-response handler, because a defect never comes back through the middleware as a response
+ * (node_modules/effect/src/http/HttpEffect.ts, `handleCause`). Any other answer is left as it is.
+ */
+export const RequestReference = HttpRouter.middleware(
+  (httpEffect) =>
+    Effect.flatMap(
+      currentReference,
+      O.match({
+        onNone: () => httpEffect,
+        onSome: (reference) =>
+          HttpEffect.withPreResponseHandler(httpEffect, (_request, response) =>
+            Effect.succeed(
+              response.status >= 500 ? HttpServerResponse.setHeader(response, referenceHeader, reference) : response
+            )
+          )
+      })
+    ),
   { global: true }
 )
 

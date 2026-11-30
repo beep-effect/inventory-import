@@ -47,6 +47,27 @@ can do about it.
   the page to see what is stored before trying again." A defect in the browser may also mean the action did not go
   through, so it never says "try again" first. Its text and stack go to the console as the whole cause, never to the
   screen. Check: `packages/client/test/SayError.test.ts`, "saying a cause".
+- **A failure on our side has a reference, on a line of its own** (Benjamin, 2026-11-29): under the sentence,
+  "Reference" and the whole trace id, 32 characters, in a toast and in an alert alike (`referenceLine(said)` for a
+  text, `ReferenceLine` from `@inventory/ui/ReferenceLine` for a screen). Only the "on our side" sentence carries one:
+  a refusal, a file problem and the model's sentences never do. A handler that dies answers 500 with the request's
+  trace id in the `x-reference` header (`RequestReference` in `apps/inventory/src/server/Telemetry.layer.ts`), and its
+  defect line in the log holds the same id as `reference`; a defect in the browser opens a trace of its own when it
+  is reported, and that id is on the screen and in the console line. Where there is no trace there is no line, never
+  a made-up id. Check: `apps/inventory/test/server/Reference.test.ts` (a dying handler's header and its log line agree;
+  a 403 has no header), `packages/client/test/Reference.test.ts` and `apps/inventory/test/web/failures.test.ts`; force
+  a defect, read the id on screen and find it in the log.
+- **The browser's console says Warn and Error in every stage, in words only** (Benjamin, 2026-11-29): a deployed
+  page writes one line for a failure that was said (Warn, "A failure was said", with the failure's tag) and one for a
+  defect (Error, "A defect in the browser", with its reference), never the failure object, a row's content or a
+  person's text (`quietConsole` and `browserReporter` in `apps/inventory/src/web/lib/Failures.layer.ts`). In
+  development the readable logger prints the whole cause as before. With telemetry on, the same lines and the
+  defect's span go to `/api/otlp`. Check: `apps/inventory/test/web/failures.test.ts`.
+- **Browser code runs on the page's runtime** (Benjamin, 2026-11-29): never `Effect.runFork`, `runPromise`,
+  `runSync` or their kin on Effect's default runtime, where a log line meets no logger of ours and a defect no
+  reporter. An atom's runtime, `appRuntime`, or `pageRuntime()` (`@inventory/client/PageRuntime`, and
+  `@inventory/ui/PageRuntime` for the UI packages, both installed by `web.main.tsx`). The one exception is the reader
+  worker, which has no page. Check: `bun run runs:check`.
 - **A cause is made text by `Formatter.format`** (`effect/Formatter`), never `String(cause)` or `${cause}`: an object
   would read "[object Object]" and a nested cause would be lost. For an Effect `Cause`, `Cause.pretty(cause)`, or pass
   the cause itself to `Effect.logError`. Check: `bun run cause-string:check`.

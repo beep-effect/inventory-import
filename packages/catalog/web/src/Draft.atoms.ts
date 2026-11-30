@@ -38,7 +38,7 @@ import { kept } from "@inventory/review/Kept"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { leavingApp } from "@inventory/ui/Route"
 
-import { call } from "./Catalog.runtime.ts"
+import { call, catalogRuntime } from "./Catalog.runtime.ts"
 import type { Draft, Named, Waiting } from "./Draft.state.ts"
 import { emptyDraft, startAgain } from "./Draft.state.ts"
 import { leaveRemoved, leaveTakenUp } from "./Notices.atoms.ts"
@@ -318,7 +318,7 @@ const claiming = (locks: LockManager, entry: Entry, then: () => void): void => {
     onSome: (tab) => claimTaking({ locks, entry, then, tab })
   })
   // A lock the browser refuses to ask for: nothing is taken up, as if another tab had claimed it.
-  Effect.runFork(
+  catalogRuntime().runFork(
     claim.pipe(
       Effect.ignore({ log: "Debug", message: "The browser refused a lock of a take-up: nothing was taken up" })
     )
