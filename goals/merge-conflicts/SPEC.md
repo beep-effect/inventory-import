@@ -44,7 +44,7 @@ change to what a law counts. Conflicts between two feature branches in the same 
       total before the move.
 - [ ] `package.json`'s `check`, `check:full` and `check:ci` name no law; scripts and `turbo.json` tasks out of name
       order fail `bun run check`.
-- [ ] `docs/standards/` holds the sweep standard, and `bun run beep pr open` refuses a second pull request labelled
+- [x] `docs/standards/` holds the sweep standard, and `bun run beep pr open` refuses a second pull request labelled
       `sweep` while one is open.
 - [ ] `bun run beep conflicts census` reproduces research 01's counts on the commit it measured.
 - [ ] Over the 50 merges after step 7 lands, the census reports no merge that conflicted in a log, plan, ledger,

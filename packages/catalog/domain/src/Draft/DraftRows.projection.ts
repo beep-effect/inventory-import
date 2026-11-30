@@ -1,6 +1,6 @@
 /**
  * Each act of an import's review written where its rows are stored: every row's decision as it reads now, the history
- * of every act on a row, what each match took back, and the import's start, upload Activity and place. The handler
+ * of every act on a row, what each match took back, and the import's start, Activity and place. The handler
  * gets one import's inputs at a time and writes them in one batch. Delivery is at
  * least once, so every write carries its event's place and the store writes each place once (decision 18).
  *
@@ -61,8 +61,10 @@ import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
 import type { DraftCompared } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
+import { removedLine, reopenedLine } from "./ImportActivity.rules.ts"
 import { ImportActs } from "./ImportActs.stream.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
+import { DraftActivity } from "./values/DraftActivity.value.ts"
 import { DraftFact } from "./values/DraftFact.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import type { DraftStanding } from "./values/DraftStanding.value.ts"
@@ -142,6 +144,7 @@ const isGroupDecided = S.is(GroupDecided.Event)
 const isConfirmed = S.is(ImportConfirmed.Event)
 const isTakenBack = S.is(ImportTakenBack.Event)
 const isReopened = S.is(ImportReopened.Event)
+const isRemoved = S.is(ImportRemoved.Event)
 
 const byMatching = Order.mapInput(Order.Number, (fact: DraftFact.Matched) => fact.matching)
 const byChange = Order.mapInput(Order.Number, (group: GroupKnown) => group.change)
@@ -404,7 +407,7 @@ const namedAt = (input: {
 
 /**
  * What one import's batch writes: for each input in order, the facts it adds, the touched rows as they read from every
- * fact so far, its act on a row, what the matches whose place it passed took back, and the place after it.
+ * fact so far, its act on a row, what the matches whose place it passed took back, Activity, and the place after it.
  *
  * @category behavior
  * @since 0.0.0
@@ -437,6 +440,30 @@ export const writesOf = (input: {
     )
     const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
     const event = one.event
+    const { table } = input.compared
+    const removes = isRemoved(event)
+    const activity = isReopened(event)
+      ? O.some(
+          DraftActivity.make({
+            by: event.by,
+            ...reopenedLine({
+              fileName: table.fileName,
+              takenBack: standingAt(facts, event.change - 1) === "takenBack"
+            })
+          })
+        )
+      : removes
+        ? O.some(
+            DraftActivity.make({
+              by: event.by,
+              ...removedLine({
+                fileName: table.fileName,
+                rowCount: table.rows.length,
+                imported: A.some(stoodOf(facts), (fact) => fact.change < event.change && fact.standing === "imported")
+              })
+            })
+          )
+        : O.none()
     if (isStaged(event)) organizationId = O.some(event.organizationId)
     writes.push(
       DraftWrite.make({
@@ -454,6 +481,8 @@ export const writesOf = (input: {
               })
             )
           : O.none(),
+        activity,
+        removes,
         decisionHistory: O.match(organizationId, {
           onNone: A.empty,
           onSome: (organizationId) => decisionHistoryOf({ importId: one.key.id, organizationId, facts, through: after })

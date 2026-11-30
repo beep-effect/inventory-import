@@ -18,6 +18,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type { LockRefused } from "./Locks.browser.ts"
 import { holdLock, waitForLock } from "./Locks.browser.ts"
+import { pageRuntime } from "./PageRuntime.browser.ts"
 import { browserLocks, tabStorage } from "./Storage.browser.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */
@@ -82,7 +83,7 @@ export const thisTab: Atom.Atom<O.Option<string>> = Atom.readable((get): O.Optio
   const available = browserLocks()
   if (O.isNone(available)) return O.some(first)
   // Held for the page's life: the scope stays open until the atom is let go, which the app never does.
-  const held = Effect.runFork(
+  const held = pageRuntime().runFork(
     ownId({ locks: available.value, first }).pipe(
       Effect.catchTag("LockRefused", () => Effect.succeed(first)),
       Effect.andThen((tab) => Effect.sync(() => get.setSelf(O.some(tab)))),

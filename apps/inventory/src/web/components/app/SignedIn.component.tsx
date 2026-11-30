@@ -26,6 +26,7 @@ import { refreshSession, session, sessionView, signOut } from "@inventory/access
 import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
 import { memberKey } from "@inventory/client/MemberAtoms"
 import { sayError } from "@inventory/client/SayError"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Skeleton } from "@inventory/ui/components/skeleton"
@@ -98,7 +99,10 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
         <Alert variant="destructive" className="mx-auto max-w-sm">
           <AlertTitle>Could not open the app</AlertTitle>
           <AlertDescription>
-            <p>{sayError(error.value, { fields: {} }).sentence}</p>
+            <p>
+              {sayError(error.value, { fields: {} }).sentence}
+              <ReferenceLine reference={sayError(error.value, { fields: {} }).reference} />
+            </p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={retry}>
                 Try again

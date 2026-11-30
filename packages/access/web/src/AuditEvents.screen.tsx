@@ -15,10 +15,10 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { answerOf } from "@inventory/client/Api"
 import type { Activity } from "@inventory/kernel/Activity"
-import { Code } from "@inventory/ui/Code"
 import { when, whenShort } from "@inventory/ui/Dates"
 import type { ListColumn } from "@inventory/ui/ListTable"
 import { ListTable } from "@inventory/ui/ListTable"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 
 import { accessApi, accessKeys } from "./Access.runtime.ts"
 
@@ -48,19 +48,12 @@ export const auditEventColumns: ReadonlyArray<ListColumn<AuditEvent>> = [
   // the search finds a line by it.
   {
     title: O.none(),
-    cell: O.some((event) =>
-      O.match(event.reference, {
-        onNone: () => event.detail,
-        onSome: (reference) => (
-          <>
-            {event.detail}
-            <span className="block">
-              Reference <Code>{reference}</Code>
-            </span>
-          </>
-        )
-      })
-    ),
+    cell: O.some((event) => (
+      <>
+        {event.detail}
+        <ReferenceLine reference={event.reference} />
+      </>
+    )),
     width: O.none(),
     id: "detail",
     label: "Detail",

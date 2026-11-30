@@ -61,27 +61,25 @@ Three things carry it, in this order of return:
 
 ## Acceptance
 
-- [x] CI uploads turbo's own per-task times (`.turbo/runs/*.json`), and PLAN holds a baseline of ten runs from them.
-- [x] The check's work runs in parallel jobs with the two required names still reported: a pull request's run shows
+- [ ] CI uploads turbo's own per-task times (`.turbo/runs/*.json`), and PLAN holds a baseline of ten runs from them.
+- [ ] The check's work runs in parallel jobs with the two required names still reported: a pull request's run shows
       the jobs side by side, and the ruleset still blocks a merge when any part is red (a red part on a test branch).
 - [ ] The proofs' three long tasks start at once: a run with nothing replayed finishes the proofs in at most 7.5
       minutes, read from the run.
-- [x] `Draft.machine.test.ts` no longer sets the run's length: `catalog-web:test` under 200 s on CI over five runs.
-- [x] An edit to one CLI source file changes the hash of no proof task, and an edit to `@beep/schema` changes the
+- [ ] `Draft.machine.test.ts` no longer sets the run's length: `catalog-web:test` under 200 s on CI over five runs.
+- [ ] An edit to one CLI source file changes the hash of no proof task, and an edit to `@beep/schema` changes the
       hash of every one: both shown with `turbo run ... --dry=json` and written in PLAN.
 - [ ] `turbo run build` with a `.dev.vars` present stores no `.dev.vars`: the artifact's file list in PLAN.
-- [x] `envMode` is strict and `bun run check:full` passes locally and on CI: a variable set in the shell and not
+- [ ] `envMode` is strict and `bun run check:full` passes locally and on CI: a variable set in the shell and not
       listed (tried with `AI_ENABLED=false`) changes neither a task's hash nor what the task sees.
-- Moved to [ci-cache](../ci-cache/SPEC.md) on 2026-11-29: this repository reads and writes its own team on the Worker
-  and no other: a request with this team's token for team `beep` is refused (403), shown once with `curl`.
-- Moved to [ci-cache](../ci-cache/SPEC.md) on 2026-11-29: a pull request that touches only documents replays every
-  cacheable task of the check, and one whose commit passed `bun run check` locally replays those tasks and the proofs:
-  "N cached" in its log.
-- Moved to [ci-cache](../ci-cache/SPEC.md) on 2026-11-29: a push to main shows "0 cached" for the check job's tasks, and
-  its results are what the next pull request replays.
-- [x] No `actions/cache` step for turbo's results is left in `ci.yml`.
-- [x] The one live suite runs every time (`test:live`, never cached). Moved to [ci-cache](../ci-cache/SPEC.md) on
-      2026-11-29: `test:slow` replaying on CI.
+- [ ] This repository reads and writes its own team on the Worker and no other: a request with this team's token
+      for team `beep` is refused (403), shown once with `curl`.
+- [ ] A pull request that touches only documents replays every cacheable task of the check, and one whose commit
+      passed `bun run check` locally replays those tasks and the proofs: "N cached" in its log.
+- [ ] A push to main shows "0 cached" for the check job's tasks, and its results are what the next pull request
+      replays.
+- [ ] No `actions/cache` step for turbo's results is left in `ci.yml`.
+- [ ] `test:slow` replays when the app's closure is unchanged, and the one live suite still runs every time.
 - [ ] The 8 seeds' orderings are pinned and each fails against the code before its fix: the commits and the
       failing output in PLAN.
 - [ ] Median run on pull requests at most 420 s over ten runs after the last step, against 673 s before, with the
@@ -89,9 +87,6 @@ Three things carry it, in this order of return:
 - [ ] `bun run check:full` passes at every commit, and `docs/standards/engineering.md` says what CI now carries.
 
 ## Decisions
-
-On 2026-11-29: [ci-speed's shared cache (step 9) moves to a goal of its own](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md).
-
 
 Answered on 2026-11-26, in [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md): "CI speed: the split,
 the seeds, the cache and the run counts", "CI speed: who writes to the cache, where its settings live, main's runs

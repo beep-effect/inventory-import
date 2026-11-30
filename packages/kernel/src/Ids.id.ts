@@ -196,3 +196,11 @@ export type TraceId = typeof TraceId.Type
 export declare namespace TraceId {
   export type Encoded = string
 }
+
+/**
+ * The response header a 5xx answer carries its request's `TraceId` in, for the page to show as the reference of
+ * "Something went wrong on our side": a handler that dies answers with no body, so a header is the one place it fits.
+ *
+ * @category ids
+ */
+export const referenceHeader = "x-reference"
