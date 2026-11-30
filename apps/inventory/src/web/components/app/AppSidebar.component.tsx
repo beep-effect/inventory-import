@@ -9,7 +9,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { pipe } from "effect/Function"
+import { flow, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -79,10 +79,10 @@ export const appPages: ReadonlyArray<AppPage> = [
 /** The initials displayed for a name: the original first-letter, two-character and uppercase rules. */
 const Initials = S.String.pipe(
   S.decodeTo(S.String, {
-    decode: SchemaGetter.transform((name: string) =>
-      pipe(
-        Str.split(name, /\s+/),
-        A.map((word) => Str.at(word, 0)),
+    decode: SchemaGetter.transform(
+      flow(
+        Str.split( /\s+/),
+        A.map(Str.at(0)),
         A.getSomes,
         A.join(""),
         Str.takeLeft(2)
@@ -120,7 +120,7 @@ const switchSaid = Atom.fn(
   Effect.fnUntraced(function* (
     target: { readonly id: string; readonly name: string; readonly from: string },
     get: Atom.FnContext
-  ): Effect.fn.Return<void, never> {
+  ): Effect.fn.Return<void> {
     const switching = toast.loading(`Switching to ${target.name}`)
     const exit = yield* Effect.exit(get.setResult(switchOrganization, target.id))
     toast.dismiss(switching)
@@ -239,13 +239,13 @@ function UserMenu() {
     <>
       <Avatar>
         <AvatarFallback>
-          {O.match(S.decodeOption(Initials)(actor.name), { onNone: () => null, onSome: (initials) => initials })}
+          {O.match(S.decodeOption(Initials)(actor.name), { onNone: () => null, onSome: identity })}
         </AvatarFallback>
       </Avatar>
       <span className="grid flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium">{actor.name}</span>
         <span className="truncate text-xs text-muted-foreground">
-          {O.match(email, { onNone: () => null, onSome: (email) => email })}
+          {O.match(email, { onNone: () => null, onSome: identity })}
         </span>
       </span>
     </>
