@@ -26,7 +26,7 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 10 | One variable for property run counts in `vitest.shared.ts`, in each task's `env`; 500 for `WaitedRows.property` on a pull request, today's counts in the nightly | about 30 s | step 6 | done [notes](history/2026-11-29-status-notes.md) |
 | 11 | Drop `tsc -b` from the app's build if `check` covers it; the CLI's at-scale tests to its slow project; `docs/standards/engineering.md` and CLAUDE.md say what CI now carries; ten runs after, beside the baseline | under a minute together | the rest | done [notes](history/2026-11-29-status-notes.md) |
 | 12 | Run the root laws faster: `check laws` starts about 50 commands one after another, 109 s on a documents-only pull request (#204, run 46305908929), the longest about 9 s | about a minute of `rest` on every pull request, if they run side by side | nothing | todo |
-| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing | todo |
+| 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | Benjamin's choice of fix | doing [why, found](#step-13-why-the-proofs-take-twice-as-long) |
 | 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | todo |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
@@ -428,6 +428,43 @@ below), so only unset lets a push and a workstation share a result made at today
 
 Only the one property moved; the three others at 2,000 (`ItemFields.arbitrary`, `Row.property`, the xlsx oracle)
 take a few seconds each and keep their counts, as the decision named only this one.
+
+## Step 13, why the proofs take twice as long
+
+Found and not fixed: each fix changes the model, the pinned prover or the target, so the choice is Benjamin's.
+
+**When.** "The model's proofs" on main's pushes, from GitHub's job times: 301 to 347 s up to 8e1c6fc1 (2026-11-29,
+23:30 UTC), then 526 to 780 s from e10d449e (23:34) on, in every run since. The one change to the proofs' inputs
+between them is #226 (051a28b6), which carries 4e833d13 "read review undo and redo history": `DecideRow` and
+`ActCounted` gain an optional `redoes`, and `Deciding`'s paths go from 197 to 237 (its own test holds the number).
+In the job, `@inventory/catalog-domain#prove` is the only long task (680 s of 681 s in run 46335827005), and in it
+`Deciding.prove.test.ts` is the only long file: 649 s of 650 s on the workstation; the seven others take 0.2 to 9 s.
+
+**Why.** The prover asks Z3 (WebAssembly, one question at a time, a fixed work limit of 40,000,000 and 60 s) whether
+each path can be taken. Timing every question of `Deciding`'s proof, in a copy of the installed prover that writes
+one line a question (`node_modules` only, nothing committed):
+
+| | Questions | Z3 cannot answer | Their time | All the others |
+| --- | --- | --- | --- | --- |
+| 4e833d13^ (197 paths) | 569 | 6 | 208 of 214 s | 6 s |
+| main (237 paths) | 1,373 | 12 | 577 of 589 s | 12 s |
+
+Every question Z3 cannot answer is the same one: may this path be taken when the row's history is longer than
+`MOST_BELOW` (`(> (str.len |read2.state.below|) 1000000)`), the branch where the oldest history is let go
+(`Review/Deciding.transition.ts:301`, `Row/events/RowDecided.event.ts:113`). Z3's strings cannot settle a text of a
+million characters within the limit, so each such question spends 15 to 60 s and comes back unknown, and the prover
+takes the path as possible (`Check.feasible`: anything but "unsat" is a path), which is sound and decides nothing.
+4e833d13 doubled the paths that reach that branch, six to twelve, and so the proof's time. Ten of the twelve stop at
+the work limit and two at the 60 s clock; on a slower runner more stop at the clock, which is why CI's times spread
+from 485 to 751 s.
+
+Ruled out: the `redoes` copy's own branch (`...(O.isSome(redoes) ? ... : {})`): copying the value as it is keeps 237
+paths and 631 s. A history bound of 1,000 in place of 1,000,000, tried as an experiment only: Z3 ran out of its
+2 GiB memory and the run stopped.
+
+What each fix would change is in the open decision
+[how the proofs get back under the limit](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-13-how-the-proofs-get-back-under-the-limit.md);
+the step waits on Benjamin's answer.
 
 ## Choices made along the way
 
