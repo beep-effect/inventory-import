@@ -12,6 +12,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -45,7 +46,10 @@ const column = (heading: (typeof headings)[number]): number => {
   const value = valueOption.value
   return value
 }
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
+const tableOf: {
+  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
+  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
+} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable =>
   StagedTable.make({
     fileName,
     kind: "csv",
@@ -58,6 +62,7 @@ const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
       cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
     }))
   })
+)
 const item = {
   sku: "",
   name: "",
@@ -68,17 +73,23 @@ const item = {
   uom: "EA",
   quantity_on_hand: "10"
 }
-const stocked = tableOf("stocked.csv", [
-  { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
-  { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
-])
+const stocked = tableOf(
+  [
+    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
+    { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
+  ],
+  "stocked.csv"
+)
 /** Row 2 compares the same with its stored item under both cost columns; row 3 otherwise; rows 4 and 5 are new. */
-const reviewed = tableOf("reviewed.csv", [
-  { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00", "Net cost": "99.00", "Alt code": "ZZZ-0001" },
-  { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "9.00", "Alt code": "ZZZ-0002" },
-  { ...item, sku: "BBB-0001", name: "Hemp Rope", unit_cost: "1", "Net cost": "1", "Alt code": "YYY-0001" },
-  { ...item, sku: "BBB-0002", name: "Nylon Rope", unit_cost: "2", "Net cost": "2", "Alt code": "YYY-0002" }
-])
+const reviewed = tableOf(
+  [
+    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00", "Net cost": "99.00", "Alt code": "ZZZ-0001" },
+    { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "9.00", "Alt code": "ZZZ-0002" },
+    { ...item, sku: "BBB-0001", name: "Hemp Rope", unit_cost: "1", "Net cost": "1", "Alt code": "YYY-0001" },
+    { ...item, sku: "BBB-0002", name: "Nylon Rope", unit_cost: "2", "Net cost": "2", "Alt code": "YYY-0002" }
+  ],
+  "reviewed.csv"
+)
 
 const marcus = as("mem_marcus")
 const dana = as("mem_dana")
@@ -275,11 +286,14 @@ layer(TypedApp)("who may send rows that waited", (it) => {
 const sackLine = { ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5", "Net cost": "7" }
 /** One whose cost reads 3 under both: no match of the cost changes how it compares. */
 const canvasLine = { ...item, sku: "CCC-0002", name: "Canvas Sack", unit_cost: "3", "Net cost": "3" }
-const sacks = tableOf("sacks.csv", [sackLine, canvasLine])
-const sackStock = tableOf("sack-stock.csv", [
-  { ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5" },
-  { ...item, sku: "CCC-0002", name: "Canvas Sack", unit_cost: "3" }
-])
+const sacks = tableOf([sackLine, canvasLine], "sacks.csv")
+const sackStock = tableOf(
+  [
+    { ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5" },
+    { ...item, sku: "CCC-0002", name: "Canvas Sack", unit_cost: "3" }
+  ],
+  "sack-stock.csv"
+)
 const mine = { stored: "replace", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
 /** A Replace with an accept of the cost: a match of the cost takes the accept in any case, the Replace only on row 2. */
 const both = { stored: "replace", accepted: ["unitCost"] } satisfies RowDecisionFlags.Encoded

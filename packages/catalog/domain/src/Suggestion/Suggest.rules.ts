@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -44,17 +45,25 @@ export type SuggestSource = {
   readonly suggestions: ReadonlyArray<Suggestion>
 }
 
-const has = (source: SuggestSource, row: ReviewedRow, field: Field): boolean =>
+const has: {
+  (row: ReviewedRow, field: Field): (source: SuggestSource) => boolean
+  (source: SuggestSource, row: ReviewedRow, field: Field): boolean
+} = dual(3, (source: SuggestSource, row: ReviewedRow, field: Field): boolean =>
   A.some(
     source.suggestions,
     (s) => Suggestion.isAnyOf(["name", "category"])(s) && s.rowId === row.id && suggestionField(s) === field
   )
+)
 
-const open = (row: ReviewedRow, kind: "missing" | "category", field: Field): boolean =>
+const open: {
+  (kind: "missing" | "category", field: Field): (row: ReviewedRow) => boolean
+  (row: ReviewedRow, kind: "missing" | "category", field: Field): boolean
+} = dual(3, (row: ReviewedRow, kind: "missing" | "category", field: Field): boolean =>
   A.some(
     row.problems,
     (problem) => problem.kind === kind && O.contains(problem.field, field) && O.isNone(problem.proposal)
   )
+)
 
 /**
  * What a model is sent instead of the file: the few rows it must answer for, each with only the cells that bear on

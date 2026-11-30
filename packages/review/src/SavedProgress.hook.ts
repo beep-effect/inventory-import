@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -77,8 +78,23 @@ export const loadFile = Effect.fn("savedProgress.loadFile")(function* (
   scope: ProgressScope
 ): Effect.fn.Return<O.Option<File>, FileNotKept> {
   const found = yield* inFiles<unknown>("readonly", (store) => store.get(progressKey(scope)))
-  return found instanceof File ? O.some(found) : O.none<File>()
+  if (P.isUndefined(found)) return O.none()
+  return yield* S.decodeUnknownEffect(S.File)(found).pipe(
+    Effect.asSome,
+    Effect.catchTag("SchemaError", () =>
+      Effect.as(Effect.logWarning("The browser kept an invalid file"), O.none<File>())
+    )
+  )
 })
+
+/** Reads a saved upload for reselection, warning only when storage refused the read. */
+export const loadFileForResume = Effect.fn("savedProgress.loadFileForResume")((scope: ProgressScope) =>
+  loadFile(scope).pipe(
+    Effect.catchTag("FileNotKept", () =>
+      Effect.as(Effect.logWarning("The browser would not read the kept file"), O.none<File>())
+    )
+  )
+)
 
 /** Forgets the file kept for one scope. */
 export const dropFile = Effect.fn("savedProgress.dropFile")(function* (
@@ -121,7 +137,7 @@ export const progressWith = (input: {
 }): O.Option<SavedProgress> => {
   const now = DateTime.nowUnsafe()
   return O.match(input.before, {
-    onNone: () => O.some(SavedProgress.make({ ...SavedProgress.first(now), ...input.change, savedAt: now })),
+    onNone: () => O.some(SavedProgress.make({ ...input.change, savedAt: now })),
     onSome: (before) => O.some(SavedProgress.make({ ...before, ...input.change, savedAt: now }))
   })
 }
@@ -161,7 +177,7 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
   const file = (): Promise<O.Option<File>> =>
     O.match(scope, {
       onNone: () => Promise.resolve(O.none<File>()),
-      onSome: (scope) => browserRuntime.runPromise(loadFile(scope).pipe(Effect.orElseSucceed(O.none<File>)))
+      onSome: (scope) => browserRuntime.runPromise(loadFileForResume(scope))
     })
 
   const clear = () => {

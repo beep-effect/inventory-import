@@ -15,7 +15,7 @@ import { keptRuntime } from "./internal/keptStore.ts"
  *
  * @example kept({ key: progressKey(scope), schema: S.OptionFromNullOr(Waiting), defaultValue: () => O.none() })
  */
-export const kept = <Kept extends S.ConstraintCodec<any, any>>(options: {
+export const kept = <Kept extends S.ConstraintCodec<unknown, unknown>>(options: {
   readonly key: string
   readonly schema: Kept
   readonly defaultValue: () => Kept["Type"]
