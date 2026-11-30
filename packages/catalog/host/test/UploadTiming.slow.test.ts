@@ -11,8 +11,9 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
-import type { D1Shape } from "@beep/d1/D1"
+import type { D1Shape, Pending } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 import * as Meter from "@beep/observability/Meter"
@@ -41,31 +42,16 @@ const failure = D1Error.atExecution("controlled chunk write failure")
 const controlled = Layer.effectContext(
   Effect.gen(function* () {
     const { batch, run: write } = yield* D1
-    const clock = yield* Clock.Clock
-    const wall = MutableRef.make(100)
-    const monotonic = MutableRef.make(0n)
     const fail = MutableRef.make(false)
-    const wallMillis = () => MutableRef.get(wall)
-    const wallNanos = () => BigInt(wallMillis()) * 1_000_000n
-    const monotonicNanos = () => MutableRef.get(monotonic)
-    const run: D1Shape["run"] = (query) =>
-      Effect.suspend(() => {
-        MutableRef.update(wall, (ms) => ms - 10)
-        MutableRef.update(monotonic, (ns) => ns + 7_000_000n)
-        return MutableRef.get(fail) ? Effect.fail(failure) : write(query)
-      })
-    return Context.make(D1, D1.of({ run, batch })).pipe(
-      Context.add(Clock.Clock, {
-        ...clock,
-        currentTimeMillisUnsafe: wallMillis,
-        currentTimeMillis: Effect.sync(wallMillis),
-        currentTimeNanosUnsafe: wallNanos,
-        currentTimeNanos: Effect.sync(wallNanos),
-        monotonicTimeNanosUnsafe: monotonicNanos,
-        monotonicTimeNanos: Effect.sync(monotonicNanos)
-      }),
-      Context.add(WriteControl, { fail })
-    )
+    const run: D1Shape["run"] = Effect.fn("UploadTiming.run")(function* <T, E, R>(
+      query: Pending<T, E, R>
+    ): Effect.fn.Return<T, E | D1Error, R> {
+      const wall = yield* Clock.currentTimeMillis
+      yield* TestClock.adjust("7 millis")
+      yield* TestClock.setTime(wall - 10)
+      return yield* MutableRef.get(fail) ? Effect.fail(failure) : write(query)
+    })
+    return Context.make(D1, D1.of({ run, batch })).pipe(Context.add(WriteControl, { fail }))
   })
 )
 
@@ -84,8 +70,11 @@ layer(fixture)("D1 upload duration", (it) => {
       const cell = StagedCell.make({ text: "ABC-123", shown: O.none() })
       const row = StagedRow.make({ rowNumber: 2, cells: [cell] })
       const before = yield* Meter.read(uploadPieceDuration, {})
+      const wall = yield* Clock.currentTimeMillis
       const accepted = yield* store.putChunk(upload.value, editor, 0, [row])
       assertSuccess(accepted, undefined)
+      const after = yield* Clock.currentTimeMillis
+      expect(after).toBe(wall - 10)
       const elapsed = yield* Meter.read(uploadPieceDuration, {})
       expect([elapsed.count - before.count, elapsed.sum - before.sum]).toEqual([1, 7])
 

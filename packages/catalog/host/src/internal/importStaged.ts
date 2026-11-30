@@ -50,7 +50,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
     ): Effect.fn.Return<StoredDecisions, S.SchemaError | SqlError.SqlError> {
       const saves = yield* findSaves(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
       const rows = yield* findDecisions(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
-      return StoredDecisions.make({
+      const decisions = {
         decisions: R.fromEntries(A.map(rows, (row) => [row.rowId, row.decisionJson] as const)),
         authors: R.fromEntries(A.map(rows, (row) => [row.rowId, row.decidedByName] as const)),
         deciders: R.fromEntries(A.map(rows, (row) => [row.rowId, row.decidedById] as const)),
@@ -59,8 +59,11 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         lastSavedBy: R.fromEntries(
           A.flatMap(rows, (row) => A.map(A.fromOption(row.lastSavedById), (id) => [row.rowId, id] as const))
         ),
-        lastSavedOn: R.fromEntries(A.map(rows, (row) => [row.rowId, row.lastSavedRevision] as const)),
-        ...R.getSomes({ saves: O.map(A.head(saves), (row) => row.saves) })
+        lastSavedOn: R.fromEntries(A.map(rows, (row) => [row.rowId, row.lastSavedRevision] as const))
+      }
+      return O.match(A.head(saves), {
+        onNone: () => StoredDecisions.make(decisions),
+        onSome: ({ saves }) => StoredDecisions.make({ ...decisions, saves })
       })
     }, Effect.orDie)
   )

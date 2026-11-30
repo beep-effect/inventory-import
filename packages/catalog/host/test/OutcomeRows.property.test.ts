@@ -18,8 +18,9 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedBy, decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { RowOutcome, maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
@@ -30,6 +31,7 @@ import {
   Part,
   RowNumber,
   StoredReason,
+  optionalPart,
   outcomeInsertOf
 } from "@inventory/catalog-host/ImportRows"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -62,36 +64,55 @@ class StoredByAnyVersion extends S.Opaque<StoredByAnyVersion, { readonly brand: 
  */
 const readable = (name: string): boolean => /\S/.test(name) && name.length <= 200
 
+describe("the SQL part sentinel", () => {
+  const part = optionalPart(Part)
+  const asserts = new TestSchema.Asserts(part)
+
+  it.effect("round-trips every generated bounded part", () => asserts.verifyRoundTripEffect())
+  it.effect("decodes zero as an unsplit row", () => asserts.decoding().succeedEffect(0, O.none()))
+  it.effect("round-trips a split row", () =>
+    Effect.andThen(asserts.decoding().succeedEffect(1, O.some(1)), asserts.encoding().succeedEffect(O.some(1), 1))
+  )
+  it.effect("keeps negative historical integer parts", () =>
+    new TestSchema.Asserts(optionalPart(S.Int)).decoding().succeedEffect(-1, O.some(-1))
+  )
+  it("rejects a decoded Some of the zero sentinel", () => {
+    expect(S.is(part)(O.some(0))).toBe(false)
+  })
+})
+
 describe("the outcome rows a confirm stores", () => {
-  it.effect(
-    "preserves the flat SQL attribution for each valid not-imported case",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const columns = {
-        status: "notImported",
-        rowNumber: 2,
-        part: 0,
-        sku: "ABC-1234",
-        name: "Bracket",
-        reason: "Left out"
-      } as const
-      const variants = [
-        { ...columns, decidedBy: "person", decidedByName: "Dana Whitfield" },
-        { ...columns, decidedBy: "person", decidedByName: null },
-        { ...columns, decidedBy: "nobody", decidedByName: null }
-      ] as const
-      const encoded = yield* Effect.forEach(
-        variants,
-        (variant) => S.decodeEffect(OutcomeInsert)(variant).pipe(Effect.flatMap(S.encodeEffect(OutcomeInsert))),
-        { concurrency: 1 }
-      )
-      expect(encoded).toEqual(variants)
-      const refused = S.decodeUnknownOption(OutcomeInsert)({
+  const outcome = new TestSchema.Asserts(OutcomeInsert)
+  const columns = {
+    status: "notImported",
+    rowNumber: 2,
+    part: 0,
+    sku: "ABC-1234",
+    name: "Bracket",
+    reason: "Left out"
+  } as const
+
+  it.effect.each([
+    {
+      decidedBy: decidedByPerson(DisplayName.makeOption("Dana Whitfield")),
+      attribution: { decidedBy: "person", decidedByName: "Dana Whitfield" }
+    },
+    { decidedBy: decidedByPerson(O.none()), attribution: { decidedBy: "person", decidedByName: null } },
+    { decidedBy: decidedByNobody, attribution: { decidedBy: "nobody", decidedByName: null } }
+  ] as const)(
+    "preserves flat attribution for $attribution.decidedBy / $attribution.decidedByName",
+    ({ decidedBy, attribution }) =>
+      outcome.encoding().succeedEffect(outcomeInsertOf(PlannedRow.cases.notImported.make({ ...columns, decidedBy })), {
         ...columns,
-        decidedBy: "nobody",
-        decidedByName: "Dana Whitfield"
+        ...attribution
       })
-      expect(refused).toEqual(O.none())
-    })
+  )
+
+  it.effect("refuses a name when nobody decided", () =>
+    S.decodeUnknownEffect(OutcomeInsert)({ ...columns, decidedBy: "nobody", decidedByName: "Dana Whitfield" }).pipe(
+      Effect.flip,
+      Effect.asVoid
+    )
   )
 
   it.effect.prop(

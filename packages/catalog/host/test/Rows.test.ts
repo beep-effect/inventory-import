@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -90,7 +90,9 @@ describe("an item row", () => {
         { kind: "active" },
         2
       ])
-      expect([item.reorderPoint, item.firstReceivedOn, O.isSome(item.dimensions)]).toEqual([O.none(), O.none(), true])
+      assertNone(item.reorderPoint)
+      assertNone(item.firstReceivedOn)
+      assertSome(item.dimensions, dimensions.value)
       expect(DateTime.formatIso(item.createdAt)).toBe("2026-11-19T05:06:15.445Z")
       const gone = yield* S.decodeEffect(ItemRow)({ ...stored, isActive: 0, discontinuedOn: "2025-02-26" })
       expect(storedItem(gone).stocking).toEqual({ kind: "discontinued", on: "2025-02-26" })

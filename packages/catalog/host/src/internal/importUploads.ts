@@ -199,10 +199,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>,
       S.SchemaError | SqlError.SqlError
     > {
-      const chunks = yield* findUploadChunks(
-        Scope.make({ org: actor.organizationId, id: upload.id }, { disableChecks: true })
-      )
-      return A.map(chunks, ({ seq, rowsJson }) => ({ seq, rows: rowsJson }))
+      return yield* findUploadChunks(Scope.make({ org: actor.organizationId, id: upload.id }, { disableChecks: true }))
     }, Effect.orDie)
   )
 

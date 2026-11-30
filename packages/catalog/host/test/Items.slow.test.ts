@@ -1,13 +1,13 @@
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
@@ -17,19 +17,20 @@ import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payloa
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
-import { active, discontinued, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { active, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
+import { tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { itemsEndpoints } from "@inventory/catalog-host/Http"
-import { EditRequest } from "@inventory/catalog-host/ItemStoreD1"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { editor, stores } from "./support/database.ts"
-import { confirm, startDraft } from "./support/imports.ts"
+import { audit, confirm, head, startDraft } from "./support/imports.ts"
 
 const item = ItemFields.make({
   sku: "ABC-0001",
@@ -61,7 +62,7 @@ const catalog = [
   ItemFields.make({
     ...item,
     sku: "ABC-0003",
-    name: "Oak Board",
+    name: "anchor",
     description: O.none(),
     category: "supplies",
     unitCost: BigDecimal.fromStringUnsafe("10"),
@@ -200,6 +201,35 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const items = yield* itemsEndpoints
       const all = ["ABC-0001", "ABC-0002", "ABC-0003", "ABC-0004"]
       const cases: ReadonlyArray<{ readonly filter: ItemFilter.Encoded; readonly expected: ReadonlyArray<string> }> = [
+        {
+          filter: { id: "description", variant: "text", operator: "ne", value: "Fits 50% offcuts and bracket kits" },
+          expected: ["ABC-0002", "ABC-0003", "ABC-0004"]
+        },
+        {
+          filter: { id: "category", variant: "select", operator: "notInArray", value: ["components"] },
+          expected: ["ABC-0003", "ABC-0004"]
+        },
+        {
+          filter: { id: "lotTracked", variant: "select", operator: "notInArray", value: ["true"] },
+          expected: ["ABC-0001", "ABC-0002", "ABC-0003"]
+        },
+        {
+          filter: { id: "unitCost", variant: "text", operator: "gt", value: "5" },
+          expected: ["ABC-0003", "ABC-0004"]
+        },
+        {
+          filter: { id: "unitCost", variant: "number", operator: "ne", value: "5" },
+          expected: ["ABC-0001", "ABC-0003", "ABC-0004"]
+        },
+        { filter: { id: "unitCost", variant: "number", operator: "lt", value: "5" }, expected: ["ABC-0001"] },
+        {
+          filter: { id: "unitCost", variant: "number", operator: "lte", value: "5" },
+          expected: ["ABC-0001", "ABC-0002"]
+        },
+        {
+          filter: { id: "unitCost", variant: "number", operator: "gte", value: "5" },
+          expected: ["ABC-0002", "ABC-0003", "ABC-0004"]
+        },
         { filter: { id: "description", variant: "text", operator: "eq", value: "" }, expected: all },
         { filter: { id: "description", variant: "text", operator: "eq", value: " " }, expected: [] },
         {
@@ -244,11 +274,24 @@ layer(fixture)("the D1 Items endpoints", (it) => {
             .page({ query: ItemQueryParams.make({ ...query, filters: [ItemFilter.make(filter)] }) })
             .pipe(
               Effect.map((page) =>
-                expect(skus(page), `${filter.id} / ${filter.operator} / ${filter.value}`).toEqual(expected)
+                expect([skus(page), page.total], `${filter.id} / ${filter.operator} / ${filter.value}`).toEqual([
+                  expected,
+                  expected.length
+                ])
               )
             ),
         { concurrency: 1, discard: true }
       )
+    })
+  )
+
+  it.effect(
+    "sorts names without regard to case",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const sort = [ItemSort.make({ id: "name", desc: false })]
+      const page = yield* items.page({ query: ItemQueryParams.make({ ...query, sort }) })
+      expect(skus(page)).toEqual(["ABC-0003", "ABC-0001", "ABC-0002", "ABC-0004"])
     })
   )
 
@@ -332,45 +375,6 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   )
 
   it.effect(
-    "binds the stocking and lot flags with the discontinued date beside the other editable columns",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const variants = [
-        { stocking: active, lotTracked: false },
-        { stocking: inactive, lotTracked: true },
-        { stocking: discontinued("2026-10-15"), lotTracked: false }
-      ]
-      const encoded = yield* Effect.forEach(
-        variants,
-        (variant) =>
-          S.encodeEffect(EditRequest)(
-            EditRequest.make({
-              org: editor.organizationId,
-              actor: editor.id,
-              name: editor.name,
-              id: "item",
-              activity: "edit",
-              at: DateTime.makeUnsafe("2026-11-30T12:00:00.000Z"),
-              edit: ItemEdit.make({ ...item, ...variant, revision: 3 })
-            })
-          ),
-        { concurrency: 1 }
-      )
-      expect(
-        A.map(encoded, ({ edit: { revision, columns } }) => [
-          revision,
-          columns.isActive,
-          columns.lotTracked,
-          columns.discontinuedOn
-        ])
-      ).toEqual([
-        [3, 1, 0, null],
-        [3, 0, 1, null],
-        [3, 0, 0, "2026-10-15"]
-      ])
-    })
-  )
-
-  it.effect(
     "writes one activity for a successful edit, identical retry and conflicting stale edit",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
@@ -402,6 +406,58 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const activity = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
        AND action = 'Edited an item'`
       expect(activity).toEqual([{ detail: "ABC-0002 Steel Bracket, checked" }])
+    })
+  )
+  it.effect(
+    "refuses an edit captured before its creating import was taken back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError,
+      ItemsNeeds | SqlClient.SqlClient | SecureRandom.SecureRandom
+    > {
+      const imports = yield* ImportStore
+      const items = yield* itemsEndpoints
+      const sql = yield* SqlClient.SqlClient
+      const draft = yield* startDraft
+      const id = ItemId.make("00000000-0000-4000-8000-000000000005")
+      const fields = ItemFields.make({ ...item, sku: "ABC-0005" })
+      const batch = yield* confirm({
+        draft,
+        itemIds: [id],
+        rows: [
+          PlannedRow.cases.ready.make({
+            rowNumber: 2,
+            part: 0,
+            sku: fields.sku,
+            name: fields.name,
+            item: fields,
+            changes: []
+          })
+        ]
+      })
+      const listed = yield* items.list()
+      const target = A.findFirst(listed, (item) => item.id === id)
+      assertTrue(O.isSome(target), "the edit target must exist before take-back")
+      const payload = ItemEdit.make({ ...target.value, name: "Edit from an open tab" })
+      const line = yield* audit("Took back an import")
+      const taken = yield* imports.takeBack(
+        TakeBackWrite.make({
+          draft,
+          fileName: head.fileName,
+          takeBack: line.id,
+          confirms: [batch],
+          audit: line
+        })
+      )
+      expect(taken).toEqual(tookBack)
+      const refused = yield* items.edit({ params: { id }, payload }).pipe(Effect.result)
+      assertTrue(Result.isFailure(refused), "editing a removed item must fail")
+      assertTrue(S.is(ItemNotFound)(refused.failure), "the removed item must return ItemNotFound")
+      const after = yield* items.list()
+      assertNone(A.findFirst(after, (item) => item.id === id))
+      const edits = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
+        AND action = 'Edited an item' AND detail LIKE 'ABC-0005 %'`
+      expect(edits).toEqual([])
     })
   )
 })

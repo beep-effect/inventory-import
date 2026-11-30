@@ -13,7 +13,7 @@ import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/St
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
 
 import { editor, stores } from "./support/database.ts"
-import { audit, startDraft } from "./support/imports.ts"
+import { audit, confirm, startDraft } from "./support/imports.ts"
 
 layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it) => {
   it.effect(
@@ -59,6 +59,32 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       expect(made).toEqual([newRow])
       expect(stored).toHaveLength(2)
       expect(stored).toEqual(expect.arrayContaining([first, newRow]))
+    })
+  )
+  it.effect(
+    "does not store a fresh suggestion after its draft is confirmed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom
+    > {
+      const store = yield* SuggestionStore
+      const draft = yield* startDraft
+      yield* confirm({ draft, rows: [], itemIds: [] })
+      const late = Suggestion.cases.name.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000004"),
+        rowId: RowId.make("row-4"),
+        rowNumber: 4,
+        from: "",
+        to: "Late name",
+        by: suggestedByRule,
+        confidence: "medium",
+        basis: "From the description."
+      })
+      const line = yield* audit("Asked for suggestions")
+      const written = yield* store.store(StoreSuggestions.make({ draft, suggestions: [late], audit: line }))
+      const listed = yield* store.list(draft, editor.organizationId)
+      expect([written, listed]).toEqual([[], []])
     })
   )
 })

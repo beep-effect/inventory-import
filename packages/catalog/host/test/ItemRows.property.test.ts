@@ -23,7 +23,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
-import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { active, discontinued, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ItemInsert, ItemsPiece } from "@inventory/catalog-host/ImportRows"
 import { jsonPieces, pieceBytes } from "@inventory/catalog-host/Pieces"
 
@@ -102,7 +102,8 @@ const written: ItemInsert.Encoded = {
   unitCost: "12.5",
   quantityOnHand: 2455,
   reorderPoint: null,
-  stocking: active,
+  isActive: 1,
+  discontinuedOn: null,
   lotTracked: false,
   tags: ["rohs"],
   firstReceivedOn: null,
@@ -145,6 +146,17 @@ const sameItem = S.toEquivalence(ItemInsert)
 
 describe("an item as a confirm writes it", () => {
   it.effect("is written with every field and the key of its SKU", () => items.encoding().succeedEffect(item, written))
+
+  it.effect("writes inactive and discontinued stocking with their exact columns", () =>
+    Effect.andThen(
+      items.encoding().succeedEffect(ItemInsert.make({ ...item, stocking: inactive }), { ...written, isActive: 0 }),
+      items.encoding().succeedEffect(ItemInsert.make({ ...item, stocking: discontinued("2025-02-26") }), {
+        ...written,
+        isActive: 0,
+        discontinuedOn: "2025-02-26"
+      })
+    )
+  )
 
   it.effect(
     "reads back without its key, whatever key was written",

@@ -42,7 +42,7 @@ import { ItemFilterVariant } from "@inventory/catalog-contract/Item/values/ItemF
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
-import { discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
 import type { WordMatch } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { phrase, plan, searchWords, wordsToCheck } from "@inventory/catalog-domain/Item/ItemSearch.rules"
@@ -55,6 +55,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 
 import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
+import { stockingColumns, stockingToColumns } from "./internal/stockingColumns.ts"
 
 // The stored column behind each id the table may send. Typed as a field of a stored item, so a column that does not
 // exist is a type error here rather than a query that fails, or matches nothing, at run time.
@@ -166,9 +167,8 @@ const readOperand = S.decodeUnknownOption(FilterOperand)
 const emptyOperand = FilterOperand.isAnyOf(["isEmpty", "isNotEmpty"])
 const equalOperand = FilterOperand.isAnyOf(["eq", "ne"])
 const arrayOperand = FilterOperand.isAnyOf(["inArray", "notInArray"])
-const readFlag = S.decodeOption(
-  S.String.pipe(S.decodeTo(S.Union([S.Literal("true").transform(1), S.Literal("false").transform(0)])))
-)
+const FlagOperand = S.Union([S.Literal("true").transform(1), S.Literal("false").transform(0)])
+const readFlag = S.decodeUnknownOption(FlagOperand)
 
 // "Contains" as a LIKE pattern: the value's own %, _ and \ are escaped, so "50%" finds the text "50%" and not "50"
 // followed by anything. SQLite's LIKE ignores case for ASCII letters only, so "bolt" finds "Bolt" but "é" does not
@@ -215,9 +215,8 @@ class EditColumns extends S.Opaque<EditColumns, { readonly brand: unique symbol 
     revision: editRevision,
     columns: S.Struct({
       ...editFields,
-      isActive: S.BooleanFromBit,
-      lotTracked: S.BooleanFromBit,
-      discontinuedOn: S.OptionFromNullOr(S.String)
+      ...stockingColumns,
+      lotTracked: S.BooleanFromBit
     })
   }).pipe(S.annotate({ description: "Editable item columns and the revision their write must match" }))
 ) {}
@@ -232,7 +231,7 @@ const itemEditProjection = EditColumns.pipe(
         EditColumns.make(
           {
             revision,
-            columns: { ...columns, isActive: isActive(stocking), discontinuedOn: discontinuedOn(stocking) }
+            columns: { ...columns, ...stockingToColumns(stocking) }
           },
           { disableChecks: true }
         )
@@ -417,10 +416,8 @@ export const ItemStoreD1 = Layer.effect(
     const flagCountsOf = (column: "isActive" | "lotTracked") =>
       D1.statement({
         Request: OrganizationId,
-        Result: Counts,
-        execute: (
-          org
-        ) => sql`SELECT CASE WHEN ${sql(column)} = 1 THEN 'true' ELSE 'false' END AS value, COUNT(*) AS count
+        Result: S.Array(S.Struct({ ...Counts.value.fields, value: S.flip(FlagOperand) })),
+        execute: (org) => sql`SELECT ${sql(column)} AS value, COUNT(*) AS count
           FROM item WHERE organizationId = ${org} GROUP BY ${sql(column)} ORDER BY ${sql(column)} DESC`
       })
     const totals = D1.statement({

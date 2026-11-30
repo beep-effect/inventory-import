@@ -29,6 +29,7 @@ import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKi
 import { RowOutcome, maxReason, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowNumber as ContractRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
@@ -39,6 +40,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { piece } from "./pieces.ts"
+import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 
 /** Who is acting and where: every write is scoped to the actor's organization and names them in the audit line. */
 export const Acting = { org: OrganizationId, actor: MemberId, name: S.String }
@@ -112,8 +114,9 @@ export declare namespace Part {
   export type Encoded = number
 }
 
+const { stocking, ...otherItemFields } = ItemFields.fields
 const itemInsertFields = {
-  ...ItemFields.fields,
+  ...otherItemFields,
   // A replace names its stored item by key, so its rows travel with no id of their own (""): an `ItemId` would
   // refuse them.
   id: S.String,
@@ -126,13 +129,16 @@ const itemInsertFields = {
  * worked out from the SKU as the row is written, so the unique index compares the key the import compared.
  */
 export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique symbol }>()(
-  S.Struct({ ...itemInsertFields, skuKey: S.String })
+  S.Struct({ ...itemInsertFields, ...stockingColumns, skuKey: S.String })
     .pipe(
       S.decodeTo(
-        S.toType(S.Struct(itemInsertFields)),
+        S.toType(S.Struct({ ...itemInsertFields, stocking })),
         SchemaTransformation.transform({
-          decode: Struct.omit(["skuKey"]),
-          encode: (item) => ({ ...item, skuKey: skuKey(item) })
+          decode: (row) => ({
+            ...Struct.omit(row, ["skuKey", "isActive", "discontinuedOn"]),
+            stocking: stockingOf(row)
+          }),
+          encode: ({ stocking, ...item }) => ({ ...item, ...stockingToColumns(stocking), skuKey: skuKey(item) })
         })
       )
     )
@@ -149,7 +155,8 @@ export declare namespace ItemInsert {
     readonly unitCost: string
     readonly quantityOnHand: number
     readonly reorderPoint: number | null
-    readonly stocking: ItemFields.Encoded["stocking"]
+    readonly isActive: 0 | 1
+    readonly discontinuedOn: string | null
     readonly lotTracked: boolean
     readonly tags: ReadonlyArray<string>
     readonly firstReceivedOn: string | null
@@ -517,9 +524,19 @@ export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
 export const optionalPart = (part: S.Codec<number, number>) =>
   part.pipe(
     S.decodeTo(
-      part.pipe(S.toType, S.Option),
+      part.pipe(
+        S.toType,
+        S.check(
+          S.makeFilter((value: number) => value !== oneItemPart, {
+            identifier: "SplitPart",
+            title: "Split row part",
+            description: "A part number other than the unsplit row sentinel"
+          })
+        ),
+        S.Option
+      ),
       SchemaTransformation.transform({
-        decode: (value) => (value === 0 ? O.none() : O.some(value)),
+        decode: (value) => (value === oneItemPart ? O.none() : O.some(value)),
         encode: O.match({ onNone: () => oneItemPart, onSome: identity })
       })
     )

@@ -15,6 +15,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -27,6 +28,22 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { jsonPieces, piece } from "./internal/pieces.ts"
+
+const PieceKind = LiteralKit(["rows", "replacements"])
+type PieceKind = typeof PieceKind.Type
+
+const rowCodec = S.revealCodec(PlannedRow)
+const replacementCodec = S.revealCodec(StagedReplacement)
+type PieceSchemas = {
+  readonly [PieceKind.Enum.rows]: typeof rowCodec
+  readonly [PieceKind.Enum.replacements]: typeof replacementCodec
+}
+const pieceSchemas: {
+  readonly [K in PieceKind]: S.Codec<PieceSchemas[K]["Type"], PieceSchemas[K]["Encoded"]>
+} = {
+  [PieceKind.Enum.rows]: rowCodec,
+  [PieceKind.Enum.replacements]: replacementCodec
+}
 
 class PlanKey extends S.Opaque<PlanKey, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -60,7 +77,8 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
         SELECT organizationId, commandId, importId, seen, shown, planAt, digest
         FROM confirmPlan WHERE organizationId = ${organizationId} AND commandId = ${commandId}`
     })
-    const piecesFor = <Value, Wire>(kind: "rows" | "replacements", of: S.Codec<Value, Wire>) => {
+    const piecesFor = <K extends PieceKind>(kind: K) => {
+      const of = pieceSchemas[kind]
       const payload = piece(of)
       const read = D1.statement({
         Request: PlanKey,
@@ -70,7 +88,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
           WHERE organizationId = ${organizationId} AND commandId = ${commandId} AND kind = ${kind}
           ORDER BY position`
       })
-      const write = (key: PlanKey, values: ReadonlyArray<A.NonEmptyReadonlyArray<Value>>) =>
+      const write = (key: PlanKey, values: ReadonlyArray<A.NonEmptyReadonlyArray<PieceSchemas[K]["Type"]>>) =>
         A.map(values, (value, position) =>
           D1.statement({
             Request: payload,
@@ -84,8 +102,8 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
         )
       return { read, cut: jsonPieces({ of, most: 500 }), write }
     }
-    const rowPieces = piecesFor("rows", PlannedRow)
-    const replacementPieces = piecesFor("replacements", StagedReplacement)
+    const rowPieces = piecesFor(PieceKind.Enum.rows)
+    const replacementPieces = piecesFor(PieceKind.Enum.replacements)
 
     const seal = D1.statement({
       Request: S.Struct({

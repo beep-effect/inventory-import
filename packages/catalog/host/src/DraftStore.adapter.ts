@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -22,6 +23,7 @@ import type * as Statement from "effect/sql/Statement"
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -62,7 +64,13 @@ type ScopeError = S.SchemaError | SqlError.SqlError
 const uploadJson = S.fromJsonString(DraftUploadActivity)
 const decisionJson = S.fromJsonString(RowDecision)
 const factJson = S.fromJsonString(DraftFact)
-const actJson = S.fromJsonString(HistoryRow)
+const JournalKind = LiteralKit(["fact", "act"])
+const JournalEntry = JournalKind.mapMembers(() =>
+  Tuple.make(
+    S.Struct({ kind: S.tag(JournalKind.Enum.fact), payload: factJson }),
+    S.Struct({ kind: S.tag(JournalKind.Enum.act), payload: S.fromJsonString(HistoryRow) })
+  )
+).pipe(S.toTaggedUnion("kind"))
 const stepJson = S.fromJsonString(DecisionHistory)
 const partJson = S.fromJsonString(TakenBack)
 
@@ -196,7 +204,7 @@ export const DraftStoreD1 = Layer.effect(
       Request: Scope,
       Result: FactRow,
       execute: (r) => sql`SELECT payload FROM importDraftFact
-        WHERE organizationId = ${r.organizationId} AND importId = ${r.importId} AND kind = 'fact' ORDER BY rowid`
+        WHERE organizationId = ${r.organizationId} AND importId = ${r.importId} AND kind = ${JournalKind.Enum.fact} ORDER BY rowid`
     })
 
     const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(function* (
@@ -362,8 +370,7 @@ export const DraftStoreD1 = Layer.effect(
       const { organizationId } = scope.value
       const fresh = sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
                           AND projection = ${projection} AND stream = ${place.stream} AND seq = ${place.seq})`
-      const now = yield* DateTime.now
-      const at = DateTime.formatIso(now)
+      const at = yield* DateTime.now
       const pending = (query: Statement.Statement<unknown>) =>
         D1.statement({ Request: S.Void, Result: NoRows, execute: () => query })(undefined)
       const memberName = (by: string) =>
@@ -376,9 +383,9 @@ export const DraftStoreD1 = Layer.effect(
       })
       const startDraft = (start: DraftStart) =>
         D1.statement({
-          Request: uploadJson,
+          Request: S.Struct({ at: S.DateTimeUtcFromString, activity: uploadJson }),
           Result: NoRows,
-          execute: (activity) => sql`INSERT INTO importDraft
+          execute: ({ at, activity }) => sql`INSERT INTO importDraft
           (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt, needsAtStart, draftUploadJson)
           SELECT ${organizationId}, ${importId}, ${start.activity.by}, ${memberName(start.activity.by)}, ${start.fileName},
             COALESCE((SELECT u.headJson FROM importUpload u WHERE u.organizationId = ${organizationId}
@@ -389,7 +396,7 @@ export const DraftStoreD1 = Layer.effect(
           WHERE ${fresh} ${stageGate}
           ON CONFLICT (organizationId, id) DO UPDATE SET
             fileName = excluded.fileName, needsAtStart = excluded.needsAtStart, draftUploadJson = excluded.draftUploadJson`
-        })(start.activity)
+        })({ at, activity: start.activity })
       const moveUpload = (start: DraftStart) => {
         const pendingUpload = sql`EXISTS (${uploading(start.activity.by)})`
         return [
@@ -406,31 +413,35 @@ export const DraftStoreD1 = Layer.effect(
         activity: DraftUploadActivity | DraftActivity
       ): Effect.fn.Return<D1Query<NoRows>, D1Error> {
         const id = yield* random.uuidV4()
-        return yield* pending(sql`INSERT INTO activity
+        return yield* D1.statement({
+          Request: S.DateTimeUtcFromString,
+          Result: NoRows,
+          execute: (at) => sql`INSERT INTO activity
           (organizationId, id, actorId, actorName, action, detail, createdAt)
           SELECT ${organizationId}, ${id}, ${activity.by}, ${memberName(activity.by)}, ${activity.action}, ${activity.detail}, ${at}
-          WHERE ${fresh} ${stageGate}`)
+          WHERE ${fresh} ${stageGate}`
+        })(at)
       })
       const writeDecision = D1.statement({
-        Request: StoredDecisionRow,
+        Request: S.Struct({ ...StoredDecisionRow.fields, at: S.DateTimeUtcFromString }),
         Result: NoRows,
         execute: (r) => sql`INSERT INTO importDecision
           (organizationId, importId, rowId, decisionJson, decidedById, decidedByName, updatedAt, draftHolds)
-          SELECT ${organizationId}, ${importId}, ${r.row}, ${r.decision}, ${r.by}, ${memberName(r.by)}, ${at}, ${r.holds}
+          SELECT ${organizationId}, ${importId}, ${r.row}, ${r.decision}, ${r.by}, ${memberName(r.by)}, ${r.at}, ${r.holds}
           WHERE ${fresh}
           ON CONFLICT (organizationId, importId, rowId) DO UPDATE SET
             decisionJson = excluded.decisionJson, decidedById = excluded.decidedById,
             decidedByName = excluded.decidedByName, updatedAt = excluded.updatedAt, draftHolds = excluded.draftHolds`
       })
-      const journal = (kind: "fact" | "act", position: number) => (payload: string) =>
-        sql`INSERT INTO importDraftFact
+      const journal = (position: number) =>
+        D1.statement({
+          Request: JournalEntry,
+          Result: NoRows,
+          execute: ({ kind, payload }) => sql`INSERT INTO importDraftFact
         (organizationId, importId, kind, stream, seq, position, payload)
         SELECT ${organizationId}, ${importId}, ${kind}, ${place.stream}, ${place.seq}, ${position}, ${payload}
         WHERE ${fresh} ${stageGate}`
-      const insertFact = (fact: DraftFact, position: number) =>
-        D1.statement({ Request: factJson, Result: NoRows, execute: journal("fact", position) })(fact)
-      const insertAct = (act: HistoryRow, position: number) =>
-        D1.statement({ Request: actJson, Result: NoRows, execute: journal("act", position) })(act)
+        })
       const insertPart = D1.statement({
         Request: partJson,
         Result: NoRows,
@@ -445,9 +456,9 @@ export const DraftStoreD1 = Layer.effect(
       yield* batch([
         ...A.map(A.fromOption(start), startDraft),
         ...A.map(draftLines, line),
-        ...A.map(input.facts, insertFact),
-        ...A.map(input.history, insertAct),
-        ...A.map(input.decisions, (row) => writeDecision(StoredDecisionRow.make(row))),
+        ...A.map(input.facts, (payload, position) => journal(position)({ kind: JournalKind.Enum.fact, payload })),
+        ...A.map(input.history, (payload, position) => journal(position)({ kind: JournalKind.Enum.act, payload })),
+        ...A.map(input.decisions, (row) => writeDecision({ ...row, at })),
         ...A.map(input.cleared, (row) =>
           pending(sql`DELETE FROM importDecision
           WHERE organizationId = ${organizationId} AND importId = ${importId} AND rowId = ${row}

@@ -2,16 +2,20 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
+import * as TestClock from "effect/testing/TestClock"
 
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { active, discontinued } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -19,6 +23,8 @@ import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind
 import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
 import { editor, stores } from "./support/database.ts"
@@ -75,9 +81,10 @@ layer(stores)("D1 take-back", (it) => {
         ...original,
         name: "First replacement",
         quantityOnHand: 8,
-        description: O.none()
+        description: O.none(),
+        stocking: discontinued("2025-02-26")
       })
-      const second = ItemFields.make({ ...original, name: "Second replacement", quantityOnHand: 16, lotTracked: true })
+      const second = ItemFields.make({ ...first, name: "Second replacement", quantityOnHand: 16, lotTracked: true })
       const firstConfirm = yield* confirm({
         draft: replacement,
         itemIds: [],
@@ -110,9 +117,12 @@ layer(stores)("D1 take-back", (it) => {
         ]
       })
       const replaced = yield* store.items(editor.organizationId)
-      expect(A.map(replaced, ({ id, name, revision }) => [id, name, revision])).toEqual([
-        [itemId, second.name, old.value.revision + 2]
+      expect(A.map(replaced, ({ id, name, revision, stocking }) => [id, name, revision, stocking])).toEqual([
+        [itemId, second.name, old.value.revision + 2, second.stocking]
       ])
+      const stocking = yield* sql`SELECT isActive, discontinuedOn FROM item
+        WHERE organizationId = ${editor.organizationId} AND id = ${itemId}`
+      expect(stocking).toEqual([{ isActive: 0, discontinuedOn: "2025-02-26" }])
 
       const confirmed = yield* store.find(replacement, editor.organizationId)
       assertTrue(O.isSome(confirmed), "the replacement draft must exist")
@@ -159,6 +169,88 @@ layer(stores)("D1 take-back", (it) => {
       expect(A.map(A.filter(rows, RowOutcome.guards.takenBack), ({ rowNumber }) => rowNumber)).toEqual([2, 3])
     })
   )
+  it.effect(
+    "counts all changed and kept items while showing only the latest twenty in SKU tie order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore | ItemStore | SecureRandom.SecureRandom> {
+      const imports = yield* ImportStore
+      const items = yield* ItemStore
+      const draft = yield* startDraft
+      const skuOf = (n: number): string => `CAP-${Str.padStart(4, "0")(String(n))}`
+      const indexes = A.range(1, 22)
+      const batch = yield* confirm({
+        draft,
+        itemIds: A.map(indexes, (n) => ItemId.make(`00000000-0000-4000-8001-${Str.padStart(12, "0")(String(n))}`)),
+        rows: A.map(indexes, (n) => {
+          const item = ItemFields.make({
+            sku: skuOf(n),
+            name: "Original shelf",
+            description: O.none(),
+            category: "components",
+            uom: "EA",
+            unitCost: BigDecimal.fromStringUnsafe("2"),
+            quantityOnHand: 4,
+            reorderPoint: O.none(),
+            stocking: active,
+            lotTracked: false,
+            tags: [],
+            firstReceivedOn: O.none(),
+            dimensions: O.none(),
+            vendors: []
+          })
+          return PlannedRow.cases.ready.make({
+            rowNumber: n + 1,
+            part: 0,
+            sku: item.sku,
+            name: item.name,
+            item,
+            changes: []
+          })
+        })
+      })
+      const organizationId = editor.organizationId
+      const stored = yield* imports.items(organizationId)
+      const early = DateTime.makeUnsafe("2026-11-30T12:00:00.000Z")
+      const late = DateTime.makeUnsafe("2026-11-30T12:00:01.000Z")
+      const edit = Effect.fnUntraced(function* (n: number): Effect.fn.Return<void> {
+        const found = A.findFirst(stored, (item) => item.sku === skuOf(n))
+        assertTrue(O.isSome(found), "the imported edit target must exist")
+        const result = yield* items.edit(
+          found.value.id,
+          editor,
+          ItemEdit.make({ ...found.value, name: "Edited shelf" })
+        )
+        assertTrue(EditOutcome.guards.Edited(result), "the edit must change the imported item")
+      })
+      yield* early.pipe(DateTime.toEpochMillis, TestClock.setTime)
+      yield* Effect.forEach(A.range(1, 19), edit, { concurrency: 1, discard: true })
+      yield* late.pipe(DateTime.toEpochMillis, TestClock.setTime)
+      yield* edit(21)
+      yield* edit(20)
+
+      const expected = A.map([20, 21, ...A.range(1, 18)], (n) => ({
+        sku: skuOf(n),
+        name: "Edited shelf",
+        changedBy: O.some(editor.name),
+        changedAt: O.some(n >= 20 ? late : early)
+      }))
+      const before = yield* imports.takeBackState(draft, organizationId)
+      expect([before.changedCount, before.changed, before.removable]).toEqual([21, expected, 1])
+      const line = yield* audit("Took back an import")
+      const outcome = yield* imports.takeBack(
+        TakeBackWrite.make({
+          draft,
+          fileName: head.fileName,
+          takeBack: line.id,
+          confirms: [batch],
+          audit: line
+        })
+      )
+      expect(TookBack.guards.tookBack(outcome)).toBe(true)
+      const after = yield* imports.takeBackState(draft, organizationId)
+      expect([after.keptCount, after.kept, after.changedCount, after.removable]).toEqual([21, expected, 0, 0])
+    })
+  )
+
   it.effect(
     "keeps first-batch attribution and stable tie order for interleaved take-backs",
     Effect.fnUntraced(function* (): Effect.fn.Return<

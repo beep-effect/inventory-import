@@ -139,9 +139,9 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   const findUploadChunks = SqlSchema.findAll({
     Request: Scope,
-    Result: S.Struct({ seq: S.Int, rowsJson: RowsJson }),
+    Result: S.Struct({ seq: S.Int, rows: RowsJson }),
     execute: ({ org, id }) =>
-      sql`SELECT seq, rowsJson FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${id}
+      sql`SELECT seq, rowsJson AS rows FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${id}
           ORDER BY seq`
   })
 
