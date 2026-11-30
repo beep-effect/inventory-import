@@ -22,6 +22,7 @@ import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
+import type { Pressable } from "@inventory/form/Form"
 import { noProblems } from "@inventory/form/Form"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
@@ -59,8 +60,12 @@ const accountPressed = Atom.make<O.Option<string>>(O.none())
 
 const pressSignIn = reportFormPress("The sign-in form stopped before it was sent")
 
-/** TanStack checks the boxes before handing what was typed to the form's own submit. */
-const formPressed = Atom.fn((press: Parameters<typeof pressSignIn>[0]) => withPageContext(pressSignIn(press)))
+/**
+ * TanStack checks the boxes before handing what was typed to the form's own submit. The atom is handed the form, not a
+ * function: a setter given a function calls it as an updater and passes its result on, so the press would arrive as
+ * TanStack's promise and fail every time.
+ */
+const formPressed = Atom.fn((form: Pressable) => withPageContext(pressSignIn(() => form.handleSubmit())))
 
 const organizationName = Atom.make("")
 
@@ -157,8 +162,7 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures> }) {
             onSubmit={(event) => {
               event.preventDefault()
               setPressed(O.none())
-              if (signUp) press(() => signUpBoxes.handleSubmit())
-              else press(() => signInBoxes.handleSubmit())
+              press(signUp ? signUpBoxes : signInBoxes)
             }}
           >
             {signUp ? (
