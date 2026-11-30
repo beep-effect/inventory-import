@@ -248,15 +248,17 @@ export const commitStep: {
       )
     })
     const count = (outcome: OutcomeKind): number =>
-      A.filter(outcomes, (row) => row.organizationId === org && row.importId === write.draft && row.outcome === outcome)
-        .length
+      A.countBy(
+        outcomes,
+        (row) => row.organizationId === org && row.importId === write.draft && row.outcome === outcome
+      )
     const confirm = MemConfirm.make({
       organizationId: org,
       importId: write.draft,
       id: write.confirm,
       byName: audit.actorName,
       at,
-      created: A.filter(items, (entry) => entry.organizationId === org && entry.confirm === write.confirm).length,
+      created: A.countBy(items, (entry) => entry.organizationId === org && entry.confirm === write.confirm),
       updated: count("updated"),
       already: count("already"),
       notImported: count("notImported"),
@@ -448,11 +450,11 @@ export const takeBackStep: {
       ? {
           ...confirm,
           takeBack: O.some({ id: write.takeBack, byName: takenBackBy, at }),
-          removed: A.filter(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision === 1).length,
-          restored: A.filter(put.replaced, (copy) => copiesOf(confirm.id)(copy) && copy.restored).length,
+          removed: A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision === 1),
+          restored: A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && copy.restored),
           kept:
-            A.filter(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision > 1).length +
-            A.filter(put.replaced, (copy) => copiesOf(confirm.id)(copy) && !copy.restored).length
+            A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision > 1) +
+            A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && !copy.restored)
         }
       : confirm
   )

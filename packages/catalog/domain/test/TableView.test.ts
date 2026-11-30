@@ -94,6 +94,19 @@ describe("the command a model may answer", () => {
     expect(Result.isFailure(check([SearchChange.make({ kind: "search", text: "bolt" })]))).toBe(true)
   })
 
+  it("discards an operand supplied to an emptiness filter on Price", () => {
+    const filter = FilterChange.make({ column: "price", operator: "isEmpty", values: ["10"] })
+    expect(check([filter])).toEqual(Result.succeed([{ ...filter, values: [] }]))
+  })
+
+  it("refuses a Price comparison with no operand, even after a valid sort", () => {
+    const filter = FilterChange.make({ column: "price", operator: "gt", values: [] })
+    const sort = SortChange.make({ column: "price", direction: "asc" })
+    const refusal = Result.fail("The filter on Price had nothing to compare with, so nothing was changed.")
+    expect(check([filter])).toEqual(refusal)
+    expect(check([sort, filter])).toEqual(refusal)
+  })
+
   it("spells a list value as the table does", () => {
     expect(
       check([FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["box", "BOX"] })])

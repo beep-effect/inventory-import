@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { ItemFields, maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { shownText } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -35,6 +35,8 @@ import { DateField } from "./values/DateField.value.ts"
 
 /** Whether the text can be stored as an SKU. */
 export const isSku = S.is(ItemFields.fields.sku)
+
+const isName = S.is(ItemFields.fields.name)
 
 /**
  * The cell at a column of a row, when the row reaches that column.
@@ -162,7 +164,7 @@ export const nameFromDescription = (description: string): O.Option<string> => {
     ),
     " "
   )
-  return Str.isEmpty(name) || name.length > maxNameLength ? O.none() : O.some(name)
+  return O.liftPredicate(isName)(name)
 }
 
 /**
@@ -225,9 +227,7 @@ export const ruleFor = (input: {
     return text !== trimmed && isSku(trimmed) ? O.some({ to: trimmed, rule: "spaces around the value" }) : O.none()
   }
   if (field === "name") {
-    return text !== trimmed && trimmed.length <= maxNameLength
-      ? O.some({ to: trimmed, rule: "spaces around the value" })
-      : O.none()
+    return text !== trimmed && isName(trimmed) ? O.some({ to: trimmed, rule: "spaces around the value" }) : O.none()
   }
   if (field === "uom") {
     const upper = Str.toUpperCase(trimmed)

@@ -138,14 +138,14 @@ export class MemConfirm extends S.Opaque<MemConfirm, { readonly brand: unique sy
     id: ConfirmId,
     byName: S.String,
     at: S.DateTimeUtc,
-    created: S.Finite,
-    updated: S.Finite,
-    already: S.Finite,
-    notImported: S.Finite,
+    created: S.Natural,
+    updated: S.Natural,
+    already: S.Natural,
+    notImported: S.Natural,
     takeBack: S.Option(S.Struct({ id: S.String, byName: S.String, at: S.DateTimeUtc })),
-    removed: S.Finite,
-    restored: S.Finite,
-    kept: S.Finite
+    removed: S.Natural,
+    restored: S.Natural,
+    kept: S.Natural
   }).annotate({ identifier: "MemConfirm", description: "The in-memory confirm record." })
 ) {}
 /** The in-memory record on the wire. */

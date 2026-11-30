@@ -12,9 +12,11 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { columnLetters } from "@beep/xlsx/XlsxAddress"
+import { XlsxSheetState } from "@beep/xlsx/XlsxWorkbook"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -30,6 +32,7 @@ import { CsvFormat } from "./values/CsvFormat.value.ts"
 import { ExtraCell } from "./values/ExtraCell.value.ts"
 import { Note } from "./values/Note.value.ts"
 import { Row } from "./values/Row.value.ts"
+import { SheetChoice } from "./values/SheetChoice.value.ts"
 import { SheetChoiceReason } from "./values/SheetChoiceReason.value.ts"
 import { SheetSummary } from "./values/SheetSummary.value.ts"
 import { WorkbookFormat } from "./values/WorkbookFormat.value.ts"
@@ -114,12 +117,11 @@ export const columnLetter = columnLetters
 const isBlank = (row: GridRow): boolean => A.every(row.cells, (cell) => CellType.is.empty(cell.type))
 const filledCount = (row: GridRow): number =>
   A.reduce(row.cells, 0, (n, cell) => (CellType.is.empty(cell.type) ? n : n + 1))
-const numberLike = /^[\s\d.,+\-$€£%()]*$/
-const hasDigit = /\d/
+const isNumberLike = S.is(S.String.check(S.isPattern(/^[\s\d.,+\-$€£%()]*$/)))
+const hasDigit = S.is(S.String.check(S.isPattern(/\d/)))
 /** A header cell is words: text that is not a number in disguise. */
 const isLabel = (cell: Cell): boolean =>
-  CellType.is.empty(cell.type)
-  || (CellType.is.text(cell.type) && !(numberLike.test(cell.text) && hasDigit.test(cell.text)))
+  CellType.is.empty(cell.type) || (CellType.is.text(cell.type) && !(isNumberLike(cell.text) && hasDigit(cell.text)))
 const totalWord = /^\s*(grand\s+|sub-?)?totals?\b/i
 
 /**
@@ -223,29 +225,29 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   const firstColumn = span.value.first
   const lastColumn = span.value.last
   const seen: Record<string, number> = {}
-  const columns: Array<Column> = []
   const duplicates: Array<string> = []
   const unnamed: Array<string> = []
   const spaced: Array<string> = []
-  A.forEach(A.take(A.drop(headerRow.cells, firstColumn), lastColumn - firstColumn + 1), (cell, offset) => {
+  const columns = A.map(A.take(A.drop(headerRow.cells, firstColumn), lastColumn - firstColumn + 1), (cell, offset) => {
     const i = firstColumn + offset
     const text = cell.text
     const letter = columnLetter(i)
     const trimmed = Str.trim(text)
     const key = Str.toLowerCase(trimmed)
     const before = R.get(seen, key)
-    let label = trimmed
-    if (Str.isEmpty(trimmed)) {
-      label = `Column ${letter}`
+    const unnamedColumn = Str.isEmpty(trimmed)
+    if (unnamedColumn) {
       unnamed.push(letter)
-    } else if (O.isSome(before)) {
-      label = `${trimmed} (column ${letter})`
-      duplicates.push(`${quote(trimmed)} (columns ${columnLetter(before.value)} and ${letter})`)
     } else {
-      seen[key] = i
+      if (trimmed !== text) spaced.push(quote(text))
+      if (O.isSome(before)) {
+        duplicates.push(`${quote(trimmed)} (columns ${columnLetter(before.value)} and ${letter})`)
+      } else {
+        seen[key] = i
+      }
     }
-    if (Str.isNonEmpty(trimmed) && trimmed !== text) spaced.push(quote(text))
-    columns.push(Column.make({ index: offset, letter, header: text, label }, { disableChecks: true }))
+    const label = unnamedColumn ? `Column ${letter}` : O.isSome(before) ? `${trimmed} (column ${letter})` : trimmed
+    return Column.make({ index: offset, letter, header: text, label }, { disableChecks: true })
   })
   if (A.isReadonlyArrayNonEmpty(duplicates)) {
     notes.push(
@@ -340,7 +342,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       && filledCount(row) >= 2
       && A.every(
         row.cells,
-        (cell) => CellType.is.empty(cell.type) || (CellType.is.text(cell.type) && !hasDigit.test(cell.text))
+        (cell) => CellType.is.empty(cell.type) || (CellType.is.text(cell.type) && !hasDigit(cell.text))
       )
     ) {
       const rest = A.prepend(
@@ -650,12 +652,9 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
   type Entry = (typeof entries)[number]
   const summaries: Array<SheetSummary> = A.map(entries, (entry) => entry.summary)
   const withData = A.filter(entries, (entry) => entry.sheet.filledCells > 0)
-  const visibleWithData = A.filter(withData, (entry) => entry.sheet.visibility === "visible")
+  const visibleWithData = A.filter(withData, (entry) => XlsxSheetState.is.visible(entry.sheet.visibility))
   // The first of the sheets holding the most cells.
-  const largest = (among: A.NonEmptyReadonlyArray<Entry>): Entry =>
-    A.reduce(A.tailNonEmpty(among), A.headNonEmpty(among), (best, entry) =>
-      entry.sheet.filledCells > best.sheet.filledCells ? entry : best
-    )
+  const largest = A.max(Order.mapInput(Order.Number, (entry: Entry) => entry.sheet.filledCells))
   const asked = O.flatMap(input.sheet, (name) => A.findFirst(entries, (entry) => entry.sheet.name === name))
   if (!A.isReadonlyArrayNonEmpty(withData)) {
     return yield* Effect.fail(fileProblem.noValues({ fileName: input.fileName, where: "on any sheet" }))
@@ -686,11 +685,14 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
       `It has the most data (${plural(summary.rowCount, "row", "rows")}, ${plural(layout.columns.length, "column", "columns")}). ${others.length === 1 ? "Another sheet also has" : "Other sheets also have"} data: ${othersText}.`
   })
 
-  const hidden = A.filter(withData, (entry) => entry.index !== index && entry.sheet.visibility !== "visible")
+  const hidden = A.filter(
+    withData,
+    (entry) => entry.index !== index && !XlsxSheetState.is.visible(entry.sheet.visibility)
+  )
   const notes: Array<Note> = [...input.notes, ...read.notes]
   if (A.isReadonlyArrayNonEmpty(hidden)) {
     const names = A.map(hidden, ({ summary: s }) => {
-      const how = s.visibility === "veryHidden" ? "hidden so that only a macro can show it" : "hidden"
+      const how = XlsxSheetState.is.veryHidden(s.visibility) ? "hidden so that only a macro can show it" : "hidden"
       return `"${s.name}" (${how}, ${plural(s.rowCount, "row", "rows")})`
     })
     notes.push(
@@ -705,15 +707,15 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
     {
       fileName: input.fileName,
       kind: "xlsx",
-      format: WorkbookFormat.make({
+      format: WorkbookFormat.fromSheets({
         sheets: summaries,
-        chosen: {
+        chosen: SheetChoice.make({
           name: sheet.name,
           position: index + 1,
           sheetCount: input.sheets.length,
           reason,
           explanation
-        }
+        })
       }),
       headerRowNumber: layout.headerRowNumber,
       columns: layout.columns,

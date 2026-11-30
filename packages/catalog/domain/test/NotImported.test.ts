@@ -17,6 +17,9 @@ import { Csv } from "@beep/csv/Csv"
 import type { CsvParseError } from "@beep/csv/CsvError"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { notImportedCsv } from "@inventory/catalog-domain/Review/NotImported.rules"
 
 import { stagedTableOf } from "./support.ts"
@@ -79,6 +82,30 @@ describe("the Result step's file of rows not imported", () => {
         (read) => read.table.records
       ),
       cells
+    )
+  })
+
+  it("keeps leading zeros from the spreadsheet's displayed cell", () => {
+    const workbook = StagedTable.make({
+      ...table,
+      rows: [
+        StagedRow.make({
+          rowNumber: 2,
+          cells: [
+            StagedCell.make({ text: "123", shown: O.some("00123") }),
+            StagedCell.make({ text: "Bracket", shown: O.none() }),
+            StagedCell.make({ text: "1", shown: O.none() })
+          ]
+        })
+      ]
+    })
+    const exported = notImportedCsv({ table: workbook, rows: [{ rowNumber: 2, label: O.none(), reason: "Check SKU" }] })
+    assertSuccess(
+      Result.map(Csv.parseResult(exported, CsvReadOptions.default), (read) => read.table.records),
+      [
+        ["sku", "name", "cost", "Row", "Why it was not imported"],
+        ["00123", "Bracket", "1", "2", "Check SKU"]
+      ]
     )
   })
 

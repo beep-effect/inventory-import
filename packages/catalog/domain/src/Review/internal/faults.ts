@@ -8,10 +8,11 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemFields, maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
@@ -51,6 +52,8 @@ export type Wrong = {
   /** The values the field may take, when it is one of a list; empty otherwise. */
   readonly choices: ReadonlyArray<string>
 }
+
+const isName: (text: string) => boolean = S.is(ItemFields.fields.name)
 
 /** What is wrong with one value of a row, with no proposal attached yet. None when it reads as an item stores it. */
 export const fault: {
@@ -98,7 +101,7 @@ export const fault: {
   if (field === "name") {
     if (hasSpacesRound(text))
       return O.some({ kind: "spaces", message: `Name ${said(text)} has spaces around it.`, ask: O.none(), choices: [] })
-    return text.length > maxNameLength
+    return !isName(text)
       ? O.some({
           kind: "name",
           message: `Name is ${text.length} characters long. A name has at most ${maxNameLength}.`,

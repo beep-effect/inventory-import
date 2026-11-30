@@ -17,14 +17,16 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
@@ -80,26 +82,55 @@ const picks = {
   both: { stored: "replace", accepted: ["unitCost"] }
 } satisfies Record<string, RowDecisionFlags.Encoded>
 
-class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.Literals([
-      "save",
-      "live",
-      "read",
-      "matchCost",
-      "matchCostBack",
-      "matchSku",
-      "matchSkuBack",
-      "stock",
-      "unstock",
-      "confirm"
-    ]),
-    who: S.Literals(["dana", "marcus"]),
-    row: S.Literals(["row-2", "row-3"]),
-    pick: S.Literals(["replaceSack", "keepSack", "sack", "out", "nothing", "replace", "keep", "both"]),
-    lost: S.Boolean
+const Who = S.Literals(["dana", "marcus"])
+type Who = typeof Who.Type
+const rowPress = {
+  who: Who,
+  row: S.Literals(["row-2", "row-3"]),
+  pick: S.Literals(["replaceSack", "keepSack", "sack", "out", "nothing", "replace", "keep", "both"])
+}
+class Save extends S.Opaque<Save, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("save"), ...rowPress, lost: S.Boolean }).annotate({
+    identifier: "Save",
+    description: "A save that may have lost its reply"
   })
 ) {}
+
+class Live extends S.Opaque<Live, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("live"), ...rowPress }).annotate({
+    identifier: "Live",
+    description: "A live row press followed by a fresh read"
+  })
+) {}
+
+const StepKind = LiteralKit([
+  "save",
+  "live",
+  "read",
+  "matchCost",
+  "matchCostBack",
+  "matchSku",
+  "matchSkuBack",
+  "stock",
+  "unstock",
+  "confirm"
+]).annotate({ description: "What happened while a row decision could be waiting" })
+
+const Step = StepKind.mapMembers(() =>
+  Tuple.make(
+    Save,
+    Live,
+    S.Struct({ kind: S.tag("read"), who: Who }),
+    S.Struct({ kind: S.tag("matchCost") }),
+    S.Struct({ kind: S.tag("matchCostBack") }),
+    S.Struct({ kind: S.tag("matchSku") }),
+    S.Struct({ kind: S.tag("matchSkuBack") }),
+    S.Struct({ kind: S.tag("stock") }),
+    S.Struct({ kind: S.tag("unstock") }),
+    S.Struct({ kind: S.tag("confirm") })
+  )
+).pipe(S.toTaggedUnion("kind"))
+type Step = typeof Step.Type
 
 const same = S.toEquivalence(RowDecision)
 const nothingSaid = decisionFromFlags({})
@@ -129,7 +160,7 @@ type Press = { readonly who: string; readonly at: number }
 type Held = { readonly decision: RowDecision; readonly authorId: string; readonly savedAt: number }
 
 const rows = ["row-2", "row-3"] as const
-const members: Readonly<Record<Step["who"], Member>> = { dana, marcus }
+const members: Readonly<Record<Who, Member>> = { dana, marcus }
 
 /** One run: the sacks staged with SKUs of its own, and each step done in turn as its person. */
 const played = Effect.fnUntraced(function* (
@@ -186,7 +217,7 @@ const played = Effect.fnUntraced(function* (
     }
     return screen
   })
-  const screens = yield* Ref.make<Readonly<Record<Step["who"], Screen>>>({
+  const screens = yield* Ref.make<Readonly<Record<Who, Screen>>>({
     dana: yield* readScreen(dana),
     marcus: yield* readScreen(marcus)
   })
@@ -249,7 +280,7 @@ const played = Effect.fnUntraced(function* (
   })
   // A live press: the last one stands, nothing named over. The screen reads the import again after it.
   const live = Effect.fnUntraced(function* (
-    step: Step
+    step: Live
   ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead> {
     const who = members[step.who]
     const now = yield* imports.get({ params }).pipe(as(who))
@@ -277,7 +308,7 @@ const played = Effect.fnUntraced(function* (
     yield* Ref.update(screens, (all) => ({ ...all, [step.who]: screen }))
   })
   const save = Effect.fnUntraced(function* (
-    step: Step
+    step: Save
   ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead> {
     const who = members[step.who]
     const screen = (yield* Ref.get(screens))[step.who]
@@ -353,23 +384,21 @@ const played = Effect.fnUntraced(function* (
     (step) =>
       Ref.update(clock, (at) => at + 1).pipe(
         Effect.andThen(() =>
-          Match.value(step.kind).pipe(
-            Match.when("save", () => save(step)),
-            Match.when("live", () => live(step)),
-            Match.when("read", () =>
-              Effect.flatMap(readScreen(members[step.who]), (screen) =>
-                Ref.update(screens, (all) => ({ ...all, [step.who]: screen }))
-              )
-            ),
-            Match.when("matchCost", () => match("unitCost", "Net cost")),
-            Match.when("matchCostBack", () => match("unitCost", "unit_cost")),
-            Match.when("matchSku", () => match("sku", "Alt code")),
-            Match.when("matchSkuBack", () => match("sku", "sku")),
-            Match.when("stock", () => stock),
-            Match.when("unstock", () => unstock),
-            Match.when("confirm", () => confirm),
-            Match.exhaustive
-          )
+          Step.match(step, {
+            save,
+            live,
+            read: ({ who }) =>
+              Effect.flatMap(readScreen(members[who]), (screen) =>
+                Ref.update(screens, (all) => ({ ...all, [who]: screen }))
+              ),
+            matchCost: () => match("unitCost", "Net cost"),
+            matchCostBack: () => match("unitCost", "unit_cost"),
+            matchSku: () => match("sku", "Alt code"),
+            matchSkuBack: () => match("sku", "sku"),
+            stock: () => stock,
+            unstock: () => unstock,
+            confirm: () => confirm
+          })
         )
       ),
     { concurrency: 1, discard: true }
@@ -390,7 +419,7 @@ describe("a row that waited, over any order of saves, lost answers, matches, ite
   })
 })
 
-const example = [Step.make({ kind: "save", who: "dana", row: "row-2", pick: "sack", lost: false })]
+const example = [Step.cases.save.make({ who: "dana", row: "row-2", pick: "sack", lost: false })]
 const beforeWrite = Invariant.make({ message: "Injected defect before the decision write" })
 const withDecide = (
   replacement: Effect.Effect<Decided>

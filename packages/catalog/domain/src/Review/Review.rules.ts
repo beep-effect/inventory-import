@@ -1078,10 +1078,10 @@ export const review = (input: {
       : ReviewedDecision.make(blocked, { disableChecks: true })
   })
 
-  const count = (status: RowStatus): number => A.filter(rows, (row) => row.status === status).length
-  const outcome = (wanted: RowOutcome): number => A.filter(rows, (row) => row.outcome === wanted).length
-  const ready = A.filter(rows, (row) => RowStatus.is.ready(row.status))
-  const readyItems = keepSome(ready, (row) => row.item)
+  const count = (status: RowStatus): number => A.countBy(rows, (row) => row.status === status)
+  const outcome = (wanted: RowOutcome): number => A.countBy(rows, (row) => row.outcome === wanted)
+  const ready = A.filter(rows, ReviewedRow.guards.ready)
+  const readyItems = A.map(ready, (row) => row.item.value)
   const readyQuantities = keepSome(uoms, (unit): O.Option<UnitTotal> => {
     const inUnit = A.filter(readyItems, (item) => item.uom === unit)
     return A.isReadonlyArrayEmpty(inUnit)
@@ -1095,7 +1095,7 @@ export const review = (input: {
   })
   const byRule = A.map(
     A.filter(rows, (row) => RowStatus.is.ready(row.status) || RowStatus.is.needs(row.status)),
-    (row) => A.filter(row.changes, Change.guards.appliedByRule).length
+    (row) => A.countBy(row.changes, Change.guards.appliedByRule)
   )
 
   return Review.make(
@@ -1113,10 +1113,10 @@ export const review = (input: {
         cannot: outcome("cannot"),
         out: count("out"),
         already: count("already"),
-        updates: A.filter(rows, (row) => row.update).length
+        updates: A.countBy(rows, (row) => row.update)
       },
       fixed: {
-        rows: A.filter(byRule, (cells) => cells > 0).length,
+        rows: A.countBy(byRule, (cells) => cells > 0),
         cells: A.reduce(byRule, 0, (total, cells) => total + cells)
       },
       sums: {

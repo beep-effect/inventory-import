@@ -86,6 +86,23 @@ describe("columnLetter and describeRows", () => {
 
 describe("describeWorkbook", () => {
   it.effect(
+    "reads the first visible sheet on a tie and names the other sheet",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+      const table = yield* describeWorkbook({
+        fileName: "tie.xlsx",
+        sheets: [sheet(items, "First"), sheet(items, "Second")],
+        sheet: O.none(),
+        notes: []
+      })
+      assertTrue(S.is(WorkbookFormat)(table.format))
+      expect(table.format.chosen.name).toBe("First")
+      expect(table.format.chosen.explanation).toBe(
+        'It has the most data (3 rows, 2 columns). Another sheet also has data: "Second" (3 rows).'
+      )
+    })
+  )
+
+  it.effect(
     "skips an empty first sheet and says which sheet it read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
       const table = yield* describeWorkbook({

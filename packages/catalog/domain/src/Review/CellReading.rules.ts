@@ -17,7 +17,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
-import { isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+import { IsoDate, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -62,22 +62,22 @@ const asCellText = (value: O.Option<string>): string => O.match(value, { onNone:
  * @example readDecimal("12.50") // O.some("12.5")
  * @example readDecimal("35,82") // O.none()
  */
-export const readDecimal = (text: string): O.Option<string> =>
-  O.flatMap(Str.match(/^(\d{1,12})(?:\.(\d{1,4}))?$/)(Str.trim(text)), (parts) =>
-    O.map(groupAt(parts, 1), (digits) => {
-      const whole = Str.replace(/^0+(?=\d)/, "")(digits)
-      const fraction = O.filter(O.map(groupAt(parts, 2), Str.replace(/0+$/, "")), Str.isNonEmpty)
-      return O.match(fraction, { onNone: () => whole, onSome: (decimals) => `${whole}.${decimals}` })
-    })
-  )
+export const readDecimal = (text: string): O.Option<string> => O.map(readUnitCost(text), costDigits)
+
+const decodeUnitCost = S.decodeOption(UnitCost)
 
 /**
- * The cost a cell of digits says, or none: `readDecimal`, as the decimal the item holds.
+ * The cost a cell of digits says, or none, keeping whole amounts at scale zero.
  *
  * @example readUnitCost("12.50") // O.some(BigDecimal 12.5)
  */
-export const readUnitCost = (text: string): O.Option<UnitCost> => O.map(readDecimal(text), BigDecimal.fromStringUnsafe)
+export const readUnitCost = (text: string): O.Option<UnitCost> =>
+  O.map(decodeUnitCost(Str.trim(text)), (cost) => {
+    const normalized = BigDecimal.normalize(cost)
+    return normalized.scale < 0 ? BigDecimal.scale(normalized, 0) : BigDecimal.make(normalized.value, normalized.scale)
+  })
 
+const decodeIsoDate = S.decodeOption(IsoDate)
 const isCountText = S.is(S.String.check(S.isPattern(/^\d{1,12}$/)))
 
 /**
@@ -99,12 +99,7 @@ export const readCount = (text: string): O.Option<number> => {
  * @example readDate("2026-03-04") // O.some("2026-03-04")
  * @example readDate("03/04/2026") // O.none()
  */
-export const readDate = (text: string): O.Option<string> =>
-  O.flatMap(Str.match(/^(\d{4})-(\d{2})-(\d{2})$/)(Str.trim(text)), (parts) =>
-    O.flatMap(O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)]), ([year, month, day]) =>
-      isoDate({ year: Number(year), month: Number(month), day: Number(day) })
-    )
-  )
+export const readDate = (text: string): O.Option<string> => decodeIsoDate(Str.trim(text))
 
 /** Whether the text is one of the listed categories, exactly as listed. */
 export const isCategory = S.is(Category)

@@ -10,15 +10,19 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
 import { StoredDecisions, noStoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
+import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
+import { ExtraCell } from "@inventory/catalog-domain/Reading/values/ExtraCell.value"
 import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
 import { readCount, withPreferred } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { DateField } from "@inventory/catalog-domain/Review/values/DateField.value"
+import { RowPart } from "@inventory/catalog-domain/Review/values/RowPart.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
 import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
@@ -27,22 +31,23 @@ import { unstocked } from "./confirmFixture.ts"
 
 it.effect(
   "a row starts visible without extra cells and leaves both empty keys out when encoded",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const codec = new TestSchema.Asserts(Row)
     const wire = { rowNumber: 2, cells: [] }
-    const row = yield* S.decodeEffect(Row)(wire)
+    const row = Row.make(wire)
     expect(row).toEqual({ ...wire, extra: [], hidden: false })
-    expect(Row.make(wire)).toEqual(row)
-    const encoded = yield* S.encodeEffect(Row)(row)
-    expect(encoded).toEqual(wire)
+    yield* codec.decoding().succeedEffect(wire, row)
+    yield* codec.encoding().succeedEffect(row, wire)
     expect(structuredClone(row)).toEqual(row)
-    const full = Row.make({
-      ...row,
+    const cell = Cell.make({ type: "text", text: "kept" })
+    const full = Row.make({ ...row, hidden: true, extra: [ExtraCell.make({ letter: "D", cell })] })
+    const fullWire: Row.Encoded = {
+      ...wire,
       hidden: true,
-      extra: [{ letter: "D", cell: { type: "text" as const, text: "kept" } }]
-    })
-    const written = yield* S.encodeEffect(Row)(full)
-    const read = yield* S.decodeEffect(Row)(written)
-    expect(read).toEqual(full)
+      extra: [{ letter: "D", cell: { type: "text", text: "kept" } }]
+    }
+    yield* codec.decoding().succeedEffect(fullWire, full)
+    yield* codec.encoding().succeedEffect(full, fullWire)
   })
 )
 
@@ -225,3 +230,23 @@ it.effect(
     }
   })
 )
+
+const parts = new TestSchema.Asserts(RowPart)
+
+it.effect(
+  "row parts are whole numbers from one through the supported maximum",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    for (const number of [1, maxPart]) {
+      const wire = { number, label: "part" }
+      yield* parts.decoding().succeedEffect(wire, RowPart.make(wire))
+    }
+    const bounds = `Expected a value between 1 and ${maxPart}\n  at ["number"]`
+    yield* parts.decoding().failEffect({ number: 0, label: "part" }, bounds)
+    yield* parts.decoding().failEffect({ number: 1.5, label: "part" }, 'Expected an integer\n  at ["number"]')
+    yield* parts.decoding().failEffect({ number: maxPart + 1, label: "part" }, bounds)
+  })
+)
+
+it("RowPart generates supported part numbers", () => {
+  parts.arbitrary().verifyGeneration()
+})

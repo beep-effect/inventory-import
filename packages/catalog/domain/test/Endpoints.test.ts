@@ -71,6 +71,8 @@ import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
@@ -672,6 +674,9 @@ const Counting = Layer.sync(Answerer, () => {
       schema: Sc
     ): Effect.fn.Return<ModelAnswered<Sc["Type"]>> {
       yield* Ref.update(asked, (n) => n + 1)
+      expect(self.prompt).toBe(
+        'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
+      )
       yield* Effect.annotateCurrentSpan("ai.question", self.name)
       const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(sortByName).pipe(Effect.orDie)
       const answered: ModelAnswered<Sc["Type"]> = {
@@ -766,6 +771,158 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
         expect(A.map(result.data, (item) => item.sku)).toEqual([sku])
         expect([result.total, result.pageCount]).toEqual([2, 2])
       }
+      const filters =
+        '[{"id":"name","value":"Oak","variant":"text","operator":"iLike"},{"id":"name","value":"Steel","variant":"text","operator":"iLike"}]'
+      for (const [joinOperator, search, skus] of [
+        ["or", "", ["AAA-0001", "AAA-0002"]],
+        ["and", "", []],
+        ["or", "Oak", ["AAA-0001"]]
+      ] as const) {
+        const query = yield* S.decodeEffect(ItemQueryParams)({
+          page: "1",
+          perPage: "10",
+          sort: '[{"id":"sku","desc":false}]',
+          filters,
+          joinOperator,
+          search
+        })
+        const result = yield* items.page({ query }).pipe(as(marcus))
+        expect(A.map(result.data, (item) => item.sku)).toEqual(skus)
+        expect(result.total).toBe(skus.length)
+      }
+    })
+  )
+})
+
+layer(Layer.fresh(App))("item facets", (it) => {
+  it.effect(
+    "facets count values and ranges only in the actor's organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const items = yield* itemsEndpoints
+      const local = [
+        {
+          sku: "AAA-0001",
+          name: "Oak Crate",
+          category: "packaging",
+          uom: "EA",
+          unit_cost: "12.50",
+          quantity_on_hand: "10"
+        },
+        {
+          sku: "AAA-0002",
+          name: "Steel Bolt",
+          category: "components",
+          uom: "BX",
+          unit_cost: "3",
+          quantity_on_hand: "200"
+        },
+        {
+          sku: "AAA-0003",
+          name: "Pine Crate",
+          category: "packaging",
+          uom: "EA",
+          unit_cost: "4",
+          quantity_on_hand: "15"
+        }
+      ]
+      const remote = [
+        {
+          sku: "BBB-0001",
+          name: "Nylon Rope",
+          category: "raw-materials",
+          uom: "M",
+          unit_cost: "100",
+          quantity_on_hand: "500"
+        }
+      ]
+      for (const actor of [marcus, elena]) {
+        const view = yield* stage(tableOf({ fileName: "items.csv", lines: actor === marcus ? local : remote })).pipe(
+          as(actor)
+        )
+        yield* imports
+          .commit({
+            params: { id: view.id },
+            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(actor))
+      }
+      const facets = yield* items.facets().pipe(as(marcus))
+      expect(facets.total).toBe(3)
+      expect(facets.category).toEqual([
+        { value: "components", count: 1 },
+        { value: "packaging", count: 2 }
+      ])
+      expect(facets.quantityOnHand).toEqual({ min: O.some(10), max: O.some(200) })
+      expect(facets.unitCost).toEqual({ min: O.some(3), max: O.some(12.5) })
+      const empty = Member.make({ ...marcus, organizationId: OrganizationId.make("org_empty") })
+      const emptyFacets = yield* items.facets().pipe(as(empty))
+      expect(emptyFacets).toEqual({
+        total: 0,
+        category: [],
+        uom: [],
+        isActive: [],
+        lotTracked: [],
+        quantityOnHand: { min: O.none(), max: O.none() },
+        unitCost: { min: O.none(), max: O.none() }
+      })
+    })
+  )
+})
+
+layer(Layer.fresh(App))("decision history after take-back", (it) => {
+  it.effect(
+    "only the decision for the removed item is marked taken back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["takeBack"]>>
+      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const items = yield* itemsEndpoints
+      const view = yield* stage(tableOf({ fileName: "two.csv", lines: A.take(fiveLines, 2) })).pipe(as(marcus))
+      const params = { id: view.id }
+      const confirmed = yield* imports
+        .commit({
+          params,
+          payload: ConfirmRequest.make(
+            {
+              revision: view.revision,
+              madeOn: { "row-2": view.revision, "row-3": view.revision },
+              set: {
+                "row-2": decisionFromFlags({ edits: { name: "Oak Crate, large" } }),
+                "row-3": decisionFromFlags({ edits: { name: "Steel Bolt, large" } })
+              },
+              clear: []
+            },
+            { disableChecks: true }
+          )
+        })
+        .pipe(as(marcus))
+      const takenBackBySku = Effect.map(imports.changes().pipe(as(marcus)), (changes) =>
+        R.fromEntries(A.map(changes, ({ sku, takenBack }) => [sku, takenBack]))
+      )
+      const before = yield* takenBackBySku
+      expect(before).toEqual({ "AAA-0001": false, "AAA-0002": false })
+      const stock = yield* items.list().pipe(as(marcus))
+      const kept = O.getOrThrow(A.findFirst(stock, (item) => item.sku === "AAA-0001"))
+      yield* items
+        .edit({
+          params: { id: kept.id },
+          payload: ItemEdit.make({ ...kept, name: "Oak Crate, edited" })
+        })
+        .pipe(as(marcus))
+      yield* imports.takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } }).pipe(as(marcus))
+      const after = yield* takenBackBySku
+      expect(after).toEqual({ "AAA-0001": false, "AAA-0002": true })
     })
   )
 })

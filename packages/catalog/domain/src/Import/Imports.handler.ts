@@ -702,7 +702,7 @@ export const importsEndpoints = Effect.gen(function* () {
       )
       const confirmed = !DraftStatus.is.open(draft.status)
       const outcomes = confirmed ? yield* imports.outcomes(draft.id, actor.organizationId) : []
-      const tally = (outcome: string): number => A.filter(outcomes, (row) => row.outcome === outcome).length
+      const tally = (outcome: string): number => A.countBy(outcomes, (row) => row.outcome === outcome)
       const history = yield* imports.history(draft.id, actor.organizationId)
       const takeBack = yield* imports.takeBackState(draft.id, actor.organizationId)
       // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
