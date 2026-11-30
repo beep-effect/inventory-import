@@ -22,7 +22,9 @@ export class TestAccountsOffer extends S.Opaque<TestAccountsOffer, { readonly br
     password: S.String.check(S.isMinLength(1), S.isMaxLength(128)).pipe(
       S.annotateKey({ description: "The one password every test account shares; it is in the README" })
     ),
-    accounts: S.Array(TestAccount)
+    accounts: S.Array(
+      S.suspend(() => TestAccount).annotateKey({ description: "One seeded test account offered on the sign-in page" })
+    )
       .check(S.isMaxLength(50))
       .pipe(S.annotateKey({ description: "The test accounts this copy's database holds" }))
   }).pipe($I.annoteSchema("TestAccountsOffer", { description: "The test accounts to offer and their password." }))

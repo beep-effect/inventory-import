@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
@@ -17,7 +18,7 @@ const inRepository = Effect.gen(function* () {
 })
 
 const notRead =
-  ".agents/, scratchpad/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/primitive/types/, packages/foundation/modeling/identity/, packages/foundation/modeling/schema/, packages/foundation/modeling/utils/ and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
+  ".agents/, scratchpad/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/modeling/identity/src/Defect.ts and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
 const clean = `out: throw:check OK  no throw statement is written (${notRead})`
 const refused = `err: throw:check FAIL  a throw statement is written. Write what each line says instead (${notRead}):`
 const instead =
@@ -26,9 +27,47 @@ const thrown = `a throw statement: write ${instead}`
 const inExample = `a throw statement in a doc comment's example: show ${instead}`
 const helperOutside = "@beep/test-throw is named outside a test: only a test double may throw, and only through it"
 
+type OffOptions = { readonly rules?: string }
+
 /** A comment that turns rules off, put together here so this file holds none itself: the laws read it too. */
-const off = (tool: "oxlint" | "eslint", scope: "" | "-next-line" | "-line", rules = "") =>
-  Str.trim(`${tool}-disable${scope} ${rules}`)
+const off: {
+  (
+    scope: "" | "-next-line" | "-line",
+    options: OffOptions
+  ): (
+    tool: "oxlint" | "eslint"
+  ) =>
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}`
+  (
+    tool: "oxlint" | "eslint",
+    scope: "" | "-next-line" | "-line",
+    options: OffOptions
+  ):
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}`
+} = dual(
+  3,
+  (
+    tool: "oxlint" | "eslint",
+    scope: "" | "-next-line" | "-line",
+    { rules = "" }: OffOptions
+  ):
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}` => Str.trim(`${tool}-disable${scope} ${rules}`)
+)
 
 // What replaces a throw statement, and the word where it is no statement: an Error built and not thrown, a
 // generator's `.throw`, a key, a string, a comment, a name, and `Effect.die` in a doc comment's example.
@@ -203,18 +242,17 @@ describe("laws throw", () => {
           "scratchpad/src/idea.ts": script,
           "packages/foundation/ui-system/ui/src/components/tour.tsx": script,
           "packages/foundation/ui-system/ui/src/hooks/use-store.ts": script,
-          "packages/foundation/primitive/types/src/TString.types.ts": script,
-          "packages/foundation/modeling/identity/src/Id.ts": script,
-          "packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts": script,
-          "packages/foundation/modeling/utils/test/Schema.test.ts": script,
+          "packages/foundation/modeling/identity/src/Defect.ts": script,
           "packages/foundation/testing/test-throw/src/throwInTest.ts": script
         },
         inRepository
       )
       expect(printed(report)).toEqual([clean])
-      // Each is named from the root, and the helper's folder only by its one file.
+      // Each is named from the root, and the helper's and the kit's folders only by their one file each.
       const beside = yield* inTree(
         {
+          "packages/foundation/modeling/identity/src/Id.ts": script,
+          "packages/foundation/primitive/types/src/TString.types.ts": script,
           "packages/foundation/ui-system/ui/src/Theme.ts": script,
           "packages/foundation/testing/test-throw/src/other.ts": script,
           "packages/notes/scratchpad/Idea.ts": script
@@ -223,6 +261,8 @@ describe("laws throw", () => {
       )
       expect(printed(beside)).toEqual([
         refused,
+        `err: packages/foundation/modeling/identity/src/Id.ts:2  ${thrown}`,
+        `err: packages/foundation/primitive/types/src/TString.types.ts:2  ${thrown}`,
         `err: packages/foundation/testing/test-throw/src/other.ts:2  ${thrown}`,
         `err: packages/foundation/ui-system/ui/src/Theme.ts:2  ${thrown}`,
         `err: packages/notes/scratchpad/Idea.ts:2  ${thrown}`
@@ -233,11 +273,11 @@ describe("laws throw", () => {
   it.effect("refuses a comment that turns a rule against throw off, and is not turned off by it", () =>
     Effect.gen(function* () {
       const file = "packages/client/src/Tab.ts"
-      const silenced = `// ${off("eslint", "-next-line", "no-throw-literal")}
+      const silenced = `// ${off("eslint", "-next-line", { rules: "no-throw-literal" })}
 throw "no"
-/* ${off("oxlint", "")} */
-// ${off("oxlint", "-line", "typescript/only-throw-error -- legacy")}
-// ${off("eslint", "-next-line", "no-console")}
+/* ${off("oxlint", "", {})} */
+// ${off("oxlint", "-line", { rules: "typescript/only-throw-error -- legacy" })}
+// ${off("eslint", "-next-line", { rules: "no-console" })}
 throw new Error("no")
 `
       const report = yield* inTree({ [file]: silenced }, inRepository)

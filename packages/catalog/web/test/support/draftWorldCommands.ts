@@ -54,11 +54,15 @@ import {
   withoutAccept
 } from "./draftWorldParts.ts"
 
-const staleOn = (world: World, madeOn: O.Option<number>): boolean =>
+const staleOn: {
+  (madeOn: O.Option<number>): (world: World) => boolean
+  (world: World, madeOn: O.Option<number>): boolean
+} = dual(2, (world: World, madeOn: O.Option<number>): boolean =>
   O.match(madeOn, {
     onNone: () => world.current.server.matchedAt > 0,
     onSome: (revision) => revision < world.current.server.matchedAt
   })
+)
 
 export const runIn: {
   (command: Command): (world: World) => void
@@ -558,19 +562,33 @@ export const runIn: {
   })
 })
 
-const latestSent = (world: World, row: string, value: Value, isWaiting: (side: Side) => boolean): boolean =>
-  !R.has(world.current.draft.unsent, row) &&
-  !O.exists(O.fromUndefinedOr(world.current.draft.lines[row]?.sides), A.some(isWaiting)) &&
-  O.exists(world.current.draft.flight, (flight) => R.has(flight.rows, row)) &&
-  O.exists(R.get(world.current.made, row), (decisions) => A.some(decisions, (made) => isPartOf(made, value)))
+const latestSent: {
+  (row: string, value: Value, isWaiting: (side: Side) => boolean): (world: World) => boolean
+  (world: World, row: string, value: Value, isWaiting: (side: Side) => boolean): boolean
+} = dual(
+  4,
+  (world: World, row: string, value: Value, isWaiting: (side: Side) => boolean): boolean =>
+    !R.has(world.current.draft.unsent, row) &&
+    !O.exists(O.fromUndefinedOr(world.current.draft.lines[row]?.sides), A.some(isWaiting)) &&
+    O.exists(world.current.draft.flight, (flight) => R.has(flight.rows, row)) &&
+    O.exists(R.get(world.current.made, row), (decisions) => A.some(decisions, (made) => isPartOf(made, value)))
+)
 
 /** True when the person's latest decision of a row is the one sent: nothing was decided of it since. */
-const latestIs = (world: World, row: string, value: Value): boolean =>
+const latestIs: {
+  (row: string, value: Value): (world: World) => boolean
+  (world: World, row: string, value: Value): boolean
+} = dual(3, (world: World, row: string, value: Value): boolean =>
   latestSent(world, row, value, (side) => O.isNone(side.refused))
+)
 
 /**
  * True when the decision of a row this tab sent is the latest of this tab's: nothing was decided of it here since (a
  * closed tab's decision beside it on its line is not this tab's).
  */
-const latestHere = (world: World, row: string, value: Value): boolean =>
+const latestHere: {
+  (row: string, value: Value): (world: World) => boolean
+  (world: World, row: string, value: Value): boolean
+} = dual(3, (world: World, row: string, value: Value): boolean =>
   latestSent(world, row, value, (side) => side.here && O.isNone(side.refused))
+)

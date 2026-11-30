@@ -1,0 +1,141 @@
+/**
+ * Prepare the server command for one confirm press using the projected draft and its comparison items.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Schedule from "effect/Schedule"
+import * as Tuple from "effect/Tuple"
+
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import type { Invariant } from "@inventory/kernel/Invariant"
+
+import { reviewDraft } from "../Draft/DraftReview.rules.ts"
+import { DraftStore } from "../Draft/DraftStore.port.ts"
+import type { ImportNotFound } from "../Import/Import.rejection.ts"
+import { notThere } from "../Import/ImportReader.rules.ts"
+import * as ConfirmImport from "../Import/commands/ConfirmImport.command.ts"
+import type { Digest } from "../Import/values/Digest.value.ts"
+import type { Change } from "../values/Change.value.ts"
+import type { ImportKey } from "../values/ImportKey.id.ts"
+import { PlannedRow } from "../values/PlannedRow.value.ts"
+import { confirmPlan, plannedItems } from "./Confirm.rules.ts"
+import { confirmPicture, digestOf } from "./ConfirmDigest.rules.ts"
+import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
+import { ConfirmStillSaving } from "./ConfirmStillSaving.rejection.ts"
+import { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
+
+/** Wait for the stored draft place to cover the last committed change, for up to 10 seconds by default. */
+export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* <E, R>(input: {
+  readonly readLastChange: Effect.Effect<Change, E, R>
+  readonly readPlace: Effect.Effect<Change>
+  readonly timeout?: Duration.Input
+}): Effect.fn.Return<void, ConfirmStillSaving | E, R> {
+  const timeout = O.match(O.fromUndefinedOr(input.timeout), {
+    onNone: () => Duration.seconds(10),
+    onSome: identity
+  })
+  const last = yield* input.readLastChange
+  yield* Effect.repeat(input.readPlace, {
+    schedule: Schedule.spaced(Duration.millis(25)),
+    until: (place) => place >= last
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: timeout,
+      orElse: () => Effect.fail(ConfirmStillSaving.make({}))
+    })
+  )
+})
+
+/**
+ * Prepare a confirm for an already authorized import. The handler supplies a current aggregate change, the
+ * stored items with the ids and revisions used for comparison, and display names for the draft's decision makers.
+ * Send the returned input using the same command id. Replays use the first staged input, including its place and
+ * digest, even if the first send already advanced the import.
+ */
+export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(input: {
+  readonly importId: ImportKey
+  readonly commandId: ConfirmId
+  readonly seen: Change
+  readonly shown: Digest
+  readonly readLastChange: Effect.Effect<Change, E, R>
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>>
+  readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>>
+  readonly timeout?: Duration.Input
+}): Effect.fn.Return<
+  ConfirmImport.Command,
+  E | ConfirmStillSaving | ImportNotFound | Invariant,
+  R | DraftStore | ConfirmPlanStore
+> {
+  const drafts = yield* DraftStore
+  const plans = yield* ConfirmPlanStore
+  const first = yield* plans.get(input.commandId)
+  const staged = yield* O.match(first, {
+    onSome: Effect.succeed,
+    onNone: Effect.fn("Confirm.buildPlan")(function* (): Effect.fn.Return<
+      StagedConfirmPlan,
+      E | ConfirmStillSaving | Invariant,
+      R
+    > {
+      yield* waitForDraftRows({
+        ...input,
+        readPlace: Effect.map(drafts.read(input.importId), (read) => read.place.change)
+      })
+      const written = yield* drafts.read(input.importId)
+      const facts = yield* drafts.facts(input.importId)
+      const compared = yield* drafts.compared(input.importId)
+      const storedItems = yield* input.readStoredItems
+      const { current } = reviewDraft({
+        written,
+        facts,
+        compared: { ...compared, storedItems: A.map(storedItems, fieldsOf) }
+      })
+      const picture = confirmPicture({ rows: current.rows, storedItems })
+      const digest = yield* digestOf(picture)
+      const names = yield* Effect.forEach(
+        A.dedupe(A.map(written.decisions, (row) => row.by)),
+        (by) =>
+          Effect.map(
+            input.readAuthor(by),
+            O.map((name) => Tuple.make(by, name))
+          ),
+        { concurrency: 1 }
+      )
+      const authors = R.fromEntries(A.getSomes(names))
+      return yield* plans.stage(
+        StagedConfirmPlan.make({
+          commandId: input.commandId,
+          seen: input.seen,
+          shown: input.shown,
+          planAt: written.place.change,
+          digest,
+          plan: confirmPlan({ draft: input.importId, review: current, authors }),
+          replacements: A.flatMap(picture, (row) =>
+            row.update ? A.fromOption(O.map(row.compared, ([target]) => target)) : []
+          )
+        })
+      )
+    })
+  })
+  if (staged.plan.draft !== input.importId) return yield* notThere
+  const items = plannedItems(staged.plan)
+  return ConfirmImport.Command.make({
+    importId: staged.plan.draft,
+    seen: staged.seen,
+    shown: staged.shown,
+    planAt: staged.planAt,
+    plan: staged.digest,
+    created: A.filter(items, PlannedRow.guards.ready).length,
+    updated: A.filter(items, PlannedRow.guards.update).length,
+    already: A.filter(staged.plan.rows, PlannedRow.guards.already).length,
+    notImported: A.filter(staged.plan.rows, PlannedRow.guards.notImported).length
+  })
+})

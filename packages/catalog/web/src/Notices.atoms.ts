@@ -14,7 +14,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import { identity } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -42,8 +42,12 @@ interface Member {
 /** How long a record is kept for a tab that does not come back, and for how many tabs of one member at most. */
 const keptFor = { days: 30, tabs: 20, imports: 20 } as const
 
-const keyOf = (of: Member, tab: string): string =>
+const keyOf: {
+  (tab: string): (of: Member) => string
+  (of: Member, tab: string): string
+} = dual(2, (of: Member, tab: string): string =>
   progressKey({ organizationId: of.organizationId, memberId: of.id, screen: `notices:${tab}` })
+)
 
 const noticesAt = Atom.family((key: string) =>
   kept({ key, schema: NoticesKept, defaultValue: (): NoticesKept => O.none() })
@@ -55,13 +59,22 @@ const listOf = (stored: NoticesKept): ReadonlyArray<Notice> => O.match(stored, {
 const isNamed = (one: Notice): boolean => Notice.guards.TakenUp(one) && O.contains(one.named, true)
 
 /** True for two notices about the same import that say the same thing happened to it. */
-const sameNotice = (one: Notice, other: Notice): boolean =>
-  one.importId === other.importId &&
-  Notice.guards.TakenUp(one) === Notice.guards.TakenUp(other) &&
-  isNamed(one) === isNamed(other)
+const sameNotice: {
+  (other: Notice): (one: Notice) => boolean
+  (one: Notice, other: Notice): boolean
+} = dual(
+  2,
+  (one: Notice, other: Notice): boolean =>
+    one.importId === other.importId &&
+    Notice.guards.TakenUp(one) === Notice.guards.TakenUp(other) &&
+    isNamed(one) === isNamed(other)
+)
 
 /** Two notices of the same thing as one: the rows of both, and the file's name where either knows it. */
-const together = (before: Notice, now: Notice): Notice => {
+const together: {
+  (now: Notice): (before: Notice) => Notice
+  (before: Notice, now: Notice): Notice
+} = dual(2, (before: Notice, now: Notice): Notice => {
   const fileName = O.orElse(now.fileName, () => before.fileName)
   if (Notice.guards.TakenUp(before) && Notice.guards.TakenUp(now)) {
     return { ...now, fileName, rows: A.dedupe([...before.rows, ...now.rows]) }
@@ -71,23 +84,29 @@ const together = (before: Notice, now: Notice): Notice => {
     return { ...now, fileName, ...named, theirs: O.some(named.theirs) }
   }
   return now
-}
+})
 
 /** The notices with one more: together with the one that says the same of the same import, the newest ones kept. */
-const withNotice = (stored: NoticesKept, notice: Notice): NoticesKept => {
+const withNotice: {
+  (notice: Notice): (stored: NoticesKept) => NoticesKept
+  (stored: NoticesKept, notice: Notice): NoticesKept
+} = dual(2, (stored: NoticesKept, notice: Notice): NoticesKept => {
   const before = listOf(stored)
   const now = O.match(
     A.findFirst(before, (one) => sameNotice(one, notice)),
     { onNone: () => notice, onSome: (one) => together(one, notice) }
   )
   return O.some(A.takeRight([...A.filter(before, (one) => !sameNotice(one, notice)), now], keptFor.imports))
-}
+})
 
 /** When the newest notice of a record was left, in milliseconds. */
 const newest = (stored: NoticesKept): number => A.reduce(listOf(stored), 0, (latest, one) => Math.max(latest, one.at))
 
 /** Records of tabs that did not come back: the member's older than 30 days go, and all but the newest 20. */
-const bounding = (storage: Storage, of: Member): void => {
+const bounding: {
+  (of: Member): (storage: Storage) => void
+  (storage: Storage, of: Member): void
+} = dual(2, (storage: Storage, of: Member): void => {
   const prefix = progressKey({ organizationId: of.organizationId, memberId: of.id, screen: "notices:" })
   const records: Array<{ readonly key: string; readonly at: number }> = []
   for (let index = 0; index < storage.length; index += 1) {
@@ -103,7 +122,7 @@ const bounding = (storage: Storage, of: Member): void => {
   A.forEach(newestFirst, (record, n) => {
     if (n >= keptFor.tabs || record.at < oldest) storage.removeItem(record.key)
   })
-}
+})
 
 /**
  * Leaves a notice for one tab of a member's: this tab says it at once, another when it loads again. Another tab's is
@@ -122,7 +141,7 @@ const leave = (input: {
   // Storage refused (full, or turned off): the decisions are with the tab that took them up, and only this is not said.
   sharedStorage.attempt((storage) => {
     if (!here) {
-      const text = noticesText(withNotice(noticesFromText(storageText(key)(storage)), notice))
+      const text = pipe(storageText(key)(storage), noticesFromText, withNotice(notice), noticesText)
       O.map(text, (kept) => storage.setItem(key, kept))
     }
     bounding(storage, of)

@@ -19,6 +19,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -289,7 +290,10 @@ export declare namespace PatchesCheckFinding {
  */
 export const installedTask = "//#patches:installed"
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+const plural: {
+  (one: string, many: string): (count: number) => string
+  (count: number, one: string, many: string): string
+} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
 /**
  * The line each finding prints.

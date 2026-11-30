@@ -12,6 +12,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import type { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
 import {
@@ -67,8 +68,10 @@ const output = Flag.String("output").pipe(
  * passed on a release branch. It says whether that commit carries a release tag that may deploy, and tells the
  * workflow which.
  */
-export const releaseVerifyHeadCommand = Command.make("verify-head", { branch, commit, output }, (args) =>
-  Effect.gen(function* () {
+export const releaseVerifyHeadCommand = Command.make(
+  "verify-head",
+  { branch, commit, output },
+  Effect.fnUntraced(function* (args): Effect.fn.Return<number, RepoError | CheckFailed, Repo> {
     const repo = yield* Repo
     const findings = yield* verifyHead({ branch: args.branch, commit: args.commit })
     const tag = deployable(findings)

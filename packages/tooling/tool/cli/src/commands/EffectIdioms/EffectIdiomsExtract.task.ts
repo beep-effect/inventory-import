@@ -119,13 +119,17 @@ const patternMatchOf =
     )
   }
 
-const patternTarget = (exportsMap: ExportsMap, subpath: string): O.Option<O.Option<string>> =>
+const patternTarget: {
+  (subpath: string): (exportsMap: ExportsMap) => O.Option<O.Option<string>>
+  (exportsMap: ExportsMap, subpath: string): O.Option<O.Option<string>>
+} = dual(2, (exportsMap: ExportsMap, subpath: string): O.Option<O.Option<string>> =>
   pipe(
     A.getSomes(A.map(R.keys(exportsMap), patternMatchOf(subpath))),
     A.sort(byMostSpecific),
     A.head,
     O.flatMap((match) => O.map(R.get(exportsMap, match.key), O.map(Str.replaceAll("*", match.middle))))
   )
+)
 
 /**
  * Resolve a subpath through a package `exports` map the way Node does for
@@ -153,7 +157,10 @@ const isBarrelOrInternal = (leaf: string): boolean => {
   return A.contains(segments, "internal") || O.contains(A.last(segments), "index")
 }
 
-const publicLeaves = (exportsMap: ExportsMap, shipped: ReadonlyArray<string>) =>
+const publicLeaves: {
+  (exportsMap: ExportsMap): (shipped: ReadonlyArray<string>) => ReadonlyArray<string>
+  (shipped: ReadonlyArray<string>, exportsMap: ExportsMap): ReadonlyArray<string>
+} = dual(2, (shipped: ReadonlyArray<string>, exportsMap: ExportsMap): ReadonlyArray<string> =>
   pipe(
     A.map(shipped, Str.replaceAll("\\", "/")),
     A.filter(Str.endsWith(JS_EXTENSION)),
@@ -164,6 +171,7 @@ const publicLeaves = (exportsMap: ExportsMap, shipped: ReadonlyArray<string>) =>
         O.contains(resolvePackageExport(exportsMap, `./${leaf}`), `./dist/${leaf}${JS_EXTENSION}`)
     )
   )
+)
 
 const readSummary = Effect.fn("EffectIdioms.readSummary")(function* (
   file: string
@@ -187,7 +195,7 @@ const readEffectLeaves = Effect.fn("EffectIdioms.readEffectLeaves")(function* (
     .readDirectory(path.join(effectRoot, "dist"), { recursive: true })
     .pipe(mapFileError("could not list effect/dist"))
   const modules = yield* Effect.forEach(
-    publicLeaves(manifest.exports, shipped),
+    publicLeaves(shipped, manifest.exports),
     (leaf) =>
       Effect.map(readSummary(path.join(effectRoot, "src", `${leaf}.ts`)), (summary) =>
         EffectInstalledModule.make({

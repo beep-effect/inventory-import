@@ -20,6 +20,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpRouter from "effect/http/HttpRouter"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { betterAuth } from "better-auth"
 import { createAuthEndpoint } from "better-auth/api"
@@ -38,7 +39,10 @@ import {
 import { Credentials } from "@beep/better-auth/ClientSchema"
 import { throwInTest } from "@beep/test-throw"
 
+import { $BetterAuthId } from "../src/internal/identity.ts"
 import { authServerOptions, origin } from "./support/browser.ts"
+
+const $I = $BetterAuthId.create("BetterAuthLayerTest")
 
 const spans: Array<Tracer.NativeSpan> = []
 const recording = (target: Array<Tracer.NativeSpan>) =>
@@ -53,12 +57,21 @@ const recording = (target: Array<Tracer.NativeSpan>) =>
     })
   )
 
-const warnings: Array<unknown> = []
-const warningLog = Logger.layer([
-  Logger.make(({ logLevel, message }) => {
-    if (logLevel === "Warn") warnings.push(message)
-  })
-])
+/** A warning as `Logger.consoleStructured` writes it to the console: one object, its message as data. */
+class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique symbol }>()(
+  S.Struct({
+    level: S.Literal("WARN").pipe(S.annotateKey({ description: "The level the structured logger names" })),
+    message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" }))
+  }).pipe($I.annoteSchema("LoggedWarning", { description: "A warning the structured logger wrote" }))
+) {}
+
+/** The structured logger in place of the default one, writing to the test's console (`TestConsole`). */
+const structuredLogs = Logger.layer([Logger.consoleStructured])
+
+/** What each warning the test's console holds said, in order: the layer's own included, since it is built there. */
+const warned = Effect.map(TestConsole.logLines, (lines) =>
+  A.map(A.filter(lines, S.is(LoggedWarning)), (warning) => warning.message)
+)
 
 const generatedKeys: Array<Redacted.Redacted<string>> = []
 const oversizedTemplate = `/synthetic-${Str.repeat(191)("x")}`
@@ -136,14 +149,15 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
   return response.status
 })
 
-layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), warningLog))))("development auth", (it) => {
+layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), structuredLogs))))("development auth", (it) => {
   it.effect("generates one 32-byte signing key and warns once, across repeated requests", () =>
     Effect.gen(function* () {
       const auth = yield* BetterAuth
       yield* auth.handle(new Request(`${origin}/api/auth/ok`))
       yield* auth.handle(new Request(`${origin}/api/auth/ok`))
+      const warnings = yield* warned
       expect(warnings).toEqual([
-        ["BETTER_AUTH_SECRET is not set: using a random one, so sessions end when the server restarts."]
+        "BETTER_AUTH_SECRET is not set: using a random one, so sessions end when the server restarts."
       ])
       expect(generatedKeys).toHaveLength(1)
       const generated = A.head(generatedKeys)

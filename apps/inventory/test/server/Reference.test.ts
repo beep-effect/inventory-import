@@ -92,8 +92,9 @@ const priya = Member.make({
 })
 
 layer(appAs(dana))("a handler that dies", (it) => {
-  it.effect("answers 500 with its trace id in the reference header, and the defect's line carries the same id", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answers 500 with its trace id in the reference header, and the defect's line carries the same id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const answer = yield* send({
         method: "POST",
         path: "/api/v1/system/ai-check",
@@ -114,8 +115,9 @@ layer(appAs(dana))("a handler that dies", (it) => {
 })
 
 layer(appAs(priya))("a refusal", (it) => {
-  it.effect("carries no reference: a 403 is the app working", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "carries no reference: a 403 is the app working",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const refused = yield* send({
         method: "POST",
         actingAs: O.none(),
