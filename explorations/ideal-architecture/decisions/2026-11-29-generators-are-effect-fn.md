@@ -22,7 +22,8 @@ What the law found once written: 1917 places, 13 in source code and 1904 in test
 Answer ("I chose; the agent recommended the same"): **a ledger for the tests.** `fn-return:check` gains a second
 reader (`generatorsWrapped`) that refuses every function, not itself a generator, that returns `Effect.gen(…)`, chained
 or not, in source and tests alike. The pull request that adds it migrates the 13 source places. The tests are held in
-`packages/tooling/tool/cli/ledgers/fn-gen.json` at today's counts, a number that only falls, and
+`packages/tooling/tool/cli/ledgers/fn-gen.json` at today's counts (1927 places in 252 files once main's newer tests
+were merged), a number that only falls, and
 `goals/fn-gen-everywhere` sweeps them file by file until the ledger is deleted.
 
 What stays as it was: a value (`const run = Effect.gen(…)`, `Layer.effect(X, Effect.gen(…))`) is not a function and is

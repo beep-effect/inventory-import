@@ -14,7 +14,7 @@ from: explorations/ideal-architecture
 passed `bun run check`: `fn-return:check` read only generators already handed to `Effect.fn`. Benjamin chose on
 2026-11-29 ([generators are Effect.fn](../../explorations/ideal-architecture/decisions/2026-11-29-generators-are-effect-fn.md))
 that the law refuses every function returning `Effect.gen(…)`. The source places were fixed when the law landed. The
-tests' 1904 places in 246 files are held by `packages/tooling/tool/cli/ledgers/fn-gen.json`; this goal sweeps them and
+tests' 1927 places in 252 files (after main's merge of 2026-11-29) are held by `packages/tooling/tool/cli/ledgers/fn-gen.json`; this goal sweeps them and
 deletes it.
 
 ## Non-goals

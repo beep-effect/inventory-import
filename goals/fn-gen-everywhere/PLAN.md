@@ -16,7 +16,7 @@ from: explorations/ideal-architecture
 | --- | --- | --- | --- |
 | 1 | Benjamin's answer written down ([generators are Effect.fn](../../explorations/ideal-architecture/decisions/2026-11-29-generators-are-effect-fn.md)) | Benjamin | done |
 | 2 | The law's second reader with its ledger, its tests, SH-2 and `docs/laws.md`; the 13 source places rewritten | agent | done |
-| 3 | Lanes, a package each, largest first: `packages/tooling/tool/cli` (617 places, 71 files), `packages/ontology` (238, 7), `packages/catalog/web` (215, 31), `apps/inventory` (205, 47), `packages/catalog/domain` (181, 22), `packages/foundation/modeling` (171, 8), `packages/client` (50, 11), and the rest together (227, 49) | volume pool, then agent | todo |
+| 3 | Lanes, a package each, largest first: `packages/tooling/tool` (623 places, 74 files), `packages/catalog` (442, 66), `packages/ontology` (238, 7), `apps/inventory` (205, 47), `packages/foundation/modeling` (171, 8), `packages/drivers` (95, 13), `packages/client` (50, 11), and the rest together (103, 26) | volume pool, then agent | todo |
 | 4 | Close: the ledger empty and deleted, `fnGenSpec.ledger` set to `O.none()`, `bun run check:full`, the closing note | agent | todo |
 
 The counts are from 2026-11-29. A lane runs `bun run beep laws places <folder>`, rewrites each place in SH-2's form,
