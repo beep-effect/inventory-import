@@ -2,12 +2,15 @@
  * The service binding, as a test has it: an `HttpClient` whose every request is answered by the model Worker's own
  * `fetch` in this process, with no socket and no deploy. A Worker reaches the model's Worker the same way over its
  * binding (a request in, a response out), so a client given this one sends what the site's Worker will send. And the
- * session the tests run behind: one header names a person below, and a call with none is refused. And the kernel's
- * session lookup those tests give the usage model's view: the people below are still in their organizations.
+ * kernel's session lookup the tests run the Worker's own sessions over: one header names a person below, a call with
+ * none is refused, and the people below are still in their organizations. And the
+ * twins of the catalog's two stores, for a test that hosts the catalog without a D1 database: a test only, since the
+ * Worker hosts it on D1 (`catalogStoresOn`).
  *
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -20,13 +23,15 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { HttpEffect } from "alchemy/Http"
 
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
-import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
+import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
+import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 
 /** An editor of one organization, and an admin of another. */
 export const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
@@ -37,49 +42,51 @@ const people = HashMap.make(["ana", ana], ["hal", hal])
 /** The header a test call names its person in. */
 const header = "x-test-person"
 
+/** The member record of a person above. */
+const memberOf = (actor: Actor): Member =>
+  Member.make({
+    id: MemberId.make(actor.memberId),
+    name: `Member ${actor.memberId}`,
+    role: actor.role,
+    organizationId: OrganizationId.make(actor.organizationId),
+    organizationName: `Organization ${actor.organizationId}`
+  })
+
 /** The headers of a call made as `actor`. */
 export const as = (actor: Actor) => ({ headers: { [header]: actor.memberId } })
 
-/** `Session` as the tests run it: the person the header names, or `NotSignedIn`. */
-export const SessionTest = Layer.succeed(Session, (effect, { headers }) =>
-  O.match(
-    O.flatMap(Headers.get(headers, header), (name) => HashMap.get(people, name)),
-    {
-      onNone: () => Effect.fail(NotSignedIn.make({ reason: "The test names no person of this model." })),
-      onSome: (actor) => Effect.provideService(effect, CurrentActor, actor)
-    }
-  )
-)
-
 /**
- * The kernel's `SessionLookup` behind the test session: a member asked about is still in while the people above hold
- * them in that organization. It reads no session, since `SessionTest` names who acts.
+ * The kernel's `SessionLookup` the tests run the Worker's own sessions over: a call's verdict is the person its header
+ * names, or `NotSignedIn`, and a member asked about is still in while the people above hold them in that organization.
  */
 export const PeopleStillIn = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
-    function* (): Effect.fn.Return<never, NotSignedIn> {
-      return yield* NotSignedIn.make({ reason: "The test reads no session." })
-    }
-  )
+  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
+    headers: Headers.Headers
+  ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
+    const named = yield* O.flatMap(Headers.get(headers, header), (name) => HashMap.get(people, name)).pipe(
+      Effect.fromOption,
+      Effect.mapError(() => NotSignedIn.make({ reason: "The test names no person of this model." }))
+    )
+    const at = yield* DateTime.now
+    return SessionVerdict.judged({ member: memberOf(named), at, sessionEnds: O.none() })
+  })
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
     function* (asked): Effect.fn.Return<O.Option<Member>> {
       return yield* Effect.succeed(
         O.filter(HashMap.get(people, asked.id), (actor) => actor.organizationId === asked.organizationId).pipe(
-          O.map((actor) =>
-            Member.make({
-              id: MemberId.make(actor.memberId),
-              name: `Member ${actor.memberId}`,
-              role: actor.role,
-              organizationId: OrganizationId.make(actor.organizationId),
-              organizationName: `Organization ${actor.organizationId}`
-            })
-          )
+          O.map(memberOf)
         )
       )
     }
   )
   return SessionLookup.of({ verdictOf, memberNow })
 })
+
+/**
+ * The catalog's `DraftStore` and `ItemRowStore` as their twins in memory, each test its own: what a fast test of the
+ * Worker's composition gives `modelsOn` in place of the D1 stores.
+ */
+export const CatalogTwins = Layer.mergeAll(draftRowsMemory, itemRowsMemory)
 
 /**
  * A client whose requests the Worker's `fetch` answers in process, in `scope`: a response's body may be read after

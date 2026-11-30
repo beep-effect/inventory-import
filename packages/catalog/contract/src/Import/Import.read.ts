@@ -19,6 +19,7 @@ import { RowId } from "../values/RowId.id.ts"
 import { ColumnMatch } from "./values/ColumnMatch.value.ts"
 import { ImportEvent } from "./values/ImportEvent.value.ts"
 import { ImportResult } from "./values/ImportResult.value.ts"
+import { ImportStatus } from "./values/ImportStatus.value.ts"
 import { MappingChoice } from "./values/MappingChoice.value.ts"
 import { MatchTakeBack } from "./values/MatchTakeBack.value.ts"
 import { PastImport } from "./values/PastImport.value.ts"
@@ -37,7 +38,7 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       description: "The file's name as it was chosen",
       examples: ["items_messy.csv"]
     }),
-    status: S.Literals(["open", "imported", "takenBack"]).annotateKey({
+    status: ImportStatus.annotateKey({
       description: "Under review, confirmed, or confirmed and then taken back"
     }),
     startedBy: personName("Who uploaded the file"),
@@ -100,7 +101,7 @@ export declare namespace ImportView {
   export interface Encoded {
     readonly id: string
     readonly fileName: string
-    readonly status: "open" | "imported" | "takenBack"
+    readonly status: ImportStatus.Encoded
     readonly startedBy: string
     readonly createdAt: string
     readonly rowCount: number

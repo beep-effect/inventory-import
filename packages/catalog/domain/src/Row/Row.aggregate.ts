@@ -19,7 +19,11 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 
 import * as RowState from "./Row.state.ts"
-import { ARowIsUndecidedOnlyWhenNothingWasUnder, ARowNeverChangesImportOrOrganization } from "./Row.transition.ts"
+import {
+  ARowIsUndecidedOnlyWhenNothingWasUnder,
+  ARowKeepsTheSizeOfBelow,
+  ARowNeverChangesImportOrOrganization
+} from "./Row.transition.ts"
 import * as RowDecided from "./events/RowDecided.event.ts"
 import * as StepUndone from "./events/StepUndone.event.ts"
 import { noUndo } from "./values/Undone.value.ts"
@@ -45,7 +49,11 @@ export class Row extends Domain.Aggregate(
       TheSizeOfFlagsIsTrue: RowState.TheSizeOfFlagsIsTrue,
       TheSizeOfLabelIsTrue: RowState.TheSizeOfLabelIsTrue
     },
-    transitions: { ARowIsUndecidedOnlyWhenNothingWasUnder, ARowNeverChangesImportOrOrganization },
+    transitions: {
+      ARowIsUndecidedOnlyWhenNothingWasUnder,
+      ARowNeverChangesImportOrOrganization,
+      ARowKeepsTheSizeOfBelow
+    },
     events: [RowDecided.Event, StepUndone.Event],
     evolve: { RowDecided: RowDecided.evolve, StepUndone: StepUndone.evolve }
   },

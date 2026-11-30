@@ -39,10 +39,9 @@ class SuggestedByRule extends S.Opaque<SuggestedByRule, { readonly brand: unique
 ) {}
 
 /** Who made a suggestion: a model, named, or a rule. */
-export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(SuggestedByModel, SuggestedByRule)).pipe(
-  S.annotate({ identifier: "SuggestionBy", description: "Who suggested it: a model, named, or a rule" }),
-  S.toTaggedUnion("kind")
-)
+export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(SuggestedByModel, SuggestedByRule))
+  .annotate({ identifier: "SuggestionBy", description: "Who suggested it: a model, named, or a rule" })
+  .pipe(S.toTaggedUnion("kind"))
 /** The decoded value of `SuggestionBy`. */
 export type SuggestionBy = typeof SuggestionBy.Type
 /** `SuggestionBy` on the wire. */
