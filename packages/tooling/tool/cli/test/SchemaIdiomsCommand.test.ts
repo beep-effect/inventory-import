@@ -8,6 +8,8 @@ import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
+import type { Scope } from "effect/Scope"
 import * as Str from "effect/String"
 import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
@@ -99,8 +101,13 @@ const fixtureRepository = Effect.gen(function* () {
 })
 
 layer(TestLayer, { timeout: "180 seconds" })((it) => {
-  it.effect("summarises, writes, checks and looks up the index of the installed effect", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "summarises, writes, checks and looks up the index of the installed effect",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | PlatformError | CliError.CliError | CheckFailed,
+      Scope | Digest.Digest | Command.Environment
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = yield* fixtureRepository
@@ -133,8 +140,13 @@ layer(TestLayer, { timeout: "180 seconds" })((it) => {
     })
   )
 
-  it.effect("refuses --write with --check, hints a file, skips a test file and prints usage for the bare group", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses --write with --check, hints a file, skips a test file and prints usage for the bare group",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | PlatformError | CliError.CliError | CheckFailed,
+      Scope | Digest.Digest | Command.Environment
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = yield* fixtureRepository

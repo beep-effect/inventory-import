@@ -277,6 +277,65 @@ describe("TanStack Form with the definition as its validator", () => {
       expect(result.value).toBe(said)
     })
   )
+
+  it.effect(
+    "hands what the submit returned to the screen's onDone once it succeeded, and nothing after a refusal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const done: Array<string> = []
+      // As `useForm` does with its `onDone`: every submission written with it.
+      const withDone = (values: SupplierValues) => {
+        const registry = AtomRegistry.make()
+        registry.mount(supplierForm.submit)
+        const form = new FormApi({
+          ...supplierForm.options(values),
+          onSubmit: supplierForm.onSubmit((submission) =>
+            registry.set(supplierForm.submit, { ...submission, onDone: (said) => done.push(said) })
+          )
+        })
+        form.mount()
+        new FieldApi({ form, name: "name" }).mount()
+        return form
+      }
+      const saved = withDone(good)
+      yield* Effect.promise(() => saved.handleSubmit())
+      expect(done).toEqual(["Acme Foam: 14 days, active, at revision 3"])
+
+      const refused = withDone(supplierForm.blank({ ...base, name: "Taken" }))
+      yield* Effect.promise(() => refused.handleSubmit())
+      expect(refused.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
+      expect(done).toEqual(["Acme Foam: 14 days, active, at revision 3"])
+    })
+  )
+})
+
+describe("Save pressed through the definition's atom", () => {
+  it.effect(
+    "checks what was typed, then runs the submit, with no promise left to the screen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { form, registry } = mounted(good)
+      registry.mount(supplierForm.press)
+      registry.set(supplierForm.press, form)
+      yield* AtomRegistry.getResult(registry, supplierForm.press)
+      expect(form.state.isSubmitSuccessful).toBe(true)
+      const submitted = registry.get(supplierForm.submit)
+      assertTrue(AsyncResult.isSuccess(submitted))
+    })
+  )
+
+  it.effect(
+    "marks every problem and runs no submit when what was typed cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { form, registry } = mounted(bad)
+      registry.mount(supplierForm.press)
+      registry.set(supplierForm.press, form)
+      yield* AtomRegistry.getResult(registry, supplierForm.press)
+      const said = form.state.errorMap.onDynamic
+      assertDefined(said)
+      expect(R.keys(said).length).toBe(4)
+      const notSubmitted = registry.get(supplierForm.submit)
+      assertTrue(AsyncResult.isInitial(notSubmitted))
+    })
+  )
 })
 
 describe("a refusal put back on the form", () => {

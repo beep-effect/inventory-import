@@ -424,8 +424,17 @@ describe("reading marks that are not well formed", () => {
     expect(unregistered).toEqual(term("other:Book"))
   })
 
-  it.effect("rejects a slice on a closed reason with strict decoding and in both mark readers", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects a slice on a closed reason with strict decoding and in both mark readers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | TransportNoTermRead
+      | RequestNoTermRead
+      | ScreenNoTermRead
+      | ErrorNoTermRead
+      | BookkeepingNoTermRead
+      | DeferredNoTermRead
+    > {
       const noTerm = { reason: "screen", slice: "party" }
       const refusal = yield* Effect.flip(S.decodeUnknownEffect(NoTermRead, { onExcessProperty: "error" })(noTerm))
       const message = 'Expected no excess property\n  at ["slice"]'
@@ -446,8 +455,9 @@ describe("reading marks that are not well formed", () => {
     expect(reading).toMatchObject({ kind: "malformed", key: "noTerm" })
   })
 
-  it.effect("rejects a final node step with strict decoding and in both mark readers", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects a final node step with strict decoding and in both mark readers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, readonly [...NodeStepRead[], ValueStepRead]> {
       const path = [{ property: "lib:loanOf", node: "lib:Loan" }]
       const refusal = yield* Effect.flip(S.decodeUnknownEffect(LiftPathRead, { onExcessProperty: "error" })(path))
       const message = 'Expected no excess property\n  at [0]["node"]'

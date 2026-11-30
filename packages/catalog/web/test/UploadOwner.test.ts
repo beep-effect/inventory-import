@@ -164,7 +164,8 @@ const worldWith = (holdDelete: boolean) =>
     configureCatalog({
       ...makeApi(ManagedRuntime.make(Layer.mergeAll(catalogLayer(client), recorded, time)), CatalogClient),
       runtime: ManagedRuntime.make(time),
-      apiPrefix: "/api/v1"
+      apiPrefix: "/api/v1",
+      model: O.none()
     })
     browser.said.length = 0
     browser.described.length = 0

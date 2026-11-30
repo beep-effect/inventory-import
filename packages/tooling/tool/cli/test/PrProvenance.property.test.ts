@@ -89,15 +89,14 @@ prop("any text sanitises to a title that is one printable line, or to none", [Ar
 it.effect.prop(
   "a footer rendered into any body reads back from its twin as the same value, and splicing it again changes nothing",
   [Arbitrary.schema(Footer), Arbitrary.schema(S.String)],
-  ([footer, body]) =>
-    Effect.gen(function* () {
-      const rendered = yield* renderFooter(footer)
-      const once = spliceFooter(body, rendered)
-      const read = O.flatMap(findFooter(once), readTwin)
-      const encoded = yield* S.encodeEffect(footerJson)(footer)
-      const expected = yield* S.decodeEffect(footerJson)(encoded)
-      expect(S.toEquivalence(Footer)(expected, footer)).toBe(true)
-      assertSome(read, expected)
-      expect(spliceFooter(once, rendered)).toBe(once)
-    })
+  Effect.fnUntraced(function* ([footer, body]): Effect.fn.Return<void, S.SchemaError> {
+    const rendered = yield* renderFooter(footer)
+    const once = spliceFooter(body, rendered)
+    const read = O.flatMap(findFooter(once), readTwin)
+    const encoded = yield* S.encodeEffect(footerJson)(footer)
+    const expected = yield* S.decodeEffect(footerJson)(encoded)
+    expect(S.toEquivalence(Footer)(expected, footer)).toBe(true)
+    assertSome(read, expected)
+    expect(spliceFooter(once, rendered)).toBe(once)
+  })
 )

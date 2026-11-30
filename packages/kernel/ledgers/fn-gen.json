@@ -1,7 +1,0 @@
-{
-  "packages/kernel/test/Instant.property.test.ts": 1,
-  "packages/kernel/test/Kernel.property.test.ts": 1,
-  "packages/kernel/test/Kernel.test.ts": 20,
-  "packages/kernel/test/SessionLookup.test.ts": 1,
-  "packages/kernel/test/Wire.test.ts": 7
-}

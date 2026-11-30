@@ -183,7 +183,14 @@ const liveRegistry = (options: {
   const callWrite =
     input.writesRetried === true ? makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient).callWrite : run
   const runtime = ManagedRuntime.make(Layer.empty)
-  configureCatalog({ call: run, callWrite, fork: (use) => runtime.runFork(use(client)), runtime, apiPrefix: "/api/v1" })
+  configureCatalog({
+    call: run,
+    callWrite,
+    fork: (use) => runtime.runFork(use(client)),
+    runtime,
+    apiPrefix: "/api/v1",
+    model: O.none()
+  })
   return AtomRegistry.make({
     initialValues: [
       provideApi(catalogLayer(client)),
@@ -215,7 +222,8 @@ const timedRegistry = (options: {
     callWrite,
     fork: api.fork,
     runtime,
-    apiPrefix: "/api/v1"
+    apiPrefix: "/api/v1",
+    model: O.none()
   })
   const registry = AtomRegistry.make({
     initialValues: [

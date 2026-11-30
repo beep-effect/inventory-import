@@ -368,16 +368,3 @@ export const TheSizeOfFlagsIsTrue = (s: State): boolean =>
  */
 export const TheSizeOfLabelIsTrue = (s: State): boolean =>
   !State.guards.Decided(s) || s.under.labelSize === s.under.label.length
-
-/**
- * On a decided row, the size of `below` it keeps is that text's length.
- *
- * **Details**
- *
- * The row's transition rule checks this on the state each event leaves. Using it as a starting assumption would
- * turn the bound on `belowSize` back into the expensive string-length question.
- *
- * @category rules
- * @since 0.0.0
- */
-export const TheSizeOfBelowIsTrue = (s: State): boolean => !State.guards.Decided(s) || s.belowSize === s.below.length

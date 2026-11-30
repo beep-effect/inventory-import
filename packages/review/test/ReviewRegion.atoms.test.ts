@@ -55,22 +55,26 @@ const preloadLogger = Logger.make(({ cause, logLevel, message }) => {
 })
 
 layer(Logger.layer([preloadLogger]))("the speculative phone drawer load", (it) => {
-  it.effect("logs one typed Debug failure and completes when the import rejects", () =>
-    Effect.gen(function* () {
-      const unavailable = new Error("The chunk was unavailable")
-      const load = vi.fn().mockRejectedValue(unavailable)
-      const loaded = yield* preloadPhoneDrawer(load)
-      expect(loaded).toBeUndefined()
-      expect(load).toHaveBeenCalledOnce()
-      expect(preloadLogs).toHaveLength(1)
-      const [record] = preloadLogs
-      assertDefined(record)
-      expect(record.level).toBe("Debug")
-      expect(record.message).toEqual(["The phone drawer's code, fetched ahead, did not load"])
-      const failure = Cause.findErrorOption(record.cause)
-      assertTrue(O.isSome(failure))
-      expect(failure.value).toMatchObject({ cause: unavailable })
-    }).pipe(Effect.provideService(References.MinimumLogLevel, "Debug"))
+  it.effect(
+    "logs one typed Debug failure and completes when the import rejects",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void> {
+        const unavailable = new Error("The chunk was unavailable")
+        const load = vi.fn().mockRejectedValue(unavailable)
+        const loaded = yield* preloadPhoneDrawer(load)
+        expect(loaded).toBeUndefined()
+        expect(load).toHaveBeenCalledOnce()
+        expect(preloadLogs).toHaveLength(1)
+        const [record] = preloadLogs
+        assertDefined(record)
+        expect(record.level).toBe("Debug")
+        expect(record.message).toEqual(["The phone drawer's code, fetched ahead, did not load"])
+        const failure = Cause.findErrorOption(record.cause)
+        assertTrue(O.isSome(failure))
+        expect(failure.value).toMatchObject({ cause: unavailable })
+      },
+      Effect.provideService(References.MinimumLogLevel, "Debug")
+    )
   )
 })
 
