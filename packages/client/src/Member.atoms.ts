@@ -181,7 +181,7 @@ const followingMember: {
  * State a screen holds that belongs to whoever is signed in and is not a read (what is typed, chosen or open): it
  * starts again from `initial` for another member or another organization, and stays for the same one.
  *
- * @example const addEmail = ofMember(() => "")
+ * @example const addOpen = ofMember(() => false)
  */
 export const ofMember = <A>(initial: () => A): Atom.Writable<A> => followingMember(initial, (held) => held)
 
