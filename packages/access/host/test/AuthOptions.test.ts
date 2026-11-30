@@ -78,8 +78,9 @@ describe("Better Auth configuration boundary", () => {
     expect(configured.advanced.backgroundTasks?.handler).toBe(handler)
   })
 
-  it.effect("permits an absent signup predicate, consults a supplied predicate and rejects refused accounts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "permits an absent signup predicate, consults a supplied predicate and rejects refused accounts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const open = authOptions({ ...choices, database: database(), secret })
       yield* Effect.promise(() => open.databaseHooks.user.create.before(user))
       const invited = authOptions({
@@ -99,8 +100,9 @@ describe("Better Auth configuration boundary", () => {
     })
   )
 
-  it.effect("refuses an absent selected password and verifies the selected value against the stored hash", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an absent selected password and verifies the selected value against the stored hash",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const hash = yield* Effect.promise(() => hashPassword("held-password"))
       const options = authOptions({
         ...choices,
@@ -119,8 +121,9 @@ describe("Better Auth configuration boundary", () => {
     })
   )
 
-  it.effect("leaves a session untouched when Better Auth supplies no context", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves a session untouched when Better Auth supplies no context",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const options = authOptions({ ...choices, database: database(), secret })
       const answer = yield* Effect.promise(() => options.databaseHooks.session.create.before(session, null))
       expect(answer).toBeUndefined()
@@ -128,8 +131,9 @@ describe("Better Auth configuration boundary", () => {
     })
   )
 
-  it.effect("selects the earliest membership on real sign-in and retains Better Auth's session fields", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "selects the earliest membership on real sign-in and retains Better Auth's session fields",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const store: Record<string, Array<Record<string, unknown>>> = {
         user: [],
         session: [],

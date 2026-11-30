@@ -21,6 +21,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import * as Domain from "@alchemy.run/domain"
 import {
@@ -34,6 +35,7 @@ import type { ModelHost } from "@alchemy.run/domain/Platform"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
@@ -49,8 +51,10 @@ import { CatalogTwins, PeopleStillIn, saidPerCall } from "./support/binding.ts"
 const servedOn = <E, R>(layer: Layer.Layer<HostedModels, E, R>) =>
   layer.pipe(
     Layer.build,
-    Effect.flatMap((services) =>
-      Effect.gen(function* () {
+    Effect.flatMap(
+      Effect.fnUntraced(function* (
+        services: Context.Context<HostedModels>
+      ): Effect.fn.Return<void, never, Scope.Scope | RpcMiddleware.ForClient<Session>> {
         const models = Context.get(services, HostedModels)
         yield* Effect.provideContext(
           Effect.gen(function* () {
@@ -66,7 +70,7 @@ const servedOn = <E, R>(layer: Layer.Layer<HostedModels, E, R>) =>
           }),
           models.catalog
         )
-      }).pipe(saidPerCall)
+      }, saidPerCall)
     ),
     Effect.scoped
   )

@@ -14,6 +14,7 @@ import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+import type { Scope } from "effect/Scope"
 
 import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
@@ -48,8 +49,9 @@ const stoppedBy = <A, E>(exit: Exit.Exit<A, E>): unknown => {
 }
 
 describe("InfraStage", () => {
-  it.effect("gives a stack the plan of the stage being deployed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "gives a stack the plan of the stage being deployed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
       const exit = yield* built("pr-42")
       assertTrue(Exit.isSuccess(exit), "Expected exit to be a success")
       const plan = Context.get(exit.value, InfraStage)
@@ -57,8 +59,9 @@ describe("InfraStage", () => {
     })
   )
 
-  it.effect("stops a deploy with no --stage, which Alchemy names live_<user>", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stops a deploy with no --stage, which Alchemy names live_<user>",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
       const exit = yield* built("live_ben")
       const stopped = stoppedBy(exit)
       assertTrue(S.is(UnknownStage)(stopped))
@@ -66,8 +69,9 @@ describe("InfraStage", () => {
     })
   )
 
-  it.effect("stops a deploy of a personal stage, which only ever runs on a person's machine", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stops a deploy of a personal stage, which only ever runs on a person's machine",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
       const exit = yield* built("dev_ben")
       expect(S.is(StageNotDeployed)(stoppedBy(exit))).toBe(true)
     })
@@ -75,40 +79,38 @@ describe("InfraStage", () => {
 
   it.effect(
     "gives the local stack a personal stage's plan under `alchemy dev`: the test accounts, no key, no sign-up",
-    () =>
-      Effect.gen(function* () {
-        const exit = yield* local("dev_ben", true)
-        assertTrue(Exit.isSuccess(exit), "Expected exit to be a success")
-        const plan = exit.value
-        expect([plan.kind, plan.deployed, plan.seeds, plan.modelKey.from, plan.signUp.from]).toEqual([
-          "personal",
-          false,
-          ["organizations", "accounts"],
-          "nowhere",
-          "nowhere"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const exit = yield* local("dev_ben", true)
+      assertTrue(Exit.isSuccess(exit), "Expected exit to be a success")
+      const plan = exit.value
+      expect([plan.kind, plan.deployed, plan.seeds, plan.modelKey.from, plan.signUp.from]).toEqual([
+        "personal",
+        false,
+        ["organizations", "accounts"],
+        "nowhere",
+        "nowhere"
+      ])
+    })
   )
 
   it.effect(
     "stops the local stack for a deploy, a plan or a destroy, and for every stage that is deployed: its state is in memory",
-    () =>
-      Effect.gen(function* () {
-        const stopped = yield* Effect.forEach(
-          [
-            ["dev_ben", false],
-            ["pr-42", true],
-            ["staging", true],
-            ["prod", true],
-            ["test_ben", true]
-          ] as const,
-          ([stage, dev]) => local(stage, dev).pipe(Effect.map(stoppedBy), Effect.map(notOnThisMachine)),
-          { concurrency: 1 }
-        )
-        expect(stopped).toEqual([true, true, true, true, true])
-        const unknown = yield* local("live_ben", true)
-        expect(S.is(UnknownStage)(stoppedBy(unknown))).toBe(true)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const stopped = yield* Effect.forEach(
+        [
+          ["dev_ben", false],
+          ["pr-42", true],
+          ["staging", true],
+          ["prod", true],
+          ["test_ben", true]
+        ] as const,
+        ([stage, dev]) => local(stage, dev).pipe(Effect.map(stoppedBy), Effect.map(notOnThisMachine)),
+        { concurrency: 1 }
+      )
+      expect(stopped).toEqual([true, true, true, true, true])
+      const unknown = yield* local("live_ben", true)
+      expect(S.is(UnknownStage)(stoppedBy(unknown))).toBe(true)
+    })
   )
 
   it("the three stacks load from the repository alone: no account, no login, no network", () => {
