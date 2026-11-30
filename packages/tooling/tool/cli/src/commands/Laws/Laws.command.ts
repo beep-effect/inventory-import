@@ -31,6 +31,8 @@ import {
   dieSentence,
   reporting,
   reportingSentence,
+  runs,
+  runsSentence,
   squash,
   squashSentence,
   swallow,
@@ -376,6 +378,18 @@ export const dieCommand = Command.make("die", { files }, (flags) =>
 )
 
 /**
+ * `laws runs [file...]`: browser code runs an Effect on the page's runtime, never through a global `Effect.run*`
+ * (goals/failures-said, step 5), the reader worker's entry excepted. Given files it reads only those.
+ */
+export const runsCommand = Command.make("runs", { files }, (flags) =>
+  Effect.flatMap(runs(flags.files), emit(runsSentence))
+).pipe(
+  Command.withDescription(
+    "No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it"
+  )
+)
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -482,6 +496,7 @@ export const lawsCommand = Command.make("laws").pipe(
     swallowCommand,
     reportingCommand,
     dieCommand,
+    runsCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

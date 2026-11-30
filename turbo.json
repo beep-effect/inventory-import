@@ -591,6 +591,23 @@
       ],
       "outputs": []
     },
+    // Browser code runs an Effect on the page's runtime, never through a global Effect.run* (`beep laws runs`).
+    "//#runs:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every exported schema exports its types under its own name (`beep laws schema-types`).
     "//#schema-types:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.

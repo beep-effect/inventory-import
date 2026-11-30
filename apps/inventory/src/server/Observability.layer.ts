@@ -15,8 +15,12 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as References from "effect/References"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Tracer from "effect/Tracer"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
+
+import { TraceId } from "@inventory/kernel/Ids"
 
 import type { LogFormat } from "./Settings.config.ts"
 import { logSettings } from "./Settings.config.ts"
@@ -97,6 +101,13 @@ const requestOf = (context: Context.Context<never>) =>
     O.map(HttpServerRequest.toURL(request), (url) => ({ method: request.method, path: url.pathname }))
   )
 
+/** The trace id of the request a fiber serves, as the `reference` a defect's line carries; nothing where no span is. */
+const referenceOf = (context: Context.Context<never>): { readonly reference?: TraceId } =>
+  O.match(
+    O.flatMap(Context.getOption(context, Tracer.ParentSpan), (span) => S.decodeOption(TraceId)(span.traceId)),
+    { onNone: () => ({}), onSome: (reference) => ({ reference }) }
+  )
+
 /**
  * Writes each failure Effect reports as one log line. A defect (a bug) is written at Error with `Cause.pretty`, its
  * stack included: only a defect carries a stack. A typed failure (a refused write, a missing member, a model that did
@@ -122,7 +133,8 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
       ? cause.pipe(
           Cause.pretty,
           Effect.logWithLevel("Error"),
-          Effect.annotateLogs({ ...attributes, "error.kind": "defect" })
+          // The reference the person was shown (`RequestReference`): with it a report finds this line.
+          Effect.annotateLogs({ ...attributes, ...referenceOf(fiber.context), "error.kind": "defect" })
         )
       : Effect.logWithLevel(severity)(refusedLine(shortName(error.name), requestOf(fiber.context))).pipe(
           Effect.annotateLogs({ ...attributes, "error.kind": "failure", "error.type": error.name })

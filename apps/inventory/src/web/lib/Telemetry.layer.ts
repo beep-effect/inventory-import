@@ -10,6 +10,7 @@
 
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
@@ -21,6 +22,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { loadChunk } from "@inventory/client/Chunk"
 
+import { browserReporter, quietConsole } from "./Failures.layer.ts"
 import { sendTraceContext, traceContextGate } from "./TraceContext.layer.ts"
 
 let tracer: Tracer.Tracer = Tracer.nativeTracer
@@ -44,12 +46,17 @@ const switchingLogger = Logger.make((options) => {
 
 /**
  * The tracer and logger the browser's runtime runs with: nothing is sent until `startTelemetry` plugs exporters in.
- * Effect's own console logger is kept beside it in development. The HTTP client is the one `startTelemetry` asks with.
+ * Effect's own console logger is kept beside it in development, and Warn and Error lines print in every stage; a
+ * defect is reported through `browserReporter` (./Failures.layer.ts). The HTTP client is the one `startTelemetry` asks with.
  * A request gets a span and sends its trace context only once exporters are plugged in (./TraceContext.layer.ts).
  */
 export const browserTelemetry = Layer.mergeAll(
   Layer.succeed(Tracer.Tracer, switchingTracer),
-  Logger.layer([switchingLogger], { mergeWithExisting: import.meta.env.DEV }),
+  // In development Effect's own console logger stays; a deployed stage gets Warn and Error lines only (./Failures.layer.ts).
+  Logger.layer(import.meta.env.DEV ? [switchingLogger] : [switchingLogger, quietConsole], {
+    mergeWithExisting: import.meta.env.DEV
+  }),
+  ErrorReporter.layer([browserReporter]),
   FetchHttpClient.layer,
   traceContextGate
 )

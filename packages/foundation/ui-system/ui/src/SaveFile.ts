@@ -11,6 +11,8 @@ import * as Exit from "effect/Exit"
 import { dual, identity } from "effect/Function"
 import * as Result from "effect/Result"
 
+import { pageRuntime } from "./PageRuntime.ts"
+
 /**
  * Saves text as a CSV file from the browser, under the name given. The text is made by the caller at the press, so a
  * list of thousands of rows is written out once, when it is wanted.
@@ -21,7 +23,7 @@ export const saveCsv: {
   (text: string): (fileName: string) => void
   (fileName: string, text: string): void
 } = dual(2, (fileName: string, text: string): void => {
-  const exit = Effect.runSyncExit(
+  const exit = pageRuntime().runSyncExit(
     Effect.acquireUseRelease(
       Effect.sync(() => URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }))),
       (url) =>

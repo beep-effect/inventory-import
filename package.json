@@ -78,6 +78,7 @@
     "registry-order:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws registry-order",
     "release": "bun packages/tooling/tool/cli/src/bin.main.ts release cut",
     "reporting:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws reporting",
+    "runs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws runs",
     "schema-types:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws schema-types",
     "scratch:check": "bun packages/tooling/tool/cli/src/bin.main.ts scratch check",
     "scratch:drop": "bun packages/tooling/tool/cli/src/bin.main.ts scratch drop",
