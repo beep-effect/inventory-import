@@ -6,6 +6,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -147,6 +148,19 @@ export const openReview = Effect.fn("Review.openReview")(function* (
   return { actor, life: { state, record: read.record } }
 })
 
+/** What a decide of the review on one row opens on: the import and the row it read, and the command's marks. */
+type RowOpening = {
+  readonly read: Domain.Decision.Read<typeof Import>
+  readonly row: Domain.Decision.Read<typeof Row>
+  readonly cmd: { readonly importId: ImportKey; readonly opening: number; readonly sawGroup: number }
+}
+
+/** Whether the row holds this very act already, from the sender `by`. */
+type SentAgain = (by: string) => boolean
+
+/** What `openRowReview` refuses. */
+type RowOpeningRefusal = OpenImportRefusal | ConfirmedSince | GroupedSince
+
 /**
  * Open a decide of the review on one row: `openReview`, then refuse a row of another import or organization, an act of
  * another opening (`ConfirmedSince`) and one sent before the last act on a group (`GroupedSince`).
@@ -155,28 +169,26 @@ export const openReview = Effect.fn("Review.openReview")(function* (
  * the two refusals, where a copy is answered as the first time, with nothing new: `O.none()`. Asked once before them,
  * its comparisons would multiply every way through the decide for the prover.
  */
-export const openRowReview = Effect.fn("Review.openRowReview")(function* (
-  {
-    read,
-    row,
-    cmd
-  }: {
-    readonly read: Domain.Decision.Read<typeof Import>
-    readonly row: Domain.Decision.Read<typeof Row>
-    readonly cmd: { readonly importId: ImportKey; readonly opening: number; readonly sawGroup: number }
-  },
-  sentAgain: (by: string) => boolean
-): Effect.fn.Return<O.Option<Opened>, OpenImportRefusal | ConfirmedSince | GroupedSince, CurrentActor> {
-  const opened = yield* openReview(read)
-  const { actor, life } = opened
-  yield* requireRowOfImport({ row: row.state, importId: cmd.importId, organizationId: life.state.organizationId })
-  if (cmd.opening !== life.state.confirms) {
-    if (sentAgain(actor.memberId)) return O.none()
-    return yield* ConfirmedSince.make({})
-  }
-  if (cmd.sawGroup !== life.state.lastGroup) {
-    if (sentAgain(actor.memberId)) return O.none()
-    return yield* GroupedSince.make({})
-  }
-  return O.some(opened)
-})
+export const openRowReview: {
+  (sentAgain: SentAgain): (self: RowOpening) => Effect.Effect<O.Option<Opened>, RowOpeningRefusal, CurrentActor>
+  (self: RowOpening, sentAgain: SentAgain): Effect.Effect<O.Option<Opened>, RowOpeningRefusal, CurrentActor>
+} = dual(
+  2,
+  Effect.fn("Review.openRowReview")(function* (
+    { read, row, cmd }: RowOpening,
+    sentAgain: SentAgain
+  ): Effect.fn.Return<O.Option<Opened>, RowOpeningRefusal, CurrentActor> {
+    const opened = yield* openReview(read)
+    const { actor, life } = opened
+    yield* requireRowOfImport({ row: row.state, importId: cmd.importId, organizationId: life.state.organizationId })
+    if (cmd.opening !== life.state.confirms) {
+      if (sentAgain(actor.memberId)) return O.none()
+      return yield* ConfirmedSince.make({})
+    }
+    if (cmd.sawGroup !== life.state.lastGroup) {
+      if (sentAgain(actor.memberId)) return O.none()
+      return yield* GroupedSince.make({})
+    }
+    return O.some(opened)
+  })
+)

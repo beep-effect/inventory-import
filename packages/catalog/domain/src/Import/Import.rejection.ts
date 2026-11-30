@@ -6,6 +6,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -136,24 +137,34 @@ export const requireOpenImport = Effect.fn("Import.requireOpenImport")(function*
   return state
 })
 
+/** The sender, and the open import a command of the import requires of them. */
+type OpenedImport = { readonly actor: Actor; readonly state: ImportState.Open }
+
 /** The sender, read from `CurrentActor`, and the open import a command of the import requires of them. */
 export const openImport = Effect.fn("Import.openImport")(function* (
   state: ImportState.State
-): Effect.fn.Return<{ readonly actor: Actor; readonly state: ImportState.Open }, OpenImportRefusal, CurrentActor> {
+): Effect.fn.Return<OpenedImport, OpenImportRefusal, CurrentActor> {
   const actor = yield* CurrentActor
   return { actor, state: yield* requireOpenImport({ state, actor }) }
 })
 
 /** `openImport`, then `ReviewMovedOn` unless the sender's screen has received the import's last change, `seen`. */
-export const openSeenImport = Effect.fn("Import.openSeenImport")(function* (
-  state: ImportState.State,
-  cmd: { readonly seen: number }
-): Effect.fn.Return<
-  { readonly actor: Actor; readonly state: ImportState.Open },
-  OpenImportRefusal | ReviewMovedOn,
-  CurrentActor
-> {
-  const opened = yield* openImport(state)
-  if (cmd.seen !== opened.state.changes) return yield* ReviewMovedOn.make({ last: opened.state.changes })
-  return opened
-})
+export const openSeenImport: {
+  (cmd: {
+    readonly seen: number
+  }): (self: ImportState.State) => Effect.Effect<OpenedImport, OpenImportRefusal | ReviewMovedOn, CurrentActor>
+  (
+    self: ImportState.State,
+    cmd: { readonly seen: number }
+  ): Effect.Effect<OpenedImport, OpenImportRefusal | ReviewMovedOn, CurrentActor>
+} = dual(
+  2,
+  Effect.fn("Import.openSeenImport")(function* (
+    self: ImportState.State,
+    cmd: { readonly seen: number }
+  ): Effect.fn.Return<OpenedImport, OpenImportRefusal | ReviewMovedOn, CurrentActor> {
+    const opened = yield* openImport(self)
+    if (cmd.seen !== opened.state.changes) return yield* ReviewMovedOn.make({ last: opened.state.changes })
+    return opened
+  })
+)
