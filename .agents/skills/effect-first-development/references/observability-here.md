@@ -1,9 +1,10 @@
 # Observability in this repository
 
 How failures, logs and telemetry are written here, on top of the copied skill. The rules, each with its check, are in
-`docs/standards/errors.md` and `docs/standards/config-and-logs.md`; this file is the how-to. It grows with
-`goals/failures-said` and `goals/rich-telemetry`, a section per step as the step lands. Every API named here was read
-in the installed source (`node_modules/effect/src`), Effect 4.
+`docs/standards/errors.md` and `docs/standards/config-and-logs.md`; this file is the how-to. Its failure half is
+whole, as `goals/failures-said` built it and read against the code on 2026-11-29; `goals/rich-telemetry` adds the
+telemetry half, a section per step as the step lands. Every API named here was read in the installed source
+(`node_modules/effect/src`), Effect 4.
 
 ## A cause on a screen
 
@@ -26,8 +27,9 @@ const words = sayCause(exit.cause, { fields: {} }) // O.Option<Said>
 
 - An interrupt-only cause (`Cause.hasInterruptsOnly`) says nothing: no words, no toast, no error log line.
 - A typed failure (`Cause.findErrorOption`) is said by `sayError` in the words it has today.
-- A defect reads the server error's sentence ("on our side… reload before trying again"), and its whole cause goes to
-  the console. A defect that has words of its own keeps them.
+- A defect reads the server error's sentence ("on our side… reload before trying again") with its reference under
+  it, and is reported once: the whole cause to the console in development, words only on a deployed page (below, "A
+  reference for a failure on our side"). A defect that has words of its own keeps them.
 - To branch on one typed failure, read it typed: `cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))`.
 - `sayError(error, { fields })` stays for a failure that is already a value (an `Effect.catch` handler, a `Result`).
 
@@ -138,7 +140,7 @@ prefetchChunk(() => import("./ReviewStep.screen.tsx"))
 - `lazyScreen` logs a chunk that did not load once, at Warn, and keeps the atom: the alert stays until the person
   presses Reload.
 - It lives in `catalog-web`, the package that may import both `@inventory/client` and `@inventory/ui`; the app's
-  pages take it from there. `React.lazy` stays where a package cannot: the data-table filters in `packages/ui` and the
+  pages take it from there. `React.lazy` stays where a package cannot: the data-table filters in `packages/foundation/ui-system/ui` and the
   review's `PhoneDrawer` (decision "lazy-screen-missing-chunk").
 
 ## A refusal on one line
