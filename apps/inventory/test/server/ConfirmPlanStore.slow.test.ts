@@ -6,6 +6,7 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -17,6 +18,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import { ConfirmPlanExpiryPage } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
@@ -156,6 +158,45 @@ for (const [name, store] of stores) {
         expect(before).toEqual(O.none())
         expect(staged).toEqual(two)
         expect(saved).toEqual(O.some(one))
+      })
+    )
+    it.effect(
+      "sweep decisions apply only to the generation checked and a kept plan stays readable",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ConfirmPlanStore> {
+        const plans = yield* ConfirmPlanStore
+        const commandId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c66")
+        const key = { organizationId: prairie, commandId }
+        const first = planWith({ commandId, digest: "first" })
+        const otherTenant = planWith({ commandId, digest: "northline" })
+        yield* plans.stage({ ...key, plan: first })
+        yield* plans.stage({ organizationId: northline, plan: otherTenant })
+        const now = yield* Clock.currentTimeMillis
+        const page = ConfirmPlanExpiryPage.make({ before: now + 1, after: O.none(), take: 100 })
+        const belongs = (one: { readonly commandId: ConfirmId; readonly organizationId: string }) =>
+          one.commandId === commandId && one.organizationId === prairie
+        const found = yield* plans.expired(page)
+        const candidate = yield* A.findFirst(found, belongs).pipe(Effect.fromOption, Effect.orDie)
+        yield* plans.removeExpired(candidate)
+        const removed = yield* plans.get(key)
+        const untouched = yield* plans.get({ organizationId: northline, commandId })
+        expect(removed).toEqual(O.none())
+        expect(untouched).toEqual(O.some(otherTenant))
+        const second = planWith({ commandId, digest: "second" })
+        yield* plans.stage({ ...key, plan: second })
+        yield* plans.removeExpired(candidate)
+        yield* plans.keepAccepted(candidate)
+        const restagedAt = yield* Clock.currentTimeMillis
+        const later = ConfirmPlanExpiryPage.make({ ...page, before: restagedAt + 1 })
+        const current = yield* plans.expired(later)
+        const restaged = yield* A.findFirst(current, belongs).pipe(Effect.fromOption, Effect.orDie)
+        expect(restaged.generation).not.toBe(candidate.generation)
+        yield* plans.keepAccepted(restaged)
+        yield* plans.removeExpired(restaged)
+        const unchecked = yield* plans.expired(later)
+        expect(A.some(unchecked, belongs)).toBe(false)
+        expect(A.some(unchecked, (one) => one.commandId === commandId && one.organizationId === northline)).toBe(true)
+        const saved = yield* plans.get(key)
+        expect(saved).toEqual(O.some(second))
       })
     )
   })

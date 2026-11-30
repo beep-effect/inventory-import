@@ -12,6 +12,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import * as ImportState from "../Import.state.ts"
 import { Columns } from "../values/Columns.value.ts"
+import { ConfirmPlanHistory } from "../values/ConfirmPlanHistory.value.ts"
 import { StagedFileName } from "../values/StagedFileName.value.ts"
 
 /**
@@ -44,6 +45,7 @@ export class Event extends Domain.Event(
  *
  * ```ts
  * import * as ImportState from "../Import.state.ts"
+import { ConfirmPlanHistory } from "../values/ConfirmPlanHistory.value.ts"
  * import * as ImportStaged from "./ImportStaged.event.ts"
  *
  * const staged = ImportStaged.Event.make({ organizationId: "org-1", fileName: "items.csv", rows: 120, columns: "sku=A", by: "member-1" })
@@ -62,6 +64,13 @@ export class Event extends Domain.Event(
 export const evolve: {
   (e: Event): (s: ImportState.State) => ImportState.State
   (s: ImportState.State, e: Event): ImportState.State
-} = dual(2, (_: ImportState.State, e: Event): ImportState.State =>
-  ImportState.Open.make({ organizationId: e.organizationId, rows: e.rows, columns: e.columns, confirmedPlan: O.none() })
-)
+} = dual(2, (_: ImportState.State, e: Event): ImportState.State => {
+  const history = ConfirmPlanHistory.make({ accepted: "", fenced: "" })
+  return ImportState.Open.make({
+    organizationId: e.organizationId,
+    rows: e.rows,
+    columns: e.columns,
+    confirmedPlan: O.none(),
+    planHistory: O.some(history)
+  })
+})

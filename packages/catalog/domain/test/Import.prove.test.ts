@@ -1,5 +1,5 @@
 /**
- * Proves the import's 30 rules for each of its eight commands, for every state and every input. The import also folds
+ * Proves the import's 30 rules for each of its nine commands, for every state and every input. The import also folds
  * `ActCounted` and `GroupCounted`, which only the four decisions record: what they do to these rules is proved in
  * their own tests, and this test says that those two are the only events left to them. It also says that some state
  * lets each command record, and that the code did what the prover read. Seconds, in `prove`.
@@ -40,14 +40,15 @@ layer(NodeServices.layer)("Import", (it) => {
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
       ).toEqual([
-        "StageImport 38",
-        "MatchColumn 50",
-        "RecordSuggestion 114",
-        "ConfirmImport 58",
-        "MarkItemsWritten 62",
-        "TakeBackImport 78",
-        "ReopenImport 50",
-        "RemoveImport 50"
+        "StageImport 73",
+        "MatchColumn 97",
+        "RecordSuggestion 219",
+        "ConfirmImport 117",
+        "MarkItemsWritten 121",
+        "AuthorizeConfirmPlanExpiry 101",
+        "TakeBackImport 153",
+        "ReopenImport 97",
+        "RemoveImport 97"
       ])
       // The two events no command of the import records: the four decisions do, and their tests prove it.
       expect(report.outside).toEqual(["ActCounted", "GroupCounted"])

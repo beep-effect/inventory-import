@@ -20,6 +20,10 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import {
+  ConfirmPlanExpiryPage,
+  ExpiringConfirmPlan
+} from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
@@ -100,6 +104,35 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
         })(value)
       )
 
+    const listOld = D1.statement({
+      Request: ConfirmPlanExpiryPage,
+      Result: S.Array(ExpiringConfirmPlan),
+      execute: ({ before, after, take }) => {
+        const cursor = O.match(O.fromUndefinedOr(after), {
+          onNone: () => sql``,
+          onSome: ({ stagedAt, organizationId, commandId }) =>
+            sql`AND (stagedAt, organizationId, commandId) > (${stagedAt}, ${organizationId}, ${commandId})`
+        })
+        return sql`SELECT organizationId, commandId, importId, stagedAt, generation
+          FROM confirmPlan WHERE kept = 0 AND stagedAt < ${before} ${cursor}
+          ORDER BY stagedAt, organizationId, commandId LIMIT ${take}`
+      }
+    })
+    const keepGeneration = D1.statement({
+      Request: ExpiringConfirmPlan,
+      Result: NoRows,
+      execute: ({ organizationId, commandId, importId, stagedAt, generation }) => sql`
+        UPDATE confirmPlan SET kept = 1 WHERE organizationId = ${organizationId} AND commandId = ${commandId}
+          AND importId = ${importId} AND stagedAt = ${stagedAt} AND generation = ${generation}`
+    })
+    const removeGeneration = D1.statement({
+      Request: ExpiringConfirmPlan,
+      Result: NoRows,
+      execute: ({ organizationId, commandId, importId, stagedAt, generation }) => sql`
+        DELETE FROM confirmPlan WHERE kept = 0 AND organizationId = ${organizationId} AND commandId = ${commandId}
+          AND importId = ${importId} AND stagedAt = ${stagedAt} AND generation = ${generation}`
+    })
+
     const get: ConfirmPlanStoreShape["get"] = Effect.fn("ConfirmPlanStore.get")(function* ({
       organizationId,
       commandId
@@ -139,6 +172,23 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
       })
     }, Effect.orDie)
 
-    return ConfirmPlanStore.of({ stage, get })
+    const expired: ConfirmPlanStoreShape["expired"] = Effect.fn("ConfirmPlanStore.expired")(function* (
+      page
+    ): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, D1Error> {
+      const [rows] = yield* batch([listOld(page)])
+      return rows
+    }, Effect.orDie)
+    const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = Effect.fn("ConfirmPlanStore.keepAccepted")(function* (
+      candidate
+    ): Effect.fn.Return<void, D1Error> {
+      yield* batch([keepGeneration(candidate)])
+    }, Effect.orDie)
+    const removeExpired: ConfirmPlanStoreShape["removeExpired"] = Effect.fn("ConfirmPlanStore.removeExpired")(
+      function* (candidate): Effect.fn.Return<void, D1Error> {
+        yield* batch([removeGeneration(candidate)])
+      },
+      Effect.orDie
+    )
+    return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
   })
 )

@@ -10,9 +10,11 @@ import * as S from "effect/Schema"
 
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
+import { ConfirmPlanHistory } from "./values/ConfirmPlanHistory.value.ts"
 
 /** Where every count of an open import starts. */
 const zero = Effect.succeed(0)
+const planHistory = ConfirmPlanHistory.pipe(S.OptionFromOptionalKey)
 
 /**
  * What every import that was staged and not removed keeps, whatever its status. `replaced` adds each confirm's
@@ -20,6 +22,7 @@ const zero = Effect.succeed(0)
  * senders said.
  */
 const staged = {
+  planHistory: planHistory.pipe(S.withConstructorDefault(Effect.succeedNone)),
   organizationId: S.String.pipe(S.annotateKey({ description: "The organization the import belongs to" })),
   rows: S.Natural.pipe(S.annotateKey({ description: "How many rows the file has" })),
   confirms: S.Int.pipe(
@@ -60,6 +63,7 @@ const staged = {
 /** The fields shared by staged imports on the wire. */
 declare namespace Staged {
   export interface Encoded {
+    readonly planHistory?: ConfirmPlanHistory.Encoded
     readonly organizationId: string
     readonly rows: number
     readonly confirms: number
@@ -133,6 +137,9 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Open"),
     ...staged,
+    planHistory: planHistory.pipe(
+      S.withConstructorDefault(Effect.succeed(ConfirmPlanHistory.makeOption({ accepted: "", fenced: "" })))
+    ),
     confirms: staged.confirms.pipe(S.withConstructorDefault(zero)),
     matching: staged.matching.pipe(S.withConstructorDefault(zero)),
     changes: staged.changes.pipe(S.withConstructorDefault(zero)),
@@ -253,6 +260,7 @@ export declare namespace TakenBack {
 export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Removed"),
+    planHistory: staged.planHistory,
     organizationId: staged.organizationId
   }).annotate({ description: "An import that was removed" })
 ) {}
@@ -260,6 +268,7 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
 export declare namespace Removed {
   export interface Encoded {
     readonly status: "Removed"
+    readonly planHistory?: ConfirmPlanHistory.Encoded
     readonly organizationId: string
   }
 }

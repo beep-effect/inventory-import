@@ -6,7 +6,9 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -18,6 +20,7 @@ import type { OpenImportRefusal } from "../Import.rejection.ts"
 import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, openSeenImport } from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ImportConfirmed from "../events/ImportConfirmed.event.ts"
+import { planToken } from "../values/ConfirmPlanHistory.value.ts"
 import { Digest } from "../values/Digest.value.ts"
 
 /**
@@ -62,6 +65,13 @@ export class CountsDoNotAddUp extends Domain.Rejection(
   { description: "The confirm's outcomes do not add up to the rows in the file" }
 ) {}
 
+/** An unused plan's old command id is fenced. A fresh press stages under a new id. */
+export class ConfirmPlanExpired extends Domain.Rejection(
+  "ConfirmPlanExpired",
+  {},
+  { description: "The confirm plan expired. Confirm again with a fresh plan." }
+) {}
+
 /**
  * **Details**
  *
@@ -90,7 +100,16 @@ export class Command extends Domain.Command(
       notImported: S.Natural
     },
     events: [ImportConfirmed.Event],
-    rejects: [NotPermitted, ImportNotFound, NotOpen, ReviewMovedOn, PlanBehind, NotWhatWasShown, CountsDoNotAddUp]
+    rejects: [
+      NotPermitted,
+      ImportNotFound,
+      NotOpen,
+      ReviewMovedOn,
+      PlanBehind,
+      NotWhatWasShown,
+      CountsDoNotAddUp,
+      ConfirmPlanExpired
+    ]
   },
   { description: "Confirm the import, naming the last change the screen received and what its button said" }
 ) {}
@@ -99,7 +118,13 @@ export class Command extends Domain.Command(
 export type Decided = ReadonlyArray<ImportConfirmed.Event>
 
 /** Refusals returned by `ConfirmImport`. */
-export type Refusal = OpenImportRefusal | CountsDoNotAddUp | NotWhatWasShown | PlanBehind | ReviewMovedOn
+export type Refusal =
+  | OpenImportRefusal
+  | ConfirmPlanExpired
+  | CountsDoNotAddUp
+  | NotWhatWasShown
+  | PlanBehind
+  | ReviewMovedOn
 
 /**
  * Confirms an open import whose sender has received every change and whose plan is the one shown, recording one
@@ -126,6 +151,9 @@ export const decide: {
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const { actor, state: s } = yield* openSeenImport(before, cmd)
+    if (O.exists(s.planHistory, (history) => Str.includes(planToken(cmd.planId))(history.fenced))) {
+      return yield* ConfirmPlanExpired.make({})
+    }
     if (cmd.planAt !== s.changes) return yield* PlanBehind.make({ last: s.changes })
     if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})
     if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {
