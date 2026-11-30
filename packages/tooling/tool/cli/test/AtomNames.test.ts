@@ -100,6 +100,9 @@ export const pick = Atom.family((id: string) => Atom.make(id))
 export const Region = ScopedAtom.make(() => Atom.make(1))
 export const listAtom = perKey((id: string) => Atom.make(id))
 export function gridAtom() { return Atom.make(1) }
+export const kinds = perKey((id: string) => Atom.make(id)) satisfies unknown
+export const held = perKey((id: string) => Atom.make(id))!
+export const { cellAtom, cells } = perKey((id: string) => Atom.make(id))
 `)
     ).toEqual([
       "4 rowsAtom suffix rows",
@@ -107,7 +110,11 @@ export function gridAtom() { return Atom.make(1) }
       "6 pick keyed pickOf",
       "7 Region scoped RegionScope",
       "8 listAtom keyed listOf",
-      "9 gridAtom suffix grid"
+      "9 gridAtom suffix grid",
+      "10 kinds keyed kindsOf",
+      "11 held keyed heldOf",
+      // A destructuring's names are parts of the value: read for the suffix only.
+      "12 cellAtom suffix cell"
     ])
   })
 
@@ -135,6 +142,12 @@ export const Strip = make(() => 1)
 export const lines = family((id: string) => id)
 `)
     ).toEqual(["3 Strip scoped StripScope", "4 lines keyed linesOf"])
+    // The root re-exports the scoped constructor, so a namespace of the root reaches it as one of the module does.
+    expect(
+      named(`import * as AtomReact from "@effect/atom-react"
+export const Panel = AtomReact.make(() => 1)
+`)
+    ).toEqual(["2 Panel scoped PanelScope"])
   })
 
   it("reads the names given in an export list, a re-export's and a namespace re-export's, by the name exported", () => {
@@ -192,8 +205,11 @@ const kindsAtom = Atom.make(1)
 export const lines = Other.family((id: string) => id)
 export const Box = Other.make(() => 1)
 export default Atom.make(1)
+/** The bare name Atom, a namespace handed on, has no stem: it is no misnamed atom. */
+export { Atom }
 `)
     ).toEqual([])
+    expect(O.isNone(faultOf({ name: "Atom", maker: "other" }))).toBe(true)
   })
 
   it("gives the name to write: Atom dropped, Of or Scope added once", () => {
@@ -303,6 +319,12 @@ describe("laws atom-names, over a repository", () => {
       expect(none).toContain(
         `err: ${file}  is listed in ${atomNamesLedger} but breaks the rule no more: take its line off`
       )
+      // A listed file that stops parsing says only that: never "lower its number", which would read it as clean.
+      const broken = yield* inTree(held, inRepository({ [file]: "export const = 1\n" }))
+      expect(broken).toEqual([
+        `err: atom-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`,
+        expect.stringMatching(new RegExp(`^err: ${file}:1  the file could not be parsed`))
+      ])
       const raised = yield* inTree(held, inRepository({ [ledgerPart]: json({ [file]: 3 }), [file]: keyed(3) }))
       expect(raised).toContain(
         `err: ${file}  is held at 3 in ${ledgerPart}, above the 2 main holds it to: a number only falls`

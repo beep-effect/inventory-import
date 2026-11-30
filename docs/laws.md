@@ -212,7 +212,8 @@ profile, its copied tests included, with no override.
   names the file, the line and the name to write. It reads the syntax tree alone, opening no other file
   (`Laws/internal/atomNamesCode.ts`): `perKey` is the local name its named import binds, whatever module it comes
   from. It cannot read noun against verb, nor a name ending in `Of` or `Scope` that is made otherwise (`lockOf` is a
-  plain function and passes); a type, a name not exported, and every other kind of file are not read. Its ledger
+  plain function and passes); a type, an ambient `export declare`, a name not exported, and every other kind of file
+  are not read. Its ledger
   (`ledgers/atom-names.json`, in each package, a number a file) held 36 names in 7 files on 2026-11-30 and only falls.
   Its tests are `packages/tooling/tool/cli/test/AtomNames.test.ts`.
 

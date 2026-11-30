@@ -35,7 +35,8 @@ declares `x` with; a name handed on from an import or re-exported is read for it
 - Noun against verb: no name says whether it reads or writes.
 - The converse: a name ending in `Of` or `Scope` that is made otherwise passes (`lockOf` and `takingOf` in
   `packages/client/src/Tab.atoms.ts` are plain functions). A false refusal here was judged worse than a miss.
-- Types (`export type`, interfaces, `export { type A }`, a name bound only by `import type`), names not exported (six
+- Types (`export type`, interfaces, `export { type A }`, a name bound only by `import type`), an ambient
+  `export declare const` (the parser marks it a type), the bare name `Atom` (a namespace handed on), names not exported (six
   keyed atoms today, `draftOwner` and `waitingAt` in `Draft.atoms.ts` among them), a default export, and every file of
   another kind: a screen's atoms are `atom-builds`', a `.runtime.ts` holds free names.
 - A keyed or scoped atom made through a helper of another file, and `perKey` under a name bound otherwise
@@ -62,13 +63,15 @@ files and are not read.
 Each guard was broken once and its test seen to fail, then restored: the `Atom` suffix rule; `perKey` read from its
 named import; the scoped constructor's `make`; a `.pipe(…)` read through its receiver; the client's own `perKey`; a
 type-only name handed on in an export list (the first run of that break passed, so the test gained the case before it
-failed); tests left out; only UI packages read; the ledger held. On the real tree, the review package's number lowered
+failed); tests left out; only UI packages read; the ledger held; a listed file that stops parsing said as unread, never
+told to lower its number (the guard removed, that test failed); the scoped constructor through a namespace of the
+package's root (read as the module's namespace is; the narrower reading failed the test). On the real tree, the review package's number lowered
 by one was refused, and passed once restored. `test/Findings.test.ts` holds every sentence and failed when one word
 changed.
 
 ## Not checked
 
 - CI's step that runs the ledgered laws again against the last passing push (`.github/workflows/ci.yml`, "The bans'
-  ledgers against the last passing push") names eight laws by task; `atom-names` is not added there, so on a push its
-  ledger is compared with where the branch left main only. Adding it is a one-line change to a shared workflow.
+  ledgers against the last passing push") now names `//#atom-names:check` too, as the waits law did when it came; that
+  step was not seen to run, since nothing was pushed.
 - Nothing a person sees changed, so nothing was looked at on screen.

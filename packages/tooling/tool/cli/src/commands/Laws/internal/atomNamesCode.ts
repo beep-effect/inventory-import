@@ -18,8 +18,9 @@
  *   `family` from it.
  * - `scoped`: its value is made by `ScopedAtom.make(…)` and its name does not end in `Scope`. The scoped constructor is
  *   `make` of `@effect/atom-react/ScopedAtom` (the package's root re-exports it by the same name), read through a
- *   namespace import of that module or a named import of `make` from either.
- * - `suffix`: its name ends in `Atom` (`regionAtom`; `makeApiAtoms` ends in `Atoms` and passes).
+ *   namespace import of either module or a named import of `make` from either.
+ * - `suffix`: its name ends in `Atom` (`regionAtom`; `makeApiAtoms` ends in `Atoms` and passes, and so does the bare
+ *   name `Atom`, a namespace handed on).
  *
  * A value is read through `as`, `satisfies`, `!` and brackets, and a `.pipe(…)` through the value it is called on, so
  * `perKey(f).pipe(g)` is made by `perKey`. A name exported through `export { x }` is made by what the file declares
@@ -33,7 +34,8 @@
  *   or `Scope` that is made otherwise is not refused.
  * - A keyed or scoped atom made through a name of another file (a helper that calls `perKey` for it), or by
  *   `perKey` under a name bound otherwise than by an import or its own declaration (`const key = perKey`).
- * - A name that is not exported, and every file that is not a `.atoms.ts` (screens, components, `.runtime.ts`).
+ * - A name that is not exported, an ambient export (`export declare const`, which the parser marks a type), and
+ *   every file that is not a `.atoms.ts` (screens, components, `.runtime.ts`).
  *
  * The file is read the way the `waits` law reads one (`waitsCode.ts`): refused at the place being read when the scan
  * before parsing or the parser cannot read it, never passed in silence.
@@ -131,8 +133,27 @@ const scopedModule = "@effect/atom-react/ScopedAtom"
 /** The modules the scoped constructor `make` comes from: its own, and the package's root, which re-exports it. */
 const scopedModules: ReadonlyArray<string> = [scopedModule, "@effect/atom-react"]
 
-/** How a value is made, as far as this law reads it. */
-type Maker = "keyed" | "scoped" | "other"
+/**
+ * How a value is made, as far as this law reads it: by `perKey` or `Atom.family`, by the scoped constructor, or
+ * otherwise.
+ *
+ * @category schemas
+ */
+export const Maker = LiteralKit(["keyed", "scoped", "other"]).pipe(
+  $I.annoteSchema("Maker", { description: "How an exported value of an atoms file is made, as the law reads it" })
+)
+
+/**
+ * The decoded value of `Maker`.
+ *
+ * @category models
+ */
+export type Maker = typeof Maker.Type
+
+/** The encoded value of `Maker`, written out. */
+export declare namespace Maker {
+  export type Encoded = "keyed" | "scoped" | "other"
+}
 
 /** The local names a file's imports and own declarations give the three makers. */
 interface Makers {
@@ -144,7 +165,7 @@ interface Makers {
   readonly atom: ReadonlyArray<string>
   /** Names called bare that are `Atom.family`: a named import of `family` from `effect/reactivity/Atom`. */
   readonly family: ReadonlyArray<string>
-  /** Namespace imports of `@effect/atom-react/ScopedAtom`, whose `.make` makes a scoped atom. */
+  /** Namespace imports of `@effect/atom-react/ScopedAtom` or the package's root, whose `.make` makes a scoped atom. */
   readonly scopedAtom: ReadonlyArray<string>
   /** Names called bare that are the scoped constructor: a named import of `make` from its module or the package root. */
   readonly scopedMake: ReadonlyArray<string>
@@ -190,7 +211,7 @@ const importedBy = (statement: Node): Makers => {
     namespaces,
     atom: from === atomModule ? namespaces : [],
     family: from === atomModule ? named("family") : [],
-    scopedAtom: from === scopedModule ? namespaces : [],
+    scopedAtom: A.contains(scopedModules, from) ? namespaces : [],
     scopedMake: A.contains(scopedModules, from) ? named("make") : [],
     types: A.flatMap(specifiers, (specifier) =>
       typeOnly || specifier["importKind"] === "type" ? [localOf(specifier)] : []
@@ -314,12 +335,14 @@ export const faultOf = (input: {
   readonly maker: Maker
 }): O.Option<{ readonly fault: AtomNameFault; readonly instead: string }> => {
   const { maker, name } = input
-  const stem = Str.endsWith("Atom")(name) && name !== "Atom" ? Str.slice(0, name.length - "Atom".length)(name) : name
+  // The bare name `Atom` (a namespace handed on) has no stem to keep, and is no misnamed atom.
+  const suffixed = Str.endsWith("Atom")(name) && name !== "Atom"
+  const stem = suffixed ? Str.slice(0, name.length - "Atom".length)(name) : name
   if (maker === "keyed" && !Str.endsWith("Of")(name))
     return O.some({ fault: "keyed", instead: Str.endsWith("Of")(stem) ? stem : `${stem}Of` })
   if (maker === "scoped" && !Str.endsWith("Scope")(name))
     return O.some({ fault: "scoped", instead: Str.endsWith("Scope")(stem) ? stem : `${stem}Scope` })
-  return Str.endsWith("Atom")(name) ? O.some({ fault: "suffix", instead: stem }) : O.none()
+  return suffixed ? O.some({ fault: "suffix", instead: stem }) : O.none()
 }
 
 const byLine: Order.Order<AtomNameAt> = Order.mapInput(Order.Number, (found: AtomNameAt) => found.line)
