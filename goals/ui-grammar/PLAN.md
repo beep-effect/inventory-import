@@ -21,9 +21,9 @@ A step's own census corrects them.
 | 0. Benjamin reads the goal | This pull request: the SPEC, the twenty-two decisions, the four reports | His word that the SPEC is what he decided. Nothing is built before it | done [his answer](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-grammar-spec-is-what-he-decided.md) |
 | 1. What is stored is pinned | A test for each stored key and stored shape the moves touch: the 14 literals of research 08, the notices' `_tag` values, the theme's bare word | The tests pass on `main` as it is, before any move | done [what is pinned](history/2026-11-30-step-1-what-is-stored.md) |
 | 2. The registry's batch | The holders of the batch decision in `Kinds.schema.ts`, each UI row's sentence of what its file holds; `internal/` of a UI package still unasked until its package's step | `bun run check`; no file renamed | done |
-| 3. Pilot: the notices | `packages/catalog/web/src/Notices/`: the values, the rules, the atoms, `KeptNotices.component.tsx`; the first pattern keys with a `.tsx` target, proven in the type-check, the Vite build and the tests | Seen on screen: a notice after another tab takes up rows, then dismissed. What the pattern key needed is written here | doing [the pilot](history/2026-11-30-step-3-the-notices-pilot.md) |
-| 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | todo |
-| 5. Benjamin reads the pilot | The two pilot pull requests; the open rulings the pilot met | The grammar stands or is corrected. His | todo |
+| 3. Pilot: the notices | `packages/catalog/web/src/Notices/`: the values, the rules, the atoms, `KeptNotices.component.tsx`; the first pattern keys with a `.tsx` target, proven in the type-check, the Vite build and the tests | Seen on screen: a notice after another tab takes up rows, then dismissed. What the pattern key needed is written here | done [the pilot](history/2026-11-30-step-3-the-notices-pilot.md) |
+| 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | done [the pilot](history/2026-11-30-step-4-the-page-header-pilot.md) |
+| 5. Benjamin reads the pilot | The two pilot pull requests; the open rulings the pilot met | The grammar stands or is corrected. His | done [his answer](../../explorations/module-taxonomy/decisions/2026-11-30-the-ui-grammar-stands-as-the-pilot-shows-it.md) |
 | 6. The laws | One law a pull request, each with a ledger of today's failures: what a UI file holds, `internal/` holds `identity.ts`, a screen's one component and a component's names, where an atom is built and `Atom.family`, an atom's names, pattern keys, the module folders a package lists, the four conventions | Each law refuses a new failure in a test; each ledger's count is written here | todo |
 | 7. The shared browser package | `create-package` learns the foundation kind `browser`; the package is made; the DOM and storage helpers, the page runtime and `perKey` move in; the three `browser.ts` copies and the kit's `PageRuntime.ts` go | The app installs one page runtime. Seen on screen: the app loads, a table sorts, a theme change is kept after a reload | todo |
 | 8. The kit's house files | 24 files: 7 move, 7 split, the endings of the batch; `Skeletons` splits, the review's and the upload's skeletons leave the kit; 4 hooks nothing calls are deleted; pattern keys | Seen on screen: the loading page of each screen, with the network held | todo |
@@ -36,13 +36,13 @@ A step's own census corrects them.
 
 ## Current blocker
 
-None for step 4. Step 3's pull request waits for him to read it; step 5 (he reads the pilot) and each ruling under "Open, Benjamin's" in the SPEC are his.
+None. Step 6 (the laws) is next; each ruling under "Open, Benjamin's" in the SPEC is asked at the step that meets it.
 
 ## How the steps merge
 
 Benjamin, by dialog on 2026-11-30: each step's pull request is queued to merge itself when its checks pass
 (`gh pr merge <n> --merge --auto --match-head-commit <sha>`), but the pilot's two (steps 3 and 4), which wait for
-him to read them (step 5).
+him to read them (step 5). He read them the same day and said both merge.
 
 ## What the dry run found that a step must not miss
 
@@ -82,3 +82,13 @@ him to read them (step 5).
 - Step 3, for step 6: the pattern key's maker writes a `.ts` target and its check compares the target exactly. Before
   the check reads a web package's keys, a kind whose file is `.tsx` (`screen`, `component`) gets a `.tsx` target from
   the maker, with a test; otherwise the law refuses the pilot's own key.
+- Step 4 (2026-11-30): the title and the line share their block through a part, `PageHeaderContent`, as shadcn's
+  `ItemContent` does; the root does not sort its children. `Views` has a file of its own, as Benjamin was shown, not
+  `PageHeaderViews` as the dry run proposed. Both are asked of him with the pilot.
+- Step 4: the house parts take children only, no `className`, so no screen restyles the header.
+- Step 4: the skeleton is drawn from the header's parts, which gave its title block `basis-60`. The shell then holds
+  a place for a page's action only for the person who gets one (an editor on Items, an admin on People), so the
+  skeleton matches each person's header on a phone.
+- Step 5 (2026-11-30): he said the grammar stands, with three rulings: a module's runtime file may hold free-named
+  functions and Effects that work through the registry; `PageHeaderContent` stays and `Views` is a file of its own;
+  `noticeWords` is renamed in step 12, and step 6's words law lists it in its ledger.

@@ -10,6 +10,7 @@ import type { Change } from "../../values/Change.value.ts"
 import type { ImportKey } from "../../values/ImportKey.id.ts"
 import type { Columns } from "../values/Columns.value.ts"
 import type { Digest } from "../values/Digest.value.ts"
+import * as AuthorizeConfirmPlanExpiry from "./AuthorizeConfirmPlanExpiry.command.ts"
 import * as ConfirmImport from "./ConfirmImport.command.ts"
 import * as MarkItemsTakenBack from "./MarkItemsTakenBack.command.ts"
 import * as MarkItemsWritten from "./MarkItemsWritten.command.ts"
@@ -48,6 +49,7 @@ export const ImportCommand = S.Union([
   RecordSuggestion.Command,
   ConfirmImport.Command,
   MarkItemsWritten.Command,
+  AuthorizeConfirmPlanExpiry.Command,
   TakeBackImport.Command,
   MarkItemsTakenBack.Command,
   ReopenImport.Command,
@@ -95,6 +97,7 @@ export declare namespace ImportCommand {
       }
     | MarkItemsWritten.Command.Encoded
     | MarkItemsTakenBack.Command.Encoded
+    | AuthorizeConfirmPlanExpiry.Command.Encoded
     | {
         readonly _tag: "TakeBackImport"
         readonly importId: ImportKey.Encoded

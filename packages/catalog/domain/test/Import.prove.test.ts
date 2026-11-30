@@ -1,5 +1,5 @@
 /**
- * Proves the import's 32 rules for each of its nine commands, for every state and every input. The import also folds
+ * Proves the import's 33 rules for each of its ten commands, for every state and every input. The import also folds
  * `ActCounted` and `GroupCounted`, which only the four decisions record: what they do to these rules is proved in
  * their own tests, and this test says that those two are the only events left to them. It also says that some state
  * lets each command record, and that the code did what the prover read. Seconds, in `prove`.
@@ -35,8 +35,8 @@ layer(NodeServices.layer)("Import", (it) => {
       expect(aggregateFailures(report), said).toEqual([])
       // The 29 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
       // first. The item-writing check doubles TakeBackImport from 39 paths to 78; recording a take-back's walk
-      // (`MarkItemsTakenBack`, catalog-22) is 78 of its own; waiting for that walk takes ConfirmImport from 58 to 62 and
-      // ReopenImport from 50 to 58.
+      // (`MarkItemsTakenBack`, catalog-22) is 78 of its own, and waiting for that walk takes ReopenImport from 50 to 58.
+      // ConfirmImport is 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
       expect(report.transitions.length, said).toBe(29)
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
@@ -45,8 +45,9 @@ layer(NodeServices.layer)("Import", (it) => {
         "StageImport 38",
         "MatchColumn 50",
         "RecordSuggestion 114",
-        "ConfirmImport 62",
+        "ConfirmImport 94",
         "MarkItemsWritten 62",
+        "AuthorizeConfirmPlanExpiry 94",
         "TakeBackImport 78",
         "MarkItemsTakenBack 78",
         "ReopenImport 58",

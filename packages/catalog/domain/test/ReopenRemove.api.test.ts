@@ -32,6 +32,7 @@ import type { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Impor
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { ConfirmPlanExpired } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
@@ -168,6 +169,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotClosed
       | RpcClientError.RpcClientError,
@@ -225,6 +227,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotImported
       | ItemsStillBeingWritten
@@ -300,6 +303,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotClosed
       | RpcClientError.RpcClientError,

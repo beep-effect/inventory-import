@@ -29,7 +29,7 @@ the lock (`test/Proving.test.ts`).
 
 | | Rules | How far each is known to hold |
 | --- | --- | --- |
-| The import's own (`Import`) | 33 | Proved for every state and every input, for each of its nine commands and for all four decisions |
+| The import's own (`Import`) | 33 | Proved for every state and every input, for each of its ten commands and for all four decisions |
 | The row's own (`Row`) | 7 | Proved, for both decisions that record on a row |
 | An act on a group's own (`Group`) | 9 | Proved, for both decisions that record on a group |
 | The item's own (`Item`) | 12 | Proved for every state and every input, for each of its four commands |

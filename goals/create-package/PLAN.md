@@ -97,8 +97,8 @@ bun run check
 - A domain's shell has the three-project vitest config and a `turbo.json` naming the `prove` and `verify` inputs, but
   no `prove` or `verify` script: vitest exits 1 when a project matches no file, so an empty domain with either script
   would fail `bun run check`. Each script comes with the package's first proof, and the command says so as a next step (Benjamin: [round four](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-four.md)).
-- A web or ui-system shell's `vitest.config.ts` is the plain one (`limits` only): `realTime` and `saidAloud` are for
-  tests that wait in real time, and the one smoke test does not.
+- A web or ui-system shell's `vitest.config.ts` takes the shared `limits`. Tests run once, and tests that wait
+  on our clock use `TestClock`.
 - The parity test (`test/CreatePackageParity.test.ts`) holds each family to the siblings SPEC names and, where a plain
   one exists, to a second that matches exactly: the drivers to `d1` and `openrouter`, foundation to `csv` and
   `vocabulary`. Each difference it allows is named with its reason, and a named difference that is not one fails it.

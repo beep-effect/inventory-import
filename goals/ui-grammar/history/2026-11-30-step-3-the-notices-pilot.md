@@ -7,7 +7,8 @@ from: goals/ui-grammar
 
 # The pilot's notices, 2026-11-30
 
-Step 3's status cell in [PLAN.md](../PLAN.md) is `doing` until Benjamin has read its pull request (step 5).
+Step 3's status cell in [PLAN.md](../PLAN.md) was `doing` until Benjamin read its pull request (step 5); he
+[said the grammar stands](../../../explorations/module-taxonomy/decisions/2026-11-30-the-ui-grammar-stands-as-the-pilot-shows-it.md) the same day.
 
 ## What moved
 

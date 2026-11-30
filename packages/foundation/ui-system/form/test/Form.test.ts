@@ -6,24 +6,32 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertFailure, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import { assertDefined, assertFailure, assertNone, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { FieldApi, FormApi } from "@tanstack/react-form"
+import { vi } from "vitest"
 
+import type { ErrorsHolder, FieldProblem, FormDefinition } from "@inventory/form/Form"
 import {
   FormSentence,
   Problems,
+  Unreadable,
+  across,
   boxPath,
   formState,
   hasProblems,
@@ -34,21 +42,45 @@ import {
   saidOfForm
 } from "@inventory/form/Form"
 
+import { normalizedFieldProblem } from "../src/internal/NormalizedFieldProblem.ts"
+import { $FormId } from "../src/internal/identity.ts"
 import type { SupplierValues } from "./fixtures/Supplier.form.ts"
-import { Supplier, SupplierForm, supplierAcross } from "./fixtures/Supplier.form.ts"
+import { Supplier, SupplierForm, maxNameLength, supplierAcross } from "./fixtures/Supplier.form.ts"
 
-class NameTaken extends S.TaggedError<NameTaken, { readonly brand: unique symbol }>()("NameTaken", {
-  taken: S.String
-}) {}
+const $I = $FormId.create("test/Form")
 
-class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symbol }>()("BadRequest", {
-  issues: S.Array(S.Struct({ path: S.Array(S.String), message: S.String }))
-}) {}
+class NameTaken extends S.TaggedError<NameTaken, { readonly brand: unique symbol }>()(
+  "NameTaken",
+  { taken: S.String.annotateKey({ description: "The name another supplier uses" }) },
+  $I.annote("NameTaken", { description: "The supplier name was already in use" })
+) {}
 
-class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>()("Offline", {}) {}
+class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symbol }>()(
+  "BadRequest",
+  {
+    issues: S.Array(
+      S.Struct({
+        path: S.Array(S.String.annotateKey({ description: "A segment of the box path" })).annotateKey({
+          description: "The box the refusal is about"
+        }),
+        message: S.String.annotateKey({ description: "What to change in the box" })
+      }).annotateKey({ description: "A refusal about one box" })
+    ).annotateKey({ description: "Every refusal the server reports by box" })
+  },
+  $I.annote("BadRequest", { description: "The server refused the supplier and gave issues by path" })
+) {}
 
-/** A failure on our side: the app's words give it a reference. */
-class Down extends S.TaggedError<Down, { readonly brand: unique symbol }>()("Down", { reference: S.String }) {}
+class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>()(
+  "Offline",
+  {},
+  $I.annote("Offline", { description: "The supplier could not be sent while offline" })
+) {}
+
+class Down extends S.TaggedError<Down, { readonly brand: unique symbol }>()(
+  "Down",
+  { reference: S.String.annotateKey({ description: "The reference for a failure on our side" }) },
+  $I.annote("Down", { description: "The submit may have failed on our side" })
+) {}
 
 const downSaid = "It may not have gone through. Reload the page to see what is stored."
 const downReference = "7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c"
@@ -77,8 +109,6 @@ const forms = makeForms({
   issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
 })
 
-const sent: Array<string> = []
-
 const supplierForm = forms.make({
   schema: SupplierForm,
   across: supplierAcross,
@@ -86,21 +116,28 @@ const supplierForm = forms.make({
     values.name === "Taken"
       ? Effect.fail(NameTaken.make({ taken: values.name }))
       : values.name === "Long"
-        ? Effect.fail(BadRequest.make({ issues: [{ path: ["closedOn"], message: "Write the closed date again." }] }))
+        ? Effect.fail(
+            BadRequest.make({
+              issues: [
+                { path: ["name"], message: "Write the supplier name again." },
+                { path: ["closedOn"], message: "Write the closed date again." },
+                { path: ["country"], message: "Choose the country again." }
+              ]
+            })
+          )
         : values.name === "Offline"
           ? Effect.fail(Offline.make({}))
           : values.name === "Down"
             ? Effect.fail(Down.make({ reference: downReference }))
-            : Effect.sync(() => {
-                const said = `${supplier.name}: ${supplier.leadDays} days, ${supplier.standing}, at revision ${supplier.revision}`
-                sent.push(said)
-                return said
-              }),
+            : Effect.succeed(
+                `${supplier.name}: ${supplier.leadDays} days, ${supplier.standing}, at revision ${supplier.revision}`
+              ),
   refused: { NameTaken: (error) => [{ path: "name", message: `${error.taken} is another supplier's name.` }] }
 })
 
 const base = { revision: 3, name: "Acme Foam", country: "US", leadDays: "14" } as const
 
+const supplierDetails = { ...base, leadDays: 14 }
 const good = supplierForm.blank(base)
 const bad = supplierForm.blank({ ...base, name: "", leadDays: "1.5", closedOn: "03/04/2026" })
 
@@ -116,48 +153,47 @@ describe("a form opens from its schema", () => {
     expect(good).toEqual({ ...base, active: true, closedOn: "" })
   })
 
-  it("must be given every field that has no blank of its own: leaving one out does not compile", () => {
-    // Never run: the type-checker reads it. The line below fails the package's check if it starts to compile.
-    const withoutACountry = () =>
-      // @ts-expect-error `country` has no blank.
-      supplierForm.blank({ revision: 3 })
-    expect(withoutACountry).toBeTypeOf("function")
+  it("opens an invalid blank with only the required opening values", () => {
+    const values = supplierForm.blank({ revision: 3, country: "US" })
+    expect(values).toEqual({ revision: 3, country: "US", name: "", leadDays: "", closedOn: "", active: true })
+    assertFailure(
+      supplierForm.read(values),
+      Problems.make({
+        fields: { name: badSaid.name, leadDays: "Lead time is empty. Write it as digits, for example 14." }
+      })
+    )
+  })
+
+  it("requires each opening value without a default and permits omitting the others", () => {
+    type Initial = Parameters<typeof supplierForm.blank>[0]
+    expectTypeOf<{ readonly revision: number }>().not.toExtend<Initial>()
+    expectTypeOf<{ readonly country: "US" }>().not.toExtend<Initial>()
+    expectTypeOf<{ readonly revision: number; readonly country: "US" }>().toExtend<Initial>()
+    expectTypeOf<FieldProblem<SupplierValues>["path"]>().toExtend<keyof SupplierValues>()
+    expectTypeOf<"missing">().not.toExtend<FieldProblem<SupplierValues>["path"]>()
+    expectTypeOf<"supplier.name">().toExtend<FieldProblem<{ readonly supplier: SupplierValues }>["path"]>()
   })
 })
 
 describe("what was typed, read", () => {
   it("says every problem at once, the rule across two fields with the fields' own", () => {
-    assertFailure(supplierForm.read(bad), Problems.make({ form: O.none(), fields: badSaid }))
+    assertFailure(supplierForm.read(bad), Problems.make({ fields: badSaid }))
   })
 
   it("says a rule across two fields when each field reads on its own", () => {
     assertFailure(
       supplierForm.read(supplierForm.blank({ ...base, closedOn: "2026-03-04" })),
-      Problems.make({ form: O.none(), fields: { active: badSaid.active } })
+      Problems.make({ fields: { active: badSaid.active } })
     )
   })
 
   it("reads boxes with nothing wrong into the record that is sent", () => {
-    assertSuccess(
-      supplierForm.read(good),
-      Supplier.make({
-        revision: 3,
-        name: "Acme Foam",
-        country: "US",
-        leadDays: 14,
-        standing: "active",
-        closedOn: O.none()
-      })
-    )
+    assertSuccess(supplierForm.read(good), Supplier.cases.active.make(supplierDetails))
     assertSuccess(
       supplierForm.read(supplierForm.blank({ ...base, active: false, closedOn: "2026-03-04" })),
-      Supplier.make({
-        revision: 3,
-        name: "Acme Foam",
-        country: "US",
-        leadDays: 14,
-        standing: "closed",
-        closedOn: O.some("2026-03-04")
+      Supplier.cases.closed.make({
+        ...supplierDetails,
+        closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(DateTime.makeUnsafe("2026-03-04")))
       })
     )
   })
@@ -168,14 +204,7 @@ describe("the definition as a Standard Schema", () => {
 
   it("gives the record when nothing is wrong", () => {
     expect(validate(good)).toEqual({
-      value: Supplier.make({
-        revision: 3,
-        name: "Acme Foam",
-        country: "US",
-        leadDays: 14,
-        standing: "active",
-        closedOn: O.none()
-      })
+      value: Supplier.cases.active.make(supplierDetails)
     })
   })
 
@@ -190,10 +219,19 @@ describe("the definition as a Standard Schema", () => {
     })
   })
 
-  it("reads no rule from values that are not the form's shape", () => {
-    const validated = validate(42)
+  it("reads rules only from the form's own shape", () => {
+    const rule = vi.fn(() => O.some(badSaid.active))
+    const guarded = forms.make({
+      schema: SupplierForm,
+      across: [across<SupplierValues>()("active", rule)],
+      submit: () => Effect.void
+    }).validator["~standard"].validate
+    const validated = guarded(42)
     assertTrue(P.hasProperty(validated, "issues") && A.isArray(validated.issues))
-    expect(validated.issues.length).toBe(1)
+    expect(validated.issues).toHaveLength(1)
+    expect(rule).not.toHaveBeenCalled()
+    expect(guarded(good)).toEqual({ issues: [{ path: ["active"], message: badSaid.active }] })
+    expect(rule).toHaveBeenCalledExactlyOnceWith(good)
   })
 })
 
@@ -204,50 +242,87 @@ describe("issues as problems", () => {
     expect(boxPath([])).toBe("")
   })
 
+  it("shares the empty problems value", () => {
+    expect(problemsOf([])).toBe(noProblems)
+  })
+
   it("keeps the first sentence of each box, and the first of no box as the form's", () => {
     const problems = problemsOf([
       { message: "Reload the page." },
       { path: ["name"], message: "Shorten the name." },
       { path: ["name"], message: "Name is taken." },
-      { path: [], message: "Try again." }
+      { path: [], message: "Try again." },
+      { path: ["vendors", 0, "name"], message: "Write the vendor name." }
     ])
     expect(problems).toEqual(
-      Problems.make({ form: O.some(plainSentence("Reload the page.")), fields: { name: "Shorten the name." } })
+      Problems.make({
+        form: FormSentence.makeOption({ sentence: "Reload the page." }),
+        fields: { name: "Shorten the name.", "vendors[0].name": "Write the vendor name." }
+      })
     )
     expect(hasProblems(problems)).toBe(true)
     expect(hasProblems(saidOfForm("Try again."))).toBe(true)
     expect(hasProblems(noProblems)).toBe(false)
   })
+
+  it("recognizes problems that are only on fields", () => {
+    expect(hasProblems(Problems.make({ fields: { name: "Check the name." } }))).toBe(true)
+  })
 })
 
-/** A form as a screen holds it: mounted, with the submit atom mounted in a registry and two of its boxes on screen. */
-const mounted = (values: SupplierValues) => {
-  const registry = AtomRegistry.make()
-  registry.mount(supplierForm.submit)
-  const form = new FormApi({
-    ...supplierForm.options(values),
-    onSubmit: supplierForm.onSubmit((submission) => registry.set(supplierForm.submit, submission))
+const mount = (open: () => () => void): Effect.Effect<void, never, Scope.Scope> =>
+  Effect.acquireRelease(Effect.sync(open), (release) => Effect.sync(release))
+
+/** A form with two boxes and its submit atom mounted for the owning test. */
+const mounted = <A, E>(definition: FormDefinition<typeof SupplierForm, A, E>) => {
+  type Options = { readonly values: SupplierValues; readonly onDone?: (result: A) => void }
+  const draft = (options: Options & { readonly registry: AtomRegistry.AtomRegistry }) => {
+    const form = new FormApi({
+      ...definition.options(options.values),
+      onSubmit: definition.onSubmit((submission) =>
+        options.registry.set(definition.submit, {
+          ...submission,
+          ...O.match(O.fromUndefinedOr(options.onDone), {
+            onNone: () => ({}),
+            onSome: (onDone) => ({ onDone })
+          })
+        })
+      )
+    })
+    return { form, name: new FieldApi({ form, name: "name" }), leadDays: new FieldApi({ form, name: "leadDays" }) }
+  }
+  return Effect.fn("mounted")(function* (
+    options: Options
+  ): Effect.fn.Return<ReturnType<typeof draft> & { readonly registry: AtomRegistry.AtomRegistry }, never, Scope.Scope> {
+    const registry = yield* Effect.acquireRelease(
+      Effect.sync(() => AtomRegistry.make()),
+      (registry) => Effect.sync(() => registry.dispose())
+    )
+    yield* AtomRegistry.mount(registry, definition.submit)
+    const { form, name, leadDays } = draft({ ...options, registry })
+    yield* mount(() => form.mount())
+    yield* mount(() => name.mount())
+    yield* mount(() => leadDays.mount())
+    return { form, registry, name, leadDays }
   })
-  form.mount()
-  // The boxes on screen: a refusal is put on a box the form has, as a rendered `form.Field` registers it.
-  new FieldApi({ form, name: "name" }).mount()
-  new FieldApi({ form, name: "leadDays" }).mount()
-  return { form, registry }
 }
 
-type Mounted = ReturnType<typeof mounted>
+const opened = mounted(supplierForm)
+type Mounted = Effect.Success<ReturnType<typeof opened>>
 
-const submitted = Effect.fn("submitted")(function* (values: SupplierValues): Effect.fn.Return<Mounted> {
-  const opened = mounted(values)
-  yield* Effect.promise(() => opened.form.handleSubmit())
-  return opened
+const submitted = Effect.fn("submitted")(function* (
+  values: SupplierValues
+): Effect.fn.Return<Mounted, never, Scope.Scope> {
+  const open = yield* opened({ values })
+  yield* Effect.promise(() => open.form.handleSubmit())
+  return open
 })
 
 describe("TanStack Form with the definition as its validator", () => {
   it.effect(
     "shows nothing while the form is filled in, every problem on Save, then follows what is typed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const { form } = mounted(bad)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { form } = yield* opened({ values: bad })
       form.setFieldValue("leadDays", "abc")
       expect(form.state.errorMap.onDynamic).toBeUndefined()
 
@@ -266,41 +341,44 @@ describe("TanStack Form with the definition as its validator", () => {
   )
 
   it.effect(
-    "hands the submit the decoded record, read once from what was typed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const { form, registry } = yield* submitted(good)
-      const said = "Acme Foam: 14 days, active, at revision 3"
+    "hands the submit the complete decoded record and original draft once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const date = "2026-03-04"
+      const values = supplierForm.blank({ ...base, country: "CA", active: false, closedOn: date })
+      const submit = vi.fn((_supplier: Supplier, _context: { readonly values: SupplierValues }) =>
+        Effect.succeed("Saved")
+      )
+      const definition = forms.make({ schema: SupplierForm, submit })
+      const { form, registry } = yield* mounted(definition)({ values })
+      yield* Effect.promise(() => form.handleSubmit())
       expect(form.state.isSubmitSuccessful).toBe(true)
-      expect(A.last(sent)).toEqual(O.some(said))
-      const result = registry.get(supplierForm.submit)
+      expect(submit).toHaveBeenCalledExactlyOnceWith(
+        Supplier.cases.closed.make({
+          ...supplierDetails,
+          country: "CA",
+          closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(DateTime.makeUnsafe(date)))
+        }),
+        { values }
+      )
+      expect(submit.mock.calls[0]?.[1].values).toBe(form.state.values)
+      const result = registry.get(definition.submit)
       assertTrue(AsyncResult.isSuccess(result))
-      expect(result.value).toBe(said)
+      expect(result.value).toBe("Saved")
     })
   )
 
   it.effect(
     "hands what the submit returned to the screen's onDone once it succeeded, and nothing after a refusal",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const done: Array<string> = []
-      // As `useForm` does with its `onDone`: every submission written with it.
-      const withDone = (values: SupplierValues) => {
-        const registry = AtomRegistry.make()
-        registry.mount(supplierForm.submit)
-        const form = new FormApi({
-          ...supplierForm.options(values),
-          onSubmit: supplierForm.onSubmit((submission) =>
-            registry.set(supplierForm.submit, { ...submission, onDone: (said) => done.push(said) })
-          )
-        })
-        form.mount()
-        new FieldApi({ form, name: "name" }).mount()
-        return form
+      const onDone = (said: string): void => {
+        done.push(said)
       }
-      const saved = withDone(good)
+      const { form: saved } = yield* opened({ values: good, onDone })
       yield* Effect.promise(() => saved.handleSubmit())
       expect(done).toEqual(["Acme Foam: 14 days, active, at revision 3"])
 
-      const refused = withDone(supplierForm.blank({ ...base, name: "Taken" }))
+      const { form: refused } = yield* opened({ values: supplierForm.blank({ ...base, name: "Taken" }), onDone })
       yield* Effect.promise(() => refused.handleSubmit())
       expect(refused.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
       expect(done).toEqual(["Acme Foam: 14 days, active, at revision 3"])
@@ -311,9 +389,9 @@ describe("TanStack Form with the definition as its validator", () => {
 describe("Save pressed through the definition's atom", () => {
   it.effect(
     "checks what was typed, then runs the submit, with no promise left to the screen",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const { form, registry } = mounted(good)
-      registry.mount(supplierForm.press)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { form, registry } = yield* opened({ values: good })
+      yield* AtomRegistry.mount(registry, supplierForm.press)
       registry.set(supplierForm.press, form)
       yield* AtomRegistry.getResult(registry, supplierForm.press)
       expect(form.state.isSubmitSuccessful).toBe(true)
@@ -324,9 +402,9 @@ describe("Save pressed through the definition's atom", () => {
 
   it.effect(
     "marks every problem and runs no submit when what was typed cannot be read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const { form, registry } = mounted(bad)
-      registry.mount(supplierForm.press)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { form, registry } = yield* opened({ values: bad })
+      yield* AtomRegistry.mount(registry, supplierForm.press)
       registry.set(supplierForm.press, form)
       yield* AtomRegistry.getResult(registry, supplierForm.press)
       const said = form.state.errorMap.onDynamic
@@ -343,7 +421,7 @@ describe("a refusal put back on the form", () => {
 
   it.effect(
     "puts a failure the definition mapped on the box it named",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Taken")
       expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
       expect(form.state.errorMap.onSubmit).toBeUndefined()
@@ -353,15 +431,35 @@ describe("a refusal put back on the form", () => {
 
   it.effect(
     "says the server's issue of the form when its box is not on screen, never dropping it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Long")
-      expect(form.state.errorMap.onSubmit).toEqual(plainSentence("Write the closed date again."))
+      expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe("Write the supplier name again.")
+      expect(form.state.errorMap.onSubmit).toEqual(
+        plainSentence("Write the closed date again. Choose the country again.")
+      )
     })
   )
 
+  it("keeps the form sentence and the mounted field when other fields are absent", () => {
+    const setErrorMap = vi.fn<ErrorsHolder["setErrorMap"]>()
+    const form: ErrorsHolder = { fieldInfo: { name: {} }, setErrorMap }
+    const sentence = "Try again."
+    supplierForm.put(
+      form,
+      "onSubmit",
+      Problems.make({
+        form: FormSentence.makeOption({ sentence }),
+        fields: { closedOn: "Check the date.", name: "Check the name.", country: "Check the country." }
+      })
+    )
+    expect(setErrorMap.mock.calls).toStrictEqual([
+      [{ onSubmit: { form: plainSentence(sentence), fields: { name: "Check the name." } } }]
+    ])
+  })
+
   it.effect(
     "says any other failure of the form, in the app's words",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Offline")
       expect(form.state.errorMap.onSubmit).toEqual(plainSentence("You are offline. Nothing was saved."))
     })
@@ -369,15 +467,14 @@ describe("a refusal put back on the form", () => {
 
   it.effect(
     "says a failure on our side of the form with its reference, which a refusal never has",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Down")
       expect(form.state.errorMap.onSubmit).toEqual(
         FormSentence.make({ sentence: downSaid, reference: O.some(downReference) })
       )
       expect(supplierForm.refusal(Cause.fail(Down.make({ reference: downReference })))).toEqual(
         Problems.make({
-          form: O.some(FormSentence.make({ sentence: downSaid, reference: O.some(downReference) })),
-          fields: {}
+          form: FormSentence.makeOption({ sentence: downSaid, reference: O.some(downReference) })
         })
       )
     })
@@ -385,7 +482,7 @@ describe("a refusal put back on the form", () => {
 
   it.effect(
     "clears a refusal's sentence when the box is corrected",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Taken")
       form.setFieldValue("name", "Acme Foam")
       expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBeUndefined()
@@ -395,8 +492,24 @@ describe("a refusal put back on the form", () => {
   it("reads the server's own issues by path", () => {
     const refused = BadRequest.make({ issues: [{ path: ["closedOn"], message: "Write the closed date again." }] })
     expect(supplierForm.refusal(Cause.fail(refused))).toEqual(
-      Problems.make({ form: O.none(), fields: { closedOn: "Write the closed date again." } })
+      Problems.make({ fields: { closedOn: "Write the closed date again." } })
     )
+  })
+
+  it("prefers server paths to a tag mapping and leaves an unsaid failure empty", () => {
+    const definition = makeForms({
+      say: () => O.none(),
+      issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
+    }).make({
+      schema: SupplierForm,
+      submit: (): Effect.Effect<never, BadRequest | Offline> => Effect.fail(BadRequest.make({ issues: [] })),
+      refused: { BadRequest: () => [{ path: "name", message: "Write the supplier name again." }] }
+    })
+    const error = BadRequest.make({ issues: [{ path: ["country"], message: "Choose the country again." }] })
+    expect(definition.refusal(Cause.fail(error))).toEqual(
+      Problems.make({ fields: { country: "Choose the country again." } })
+    )
+    expect(definition.refusal(Cause.fail(Offline.make({})))).toBe(noProblems)
   })
 
   it("says a defect of the form, handing the app's words the cause it came in", () => {
@@ -407,38 +520,238 @@ describe("a refusal put back on the form", () => {
     expect(supplierForm.refusal(Cause.interrupt())).toEqual(noProblems)
   })
 
-  it("opens a form on a refusal, each reason on its box, cleared when the box is corrected", () => {
-    const { form } = mounted(good)
-    supplierForm.put(
-      form,
-      "onServer",
-      Problems.make({ form: O.none(), fields: { name: "Acme Foam is another supplier's name." } })
-    )
-    expect(form.getFieldMeta("name")?.errorMap.onServer).toBe("Acme Foam is another supplier's name.")
-    form.setFieldValue("name", "Acme Foam Ltd")
-    expect(form.getFieldMeta("name")?.errorMap.onServer).toBeUndefined()
-  })
+  it.effect(
+    "keeps a reopened refusal through both blurs and clears it on correction",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { form, name, leadDays } = yield* opened({ values: good })
+      const message = "Acme Foam is another supplier's name."
+      supplierForm.put(form, "onServer", Problems.make({ fields: { name: message } }))
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBe(message)
+      name.handleBlur()
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBe(message)
+      leadDays.handleBlur()
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBe(message)
+      name.handleChange("Acme Foam Ltd")
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBeUndefined()
+    })
+  )
 })
 
 describe("the atoms' side", () => {
-  it("runs the submit as an atom that keeps its typed failure", () => {
-    const { form, registry } = mounted(good)
-    registry.set(supplierForm.submit, { values: supplierForm.blank({ ...base, name: "Taken" }), form })
-    const result = registry.get(supplierForm.submit)
-    assertTrue(AsyncResult.isFailure(result))
-    assertSome(Cause.findErrorOption(result.cause), NameTaken.make({ taken: "Taken" }))
-    expect(supplierForm.refusal(result.cause).fields).toEqual({ name: "Taken is another supplier's name." })
+  it.effect(
+    "runs the submit as an atom that keeps its typed failure",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { form, registry } = yield* opened({ values: good })
+      registry.set(supplierForm.submit, { values: supplierForm.blank({ ...base, name: "Taken" }), form })
+      const result = registry.get(supplierForm.submit)
+      assertTrue(AsyncResult.isFailure(result))
+      assertSome(Cause.findErrorOption(result.cause), NameTaken.make({ taken: "Taken" }))
+      expect(supplierForm.refusal(result.cause).fields).toEqual({ name: "Taken is another supplier's name." })
+    })
+  )
+
+  it.effect(
+    "protects a direct atom write of an unreadable draft",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const submit = vi.fn(() => Effect.void)
+      const onDone = vi.fn()
+      const definition = forms.make({ schema: SupplierForm, submit })
+      const { form, registry } = yield* mounted(definition)({ values: good })
+      const values = definition.blank({ ...base, name: "", leadDays: "1.5" })
+      const put = vi.spyOn(form, "setErrorMap")
+      registry.set(definition.submit, { values, form, onDone })
+      const result = registry.get(definition.submit)
+      assertTrue(AsyncResult.isFailure(result))
+      assertSome(
+        Cause.findErrorOption(result.cause),
+        Unreadable.make({
+          problems: Problems.make({ fields: { name: badSaid.name, leadDays: badSaid.leadDays } })
+        })
+      )
+      expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe(badSaid.name)
+      expect(form.getFieldMeta("leadDays")?.errorMap.onSubmit).toBe(badSaid.leadDays)
+      expect(put.mock.calls).toStrictEqual([
+        [{ onSubmit: { fields: { name: badSaid.name, leadDays: badSaid.leadDays } } }]
+      ])
+      expect(submit).not.toHaveBeenCalled()
+      expect(onDone).not.toHaveBeenCalled()
+    })
+  )
+
+  it.effect(
+    "mirrors each form's own store when two forms start with equal drafts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { form, registry } = yield* opened({ values: good })
+      const { form: other } = yield* opened({ values: good })
+      const state = formState(form)
+      const otherState = formState(other)
+      yield* AtomRegistry.mount(registry, state)
+      yield* AtomRegistry.mount(registry, otherState)
+      expect(registry.get(state).values).toEqual(good)
+      expect(registry.get(otherState).values).toEqual(good)
+
+      form.setFieldValue("name", "Acme Foam Ltd")
+      expect(registry.get(state).values).toEqual({ ...good, name: "Acme Foam Ltd" })
+      expect(registry.get(state).isDirty).toBe(true)
+      expect(registry.get(otherState).values).toEqual(good)
+      expect(registry.get(otherState).isDirty).toBe(false)
+
+      other.setFieldValue("leadDays", "21")
+      expect(registry.get(otherState).values).toEqual({ ...good, leadDays: "21" })
+      expect(registry.get(otherState).isDirty).toBe(true)
+      expect(registry.get(state).values).toEqual({ ...good, name: "Acme Foam Ltd" })
+    })
+  )
+})
+
+describe("form schemas", () => {
+  it("generates valid sentences, problems, unreadable submissions, and supplier payloads and forms", () => {
+    new TestSchema.Asserts(FormSentence).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(Problems).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(normalizedFieldProblem.schema).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(Unreadable).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(Supplier).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(SupplierForm).arbitrary().verifyGeneration({ seed: 1 })
   })
 
-  it("mirrors the form's store, so an atom reads what TanStack holds", () => {
-    const registry = AtomRegistry.make()
-    const { form } = mounted(good)
-    const state = formState(form)
-    const release = registry.mount(state)
-    expect(registry.get(state).values.name).toBe("Acme Foam")
-    form.setFieldValue("name", "Acme Foam Ltd")
-    expect(registry.get(state).values.name).toBe("Acme Foam Ltd")
-    expect(registry.get(state).isDirty).toBe(true)
-    release()
+  it.prop("generates a closure date exactly when the supplier is closed", [Supplier], ([supplier]) => {
+    expect(O.isSome(supplier.closedOn)).toBe(supplier.standing === "closed")
+  })
+
+  it.effect.prop(
+    "encodes generated closed suppliers with a date-only draft",
+    [Supplier.cases.closed],
+    Effect.fnUntraced(function* ([supplier]): Effect.fn.Return<void, S.SchemaError> {
+      const draft = yield* S.encodeEffect(SupplierForm)(supplier)
+      expect(draft.closedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      const decoded = yield* S.decodeEffect(SupplierForm)(draft)
+      expect(decoded).toEqual(supplier)
+    })
+  )
+
+  it("keeps constructor defaults out of decoding", () => {
+    expect(FormSentence.make({ sentence: "Try again." })).toEqual({ sentence: "Try again.", reference: O.none() })
+    expect(Problems.make({})).toEqual({ form: O.none(), fields: {} })
+    assertNone(S.decodeUnknownOption(FormSentence)({ sentence: "Try again." }))
+    assertNone(S.decodeUnknownOption(Problems)({ fields: {} }))
+    assertNone(S.decodeUnknownOption(Problems)({ form: O.none() }))
+  })
+
+  it("documents the defaulted keys", () => {
+    expect(S.resolveAnnotationsKey(FormSentence.fields.reference)?.description).toBe(
+      "The reference of a failure on our side, if any"
+    )
+    expect(S.resolveAnnotationsKey(Problems.fields.form)?.description).toBe("What is wrong that no one box holds")
+    expect(S.resolveAnnotationsKey(Problems.fields.fields)?.description).toBe(
+      "What to change in a box, by the box's path"
+    )
+  })
+
+  it("documents the unreadable error and its problems key", () => {
+    expect(S.resolveAnnotations(Unreadable)?.description).toBe("A submission whose draft could not be read")
+    expect(S.resolveAnnotationsKey(Unreadable.fields.problems)?.description).toBe("Why the draft could not be read")
+  })
+
+  it("documents the refusal issue and path segment as collection elements", () => {
+    const issue = BadRequest.fields.issues.value
+    expect(S.resolveAnnotationsKey(issue)?.description).toBe("A refusal about one box")
+    expect(S.resolveAnnotationsKey(issue.fields.path.value)?.description).toBe("A segment of the box path")
+  })
+
+  it("rejects contradictory standing and date pairs", () => {
+    const closed = { ...supplierDetails, standing: "closed", closedOn: O.none() } as const
+    const date = O.some(DateTime.makeUnsafe("2026-03-04"))
+    assertNone(S.decodeOption(Supplier)(closed))
+    assertNone(Supplier.cases.closed.fields.closedOn.makeOption(closed.closedOn))
+    assertNone(S.decodeUnknownOption(Supplier.cases.active)({ ...supplierDetails, standing: "active" }))
+    assertNone(S.decodeUnknownOption(Supplier.cases.inactive)({ ...supplierDetails, standing: "inactive" }))
+    assertNone(S.decodeOption(Supplier.cases.active)({ ...supplierDetails, standing: "active", closedOn: date }))
+    assertNone(S.decodeOption(Supplier.cases.inactive)({ ...supplierDetails, standing: "inactive", closedOn: date }))
+    expect(Supplier.cases.active.make(supplierDetails).closedOn).toEqual(O.none())
+    expect(Supplier.cases.inactive.make(supplierDetails).closedOn).toEqual(O.none())
+  })
+
+  it("rejects negative lead time in a supplier payload", () => {
+    assertNone(S.decodeOption(Supplier)({ ...supplierDetails, standing: "active", leadDays: -1, closedOn: O.none() }))
+  })
+
+  it.effect("round-trips whole lead days through the text field", () =>
+    new TestSchema.Asserts(SupplierForm.from.fields.leadDays).verifyRoundTripEffect({ seed: 1 })
+  )
+
+  it.effect("round-trips valid names through the text field", () =>
+    new TestSchema.Asserts(SupplierForm.from.fields.name).verifyRoundTripEffect({ seed: 1 })
+  )
+
+  it.effect(
+    "encodes each supplier standing as a complete draft and preserves the closure date",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(SupplierForm)
+      const active = Supplier.cases.active.make(supplierDetails)
+      const inactive = Supplier.cases.inactive.make(supplierDetails)
+      const closed = Supplier.cases.closed.make({
+        ...supplierDetails,
+        closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(DateTime.makeUnsafe("2026-03-04")))
+      })
+      const closedDraft = { ...base, active: false, closedOn: "2026-03-04" }
+      yield* asserts.encoding().succeedEffect(active, { ...base, active: true, closedOn: "" })
+      yield* asserts.encoding().succeedEffect(inactive, { ...base, active: false, closedOn: "" })
+      yield* asserts.encoding().succeedEffect(closed, closedDraft)
+      yield* asserts.decoding().succeedEffect({ ...base, active: false, closedOn: "" }, inactive)
+      yield* asserts.decoding().succeedEffect(closedDraft, closed)
+    })
+  )
+
+  it("preserves the overlong-name sentence when reading draft text", () => {
+    const values = supplierForm.blank({ ...base, name: Str.repeat(maxNameLength + 1)("x") })
+    assertFailure(
+      supplierForm.read(values),
+      Problems.make({
+        fields: { name: `Name is longer than ${maxNameLength} characters. Shorten it.` }
+      })
+    )
+  })
+
+  it.effect(
+    "shows numbers and optional dates as field text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { leadDays, closedOn } = SupplierForm.from.fields
+      yield* new TestSchema.Asserts(leadDays).encoding().succeedEffect(14, "14")
+      yield* new TestSchema.Asserts(closedOn).encoding().succeedEffect(O.none(), "")
+      yield* new TestSchema.Asserts(closedOn)
+        .encoding()
+        .succeedEffect(O.some(DateTime.makeUnsafe("2026-03-04")), "2026-03-04")
+    })
+  )
+
+  it("documents the draft text fields in encoded JSON Schema", () => {
+    expect(R.values(S.toJsonSchemaDocument(SupplierForm).definitions)).toContainEqual(
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          name: { allOf: expect.arrayContaining([{ description: "The name" }]) },
+          leadDays: { allOf: expect.arrayContaining([{ description: "The lead time, as digits" }]) },
+          closedOn: { allOf: expect.arrayContaining([{ description: "The closed date, as typed" }]) }
+        })
+      })
+    )
+  })
+
+  it.effect(
+    "reads leap day and blank draft dates and rejects calendar rollover",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(SupplierForm.from.fields.closedOn)
+      const leapDay = O.some(DateTime.makeUnsafe("2024-02-29"))
+      yield* asserts.decoding().succeedEffect("2024-02-29", leapDay)
+      yield* asserts.encoding().succeedEffect(leapDay, "2024-02-29")
+      yield* asserts.decoding().succeedEffect("", O.none())
+      yield* asserts
+        .decoding()
+        .failEffect("2026-02-31", "Closed on is not a date. Write it as year, month and day: 2026-03-04.")
+    })
+  )
+
+  it("keeps the fixture Encoded types equal to the schemas", () => {
+    expectTypeOf<SupplierForm.Encoded>().toEqualTypeOf<typeof SupplierForm.Encoded>()
+    expectTypeOf<Supplier.Encoded>().toEqualTypeOf<typeof Supplier.Encoded>()
   })
 })

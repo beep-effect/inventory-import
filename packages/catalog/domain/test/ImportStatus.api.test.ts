@@ -46,6 +46,7 @@ import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { ConfirmPlanExpired } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
@@ -367,6 +368,7 @@ describe("ImportStatus, read in process through Session", () => {
       | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | StatusReadError,
       Scope.Scope
@@ -420,6 +422,7 @@ describe("ImportStatus, read in process through Session", () => {
       | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotImported
       | MoreKeptThanInForce
