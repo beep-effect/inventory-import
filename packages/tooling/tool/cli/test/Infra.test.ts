@@ -13,11 +13,16 @@ import { assertFailure } from "@effect/vitest/utils"
 import type * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import type * as Path from "effect/Path"
 import * as P from "effect/Predicate"
+import type * as Stdio from "effect/Stdio"
+import type * as Terminal from "effect/Terminal"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { CheckFailed } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -57,8 +62,19 @@ const setupWith = Command.runWith(infraSetupCommand, { version: "0.0.0" })
 const exportWith = Command.runWith(infraExportCommand, { version: "0.0.0" })
 
 layer(services)("infra, as it stops", (it) => {
-  it.effect("setup with no size says how much to set up, on standard error, and fails with CheckFailed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "setup with no size says how much to set up, on standard error, and fails with CheckFailed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      | ChildProcessSpawner.ChildProcessSpawner
+      | FileSystem.FileSystem
+      | Path.Path
+      | Repo
+      | Stdio.Stdio
+      | Terminal.Terminal
+      | Workstation
+    > {
       const mark = yield* consoleMark
       const result = yield* Effect.result(setupWith([]))
       assertFailure(result, CheckFailed.make({}))
@@ -72,8 +88,18 @@ layer(services)("infra, as it stops", (it) => {
     })
   )
 
-  it.effect("export of a stage that names none says so, on standard error, and fails with CheckFailed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "export of a stage that names none says so, on standard error, and fails with CheckFailed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      | ChildProcessSpawner.ChildProcessSpawner
+      | FileSystem.FileSystem
+      | Path.Path
+      | Stdio.Stdio
+      | Terminal.Terminal
+      | Workstation
+    > {
       const mark = yield* consoleMark
       const result = yield* Effect.result(exportWith(["--stage", "Prod!"]))
       assertFailure(result, CheckFailed.make({}))

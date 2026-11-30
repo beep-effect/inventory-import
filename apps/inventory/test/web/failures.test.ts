@@ -30,8 +30,9 @@ const refused = Forbidden.make({ reason: "You are a viewer in Example Works.", r
 const address = "http://localhost:5173/api/v1/imports/imp_secret/rows"
 
 layer(deployed)("a deployed stage's console", (it) => {
-  it.effect("prints Warn and Error lines with their words, tag and trace id, and nothing lower", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints Warn and Error lines with their words, tag and trace id, and nothing lower",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
       yield* Effect.logInfo("Read the items")
       yield* Effect.logDebug("A detail")
       yield* Effect.logWarning("The chosen file was not kept")
@@ -61,8 +62,9 @@ layer(deployed)("a deployed stage's console", (it) => {
 })
 
 layer(deployed)("a deployed stage's console, given a failure object", (it) => {
-  it.effect("never prints it: a part of the message that is not text is left out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "never prints it: a part of the message that is not text is left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* Effect.logWarning("A failure was said", { url: address, error: refused })
       const warned = yield* TestConsole.warnLines
       expect(warned).toEqual(["A failure was said"])
@@ -71,8 +73,9 @@ layer(deployed)("a deployed stage's console, given a failure object", (it) => {
 })
 
 layer(deployed)("the browser's reporter, given a defect", (it) => {
-  it.effect("reports it as one Error line under the reporting fiber's trace", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports it as one Error line under the reporting fiber's trace",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
       const cause = Cause.die(Invariant.make({ message: "a row with no id" }))
       const span = yield* ErrorReporter.report(cause).pipe(
         Effect.andThen(ErrorReporter.report(cause)),
@@ -86,8 +89,9 @@ layer(deployed)("the browser's reporter, given a defect", (it) => {
 })
 
 layer(deployed)("the browser's reporter, given a refusal or an interrupt", (it) => {
-  it.effect("reports neither", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports neither",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* refused.pipe(Cause.fail, ErrorReporter.report)
       yield* ErrorReporter.report(Cause.interrupt())
       const lines = yield* Effect.all(
