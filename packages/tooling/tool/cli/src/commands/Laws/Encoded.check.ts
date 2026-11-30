@@ -3,8 +3,10 @@
  * generated type test a package"). Each package whose `src` declares a schema's `Encoded` by hand, in
  * `export declare namespace X { export type Encoded = … }` or `export interface Encoded { … }`, holds a generated
  * `test/Encoded.types.test.ts` that compares each one with the schema's own encoded type, so one that drifts fails
- * the package's type-check. `laws encoded --write` writes the files; without it the law refuses a file that is
- * missing, stale, or left in a package that no longer needs one.
+ * the package's type-check. `laws encoded --write` writes the files and removes one a package no longer needs; git
+ * ignores them, and turbo's `//#encoded:write` runs it before every package's type-check and tests, so the
+ * type-check is the drift's one gate (goals/merge-conflicts, step 3: a committed file renumbered its imports on every
+ * new module, and conflicted). Without `--write` it says which file is missing, stale or not needed.
  *
  * What it does not read is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
  *
@@ -102,10 +104,10 @@ export declare namespace EncodedFinding {
 export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding.match({
   Clean: ({ packages, schemas }) =>
     out(
-      `encoded:check OK  each written-out Encoded has its drift test: ${schemas} in ${packages} packages (${A.join(shapesLeftOut, ", ")} and the kit's hashed files are not read)`
+      `encoded:write OK  each written-out Encoded has its drift test: ${schemas} in ${packages} packages (${A.join(shapesLeftOut, ", ")} and the kit's hashed files are not read)`
     ),
-  Wrote: ({ file }) => out(`encoded:check wrote ${file}`),
-  Stale: ({ file, why }) => err(`encoded:check FAIL  ${file}  ${why}; run bun run beep laws encoded --write`),
+  Wrote: ({ file }) => out(`encoded:write wrote ${file}`),
+  Stale: ({ file, why }) => err(`encoded FAIL  ${file}  ${why}; run bun run beep laws encoded --write`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`)
 })
 

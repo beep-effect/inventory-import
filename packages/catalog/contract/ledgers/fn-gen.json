@@ -1,0 +1,9 @@
+{
+  "packages/catalog/contract/test/CatalogContract.test.ts": 3,
+  "packages/catalog/contract/test/Decision.property.test.ts": 6,
+  "packages/catalog/contract/test/FileProblem.test.ts": 3,
+  "packages/catalog/contract/test/ImportResult.property.test.ts": 1,
+  "packages/catalog/contract/test/ItemFields.arbitrary.test.ts": 3,
+  "packages/catalog/contract/test/Staged.property.test.ts": 2,
+  "packages/catalog/contract/test/StoredBytes.test.ts": 2
+}

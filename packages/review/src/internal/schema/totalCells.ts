@@ -70,19 +70,19 @@ export const totalCells = dual<
   (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>) => TotalCells
 >(2, (columns, source) =>
   O.match(O.fromUndefinedOr(completedSources.get(source)), {
-    onSome: (known) => (known.columns === columns ? known.cells : completeSource(columns, source)),
-    onNone: () => completeSource(columns, source)
+    onSome: (known) => (known.columns === columns ? known.cells : completeSource(source, columns)),
+    onNone: () => completeSource(source, columns)
   })
 )
 
-const completeSource = (
-  columns: ReadonlyArray<{ readonly id: string }>,
-  source: Readonly<Record<string, string>>
-): Completed => {
+const completeSource: {
+  (columns: ReadonlyArray<{ readonly id: string }>): (source: Readonly<Record<string, string>>) => Completed
+  (source: Readonly<Record<string, string>>, columns: ReadonlyArray<{ readonly id: string }>): Completed
+} = dual(2, (source: Readonly<Record<string, string>>, columns: ReadonlyArray<{ readonly id: string }>): Completed => {
   const cells = Completed.make(source)
   Object.setPrototypeOf(cells, null)
   for (const column of columns) if (!R.has<string, string>(cells, column.id)) Object.assign(cells, { [column.id]: "" })
   completed.add(cells)
   completedSources.set(source, { columns, cells })
   return cells
-}
+})

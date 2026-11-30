@@ -1,6 +1,0 @@
-{
-  "packages/catalog/contract/src/Item/ItemQuery.payload.ts": 3,
-  "packages/catalog/contract/src/Item/values/IsoDate.value.ts": 1,
-  "packages/catalog/contract/test/Staged.property.test.ts": 1,
-  "packages/catalog/contract/test/StoredBytes.test.ts": 1
-}

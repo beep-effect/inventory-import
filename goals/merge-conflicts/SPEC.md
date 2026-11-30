@@ -38,7 +38,7 @@ change to what a law counts. Conflicts between two feature branches in the same 
       has it and the entry, word for word, in a file.
 - [x] A status cell of a `PLAN.md` that holds more than `todo`, `doing`, `done` or `dropped` and a link fails
       `bun run check`.
-- [ ] `git ls-files '*Encoded.types.test.ts'` prints nothing, and a schema whose written `Encoded` drifts still fails
+- [x] `git ls-files '*Encoded.types.test.ts'` prints nothing, and a schema whose written `Encoded` drifts still fails
       `bun run check`.
 - [x] `packages/tooling/tool/cli/ledgers` holds no count of another package's file, and every law's total equals its
       total before the move.

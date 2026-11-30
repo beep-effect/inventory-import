@@ -6,7 +6,6 @@
   "packages/foundation/modeling/utils/src/Random.ts": 2,
   "packages/foundation/modeling/utils/src/Struct.ts": 6,
   "packages/foundation/modeling/utils/src/internal/StructPath.ts": 1,
-  "packages/foundation/modeling/utils/test/Array.test.ts": 8,
   "packages/foundation/modeling/utils/test/Option.test.ts": 3,
   "packages/foundation/modeling/utils/test/Struct.test.ts": 9
 }

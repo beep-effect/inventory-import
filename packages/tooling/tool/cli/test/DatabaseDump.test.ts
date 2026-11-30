@@ -37,7 +37,7 @@ import {
   tablesQuery,
   tooLongToRestore
 } from "../src/commands/Infra/DatabaseDump.task.ts"
-import type { Answer } from "../src/commands/Infra/Workstation.service.ts"
+import type { Answer, WorkstationShape } from "../src/commands/Infra/Workstation.service.ts"
 import { Workstation, workstationAnswer } from "../src/commands/Infra/Workstation.service.ts"
 import { json } from "./support/tree.ts"
 
@@ -47,7 +47,12 @@ const record = json({
   attr: { databaseName: "inventory-staging-database-1a2b", accountId: account }
 })
 
-const made = (name: string, sql: string) => ({ name, sql })
+type MadeDump = { readonly name: string; readonly sql: string }
+
+const made: {
+  (sql: string): (name: string) => MadeDump
+  (name: string, sql: string): MadeDump
+} = dual(2, (name: string, sql: string): MadeDump => ({ name, sql }))
 const listedAsWrangler = json([
   {
     results: [
@@ -97,51 +102,65 @@ const world = (over: Partial<World> = {}) =>
     ...over
   })
 
-const said = (w: MutableRef.MutableRef<World>, entry: string) =>
+const said: {
+  (entry: string): (w: MutableRef.MutableRef<World>) => MutableRef.MutableRef<World>
+  (w: MutableRef.MutableRef<World>, entry: string): MutableRef.MutableRef<World>
+} = dual(2, (w: MutableRef.MutableRef<World>, entry: string): MutableRef.MutableRef<World> =>
   MutableRef.update(w, (now) => ({ ...now, log: [...now.log, entry] }))
+)
 
-const line = (command: string, args: ReadonlyArray<string>) => A.join([command, ...args], " ")
+const line: {
+  (args: ReadonlyArray<string>): (command: string) => string
+  (command: string, args: ReadonlyArray<string>): string
+} = dual(2, (command: string, args: ReadonlyArray<string>): string => A.join([command, ...args], " "))
 
-/** The workstation as a dump uses it; the handed export writes `dumpText` to the path after `--output`. */
 /** A stand-in asked for what a dump never asks: the test's own invariant, so a defect with a tag. */
 class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique symbol }>()("NotAsked", {
   message: S.String
 }) {}
 
-const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
-  Workstation.of({
-    say: Effect.fnUntraced(function* (text: string): Effect.fn.Return<MutableRef.MutableRef<World>, never> {
-      return yield* Effect.sync(() => said(w, `say: ${text}`))
-    }),
-    ask: dual(2, (self: string, args: ReadonlyArray<string>) =>
-      Effect.sync(() => {
-        said(w, `ask: ${line(self, args)}`)
-        return self === "bunx" ? w.current.state : w.current.tables
-      })
-    ),
-    quiet: dual(2, (_self: string, _args: ReadonlyArray<string>) =>
-      Effect.die(NotAsked.make({ message: "a dump runs no tool quietly" }))
-    ),
-    hand: dual(
-      (args) => P.isString(args[0]),
-      (self: string, args: ReadonlyArray<string>) =>
-        Effect.gen(function* () {
-          said(w, `hand: ${line(self, args)}`)
-          const file = A.last(args)
-          assertSome(file, A.lastNonEmpty(["", ...args]))
-          yield* fs.writeFileString(file.value, dumpText).pipe(Effect.orDie)
-          yield* w.current.onExport
-          return yield* O.match(w.current.ends, { onNone: () => Effect.never, onSome: Effect.succeed })
-        })
-    ),
-    confirm: Effect.fnUntraced(function* (question: string): Effect.fn.Return<boolean, never> {
-      said(w, `confirm: ${question}`)
-      return yield* Effect.succeed(w.current.yes)
-    }),
-    choose: dual(2, (_self: string, _choices: ReadonlyArray<unknown>) =>
-      Effect.die(NotAsked.make({ message: "a dump asks for no choice" }))
-    )
+/** The workstation as a dump uses it; the handed export writes `dumpText` to the path after `--output`. */
+const standIn: {
+  (fs: FileSystem.FileSystem): (w: MutableRef.MutableRef<World>) => WorkstationShape
+  (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem): WorkstationShape
+} = dual(2, (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem): WorkstationShape => {
+  const say: WorkstationShape["say"] = Effect.fnUntraced(function* (
+    text: string
+  ): Effect.fn.Return<MutableRef.MutableRef<World>, never> {
+    return yield* Effect.sync(() => said(w, `say: ${text}`))
   })
+  const ask: WorkstationShape["ask"] = dual(2, (self: string, args: ReadonlyArray<string>) =>
+    Effect.sync(() => {
+      said(w, `ask: ${line(self, args)}`)
+      return self === "bunx" ? w.current.state : w.current.tables
+    })
+  )
+  const quiet: WorkstationShape["quiet"] = dual(2, (_self: string, _args: ReadonlyArray<string>) =>
+    Effect.die(NotAsked.make({ message: "a dump runs no tool quietly" }))
+  )
+  const hand: WorkstationShape["hand"] = dual(
+    (args) => P.isString(args[0]),
+    (self: string, args: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        said(w, `hand: ${line(self, args)}`)
+        const file = A.last(args)
+        assertSome(file, A.lastNonEmpty(["", ...args]))
+        yield* fs.writeFileString(file.value, dumpText).pipe(Effect.orDie)
+        yield* w.current.onExport
+        return yield* O.match(w.current.ends, { onNone: () => Effect.never, onSome: Effect.succeed })
+      })
+  )
+  const confirm: WorkstationShape["confirm"] = Effect.fnUntraced(function* (
+    question: string
+  ): Effect.fn.Return<boolean, never> {
+    said(w, `confirm: ${question}`)
+    return yield* Effect.succeed(w.current.yes)
+  })
+  const choose: WorkstationShape["choose"] = dual(2, (_self: string, _choices: ReadonlyArray<unknown>) =>
+    Effect.die(NotAsked.make({ message: "a dump asks for no choice" }))
+  )
+  return { say, ask, quiet, hand, confirm, choose }
+})
 
 const options = {
   stage: "staging",

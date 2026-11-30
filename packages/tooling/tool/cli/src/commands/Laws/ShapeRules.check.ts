@@ -28,6 +28,7 @@ import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
   generatorsNotDual,
   generatorsUntyped,
+  generatorsWrapped,
   namedStructs,
   plainHelpersNotDual,
   schemaTypesBroken,
@@ -209,6 +210,24 @@ export const fnReturnSpec: ListedSpec = {
   exceptions: fnReturnExceptions
 }
 
+/**
+ * R2's other half (Benjamin's standing rule, "functions returning effect generators always use Effect.fn or
+ * Effect.fnUntraced"): a plain function that returns `Effect.gen(…)` is a generator written the long way round, and
+ * the half above never reads it, so a wrapped generator stated no return type and passed. Its ledger holds the tests'
+ * `it.effect(…, () => Effect.gen(…))` and only falls until goals/fn-gen-everywhere deletes it.
+ */
+export const fnGenSpec: ListedSpec = {
+  check: "fn-return:check",
+  rule: "every function that returns an Effect generator is written Effect.fn or Effect.fnUntraced",
+  instead:
+    'a function returning Effect.gen(function* …): write Effect.fn("name")(function* (…): Effect.fn.Return<A, E, R> { … }) for a named step, or Effect.fnUntraced(function* (…): Effect.fn.Return<A, E, R> { … }) for a callback or a loop; a .pipe(…) after the gen goes after the generator, as Effect.fn\'s own pipeables or on the call',
+  ledger: O.some(ledgerShard("fn-gen")),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: generatorsWrapped,
+  exceptions: []
+}
+
 /** What R3 adds to the dual law: a named generator of two values or more, whatever its values are called. */
 export const dualGeneratorsSpec: ListedSpec = {
   check: "dual:check",
@@ -268,6 +287,8 @@ export const opaqueStructsSpec: ListedSpec = {
 export const serviceShapes = listedLaw(serviceShapeSpec)
 /** `laws fn-return`. */
 export const fnReturns = listedLaw(fnReturnSpec)
+/** The wrapped-generator half of `laws fn-return`. */
+export const fnGens = listedLaw(fnGenSpec)
 /** R3's half of `laws dual`. */
 export const dualGenerators = listedLaw(dualGeneratorsSpec)
 /** The widened half of `laws dual`. */
@@ -281,6 +302,8 @@ export const opaqueStructs = listedLaw(opaqueStructsSpec)
 export const serviceShapeSentence = listedSentence(serviceShapeSpec)
 /** The lines `laws fn-return` prints. */
 export const fnReturnSentence = listedSentence(fnReturnSpec)
+/** The lines the wrapped-generator half of `laws fn-return` prints. */
+export const fnGenSentence = listedSentence(fnGenSpec)
 /** The lines R3's half of `laws dual` prints. */
 export const dualGeneratorsSentence = listedSentence(dualGeneratorsSpec)
 /** The lines the widened half of `laws dual` prints. */

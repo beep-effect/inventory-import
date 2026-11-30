@@ -1,0 +1,26 @@
+/**
+ * Staging and reading the immutable work for a confirm.
+ *
+ * @packageDocumentation
+ */
+
+import * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
+
+import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+
+import type { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
+
+/** What the confirm planner and the batch need from a plan store. */
+export interface ConfirmPlanStoreShape {
+  /** Atomically keep and return the first plan for this command id, including when two attempts race. */
+  readonly stage: (plan: StagedConfirmPlan) => Effect.Effect<StagedConfirmPlan>
+  /** Read the first plan for the command id from the confirm's event envelope. */
+  readonly get: (commandId: ConfirmId) => Effect.Effect<O.Option<StagedConfirmPlan>>
+}
+
+/** The confirm plans available to be written once an import has accepted the command. */
+export class ConfirmPlanStore extends Context.Service<ConfirmPlanStore, ConfirmPlanStoreShape>()(
+  "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port/ConfirmPlanStore"
+) {}

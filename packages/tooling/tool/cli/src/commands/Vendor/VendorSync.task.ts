@@ -36,7 +36,16 @@ import { out } from "../../Report.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
-import { allowedOutside, entries, fcRuns, packages, sourcePatches, testRewrites, tests } from "./VendorSubset.data.ts"
+import {
+  allowedOutside,
+  entries,
+  fcRuns,
+  packages,
+  sourcePatches,
+  testRewrites,
+  testWorkspaceImports,
+  tests
+} from "./VendorSubset.data.ts"
 
 const $I = $RepoCliId.create("commands/Vendor/VendorSync.rules")
 
@@ -136,7 +145,10 @@ interface Chosen {
   readonly file: string
 }
 
-const field = (value: unknown, key: string): unknown => (P.hasProperty(value, key) ? value[key] : undefined)
+const field: {
+  (key: string): (value: unknown) => unknown
+  (value: unknown, key: string): unknown
+} = dual(2, (value: unknown, key: string): unknown => (P.hasProperty(value, key) ? value[key] : undefined))
 const record = (value: unknown): Record<string, unknown> => (P.isObject(value) ? { ...value } : {})
 
 const importsOf = (text: string): ReadonlyArray<string> =>
@@ -170,14 +182,30 @@ const upstreamManifests = Effect.fnUntraced(function* ({
   return R.fromEntries(manifestEntries)
 })
 
-const resolveImport =
-  (repo: RepoShape, resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>) =>
-  (from: Chosen, specifier: string): Effect.Effect<O.Option<Chosen>, RepoError> => {
-    if (Str.startsWith(".")(specifier)) {
-      return Effect.succeedSome({ pkg: from.pkg, file: repo.normalize(repo.join(repo.dirname(from.file), specifier)) })
+const resolveImport: {
+  (
+    resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+  ): (repo: RepoShape) => (from: Chosen, specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+  (
+    repo: RepoShape,
+    resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+  ): (from: Chosen, specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+} = dual(
+  2,
+  (
+    repo: RepoShape,
+    resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+  ): ((from: Chosen, specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>) =>
+    (from: Chosen, specifier: string): Effect.Effect<O.Option<Chosen>, RepoError> => {
+      if (Str.startsWith(".")(specifier)) {
+        return Effect.succeedSome({
+          pkg: from.pkg,
+          file: repo.normalize(repo.join(repo.dirname(from.file), specifier))
+        })
+      }
+      return Str.startsWith("@beep/")(specifier) ? resolveSpecifier(specifier) : Effect.succeedNone
     }
-    return Str.startsWith("@beep/")(specifier) ? resolveSpecifier(specifier) : Effect.succeedNone
-  }
+)
 
 /** Follow the selected upstream imports and refuse a dependency the vendored subset cannot supply. */
 const vendorClosure = Effect.fnUntraced(function* ({
@@ -510,7 +538,10 @@ here under the same name and the same export subpaths, and is replaced by the pu
             }
           )
           const reached = yield* Effect.forEach(
-            A.filter(importsOf(rewritten.body), Str.startsWith("@beep/")),
+            A.filter(
+              importsOf(rewritten.body),
+              (specifier) => Str.startsWith("@beep/")(specifier) && !A.contains(testWorkspaceImports, specifier)
+            ),
             (specifier) => Effect.map(resolveSpecifier(specifier), (resolved) => [specifier, resolved] as const),
             { concurrency: 1 }
           )

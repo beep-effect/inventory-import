@@ -25,6 +25,7 @@ import { err, out } from "../../Report.schema.ts"
 import {
   dualGeneratorsSpec,
   dualPlainSpec,
+  fnGenSpec,
   fnReturnSpec,
   opaqueStructsSpec,
   schemaTypesSpec,
@@ -46,6 +47,7 @@ const $I = $RepoCliId.create("commands/Laws/Sweep.check")
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,
   fnReturnSpec,
+  fnGenSpec,
   dualSpec,
   dualGeneratorsSpec,
   dualPlainSpec,

@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
@@ -31,21 +31,34 @@ import { broken, dispatch, holds, opened, play, quiet, run } from "./support/dra
 const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
 
 /** One decision of a row that waits: made on `madeOn`, over what the server may hold of it (`seen`). */
-const waits = (
-  decision: O.Option<SavedDecisions[string]>,
-  madeOn: number,
-  seen: ReadonlyArray<O.Option<SavedDecisions[string]>>
-): Side =>
-  Side.make({
-    decision,
-    madeOn,
-    dates: {},
-    seen,
-    live: false,
-    here: true,
-    overtaken: false,
-    refused: O.none()
-  })
+const waits: {
+  (
+    madeOn: number,
+    seen: ReadonlyArray<O.Option<SavedDecisions[string]>>
+  ): (decision: O.Option<SavedDecisions[string]>) => Side
+  (
+    decision: O.Option<SavedDecisions[string]>,
+    madeOn: number,
+    seen: ReadonlyArray<O.Option<SavedDecisions[string]>>
+  ): Side
+} = dual(
+  3,
+  (
+    decision: O.Option<SavedDecisions[string]>,
+    madeOn: number,
+    seen: ReadonlyArray<O.Option<SavedDecisions[string]>>
+  ): Side =>
+    Side.make({
+      decision,
+      madeOn,
+      dates: {},
+      seen,
+      live: false,
+      here: true,
+      overtaken: false,
+      refused: O.none()
+    })
+)
 
 /** What the server holds once the import is closed: none while it is open. */
 const closedAs = (world: World): O.Option<SavedDecisions> =>

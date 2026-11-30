@@ -8,6 +8,7 @@
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
@@ -85,47 +86,60 @@ function configFor(shape: string) {
 // The table's columns for one array of record columns, kept while the room for the flexible column is the same.
 const made = new WeakMap<object, { readonly flexible: number; readonly columns: unknown }>()
 
-function tableColumnsOf<Row extends RowData>(
-  columns: ReadonlyArray<RecordColumn<Row>>,
-  flexible: number
-): Array<ColumnDef<DataTableFeatures, Row, unknown>> {
-  const kept = made.get(columns)
-  if (kept !== undefined && kept.flexible === flexible) {
-    return kept.columns as Array<ColumnDef<DataTableFeatures, Row, unknown>>
-  }
-  const col = createColumnHelper<DataTableFeatures, Row>()
-  const next = col.columns(
-    columns.map((column) =>
-      col.accessor((row) => column.sort?.(row) ?? "", {
-        id: column.id,
-        header: ({ column: header }) => (
-          <DataTableColumnHeader column={header} className={column.align === "right" ? "justify-end" : undefined} />
-        ),
-        cell: ({ row }) => {
-          const content = column.cell(row.original)
-          const hover = column.title?.(row.original) ?? (typeof content === "string" ? content : undefined)
-          // The record's name, first, in semibold; numbers at the right in tabular figures.
-          const face =
-            column.align === "right"
-              ? "block truncate text-right tabular-nums"
-              : column.id === columns[0]?.id
-                ? "block truncate font-semibold"
-                : "block truncate"
-          return (
-            <span className={face} title={hover}>
-              {content}
-            </span>
-          )
-        },
-        meta: { label: column.label },
-        enableHiding: false,
-        size: column.width ?? flexible
-      })
+const tableColumnsOf: {
+  (
+    flexible: number
+  ): <Row extends RowData>(
+    columns: ReadonlyArray<RecordColumn<Row>>
+  ) => Array<ColumnDef<DataTableFeatures, Row, unknown>>
+  <Row extends RowData>(
+    columns: ReadonlyArray<RecordColumn<Row>>,
+    flexible: number
+  ): Array<ColumnDef<DataTableFeatures, Row, unknown>>
+} = dual(
+  2,
+  <Row extends RowData>(
+    columns: ReadonlyArray<RecordColumn<Row>>,
+    flexible: number
+  ): Array<ColumnDef<DataTableFeatures, Row, unknown>> => {
+    const kept = made.get(columns)
+    if (kept !== undefined && kept.flexible === flexible) {
+      return kept.columns as Array<ColumnDef<DataTableFeatures, Row, unknown>>
+    }
+    const col = createColumnHelper<DataTableFeatures, Row>()
+    const next = col.columns(
+      columns.map((column) =>
+        col.accessor((row) => column.sort?.(row) ?? "", {
+          id: column.id,
+          header: ({ column: header }) => (
+            <DataTableColumnHeader column={header} className={column.align === "right" ? "justify-end" : undefined} />
+          ),
+          cell: ({ row }) => {
+            const content = column.cell(row.original)
+            const hover = column.title?.(row.original) ?? (typeof content === "string" ? content : undefined)
+            // The record's name, first, in semibold; numbers at the right in tabular figures.
+            const face =
+              column.align === "right"
+                ? "block truncate text-right tabular-nums"
+                : column.id === columns[0]?.id
+                  ? "block truncate font-semibold"
+                  : "block truncate"
+            return (
+              <span className={face} title={hover}>
+                {content}
+              </span>
+            )
+          },
+          meta: { label: column.label },
+          enableHiding: false,
+          size: column.width ?? flexible
+        })
+      )
     )
-  )
-  made.set(columns, { flexible, columns: next })
-  return next
-}
+    made.set(columns, { flexible, columns: next })
+    return next
+  }
+)
 
 export function RecordsTable<Row extends RowData>(props: {
   /** What the table holds, for the scroll region and the screen reader ("Items in the system"). */

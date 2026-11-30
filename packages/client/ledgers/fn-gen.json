@@ -1,0 +1,13 @@
+{
+  "packages/client/test/Answer.atoms.test.ts": 1,
+  "packages/client/test/Connection.atoms.test.ts": 7,
+  "packages/client/test/Freshness.atoms.test.ts": 1,
+  "packages/client/test/Member.atoms.test.ts": 2,
+  "packages/client/test/Model.atoms.test.ts": 4,
+  "packages/client/test/Optimistic.atoms.test.ts": 7,
+  "packages/client/test/Paging.atoms.test.ts": 1,
+  "packages/client/test/SayError.test.ts": 2,
+  "packages/client/test/Seed.atoms.test.ts": 17,
+  "packages/client/test/SignOut.atoms.test.ts": 2,
+  "packages/client/test/SignedIn.atoms.test.ts": 6
+}

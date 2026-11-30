@@ -307,21 +307,20 @@ const placesOf = Effect.fnUntraced(function* (input: {
   const types = yield* typesOf({ checker: input.reading.checker, nodes })
   const found = yield* Effect.forEach(
     A.zip(nodes, types),
-    ([node, type]) =>
-      Effect.gen(function* () {
-        if (!(yield* isPromise({ reading: input.reading, type }))) return O.none<CheckedPlace>()
-        const handed = returnedFrom(node)
-        if (O.isSome(handed) && (yield* slotAsks({ reading: input.reading, handed: handed.value }))) {
-          return O.none<CheckedPlace>()
-        }
-        const start = node.getStart(input.source)
-        const code = Str.replace(/\s+/g, " ")(Str.slice(start, node.end)(input.source.text))
-        return O.some<CheckedPlace>({
-          file: input.file,
-          line: lineAt({ file: input.source, at: start }),
-          code: Str.takeLeft(60)(code)
-        })
-      }),
+    Effect.fnUntraced(function* ([node, type]): Effect.fn.Return<O.Option<CheckedPlace>, RepoError> {
+      if (!(yield* isPromise({ reading: input.reading, type }))) return O.none<CheckedPlace>()
+      const handed = returnedFrom(node)
+      if (O.isSome(handed) && (yield* slotAsks({ reading: input.reading, handed: handed.value }))) {
+        return O.none<CheckedPlace>()
+      }
+      const start = node.getStart(input.source)
+      const code = Str.replace(/\s+/g, " ")(Str.slice(start, node.end)(input.source.text))
+      return O.some<CheckedPlace>({
+        file: input.file,
+        line: lineAt({ file: input.source, at: start }),
+        code: Str.takeLeft(60)(code)
+      })
+    }),
     { concurrency: 1 }
   )
   return A.dedupeWith(A.getSomes(found), (one, other) => one.line === other.line)
@@ -365,8 +364,8 @@ export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(functio
     })
   const read = yield* Effect.forEach(
     input.files,
-    (file) =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(
+      function* (file): Effect.fn.Return<CheckedRead, RepoError> {
         const project = yield* ask({
           what: `find ${file}'s project`,
           call: () => snapshot.getDefaultProjectForFile(path(file))
@@ -377,7 +376,12 @@ export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(functio
         if (source === undefined) return { places: [], unread: [{ file, why: "its project does not read it" }] }
         const places = yield* placesOf({ reading: readingOf(project), file, source })
         return { places, unread: [] }
-      }).pipe(Effect.catch((error) => Effect.succeed({ places: [], unread: [{ file, why: error.message }] }))),
+      },
+      (effect, file) =>
+        Effect.catch(effect, (error) =>
+          Effect.succeed<CheckedRead>({ places: [], unread: [{ file, why: error.message }] })
+        )
+    ),
     { concurrency: 8 }
   )
   return {

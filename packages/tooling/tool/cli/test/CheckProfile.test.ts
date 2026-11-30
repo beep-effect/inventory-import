@@ -10,6 +10,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -145,28 +146,40 @@ describe("a change's kind", () => {
   )
 })
 
-const pkg = (
-  name: string,
-  dir: string,
-  dependencies: ReadonlyArray<string> = [],
-  scripts: ReadonlyArray<string> = []
-) => ProfilePackage.make({ name, dir, dependencies, scripts })
+type PackageOptions = { readonly dependencies?: ReadonlyArray<string>; readonly scripts?: ReadonlyArray<string> }
+
+const pkg: {
+  (dir: string, options: PackageOptions): (name: string) => ProfilePackage
+  (name: string, dir: string, options: PackageOptions): ProfilePackage
+} = dual(3, (name: string, dir: string, { dependencies = [], scripts = [] }: PackageOptions): ProfilePackage =>
+  ProfilePackage.make({ name, dir, dependencies, scripts })
+)
 /** The jobs' own subjects, on a graph small enough to read: the web package on the review, the model alone. */
 const graph = [
-  pkg("@beep/types", "packages/types"),
-  pkg("@inventory/review", "packages/review", ["@beep/types"]),
-  pkg("@inventory/catalog-web", "packages/catalog/web", ["@inventory/review"], ["test", "fold"]),
-  pkg("@inventory/catalog-domain", "packages/catalog/domain", ["@beep/types"], ["test", "prove", "verify"]),
-  pkg("@inventory/ontology", "packages/ontology", [], ["test", "reason"]),
-  pkg("@beep/repo-cli", "packages/tooling/tool/cli", [], ["test", "test:slow"])
+  pkg("@beep/types", "packages/types", {}),
+  pkg("@inventory/review", "packages/review", { dependencies: ["@beep/types"] }),
+  pkg("@inventory/catalog-web", "packages/catalog/web", {
+    dependencies: ["@inventory/review"],
+    scripts: ["test", "fold"]
+  }),
+  pkg("@inventory/catalog-domain", "packages/catalog/domain", {
+    dependencies: ["@beep/types"],
+    scripts: ["test", "prove", "verify"]
+  }),
+  pkg("@inventory/ontology", "packages/ontology", { dependencies: [], scripts: ["test", "reason"] }),
+  pkg("@beep/repo-cli", "packages/tooling/tool/cli", { dependencies: [], scripts: ["test", "test:slow"] })
 ]
 const reads = [
   TaskRead.cases.One.make({ reader: "@inventory/ontology", glob: "explorations/erp-ontology/DECISIONS.md" }),
   TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: "packages/ontology/src/Stack.ts" }),
   TaskRead.cases.Every.make({ glob: "vitest.shared.ts" })
 ]
-const profile = (job: ProfileJob, changedFiles: ReadonlyArray<string>) =>
+const profile: {
+  (changedFiles: ReadonlyArray<string>): (job: ProfileJob) => ChangeProfile
+  (job: ProfileJob, changedFiles: ReadonlyArray<string>): ChangeProfile
+} = dual(2, (job: ProfileJob, changedFiles: ReadonlyArray<string>): ChangeProfile =>
   changeProfile(ProfileInput.make({ job, base: "1234567890abcdef", packages: graph, taskReads: reads, changedFiles }))
+)
 const every: ReadonlyArray<ProfileJob> = ProfileJob.literals
 
 describe("the profile of a change", () => {

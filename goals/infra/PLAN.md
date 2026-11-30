@@ -24,8 +24,33 @@ and everything after it.
 
 ## Current blocker
 
-The next step is Benjamin's Cloudflare login and `alchemy state bootstrap`. Nothing more can be built or learned on
-this machine alone; "What Benjamin does by hand" below is the list, in order.
+None for the goal. It closed on 2026-11-29
+([the decision](../../explorations/ideal-architecture/decisions/2026-11-29-infra-closes-with-three-checks-not-verified.md)).
+Production has answered at `https://inventory.beep-effect.com` since 2026-11-25. It is still release v0.7.0, the only production
+deployment (Deploy run 45705129257). What is left is Benjamin's, in his accounts:
+
+- **"Always Use HTTPS" is off.** `curl -sI http://inventory.beep-effect.com` answers `HTTP/1.1 200 OK`, with no
+  redirect. Only the app's own `Strict-Transport-Security` header moves a browser to https, and only after it has
+  seen the header once. Turn the setting on in the zone, then run the same `curl` again: it should answer `301` with
+  `Location: https://inventory.beep-effect.com/`.
+- **Production has no model key.** The `production` environment has the variable `DEPLOY_WITHOUT_MODEL_KEY=true`, and
+  its job ran with `OPENROUTER_API_KEY` empty. Write the reference in `op.env`, run the repository's stack again, and
+  remove the variable.
+- **Not verified:** the first admin made through `SIGN_UP` in production. Nothing in GitHub shows it. A sign-in on
+  production, or the People page, would.
+
+Two of the three checks that the decision of 2026-11-29 listed as not verified can now be settled from GitHub:
+the cleanup job does destroy a closed pull request's preview (run 46333299267, `Destroy · pr-249`, `Done: 7
+succeeded`), and Always Use HTTPS is off (above).
+
+## Closing note
+
+What changed: the seed rows left the migration, sign-up closed behind a first-admin path, `@beep/infra` declares the
+app's Cloudflare resources and the repository's GitHub settings as Alchemy stacks, and `deploy.yml` plans and
+deploys previews, staging and production from them. Built and checked on this machine first (steps 1 to 5); Benjamin's
+by-hand steps then took it to a live production on 2026-11-25. What was learned: of the fourteen things only a first
+apply could show, eight are settled from the runs and three half settled; two (the CPU numbers) wait on a measurement
+nobody has taken, and one (whether the state store encrypts) cannot be seen from outside it.
 
 ## Choices made
 
@@ -205,9 +230,64 @@ take-back), straight after a preview server was stopped, and passed on three run
 14. Whether `alchemy destroy` for a closed pull request runs without the preview's password, as its planning from
     state suggests; if it does not, the cleanup job needs the secret too.
 
+## What the applies showed
+
+Read from GitHub's state and the Deploy runs on 2026-11-29, numbered as the list above.
+
+1. **Settled.** `Website.Vite` builds with the app's own config (`vite v8.3.8 building ssr environment`, staging run
+   45282329918), and the Worker reads a real D1: 155 items stored on staging (repository-acceptance, run 46286505568).
+2. **Settled.** `0001_init.sql` applies whole: `[Database] created` on staging, production and every preview, and
+   `__alchemy_migrations` holds it as applied (run 46311800214).
+3. **Settled for the import.** Every preview and staging Database was created with the seeds. Not seen: a sign-in to
+   a seeded test account with its password.
+4. **Settled on staging.** Both bindings are created, and an invited sign-up on staging's https address reached
+   `status: ready` (repository-acceptance PLAN). Not seen on production.
+5. **Not measured.** No CPU numbers. Alchemy-uptake's step 2 was dropped on 2026-11-29.
+6. **Settled.** Both tokens were enough: previews and staging create everything, and production's token attached the
+   host name (`Reconciling custom domains (1)`, run 45705129257).
+7. **Half settled.** The zone is in the production account (the domain attached there). Always Use HTTPS is off (above).
+8. **Half settled.** The admin role is id 5: every ruleset names it, and 17 rule-suite results on `main` are
+   `bypass` for kriegcloud. The never-run check was not seen: the rulesets came after both checks had run.
+9. **Not known.** Whether the state store encrypts what it keeps cannot be seen from GitHub.
+10. **Settled.** A `closed` event reaches the `preview` environment's token: 238 cleanup jobs passed, and many of
+    them destroyed 7 resources each.
+11. **Half settled.** A preview's password reaches the Worker as a secret (`[Website/TEST_ACCOUNT_PASSWORD]`), and
+    the log masks it (`***`). A workstation test stage was never seen.
+12. **Settled.** The sentence prints whole on one line, then 11 stack frames (run 45131688410,
+    `MissingPreviewPassword`).
+13. **Not measured.** The extra comparison's effect on sign-in CPU is unknown, as in 5.
+14. **Settled.** `destroy` runs without the password: the cleanup job has none and finishes (run 46333299267).
+
+## What Benjamin did by hand: where each step stands
+
+1. **Done.** Two accounts: production's `7defb580…` and the previews' `29979135…`. Workers Paid cannot be seen from
+   GitHub.
+2. **Done.** The profiles cannot be seen from GitHub, but the repository's stack ran with them on 2026-11-25.
+3. **Done.** The previews' state store answers every preview and staging run.
+4. **Not seen.** No test stage is on record. Staging's rehearsal covered its checks instead.
+5. **Done.** Production's state store answered run 45705129257.
+6. **Half done.** `PREVIEW_TEST_ACCOUNT_PASSWORD` is in `preview` and `staging`. `OPENROUTER_API_KEY` is not:
+   production runs with `DEPLOY_WITHOUT_MODEL_KEY=true`.
+7. **Done.** Production's `SIGN_UP` secret was set 2026-11-25T21:15Z. A stale variable `SIGN_UP=closed` is still in the
+   environment, and the secret is what the job reads.
+8. **Done.** Environments, secrets, rulesets, and the `production` approver and `main`-only rule were made
+   2026-11-25.
+9. **Done, from GitHub, not the workstation.** Release v0.7.0 was approved and deployed 2026-11-25T22:03Z, and the
+   address answers 200. Not seen: the sign-up checks.
+10. **Not done.** HTTP answers 200 with no redirect.
+11. **Done.** Deploy runs on `main` since 2026-11-22.
+12. **Done.** Staging first deployed by itself on 2026-11-25 and keeps deploying (latest real deploy, run 46329611271).
+    The first release, `v0.7.0` on `release/0.7`, passed CI, `Check the release` printed it, production waited for
+    approval and deployed.
+13. **Later, as needed.** `SIGN_UP` has not changed since 2026-11-25.
+14. **Done.** Ruleset "main" requires "Check, test and build" and "Proofs and search of the model".
+
+Not on the list, done 2026-11-29: Cloudflare Access on the previews' account. Previews failed with
+`access.api.error.not_enabled` until 15:53Z (run 46280880910) and create `[Website/Access]` since.
+
 ## What Benjamin does by hand, in order
 
-Nothing below was started. Every command names its stage.
+The steps as they were handed over; where each stands is above. Every command names its stage.
 
 ### One command for steps 2 to 6, 8, 9 and the first part of 12
 

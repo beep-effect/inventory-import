@@ -2,6 +2,7 @@ import { expect, it, prop } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -34,10 +35,14 @@ import {
   T3ThreadShow
 } from "../src/commands/Pr/Sources.schema.ts"
 
-const generates = (name: string, schema: S.Constraint) =>
+const generates: {
+  (schema: S.Constraint): (name: string) => void
+  (name: string, schema: S.Constraint): void
+} = dual(2, (name: string, schema: S.Constraint): void =>
   prop(`${name} generates only valid values`, [Arbitrary.schema(schema)], ([value]) => {
     expect(S.is(schema)(value)).toBe(true)
   })
+)
 
 generates("TitleText", TitleText)
 generates("Title", Title)

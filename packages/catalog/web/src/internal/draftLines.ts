@@ -37,7 +37,10 @@ import {
  * made before; of two made on the same revision, the one taken up last), and so does whether the server refused it: a
  * decision made again in a tab and not refused there is no refused decision any more, and one refused there is.
  */
-const together = (one: Side, other: Side): Side => {
+const together: {
+  (other: Side): (one: Side) => Side
+  (one: Side, other: Side): Side
+} = dual(2, (one: Side, other: Side): Side => {
   const later = one.here || (!other.here && one.madeOn > other.madeOn) ? one : other
   return {
     ...one,
@@ -47,7 +50,7 @@ const together = (one: Side, other: Side): Side => {
     overtaken: one.overtaken && other.overtaken,
     refused: later.refused
   }
-}
+})
 
 /**
  * Sides with more of them: two closed tabs' same decision as one. A closed tab's beside this tab's same one stays, so

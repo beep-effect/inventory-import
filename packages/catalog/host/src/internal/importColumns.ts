@@ -15,6 +15,7 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { D1, NoRows } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
 
 import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -151,69 +152,70 @@ export const columnsOf = (
       // Worked out from the draft, its decisions and the stored items its review read, and written in one atomic batch
       // only while all of them are still as read: a save, a match or an item change that lands in between makes the
       // batch write nothing, and the match is worked out again, at most `draftTries` times (then `busy`).
-      const attempt = (triesLeft: number): Effect.Effect<ChoicesSaved> =>
-        Effect.gen(function* () {
-          const found = yield* findDraft(Scope.make({ org, id: draft.id }, { disableChecks: true }))
-          if (O.isNone(found) || found.value.status !== "open") return "closed" as const
-          const current = found.value
-          const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
-          // Choices that are already so are not a change: no audit line and no new revision.
-          if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
-            return "same" as const
-          }
-          const head = yield* S.decodeEffect(StagedHeadJson)(current.headJson)
-          const stored = yield* decisions(draft.id, org)
-          const kept = yield* takenBack(current)
-          const plan = yield* planMatch({
-            head,
-            choices: before,
-            moves: yield* moves(current),
-            decisions: stored.decisions,
-            savedAt: stored.savedAt,
-            choice,
-            revision: current.revision,
-            compare
-          })
-          const took = takenBackOfMatch({
-            revision: plan.at,
-            by: actor.name,
-            matched: choice.field,
-            reads: plan.reads,
-            savedAt: stored.savedAt,
-            notApplied: plan.notApplied
-          })
-          const at = yield* now
-          const activity = yield* random.uuidV4()
-          const request = {
-            ...acting(actor),
-            id: draft.id,
-            revision: current.revision,
-            before: current.choicesJson,
-            activity,
-            detail: `${detail}${takenBackWords(took)}`,
-            at
-          }
-          // A match that compared nothing read nothing: its guard holds over the empty read.
-          const read = O.match(plan.read, { onNone: () => noItemsRead, onSome: identity })
-          const reads = yield* putRead({ org, id: draft.id, write: activity }, read)
-          const rewrites = yield* decisionPieces(plan.rewrites)
-          const answers = yield* batch([
-            ...reads,
-            matchedLine({ ...request, ...guardOf(activity, read) }),
-            saveChoice({
-              ...request,
-              choices: plan.choices,
-              moves: plan.moves,
-              takenBack: withTakeBacks({ kept, added: took })
-            }),
-            ...A.map(rewrites, (entries) => rewriteDecisions({ org, id: draft.id, activity, entries })),
-            dropLists({ org, write: activity })
-          ])
-          // Only the draft's own update answers a row, and only when this batch was the match.
-          if (A.isReadonlyArrayNonEmpty(A.flatten(answers))) return "saved" as const
-          if (triesLeft <= 1) return "busy" as const
-          return yield* attempt(triesLeft - 1)
-        }).pipe(Effect.orDie)
+      const attempt: (triesLeft: number) => Effect.Effect<ChoicesSaved> = Effect.fnUntraced(function* (
+        triesLeft: number
+      ): Effect.fn.Return<ChoicesSaved, S.SchemaError | SqlError.SqlError | D1Error> {
+        const found = yield* findDraft(Scope.make({ org, id: draft.id }, { disableChecks: true }))
+        if (O.isNone(found) || found.value.status !== "open") return "closed" as const
+        const current = found.value
+        const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
+        // Choices that are already so are not a change: no audit line and no new revision.
+        if (A.some(before, (old) => old.field === choice.field && sameColumn(old.column, choice.column))) {
+          return "same" as const
+        }
+        const head = yield* S.decodeEffect(StagedHeadJson)(current.headJson)
+        const stored = yield* decisions(draft.id, org)
+        const kept = yield* takenBack(current)
+        const plan = yield* planMatch({
+          head,
+          choices: before,
+          moves: yield* moves(current),
+          decisions: stored.decisions,
+          savedAt: stored.savedAt,
+          choice,
+          revision: current.revision,
+          compare
+        })
+        const took = takenBackOfMatch({
+          revision: plan.at,
+          by: actor.name,
+          matched: choice.field,
+          reads: plan.reads,
+          savedAt: stored.savedAt,
+          notApplied: plan.notApplied
+        })
+        const at = yield* now
+        const activity = yield* random.uuidV4()
+        const request = {
+          ...acting(actor),
+          id: draft.id,
+          revision: current.revision,
+          before: current.choicesJson,
+          activity,
+          detail: `${detail}${takenBackWords(took)}`,
+          at
+        }
+        // A match that compared nothing read nothing: its guard holds over the empty read.
+        const read = O.match(plan.read, { onNone: () => noItemsRead, onSome: identity })
+        const reads = yield* putRead({ org, id: draft.id, write: activity }, read)
+        const rewrites = yield* decisionPieces(plan.rewrites)
+        const answers = yield* batch([
+          ...reads,
+          matchedLine({ ...request, ...guardOf(activity, read) }),
+          saveChoice({
+            ...request,
+            choices: plan.choices,
+            moves: plan.moves,
+            takenBack: withTakeBacks({ kept, added: took })
+          }),
+          ...A.map(rewrites, (entries) => rewriteDecisions({ org, id: draft.id, activity, entries })),
+          dropLists({ org, write: activity })
+        ])
+        // Only the draft's own update answers a row, and only when this batch was the match.
+        if (A.isReadonlyArrayNonEmpty(A.flatten(answers))) return "saved" as const
+        if (triesLeft <= 1) return "busy" as const
+        return yield* attempt(triesLeft - 1)
+      }, Effect.orDie)
       return yield* attempt(draftTries)
     }, Effect.orDie)
   )
