@@ -91,7 +91,8 @@ export interface MemberCall {
 /** The model's Worker did not answer over the binding: a fault of the platform, said as a 502. */
 export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readonly brand: unique symbol }>()(
   "ModelsUnreachable",
-  { cause: S.Defect() }
+  // Server-side only: logged, never in a response, so its stack is kept.
+  { cause: S.Defect({ includeStack: true }) }
 ) {}
 
 /** The encoded form of `ModelsUnreachable`. */

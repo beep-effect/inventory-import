@@ -10,6 +10,9 @@ import * as Effect from "effect/Effect"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { loadChunk } from "@inventory/client/Chunk"
+import type { FileMoved } from "@inventory/client/File"
 
 import type { ReadSpreadsheetInput } from "./read.ts"
 
@@ -17,10 +20,14 @@ export type { ReadProgress, ReadSpreadsheetInput } from "./read.ts"
 
 /**
  * Reads a chosen .csv or .xlsx into one table, or fails with a `FileProblem`: what is wrong with the file and what
- * to do, for the person. Pass `sheet` when the person picks another sheet of the same workbook.
+ * to do, for the person; `FileMoved` when the file changed on disk after it was chosen; `ChunkNotLoaded` when the
+ * reader's code could not be fetched (a newer version is out). Pass `sheet` when the person picks another sheet of the
+ * same workbook.
  */
-export const readSpreadsheet = (input: ReadSpreadsheetInput): Effect.Effect<SpreadsheetTable, FileProblem> =>
+export const readSpreadsheet = (
+  input: ReadSpreadsheetInput
+): Effect.Effect<SpreadsheetTable, FileProblem | FileMoved | ChunkNotLoaded> =>
   Effect.flatMap(
-    Effect.promise(() => import("./read.ts")),
+    loadChunk(() => import("./read.ts")),
     (reader) => reader.readSpreadsheet(input)
   )

@@ -1,7 +1,7 @@
 /**
  * The root command, `beep`: one group per kind of rule, the three commands that keep what is derived in step,
  * `patches`, `decisions` (the list of them, and a frozen log's added entries moved to files), `pr` (a pull request with
- * its provenance footer), `hook` (the guard Claude Code's hook on Bash runs), `release`, `mutants`, a domain package's
+ * its provenance footer), `hook` (the checks Claude Code's hooks run around a tool call), `release`, `mutants`, a domain package's
  * mutants, and
  * `infra`, the owner's setup before a first deploy.
  *
