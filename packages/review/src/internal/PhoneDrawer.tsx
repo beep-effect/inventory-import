@@ -46,3 +46,6 @@ export function PhoneDrawer(props: {
     </Drawer>
   )
 }
+
+/** The drawer as its chunk's default export, the module `React.lazy` takes in `parts.tsx`. */
+export default PhoneDrawer

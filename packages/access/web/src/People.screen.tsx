@@ -11,7 +11,6 @@ import { useAtom, useAtomMount, useAtomRefresh, useAtomSet, useAtomValue } from 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -144,13 +143,30 @@ export const addOpen = ofMember(() => false)
 export const addEmail = ofMember(() => "")
 export const addRole = ofMember((): Role => "editor")
 
+/** The server added them: it is said, and the form closes and empties for the next person. */
+const added = Effect.fnUntraced(function* (person: Person): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {
+  const registry = yield* AtomRegistry.AtomRegistry
+  toast.success(`${person.name} added as ${person.role}`)
+  registry.set(addOpen, false)
+  registry.set(addEmail, "")
+})
+
 /**
  * Adding a person. Not optimistic: only the server knows whose email it is. Through the command's schema, which trims
  * the email and lower-cases it: the rule is said once, there. Who is in the organization and the audit trail change.
  */
 const addPerson = accessApi.write<{ readonly email: string; readonly role: Role }>()(
   (api, input) =>
-    S.decodeEffect(AddPersonCommand)(input).pipe(Effect.flatMap((payload) => api.people.add({ payload }))),
+    S.decodeEffect(AddPersonCommand)(input).pipe(
+      Effect.flatMap((payload) => api.people.add({ payload })),
+      Effect.tap((answer) =>
+        Result.match(answer, {
+          // An email nobody signed up with: the form stays open, the email in it, for it to be corrected.
+          onFailure: () => Effect.void,
+          onSuccess: added
+        })
+      )
+    ),
   { reactivityKeys: O.some([...accessKeys.people, ...accessKeys.activity]) }
 )
 
@@ -166,8 +182,8 @@ function AddPerson() {
   const [email, setEmail] = useAtom(addEmail)
   const [role, setRole] = useAtom(addRole)
   const result = useAtomValue(addPerson)
-  const add = useAtomSet(addPerson, { mode: "promiseExit" })
-  const reset = useAtomSet(addPerson)
+  // One setter: a set sends the input, `Atom.Reset` clears the answer.
+  const add = useAtomSet(addPerson)
   const pending = result.waiting
   const problem = O.flatMap(
     O.filter(AsyncResult.value(result), () => !pending),
@@ -179,7 +195,7 @@ function AddPerson() {
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        reset(Atom.Reset)
+        add(Atom.Reset)
       }}
     >
       <DialogTrigger asChild>
@@ -189,12 +205,7 @@ function AddPerson() {
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            void add({ email, role }).then((exit) => {
-              if (!Exit.isSuccess(exit) || Result.isFailure(exit.value)) return
-              toast.success(`${exit.value.success.name} added as ${exit.value.success.role}`)
-              setOpen(false)
-              setEmail("")
-            })
+            add({ email, role })
           }}
         >
           <DialogHeader>
