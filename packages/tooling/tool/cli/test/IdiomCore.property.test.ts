@@ -1,5 +1,6 @@
 import { expect, prop } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import {
@@ -18,10 +19,14 @@ import {
   IdiomIndexFile
 } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 
-const generates = (name: string, schema: S.Constraint) =>
+const generates: {
+  (schema: S.Constraint): (name: string) => void
+  (name: string, schema: S.Constraint): void
+} = dual(2, (name: string, schema: S.Constraint): void =>
   prop(`${name} generates only valid values`, [Arbitrary.schema(schema)], ([value]) => {
     expect(S.is(schema)(value)).toBe(true)
   })
+)
 
 generates("IdiomEditHookInput", IdiomEditHookInput)
 generates("IdiomHintKey", IdiomHintKey)

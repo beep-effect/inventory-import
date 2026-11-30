@@ -37,7 +37,8 @@ export const json = (value: unknown): string =>
 
 /** What a rule may ask for: the repository, and a process of its own. */
 type Rule<A, E, R> = Effect.Effect<A, E, R>
-type TreeResult<A, E, R> = Effect.Effect<
+/** The result of running an Effect in the temporary repository. */
+export type TreeResult<A, E, R> = Effect.Effect<
   A,
   E | RepoError,
   Exclude<Exclude<R, Repo | NodeServices.NodeServices>, Scope.Scope>

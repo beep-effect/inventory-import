@@ -179,12 +179,16 @@ class FooterPlace extends S.Opaque<FooterPlace, { readonly brand: unique symbol 
 ) {}
 
 /** Every offset at which `marker` stands alone on its line. */
-const markerLines = (body: string, marker: string): ReadonlyArray<number> =>
+const markerLines: {
+  (marker: string): (body: string) => ReadonlyArray<number>
+  (body: string, marker: string): ReadonlyArray<number>
+} = dual(2, (body: string, marker: string): ReadonlyArray<number> =>
   A.getSomes(
     A.map(A.fromIterable(Str.matchAll(new RegExp(`(^|\\n)${marker}(?=\\n|$)`, "g"))(body)), (found) =>
       O.map(O.fromUndefinedOr(found.index), (index) => index + Str.length(`${found[1]}`))
     )
   )
+)
 
 /**
  * The footer in a body, if it has one: the last start marker on a line of its own and the first end marker after it.
@@ -228,8 +232,14 @@ export const withoutFooter = (raw: string): string =>
   })
 
 /** The body's text, a blank line, the footer, then the text that followed the old footer's end marker. */
-const assembled = (text: string, rendered: string, after: string): string =>
-  `${Str.isEmpty(Str.trimEnd(text)) ? "" : `${Str.trimEnd(text)}\n\n`}${rendered}${after}`
+const assembled: {
+  (rendered: string, after: string): (text: string) => string
+  (text: string, rendered: string, after: string): string
+} = dual(
+  3,
+  (text: string, rendered: string, after: string): string =>
+    `${Str.isEmpty(Str.trimEnd(text)) ? "" : `${Str.trimEnd(text)}\n\n`}${rendered}${after}`
+)
 
 /**
  * `rendered` in place of the body's footer, or after the body when it has none. The text after an existing end marker
@@ -293,7 +303,10 @@ const untitled = (session: Session): Session =>
   Session.make({ ...session, threadTitle: O.none(), sessionName: O.none() })
 
 /** A slug that says something: `unknown` keeps what the line already had. */
-const known = (next: string, kept: string): string => (next === "unknown" ? kept : next)
+const known: {
+  (kept: string): (next: string) => string
+  (next: string, kept: string): string
+} = dual(2, (next: string, kept: string): string => (next === "unknown" ? kept : next))
 
 /**
  * The footer after a stamp: the existing one's sessions with the current session added newest first, or its line

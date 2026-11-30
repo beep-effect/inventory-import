@@ -26,11 +26,27 @@ const TestLayer = Layer.merge(TestConsole.layer, NodeServices.layer).pipe(Layer.
 
 const runSchemaIdioms = Command.runWith(schemaIdiomsCommand, { version: "0.0.0" })
 
-const runIn = (root: string, args: ReadonlyArray<string>) =>
-  Layer.build(Repo.layer({ cwd: root })).pipe(
-    Effect.flatMap((context) => Effect.provideContext(runSchemaIdioms(args), context)),
-    Effect.scoped
-  )
+const runIn: {
+  (
+    args: ReadonlyArray<string>
+  ): (
+    root: string
+  ) => Effect.Effect<void, RepoError | CliError.CliError | CheckFailed, Digest.Digest | Command.Environment>
+  (
+    root: string,
+    args: ReadonlyArray<string>
+  ): Effect.Effect<void, RepoError | CliError.CliError | CheckFailed, Digest.Digest | Command.Environment>
+} = dual(
+  2,
+  (
+    root: string,
+    args: ReadonlyArray<string>
+  ): Effect.Effect<void, RepoError | CliError.CliError | CheckFailed, Digest.Digest | Command.Environment> =>
+    Layer.build(Repo.layer({ cwd: root })).pipe(
+      Effect.flatMap((context) => Effect.provideContext(runSchemaIdioms(args), context)),
+      Effect.scoped
+    )
+)
 
 const run: {
   (

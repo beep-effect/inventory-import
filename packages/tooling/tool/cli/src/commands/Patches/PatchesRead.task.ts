@@ -139,8 +139,15 @@ export const resolutionsOf =
 export const firstLine = (said: string): string =>
   O.getOrElse(A.findFirst(A.map(Str.split("\n")(said), Str.trim), Str.isNonEmpty), () => "it said nothing")
 
-const failed = (path: string, what: string) => (said: string) =>
-  RepoError.make({ path, message: `${path}: ${what}: ${firstLine(said)}` })
+const failed: {
+  (what: string): (path: string) => (said: string) => RepoError
+  (path: string, what: string): (said: string) => RepoError
+} = dual(
+  2,
+  (path: string, what: string): ((said: string) => RepoError) =>
+    (said: string) =>
+      RepoError.make({ path, message: `${path}: ${what}: ${firstLine(said)}` })
+)
 
 /**
  * Runs `use` with a new empty folder outside the repository, and removes the folder afterwards whatever happened.

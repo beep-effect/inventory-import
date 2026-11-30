@@ -41,26 +41,38 @@ export interface GitPush {
 }
 
 /** The folder `target` names from `from`: none for `-`, a variable, or `~user`. */
-const into =
-  (from: O.Option<string>, home: O.Option<string>) =>
-  (target: string): O.Option<string> => {
-    if (target === "-" || Str.includes("$")(target)) return O.none()
-    if (target === "~") return home
-    if (Str.startsWith("~/")(target)) return O.map(home, (dir) => `${dir}${Str.slice(1)(target)}`)
-    if (Str.startsWith("~")(target)) return O.none()
-    if (Str.startsWith("/")(target)) return O.some(target)
-    return O.map(from, (dir) => `${dir}/${target}`)
-  }
+const into: {
+  (home: O.Option<string>): (from: O.Option<string>) => (target: string) => O.Option<string>
+  (from: O.Option<string>, home: O.Option<string>): (target: string) => O.Option<string>
+} = dual(
+  2,
+  (from: O.Option<string>, home: O.Option<string>): ((target: string) => O.Option<string>) =>
+    (target: string): O.Option<string> => {
+      if (target === "-" || Str.includes("$")(target)) return O.none()
+      if (target === "~") return home
+      if (Str.startsWith("~/")(target)) return O.map(home, (dir) => `${dir}${Str.slice(1)(target)}`)
+      if (Str.startsWith("~")(target)) return O.none()
+      if (Str.startsWith("/")(target)) return O.some(target)
+      return O.map(from, (dir) => `${dir}/${target}`)
+    }
+)
 
 /** Where `cd <args>` leaves the shell: its first word that is not a flag, or home with none. */
-const changedTo = (args: Words, from: O.Option<string>, home: O.Option<string>): O.Option<string> =>
+const changedTo: {
+  (from: O.Option<string>, home: O.Option<string>): (args: Words) => O.Option<string>
+  (args: Words, from: O.Option<string>, home: O.Option<string>): O.Option<string>
+} = dual(3, (args: Words, from: O.Option<string>, home: O.Option<string>): O.Option<string> =>
   O.match(
     A.findFirst(args, (word) => !Str.startsWith("-")(word) || word === "-"),
     { onNone: () => home, onSome: into(from, home) }
   )
+)
 
 /** A `git` call's words after the program, read past its global flags, as a push if its verb is `push`. */
-const readGit = (words: Words, directory: O.Option<string>, home: O.Option<string>): O.Option<GitPush> =>
+const readGit: {
+  (directory: O.Option<string>, home: O.Option<string>): (words: Words) => O.Option<GitPush>
+  (words: Words, directory: O.Option<string>, home: O.Option<string>): O.Option<GitPush>
+} = dual(3, (words: Words, directory: O.Option<string>, home: O.Option<string>): O.Option<GitPush> =>
   O.flatMap(A.head(words), (word) => {
     if (word === "-C")
       return O.flatMap(A.get(words, 1), (target) => readGit(A.drop(words, 2), into(directory, home)(target), home))
@@ -68,6 +80,7 @@ const readGit = (words: Words, directory: O.Option<string>, home: O.Option<strin
     if (Str.startsWith("-")(word)) return readGit(A.drop(words, 1), directory, home)
     return word === "push" ? O.some({ directory, args: A.drop(words, 1) }) : O.none()
   })
+)
 
 const isGit = (word: string) => word === "git" || Str.endsWith("/git")(word)
 
@@ -82,22 +95,28 @@ export interface Folders {
 }
 
 /** Every `git push` of a shell command, each with the folder it runs in. */
-const pushesIn = (command: string, { cwd, home }: Folders): ReadonlyArray<GitPush> =>
-  A.reduce(simpleCommands(command), { directory: cwd, pushes: A.empty<GitPush>() }, (state, words) => {
-    const run = program(words)
-    return O.match(A.head(run), {
-      onNone: () => state,
-      onSome: (first) => {
-        if (first === "cd" || first === "pushd")
-          return { ...state, directory: changedTo(A.drop(run, 1), state.directory, home) }
-        if (!isGit(first)) return state
-        return O.match(readGit(A.drop(run, 1), state.directory, home), {
-          onNone: () => state,
-          onSome: (push) => ({ ...state, pushes: A.append(state.pushes, push) })
-        })
-      }
-    })
-  }).pushes
+const pushesIn: {
+  (folders: Folders): (command: string) => ReadonlyArray<GitPush>
+  (command: string, folders: Folders): ReadonlyArray<GitPush>
+} = dual(
+  2,
+  (command: string, { cwd, home }: Folders): ReadonlyArray<GitPush> =>
+    A.reduce(simpleCommands(command), { directory: cwd, pushes: A.empty<GitPush>() }, (state, words) => {
+      const run = program(words)
+      return O.match(A.head(run), {
+        onNone: () => state,
+        onSome: (first) => {
+          if (first === "cd" || first === "pushd")
+            return { ...state, directory: changedTo(A.drop(run, 1), state.directory, home) }
+          if (!isGit(first)) return state
+          return O.match(readGit(A.drop(run, 1), state.directory, home), {
+            onNone: () => state,
+            onSome: (push) => ({ ...state, pushes: A.append(state.pushes, push) })
+          })
+        }
+      })
+    }).pushes
+)
 
 /**
  * Every `git push` of a shell command, each with the folder it runs in.
@@ -126,8 +145,13 @@ const parts = (args: Words): { readonly options: Words; readonly positionals: Wo
   )
 
 /** Whether a word is a cluster of short flags holding `letter`, as `-uf` holds `f`. */
-const holds = (word: string, letter: string): boolean =>
-  O.isSome(Str.match(/^-[A-Za-z]+$/)(word)) && Str.includes(letter)(word)
+const holds: {
+  (letter: string): (word: string) => boolean
+  (word: string, letter: string): boolean
+} = dual(
+  2,
+  (word: string, letter: string): boolean => O.isSome(Str.match(/^-[A-Za-z]+$/)(word)) && Str.includes(letter)(word)
+)
 
 const forces = (word: string): boolean =>
   word === "--force" || Str.startsWith("--force-with-lease")(word) || word === "--force-if-includes" || holds(word, "f")
