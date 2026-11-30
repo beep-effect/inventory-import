@@ -170,6 +170,7 @@ export declare namespace Command {
  *   label: "Keep",
  *   under: Level.noLevel,
  *   below: "",
+ *   belowSize: 0,
  *   undone: Undone.noUndo
  * })
  * const act = (flags: string, covered: boolean, asItReads: boolean) => ({
