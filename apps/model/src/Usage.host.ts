@@ -1,10 +1,10 @@
 /**
- * The usage model as the model's Worker hosts it: the model's Layer with its view's `validate`, and the Worker's
- * `fetch` that serves its two Apis, each at its own prefix (`Model.route.ts`). Both are written against whatever
+ * The usage model as the model's Worker hosts it: the model's Layer with its view's `validate`, and its two Apis, which
+ * the Worker's `fetch` serves at usage's two addresses, `/usage/member` and `/usage/server` (`Model.route.ts`). Both are written against whatever
  * platform and session they are given, so the Worker gives them Durable Objects and its session, and a test gives them
  * `Domain.InMemory` and a test session, and nothing else changes (the library's hosting reference:
  * `@alchemy.run/domain/skills/alchemy-domain/references/hosting.md`). The one thing not to break: `TakeCall` is served
- * under the server prefix only, and the member prefix serves no command.
+ * at the server address only, and the member address serves no command.
  *
  * @packageDocumentation
  */
@@ -16,7 +16,7 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { routeByPrefix } from "./Model.route.ts"
+import type { ServedApis } from "./Model.route.ts"
 
 /**
  * How the Worker hosts the usage model, apart from its handlers:
@@ -47,12 +47,12 @@ export const usageLayerOptions = {
 export const UsageHosted = Usage.layer(AllowanceTodayLive, usageLayerOptions)
 
 /**
- * What the Worker answers for the usage model: its `fetch`, with the member's Api (`AllowanceToday`, no command)
- * under the member prefix and the server's (`TakeCall`, no read) under the server prefix. Resolved once, when the
- * Worker starts.
+ * The usage model's two Apis as the Worker serves them: the member's (`AllowanceToday`, no command) at
+ * `/usage/member` and the server's (`TakeCall`, no read) at `/usage/server`. Resolved once, when the Worker starts.
  */
-export const usageWorker = Effect.gen(function* () {
+export const usageServed = Effect.gen(function* () {
   const member = yield* UsageMemberApi
   const server = yield* UsageServerApi
-  return { fetch: routeByPrefix({ member, server }) }
+  const served: ServedApis = { member, server }
+  return served
 })
