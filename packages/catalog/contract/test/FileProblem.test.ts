@@ -120,7 +120,9 @@ const acquireHandler = Effect.sync(() =>
 const sendWith = (acquire: typeof acquireHandler) => (request: Request) =>
   Effect.acquireUseRelease(
     acquire,
-    Effect.fnUntraced(function* ({ handle }): Effect.fn.Return<{ status: number; json: unknown }, UploadTestError> {
+    Effect.fnUntraced(function* ({
+      handle
+    }): Effect.fn.Return<{ readonly status: number; readonly json: unknown }, UploadTestError> {
       const response = yield* handle(request)
       const json: unknown = yield* Effect.tryPromise({
         try: () => response.json(),
