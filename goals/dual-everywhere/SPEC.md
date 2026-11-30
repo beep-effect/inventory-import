@@ -2,7 +2,7 @@
 type: Goal
 title: Dual everywhere
 description: "Every plain function given a name at module scope that takes two values or more is dual, its subject first, but a React hook: the widened dual:check holds it with a ledger that only falls, and the sweep takes the ledger to none and deletes it, with no change to what the code does."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 

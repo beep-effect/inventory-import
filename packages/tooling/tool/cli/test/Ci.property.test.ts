@@ -1,0 +1,66 @@
+/**
+ * The `ci` steps' schemas generate only valid values (SF-7), and the ledgers' base is always one the shell would have
+ * named: a candidate HEAD holds, a meeting of one with HEAD, or none.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, prop } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { ledgerBase } from "../src/commands/Ci/Ci.rules.ts"
+import {
+  BaseCandidate,
+  CacheSettings,
+  IssueComment,
+  LedgerBase,
+  MainHead,
+  OpenIssue,
+  ReleaseHead,
+  RobotPin,
+  RunnerLine,
+  SecurityFinding,
+  SecurityReport
+} from "../src/commands/Ci/Ci.schema.ts"
+
+const generates = (named: { readonly name: string; readonly schema: S.Constraint }) =>
+  prop(`${named.name} generates only valid values`, [Arbitrary.schema(named.schema)], ([value]) => {
+    expect(S.is(named.schema)(value)).toBe(true)
+  })
+
+generates({ name: "RunnerLine", schema: RunnerLine })
+generates({ name: "BaseCandidate", schema: BaseCandidate })
+generates({ name: "LedgerBase", schema: LedgerBase })
+generates({ name: "CacheSettings", schema: CacheSettings })
+generates({ name: "RobotPin", schema: RobotPin })
+generates({ name: "SecurityFinding", schema: SecurityFinding })
+generates({ name: "SecurityReport", schema: SecurityReport })
+generates({ name: "MainHead", schema: MainHead })
+generates({ name: "ReleaseHead", schema: ReleaseHead })
+generates({ name: "OpenIssue", schema: OpenIssue })
+generates({ name: "IssueComment", schema: IssueComment })
+
+prop(
+  "the ledgers' base is a candidate that holds the ledgers and HEAD holds, else a meeting of one that holds them, else none",
+  [BaseCandidate.pipe(S.Array, Arbitrary.schema)],
+  ([candidates]) => {
+    LedgerBase.match(ledgerBase(candidates), {
+      Candidate: ({ commit }) => {
+        expect(A.some(candidates, (one) => one.commit === commit && one.holds && one.ancestor)).toBe(true)
+      },
+      Joined: ({ candidate, commit }) => {
+        expect(A.some(candidates, (one) => one.holds && one.ancestor)).toBe(false)
+        expect(A.some(candidates, (one) => one.commit === candidate && one.holds)).toBe(true)
+        expect(
+          A.some(candidates, (one) => one.commit === candidate && A.contains(A.fromOption(one.joined), commit))
+        ).toBe(true)
+      },
+      LawsOwn: () => {
+        expect(A.some(candidates, (one) => one.holds && (one.ancestor || O.isSome(one.joined)))).toBe(false)
+      }
+    })
+  }
+)
