@@ -43,20 +43,37 @@ export declare namespace AllowanceAnswerKind {
   export type Encoded = "taken" | "usedUp"
 }
 
-class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("taken") }).pipe(
+/** One call was taken. */
+export class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(AllowanceAnswerKind.Enum.taken) }).pipe(
     $I.annoteSchema("Taken", { description: "One call was taken from the day's allowance: make the call" })
   )
 ) {}
 
-class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
+/** `Taken` on the wire. */
+export declare namespace Taken {
+  export interface Encoded {
+    readonly kind: "taken"
+  }
+}
+
+/** The day's calls are used. */
+export class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("usedUp"),
+    kind: S.tag(AllowanceAnswerKind.Enum.usedUp),
     reason: Sentence.pipe(
       S.annotateKey({ description: "That the day's calls are used and when they come back, for the person" })
     )
   }).pipe($I.annoteSchema("UsedUp", { description: "The day's calls are used: the model must not be asked" }))
 ) {}
+
+/** `UsedUp` on the wire. */
+export declare namespace UsedUp {
+  export interface Encoded {
+    readonly kind: "usedUp"
+    readonly reason: Sentence.Encoded
+  }
+}
 
 /**
  * What asking for a model call comes to. Branch with `AllowanceAnswer.match`.
@@ -75,26 +92,11 @@ export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(T
  */
 export type AllowanceAnswer = typeof AllowanceAnswer.Type
 /**
- * Each case of `AllowanceAnswer`, and `AllowanceAnswer` on the wire.
+ * `AllowanceAnswer` on the wire.
  *
  * @category models
  */
 export declare namespace AllowanceAnswer {
-  /** One call was taken. */
-  export type Taken = Extract<AllowanceAnswer, { readonly kind: "taken" }>
-  export namespace Taken {
-    export interface Encoded {
-      readonly kind: "taken"
-    }
-  }
-  /** The day's calls are used. */
-  export type UsedUp = Extract<AllowanceAnswer, { readonly kind: "usedUp" }>
-  export namespace UsedUp {
-    export interface Encoded {
-      readonly kind: "usedUp"
-      readonly reason: Sentence.Encoded
-    }
-  }
   export type Encoded = Taken.Encoded | UsedUp.Encoded
 }
 

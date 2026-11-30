@@ -1,5 +1,5 @@
 /**
- * The usage contract's one schema generates only values it accepts (schema-first rule SF-7), and holds exactly the
+ * The model call purpose schema generates only values it accepts (schema-first rule SF-7), and holds exactly the
  * three purposes of `inv:ModelCallPurposeScheme`.
  *
  * @packageDocumentation
@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
@@ -24,6 +25,7 @@ describe("ModelCallPurpose", () => {
   )
 
   it("is the three purposes, and nothing else", () => {
+    expect(A.sort(ModelCallPurpose.literals, Order.String)).toEqual(["check", "suggest", "view"])
     expect(A.map(["view", "check", "suggest", "other", ""], S.is(ModelCallPurpose))).toEqual([
       true,
       true,
