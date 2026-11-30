@@ -7,6 +7,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { GridRow, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import {
   columnLetter,
@@ -84,8 +85,9 @@ describe("columnLetter and describeRows", () => {
 })
 
 describe("describeWorkbook", () => {
-  it.effect("skips an empty first sheet and says which sheet it read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "skips an empty first sheet and says which sheet it read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
       const table = yield* describeWorkbook({
         fileName: "stock.xlsx",
         sheets: [sheet(grid([]), "Sheet1"), sheet(items, "Items")],
@@ -103,8 +105,9 @@ describe("describeWorkbook", () => {
     })
   )
 
-  it.effect("prefers a wide table over a longer one-column notes sheet", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prefers a wide table over a longer one-column notes sheet",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
       const notes = grid(A.makeBy(5, (i) => [t(`Note ${i}`)]))
       const table = yield* describeWorkbook({
         fileName: "stock.xlsx",
@@ -121,8 +124,9 @@ describe("describeWorkbook", () => {
     })
   )
 
-  it.effect("flags a formula without a saved result, a hidden column and merged cells inside the data", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "flags a formula without a saved result, a hidden column and merged cells inside the data",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
       const g = gridWith(
         [
           [t("Group"), t("SKU"), t("Qty")],
@@ -146,8 +150,9 @@ describe("describeWorkbook", () => {
     })
   )
 
-  it.effect("a one-column file still has a header", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a one-column file still has a header",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
       const table = yield* describeWorkbook({
         fileName: "skus.xlsx",
         sheets: [sheet(grid([[t("SKU")], [t("BRK-040")], [t("FW-M8")]]), "S")],

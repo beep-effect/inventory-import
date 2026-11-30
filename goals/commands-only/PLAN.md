@@ -23,7 +23,7 @@ Step 1 merged as pull request 160. Each later step is its own branch from `main`
 | 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | done |
 | 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | done |
 | 6 | The workflows' places over the limit as `beep ci <step>` | agent | done |
-| 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit) | agent | todo |
+| 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit) | agent | doing |
 | 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note | agent | todo |
 
 Not steps, and Benjamin's throughout: an exception to the law; merging each pull request.
@@ -334,6 +334,90 @@ What differs from the shell:
 - The deploy jobs install before the guard, so a run that deploys nothing, or a production run the guard refuses,
   spends an install with the job's secrets in its environment, as the deploy steps after it always did.
 
+## Step 7, as built
+
+Three ports, one commit or two each on branch `commands-only/python`.
+
+- **`beep mutants patches [--only <keys>] [--list]`** replaces `packages/patches/mutants/run.py`
+  (`commands/Mutants/PatchMutants.*`), run by the package's `mutants` line. The script and its ledger line are gone.
+- **`dev:alchemy`** names the library's own binary (`alchemy dev <stack>`), not `node` on its file. Under `bun run`
+  the binary's `#!/usr/bin/env node` finds the same Node.
+- **`beep vendor alchemy check [--install]`** and **`beep vendor alchemy repin <commit> [--no-full-check]`**
+  (`commands/Alchemy/`): the pin's check, the install that is refused the registry, and the move. They stand on three
+  new services: `AlchemyRegistry` (effect/http's client; three tries on a 500, 502, 503, 504 or no answer),
+  `RefusingProxy` (Bun's sockets through `effect/socket`, no `node:net`) and `Deflate`. The root's `alchemy:check`
+  and `alchemy:repin` run the commands, and `vendor/alchemy/repin.py` is deleted with its ledger line, once the move
+  wrote the same bytes as the script (below).
+
+The ledger falls by both scripts and all three of the root's `package.json` lines. What it holds is the workflows'
+places, step 6's, which leave it when that step's merge of `main` comes in.
+
+**The bytes.** The tar writer is Python's `tarfile` byte for byte (ustar, a pax header for a long name, the record
+padding): a test holds it to the SHA-256 Python 3.15 gave for the same two members. For the 449ba5c pin, every one of
+the 17 rewritten packages came out with the same tar as `repin.py`'s and the same manifest edit, and the 2 packages
+with nothing to rewrite kept the registry's bytes. The gzip around it was where the port first stopped being exact.
+Python's `GzipFile` frames zlib's deflate at level 6. The bytes were compared in an experiment, deflating each
+package's tar:
+
+| Deflate | The 17 `.tgz` files |
+| --- | --- |
+| pako 2.1.0, `deflateRaw` level 6, memLevel 8, windowBits 15, in the gzip frame Python writes | equal to `repin.py`'s, byte for byte |
+| `CompressionStream("deflate-raw")` (what the command first shipped) | all 17 differ, each larger, by up to 2.8 %; the tar inside each is equal |
+| Bun's zlib, fflate, the system's zlib-ng | differ |
+
+A new dependency is Benjamin's, and he chose pako
+(`explorations/ideal-architecture/decisions/2026-11-29-commands-only-repin-deflates-with-pako.md`). pako 2.1.0 is an
+exact-pinned dependency of `packages/tooling/tool/cli` and `@types/pako` 2.0.4 a dev dependency (asked for as a dev
+dependency, pako moved to `dependencies` because `boundaries:check` refuses a package `src` imports that is declared
+for tests only). `Deflate` runs pako's `deflateRaw` with those settings and its `ungzip` for the registry's files, so
+the service holds no Promise. A test holds the deflate, in its frame, to the SHA-256 Python 3.15's
+`GzipFile(mtime=0, filename="")` gave 2,000 lines of text (10,215 bytes), and reads it back.
+
+Old against new, on the same tree; standard output, standard error and the exit code compared:
+
+| Run | Result |
+| --- | --- |
+| `mutants patches --list`, `--only nope`, the full run (47 of 47 held), planted not-applied, not-code and let-through mutants, a baseline that fails and one that does not load | equal; `--list` and `--only nope` again after the `_tag` fix |
+| `mutants patches` with an unknown flag | differ: argparse exited 2, the command exits 1 with its help |
+| `dev:alchemy`, started, first 76 lines, stopped with SIGINT | equal with times masked: the plan, both Workers ready on 1337 and 1338, the same process tree, exit 130 both |
+| `alchemy:check` on the present pin | equal, exit 0 |
+| `alchemy:check` in a `cp -r` copy with each of 14 planted faults (a stray file, a missing one, changed bytes, an override with a quote, an override gone, a stray override, a patch for another file, a workspace's version, `bun.lock` naming the registry, naming another file, a wrong hash, the README's part, its marks, and all ten together) | equal, exit 1 each |
+| `alchemy:check -- --install` | equal but for the temporary folder's names, bun's timings and the count of connections to `registry.npmjs.org` (63 old, 64 new), exit 0 both |
+| `vendor alchemy repin nothex --no-full-check` | equal sentence, exit 1 both |
+| `repin 449ba5c --no-full-check`, the command with pako's deflate swapped in (a scratch entry outside the tree) | steps 1 to 9 passed, exit 0; `git status` empty afterwards: no file changed, `pinnedOn` the same day. Standard error equal to `repin.py`'s, run the same way, but for bun's one "slow filesystem" warning in the old run and the `registry.npmjs.org` count; standard output (bun's own lines) equal but for temporary names and timings |
+| `repin 449ba5c --no-full-check`, the command on `CompressionStream` | steps 1 to 9 passed, exit 0; the 17 rewritten `.tgz` files, `sources.json` (their `bytes` and `sha256`), the README's sizes and `bun.lock`'s hashes changed, which is the gzip above. Put back with `git checkout HEAD -- bun.lock vendor/alchemy && bun install`, and `alchemy:check` passed again |
+| `repin 449ba5c --no-full-check`, the command as shipped, on pako | steps 1 to 9 passed, exit 0; `git status` empty afterwards: nothing in `vendor/alchemy`, `sources.json`, the README or `bun.lock` changed. Standard error equal to `repin.py`'s but for bun's "slow filesystem" warning in the old run (the `registry.npmjs.org` count was 63 both times); standard output equal but for temporary names, timings and the two packages pako added to the install (545 and 536 against 543 and 534) |
+| `bun run alchemy:repin -- 449ba5c --no-full-check`, the root's line, after `repin.py` was deleted | the same: exit 0 and `git status` empty |
+
+Behaviour that differs from `repin.py`:
+
+- **Errors of the command line** are effect/cli's: an unknown flag or a missing commit prints the help and exits 1;
+  argparse exited 2.
+- **An HTTP answer's words** come from the standard table of reason phrases, where `urllib` used the server's. They
+  read the same for the codes the registry gives.
+- **A timeout** covers a whole request (60 s for the commit's address, 300 s for a download), where `urllib`'s covers
+  each read of the socket.
+- **The tar reader takes regular files only.** A member of another type stops the move with its name and type, where
+  `tarfile` would have read it. No package of the library has one.
+- **The proxy settings for the install** set `NO_PROXY` and `ALL_PROXY` (both cases) to empty, where the script
+  removed them from the environment. bun reads an empty one as not set.
+- **gzip is read by pako**, where the script used Python's `gzip`. A file that is not gzip stops the move with pako's
+  words after `<address>: not gzip:`; the registry's 19 files read back to the same archives.
+- **`repr`** is written out for text, `None`, `True` and `False`, which are all the check prints.
+- **`alchemy:check` takes about a second**, where the script took 0.4 s: bun starts the whole CLI. The turbo comment
+  says so.
+
+Choices made along the way:
+
+- **The step-10 line, `inTerminal`, and the install are the script's**: the same commands with the terminal's
+  standard streams, so `bun install` and `check:full` print as they did.
+- **`bun run tags:check` refused three places of the first port**, a `switch` over a finding's `_tag`, `_tag ===
+  "Stopped"` and findings built with a `_tag` key. They became `PatchMutantsFinding.match`,
+  `Vitest.Answer.guards.Stopped` and the cases' `make` in a commit of their own.
+- **Fallow's findings on the branch are fixed**: an unused export (`patchMutantsDepth`), and three functions over the
+  complexity limits, split into `fetchOne`, `headerRead`, `wentBack` and `fullChecked`. Both pako runs above came
+  after the split; the run on `CompressionStream` came before it.
+
 ## What was not checked
 
 - Step 6: nothing ran on a GitHub runner. The commands were run on this workstation against fake runner files,
@@ -346,6 +430,15 @@ What differs from the shell:
   holding `health.svg` alone, by `github-actions[bot]`, with the message's seven-character sha.
 - Step 6: how long the install now costs the staging and production jobs on a run that deploys nothing was not
   measured.
+- Step 7: step 10 of a move (`check:full -- --force`) was not run, by the brief; nor a move to another commit.
+- Step 7: a move that fails between steps 1 and 9, and so puts the files back, was not provoked live; the failure
+  branch was split after the shipped command's run. The registry's retries, its 404 and a failure that stays are held
+  by `AlchemyRegistry.test.ts` with a stand-in client, not a live registry.
+- Step 7: the proxy refusing `pkg.alchemy.run` is held by a unit test (a 403 to a `CONNECT` to the registry and to plain
+  HTTP, a tunnel to an echo server). In the live installs nothing asked for the registry, so nothing was refused.
+- Step 7: the deflate is proved equal to Python's for the 17 files of 449ba5c and the test's 2,000 lines, not for every
+  input: a move to another commit was not run. pako and zlib 1.x are the same algorithm at the same settings, which is
+  why they agree, but no other commit's files were compared.
 
 - Step 4: no hook was seen firing in a live Claude Code session: a session reads `.claude/settings.json` of the
   checkout it started in, and none was started in this branch's. Each was fed payloads by hand.

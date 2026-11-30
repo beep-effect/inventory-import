@@ -18,7 +18,7 @@ from: explorations/ideal-architecture
 | 3. Add person | The smallest form: two boxes in a dialog, a refusal as data | Seen on screen: a bad email on Save, the refusal on its box | done [notes](history/2026-11-29-step-3-add-person.md) |
 | 4. Sign-in and sign-up | Four boxes, two modes, Better Auth's failures through the words | Seen on screen in both modes | done [notes](history/2026-11-29-step-4-sign-in.md) |
 | 4a. Sign-up refusals on their boxes | The Better Auth driver reads the error code; the form puts "User already exists" on Email and the breached password on Password, marked and focused; "Invalid email or password" stays on the form ([decision](../../decisions/2026-11-29-where-a-sign-up-refusal-about-one-box-is-said.md)) | Its tests; seen on screen | done [notes](history/2026-11-29-step-4a-sign-up-boxes.md) |
-| 5. Dimensions and Vendors | The cell popovers; Vendors is the first array of boxes (`mode: "array"`) | Parity tests against `readDimensions` and `readVendors`; seen on screen | todo |
+| 5. Dimensions and Vendors | The cell popovers; Vendors is the first array of boxes (`mode: "array"`) | Parity tests against `readDimensions` and `readVendors`; seen on screen | done [notes](history/2026-11-29-step-5-cell-popovers.md) |
 | 6. The item editor | `ItemEdit.form.ts` into `packages/catalog/web`, over `optimisticWrite`; "Edit again" opens on the refusal's problems; someone else's save keeps its notice | Parity with `readItemForm`, then its deletion with `formOf`; seen on screen, the conflict included | todo |
 | 7. The kit's `form.tsx` | Delete it and react-hook-form; correct `docs/kit.md`'s two stale form entries; write `docs/standards/` a page for forms | `bun run check:full` | todo |
 

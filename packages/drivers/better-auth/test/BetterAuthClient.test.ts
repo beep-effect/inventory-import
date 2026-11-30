@@ -32,7 +32,7 @@ describe("Better Auth's browser client requests", () => {
   const credentials = Credentials.make({ email: "dana@example-works.test", password: "  a-long-password  " })
   const account = NewAccount.make({ ...credentials, name: "Dana" })
 
-  const requests = [
+  it.effect.each([
     {
       operation: "sign-in",
       path: "/sign-in/email",
@@ -45,15 +45,13 @@ describe("Better Auth's browser client requests", () => {
       send: (client: BetterAuthClient) => client.signUp(account),
       decode: S.decodeEffect(S.fromJsonString(NewAccount))
     }
-  ]
-
-  it.effect.each(requests)(
+  ])(
     "sends the $operation password exactly as typed",
     Effect.fnUntraced(function* ({
       path,
       send,
       decode
-    }: (typeof requests)[number]): Effect.fn.Return<void, BetterAuthRefused | BetterAuthError | S.SchemaError> {
+    }): Effect.fn.Return<void, BetterAuthError | S.SchemaError | BetterAuthRefused> {
       const requestFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
       yield* send(clientWithFetch(requestFetch))
       expect(requestFetch).toHaveBeenCalledTimes(1)

@@ -146,16 +146,18 @@ describe("the wire", () => {
     )
   }
 
-  it.effect("a cost is a decimal in code and its shortest digits on the wire", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a cost is a decimal in code and its shortest digits on the wire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const cost = yield* S.decodeEffect(UnitCost)("012.50")
       const wire = yield* S.encodeEffect(UnitCost)(cost)
       expect(wire).toBe("12.5")
     })
   )
 
-  it.effect("a row's decision travels as its flags and reads back the same", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a row's decision travels as its flags and reads back the same",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decided = decisionFromFlags({ accepted: ["unitCost"], out: true })
       const wire = yield* S.encodeEffect(RowDecision)(decided)
       expect(wire).toEqual({ accepted: ["unitCost"], out: true })
@@ -164,8 +166,9 @@ describe("the wire", () => {
     })
   )
 
-  it.effect("a stored suggestion's columns read back as the suggestion, and a change's as the change", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a stored suggestion's columns read back as the suggestion, and a change's as the change",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const id = yield* S.decodeEffect(SuggestionId)("00000000-0000-4000-8000-000000000001")
       const rowId = yield* S.decodeEffect(RowId)("row-7")
       const suggestion = storedSuggestion({

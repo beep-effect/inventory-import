@@ -8,8 +8,9 @@ import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredD
 import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
 import { withPreferred } from "@inventory/catalog-domain/Review/CellReading.rules"
 
-it.effect("a row starts visible without extra cells and leaves both empty keys out when encoded", () =>
-  Effect.gen(function* () {
+it.effect(
+  "a row starts visible without extra cells and leaves both empty keys out when encoded",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const wire = { rowNumber: 2, cells: [] }
     const row = yield* S.decodeEffect(Row)(wire)
     expect(row).toEqual({ ...wire, extra: [], hidden: false })

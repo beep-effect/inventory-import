@@ -58,8 +58,9 @@ const twoTerms = {
 } as const satisfies Vocabulary.Encoded
 
 describe("Vocabulary", () => {
-  it.effect("decodes a two-term literal written against its encoded side", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes a two-term literal written against its encoded side",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const vocabulary = yield* decodeStrict(twoTerms)
       expect(R.keys(vocabulary.classes)).toEqual(["Book"])
       expect(R.keys(vocabulary.datatypeProperties)).toEqual(["publishedAt"])
@@ -92,8 +93,9 @@ describe("Vocabulary", () => {
     })
   )
 
-  it.effect("decodes an attribute written as xsd:boolean, the datatype the party slice's flags need", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes an attribute written as xsd:boolean, the datatype the party slice's flags need",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const flag = {
         prefLabel: "is lent",
         definition: "Whether a book may leave the library on a loan.",
@@ -109,8 +111,9 @@ describe("Vocabulary", () => {
     })
   )
 
-  it.effect("defaults storesId on an omitted key and preserves an explicit false", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "defaults storesId on an omitted key and preserves an explicit false",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const vocabulary = yield* decodeStrict({
         ...twoTerms,
         classes: { Book: book, Periodical: { ...book, storesId: false } }
@@ -126,8 +129,9 @@ describe("Vocabulary", () => {
     })
   )
 
-  it.effect("refuses an RDF keyword as a property table key", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an RDF keyword as a property table key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
       const { publishedAt } = twoTerms.datatypeProperties
       const vocabulary = yield* decodeStrict(twoTerms)
       assertSome(
@@ -139,16 +143,18 @@ describe("Vocabulary", () => {
     })
   )
 
-  it.effect("refuses an unregistered XSD datatype", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an unregistered XSD datatype",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const publishedAt = { ...twoTerms.datatypeProperties.publishedAt, datatype: "xsd:integer" }
       const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, datatypeProperties: { publishedAt } }))
       expect(refusal.message).toContain('["datatypeProperties"]["publishedAt"]["datatype"]')
     })
   )
 
-  it.effect("keeps the reserved-key diagnostic for all six RDF keywords", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the reserved-key diagnostic for all six RDF keywords",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string | S.SchemaError> {
       const decode = S.decodeUnknownEffect(PropertyKey)
       const ordinary = yield* decode("publishedAt")
       expect(ordinary).toBe("publishedAt")
@@ -173,16 +179,18 @@ describe("Vocabulary", () => {
     })
   )
 
-  it.effect("refuses a ratification that names a rat- record", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a ratification that names a rat- record",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const named: unknown = { ...twoTerms, classes: { Book: { ...book, ratification: "rat-x" } } }
       const refusal = yield* Effect.flip(decodeStrict(named))
       expect(refusal.message).toContain("ratification")
     })
   )
 
-  it.effect("refuses a field the metamodel does not have", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a field the metamodel does not have",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const extra: unknown = {
         ...twoTerms,
         classes: { Book: { ...book, scopeNote: "Read in the reading room only." } }
@@ -192,16 +200,18 @@ describe("Vocabulary", () => {
     })
   )
 
-  it.effect("refuses a class key in the wrong case instead of dropping it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a class key in the wrong case instead of dropping it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const misspelt: unknown = { ...twoTerms, classes: { Book: book, periodical: book } }
       const refusal = yield* Effect.flip(decodeStrict(misspelt))
       expect(refusal.message).toContain("periodical")
     })
   )
 
-  it.effect("refuses a relation with no range: decision 145 keeps an object property's range required", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a relation with no range: decision 145 keeps an object property's range required",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const unranged: unknown = {
         ...twoTerms,
         objectProperties: {
@@ -218,16 +228,18 @@ describe("Vocabulary", () => {
     })
   )
 
-  it.effect("refuses a ratification that is not a whole number", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a ratification that is not a whole number",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const fraction: unknown = { ...twoTerms, classes: { Book: { ...book, ratification: { decision: 3.5 } } } }
       const refusal = yield* Effect.flip(decodeStrict(fraction))
       expect(refusal.message).toContain("decision")
     })
   )
 
-  it.effect("requires a ratification decision of at least one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "requires a ratification decision of at least one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
       const zero = { ...twoTerms, classes: { Book: { ...book, ratification: { decision: 0 } } } }
       const refusal = yield* Effect.flip(decodeStrict(zero))
       expect(refusal.message).toContain('["classes"]["Book"]["ratification"]["decision"]')
@@ -241,24 +253,27 @@ describe("Vocabulary", () => {
     })
   )
 
-  it.effect("refuses a short definition", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a short definition",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const short = { ...twoTerms, classes: { Book: { ...book, definition: "A book" } } }
       const refusal = yield* Effect.flip(decodeStrict(short))
       expect(refusal.message).toContain('["classes"]["Book"]["definition"]')
     })
   )
 
-  it.effect("refuses a padded definition", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a padded definition",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const padded = { ...twoTerms, classes: { Book: { ...book, definition: ` ${book.definition}` } } }
       const refusal = yield* Effect.flip(decodeStrict(padded))
       expect(refusal.message).toContain('["classes"]["Book"]["definition"]')
     })
   )
 
-  it.effect("requires a final slash on the namespace IRI", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "requires a final slash on the namespace IRI",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const refusal = yield* Effect.flip(
         decodeStrict({ ...twoTerms, namespace: "https://example.org/library/ontology" })
       )
@@ -266,15 +281,17 @@ describe("Vocabulary", () => {
     })
   )
 
-  it.effect("refuses a final slash on the base IRI", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a final slash on the base IRI",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, base: `${twoTerms.base}/` }))
       expect(refusal.message).toContain('["base"]')
     })
   )
 
-  it.effect("requires an HTTPS gist release IRI and preserves it after decoding", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "requires an HTTPS gist release IRI and preserves it after decoding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
       const vocabulary = yield* decodeStrict(twoTerms)
       expect(vocabulary.gist.versionIri).toBe(twoTerms.gist.versionIri)
 
@@ -296,8 +313,9 @@ describe("the types a vocabulary module leans on", () => {
     expect(S.is(Ratification)(wrong)).toBe(false)
   })
 
-  it.effect("keeps an Opaque class's fields, so a struct can be built from them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps an Opaque class's fields, so a struct can be built from them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       class copy extends S.Opaque<copy, { readonly brand: unique symbol }>()(S.Struct({ ...ClassTerm.fields })) {}
       const decoded = yield* S.decodeEffect(copy, strict)(book)
       expect(decoded.ratification.decision).toBe(3)

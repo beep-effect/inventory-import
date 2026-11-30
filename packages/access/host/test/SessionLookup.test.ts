@@ -26,6 +26,7 @@ import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 const membership: {
@@ -86,8 +87,9 @@ const danaSignedIn = BetterAuthTest.signedIn(danaSession(DateTime.makeUnsafe("19
 const verdictOf = (headers: Headers.Headers) => Effect.flatMap(SessionLookup, (sessions) => sessions.verdictOf(headers))
 
 layer(lookupOver(BetterAuthTest.signedOut))("nobody signed in", (it) => {
-  it.effect("is refused with the sentence to sign in", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is refused with the sentence to sign in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
       const refused = yield* Effect.flip(verdictOf(Headers.empty))
       expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
     })
@@ -95,8 +97,9 @@ layer(lookupOver(BetterAuthTest.signedOut))("nobody signed in", (it) => {
 })
 
 layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
-  it.effect("acts as Dana, trusted for one minute from the verdict", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "acts as Dana, trusted for one minute from the verdict",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
       const verdict = yield* verdictOf(Headers.empty)
       expect(verdict.member).toEqual(dana)
       // The test clock starts at the epoch.
@@ -104,15 +107,17 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
     })
   )
 
-  it.effect("acts as Dana when the page names Dana", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "acts as Dana when the page names Dana",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
       const verdict = yield* verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_dana/org_prairie" }))
       expect(verdict.member.id).toBe("mem_dana")
     })
   )
 
-  it.effect("refuses a page opened for somebody else, whatever the cookie says, and says it was another member", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a page opened for somebody else, whatever the cookie says, and says it was another member",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
       const refused = yield* Effect.flip(
         verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_elena/org_northline" }))
       )
@@ -125,24 +130,27 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
     })
   )
 
-  it.effect("knows a member still in their organization, with their record as it is now", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "knows a member still in their organization, with their record as it is now",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
       const sessions = yield* SessionLookup
       const found = yield* sessions.memberNow({ id: dana.id, organizationId: dana.organizationId })
       assertSome(found, dana)
     })
   )
 
-  it.effect("finds nobody for a member asked about in another organization", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "finds nobody for a member asked about in another organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
       const sessions = yield* SessionLookup
       const found = yield* sessions.memberNow({ id: elena.id, organizationId: dana.organizationId })
       assertNone(found)
     })
   )
 
-  it.effect("finds nobody for a member removed from the organization", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "finds nobody for a member removed from the organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
       const sessions = yield* SessionLookup
       const found = yield* sessions.memberNow({ id: priya.id, organizationId: priya.organizationId })
       assertNone(found)
@@ -162,8 +170,9 @@ layer(
     )
   )
 )("a person in no organization", (it) => {
-  it.effect("is refused with the sentence to join one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is refused with the sentence to join one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
       const refused = yield* Effect.flip(verdictOf(Headers.empty))
       expect(refused).toEqual(NotSignedIn.make({ reason: "You are signed in but not part of an organization yet." }))
     })
@@ -173,8 +182,9 @@ layer(
 layer(lookupOver(BetterAuthTest.signedIn(danaSession(DateTime.makeUnsafe("1970-01-01T00:00:20.000Z")))))(
   "Dana's session ending in twenty seconds",
   (it) => {
-    it.effect("is trusted until the session ends, not for the whole minute", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is trusted until the session ends, not for the whole minute",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
         const verdict = yield* verdictOf(Headers.empty)
         expect(verdict.member).toEqual(dana)
         expect(DateTime.formatIso(verdict.until)).toBe("1970-01-01T00:00:20.000Z")

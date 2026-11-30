@@ -204,8 +204,9 @@ const owned = Layer.succeed(Store, Store.of({ read: (organization: string, query
     expect(lines(source, helpersNotDual)).toEqual([3])
   })
 
-  it.effect("prints an actionable line for a service method that has no dual contract", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints an actionable line for a service method that has no dual contract",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = `import * as Context from "effect/Context"
 export class Store extends Context.Service<Store, {
   readonly read: (organization: string, query: string) => number
@@ -269,8 +270,9 @@ export const c = vi.fn((n: number, cause: unknown) => cause)
     expect(lines(libraries, helpersNotDual)).toEqual([4])
   })
 
-  it.effect("refuses each place in a file no list names, and holds a listed file at its number of places", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses each place in a file no list names, and holds a listed file at its number of places",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree({ "packages/x/src/a.ts": helpers }, inRepository(dualHelpers, dualSentence))
       expect(said).toContain(`err: packages/x/src/a.ts:2  ${dualSpec.instead}`)
       // A spec of the readonly law with a ledger of its own: one file held at two places.

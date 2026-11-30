@@ -120,15 +120,16 @@ const acquireHandler = Effect.sync(() =>
 const sendWith = (acquire: typeof acquireHandler) => (request: Request) =>
   Effect.acquireUseRelease(
     acquire,
-    ({ handle }) =>
-      Effect.gen(function* () {
-        const response = yield* handle(request)
-        const json: unknown = yield* Effect.tryPromise({
-          try: () => response.json(),
-          catch: uploadFailure("read JSON body")
-        })
-        return { status: response.status, json }
-      }),
+    Effect.fnUntraced(function* ({
+      handle
+    }): Effect.fn.Return<{ readonly status: number; readonly json: unknown }, UploadTestError> {
+      const response = yield* handle(request)
+      const json: unknown = yield* Effect.tryPromise({
+        try: () => response.json(),
+        catch: uploadFailure("read JSON body")
+      })
+      return { status: response.status, json }
+    }),
     ({ dispose }) => dispose
   )
 
@@ -138,8 +139,9 @@ const JsonText = S.fromJsonString(S.Unknown)
 const uploadUrl = "http://localhost/imports/uploads"
 
 describe("the published upload routes", () => {
-  it.effect("encode a successful start and staging problems as HTTP 200, and reject too few pieces", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "encode a successful start and staging problems as HTTP 200, and reject too few pieces",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | UploadTestError> {
       const start = yield* S.encodeEffect(UploadStart)(
         UploadStart.make({
           key: UploadKey.make("items-upload"),
@@ -242,8 +244,9 @@ describe("the published upload routes", () => {
 })
 
 describe("a file problem", () => {
-  it.effect("reads back as the same problem", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads back as the same problem",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const outcome = ImportId.pipe(StagingOutcome, S.toCodecJson)
       const problem = fileProblem.tooManyRows({ fileName: "stock.xlsx", rows: 60_000, limit: 50_000 })
       const encoded = yield* S.encodeEffect(outcome)(Result.fail(problem))

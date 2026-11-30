@@ -81,8 +81,9 @@ describe("the provider's cost", () => {
 })
 
 describe("provider token totals", () => {
-  it.effect("defaults missing, undefined and NULL totals while preserving zero and reported counts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "defaults missing, undefined and NULL totals while preserving zero and reported counts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const totals = yield* Effect.forEach(
         [
           {},
@@ -134,8 +135,9 @@ describe("answered model usage", () => {
     })
   })
 
-  it.effect("round-trips an answer with or without reported cost", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "round-trips an answer with or without reported cost",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const usage = { inputTokens: 12, outputTokens: 5 }
       for (const [wire, cost] of [
         [usage, O.none()],
