@@ -6,10 +6,13 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
-import { dual } from "effect/Function"
+import * as A from "effect/Array"
+import { dual, pipe } from "effect/Function"
+import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 
 import { StagePassword } from "@inventory/access-host/Config"
+import { decodedSeededAccounts, seededAccounts } from "@inventory/access-host/TestAccounts"
 
 const runs = { arbitrary: { runs: 50 } }
 
@@ -30,4 +33,38 @@ const generatesOnlyValid: {
 
 describe("every host schema generates only valid values", () => {
   generatesOnlyValid(StagePassword, "StagePassword")
+})
+
+describe("the test account seed", () => {
+  it("decodes Dana's memberships as a link followed by a new membership", () => {
+    const memberships = pipe(
+      decodedSeededAccounts,
+      A.filter((account) => account.userId === "usr_dana"),
+      A.flatMap((account) => account.memberships)
+    )
+    expect(
+      A.map(memberships, (membership) =>
+        Match.valueTags(membership, {
+          LinkExisting: ({ memberId }) => [memberId],
+          CreateMembership: ({ memberId, role }) => [memberId, role]
+        })
+      )
+    ).toEqual([["mem_dana"], ["mem_dana_northline", "viewer"]])
+  })
+
+  it("preserves account order and the CLI's nullable-role rows", () => {
+    const seededUserIds = A.map(decodedSeededAccounts, (account) => account.userId)
+    expect(seededUserIds).toEqual(["usr_dana", "usr_marcus", "usr_priya", "usr_elena", "usr_tom"])
+    expect(A.map(seededAccounts, (account) => account.userId)).toEqual(seededUserIds)
+    expect(A.map(seededAccounts, (account) => account.memberships)).toEqual([
+      [
+        { memberId: "mem_dana", organizationId: "org_prairie", role: null },
+        { memberId: "mem_dana_northline", organizationId: "org_northline", role: "viewer" }
+      ],
+      [{ memberId: "mem_marcus", organizationId: "org_prairie", role: null }],
+      [{ memberId: "mem_priya", organizationId: "org_prairie", role: null }],
+      [{ memberId: "mem_elena", organizationId: "org_northline", role: null }],
+      [{ memberId: "mem_tom", organizationId: "org_northline", role: null }]
+    ])
+  })
 })

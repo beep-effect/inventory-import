@@ -12,8 +12,10 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -28,16 +30,48 @@ const $I = $AccessHostId.create("TestAccounts")
 /** The one password of every test account. Written in README.md; it opens nothing outside a local database. */
 export const testAccountPassword = "local-test-password"
 
-class SeededMembership extends S.Opaque<SeededMembership, { readonly brand: unique symbol }>()(
+const membershipKeys = {
+  memberId: MemberId.pipe(S.annotateKey({ description: "The member to link or create" })),
+  organizationId: OrganizationId.pipe(S.annotateKey({ description: "The member's organization" }))
+}
+
+const MembershipAction = S.TaggedUnion({
+  LinkExisting: membershipKeys,
+  CreateMembership: {
+    ...membershipKeys,
+    role: Role.pipe(S.annotateKey({ description: "The new member's role" }))
+  }
+}).pipe($I.annoteSchema("MembershipAction", { description: "Link a seeded member or create one with a role" }))
+
+class SeededMembershipRow extends S.Opaque<SeededMembershipRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    memberId: MemberId.pipe(S.annotateKey({ description: "The member to link or create" })),
-    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The member's organization" })),
+    ...membershipKeys,
     role: Role.pipe(
       S.annotateKey({ description: "The new member's role, or null to link an existing member" }),
       S.OptionFromNullOr
     )
-  }).pipe($I.annoteSchema("SeededMembership", { description: "A membership linked or created by the account seed" }))
+  }).pipe($I.annoteSchema("SeededMembershipRow", { description: "The CLI's nullable-role membership row" }))
 ) {}
+
+const SeededMembership = SeededMembershipRow.pipe(
+  S.decodeTo(
+    MembershipAction.pipe(S.toType),
+    SchemaTransformation.transform({
+      decode: ({ role, ...membership }) =>
+        O.match(role, {
+          onNone: () => MembershipAction.cases.LinkExisting.make(membership),
+          onSome: (role) => MembershipAction.cases.CreateMembership.make({ ...membership, role })
+        }),
+      encode: MembershipAction.match({
+        LinkExisting: ({ memberId, organizationId }) =>
+          SeededMembershipRow.make({ memberId, organizationId, role: O.none() }),
+        CreateMembership: ({ memberId, organizationId, role }) =>
+          SeededMembershipRow.make({ memberId, organizationId, role: O.some(role) })
+      })
+    })
+  ),
+  $I.annoteSchema("SeededMembership", { description: "A membership linked or created by the account seed" })
+)
 
 class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -52,8 +86,8 @@ const SeedList = S.Array(SeededAccount).pipe(
   $I.annoteSchema("SeedList", { description: "The local test accounts in sign-in order" })
 )
 
-/** The seeded people: user id, name, email and memberships, in the order the sign-in page lists them. */
-export const seededAccounts = S.decodeResult(SeedList)([
+/** The local test accounts in sign-in order, with each membership decoded to its seed operation. */
+export const decodedSeededAccounts = S.decodeResult(SeedList)([
   {
     userId: "usr_dana",
     name: "Dana Whitfield",
@@ -87,7 +121,9 @@ export const seededAccounts = S.decodeResult(SeedList)([
     email: "tom@sample-supply.test",
     memberships: [{ memberId: "mem_tom", organizationId: "org_northline", role: null }]
   }
-]).pipe(
-  Result.flatMap(S.encodeResult(SeedList)),
+]).pipe(Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." })))
+
+/** The seeded people and their nullable-role membership rows, in sign-in order, for the app CLI. */
+export const seededAccounts = S.encodeResult(SeedList)(decodedSeededAccounts).pipe(
   Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." }))
 )

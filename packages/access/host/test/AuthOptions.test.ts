@@ -50,13 +50,13 @@ describe("Better Auth configuration boundary", () => {
     expect(options.rateLimit.enabled).toBe(true)
     expect(options.rateLimit.window).toBe(60)
     expect(options.rateLimit.customRules["/sign-in/email"].window).toBe(60)
-    expect(options.rateLimit.customRules["/sign-up/email"].window).toBe(60)
+    expect(options.rateLimit.customRules["/sign-up/email"]).toEqual({ window: 60, max: 5 })
     expect(options.advanced.useSecureCookies).toBe(false)
     expect(options.advanced).not.toHaveProperty("backgroundTasks")
     expect(options.emailAndPassword).not.toHaveProperty("password")
   })
 
-  it("forwards explicit flags, configured URL and background handler", () => {
+  it("forwards rate-limit and secure-cookie flags, the configured URL and the background handler", () => {
     const handler = () => {}
     const configured = authOptions({
       ...choices,
@@ -64,7 +64,6 @@ describe("Better Auth configuration boundary", () => {
       secret,
       baseURL: O.some("https://INVENTORY.example.test:443/"),
       secureCookies: true,
-      pwnedPasswordCheck: true,
       rateLimit: false,
       backgroundTasks: O.some(handler)
     })
@@ -75,15 +74,27 @@ describe("Better Auth configuration boundary", () => {
     expect(configured.advanced.backgroundTasks?.handler).toBe(handler)
   })
 
-  it("rejects a malformed supplied URL with a tagged configuration error", () => {
-    const built = Result.try({
-      try: () => authOptions({ ...choices, database: database(), secret, baseURL: O.some("invalid") }),
-      catch: (error) => error
-    })
-    const failure = Result.getFailure(built)
-    expect(failure).toHaveProperty("value.message", "BETTER_AUTH_URL is not a valid URL.")
-    expect(failure).toHaveProperty("value._tag", "InvalidAuthBaseUrl")
+  it("disables direct organization removal, leaving and deletion", () => {
+    const options = authOptions({ ...choices, database: database(), secret })
+    expect(options.disabledPaths).toEqual(
+      expect.arrayContaining(["/organization/remove-member", "/organization/leave", "/organization/delete"])
+    )
   })
+
+  it.effect(
+    "rejects a malformed supplied URL with a tagged configuration error",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | void> {
+      const built = Result.try({
+        try: () => authOptions({ ...choices, database: database(), secret, baseURL: O.some("invalid") }),
+        catch: rejectedAuthCall
+      })
+      const failure = yield* Effect.fromResult(built).pipe(Effect.asVoid, Effect.flip)
+      const cause = yield* S.decodeUnknownEffect(S.TaggedStruct("InvalidAuthBaseUrl", { message: S.String }))(
+        failure.cause
+      )
+      expect(cause.message).toBe("BETTER_AUTH_URL is not a valid URL.")
+    })
+  )
 
   it.effect(
     "permits an absent signup predicate, consults a supplied predicate and rejects refused accounts",

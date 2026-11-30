@@ -101,6 +101,19 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
   )
 
   it.effect(
+    "refuses Dana's member ID when the page names the wrong organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
+      const refused = yield* Effect.flip(verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_dana/org_northline" })))
+      expect(refused).toEqual(
+        NotSignedIn.make({
+          reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+          cause: "another member"
+        })
+      )
+    })
+  )
+
+  it.effect(
     "refuses a page opened for somebody else, whatever the cookie says, and says it was another member",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
       const refused = yield* Effect.flip(

@@ -31,7 +31,7 @@ import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { MemberId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
+import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 
@@ -73,11 +73,7 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
       > {
         const request = yield* HttpServerRequest.HttpServerRequest
         const member = yield* memberForHeader({ directory, header: request.headers[actingAsHeader] })
-        const who = {
-          "actor.id": member.id,
-          "actor.role": member.role,
-          "organization.id": member.organizationId
-        }
+        const who = Member.annotations(member)
         yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
         // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).

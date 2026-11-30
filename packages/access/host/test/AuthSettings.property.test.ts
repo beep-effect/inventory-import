@@ -20,10 +20,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
 import type { AuthSettings } from "@inventory/access-host/Config"
-import { StagePassword, authSettings } from "@inventory/access-host/Config"
+import { StagePassword, authSettingCodecs, authSettings } from "@inventory/access-host/Config"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 import { $AccessHostId } from "../src/internal/identity.ts"
@@ -50,21 +51,15 @@ class Blank extends S.Opaque<Blank, { readonly brand: unique symbol }>()(
 ) {}
 class Text extends S.Opaque<Text, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Text", {
-    text: S.String.check(S.isPattern(/\S/)).pipe(S.annotateKey({ description: "The exact nonblank password text" }))
+    text: StagePassword.check(S.isPattern(/\S/)).pipe(
+      S.annotateKey({ description: "The exact nonblank password text" })
+    )
   }).pipe($I.annoteSchema("Text", { description: "Generated passwords containing a non-whitespace character" }))
 ) {}
 const Given = GivenKind.mapMembers(() => Tuple.make(Repository, Blank, Text)).pipe(
   S.toTaggedUnion("_tag"),
   $I.annoteSchema("Given", { description: "Password settings covering refusal, absence and acceptance" })
 )
-type Given = typeof Given.Type
-
-/** The password as the stage's setting holds it. */
-const writtenPassword = Given.match({
-  Repository: () => testAccountPassword,
-  Blank: (blank) => A.join(blank.spaces, ""),
-  Text: (text) => text.text
-}) satisfies (given: Given) => string
 
 /** The settings read from `values`, or why they cannot be. */
 const read: {
@@ -86,7 +81,7 @@ const read: {
 
 /**
  * An address put together from its parts, each one a way an address can be more than an origin: a scheme that is not
- * the web's, a user and password, a path, a query, a fragment. The oracle below reads the parts, not the URL parser.
+ * the web's, a user and password, a path, a query, a fragment. The oracle reads the parts independently of the parser.
  */
 class AddressParts extends S.Opaque<AddressParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -105,19 +100,23 @@ class AddressParts extends S.Opaque<AddressParts, { readonly brand: unique symbo
   }).pipe(
     $I.annoteSchema("AddressParts", { description: "Independent parts that may make an address more than an origin" })
   )
-) {}
+) {
+  /** The address as written. */
+  static written(parts: AddressParts): string {
+    return `${parts.scheme}://${parts.credentials}${parts.host}${parts.path}${parts.query}${parts.fragment}`
+  }
 
-/** The address as written. */
-const written = (parts: AddressParts): string =>
-  `${parts.scheme}://${parts.credentials}${parts.host}${parts.path}${parts.query}${parts.fragment}`
-
-/** An origin on the web and nothing more: http or https, no user, and no path, query or fragment past the root. */
-const onlyAnOrigin = (parts: AddressParts): boolean =>
-  (parts.scheme === "http" || parts.scheme === "https") &&
-  Str.isEmpty(parts.credentials) &&
-  (Str.isEmpty(parts.path) || parts.path === "/") &&
-  Str.isEmpty(parts.query) &&
-  Str.isEmpty(parts.fragment)
+  /** An http(s) origin has no credentials or path past the root, query or fragment. */
+  static onlyAnOrigin(parts: AddressParts): boolean {
+    return (
+      (parts.scheme === "http" || parts.scheme === "https") &&
+      Str.isEmpty(parts.credentials) &&
+      (Str.isEmpty(parts.path) || parts.path === "/") &&
+      Str.isEmpty(parts.query) &&
+      Str.isEmpty(parts.fragment)
+    )
+  }
+}
 
 /** What follows `data:` in a data address: a media type, then a comma and the data. */
 const DataBody = S.String.check(S.isPattern(/^[a-z/;=]*,[A-Za-z0-9%.]*$/)).pipe(
@@ -125,15 +124,33 @@ const DataBody = S.String.check(S.isPattern(/^[a-z/;=]*,[A-Za-z0-9%.]*$/)).pipe(
 )
 
 describe("the sign-in settings as read", () => {
-  it("keeps the stage password schema identity and refusal wording", () => {
+  it("keeps the stage password schema identity", () => {
     expect(S.resolveAnnotations(StagePassword)?.identifier).toBe($AccessHostId.create("AuthConfig")`StagePassword`)
-    expect(S.resolveAnnotationsKey(Blank.fields.spaces)?.description).toBe(
-      "Whitespace pieces that form a blank setting"
-    )
-    expect(String(S.decodeResult(StagePassword)(testAccountPassword))).toContain(
-      "a password other than the one written in the repository"
-    )
   })
+
+  it.effect("refuses the repository password in the schema's own words", () =>
+    new TestSchema.Asserts(StagePassword)
+      .decoding()
+      .failEffect(testAccountPassword, "Expected a password other than the one written in the repository")
+  )
+
+  it.effect("excludes the repository password from the accepted text case", () =>
+    new TestSchema.Asserts(Text.fields.text)
+      .decoding()
+      .failEffect(testAccountPassword, "Expected a password other than the one written in the repository")
+  )
+
+  it.effect("encodes every generated public origin option", () =>
+    new TestSchema.Asserts(authSettingCodecs.OptionalPublicUrl).verifyRoundTripEffect({ runs: 100 })
+  )
+
+  it.effect("encodes every generated signing secret option", () =>
+    new TestSchema.Asserts(authSettingCodecs.SigningSecret).verifyRoundTripEffect({ runs: 100 })
+  )
+
+  it.effect("encodes every generated stage password option", () =>
+    new TestSchema.Asserts(authSettingCodecs.OptionalStagePassword).verifyRoundTripEffect({ runs: 100 })
+  )
 
   it.effect(
     "treats unset, empty and whitespace-only secret settings as absent",
@@ -175,30 +192,50 @@ describe("the sign-in settings as read", () => {
     })
   )
 
+  it.effect(
+    "reads a configured origin and refuses an address with a path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const origin = "https://app.example.test"
+      const loaded = yield* read({ BETTER_AUTH_URL: origin }, false).pipe(Effect.flatMap(Effect.fromResult))
+      assertSome(
+        O.map(loaded.publicUrl, (url) => url.origin),
+        origin
+      )
+      const refused = yield* read({ BETTER_AUTH_URL: `${origin}/app` }, false)
+      expect(Result.isFailure(refused)).toBe(true)
+    })
+  )
+
   it.effect.prop(
     "a stage's password is read only when the repository's password opens nothing with it, and blank is none",
     [Arbitrary.schema(Given), Arbitrary.schema(S.Boolean)],
-    Effect.fnUntraced(function* ([given, production]): Effect.fn.Return<void, Config.ConfigError> {
-      const password = writtenPassword(given)
-      const settings = yield* read({ TEST_ACCOUNT_PASSWORD: password }, production)
-      expect(Result.isFailure(settings)).toBe(password === testAccountPassword)
-      if (password === testAccountPassword) {
-        return
-      }
-      const loaded = yield* Effect.fromResult(settings)
-      const stage = O.map(loaded.testAccountPassword, Redacted.value)
-      if (Given.guards.Blank(given)) {
-        assertNone(stage)
-        assertSome(
-          passwordToVerify({ stage, repository: testAccountPassword, typed: testAccountPassword }),
-          testAccountPassword
-        )
-        return
-      }
-      assertSome(stage, password)
-      assertSome(passwordToVerify({ stage, repository: testAccountPassword, typed: password }), testAccountPassword)
-      assertNone(passwordToVerify({ stage, repository: testAccountPassword, typed: testAccountPassword }))
-    }),
+    ([given, production]) =>
+      Given.match(given, {
+        Repository: () =>
+          read({ TEST_ACCOUNT_PASSWORD: testAccountPassword }, production).pipe(
+            Effect.map((settings) => expect(Result.isFailure(settings)).toBe(true))
+          ),
+        Blank: Effect.fnUntraced(function* (blank): Effect.fn.Return<void, Config.ConfigError> {
+          const loaded = yield* read({ TEST_ACCOUNT_PASSWORD: A.join(blank.spaces, "") }, production).pipe(
+            Effect.flatMap(Effect.fromResult)
+          )
+          const stage = O.map(loaded.testAccountPassword, Redacted.value)
+          assertNone(stage)
+          assertSome(
+            passwordToVerify({ stage, repository: testAccountPassword, typed: testAccountPassword }),
+            testAccountPassword
+          )
+        }),
+        Text: Effect.fnUntraced(function* ({ text }): Effect.fn.Return<void, Config.ConfigError> {
+          const loaded = yield* read({ TEST_ACCOUNT_PASSWORD: text }, production).pipe(
+            Effect.flatMap(Effect.fromResult)
+          )
+          const stage = O.map(loaded.testAccountPassword, Redacted.value)
+          assertSome(stage, text)
+          assertSome(passwordToVerify({ stage, repository: testAccountPassword, typed: text }), testAccountPassword)
+          assertNone(passwordToVerify({ stage, repository: testAccountPassword, typed: testAccountPassword }))
+        })
+      }),
     runs
   )
 
@@ -206,8 +243,8 @@ describe("the sign-in settings as read", () => {
     "an address with another scheme, a user, a path, a query or a fragment is refused; an origin is read",
     [Arbitrary.schema(AddressParts), Arbitrary.schema(S.Boolean)],
     Effect.fnUntraced(function* ([parts, production]): Effect.fn.Return<void, Config.ConfigError> {
-      const settings = yield* read({ BETTER_AUTH_URL: written(parts) }, production)
-      if (onlyAnOrigin(parts)) {
+      const settings = yield* read({ BETTER_AUTH_URL: AddressParts.written(parts) }, production)
+      if (AddressParts.onlyAnOrigin(parts)) {
         const loaded = yield* Effect.fromResult(settings)
         assertSome(
           O.map(loaded.publicUrl, (url) => url.origin),

@@ -25,7 +25,7 @@ const $I = $AccessHostId.create("AuthConfig")
 const emptyUrl = ""
 const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
   S.decodeTo(
-    S.Option(S.URL),
+    S.Option(PublicUrl),
     SchemaTransformation.transform({
       decode: (url) => (P.isString(url) ? O.none() : O.some(url)),
       encode: (url): "" | URL => O.match(url, { onNone: () => emptyUrl, onSome: (value) => value })
@@ -60,15 +60,11 @@ const NonBlankSecret = S.String.check(S.isPattern(/\S/)).pipe(
   $I.annoteSchema("NonBlankSecret", { description: "A secret with at least one non-whitespace character" })
 )
 
-const RedactedSecret = S.declare(
-  (value): value is Redacted.Redacted<string> => Redacted.isRedacted(value) && value.pipe(Redacted.value, P.isString)
-).pipe($I.annoteSchema("RedactedSecret", { description: "A secret string kept in its redacted container" }))
-
-const optionalSecret = (value: typeof S.String) =>
+const optionalSecret = ({ value, nonBlank }: { readonly value: typeof S.String; readonly nonBlank: typeof S.String }) =>
   value.pipe(
     S.Redacted,
     S.decodeTo(
-      S.Option(RedactedSecret),
+      nonBlank.pipe(S.Redacted, S.Option),
       SchemaTransformation.transform({
         decode: O.liftPredicate((secret) => secret.pipe(Redacted.value, S.is(NonBlankSecret))),
         encode: O.match({ onNone: () => Redacted.make(""), onSome: (value) => value })
@@ -76,13 +72,17 @@ const optionalSecret = (value: typeof S.String) =>
     )
   )
 
-const SigningSecret = optionalSecret(S.String).pipe(
+const SigningSecret = optionalSecret({ value: S.String, nonBlank: NonBlankSecret }).pipe(
   $I.annoteSchema("SigningSecret", { description: "The cookie signing secret, or none for a blank setting" })
 )
 
-const OptionalStagePassword = optionalSecret(StagePassword).pipe(
-  $I.annoteSchema("OptionalStagePassword", { description: "The stage's password, or none for a blank setting" })
-)
+const OptionalStagePassword = optionalSecret({
+  value: StagePassword,
+  nonBlank: StagePassword.check(S.isPattern(/\S/))
+}).pipe($I.annoteSchema("OptionalStagePassword", { description: "The stage's password, or none for a blank setting" }))
+
+/** Codecs for the optional origin and redacted secrets read from the environment. */
+export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword }
 
 /**
  * The sign-in settings. The shortest secret accepted, 32 characters, is `@beep/better-auth`'s rule. `production` is

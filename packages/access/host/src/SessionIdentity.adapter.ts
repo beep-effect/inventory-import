@@ -30,12 +30,11 @@ import { signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
-import { UserId } from "@inventory/kernel/Ids"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 
 import { authSettings } from "./Auth.config.ts"
 import { SessionLookupLive } from "./SessionLookup.adapter.ts"
-import { seededAccounts, testAccountPassword } from "./internal/TestAccounts.ts"
+import { decodedSeededAccounts, testAccountPassword } from "./internal/TestAccounts.ts"
 import { $AccessHostId } from "./internal/identity.ts"
 import { signedIn } from "./internal/signedIn.ts"
 
@@ -101,7 +100,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I`Sess
         const auth = yield* BetterAuth
         const directory = yield* MemberDirectory
         const settings = yield* authSettings(build)
-        const userIds = A.map(seededAccounts, (account) => UserId.make(account.userId))
+        const userIds = A.map(decodedSeededAccounts, (account) => account.userId)
         const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
           headers: Headers
         ): Effect.fn.Return<SessionState> {

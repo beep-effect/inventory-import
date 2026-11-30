@@ -7,6 +7,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -16,7 +17,14 @@ import * as SqlClient from "effect/sql/SqlClient"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
-import { PeopleStore, RemovePersonWrite, SetRoleWrite } from "@inventory/access-domain/People/PeopleStore.port"
+import {
+  AddPersonWrite,
+  PeopleStore,
+  RemovePersonWrite,
+  SetRoleWrite
+} from "@inventory/access-domain/People/PeopleStore.port"
+import { Account } from "@inventory/access-domain/People/values/Account.value"
+import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
 import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
 import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -113,11 +121,12 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "keeps role and audit count unchanged when a member already has the requested role",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const target = { organization: prairie, member: marcus }
-      const before = yield* people.find(target)
+      const original = yield* people.find(target).pipe(Effect.flatMap(Effect.fromOption))
+      expect(original.role).toBe("editor")
       const countBefore = yield* activity.count(prairie)
       const answer = yield* people.setRole(
         SetRoleWrite.make({ member: marcus, before: "editor", role: "editor", audit: audit(firstId) })
@@ -125,13 +134,66 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       expect(RoleWrite.guards.changed(answer)).toBe(true)
       expect(answer).toMatchObject({ person: { role: "editor" } })
       const stored = yield* people.find(target)
-      assertSome(
-        O.map(stored, (person) => person.role),
-        "editor"
-      )
-      expect(stored).toEqual(before)
+      assertSome(stored, original)
       const countAfter = yield* activity.count(prairie)
       expect(countAfter).toBe(countBefore)
+    })
+  )
+
+  it.effect(
+    "an unlinked admin in the same organization cannot take the place of the last linked admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError,
+      PeopleStore | AuditTrailStore | SqlClient.SqlClient
+    > {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      const sql = yield* SqlClient.SqlClient
+      yield* sql`INSERT INTO member (id, organizationId, name, role, createdAt)
+        VALUES ('mem_unlinked_admin', ${prairie}, 'Unlinked admin', 'admin', '2026-11-14T00:00:00.000Z')`.pipe(
+        Effect.orDie
+      )
+      const target = { organization: prairie, member: dana }
+      const original = yield* people.find(target).pipe(Effect.flatMap(Effect.fromOption))
+      expect(original.role).toBe("admin")
+      expect(O.isSome(original.email)).toBe(true)
+      const countBefore = yield* activity.count(prairie)
+      const demoted = yield* people.setRole(
+        SetRoleWrite.make({ member: dana, before: "admin", role: "editor", audit: audit(firstId) })
+      )
+      expect(demoted).toEqual(RoleWrite.cases.lastAdmin.make({}))
+      const removed = yield* people.remove(RemovePersonWrite.make({ member: dana, audit: audit(secondId) }))
+      expect(removed).toEqual(RemoveWrite.cases.lastAdmin.make({}))
+      const stored = yield* people.find(target)
+      assertSome(stored, original)
+      const countAfter = yield* activity.count(prairie)
+      expect(countAfter).toBe(countBefore)
+    })
+  )
+
+  it.effect(
+    "returns the existing person without adding an audit line when the account is already a member",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, PeopleStore | AuditTrailStore> {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      const existing = yield* people
+        .find({ organization: prairie, member: marcus })
+        .pipe(Effect.flatMap(Effect.fromOption))
+      const countBefore = yield* activity.count(prairie)
+      const answer = yield* people.add(
+        AddPersonWrite.make({
+          member: MemberId.make("mem_duplicate_marcus"),
+          account: Account.make({ userId: marcusUser, name: existing.name }),
+          role: "viewer",
+          audit: audit(firstId)
+        })
+      )
+      expect(answer).toEqual(AddWrite.cases.alreadyMember.make({ existing: O.some(existing) }))
+      const countAfter = yield* activity.count(prairie)
+      expect(countAfter).toBe(countBefore)
+      const lines = yield* activity.recent(prairie)
+      expect(A.map(lines, (line) => line.id)).not.toContain(firstId)
     })
   )
 
