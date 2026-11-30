@@ -550,6 +550,19 @@
       ],
       "outputs": []
     },
+    // A UI package exports one pattern key for each kind it opens (`beep laws pattern-keys`), but the exact keys its
+    // ledger lists: every package.json is an input, with its ledger and the law's own source.
+    "//#pattern-keys:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "**/ledgers/pattern-keys.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // No home path or private folder is named in the scratchpad (`beep laws private-paths`): every file in it.
     "//#private-paths:check": {
       "dependsOn": ["@beep/repo-cli#transit"],

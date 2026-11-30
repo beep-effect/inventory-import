@@ -10,7 +10,8 @@ My rules, 2026-11-29 (decision log: `explorations/ideal-architecture/DECISIONS.m
 one to six, and round seven in its `decisions/` folder; the work is `goals/import-organization`). A reader sees what a file depends on, layer by layer, before
 reading a line of it, and a path says whether it stays inside its package. The Effect rules (one path, one name) are
 [effect-imports.md](effect-imports.md), EI-1 to EI-5; these sit beside them. Every rule's check is built, and the goal
-closed on 2026-11-29.
+closed on 2026-11-29. IM-9 came later, from its own decision (`explorations/ideal-architecture/decisions/`,
+2026-11-29, a UI package exports one pattern key per kind), and its work is `goals/ui-grammar`.
 
 ## IM-1. Imports come in layers
 
@@ -114,3 +115,23 @@ In the app's web code (`apps/inventory/src/web`), an import that leaves its own 
 writes it (`apps/inventory/components.json`), with no extension, as a package path is written (`@/lib/Api.runtime`);
 a file beside it is `./`, with its extension. A path below its folder may be written either way. Checked by
 `laws imports`; `bun run imports:fix` writes the path.
+
+## IM-9. A UI package exports one pattern key for each kind it opens
+
+What a UI package offers another is opened by kind, never file by file: one key for each kind its layer opens, as a
+domain and a contract do (`"./*.port": "./src/*.port.ts"`), with the extension of the kind's files:
+
+```json
+"./*.component": "./src/*.component.tsx"
+```
+
+An import then names the file by its path under `src` and its kind: `@inventory/catalog-web/Notices/KeptNotices.component`.
+Which kinds a layer opens is the registry's `exportedBy` (`Kinds.schema.ts`); a slice's web package may open screen,
+component, atoms, runtime, rules, data and state, each only once another package reads a file of that kind
+(explorations/ideal-architecture, 2026-11-30), and the client,
+the review region, the kit and the form package each open the kinds other packages read of them, counted at each
+one's step (the same log, 2026-11-30); until then they open none. A key that names one
+file stays only where a decision names it (the kit's stylesheets and `StorageTwin`, the client's `TestWorld`, the test fixtures of catalog-web
+and review, the kit's vendored components and hooks) or where the package's `ledgers/pattern-keys.json` lists it
+today. Checked by `laws pattern-keys` (`bun run pattern-keys:check`); a domain's and a contract's keys by
+`laws boundaries`.

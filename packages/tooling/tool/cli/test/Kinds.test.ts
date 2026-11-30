@@ -195,6 +195,19 @@ describe("the registry of kinds", () => {
     expect(patternKey("event")).toEqual(["./*.event", "./src/*.event.ts"])
   })
 
+  // goals/ui-grammar, step 6: the pilot's key in packages/catalog/web/package.json is exactly what the maker writes.
+  it("writes a .tsx target for a kind whose file draws JSX, a screen and a component, and .ts for every other", () => {
+    expect(patternKey("component")).toEqual(["./*.component", "./src/*.component.tsx"])
+    expect(patternKey("screen")).toEqual(["./*.screen", "./src/*.screen.tsx"])
+    expect(patternKey("atoms")).toEqual(["./*.atoms", "./src/*.atoms.ts"])
+    expect(
+      A.map(
+        A.filter(R.toEntries(kinds), ([, kind]) => kind.extension === "tsx"),
+        ([ending]) => ending
+      )
+    ).toEqual(["screen", "component"])
+  })
+
   it("reads a workspace's layer from its folder, then its own word, then its family's", () => {
     expect(layerOf({ dir: "apps/inventory", family: O.none(), layer: O.none() })).toEqual(O.some("app"))
     expect(layerOf({ dir: "packages/catalog/domain", family: O.some("catalog"), layer: O.some("domain") })).toEqual(

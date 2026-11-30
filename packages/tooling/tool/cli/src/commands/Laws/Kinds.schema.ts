@@ -104,6 +104,30 @@ export declare namespace Importer {
   export type Encoded = "contract" | "domain" | "host" | "web" | "app"
 }
 
+/**
+ * The extension a kind's file takes: `ts`, or `tsx` for a kind whose file draws JSX (a screen, a component). A
+ * pattern key's target names it, so one kind has one extension (goals/ui-grammar, step 6).
+ *
+ * @category schemas
+ */
+export const Extension = LiteralKit(["ts", "tsx"]).pipe(
+  $I.annoteSchema("Extension", {
+    description: "The extension a kind's file takes: ts, or tsx for a kind whose file draws JSX"
+  })
+)
+
+/**
+ * The decoded value of `Extension`.
+ *
+ * @category models
+ */
+export type Extension = typeof Extension.Type
+
+/** The encoded value of `Extension`, written out. */
+export declare namespace Extension {
+  export type Encoded = "ts" | "tsx"
+}
+
 const blockKinds = (description: string) =>
   S.Array(S.String).pipe(
     S.annotateKey({ description }),
@@ -117,9 +141,9 @@ const blockKinds = (description: string) =>
  * **Details**
  *
  * `block`, `alone`, `folder`, `holds` and `beside` are read by `laws block-files` and say nothing of a kind that names no block
- * of a model: such a kind leaves them at their starting values. `exportedBy` is read by `laws boundaries`: a model and
- * a contract export by one pattern key for each kind they open (`patternKey`), and a kind their layer is not listed
- * for has none.
+ * of a model: such a kind leaves them at their starting values. `exportedBy` is read by `laws boundaries` for a model
+ * and a contract and by `laws pattern-keys` for a UI package: each exports by one pattern key for each kind it opens
+ * (`patternKey`, whose target takes the kind's `extension`), and a kind its layer is not listed for has none.
  *
  * @category schemas
  */
@@ -137,6 +161,13 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
       }),
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
+    extension: Extension.pipe(
+      S.annotateKey({
+        description: "The extension of a file of it, which its pattern key's target names: ts, or tsx for JSX"
+      }),
+      S.withConstructorDefault(Effect.succeed<Extension>("ts")),
+      S.withDecodingDefaultTypeKey(Effect.succeed<Extension>("ts"))
     ),
     block: S.String.pipe(
       S.annotateKey({ description: "What declares the block the ending names, as a reader writes it: Domain.View" }),
@@ -174,6 +205,7 @@ export declare namespace Kind {
     readonly heldBy: ReadonlyArray<Layer.Encoded>
     readonly importedBy: ReadonlyArray<Importer.Encoded>
     readonly exportedBy?: ReadonlyArray<Layer.Encoded>
+    readonly extension?: Extension.Encoded
     readonly block?: string
     readonly alone?: boolean
     readonly folder?: string
@@ -204,8 +236,9 @@ const plain: ReadonlyArray<Layer> = [...words, ...outside]
 /**
  * A slice's web package opens the kinds the app reads of it, and only those: screen, component, atoms, runtime, rules,
  * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads).
- * Its value, browser, hook, main and form files stay closed. What the review region, the client, the kit and the app's
- * web folder open is asked at each one's step of goals/ui-grammar.
+ * Its value, browser, hook, main and form files stay closed. The review region, the client, the kit and the form
+ * package each open the kinds other packages read of them, counted at each one's step of goals/ui-grammar (8 to 10;
+ * the same log, 2026-11-30, each UI package opens the kinds others read of it); the app's web folder opens none.
  */
 const opensToTheApp: ReadonlyArray<Layer> = ["web"]
 
@@ -501,7 +534,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "one component, the screen, which places components and reads atoms: no other component, no atom built",
     heldBy: ["web", "app"],
     importedBy: screens,
-    exportedBy: opensToTheApp
+    exportedBy: opensToTheApp,
+    extension: "tsx"
   }),
   // No atom is built outside an atoms file or a runtime file (2026-11-29, the atoms rule refined after the dry run).
   atoms: Kind.make({
@@ -582,7 +616,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
       "React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props",
     heldBy: ["web", "review", "app", "library"],
     importedBy: everyone,
-    exportedBy: opensToTheApp
+    exportedBy: opensToTheApp,
+    extension: "tsx"
   }),
   // A driver's is a function Better Auth calls back; a UI layer's holds React hooks only.
   hook: Kind.make({
@@ -609,14 +644,17 @@ export const kinds: Readonly<Record<string, Kind>> = {
 }
 
 /**
- * The one export key of a kind a domain or a contract opens, and its target: `"./*.event": "./src/*.event.ts"`
- * (decision 25b). An import then names the file's path and kind: `@inventory/catalog-domain/Import/events/ActCounted.event`.
+ * The one export key of a kind a package opens, and its target, with the kind's extension: `"./*.event":
+ * "./src/*.event.ts"` (decision 25b), `"./*.component": "./src/*.component.tsx"` (goals/ui-grammar, step 6). An import
+ * then names the file's path and kind: `@inventory/catalog-domain/Import/events/ActCounted.event`. A name the registry
+ * does not know takes `ts`.
  *
+ * @example patternKey("component") // ["./*.component", "./src/*.component.tsx"]
  * @category rules
  */
 export const patternKey = (kind: string): readonly [key: string, target: string] => [
   `./*.${kind}`,
-  `./src/*.${kind}.ts`
+  `./src/*.${kind}.${O.match(R.get(kinds, kind), { onNone: () => "ts", onSome: (known) => known.extension })}`
 ]
 
 /**
