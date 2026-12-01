@@ -83,18 +83,14 @@ export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(funct
 ): Effect.fn.Return<Record<string, string>, never, FileSystem.FileSystem | Path.Path> {
   // Alchemy puts the process environment after its secrets entries, so read it directly here.
   const processConfig = ConfigProvider.fromEnv({ preserveEmptyStrings: true })
-  const workflow = yield* referenceCI.parse(processConfig).pipe(Effect.orElseSucceed(() => false))
+  const workflow = yield* referenceCI.parse(processConfig).pipe(Effect.orDie)
   if (workflow) return R.empty<string, string>()
   // A variable set in the shell wins over this entry anyway, so 1Password is not asked for it: a stage run by hand
   // with its secret exported needs no 1Password in its profile. Set and empty counts as set: Alchemy keeps an empty
   // variable of the process and ranks it over what 1Password answers, so asking would only be thrown away.
   const unset = yield* Effect.filter(
     names,
-    (name) =>
-      Config.Redacted(name)
-        .pipe(Config.option, Config.map(O.isNone))
-        .parse(processConfig)
-        .pipe(Effect.orElseSucceed(() => true)),
+    (name) => Config.Redacted(name).pipe(Config.option, Config.map(O.isNone)).parse(processConfig).pipe(Effect.orDie),
     { concurrency: 1 }
   )
   const fs = yield* FileSystem.FileSystem
@@ -106,25 +102,30 @@ export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(funct
   return referencesIn({ text: `${committed}\n${own}`, names: unset })
 })
 
+/** The 1Password layer of the stage being deployed: none when it is asked for nothing. */
+const loadReferences = Effect.fn("OpReferences.opEnvReferences")(function* (
+  names: (stage: string) => ReadonlyArray<string>
+): Effect.fn.Return<
+  Layer.Layer<never, never, Secrets.SecretsServices>,
+  never,
+  Stage | FileSystem.FileSystem | Path.Path
+> {
+  const stage = yield* Stage
+  const references = yield* referencesWanted(names(stage))
+  // The library types a provider's failure as unknown. A stack's only typed failure is a missing setting, so
+  // 1Password refusing (not unlocked, a reference it does not know) stops the stack as a defect, printed whole.
+  if (R.isEmptyRecord(references)) return Layer.empty
+  const loaded: Layer.Layer<never, SecretReferencesError, Secrets.SecretsServices> = Layer.catch(
+    OnePassword.SecretReferences({ references }).layer,
+    (cause) => SecretReferencesError.make({ cause }).pipe(Effect.fail, Layer.effectDiscard)
+  )
+  return loaded.pipe(Layer.orDie)
+})
+
 /**
  * The entry for a stack: `names` says which variables a stage reads as secrets.
  *
  * @category secrets
  */
 export const opEnvReferences = (names: (stage: string) => ReadonlyArray<string>): OpEnvReferences =>
-  new OpEnvReferences({
-    layer: Layer.unwrap(
-      Effect.gen(function* () {
-        const stage = yield* Stage
-        const references = yield* referencesWanted(names(stage))
-        // The library types a provider's failure as unknown. A stack's only typed failure is a missing setting, so
-        // 1Password refusing (not unlocked, a reference it does not know) stops the stack as a defect, printed whole.
-        if (R.isEmptyRecord(references)) return Layer.empty
-        const loaded: Layer.Layer<never, SecretReferencesError, Secrets.SecretsServices> = Layer.catch(
-          OnePassword.SecretReferences({ references }).layer,
-          (cause) => SecretReferencesError.make({ cause }).pipe(Effect.fail, Layer.effectDiscard)
-        )
-        return loaded.pipe(Layer.orDie)
-      })
-    )
-  })
+  new OpEnvReferences({ layer: Layer.unwrap(loadReferences(names)) })

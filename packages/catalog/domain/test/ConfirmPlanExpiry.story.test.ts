@@ -46,7 +46,7 @@ const importId = ImportId.make("00000000-0000-4000-8000-000000000025")
 const expired = ConfirmId.make("00000000-0000-4000-8000-000000000026")
 const used = ConfirmId.make("00000000-0000-4000-8000-000000000027")
 const organizationId = "org_prairie"
-const actor = Actor.make({ organizationId, memberId: "ana", role: "editor", agent: O.none() })
+const actor = Actor.make({ organizationId, memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
 
 it.effect(
   "an unused plan is fenced before deletion and an accepted plan stays protected",

@@ -74,9 +74,21 @@ class TakeBackPreviewApi extends Domain.Api("TakeBackPreviewApi", {
 }) {}
 
 /** Marcus, who staged and confirmed the file, as the model's session names him. */
-const asMarcus = Actor.make({ organizationId: "org_prairie", memberId: marcus.id, role: "editor", agent: O.none() })
+const asMarcus = Actor.make({
+  organizationId: "org_prairie",
+  memberId: marcus.id,
+  name: marcus.name,
+  role: "editor",
+  agent: O.none()
+})
 /** Elena, an admin of the second organization: a role is no key to another organization's imports. */
-const asElena = Actor.make({ organizationId: elena.organizationId, memberId: elena.id, role: "admin", agent: O.none() })
+const asElena = Actor.make({
+  organizationId: elena.organizationId,
+  memberId: elena.id,
+  name: elena.name,
+  role: "admin",
+  agent: O.none()
+})
 
 const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c71")
 

@@ -62,6 +62,7 @@ import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draf
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -240,11 +241,22 @@ it.effect(
       Catalog.layer(CatalogHandlers).pipe(
         Layer.provide(memory.layer),
         Layer.provideMerge(
-          Layer.mergeAll(Layer.succeedContext(drafts), itemRowsMemory, ConfirmPlanStoreMemory, directory)
+          Layer.mergeAll(
+            Layer.succeedContext(drafts),
+            Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
+            ConfirmPlanStoreMemory,
+            directory
+          )
         )
       )
     ).pipe(Effect.orDie)
-    const actor = Actor.make({ organizationId, memberId: marcus.id, role: marcus.role, agent: O.none() })
+    const actor = Actor.make({
+      organizationId,
+      memberId: marcus.id,
+      name: marcus.name,
+      role: marcus.role,
+      agent: O.none()
+    })
     const session = Session.of((effect) =>
       effect.pipe(Effect.provideService(CurrentActor, actor), Effect.annotateLogs("session", "session given by a test"))
     )

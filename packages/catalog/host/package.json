@@ -16,6 +16,7 @@
     "./ItemRowStoreD1": "./src/ItemRowStore.adapter.ts",
     "./TakeBackPreviewStoreD1": "./src/TakeBackPreviewStore.adapter.ts",
     "./ConfirmPlanStoreD1": "./src/ConfirmPlanStore.adapter.ts",
+    "./HeldItemsD1": "./src/HeldItems.adapter.ts",
     "./ItemStoreD1": "./src/ItemStore.adapter.ts",
     "./Model": "./src/Answerer.adapter.ts",
     "./ItemRow": "./src/internal/itemRow.ts",

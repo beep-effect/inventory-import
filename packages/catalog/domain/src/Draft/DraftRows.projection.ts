@@ -37,7 +37,6 @@ import * as Tuple from "effect/Tuple"
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { Group } from "../Group/Group.aggregate.ts"
@@ -64,6 +63,7 @@ import { GroupPatches } from "../Review/values/GroupPatches.value.ts"
 import { GroupRows } from "../Review/values/GroupRows.value.ts"
 import { Part } from "../Review/values/Part.value.ts"
 import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
+import { memberNow } from "../internal/memberNow.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
@@ -659,14 +659,14 @@ export const DraftRowsLive = DraftRows.toLayer(
       readonly facts: ReadonlyArray<DraftFact>
     }): Effect.fn.Return<Readonly<Record<string, string>>> {
       if (O.isNone(input.organizationId)) return R.empty<string, string>()
-      const organizationId = OrganizationId.make(input.organizationId.value)
+      const organizationId = input.organizationId.value
       const unnamed = A.dedupe(
         A.getSomes(A.map(matchedOf(input.facts), (fact) => (O.isNone(fact.byName) ? fact.by : O.none())))
       )
       const found = yield* Effect.forEach(
         unnamed,
         (by) =>
-          Effect.map(sessions.memberNow({ id: MemberId.make(by), organizationId }), (member) =>
+          Effect.map(memberNow(sessions, { id: by, organizationId }), (member) =>
             O.map(member, (one) => [by, one.name] as const)
           ),
         { concurrency: 1 }
