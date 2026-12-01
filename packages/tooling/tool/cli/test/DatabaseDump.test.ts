@@ -70,7 +70,8 @@ const listedAsWrangler = json([
   }
 ])
 
-const longRow = `INSERT INTO "importChunk" ("id","rows") VALUES('c1','${Str.repeat(longestStatement)("x")}');`
+/** Over D1's limit in UTF-8 bytes ("é" is two) while under it in characters: the warning counts what D1 counts. */
+const longRow = `INSERT INTO "importChunk" ("id","rows") VALUES('c1','${Str.repeat(longestStatement / 2)("é")}');`
 const dumpText = A.join(
   [
     "PRAGMA defer_foreign_keys=TRUE;",
@@ -234,6 +235,20 @@ describe("the tables a dump names", () => {
     expect(
       tooLongToRestore(A.join([atLimit, longRow, longRow, `INSERT INTO "user" ("id") VALUES('u');`], "\n"))
     ).toEqual([{ table: "importChunk", rows: 2 }])
+  })
+
+  it("a row of multibyte text is measured in UTF-8 bytes, as D1 counts it, not in characters", () => {
+    const [open, close] = [`INSERT INTO "item" ("name") VALUES('`, "');"]
+    const room = longestStatement - Str.length(open) - Str.length(close)
+    // "é" is two bytes in UTF-8: the body fills the room exactly, with one "x" when the room is odd.
+    const body = `${Str.repeat(Math.floor(room / 2))("é")}${Str.repeat(room % 2)("x")}`
+    const atLimit = `${open}${body}${close}`
+    const oneOver = `${open}${body}x${close}`
+    expect(new TextEncoder().encode(atLimit).length).toBe(longestStatement)
+    expect(new TextEncoder().encode(oneOver).length).toBe(longestStatement + 1)
+    expect(Str.length(oneOver)).toBeLessThan(longestStatement)
+    expect(tooLongToRestore(atLimit)).toEqual([])
+    expect(tooLongToRestore(A.join([atLimit, oneOver], "\n"))).toEqual([{ table: "item", rows: 1 }])
   })
 })
 
