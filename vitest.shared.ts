@@ -28,9 +28,11 @@ import { configDefaults } from "vitest/config"
  * gives them fewer runs; unset (or `full`) gives today's counts, which a workstation, the push to main and the
  * nightly run, each with the variable unset so their results share one hash (Benjamin's
  * decision of 2026-11-26, explorations/ideal-architecture/DECISIONS.md, "CI speed: the split, the seeds, the cache
- * and the run counts"). A test reads it with `inject("propertyRuns")`. The `test` task names the variable in its
- * `env` (turbo.json), so it reaches the task under strict `envMode` and a result made at one count is never
- * replayed at the other. Unset is `full`; any other value stops every test run before it starts, with the value named.
+ * and the run counts"). A test reads it with `inject("propertyRuns")`, a slow or a live test too (`slowLimits`). The
+ * `test`, `test:slow` and `test:live` tasks name the variable in their `env` (turbo.json), so it reaches each task
+ * under strict `envMode` and a result made at one count is never replayed at the other (Benjamin's decision of
+ * 2026-12-01, "the 21 developer-only findings are fixed"). Unset is `full`; any other value stops every test run
+ * before it starts, with the value named.
  */
 const propertyRuns = Effect.runSync(
   Config.Literals(["full", "short"], "PROPERTY_RUNS").pipe(Config.withDefault("full")).parse(ConfigProvider.fromEnv())
@@ -52,13 +54,15 @@ export const limits = {
 } as const
 
 /**
- * The limits of a slow test (`*.slow.test.ts`: a real database, sign-in, or 50,000 rows), and its own module cache:
- * turbo starts a package's fast and slow tests side by side, and each would empty the other's folder.
+ * The limits of a slow test (`*.slow.test.ts`: a real database, sign-in, or 50,000 rows), its own module cache (turbo
+ * starts a package's fast and slow tests side by side, and each would empty the other's folder), and the run counts
+ * of the longest properties, as the fast tests have them.
  */
 export const slowLimits = {
   testTimeout: 120_000,
   hookTimeout: 120_000,
-  fsModuleCachePath: "node_modules/.vitest-cache/slow"
+  fsModuleCachePath: "node_modules/.vitest-cache/slow",
+  provide: { propertyRuns }
 } as const
 
 /** The files a package's slow project runs: a real database, sign-in, workerd or 50,000 rows. */
