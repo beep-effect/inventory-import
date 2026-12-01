@@ -85,10 +85,12 @@ const machine = Effect.gen(function* () {
     Config.orElse(() => Config.map(Config.schema(S.String, "HOME"), (home) => path.join(home, ".cache"))),
     Effect.mapError((cause) => CacheFolderUnset.make({ cause }))
   )
-  const folder = path.join(cache, "inventory-import", "robot", pin.release)
-  const jarFile = path.join(folder, pin.file)
   // Where a Java is asked its version: the folder the command runs in, which is there. The jar's folder may not be yet.
   const here = path.resolve(".")
+  // A relative setting is read from the folder the command runs in, as a person typing it means it, so the jar ROBOT
+  // is given from its temporary folder is the one read here (decision of 2026-12-01, "relative paths resolved").
+  const folder = path.resolve(here, cache, "inventory-import", "robot", pin.release)
+  const jarFile = path.join(folder, pin.file)
 
   /** One command run to its end: its exit code and what it printed. A command that could not start, or ran past the
    * limit, is a failed command, never a pass. */
@@ -175,7 +177,8 @@ const machine = Effect.gen(function* () {
       Effect.mapError((cause) => MachineNotRead.make({ step: "list the Java installations", cause }))
     )
     const places = [
-      ...A.fromOption(O.map(home, (where) => path.join(where, "bin", "java"))),
+      // Resolved where the command runs: ROBOT runs this Java from its temporary folder.
+      ...A.fromOption(O.map(home, (where) => path.resolve(here, where, "bin", "java"))),
       "java",
       ...A.map(A.sort(installed, Str.Order), (where) => path.join(vendorFolder, where, "bin", "java"))
     ]
