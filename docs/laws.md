@@ -257,6 +257,35 @@ split of a file either lists is Benjamin's to settle.
   (`ledgers/atom-names.json`, in each package, a number a file) held 49 names in 8 files on 2026-11-30 and only falls.
   Its tests are `packages/tooling/tool/cli/test/AtomNames.test.ts`.
 
+- **`laws component-names`** (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy: "a screen file holds
+  one component", "a house compound component is spelled flat", "a lazyScreen constant is a second component", "every
+  capitalised function at the top of a UI .tsx is a component", "a skeleton is held by its name, not a slot", "a
+  component declared inside a screen's component is a second component", "a screen's skeleton is a component file
+  named for the screen"; `component-names:check`; `docs/standards/building-screens.md`, "Also")
+  reads every `.screen.tsx` and `.component.tsx` of a UI package's `src/` and an app's `src/web/`, `internal/` included,
+  tests and the kit's vendored folders left out; a `.tsx` of no such ending is not read (its ending is
+  `laws block-files`'). A screen declares one component, named for its stem (`ItemsPage.screen.tsx` declares
+  `ItemsPage`): every other component it declares at its top, exported or not, is refused, a capitalised function that
+  returns text and a constant it draws as JSX (`lazyScreen(…)`, `React.lazy(…)`, an alias) among them, and so is a screen whose
+  one component is named otherwise or leaves under another name, and one with none. A screen is read at every depth:
+  a function component declared inside one of its functions (a declaration, an arrow or function expression bound to a
+  capitalised name, `memo`, `forwardRef`, `memo(Inner)` around another component it draws) is a second one too, and its
+  sentence names the `.component.tsx` to move it to; a constant of another value declared there and drawn as JSX (a
+  local alias, `const Icon = open ? A : B`) is not read, since the lazy-constant ruling speaks of a constant at the top
+  of the module only, nor a component bound with `let` or `var` (the finder reads `const`), nor a `memo(Inner)` the
+  screen does not draw. Every component a component file
+  exports, by its declared name and each name it is exported under, is its stem or starts with it (`PageHeader`,
+  `PageHeaderContent`, `PageHeaderSkeleton`); a component it does not export passes, the app's `lazyScreen` constants
+  among them, and nothing declared inside its functions is read. A component's skeleton is `<Component>Skeleton` in
+  that component's file; a screen's is its own `<Screen>Skeleton.component.tsx` in the screen's module
+  (`ReviewStepSkeleton.component.tsx` exports `ReviewStepSkeleton`). A skeleton's sentence gives both homes, unless it
+  is named for the screen it sits in. The stem is the file's name before its ending, never its folder (`Notices/KeptNotices.component.tsx`).
+  The components are the one finder's (`internal/uiComponentsCode.ts`), at the top of the module and, in a screen, at
+  every depth: a constant drawn only through a member is not read (`<X.value />`), nor a class, nor any
+  `data-slot`. Its ledger (`ledgers/component-names.json`, in each package, a
+  number a file) held 64 places in 15 files on 2026-11-30 and only falls. Its tests are
+  `packages/tooling/tool/cli/test/ComponentNames.test.ts`.
+
 - **`laws event-props`** (`event-props:check`; `docs/standards/building-screens.md`, "Also") reads the source of every
   UI package (a package's `src/`, an app's `src/web/`; tests and the kit's vendored folders left out) and refuses a
   prop named `on` and a capital letter whose declared type is not a function: an atom (`Atom.Writable`, `Atom.Atom`,
