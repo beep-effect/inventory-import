@@ -427,7 +427,15 @@ export declare namespace XlsxValue {
  * @category utilities
  */
 export const holdsSomething = (value: XlsxValue): boolean =>
-  !(value.kind === "Blank" || value.kind === "Unreadable" || (value.kind === "Text" && Str.isEmpty(value.text)))
+  XlsxValue.matchOrElse(
+    value,
+    {
+      Blank: () => false,
+      Unreadable: () => false,
+      Text: ({ text }) => Str.isNonEmpty(text)
+    },
+    () => true
+  )
 
 /** The heading contributed by a value in the first row of a record sheet. */
 export const recordHeading = (value: XlsxValue): O.Option<string> =>
@@ -491,10 +499,10 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
     cell: C
   ): C | XlsxCell => {
     const dated = isDateFormat(cell.format.code)
-    if (cell.value.kind === "Date" && !dated) {
+    if (XlsxValue.guards.Date(cell.value) && !dated) {
       return XlsxCell.make({ ...cell, format: XlsxNumberFormat.shortDate })
     }
-    if (cell.value.kind === "Number" && dated && S.is(XlsxSerial)(cell.value.value)) {
+    if (XlsxValue.guards.Number(cell.value) && dated && S.is(XlsxSerial)(cell.value.value)) {
       return XlsxCell.make({ ...cell, value: XlsxDate.make({ serial: cell.value.value }) })
     }
     return cell
@@ -511,16 +519,24 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
     (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string>
     (system: XlsxDateSystem): (cell: Pick<XlsxCell, "value" | "format">) => O.Option<string>
   } = dual(2, (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string> => {
-    if (cell.value.kind === "Date") {
-      return renderDate({ code: cell.format.code, serial: cell.value.serial, date1904: system === "1904" })
-    }
-    if (cell.value.kind !== "Number") return O.none()
-    const kind = classify(cell.format.code)
-    if (kind.kind === "General") return O.some(renderGeneral(cell.value.value))
-    if (kind.kind === "ZeroPadded" || kind.kind === "Fixed") {
-      return renderNumber({ kind, value: cell.value.value })
-    }
-    return O.none()
+    const code = cell.format.code
+    return XlsxValue.matchOrElse(
+      cell.value,
+      {
+        Date: ({ serial }) => renderDate({ code, serial, date1904: system === "1904" }),
+        Number: ({ value }) =>
+          RawFormatKind.matchOrElse(
+            classify(code),
+            {
+              General: () => O.some(renderGeneral(value)),
+              ZeroPadded: (kind) => renderNumber({ kind, value }),
+              Fixed: (kind) => renderNumber({ kind, value })
+            },
+            O.none<string>
+          )
+      },
+      O.none<string>
+    )
   })
 }
 
