@@ -282,6 +282,22 @@ describe("Vocabulary", () => {
   )
 
   it.effect(
+    "refuses a namespace, base or gist release IRI whose host does not parse, naming the field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
+      const host = "https://999.999.999.999"
+      const namespace = yield* Effect.flip(decodeStrict({ ...twoTerms, namespace: `${host}/library/ontology/` }))
+      expect(namespace.message).toContain('["namespace"]')
+      expect(namespace.message).toContain("an https IRI that parses as a URL")
+      const base = yield* Effect.flip(decodeStrict({ ...twoTerms, base: `${host}/library` }))
+      expect(base.message).toContain('["base"]')
+      const gist = yield* Effect.flip(
+        decodeStrict({ ...twoTerms, gist: { ...twoTerms.gist, versionIri: `${host}/ontology/gistCore14.1.0` } })
+      )
+      expect(gist.message).toContain('["gist"]["versionIri"]')
+    })
+  )
+
+  it.effect(
     "refuses a final slash on the base IRI",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, base: `${twoTerms.base}/` }))
