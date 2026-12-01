@@ -17,10 +17,11 @@ import { Role } from "@inventory/kernel/Role"
 import { absentAsNone } from "@inventory/kernel/Wire"
 
 /**
- * The text of a kernel id, with the kernel's own pattern (`@inventory/kernel/Ids`): a projection reads it back as the
- * kernel's id, so the model's search must not send a text the session never could.
+ * The text of a kernel id: at most 64 characters, as the kernel bounds it. Not the kernel's pattern: the model's
+ * search makes texts with no regard to a pattern, and an actor that refused them would stop it. What reads the text
+ * back as a kernel id (the member lookups of `DraftRows` and `ImportBatches`) finds no member for one that is not.
  */
-const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/))
+const IdText = S.String.check(S.isMaxLength(64))
 
 /**
  * The person a command acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the model

@@ -634,6 +634,10 @@ export const writesOf = (input: {
   return writes
 }
 
+/** The actor's text as the kernel's id, when it is one: the model's actor holds any text of up to 64 characters. */
+const asMemberId = O.liftPredicate(S.is(MemberId))
+const asOrganizationId = O.liftPredicate(S.is(OrganizationId))
+
 /**
  * `DraftRows` on the store `DraftStore` gives: each batch, one import's inputs in order, is read against the facts the
  * store holds for it and handed to the store as one write. Once the rows are written, each act is appended with its
@@ -658,17 +662,22 @@ export const DraftRowsLive = DraftRows.toLayer(
       readonly organizationId: O.Option<string>
       readonly facts: ReadonlyArray<DraftFact>
     }): Effect.fn.Return<Readonly<Record<string, string>>> {
-      if (O.isNone(input.organizationId)) return R.empty<string, string>()
-      const organizationId = OrganizationId.make(input.organizationId.value)
+      // Ids no session could send (the model's own search makes them) have no member record either.
+      const organizationId = O.flatMap(input.organizationId, asOrganizationId)
+      if (O.isNone(organizationId)) return R.empty<string, string>()
       const unnamed = A.dedupe(
         A.getSomes(A.map(matchedOf(input.facts), (fact) => (O.isNone(fact.byName) ? fact.by : O.none())))
       )
       const found = yield* Effect.forEach(
         unnamed,
         (by) =>
-          Effect.map(sessions.memberNow({ id: MemberId.make(by), organizationId }), (member) =>
-            O.map(member, (one) => [by, one.name] as const)
-          ),
+          O.match(asMemberId(by), {
+            onNone: () => Effect.succeedNone,
+            onSome: (id) =>
+              Effect.map(sessions.memberNow({ id, organizationId: organizationId.value }), (member) =>
+                O.map(member, (one) => [by, one.name] as const)
+              )
+          }),
         { concurrency: 1 }
       )
       return R.fromEntries(A.getSomes(found))

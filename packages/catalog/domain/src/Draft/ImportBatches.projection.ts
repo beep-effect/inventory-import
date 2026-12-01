@@ -88,6 +88,9 @@ const isStaged = S.is(ImportStaged.Event)
 const isConfirmed = S.is(ImportConfirmed.Event)
 const isWritten = S.is(ItemsWritten.Event)
 const isWalked = S.is(ItemsTakenBack.Event)
+/** The actor's text as the kernel's id, when it is one: the model's actor holds any text of up to 64 characters. */
+const asMemberId = O.liftPredicate(S.is(MemberId))
+const asOrganizationId = O.liftPredicate(S.is(OrganizationId))
 
 /**
  * The name the member record holds for `member` of `organizationId` now, or "A former member" once it holds none
@@ -108,10 +111,12 @@ const nameOf: {
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
   ): Effect.Effect<string> =>
-    Effect.map(
-      sessions.memberNow({ id: MemberId.make(member.id), organizationId: OrganizationId.make(member.organizationId) }),
-      O.match({ onNone: () => formerMember, onSome: (found) => found.name })
-    )
+    O.match(O.all({ id: asMemberId(member.id), organizationId: asOrganizationId(member.organizationId) }), {
+      // Ids no session could send (the model's own search makes them) have no member record either.
+      onNone: () => Effect.succeed(formerMember),
+      onSome: (ids) =>
+        Effect.map(sessions.memberNow(ids), O.match({ onNone: () => formerMember, onSome: (found) => found.name }))
+    })
 )
 
 /**
