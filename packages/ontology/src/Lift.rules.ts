@@ -36,13 +36,14 @@ import type { LiftRoute, NodeStepRead } from "@beep/vocabulary/Pointer"
 import { Direction, MarkReading, fieldsOf, readKeyMark } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
-import type { Iri } from "./Graph.schema.ts"
-import { LiteralNode, Triple, link } from "./Graph.schema.ts"
+import { Iri, LiteralNode, Triple, link } from "./Graph.schema.ts"
 import type { ProjectContext } from "./Project.rules.ts"
 import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
 import { BooleanText, misread } from "./Write.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
 import { Property, classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
+
+const isIri = S.is(Iri)
 
 const $I = $OntologyId.create("Lift")
 
@@ -474,7 +475,12 @@ const pathTriples: {
       if (O.exists(localOf(context.prefix)(nodeStep.node), (local) => storesNoId(context.vocabulary, local))) {
         return yield* refused(at, `${nodeStep.node} stores no id, so the lift makes no node of it from this record`)
       }
+      // The node is named by the field: a name no IRI can end (a space in it) is refused here, naming the field,
+      // instead of a defect where the first triple is made.
       const node = `${subject}/${field.name}`
+      if (!isIri(node)) {
+        return yield* refused(at, `the field's name cannot end the IRI of the node it makes: ${node}`)
+      }
       const nodeClass = yield* iriOf(context, at, nodeStep.node)
       const linking = yield* iriOf(context, at, nodeStep.property)
       const typed = link(node, typeIri, nodeClass)
