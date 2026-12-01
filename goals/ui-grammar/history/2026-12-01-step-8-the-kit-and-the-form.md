@@ -265,3 +265,40 @@ Two reviewers read the build; what each finding came to:
   after the change, as said above; its code moved without a change.
 - A cold load of the dev server, where an import cycle shows first, was not run; the import graph was read by hand.
 - `bun run check` (the full loop check) was not run; `bun run check:changed` passed before the commit.
+
+## The screen check, and the merge with main
+
+Main was merged in at `65e1a984`. It had split the vendored data table's state into four more files that read
+`@inventory/ui/Json`; each now reads `Json.rules` with a Local change note (`633e3129`).
+
+Seen on screen on 2026-12-01, on a dev server of this branch merged with main (port 5177, a fresh local database,
+signed in as Dana Whitfield, headless browser, 1400 px wide unless said):
+
+- **Cold load, People first:** the page drew with 3 people and no console error.
+- **Add a person:** Add with the email empty: "Give the email the person signed up with.", the box marked, focus in
+  it. Typed `nobody@example-works.test`: "Nobody has signed up with nobody@example-works.test yet. …", the box marked,
+  focus in it. Typed `elena@sample-supply.test`: the dialog closed, "Elena Sokolova added as editor", 4 rows.
+- **Held list (People):** Name, Desc: Priya, Marcus, Elena, Dana. The name cell is semibold, each cell carries its
+  hover words. At 390 px the table is gone and each person is a card.
+- **Sidebar:** folded: cookie `sidebar_state=false`, still folded after a reload; opened: `sidebar_state=true`.
+- **Theme:** "Switch to dark theme": the page went dark, `theme` stored as `dark`, still dark after a reload.
+- **Loading pages, the API held 4 s:** Items ("Items, loading", its nine column names), Activity ("Values that
+  imports changed, and who decided each, loading"), People ("People in the organization, loading") each drew their
+  skeleton inside the shell; Import drew its Upload step at once.
+- **Import:** "Use items_messy.csv" from `/import`, then Continue: Review, 24 Needs a decision, 21 Cannot import, 155
+  Ready, 200 in all. "Other vendors" for one row, a value typed, Save: 23, 22, 155, still 200. At 700 px the review
+  shows its narrow layout ("Decision 1 of 19") with no sideways scroll. "Import 155, skip 45", confirmed: Result,
+  "Imported 155", "Not imported 45".
+- **Items:** `/` put focus in "Search items"; typed oak: the address became `?search=oak`, kept after a reload with
+  the box filled; Name, Desc added `&sort=name.desc` and the first row became "Oak Zip Ties (100)".
+- **Item editor:** unit cost `abc` and quantity `12.5`, Save: both boxes marked with their sentences, focus in Unit
+  cost. Then `1.50` and `1264`, Save: "Saved HFF-5962", the row reads $1.50 and 1,264 BX.
+
+The console showed only the live-read WebSocket failures a plain Vite server always has (it runs no model Worker).
+
+Not seen on screen: the sign-in and sign-up forms' refused save; the Dimensions cell form; a held list's sort on
+Activity; the upload's own loading skeleton; the heap after many cell edits (the form atoms are now kept per form
+for the life of the page, as the perKey decision allows); two tabs. After the sample upload finished on `/import` the
+page stayed on Upload and listed the open import only after a reload; the code that decides this (`Upload.atoms.ts`,
+which moves on only from `/`) is unchanged by this step but for its import lines, and it was not compared with main
+on screen.
