@@ -26,7 +26,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxRange } from "../XlsxAddress.schema.ts"
-import type { XlsxValue } from "../XlsxCell.schema.ts"
+import { XlsxValue } from "../XlsxCell.schema.ts"
 import {
   MAX_FORMULA_CHARS,
   XlsxBlank,
@@ -624,15 +624,23 @@ export class SheetReader {
         }
       )
     }
-    if (value.kind === "Blank") {
-      if (O.isNone(formula)) return
-      this.warn(FormulaWithoutResult.make({ sheet: this.sheet, address: address() }))
-    } else if (value.kind === "Date") {
-      if (!this.date1904 && Math.floor(value.serial) === 60) {
-        this.warn(FictitiousLeapDay.make({ sheet: this.sheet, address: address() }))
-      }
-      if (style.notShown) this.countNotShown(style.format.code)
-    } else if (value.kind === "Number" && style.notShown && !style.dated) this.countNotShown(style.format.code)
+    if (XlsxValue.guards.Blank(value) && O.isNone(formula)) return
+    XlsxValue.matchOrElse(
+      value,
+      {
+        Blank: () => this.warn(FormulaWithoutResult.make({ sheet: this.sheet, address: address() })),
+        Date: ({ serial }) => {
+          if (!this.date1904 && Math.floor(serial) === 60) {
+            this.warn(FictitiousLeapDay.make({ sheet: this.sheet, address: address() }))
+          }
+          if (style.notShown) this.countNotShown(style.format.code)
+        },
+        Number: () => {
+          if (style.notShown && !style.dated) this.countNotShown(style.format.code)
+        }
+      },
+      () => undefined
+    )
     if (column <= this.lastCellColumn.current) {
       for (const cell of MutableList.toArray(this.cells)) {
         if (cell.column === column) {

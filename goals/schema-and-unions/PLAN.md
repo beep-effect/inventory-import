@@ -85,6 +85,13 @@ Each lands in its owner package before the lanes that use it. Tiers are the work
 The CLI's own clusters (C01 to C09, C29: `ToolAnswer`, `RepoPath`, `OxcNode`, `LawRead`, `Manifest`,
 `ModuleSpecifier`, `DependencySpec`, `OneLine`) land inside step 7. The CLI blocks no other package.
 
+Order 2 landed with lane b (branch `schema-unions/lane-b-xlsx`). `XlsxValue` was already a tagged union, and its
+callers now use `.matchOrElse` and `.guards`. The cell reference is three codecs in `XlsxAddress.schema.ts`:
+`XlsxColumnFromLetters`, `XlsxAddressFromReference` and `XlsxRangeFromReference`. `columnFromLetters`,
+`XlsxAddress.parse` and `XlsxRange.parse` now decode through them. The OOXML attribute codecs are not written:
+`isTrue`, the `.rels` reader and `unescaped` are readers that the defaults law exempts (decision 3), so their census
+lines are `kept`.
+
 C10, C15, C27 and C28 are not one schema. Each is the same idiom used on a union that exists: the lane of the
 package does it.
 
@@ -96,7 +103,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | Lane | Package | Places | Open | Meets |
 | --- | --- | ---: | ---: | --- |
 | a | `@beep/csv`, `@beep/vocabulary`, `@beep/observability` | 20 | 20 | |
-| b | `@beep/xlsx` | 40 | 21 | Order 2 above is its first commit |
+| b | `@beep/xlsx` | 40 | 0 | Order 2 above is its first commit. Done in branch `schema-unions/lane-b-xlsx`: 14 moved, 26 kept |
 | c | `@inventory/ui` house files, `@inventory/form` | 15 | 15 | ui-grammar steps 7 to 14 move these files |
 | d | better-auth, openrouter | 8 | 8 | |
 | e | `@inventory/review` | 56 | 56 | Step 4. ui-grammar moves review files |

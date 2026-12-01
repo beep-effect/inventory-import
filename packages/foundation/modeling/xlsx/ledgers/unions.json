@@ -1,9 +1,0 @@
-{
-  "packages/foundation/modeling/xlsx/src/Xlsx.ts": 1,
-  "packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts": 10,
-  "packages/foundation/modeling/xlsx/src/XlsxWorkbook.schema.ts": 2,
-  "packages/foundation/modeling/xlsx/src/internal/numberFormat.ts": 1,
-  "packages/foundation/modeling/xlsx/src/internal/sheet.ts": 3,
-  "packages/foundation/modeling/xlsx/src/internal/workbookPart.ts": 1,
-  "packages/foundation/modeling/xlsx/src/internal/writer.ts": 1
-}
