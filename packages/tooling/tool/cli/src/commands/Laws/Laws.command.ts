@@ -96,6 +96,7 @@ import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.chec
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
+import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
 
@@ -985,6 +986,22 @@ export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatem
   ])
 )
 
+/** `laws unchecked`: no constructor's checks are turned off outside a schema's decode, but in the files its ledger names. */
+export const uncheckedCommand = Command.make("unchecked", {}, () =>
+  Effect.flatMap(unchecked(), emit(uncheckedSentence))
+).pipe(
+  Command.withDescription(
+    "No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`unchecked:check`",
+      does: "No constructor's checks turned off (`disableChecks`) outside a schema's decode, in code that is not a test (`docs/standards/schema-first.md`, SF-11)"
+    })
+  ])
+)
+
 /** `laws waits`: no test waits in real time and no source reads the wall clock, but in the files its ledger names. */
 export const waitsCommand = Command.make("waits", {}, () =>
   Effect.flatMap(waits(waitsExceptions), emit(waitsSentence(waitsExceptions)))
@@ -1076,6 +1093,7 @@ export const lawsCommand = Command.make("laws").pipe(
     tagsCommand,
     throwCommand,
     tryCommand,
+    uncheckedCommand,
     waitsCommand,
     wordsCommand
   ])

@@ -175,6 +175,13 @@ copied tests included, with no override.
   branch adds is refused, compared with main's as the bans' ledgers are; a place it lets through for good is a named exception
   in its source (`waitsExceptions` in `Laws/Waits.check.ts`), with its reason. It names none yet, and adding one is
   Benjamin's decision.
+- **A typed value is decoded or proved** (Benjamin, 2026-11-30 and 2026-12-01; `docs/standards/schema-first.md`,
+  SF-11; goals/reference-grade, step 5): no property named `disableChecks` outside a schema's decode, that is the
+  `decode` of `S.decodeTo`, `S.decode` or a `SchemaTransformation`, in any code file under `apps/` and `packages/`
+  that is not a test (`unchecked:check`, `bun run beep laws unchecked`). The law reads the syntax tree, so the word in
+  a comment or a string is no place; the kit's hashed files and every test are left out. What it does not see is in
+  the header of `Laws/internal/uncheckedCode.ts`. Its ledger (`ledgers/unchecked.json`, in each package) held 214
+  places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with
