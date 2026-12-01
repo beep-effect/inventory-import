@@ -34,6 +34,7 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -207,7 +208,7 @@ describe("ItemRows, each event handed twice to its handler", () => {
  * events, then answers what the twin holds.
  */
 const hosted = Effect.gen(function* () {
-  const rows = yield* Layer.build(itemRowsMemory)
+  const rows = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(

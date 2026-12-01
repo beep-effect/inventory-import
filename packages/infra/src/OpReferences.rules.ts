@@ -38,22 +38,47 @@ export const opEnvFile = "env/op.env"
  */
 export const ownEnvFile = "env/op.env.local"
 
-const BareReference = S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/))
+/** A 1Password reference written bare in an env file. */
+const BareReference = S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/)).pipe(
+  $I.annoteSchema("BareReference", { description: "op://vault/item/field, without spaces or quotes" })
+)
 
-/** An env-file reference, with only enclosing quotes removed. */
-const ReferenceValue = S.Union([
-  BareReference,
-  S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/))
-]).pipe(
+/**
+ * A 1Password reference written in double quotes in an env file, so its names may hold spaces: decoded without its
+ * quotes, and encoded with them again.
+ */
+const QuotedReference = S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/)).pipe(
   S.decodeTo(
-    S.String,
-    SchemaTransformation.transform({
-      decode: (value) => (Str.startsWith('"')(value) ? Str.slice(1, -1)(value) : value),
-      encode: (value) => (S.is(BareReference)(value) ? value : `"${value}"`)
-    })
+    S.String.check(S.isPattern(/^op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+$/)),
+    SchemaTransformation.transform({ decode: Str.slice(1, -1), encode: (value: string) => `"${value}"` })
   ),
+  $I.annoteSchema("QuotedReference", { description: '"op://vault/item/field", in double quotes' })
+)
+
+/**
+ * An env-file reference, with only enclosing quotes removed; encoded bare where it can be, else in its quotes.
+ *
+ * @category schemas
+ */
+export const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
   $I.annoteSchema("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" })
 )
+
+/**
+ * The decoded value of `ReferenceValue`.
+ *
+ * @category models
+ */
+export type ReferenceValue = typeof ReferenceValue.Type
+
+/**
+ * `ReferenceValue` on the wire.
+ *
+ * @category models
+ */
+export declare namespace ReferenceValue {
+  export type Encoded = string
+}
 
 /**
  * The references `op.env` gives for the names asked for. A name with no line, a commented line, or a line that is
@@ -92,5 +117,5 @@ export const secretNamesOf = (plan: StagePlan): ReadonlyArray<string> => [
   ...(plan.modelKey.from === "environment" ? [plan.modelKey.variable] : []),
   ...(testPasswordOf(plan) === "given" ? [previewPasswordVariable] : []),
   ...(plan.access.from === "environment" ? [plan.access.variable] : []),
-  ...(plan.kind === "production" && plan.signUp.from === "environment" ? [plan.signUp.variable] : [])
+  ...(plan.kind === "production" ? [plan.signUp.variable] : [])
 ]

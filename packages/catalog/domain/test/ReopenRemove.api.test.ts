@@ -44,6 +44,7 @@ import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/St
 import type { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import type { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import type { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 
@@ -84,7 +85,7 @@ const staged = Effect.gen(function* () {
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory),
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(Layer.succeedContext(drafts))
     )
   )

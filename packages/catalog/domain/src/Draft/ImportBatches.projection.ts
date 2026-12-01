@@ -30,7 +30,6 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -44,6 +43,7 @@ import * as ItemsTakenBack from "../Import/events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
+import { memberNow } from "../internal/memberNow.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import { formerMember } from "./ImportBatches.rules.ts"
@@ -88,9 +88,6 @@ const isStaged = S.is(ImportStaged.Event)
 const isConfirmed = S.is(ImportConfirmed.Event)
 const isWritten = S.is(ItemsWritten.Event)
 const isWalked = S.is(ItemsTakenBack.Event)
-/** The actor's text as the kernel's id, when it is one: the model's actor holds any text of up to 64 characters. */
-const asMemberId = O.liftPredicate(S.is(MemberId))
-const asOrganizationId = O.liftPredicate(S.is(OrganizationId))
 
 /**
  * The name the member record holds for `member` of `organizationId` now, or "A former member" once it holds none
@@ -111,12 +108,7 @@ const nameOf: {
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
   ): Effect.Effect<string> =>
-    O.match(O.all({ id: asMemberId(member.id), organizationId: asOrganizationId(member.organizationId) }), {
-      // Ids no session could send (the model's own search makes them) have no member record either.
-      onNone: () => Effect.succeed(formerMember),
-      onSome: (ids) =>
-        Effect.map(sessions.memberNow(ids), O.match({ onNone: () => formerMember, onSome: (found) => found.name }))
-    })
+    Effect.map(memberNow(sessions, member), O.match({ onNone: () => formerMember, onSome: (found) => found.name }))
 )
 
 /**

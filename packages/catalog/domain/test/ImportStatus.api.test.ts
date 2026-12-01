@@ -56,6 +56,7 @@ import type { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/co
 import type { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import type { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { DecidedBeforeTheConfirm } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
@@ -155,7 +156,7 @@ const hosted = Effect.gen(function* () {
       Layer.provide(memory.layer),
       Layer.provide(record),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory),
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(draftRowsMemory)
     )
   )

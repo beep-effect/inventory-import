@@ -64,7 +64,9 @@
  * each with how many of the law's lines name it; the number only falls, held against the files there are and against
  * main. Every line that names a file counts toward that file's number, whatever rule said it, so a rule added later
  * adds to the same number; a file the parser could not read is never listed, and a folder's line (`foldered`) names
- * no file the law reads, so neither is held by the ledger.
+ * no file the law reads, so neither is held by the ledger. The law hands the ledger its rules (`blockFilesRules`) and
+ * how many lines each says of each file now (`placesIn`: rule `state`'s lines, and every other line as rule
+ * `internal`'s), so while the ledger rises once for `state` it rises by that rule's places alone.
  *
  * A file whose ending is an event's or a command's is read as a namespace named for its stem (explorations/
  * module-taxonomy, decision 2), so three things hold of it: its block's tag is the file's stem, the block is exported
@@ -104,12 +106,22 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { encodedTestFile } from "./Encoded.check.ts"
 import type { Layer } from "./Kinds.schema.ts"
 import { Placement, endingOf, isVendored, kinds, layerOf, place } from "./Kinds.schema.ts"
 import type { BlockAt, BlocksRead } from "./internal/blocksCode.ts"
 import { readBlocks } from "./internal/blocksCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import type { ModuleImport, NamedPackage } from "./internal/stateFilesCode.ts"
+import {
+  ModuleRead,
+  machineNames,
+  missingNames,
+  readModuleImports,
+  stateFileOf,
+  wholeNameOf
+} from "./internal/stateFilesCode.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
@@ -120,6 +132,16 @@ const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
  * @category constants
  */
 export const blockFilesLedger = ledgerShard("block-files")
+
+/**
+ * The rules of the law that its ledger counts, in the order they joined it, handed to the ledger so it says which it
+ * was written for (`internal/ledger.ts`, `readsAgainst`): `internal`, a UI package's `internal/` (pull request 404, the
+ * ledger's first rule), and `state`, a web state file's machine read whole (this file's `machined` and `readWhole`).
+ * A rule that adds lines to the ledger is added here, so the ledger's one rise is seen in this file's diff.
+ *
+ * @category constants
+ */
+export const blockFilesRules: A.NonEmptyReadonlyArray<string> = ["internal", "state"]
 
 /**
  * What `laws block-files` finds: every block in the file its ending names, or a refusal and each file to change.
@@ -160,6 +182,11 @@ export const BlockFilesFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file or folder, from the root" })),
     says: S.String.pipe(S.annotateKey({ description: "What is wrong with its ending" })),
     write: S.String.pipe(S.annotateKey({ description: "What to do: the name to give it, or where it moves" }))
+  },
+  Unexported: {
+    file: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
+    name: S.String.pipe(S.annotateKey({ description: "A name its kind's file exports, which it does not" })),
+    write: S.String.pipe(S.annotateKey({ description: "What to write" }))
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of lines moved" })),
@@ -249,6 +276,15 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  export type Unexported = Extract<BlockFilesFinding, { readonly _tag: "Unexported" }>
+  export namespace Unexported {
+    export interface Encoded {
+      readonly _tag: "Unexported"
+      readonly file: string
+      readonly name: string
+      readonly write: string
+    }
+  }
   export type Standing = Extract<BlockFilesFinding, { readonly _tag: "Standing" }>
   export namespace Standing {
     export interface Encoded {
@@ -273,6 +309,7 @@ export declare namespace BlockFilesFinding {
     | Unread.Encoded
     | Unshaped.Encoded
     | Unkind.Encoded
+    | Unexported.Encoded
     | Standing.Encoded
     | Ledger.Encoded
 }
@@ -289,7 +326,7 @@ export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFil
     ),
   Refused: () =>
     err(
-      "block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
+      "block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
     ),
   Misplaced: ({ file, line, name, block, write }) => err(`  ${file}:${line} declares ${name} with ${block}: ${write}`),
   Unfilled: ({ file, ending, block, write }) =>
@@ -297,6 +334,7 @@ export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFil
   Unread: ({ file, why }) => err(`  ${file} could not be read, so its blocks were not checked: ${why}`),
   Unshaped: ({ file, line, says, write }) => err(`  ${file}:${line} ${says}: ${write}`),
   Unkind: ({ file, says, write }) => err(`  ${file} ${says}: ${write}`),
+  Unexported: ({ file, name, write }) => err(`  ${file} exports no ${name}: ${write}`),
   Standing: ({ file, words }) => err(`  ${file}  ${words}`),
   Ledger: ({ said }) => err(`  ${said}`)
 })
@@ -678,6 +716,89 @@ const pickedByName: {
     )
 )
 
+/**
+ * What the decision of 2026-11-29 asks of a web `.state.ts` (explorations/module-taxonomy, "a web state file has one
+ * shape"): it is one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`, and its own cases and
+ * guards beside them, so only a missing name is refused, one line each.
+ */
+const machined: {
+  (exported: ReadonlyArray<string>): (file: string) => ReadonlyArray<BlockFilesFinding>
+  (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding>
+} = dual(2, (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding> => {
+  if (!O.contains(endingOf(file), "state")) return []
+  const whole = wholeNameOf(file)
+  return A.map(missingNames(exported), (name) =>
+    BlockFilesFinding.cases.Unexported.make({
+      file,
+      name,
+      write: `a web state file is one machine, read whole as ${whole}: export ${A.join(A.initNonEmpty(machineNames), ", ")} and ${A.lastNonEmpty(machineNames)}, so its readers write ${whole}.${name}, with the state's own cases beside them`
+    })
+  )
+})
+
+/**
+ * What the same decision asks of every file of a web package, its tests included, that reads a web state file
+ * (`stateOf` says which one a specifier opens): it is read whole, under `<Stem>State`, never by its names, nor handed
+ * on by them or flat (`export * from`), each hand-on counting as a named pick (Benjamin, 2026-11-30:
+ * explorations/module-taxonomy, "a hand-on of a web state file counts as a named pick"). One line a statement.
+ *
+ * @category rules
+ */
+export const readWhole: {
+  (
+    imports: ReadonlyArray<ModuleImport>,
+    stateOf: (specifier: string) => O.Option<string>
+  ): (file: string) => ReadonlyArray<BlockFilesFinding>
+  (
+    file: string,
+    imports: ReadonlyArray<ModuleImport>,
+    stateOf: (specifier: string) => O.Option<string>
+  ): ReadonlyArray<BlockFilesFinding>
+} = dual(
+  3,
+  (
+    file: string,
+    imports: ReadonlyArray<ModuleImport>,
+    stateOf: (specifier: string) => O.Option<string>
+  ): ReadonlyArray<BlockFilesFinding> =>
+    A.flatMap(imports, (one) =>
+      O.match(stateOf(one.from), {
+        onNone: () => A.empty<BlockFilesFinding>(),
+        onSome: (state) => {
+          const whole = wholeNameOf(state)
+          const importing = one.typeOnly ? "import type" : "import"
+          const refused = (says: string, write: string): ReadonlyArray<BlockFilesFinding> => [
+            BlockFilesFinding.cases.Unshaped.make({ file, line: one.line, says, write })
+          ]
+          return ModuleRead.match(one.read, {
+            Whole: ({ name }) =>
+              name === whole
+                ? []
+                : refused(
+                    `reads ${one.from} whole as ${name}`,
+                    `a web state file is read under its stem and State: \`${importing} * as ${whole} from "${one.from}"\`, and write ${whole}.State`
+                  ),
+            Picked: ({ names }) =>
+              refused(
+                `imports ${A.join(names, ", ")} by name from ${one.from}`,
+                `a web state file is read whole: \`${importing} * as ${whole} from "${one.from}"\`, and write ${whole}.${A.headNonEmpty(names)}`
+              ),
+            HandedOn: ({ names }) =>
+              refused(
+                `hands ${A.join(names, ", ")} on by name from ${one.from}`,
+                `a web state file is read whole: hand it on whole, \`${one.typeOnly ? "export type" : "export"} * as ${whole} from "${one.from}"\`, or let its readers import it whole`
+              ),
+            Spread: () =>
+              refused(
+                `hands every name of ${one.from} on flat`,
+                `a web state file is read whole: hand it on whole, \`${one.typeOnly ? "export type" : "export"} * as ${whole} from "${one.from}"\`, or let its readers import it whole`
+              )
+          })
+        }
+      })
+    )
+)
+
 /** The endings whose file is named for the one thing it declares: a value and an id (decisions 22 and 23c). */
 const namedForIt: ReadonlyArray<string> = ["value", "id"]
 
@@ -961,9 +1082,25 @@ const counted: (finding: BlockFilesFinding) => O.Option<string> = BlockFilesFind
   Unread: () => O.none(),
   Unshaped: ({ file }) => O.some(file),
   Unkind: ({ file }) => O.some(file),
+  Unexported: ({ file }) => O.some(file),
   Standing: () => O.none(),
   Ledger: () => O.none()
 })
+
+/**
+ * How many of `findings` name each file, as the ledger counts them (`counted`): the places a rule finds in a file,
+ * handed to the ledger so it may rise by a new rule's places alone.
+ *
+ * @example placesIn([Unkind for a.ts, Unshaped for a.ts, Held]) // { "a.ts": 2 }
+ * @category rules
+ */
+export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<Record<string, number>> =>
+  A.reduce(findings, R.empty<string, number>(), (places, finding) =>
+    O.match(counted(finding), {
+      onNone: () => places,
+      onSome: (file) => ({ ...places, [file]: O.getOrElse(R.get(places, file), () => 0) + 1 })
+    })
+  )
 
 /**
  * The findings held to the ledger: a listed file's lines go when its number holds, and a line of its standing takes
@@ -1042,14 +1179,50 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       }),
       {
         onNone: () => Result.failVoid,
-        onSome: (layer) => Result.succeed({ dir: workspace.dir, layer, model: layer === "domain" })
+        onSome: (layer) =>
+          Result.succeed({ dir: workspace.dir, layer, model: layer === "domain", manifest: workspace.manifest })
       }
     )
   )
+  // The web packages (a slice's), each with its state files and what a specifier may name of it: rule `state`.
+  const webs = yield* Effect.forEach(
+    A.filter(layered, (workspace) => workspace.layer === "web"),
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<
+      { readonly named: O.Option<NamedPackage>; readonly states: ReadonlyArray<string> },
+      RepoError
+    > {
+      const dir = repo.relative(workspace.dir, repo.root)
+      const files = yield* repo.files(repo.join(workspace.dir, "src"))
+      return {
+        named: O.map(workspace.manifest.name, (name) => ({ name, dir, exports: { ...workspace.manifest.exports } })),
+        states: A.filter(
+          A.map(files, (path) => repo.relative(path, repo.root)),
+          (file) => isCode(file) && O.contains(endingOf(file), "state")
+        )
+      }
+    }),
+    { concurrency: 1 }
+  )
+  const states = A.flatMap(webs, (one) => one.states)
+  const webPackages = A.flatMap(webs, (one) => O.toArray(one.named))
+  const stateOf =
+    (importer: string) =>
+    (specifier: string): O.Option<string> =>
+      stateFileOf({ importer, specifier, packages: webPackages, states })
+  // What one file of a web package says of the state files it reads; one the parser could not read is said so.
+  const statesRead = (file: string, imports: O.Option<ReadonlyArray<ModuleImport>>): ReadonlyArray<BlockFilesFinding> =>
+    O.match(imports, {
+      onNone: () => [BlockFilesFinding.cases.Unread.make({ file, why: "the parser could not read its imports" })],
+      onSome: (found) => readWhole(file, found, stateOf(file))
+    })
   const perPackage = yield* Effect.forEach(
     layered,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<
-      { readonly read: ReadonlyArray<string>; readonly findings: ReadonlyArray<BlockFilesFinding> },
+      {
+        readonly read: ReadonlyArray<string>
+        readonly findings: ReadonlyArray<BlockFilesFinding>
+        readonly state: ReadonlyArray<BlockFilesFinding>
+      },
       RepoError
     > {
       const src = repo.join(workspace.dir, "src")
@@ -1076,20 +1249,33 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         )
         return {
           read: A.map(asked, (one) => one.file),
-          findings: A.flatMap(asked, (one) => one.findings)
+          findings: A.flatMap(asked, (one) => one.findings),
+          state: A.empty<BlockFilesFinding>()
         }
       }
       // A host's and a web's files declare no block of a model: their endings and their imports are asked.
       const declares = workspace.layer === "domain" || workspace.layer === "contract"
+      // A web package's state files are one machine, and every file of it reads one whole, its tests too.
+      const web = workspace.layer === "web"
       const read = yield* Effect.forEach(
         files,
         Effect.fnUntraced(function* (path): Effect.fn.Return<
-          { readonly path: string; readonly file: string; readonly blocks: BlocksRead },
+          {
+            readonly path: string
+            readonly file: string
+            readonly blocks: BlocksRead
+            readonly imports: O.Option<ReadonlyArray<ModuleImport>>
+          },
           RepoError
         > {
           const file = repo.relative(path, repo.root)
           const source = yield* repo.text(path)
-          return { path, file, blocks: readBlocks({ file, source }) }
+          return {
+            path,
+            file,
+            blocks: readBlocks({ file, source }),
+            imports: web ? readModuleImports({ file, source }) : O.some([])
+          }
         }),
         { concurrency: 1 }
       )
@@ -1106,7 +1292,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         layered,
         (other) => other.model && repo.dirname(other.dir) === repo.dirname(workspace.dir)
       )
-      const findings = A.map(read, ({ path, file, blocks }) => {
+      const findings = A.map(read, ({ path, file, blocks, imports }) => {
         const declared = O.match(blocks.unread, {
           onSome: (why) => A.of<BlockFilesFinding>(BlockFilesFinding.cases.Unread.make({ file, why })),
           onNone: () =>
@@ -1120,25 +1306,51 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
                   )
                 )
         })
-        return A.flatten([
-          O.toArray(unkind({ layer: workspace.layer, ui: isUi(file) }, file)),
-          declares ? declared : [],
-          declares ? shaped(file, blocks, workspace.model) : [],
-          declares ? named(file, blocks.exported) : [],
-          pickedByName(file, blocks, {})
-        ])
+        return {
+          others: A.flatten([
+            O.toArray(unkind({ layer: workspace.layer, ui: isUi(file) }, file)),
+            declares ? declared : [],
+            declares ? shaped(file, blocks, workspace.model) : [],
+            declares ? named(file, blocks.exported) : [],
+            pickedByName(file, blocks, {})
+          ]),
+          // Rule `state`'s lines, kept apart so the ledger knows how many places that rule finds in each file.
+          state: web ? A.appendAll(machined(file, blocks.exported), statesRead(file, imports)) : []
+        }
       })
       // A model's tests read a block file as a namespace too (decision 25f): each is asked what it picks by name, and
       // nothing else, so a test's own name and what it declares stay free.
-      const underTest = workspace.model ? yield* repo.files(repo.join(workspace.dir, "test")) : []
-      const tests = A.sort(A.filter(underTest, isTest), Order.String)
+      const underTest = workspace.model || web ? yield* repo.files(repo.join(workspace.dir, "test")) : []
+      // The written-out Encoded types' test is made by `encoded:write`, git ignores it, and it reads every module of
+      // the package whole under a name of its own: a web package's is not asked.
+      const tests = A.sort(
+        A.filter(underTest, (path) => isTest(path) && !(web && Str.endsWith(`/${encodedTestFile}`)(path))),
+        Order.String
+      )
       const testFiles = A.map(tests, (path) => repo.relative(path, repo.root))
       const inTests = yield* Effect.forEach(
         tests,
         Effect.fnUntraced(function* (path): Effect.fn.Return<ReadonlyArray<BlockFilesFinding>, RepoError> {
           const file = repo.relative(path, repo.root)
           const source = yield* repo.text(path)
-          return pickedByName(file, readBlocks({ file, source }), { tests: true })
+          return web
+            ? statesRead(file, readModuleImports({ file, source }))
+            : pickedByName(file, readBlocks({ file, source }), { tests: true })
+        }),
+        { concurrency: 1 }
+      )
+      // A web package's tests beside its source are read for the state files they import, and nothing else.
+      const besideSource = web
+        ? A.sort(
+            A.filter(everything, (path) => isTest(path) && !isCode(path)),
+            Order.String
+          )
+        : []
+      const sourceTests = yield* Effect.forEach(
+        besideSource,
+        Effect.fnUntraced(function* (path): Effect.fn.Return<ReadonlyArray<BlockFilesFinding>, RepoError> {
+          const file = repo.relative(path, repo.root)
+          return statesRead(file, readModuleImports({ file, source: yield* repo.text(path) }))
         }),
         { concurrency: 1 }
       )
@@ -1149,11 +1361,23 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           )
         : []
       return {
-        read: A.appendAll(
+        read: A.flatten([
           A.map(read, (one) => one.file),
-          testFiles
-        ),
-        findings: A.flatten([A.flatten(findings), folds, A.flatten(inTests)])
+          testFiles,
+          A.map(besideSource, (path) => repo.relative(path, repo.root))
+        ]),
+        findings: A.flatten([
+          A.flatMap(findings, (one) => one.others),
+          A.flatMap(findings, (one) => one.state),
+          folds,
+          A.flatten(inTests),
+          A.flatten(sourceTests)
+        ]),
+        state: A.flatten([
+          A.flatMap(findings, (one) => one.state),
+          web ? A.flatten(inTests) : [],
+          A.flatten(sourceTests)
+        ])
       }
     }),
     { concurrency: 1 }
@@ -1163,12 +1387,24 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
     A.prepend<BlockFilesFinding, BlockFilesFinding>(problems, BlockFilesFinding.cases.Refused.make({}))
   const ledger = yield* readLedger(blockFilesLedger)
   if (Result.isFailure(ledger)) return refused([BlockFilesFinding.cases.Ledger.make({ said: ledger.failure })])
-  const against = yield* ledgerAgainst({ path: blockFilesLedger, now: ledger.success, files: read })
+  const findings = A.flatMap(perPackage, (one) => one.findings)
+  const everyRule = placesIn(findings)
+  const state = placesIn(A.flatMap(perPackage, (one) => one.state))
+  const against = yield* ledgerAgainst({
+    path: blockFilesLedger,
+    now: ledger.success,
+    files: read,
+    rules: {
+      names: blockFilesRules,
+      // Every line not rule `state`'s is rule `internal`'s, the ledger's first: the rules it was written for before.
+      places: {
+        internal: R.map(everyRule, (places, file) => places - O.getOrElse(R.get(state, file), () => 0)),
+        state
+      }
+    }
+  })
   const problems = A.appendAll(
-    heldToLedger(
-      A.flatMap(perPackage, (one) => one.findings),
-      { ledger: ledger.success, read }
-    ),
+    heldToLedger(findings, { ledger: ledger.success, read }),
     A.map(against, (said) => BlockFilesFinding.cases.Ledger.make({ said }))
   )
   return A.isReadonlyArrayNonEmpty(problems)

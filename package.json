@@ -32,6 +32,7 @@
     "check:ci": "bun packages/tooling/tool/cli/src/bin.main.ts check run --tier ci --",
     "check:full": "bun packages/tooling/tool/cli/src/bin.main.ts check run --tier full --",
     "collections:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws collections",
+    "component-names:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws component-names",
     "config-sync": "bun packages/tooling/tool/cli/src/bin.main.ts config-sync",
     "config-sync:check": "bun packages/tooling/tool/cli/src/bin.main.ts config-sync --check",
     "configs:check": "tsrs -p tsconfig.config.json --noEmit",

@@ -60,6 +60,7 @@ import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageIm
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type {
   DecidedBeforeTheConfirm,
@@ -241,7 +242,7 @@ const hostedOn = Effect.fnUntraced(function* (
       Layer.provide(memory.layer),
       Layer.provide(recordOf(removed)),
       Layer.provide(ConfirmPlanStoreMemory),
-      Layer.provide(itemRowsMemory),
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(Layer.succeedContext(store))
     )
   )

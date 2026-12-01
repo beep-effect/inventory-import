@@ -66,12 +66,30 @@ export const cacheWriteTokenVariable = "TURBO_CACHE_WRITE_TOKEN"
  */
 export const cacheWriteEnvironment = "turbo-cache-write"
 
-/** The three settings that must be supplied together. */
-const CacheVariable = LiteralKit([cacheApiVariable, cacheReadTokenVariable, cacheWriteTokenVariable]).pipe(
+/**
+ * The three settings that must be supplied together.
+ *
+ * @category schemas
+ */
+export const CacheVariable = LiteralKit([cacheApiVariable, cacheReadTokenVariable, cacheWriteTokenVariable]).pipe(
   $I.annoteSchema("CacheVariable", { description: "A required setting of the shared turbo cache" })
 )
 
-type CacheVariable = typeof CacheVariable.Type
+/**
+ * The decoded value of `CacheVariable`.
+ *
+ * @category models
+ */
+export type CacheVariable = typeof CacheVariable.Type
+
+/**
+ * `CacheVariable` on the wire.
+ *
+ * @category models
+ */
+export declare namespace CacheVariable {
+  export type Encoded = "TURBO_CACHE_API" | "TURBO_CACHE_READ_TOKEN" | "TURBO_CACHE_WRITE_TOKEN"
+}
 
 const MissingCacheVariables = S.Union([
   S.Tuple([CacheVariable]),
@@ -115,7 +133,7 @@ export class IncompleteCacheSettings extends S.TaggedError<IncompleteCacheSettin
 export declare namespace IncompleteCacheSettings {
   export interface Encoded {
     readonly _tag: "IncompleteCacheSettings"
-    readonly missing: readonly [CacheVariable] | readonly [CacheVariable, CacheVariable]
+    readonly missing: readonly [CacheVariable.Encoded] | readonly [CacheVariable.Encoded, CacheVariable.Encoded]
   }
 }
 

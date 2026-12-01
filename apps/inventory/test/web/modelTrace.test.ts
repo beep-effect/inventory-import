@@ -117,7 +117,7 @@ it.live(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, ConsistencyTimeout | AllowanceReadError, Scope> {
     openPage({ ...pageStart() })
     vi.resetModules()
-    const [models, telemetry, modelApp, lookups, members, ids, memberApi, Domain, draftTwin, itemTwin] =
+    const [models, telemetry, modelApp, lookups, members, ids, memberApi, Domain, draftTwin, itemTwin, heldTwin] =
       yield* Effect.all(
         [
           Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
@@ -129,7 +129,8 @@ it.live(
           Effect.promise(() => import("@inventory/usage-domain/UsageMember.api")),
           Effect.promise(() => import("@alchemy.run/domain")),
           Effect.promise(() => import("@inventory/catalog-domain/Draft/DraftStore.memory")),
-          Effect.promise(() => import("@inventory/catalog-domain/Item/ItemRowStore.memory"))
+          Effect.promise(() => import("@inventory/catalog-domain/Item/ItemRowStore.memory")),
+          Effect.promise(() => import("@inventory/catalog-domain/Item/HeldItems.memory"))
         ],
         { concurrency: "unbounded" }
       )
@@ -156,7 +157,11 @@ it.live(
       modelApp.modelsOn({
         platform: Domain.InMemory,
         sessions: Layer.succeed(lookups.SessionLookup, lookup),
-        catalogStores: Layer.mergeAll(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory, ConfirmPlanStoreMemory)
+        catalogStores: Layer.mergeAll(
+          draftTwin.draftRowsMemory,
+          Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
+          ConfirmPlanStoreMemory
+        )
       })
     )
     const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)

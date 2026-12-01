@@ -62,6 +62,7 @@ import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draf
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -240,7 +241,12 @@ it.effect(
       Catalog.layer(CatalogHandlers).pipe(
         Layer.provide(memory.layer),
         Layer.provideMerge(
-          Layer.mergeAll(Layer.succeedContext(drafts), itemRowsMemory, ConfirmPlanStoreMemory, directory)
+          Layer.mergeAll(
+            Layer.succeedContext(drafts),
+            Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
+            ConfirmPlanStoreMemory,
+            directory
+          )
         )
       )
     ).pipe(Effect.orDie)

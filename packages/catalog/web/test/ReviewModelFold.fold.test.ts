@@ -35,6 +35,7 @@ import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
 import {
@@ -378,7 +379,7 @@ const story = Story.make(Catalog, {
   layer: CatalogHandlers.pipe(
     Layer.provide(NobodyAsked),
     Layer.provide(ConfirmPlanStoreMemory),
-    Layer.provide(itemRowsMemory),
+    Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
     Layer.provide(draftRowsMemory)
   )
 })

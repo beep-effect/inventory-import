@@ -37,6 +37,23 @@ status: draft
   finder is `internal/uiComponentsCode.ts`). Check:
   `bun run props-types:check`, whose ledgers (`ledgers/props-types.json` in each UI package) list today's files and
   only shrink.
+- **A screen declares one component, named for its file; a component file's exports start with its stem.**
+  `ItemsPage.screen.tsx` declares `ItemsPage` and nothing else: its pieces are components in `.component.tsx` files of
+  its module, a constant it draws (`lazyScreen(…)`, or an alias of another component) and a capitalised function that
+  returns text included, and so is a function component declared inside its component, which is made anew on every
+  draw and loses its state (a local constant of another value, `const Icon = open ? A : B`, is not one). Every component a `<Stem>.component.tsx` exports is `<Stem>` or starts with it, a compound
+  spelled flat (`PageHeader`, `PageHeaderContent`, `PageHeaderTitle`); a part it does not export is free. A
+  component's skeleton is `<Stem>Skeleton` in that component's file, held by that name and by no `data-slot`; a
+  screen's skeleton is its own component file in the screen's module, named for the screen
+  (`ReviewStepSkeleton.component.tsx` exports `ReviewStepSkeleton`), since its `.screen.tsx` declares one component.
+  The kit's screen skeletons in `Skeletons.component.tsx` stay listed until they move (goals/ui-grammar, steps 8 and
+  12) (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy/decisions: "a screen file holds one
+  component", "a house compound component is spelled flat", "a lazyScreen constant is a second component", "every
+  capitalised function at the top of a UI .tsx is a component", "a skeleton is held by its name, not a slot", "a
+  component declared inside a screen's component is a second component", "a screen's skeleton is a component file
+  named for the screen").
+  Check: `bun run component-names:check`, whose ledgers (`ledgers/component-names.json` in each UI
+  package) list today's files and only shrink.
 - **A registry component's features go onto the screen's own components.** Sorting, filters, column view and search
   belong on the table the screen already uses, not in a second table. Check: one table component per screen.
 - **A prop named `on<X>` is a function**, one the component calls when something happens (`onSave`, `onRetry`); a prop
