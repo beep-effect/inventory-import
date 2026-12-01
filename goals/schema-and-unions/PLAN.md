@@ -21,7 +21,7 @@ branch from fresh `main` and its own pull request.
 | 0 | This packet: the census, the idiom sheet, the lane brief | agent | done |
 | 1 | Eight questions answered and written in the decision log (2026-11-30) | Benjamin | done |
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name waits for step 3 | agent | doing |
-| 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as step 2 | agent | todo |
+| 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law | agent | todo |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen | agent | todo |
 | 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below | agent | todo |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
