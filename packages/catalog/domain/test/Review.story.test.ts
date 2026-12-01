@@ -755,6 +755,19 @@ it.effect("another person's act lands before the screen's own waiting act: the c
   )
 )
 it.effect(
+  "two presses of Confirm on the same picture, each with its own plan: the first is taken, the second refused",
+  () =>
+    story(
+      Story.given(life, staged),
+      Story.provide(CurrentActor, ana),
+      Story.when(confirm({ seen: 0, planAt: 0 })),
+      Story.then(life, confirmed(1)),
+      // Another tab pressed on the same picture and staged its own plan: the import is no longer open to confirm.
+      Story.when(ConfirmImport.Command.make({ ...confirm({ seen: 0, planAt: 0 }), planId: "confirm-other-tab" })),
+      Story.rejected(NotOpen.make({}))
+    )
+)
+it.effect(
   "counts that do not add up to the file's rows are refused, and so is more in force than the file has rows",
   () =>
     story(
