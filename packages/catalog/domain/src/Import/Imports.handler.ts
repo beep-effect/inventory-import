@@ -55,6 +55,7 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -121,7 +122,7 @@ import { failedAction } from "./values/FailedKind.value.ts"
 import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
-import { OutcomeWord } from "./values/OutcomeWord.value.ts"
+import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { StoredDecisions, noStoredDecisions } from "./values/StoredDecisions.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
@@ -239,29 +240,34 @@ type ServerReview = {
   readonly current: Review
 }
 
-/** How many of a review's rows have the outcome a word names. */
+/** How many of a review's rows have an outcome. */
 const rowsWith =
   (counts: Review["counts"]) =>
-  (word: OutcomeWord): number =>
-    OutcomeWord.match(word, {
+  (outcome: ReviewOutcome): number =>
+    ReviewOutcome.match(outcome, {
       ready: () => counts.ready,
-      needs_a_decision: () => counts.decision,
-      cannot_import: () => counts.cannot,
-      left_out: () => counts.out,
-      already_there: () => counts.already
+      decision: () => counts.decision,
+      cannot: () => counts.cannot,
+      out: () => counts.out,
+      already: () => counts.already
     })
 
 /** A review's rows by the five outcome words, as a span says them: they add up to `import.rows`. */
 const rowCounts = (counts: Review["counts"]): SpanAttributes => ({
   "import.rows": counts.rows,
-  ...R.fromEntries(A.map(OutcomeWord.literals, (word) => [`import.rows.${word}`, rowsWith(counts)(word)] as const))
+  ...R.fromEntries(
+    A.map(
+      ReviewOutcome.literals,
+      (outcome) => [`import.rows.${outcomeWord(outcome)}`, rowsWith(counts)(outcome)] as const
+    )
+  )
 })
 
 /** A confirmed review's rows on the metric, one count for each of the five outcome words. */
 const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
   Effect.forEach(
-    OutcomeWord.literals,
-    (outcome) => Meter.put(importRows, { "import.row.outcome": outcome }, rowsWith(counts)(outcome)),
+    ReviewOutcome.literals,
+    (outcome) => Meter.put(importRows, { "import.row.outcome": outcomeWord(outcome) }, rowsWith(counts)(outcome)),
     { discard: true, concurrency: 1 }
   )
 

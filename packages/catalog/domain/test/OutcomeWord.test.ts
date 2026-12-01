@@ -1,18 +1,37 @@
-import { describe, it } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { OutcomeWord } from "@inventory/catalog-domain/Import/values/OutcomeWord.value"
+import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
+import { OutcomeWord, outcomeWord } from "@inventory/catalog-domain/Import/values/OutcomeWord.value"
 
 describe("the five outcome words the spans and the metric count rows by", () => {
   it.effect(
-    "reads each of the five, and nothing else",
+    "reads each of the five as the review's outcome, writes it back as the same word, and reads nothing else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const decoding = new TestSchema.Asserts(OutcomeWord).decoding()
-      for (const word of ["ready", "needs_a_decision", "cannot_import", "left_out", "already_there"]) {
-        yield* decoding.succeedEffect(word)
-      }
+      const asserts = new TestSchema.Asserts(OutcomeWord)
+      const decoding = asserts.decoding()
+      const encoding = asserts.encoding()
+      yield* decoding.succeedEffect("ready", "ready")
+      yield* decoding.succeedEffect("needs_a_decision", "decision")
+      yield* decoding.succeedEffect("cannot_import", "cannot")
+      yield* decoding.succeedEffect("left_out", "out")
+      yield* decoding.succeedEffect("already_there", "already")
       yield* decoding.failEffect("needs a decision", "Expected OutcomeWord")
+      yield* encoding.succeedEffect("decision", "needs_a_decision")
+      yield* encoding.succeedEffect("already", "already_there")
     })
   )
+
+  it("says each outcome by its word, in the review's order", () => {
+    new TestSchema.Asserts(OutcomeWord).arbitrary().verifyGeneration()
+    expect(A.map(ReviewOutcome.literals, outcomeWord)).toEqual([
+      "ready",
+      "needs_a_decision",
+      "cannot_import",
+      "left_out",
+      "already_there"
+    ])
+  })
 })
