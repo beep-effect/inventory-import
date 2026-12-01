@@ -125,7 +125,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   readonly shown: Digest
   readonly readLastChange: Effect.Effect<Change, E, R>
   readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
-  readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>>
+  readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>, StorageUnavailable>
   readonly timeout?: Duration.Input
 }): Effect.fn.Return<
   ConfirmImport.Command,

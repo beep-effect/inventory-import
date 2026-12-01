@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
@@ -52,8 +52,9 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
-import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import { ModelAllowance, memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import { uncounted } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
@@ -1067,6 +1068,40 @@ describe("the table assistant, over the twins", () => {
     )
   })
 
+  // The day's calls could not be counted (decision of 2026-12-01): the model is not asked, and the rules answer with
+  // the sentence that says so. The script is empty, so a model asked would answer "down" instead.
+  layer(
+    withCrypto(
+      Layer.merge(
+        catalogMemoryWith({ answerer: Answerer.scripted({ model: "twin/model", answers: [] }), calls: 40 }),
+        Layer.sync(ModelAllowance, () => {
+          const take: ModelAllowanceShape["take"] = Effect.fn("ModelAllowance.take")(() =>
+            Effect.succeed(uncounted(uncountedWords))
+          )
+          return ModelAllowance.of({ take })
+        })
+      )
+    )
+  )("calls that could not be counted", (it) => {
+    it.effect(
+      "answers by the rules with the sentence that says the calls could not be counted",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StorageUnavailable,
+        Effect.Services<typeof assistantEndpoints>
+      > {
+        const assistant = yield* assistantEndpoints
+        const result = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
+        assertSuccess(
+          Result.map(result, ({ answeredBy }) => answeredBy),
+          AnsweredBy.cases.Rules.make({ reason: uncountedWords })
+        )
+        // The rules still do the work: the same sort, read from the words.
+        expect(Result.map(result, ({ changes }) => changes)).toEqual(Result.succeed(sortChanges))
+      })
+    )
+  })
+
   layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("one call left", (it) => {
     it.effect(
       "the model answers once and leaves one line; with the allowance used the rules answer and no model is asked",
@@ -1121,6 +1156,9 @@ describe("the table assistant, over the twins", () => {
     )
   })
 })
+
+/** The sentence the gateway hands on when the calls could not be counted, as the usage contract words it. */
+const uncountedWords = "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
 
 // The handler checks the confirm's revision before it plans the write; another person's save can still land between
 // that check and the store's write. The store checks the revision again, in the same step as the write: this store

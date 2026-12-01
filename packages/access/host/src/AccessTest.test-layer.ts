@@ -110,10 +110,8 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
     })
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
       member: Pick<Member, "id" | "organizationId">
-    ): Effect.fn.Return<O.Option<Member>> {
-      // The kernel's port answers no failure until the catalog lane of step 6 types it, as `SessionLookupLive`'s
-      // does: the refusal dies under its own tag (decision of 2026-12-01, "a storage failure is one kernel refusal").
-      return yield* directory.stillIn(member).pipe(Effect.catchTag("StorageUnavailable", Effect.die))
+    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
+      return yield* directory.stillIn(member)
     })
     return SessionLookup.of({ verdictOf, memberNow })
   })

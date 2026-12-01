@@ -109,9 +109,11 @@ export interface SessionLookupShape {
   /**
    * The member as their organization's record holds them now: none once they were removed, or when they were never
    * in that organization. A guarded read asks it on every push, so that a removed member receives nothing
-   * more (access-04): the usage model's `AllowanceToday` does.
+   * more (access-04): the usage model's `AllowanceToday` does. `StorageUnavailable` when the record could not be read.
    */
-  readonly memberNow: (member: Pick<Member, "id" | "organizationId">) => Effect.Effect<O.Option<Member>>
+  readonly memberNow: (
+    member: Pick<Member, "id" | "organizationId">
+  ) => Effect.Effect<O.Option<Member>, StorageUnavailable>
 }
 
 /**
