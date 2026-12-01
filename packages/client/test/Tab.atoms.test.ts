@@ -20,9 +20,9 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { afterEach, onTestFinished, vi } from "vitest"
 
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
 import { throwInTest } from "@beep/test-throw"
 
-import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
 
 import { settle } from "./TestWorld.fixture"

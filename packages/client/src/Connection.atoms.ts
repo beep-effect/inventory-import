@@ -14,9 +14,10 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { browserWindow } from "@beep/browser/Window.browser"
+
 import { apiRuntime } from "./Api.atoms.ts"
 import { failureOf, statusMayPass } from "./SayError.rules.ts"
-import { browserWindow } from "./Storage.browser.ts"
 
 /** The event the page sends itself when the server has answered a request. */
 const answered = "inventory:server-answered"

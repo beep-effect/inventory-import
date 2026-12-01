@@ -19,7 +19,9 @@ import * as React from "react"
 import { toast } from "sonner"
 
 // Local change: clipboard actions use the page runtime at the menu event boundary.
-import { pageRuntime } from "@inventory/ui/PageRuntime"
+// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { ContextMenuState } from "@inventory/ui/components/data-grid/data-grid-types"
 import {

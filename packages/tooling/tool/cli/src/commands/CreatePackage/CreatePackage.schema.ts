@@ -126,20 +126,41 @@ export declare namespace LayerName {
 }
 
 /**
- * The kinds of a foundation package, as the folders under `packages/foundation` name them.
+ * The kinds of a foundation package, as the folders under `packages/foundation` name them. `browser` is code that
+ * runs in the browser and no other kind does (explorations/ideal-architecture/decisions/
+ * 2026-11-29-create-package-offers-a-foundation-kind-browser.md).
  *
  * @category schemas
  */
-export const FoundationKind = LiteralKit(["modeling", "primitive", "testing", "typing"]).pipe(
+export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "testing", "typing"]).pipe(
   $I.annoteSchema("FoundationKind", {
-    description: "What a foundation package is: modeling, primitive, testing or typing"
+    description: "What a foundation package is: browser, modeling, primitive, testing or typing"
   })
 )
 /** The decoded value of `FoundationKind`. */
 export type FoundationKind = typeof FoundationKind.Type
 /** The encoded value of `FoundationKind`, written out. */
 export declare namespace FoundationKind {
-  export type Encoded = "modeling" | "primitive" | "testing" | "typing"
+  export type Encoded = "browser" | "modeling" | "primitive" | "testing" | "typing"
+}
+
+/**
+ * Where a new package's code runs, which sets its TypeScript project and its lint: on Node (a tool, a driver, a
+ * model), in the browser with no screens (a foundation package of the kind `browser`), or in the browser with screens
+ * (a context's web layer and a ui-system package).
+ *
+ * @category schemas
+ */
+export const PackageRuns = LiteralKit(["node", "browser", "screens"]).pipe(
+  $I.annoteSchema("PackageRuns", {
+    description: "Where a package's code runs: node, browser (no screens) or screens"
+  })
+)
+/** The decoded value of `PackageRuns`. */
+export type PackageRuns = typeof PackageRuns.Type
+/** The encoded value of `PackageRuns`, written out. */
+export declare namespace PackageRuns {
+  export type Encoded = "node" | "browser" | "screens"
 }
 
 /**

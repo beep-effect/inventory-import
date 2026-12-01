@@ -21,8 +21,9 @@ import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import type { ChunkNotLoaded } from "@inventory/client/Chunk"
-import { pageRuntime } from "@inventory/client/PageRuntime"
 
 import { NewerVersion } from "./NewerVersion.screen.tsx"
 

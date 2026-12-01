@@ -1730,6 +1730,34 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     })
   )
 
+  // Benjamin, 2026-11-30: "rule holds reads the browser package's browser and runtime files".
+  it.effect(
+    "reads the .browser.ts and .runtime.ts files of a foundation package of the kind browser, and no other library's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          "packages/foundation/browser/browser/package.json": json({
+            name: "@x/browser",
+            beep: { family: "foundation" }
+          }),
+          "packages/foundation/browser/browser/src/Storage.browser.ts":
+            "export const read = () => 1\nexport const limit = 3\n",
+          "packages/foundation/browser/browser/src/Page.runtime.ts":
+            "export const open = () => 1\nexport const size = 4\n",
+          // Not read: another kind of the same package, and the same kinds in another library.
+          "packages/foundation/browser/browser/src/Keys.rules.ts": "export const limit = 3\n",
+          "packages/foundation/modeling/text/package.json": json({ name: "@x/text", beep: { family: "foundation" } }),
+          "packages/foundation/modeling/text/src/Text.browser.ts": "export const limit = 3\n"
+        },
+        judged
+      )
+      expect(A.map(A.drop(printed(report), 1), (line) => Str.takeLeft(line, 96))).toEqual([
+        "err:   packages/foundation/browser/browser/src/Page.runtime.ts:2 exports size, a literal constan",
+        "err:   packages/foundation/browser/browser/src/Storage.browser.ts:2 exports limit, a literal con"
+      ])
+    })
+  )
+
   it.effect(
     "rises once by rule holds' places alone, and refuses a new place of rule internal or state in the same change",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

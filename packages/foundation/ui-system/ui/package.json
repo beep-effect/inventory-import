@@ -126,7 +126,6 @@
     "./AgentRun": "./src/AgentRun.component.tsx",
     "./Code": "./src/Code.component.tsx",
     "./ReferenceLine": "./src/ReferenceLine.component.tsx",
-    "./PageRuntime": "./src/PageRuntime.ts",
     "./ContentWidth": "./src/ContentWidth.atoms.ts",
     "./Dates": "./src/Dates.ts",
     "./Json": "./src/Json.ts",
@@ -154,6 +153,7 @@
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
+    "@beep/browser": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/unsafe-assert": "workspace:*",
     "@dnd-kit/core": "catalog:",

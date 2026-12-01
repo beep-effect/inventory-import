@@ -30,7 +30,7 @@ const layer = Flag.Literals("layer", LayerName.literals).pipe(
   Flag.optional
 )
 const kind = Flag.Literals("kind", FoundationKind.literals).pipe(
-  Flag.withDescription("The kind of a foundation package: modeling, primitive, testing or typing"),
+  Flag.withDescription("The kind of a foundation package: browser, modeling, primitive, testing or typing"),
   Flag.optional
 )
 const firstModule = Flag.String("module").pipe(

@@ -19,8 +19,9 @@ import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
-import { pageRuntime } from "@inventory/client/PageRuntime"
 import { failureOf, sayError } from "@inventory/client/SayError"
 import { Role, hasRole } from "@inventory/kernel/Role"
 import { when } from "@inventory/ui/Dates"

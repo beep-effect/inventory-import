@@ -1,0 +1,33 @@
+{
+  "name": "@beep/browser",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The browser's APIs as calls that answer an Option or an Effect, the page's one runtime, and perKey",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./*.browser": "./src/*.browser.ts",
+    "./*.runtime": "./src/*.runtime.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@beep/test-throw": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "browser"
+  }
+}

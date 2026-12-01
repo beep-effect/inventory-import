@@ -1,6 +1,5 @@
 {
   "packages/client/src/Model.atoms.ts": 3,
-  "packages/client/src/Tab.atoms.ts": 1,
   "packages/client/src/internal/consistencyTimeout.schema.ts": 1,
   "packages/client/src/internal/out.schema.ts": 1,
   "packages/client/src/internal/owed.schema.ts": 1,

@@ -8,11 +8,10 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { parameter } from "@beep/browser/Dom.browser"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-
-import { parameter } from "./browser.ts"
 
 /** The steps of an import an address can name, in the order the page shows them. */
 export const ImportStep = LiteralKit(["upload", "match", "review", "result"]).annotate({

@@ -114,7 +114,8 @@ bun run check
 - The install runs once: `config-sync` runs it when it wrote a `package.json`, and the command runs it otherwise.
 - The `.fallowrc.jsonc` edit puts each new path before the first that sorts after it and rewrites only that list, so
   the comments around it stay; the list holds no comment of its own today.
-- The slow test (`test/CreatePackage.slow.test.ts`) makes the twelve packages in a temporary repository through the
+- The slow test (`test/CreatePackage.slow.test.ts`) makes the twelve packages (thirteen since goals/ui-grammar step 7
+  added the foundation kind `browser`) in a temporary repository through the
   task, with a stand-in install (a real one would write through the linked `node_modules` into this repository), and
   runs 35 laws (28 until goals/ui-grammar step 6 added the seven UI-grammar laws it did not run, with the web and review
   shells' data file), `config-sync --check`, the formatter's check and each package's `check`, `lint` and `test`. The
@@ -124,6 +125,12 @@ bun run check
   called. The `defaults` law's exemptions name this repository's files, so a line saying one is not
   there is set aside, and only that line. A `new Map` planted in the identity template failed it on `laws
   collections`, so it fails on what it should.
+- goals/ui-grammar step 7 (2026-11-30) added a fifth foundation kind, `browser`
+  ([the decision](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-offers-a-foundation-kind-browser.md)):
+  where a package runs is `PackageRuns` (`node`, `browser`, `screens`), read by `runsOf`, in place of the two cases
+  of `hasScreens`, which still decides the app's two screen lists. A browser shell has the client's DOM tsconfig
+  without `jsx` and with no Node types in its source, and the client's `.oxlintrc.json`; the slow test makes
+  `clipboard` of it, so its name does not meet `@beep/browser`'s.
 - The standard is `docs/standards/new-packages.md`, listed under "Look up when the task touches it" beside
   "Commands only"; `CLAUDE.md` names the command in "Use what exists before building", and `docs/commands.md` lists it
   after `config-sync`.

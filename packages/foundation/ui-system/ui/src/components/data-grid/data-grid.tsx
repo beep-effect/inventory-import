@@ -31,7 +31,9 @@ import { Plus } from "lucide-react"
 import * as React from "react"
 
 // Local change: run the row-add Effect from the grid footer events.
-import { pageRuntime } from "@inventory/ui/PageRuntime"
+// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import { DataGridColumnHeader } from "@inventory/ui/components/data-grid/data-grid-column-header"
 import { DataGridContextMenu } from "@inventory/ui/components/data-grid/data-grid-context-menu"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
