@@ -1661,7 +1661,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     expect(
       said(
         rules,
-        'export * from "./Totals.rules.ts"\nexport { picked } from "./Cart.state.ts"\nexport { api } from "@inventory/client/Api"\n',
+        'export * from "./Totals.rules.ts"\nexport { picked } from "./Cart.state.ts"\nexport { importView } from "@inventory/catalog-web/Imports"\n',
         {}
       )
     ).toEqual([])

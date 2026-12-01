@@ -23,7 +23,7 @@ import * as React from "react"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 
 import { NewerVersion } from "./NewerVersion.screen.tsx"
 

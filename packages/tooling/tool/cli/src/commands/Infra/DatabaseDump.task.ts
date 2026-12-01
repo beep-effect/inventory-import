@@ -365,6 +365,21 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     )
   )
 
+  // The file is kept only once the export ended well and the file is readable by its owner alone. Otherwise it is
+  // removed, and the sentence says it was removed only when the removal succeeded: a file that could not be removed
+  // may hold some of the rows, so it is named for him to delete.
+  const unfinished: (said: { readonly removed: string; readonly why: string }) => Effect.Effect<never, DumpStopped> = (
+    said
+  ) =>
+    fs.remove(file, { force: true }).pipe(
+      Effect.matchEffect({
+        onSuccess: () => stop(said.removed),
+        onFailure: (error) =>
+          stop(
+            `${said.why}, and the unfinished file could not be removed (${error.message}). It may hold some of the rows, every person's email and password hash among them: delete it with rm ${file}. No dump was taken.`
+          )
+      })
+    )
   const exported = yield* workstation
     .hand(
       "env",
@@ -381,22 +396,43 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
         accountId
       )
     )
-    .pipe(Effect.timeoutOption(Duration.minutes(exportMinutes)))
-  const finished = O.exists(exported, (code) => code === 0)
-  if (!finished) {
-    yield* fs
-      .remove(file, { force: true })
-      .pipe(Effect.ignore({ log: "Warn", message: "The unfinished dump file could not be removed" }))
-    return yield* stop(
+    .pipe(
+      Effect.timeoutOption(Duration.minutes(exportMinutes)),
+      // Stopped from outside (Ctrl-C): no sentence can follow, so the file goes without one.
+      Effect.onInterrupt(() =>
+        fs
+          .remove(file, { force: true })
+          .pipe(Effect.ignore({ log: "Warn", message: "The dump file of an interrupted export could not be removed" }))
+      ),
+      Effect.catchTag("RepoError", (error) =>
+        unfinished({
+          removed: `wrangler could not be run (${error.message}) and the unfinished file was removed. No dump was taken.`,
+          why: `wrangler could not be run (${error.message})`
+        })
+      )
+    )
+  if (!O.exists(exported, (code) => code === 0)) {
+    return yield* unfinished(
       O.match(exported, {
-        onNone: () => `The export was stopped after ${exportMinutes} minutes and its file removed. No dump was taken.`,
-        onSome: (code) => `wrangler ended with ${code} and the unfinished file was removed. No dump was taken.`
+        onNone: () => ({
+          removed: `The export was stopped after ${exportMinutes} minutes and its file removed. No dump was taken.`,
+          why: `The export was stopped after ${exportMinutes} minutes`
+        }),
+        onSome: (code) => ({
+          removed: `wrangler ended with ${code} and the unfinished file was removed. No dump was taken.`,
+          why: `wrangler ended with ${code}`
+        })
       })
     )
   }
-  yield* fs
-    .chmod(file, 0o600)
-    .pipe(Effect.ignore({ log: "Warn", message: "The dump file could not be made readable by its owner only" }))
+  yield* fs.chmod(file, 0o600).pipe(
+    Effect.catchTag("PlatformError", (error) =>
+      unfinished({
+        removed: `The dump could not be made readable by you alone (${error.message}), so its file was removed. No dump was taken.`,
+        why: `The dump could not be made readable by you alone (${error.message})`
+      })
+    )
+  )
   const dump = yield* fs
     .readFileString(file)
     .pipe(

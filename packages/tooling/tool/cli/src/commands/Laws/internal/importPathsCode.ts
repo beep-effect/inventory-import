@@ -17,6 +17,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -368,7 +369,11 @@ const reactFaults = (program: Node): ReadonlyArray<Hit> =>
               fault: ImportFault.cases.ReactNamed.make({
                 imported: A.map(
                   A.filter(specifiers, (one) => one.kind !== "namespace"),
-                  (one) => (one.kind === "default" ? "default" : one.imported)
+                  (one) =>
+                    Match.value(one.kind).pipe(
+                      Match.when("default", () => "default"),
+                      Match.orElse(() => one.imported)
+                    )
                 ),
                 source,
                 write,

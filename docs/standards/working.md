@@ -14,7 +14,7 @@ can follow.
   skeleton where a view is loading. Nothing waits behind a blank screen or a frozen page. Check: in the headless
   browser with the network throttled to Slow 4G, every press changes the screen within the same second.
 - **A write of a value the person chose is optimistic; a write whose outcome the server decides shows its progress.**
-  Optimistic, through `optimisticWrite` (an atom, from `@inventory/client/OptimisticAtoms`): the read on screen shows
+  Optimistic, through `optimisticWrite` (an atom, from `@inventory/client/Optimistic.atoms`): the read on screen shows
   the change at once (`changes`: each press's change is applied on top of the read's own value, and taken off alone, so
   a later write's stays), the request is retried only for a failure that may pass (`send`), a refusal takes the change
   back at once and says why in a toast (`failed`, then the reason), with the person's words offered again (`retry`:
@@ -32,7 +32,7 @@ can follow.
   while it reads and saves.
 - **A long step is shown step by step**, never one long wait with no word: reading, checking, saving, each with its
   count. Check: the result of each step appears as it finishes, not all at the end.
-- **Data already fetched shows at once.** A read is an atom (`makeApiAtoms(tag).query` in `@inventory/client/Api`): what
+- **Data already fetched shows at once.** A read is an atom (`makeApiAtoms(tag).query` in `@inventory/client/Api.runtime`): what
   it answered is kept for five minutes after the last screen stops reading it, a return shows it at once and asks
   again behind it, the session is asked once, a write says what it changed (`invalidate(keys)`, the keys in each
   package's record of keys (`Catalog.data.ts`, `Access.data.ts`)), and its button is disabled while it is pending (the record editor's Save, `packages/catalog/web/src/ItemEditor.screen.tsx`). Check: switch views twice
@@ -40,5 +40,5 @@ can follow.
   request goes out behind them.
 - **Pressing twice does nothing twice.** A button is disabled while its request is pending, and the write names
   what it acts on (an upload's key, an edit's revision, an import still open), so the server writes a repeat once;
-  a new write with nothing of its own sends one `requestId` per press (`newRequestId()` from `@inventory/client/ApiRuntime`). Check:
+  a new write with nothing of its own sends one `requestId` per press (`newRequestId()` from `@inventory/client/Call.runtime`). Check:
   double-click Confirm on the review; one confirm is stored and the second answers "already imported".

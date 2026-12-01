@@ -28,6 +28,7 @@ import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
@@ -74,6 +75,7 @@ layer(Layer.merge(TypedApp, Lookup))("a member, as the session lookup finds them
       | SchemaError
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | PersonNotFound
       | LastAdmin
       | BadRequestProblem

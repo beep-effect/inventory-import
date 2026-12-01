@@ -25,7 +25,7 @@ import {
   useTableView
 } from "@inventory/catalog-web/TableAssistant"
 import { ViewFilter } from "@inventory/catalog-web/TableViewState"
-import { provideMember } from "@inventory/client/MemberAtoms"
+import { provideMember } from "@inventory/client/Member.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"

@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import type { Confidence } from "./values/Confidence.value.ts"
 import type { ProposalSource } from "./values/ProposalSource.value.ts"
 import { SourceWords } from "./values/SourceWords.value.ts"
 
@@ -32,4 +33,4 @@ export const unknownSource: SourceWords = SourceWords.make({
 })
 
 /** Each confidence a source can give, as the Why card says it. */
-export const confidenceWords = { high: "High", medium: "Medium", low: "Low" } as const
+export const confidenceWords: Readonly<Record<Confidence, string>> = { high: "High", medium: "Medium", low: "Low" }

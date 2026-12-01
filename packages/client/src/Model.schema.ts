@@ -1,0 +1,57 @@
+/**
+ * What a model's press sends beside its input, and what a prediction is given: the command id made once per press
+ * (`Sent`), and the time, version, command id and member a prediction reads (`PredictAt`). The one thing not to break:
+ * their identifiers, `@inventory/client/Model/Sent` and `@inventory/client/Model/PredictAt`, keep their bytes.
+ *
+ * @packageDocumentation
+ */
+
+import type * as DateTime from "effect/DateTime"
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { RequestId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
+/**
+ * What a press sends beside its input: the command's id, made once at the press. The library takes it as
+ * `commandId`; it is the kernel's `RequestId`, the key the kit already makes once per action a person takes.
+ */
+export class Sent extends S.Opaque<Sent, { readonly brand: unique symbol }>()(
+  S.Struct({ commandId: RequestId.annotateKey({ description: "The id made once for this press" }) }).annotate({
+    identifier: "@inventory/client/Model/Sent",
+    description: "The command id made once per press."
+  })
+) {}
+/** Command metadata as encoded by `Sent`. */
+export declare namespace Sent {
+  export interface Encoded {
+    readonly commandId: RequestId.Encoded
+  }
+}
+
+/**
+ * What a prediction is given beside the state and the input, as the server gives `decide` (the library's
+ * `PredictOptions`, less `context`): the time, the key's version, the press's command id, and the page's member, from
+ * whom the web package builds the actor its command's middleware would provide (`context`).
+ */
+export class PredictAt extends S.Opaque<PredictAt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    now: S.DateTimeUtc.annotateKey({ description: "When the press was made" }),
+    version: S.Finite.annotateKey({ description: "The key's version before this predicted command" }),
+    commandId: RequestId.annotateKey({ description: "The id sent with this press" }),
+    member: S.Option(Member).annotateKey({ description: "The page member who supplies the prediction actor" })
+  }).annotate({
+    identifier: "@inventory/client/Model/PredictAt",
+    description: "The timestamp, version, command id and member for a press's prediction."
+  })
+) {}
+/** Prediction metadata as encoded by `PredictAt`. */
+export declare namespace PredictAt {
+  export interface Encoded {
+    readonly now: DateTime.Utc
+    readonly version: number
+    readonly commandId: RequestId.Encoded
+    readonly member: O.Option<Member.Encoded>
+  }
+}

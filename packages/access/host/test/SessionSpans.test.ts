@@ -35,6 +35,7 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import type { MemberId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $AccessHostId } from "../src/internal/identity.ts"
 import { danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
@@ -99,7 +100,7 @@ const carriesIdsOnly = (span: Tracer.NativeSpan) => {
 
 const probeCarriesIds = Effect.fnUntraced(function* (): Effect.fn.Return<
   void,
-  NotSignedIn | HttpClientError | S.SchemaError,
+  NotSignedIn | StorageUnavailable | HttpClientError | S.SchemaError,
   ProbeNeeds | RecordedSpans
 > {
   const client = yield* HttpApiTest.groups(ProbeApi, ["probe"])
@@ -124,7 +125,11 @@ layer(
 )("who acts, on the spans", (it) => {
   it.effect(
     "the lookup's own span carries the ids and the role",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup | RecordedSpans> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | StorageUnavailable,
+      SessionLookup | RecordedSpans
+    > {
       const sessions = yield* SessionLookup
       const { spans } = yield* RecordedSpans
       yield* sessions.verdictOf(Headers.empty)

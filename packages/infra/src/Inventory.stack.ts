@@ -55,7 +55,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { exactTrueOf, redactedTextOf, refusedDies, secretOf, textOf } from "./internal/Deployment.config.ts"
+import { exactTrueOf, redactedTextOf, refusalsAsConfig, secretOf, textOf } from "./internal/Deployment.config.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -152,7 +152,7 @@ export const inventory = Effect.gen(function* () {
   // says it is meant. A stage whose plan names none never reads the variable.
   const given = yield* secretFrom(plan.modelKey)
   const withoutOnPurpose = yield* exactTrueOf(withoutModelKeyFlag)
-  const modelKey = yield* refusedDies(
+  const modelKey = yield* Effect.fromResult(
     modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose })
   )
   // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
@@ -161,7 +161,7 @@ export const inventory = Effect.gen(function* () {
   // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
   // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
   const namedToOpen = yield* secretFrom(plan.access)
-  const mayOpen = yield* refusedDies(
+  const mayOpen = yield* Effect.fromResult(
     accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
 
@@ -172,7 +172,7 @@ export const inventory = Effect.gen(function* () {
     nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
     collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
   })
-  const sendsTo = yield* refusedDies(
+  const sendsTo = yield* Effect.fromResult(
     telemetryFor({
       stage: plan.stage,
       source: plan.telemetry,
@@ -228,7 +228,7 @@ export const inventory = Effect.gen(function* () {
       ),
     given: () =>
       secretOf(previewPasswordVariable).pipe(
-        Effect.flatMap((given) => refusedDies(givenTestPassword({ stage: plan.stage, given }))),
+        Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage: plan.stage, given }))),
         Effect.map((password) => ({ secret: O.some(password), shown: "the one every preview shares; never shown" }))
       )
   })
@@ -363,5 +363,5 @@ export default Alchemy.Stack(
     ]
   },
   // The stack is the entry point the CLI runs: this is where the plan of its stage is given.
-  inventory.pipe(InfraStage.provided)
+  inventory.pipe(InfraStage.provided, refusalsAsConfig)
 )

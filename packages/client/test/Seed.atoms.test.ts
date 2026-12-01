@@ -30,8 +30,8 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { Query } from "@inventory/client/Api"
-import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+import type { Query } from "@inventory/client/Api.runtime"
+import { makeApiAtoms, provideApi } from "@inventory/client/Api.runtime"
 
 import {
   answersAfter,

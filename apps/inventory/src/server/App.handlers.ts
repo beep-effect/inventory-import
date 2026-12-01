@@ -21,6 +21,7 @@ import { askModel, modelIsOn } from "@inventory/catalog-host/Model"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { requireRole } from "@inventory/kernel/Actor"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelAllowanceGateway, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { AllowanceAnswer } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
@@ -40,7 +41,11 @@ const systemEndpoints = Effect.gen(function* () {
   const openRouter = yield* OpenRouter
   const allowance = yield* ModelAllowanceGateway
   const countActivity = yield* activityCount
-  const status = Effect.fn("system.status")(function* (): Effect.fn.Return<SystemStatus, never, CurrentActor> {
+  const status = Effect.fn("system.status")(function* (): Effect.fn.Return<
+    SystemStatus,
+    StorageUnavailable,
+    CurrentActor
+  > {
     const count = yield* countActivity()
     return SystemStatus.make({ database: { ok: true, activityCount: count }, ai: aiStatusOf(openRouter.status) })
   })

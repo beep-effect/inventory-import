@@ -11,7 +11,7 @@ import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import type { CsvCodecOptions } from "../CsvOptions.schema.ts"
-import { applyFormulaGuard } from "../CsvOptions.schema.ts"
+import { CsvQuoteStyle, applyFormulaGuard } from "../CsvOptions.schema.ts"
 
 type WriteOptions = CsvCodecOptions["write"]
 import { recordEndText } from "../CsvPosition.schema.ts"
@@ -28,7 +28,7 @@ const writeRecord: {
   return A.join(
     A.map(record, (raw) => {
       const cell = applyFormulaGuard(options.formulaGuard, raw)
-      return options.quoteStyle === "always" || needsQuotes(cell, options.delimiter) ? quote(cell) : cell
+      return CsvQuoteStyle.is.always(options.quoteStyle) || needsQuotes(cell, options.delimiter) ? quote(cell) : cell
     }),
     options.delimiter
   )

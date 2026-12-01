@@ -24,9 +24,11 @@ import type { SignedInUser } from "@inventory/access-domain/Session/values/Signe
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { $AccessHostId } from "./internal/identity.ts"
+import { readRefused } from "./internal/storage.ts"
 
 const $I = $AccessHostId.create("MemberDirectory")
 
@@ -128,39 +130,39 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
 
     const byId: MemberDirectoryShape["byId"] = Effect.fn("Members.findById")(function* (
       id: MemberId
-    ): Effect.fn.Return<O.Option<Member>> {
-      return yield* findOne(id).pipe(Effect.orDie)
+    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
+      return yield* findOne(id).pipe(readRefused("Members.findById"))
     })
     const stillIn: MemberDirectoryShape["stillIn"] = Effect.fn("Members.stillIn")(function* (
       member: Pick<Member, "id" | "organizationId">
-    ): Effect.fn.Return<O.Option<Member>> {
+    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
       // Checked when the query encodes it, as before.
       return yield* findStillIn(
         MemberIn.make({ id: member.id, organizationId: member.organizationId }, { disableChecks: true })
-      ).pipe(Effect.orDie)
+      ).pipe(readRefused("Members.stillIn"))
     })
     const actorFor: MemberDirectoryShape["actorFor"] = Effect.fn("Members.findByUser")(function* (
       user: SignedInUser
-    ): Effect.fn.Return<O.Option<Member>> {
+    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
       return yield* findMembership(
         Chosen.make({ userId: user.userId, organizationId: user.active }, { disableChecks: true })
-      ).pipe(Effect.orDie)
+      ).pipe(readRefused("Members.findByUser"))
     })
     const inOrganization: MemberDirectoryShape["inOrganization"] = Effect.fn("Members.inOrganization")(function* (
       organizationId: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<Member>> {
-      return yield* findInOrganization(organizationId).pipe(Effect.orDie)
+    ): Effect.fn.Return<ReadonlyArray<Member>, StorageUnavailable> {
+      return yield* findInOrganization(organizationId).pipe(readRefused("Members.inOrganization"))
     })
     const organizationsOf: MemberDirectoryShape["organizationsOf"] = Effect.fn("Members.organizationsOf")(function* (
       userId: UserId
-    ): Effect.fn.Return<ReadonlyArray<OrganizationChoice>> {
-      return yield* findOrganizations(userId).pipe(Effect.orDie)
+    ): Effect.fn.Return<ReadonlyArray<OrganizationChoice>, StorageUnavailable> {
+      return yield* findOrganizations(userId).pipe(readRefused("Members.organizationsOf"))
     })
     const testAccounts: MemberDirectoryShape["testAccounts"] = Effect.fn("Members.testAccounts")(function* (
       userIds: ReadonlyArray<UserId>
-    ): Effect.fn.Return<ReadonlyArray<TestAccount>> {
+    ): Effect.fn.Return<ReadonlyArray<TestAccount>, StorageUnavailable> {
       if (!A.isReadonlyArrayNonEmpty(userIds)) return []
-      const rows = yield* findAccounts(userIds).pipe(Effect.orDie)
+      const rows = yield* findAccounts(userIds).pipe(readRefused("Members.testAccounts"))
       const byUserId = A.groupBy(rows, (row) => row.userId)
       // In the order asked for, each with its memberships, earliest first.
       return A.getSomes(

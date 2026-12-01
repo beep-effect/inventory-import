@@ -318,6 +318,43 @@ Emptied so far:
   a step's recorded result no longer reads; the next run sweeps again") instead of dying, and the next hour's run
   starts afresh. Nobody but the logs meets it, so nothing was looked at on screen. The sweep's own retries and its
   handling of a candidate's failure are part 18 of quality-shortlist-build, untouched here.
+- `drivers/d1`, 1 place: the test layer's release of its D1 proxy. A finalizer cannot fail and the tests it ends have
+  run, so a dispose that fails is dropped by name at Warn ("The D1 test proxy could not be disposed"), never made a
+  defect. Only the tests meet it, so nothing was looked at on screen.
+- `drivers/better-auth`, 3 places, and its hook's `Effect.die`. Named with the driver's own `BetterAuthInvariant` (the
+  kernel is out of its reach): the options it gave Better Auth reading back, and a Worker's /api/auth request being a
+  web request. Typed: a Better Auth handler that rejects (its database failing, say) is answered as an empty 503 and
+  logged with the cause, which the sign-in form says as it said the 500 before ("Something went wrong. Try again."). A
+  hook's refusal now fails with Better Auth's own `APIError("FORBIDDEN")` rather than dying with it; the Promise
+  rejects with the same error, so Better Auth answers the same 403.
+- `drivers/openrouter`, 1 place: token totals the provider sent that are not counts are a malformed reply,
+  `ModelUnavailable` with `badAnswer`, as decided for malformed replies
+  ([decision](../../decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md)).
+- `access/web`, 1 place: the slug's words read from an organization's name. Every name reads as a stem
+  ("organization" when it has no letter or digit), so the decode is named with the kernel's `Invariant` rather than
+  removed, which keeps the schema the slug is read through.
+- `access/host`, 18 of its 19 places. Typed: every read and write of `MemberDirectory`, `PeopleStore` and
+  `AuditTrailStore`, and Better Auth's session read in the session lookup and the session answer, fail with the
+  kernel's `StorageUnavailable` (503, `packages/kernel/src/Storage.errors.ts`), a read as "read" and a `PeopleStore`
+  batch as "write" ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-a-storage-failure-is-one-kernel-refusal.md)).
+  The ports, the handlers, the access contract's endpoints, the system status, the `/api/v1` `Identity` middleware and
+  both models' `Session` middlewares declare it, and `sayError` says it: "The records could not be reached", then
+  "Nothing could be loaded just now." or "Nothing was saved."
+  ([decision](../../decisions/2026-12-01-when-the-records-cannot-be-reached-the-person-is-told-what-was-not-done.md)).
+  Named at the place: a request or stored rows a Schema refuses, and the cross-site 403's encode, each `Invariant`; a
+  sign-in request whose method or origin cannot be read is refused as from another site. The one left is
+  `SessionLookup.memberNow` (the kernel port answers no failure; catalog's guarded reads call it), for the catalog
+  lane, as is the test header lookup's twin of it. Checked by tests, not on screen.
+- `infra`, 7 places, with part 17 of quality-shortlist-build in the same pull request
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-infras-defects-lane-builds-quality-shortlist-part-17.md)).
+  Typed until the stack: the plan rules' refusals (`refusedDies` is gone; each is `Effect.fromResult`), `InfraStage`'s
+  unknown stage, personal stage and `NotOnThisMachine` (the census's `rejection`), 1Password refusing
+  (`SecretReferencesError`, now with words that name the step) and a references file that is there but cannot be read
+  (`ReferenceFileUnreadable`: only a file that is not there counts as absent). Each stack hands them to Alchemy as a
+  `ConfigError` with the refusal's words whole (`refusalsAsConfig`, at each `Alchemy.Stack`). The process settings the
+  references entry reads stay `ConfigError`, and an unreadable `.dev.vars` is one, naming the file. The flag's text is
+  the flag schema's encode as a plain function, as it cannot fail. Only an operator or a developer meets these, so
+  nothing was looked at on screen; nothing was deployed, and the refusals are checked by tests only.
 - `ontology`, 6 places, all in `ReasonMachine.service.ts`, done with part 20's finding on the machine's failures
   ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-ontologys-defects-lane-builds-the-machines-typed-failures.md)).
   Typed: no cache folder (`CacheFolderUnset`, the machine is not built) and a run's work folder or document not
@@ -328,7 +365,7 @@ Emptied so far:
   `XDG_CACHE_HOME` set prints the refusal's sentence and exits 1, where `main` printed "the reasoner stopped" with
   the bare `ConfigError`.
 
-What is left, 125 places in 42 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 94 places in 30 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -337,15 +374,9 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | Package | Files | `orDie` places | Kinds in the census | A person sees it | Held by |
 | --- | ---: | ---: | --- | --- | --- |
 | `catalog/host` | 19 | 67 | storage 58, invariant 11, stored-decode 3, encode 3, own-decode 2, input-decode 1 | yes, mostly a bare 500 | Alchemy move 3 |
-| `access/host` | 6 | 19 | storage 15, external 2, invariant, encode, input-decode | yes | schema-and-unions, lane g |
 | `catalog/domain` | 8 | 18 | invariant 9, stored-decode 7 (memory stores), encode 5, rejection 4, timeout 2 | in the background, and the dev host | #496, Alchemy move 3 |
 | `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane (decisions of 2026-12-01) |
-| `infra` | 3 | 7 | config 7, encode, rejection (`Deployment.config.ts:66`) | no | #511 |
 | `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | Alchemy move 3 |
-| `drivers/better-auth` | 1 | 3 | external 2, own-decode, rejection | yes | #505 |
-| `drivers/d1` | 1 | 1 | external (its test layer) | no | |
-| `drivers/openrouter` | 1 | 1 | input-decode, invariant | yes | #505 |
-| `access/web` | 1 | 1 | never | yes | schema-and-unions, lane g |
 
 In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
 person meets it; a setting, an encode or a decode of our own value, and a broken invariant are named at the place

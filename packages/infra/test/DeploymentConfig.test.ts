@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertExitFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Cause from "effect/Cause"
 import * as Config from "effect/Config"
@@ -12,7 +12,17 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
 
-import { exactTrueOf, nonBlankTextOf, redactedTextOf, secretOf, textOf } from "../src/internal/Deployment.config.ts"
+import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
+
+import {
+  exactTrueOf,
+  exactTrueText,
+  nonBlankTextOf,
+  redactedTextOf,
+  refusalsAsConfig,
+  secretOf,
+  textOf
+} from "../src/internal/Deployment.config.ts"
 
 const provider = ConfigProvider.layer(
   ConfigProvider.fromEnv({
@@ -131,6 +141,43 @@ layer(ConfigProvider.layer(ConfigProvider.make(() => Effect.fail(unavailable))))
     Effect.fnUntraced(function* ({ read }): Effect.fn.Return<void, Config.ConfigError> {
       const exit = yield* Effect.exit(read("SETTING"))
       assertExitFailure(exit, Cause.fail(new Config.ConfigError(unavailable)))
+    })
+  )
+})
+
+layer(ConfigProvider.layer(ConfigProvider.fromEnv({ env: { ON: exactTrueText(true), OFF: exactTrueText(false) } })))(
+  "a flag written for a workflow",
+  (it) => {
+    it.effect(
+      "reads back as it was written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+        const on = yield* exactTrueOf("ON")
+        const off = yield* exactTrueOf("OFF")
+        expect([exactTrueText(true), on, off]).toEqual(["true", true, false])
+      })
+    )
+  }
+)
+
+describe("a stack's refusals, handed to Alchemy", () => {
+  it.effect(
+    "a refusal becomes the ConfigError Alchemy prints: its words whole, the refusal its cause",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const refusal = IncompleteCacheSettings.make({ missing: ["TURBO_CACHE_WRITE_TOKEN"] })
+      const exit = yield* refusal.pipe(Effect.fail, refusalsAsConfig, Effect.exit)
+      assertExitFailure(
+        exit,
+        Cause.fail(new Config.ConfigError(new ConfigProvider.SourceError({ message: refusal.message, cause: refusal })))
+      )
+    })
+  )
+
+  it.effect(
+    "a ConfigError passes unchanged",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const missing = new Config.ConfigError(unavailable)
+      const exit = yield* Effect.fail(missing).pipe(refusalsAsConfig, Effect.exit)
+      assertExitFailure(exit, Cause.fail(missing))
     })
   )
 })

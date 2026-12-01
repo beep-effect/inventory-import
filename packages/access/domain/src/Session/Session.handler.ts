@@ -13,6 +13,7 @@ import type { SignInFeatures } from "@inventory/access-contract/Session/values/S
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { MemberDirectory } from "./MemberDirectory.port.ts"
 import { noActorSentence, signInSentence } from "./Session.rules.ts"
@@ -26,7 +27,7 @@ import type { SignedInUser } from "./values/SignedInUser.value.ts"
  */
 export const actorOf = Effect.fnUntraced(function* (
   user: O.Option<SignedInUser>
-): Effect.fn.Return<Member, NotSignedIn, MemberDirectory> {
+): Effect.fn.Return<Member, NotSignedIn | StorageUnavailable, MemberDirectory> {
   if (O.isNone(user)) return yield* NotSignedIn.make({ reason: signInSentence })
   const directory = yield* MemberDirectory
   const member = yield* directory.actorFor(user.value)
@@ -45,7 +46,7 @@ export const actorOf = Effect.fnUntraced(function* (
 export const sessionState = Effect.fnUntraced(function* (asked: {
   readonly user: O.Option<SignedInUser>
   readonly features: SignInFeatures
-}): Effect.fn.Return<SessionState, never, MemberDirectory> {
+}): Effect.fn.Return<SessionState, StorageUnavailable, MemberDirectory> {
   if (O.isNone(asked.user)) {
     return SignedOut.make({ features: asked.features })
   }
@@ -63,7 +64,7 @@ export const sessionState = Effect.fnUntraced(function* (asked: {
  */
 export const membersOfActor = Effect.fnUntraced(function* (): Effect.fn.Return<
   ReadonlyArray<Member>,
-  never,
+  StorageUnavailable,
   CurrentActor | MemberDirectory
 > {
   const actor = yield* CurrentActor

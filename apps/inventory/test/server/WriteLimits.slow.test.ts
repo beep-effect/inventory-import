@@ -57,6 +57,7 @@ import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
@@ -240,6 +241,7 @@ layer(App)("a save of every row of a file of 50,000", (it) => {
       | S.SchemaError
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
@@ -414,6 +416,7 @@ layer(App)("a save of 50,000 rows that waited", (it) => {
       | S.SchemaError
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
@@ -468,6 +471,7 @@ layer(App)("a save of 50,000 Replaces that waited across a match of their cost",
       | S.SchemaError
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
@@ -513,6 +517,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       | S.SchemaError
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportNotFound
       | AlreadyImported
       | DraftBusy

@@ -29,6 +29,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { asCatalogMember, asSessionMember, verdictOn } from "@inventory/model-app/Session"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 
@@ -98,7 +99,7 @@ const nobody = Layer.sync(SessionLookup, () => {
 layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", (it) => {
   it.effect(
     "gives a live read the verdict's end as its expiry",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const expiry: Expiry = { at: undefined }
       const verdict = yield* verdictOn(Headers.empty).pipe(Effect.provideService(CurrentExpiry, expiry))
       expect(verdict.member).toEqual(ana)
@@ -108,7 +109,7 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
 
   it.effect(
     "keeps an earlier expiry another middleware set: one verdict never extends another",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const earlier = Duration.toMillis(Duration.seconds(30))
       const expiry: Expiry = { at: earlier }
       yield* verdictOn(Headers.empty).pipe(Effect.provideService(CurrentExpiry, expiry))
@@ -118,7 +119,7 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
 
   it.effect(
     "judges a command, which has no expiry, all the same",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const verdict = yield* verdictOn(Headers.empty)
       expect(verdict.until).toEqual(aMinuteOn)
     })
@@ -128,7 +129,7 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
 layer(anaUntilAMinuteOn)("the catalog model's Session on the one session lookup", (it) => {
   it.effect(
     "provides the verdict's member and role as the catalog actor, without an agent",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const actor = yield* asCatalogMember(CatalogActor.CurrentActor, Headers.empty)
       expect(actor).toEqual(
         CatalogActor.Actor.make({

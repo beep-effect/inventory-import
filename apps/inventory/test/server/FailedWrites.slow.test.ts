@@ -48,6 +48,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -264,6 +265,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -322,6 +324,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | BadRequestProblem
@@ -364,6 +367,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -408,6 +412,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound

@@ -16,8 +16,8 @@ import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
 
 import { PersonalStageName, StageName, StagePlan } from "./Stage.schema.ts"
+import type { UnknownStage } from "./StagePlan.rules.ts"
 import { planFor } from "./StagePlan.rules.ts"
-import { refusedDies } from "./internal/Deployment.config.ts"
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("InfraStage")
@@ -94,27 +94,31 @@ export declare namespace NotOnThisMachine {
  */
 export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`InfraStage`) {
   /**
-   * Reads Alchemy's stage name and decides its plan. An unknown name, or a personal stage, is a defect: a stack has
-   * one failure a person fixes by a setting (a missing variable), and this is not one.
+   * Reads Alchemy's stage name and decides its plan. An unknown name, or a personal stage, is refused: the person
+   * fixes it by the stage they name, and the refusal says how. A stack hands it to Alchemy as a `ConfigError`
+   * (`refusalsAsConfig`).
    */
-  static readonly plan = Effect.gen(function* () {
-    const stage = yield* Alchemy.Stage
-    const plan = yield* refusedDies(planFor(stage))
-    if (StagePlan.guards.personal(plan)) return yield* Effect.die(StageNotDeployed.make({ stage: plan.stage }))
-    return plan
-  }).pipe(Effect.withSpan("InfraStage.plan"))
+  static readonly plan: Effect.Effect<StagePlan, UnknownStage | StageNotDeployed, Alchemy.Stage> = Effect.gen(
+    function* () {
+      const stage = yield* Alchemy.Stage
+      const plan = yield* Effect.fromResult(planFor(stage))
+      if (StagePlan.guards.personal(plan)) return yield* StageNotDeployed.make({ stage: plan.stage })
+      return plan
+    }
+  ).pipe(Effect.withSpan("InfraStage.plan"))
 
   /**
    * The plan of a personal stage, for the trial of `alchemy dev` and nothing else: the stage is `dev_<user>` and
-   * the command is `alchemy dev`, or it is a defect. The reverse of `plan`, which refuses a personal stage.
+   * the command is `alchemy dev`, or it is refused. The reverse of `plan`, which refuses a personal stage.
    */
-  static readonly personal = Effect.gen(function* () {
-    const stage = yield* Alchemy.Stage
-    const { dev } = yield* AlchemyContext
-    const plan = yield* refusedDies(planFor(stage))
-    if (!StagePlan.guards.personal(plan) || !dev) return yield* Effect.die(NotOnThisMachine.make({ stage: plan.stage }))
-    return plan
-  }).pipe(Effect.withSpan("InfraStage.personal"))
+  static readonly personal: Effect.Effect<StagePlan, UnknownStage | NotOnThisMachine, Alchemy.Stage | AlchemyContext> =
+    Effect.gen(function* () {
+      const stage = yield* Alchemy.Stage
+      const { dev } = yield* AlchemyContext
+      const plan = yield* Effect.fromResult(planFor(stage))
+      if (!StagePlan.guards.personal(plan) || !dev) return yield* NotOnThisMachine.make({ stage: plan.stage })
+      return plan
+    }).pipe(Effect.withSpan("InfraStage.personal"))
 
   /** The plan as a layer, for a test that builds it on its own. A stack is given it with `provided`. */
   static readonly layer = Layer.effect(InfraStage, InfraStage.plan)

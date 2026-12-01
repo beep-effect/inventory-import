@@ -18,6 +18,7 @@ import { OrganizationChoice } from "@inventory/access-contract/Session/values/Or
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import type { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $AccessDomainId } from "../internal/identity.ts"
 import type { AccessMemoryState } from "../internal/memory.ts"
@@ -37,21 +38,23 @@ export interface MemberDirectoryShape {
    * The member a signed-in user acts as: in the organization they chose, or, with none chosen, their earliest
    * membership. Removed from the chosen one: none, so the session stays and the access does not.
    */
-  readonly actorFor: (user: SignedInUser) => Effect.Effect<O.Option<Member>>
+  readonly actorFor: (user: SignedInUser) => Effect.Effect<O.Option<Member>, StorageUnavailable>
   /** The organizations a user belongs to, earliest membership first. */
-  readonly organizationsOf: (user: UserId) => Effect.Effect<ReadonlyArray<OrganizationChoice>>
+  readonly organizationsOf: (user: UserId) => Effect.Effect<ReadonlyArray<OrganizationChoice>, StorageUnavailable>
   /** One organization's people, by name. */
-  readonly inOrganization: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Member>>
+  readonly inOrganization: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Member>, StorageUnavailable>
   /** Those of these users that have an account here, in the order given, each with their memberships. */
-  readonly testAccounts: (users: ReadonlyArray<UserId>) => Effect.Effect<ReadonlyArray<TestAccount>>
+  readonly testAccounts: (users: ReadonlyArray<UserId>) => Effect.Effect<ReadonlyArray<TestAccount>, StorageUnavailable>
   /** One member by id, whatever their organization: the test identity's lookup, where a header names the member. */
-  readonly byId: (member: MemberId) => Effect.Effect<O.Option<Member>>
+  readonly byId: (member: MemberId) => Effect.Effect<O.Option<Member>, StorageUnavailable>
   /**
    * The member as the record holds them now, in the organization named: none once they were removed from it, or
    * when they were never in it. The check a guarded read is to make on every push, through the kernel's
    * `SessionLookup.memberNow`; no read makes it yet.
    */
-  readonly stillIn: (member: Pick<Member, "id" | "organizationId">) => Effect.Effect<O.Option<Member>>
+  readonly stillIn: (
+    member: Pick<Member, "id" | "organizationId">
+  ) => Effect.Effect<O.Option<Member>, StorageUnavailable>
 }
 
 /**

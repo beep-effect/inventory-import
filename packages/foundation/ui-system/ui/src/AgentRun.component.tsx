@@ -13,13 +13,14 @@ import type * as React from "react"
 
 import { statusWords } from "./AgentRun.data.ts"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/collapsible.tsx"
+import { RunStatus } from "./values/RunStatus.value.ts"
 
 /** One thing the agent (or the rules, without a key) did: a past-tense line, and what it read and returned. */
 export interface RunStep {
   readonly id: string
   /** Past tense once done ("Matched 12 columns"), present while running ("Matching columns"). */
   readonly label: string
-  readonly status: "running" | "done" | "failed"
+  readonly status: RunStatus
   /** Tool name and arguments, shown when the person opens the step. */
   readonly input: O.Option<React.ReactNode>
   /** What the step returned or decided. */
@@ -28,11 +29,11 @@ export interface RunStep {
   readonly tag: O.Option<string>
 }
 
-const icons = {
-  running: <LoaderIcon className="animate-spin text-muted-foreground" aria-hidden />,
-  done: <CheckIcon className="text-success-foreground" aria-hidden />,
-  failed: <CircleAlertIcon className="text-destructive" aria-hidden />
-} as const
+const icon = RunStatus.match({
+  running: () => <LoaderIcon className="animate-spin text-muted-foreground" aria-hidden />,
+  done: () => <CheckIcon className="text-success-foreground" aria-hidden />,
+  failed: () => <CircleAlertIcon className="text-destructive" aria-hidden />
+})
 
 /** What `AgentRun` takes: the run's title, which path made the result, and its steps. */
 export type AgentRunProps = {
@@ -46,7 +47,7 @@ export type AgentRunProps = {
  * It is a log the person can audit, not a chat. `producer` says which path made the result ("AI" or "Rules").
  */
 export function AgentRun(props: AgentRunProps) {
-  const running = A.some(props.steps, (step) => step.status === "running")
+  const running = A.some(props.steps, (step) => RunStatus.is.running(step.status))
   return (
     <section aria-label={props.title} className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-4">
@@ -66,7 +67,7 @@ export function AgentRun(props: AgentRunProps) {
                   : "flex min-w-0 items-start gap-2 [&_svg]:mt-1 [&_svg]:size-3.5 [&_svg]:shrink-0"
               }
             >
-              {icons[step.status]}
+              {icon(step.status)}
               <span className="sr-only">{statusWords[step.status]}: </span>
               <span className={hasDetail ? "truncate" : "min-w-0 break-words"}>{step.label}</span>
               {O.match(step.tag, {

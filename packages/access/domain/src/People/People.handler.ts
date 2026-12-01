@@ -20,6 +20,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Said } from "../internal/peopleAudit.ts"
 import { PeopleChange, saidOf } from "../internal/peopleAudit.ts"
@@ -64,7 +65,7 @@ const auditLine: {
  */
 export const listPeople = Effect.fnUntraced(function* (): Effect.fn.Return<
   ReadonlyArray<Person>,
-  never,
+  StorageUnavailable,
   CurrentActor | PeopleStore
 > {
   const actor = yield* CurrentActor
@@ -81,7 +82,11 @@ export const listPeople = Effect.fnUntraced(function* (): Effect.fn.Return<
  */
 export const addPerson = Effect.fnUntraced(function* (
   command: AddPerson
-): Effect.fn.Return<AddPersonOutcome, Forbidden, CurrentActor | PeopleStore | SecureRandom.SecureRandom> {
+): Effect.fn.Return<
+  AddPersonOutcome,
+  Forbidden | StorageUnavailable,
+  CurrentActor | PeopleStore | SecureRandom.SecureRandom
+> {
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
   const account = yield* store.accountByEmail(command.email)
@@ -123,7 +128,7 @@ const personNamed: {
   Effect.fnUntraced(function* (
     store: Pick<PeopleStoreShape, "find">,
     scope: Parameters<PeopleStoreShape["find"]>[0]
-  ): Effect.fn.Return<Person, PersonNotFound> {
+  ): Effect.fn.Return<Person, PersonNotFound | StorageUnavailable> {
     const found = yield* store.find(scope)
     if (O.isNone(found)) return yield* PersonNotFound.make({ reason: personNotFoundSentence })
     return found.value
@@ -141,7 +146,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   readonly command: ChangeRole
 }): Effect.fn.Return<
   Person,
-  Forbidden | PersonNotFound | LastAdmin,
+  Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
   const actor = yield* requireRole("admin")
@@ -178,7 +183,7 @@ export const removePerson = Effect.fnUntraced(function* (
   member: MemberId
 ): Effect.fn.Return<
   void,
-  Forbidden | PersonNotFound | LastAdmin,
+  Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
   const actor = yield* requireRole("admin")

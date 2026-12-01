@@ -47,5 +47,5 @@ status: draft
   middleware. Check: read the migrations; each foreign key to a tenant table includes `organizationId`.
 - **A test proves the second organization sees none of the first's rows.** Check: the test exists and passes.
 - **Another organization starts from nothing, and signing out reloads the page.** A read is kept per member and
-  organization (`@inventory/client/Api`), so nothing read for one is shown for another; a sign-out lets every read go. An agent acts for a person
+  organization (`@inventory/client/Api.runtime`), so nothing read for one is shown for another; a sign-out lets every read go. An agent acts for a person
   and never above their role. Check: switch organization; the network panel shows every list fetched again.

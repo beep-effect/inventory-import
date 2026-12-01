@@ -6,18 +6,8 @@
 
 import * as S from "effect/Schema"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
+import { Confidence } from "./Confidence.value.ts"
 import { ProposalSource } from "./ProposalSource.value.ts"
-
-const Confidence = LiteralKit(["high", "medium", "low"]).annotate({
-  identifier: "Confidence",
-  description: "How sure the source is of its proposal."
-})
-declare namespace Confidence {
-  /** A proposal's confidence on the wire. */
-  export type Encoded = "high" | "medium" | "low"
-}
 
 /** The source and confidence carried by a suggestion's presentation. */
 export class ProposalAttribution extends S.Opaque<ProposalAttribution, { readonly brand: unique symbol }>()(

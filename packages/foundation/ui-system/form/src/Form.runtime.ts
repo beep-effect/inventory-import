@@ -196,7 +196,10 @@ const define =
 
     /**
      * The submit as an atom: `waiting` while it runs, its typed failure kept, and the failure put on the form it was
-     * typed in, each problem on its field. Written with what was typed and that form.
+     * typed in, each problem on its field. Written with what was typed and that form. The refusal goes where a form
+     * opened on one puts it (`onServer`): leaving a box keeps it, and correcting the box clears it. TanStack clears
+     * its `onSubmit` slot on any check but a submit's, a blur among them, so a box's reason went as the person left
+     * the box, and what stood below it moved under their pointer.
      */
     const submit = Atom.fn<Submission<Values, A>>()((submission) =>
       run(submission.values).pipe(
@@ -205,7 +208,7 @@ const define =
             O.match(O.fromUndefinedOr(submission.onDone), { onNone: () => undefined, onSome: (done) => done(result) })
           )
         ),
-        Effect.tapCause((cause) => Effect.sync(() => putProblems(submission.form, "onSubmit", refusal(cause))))
+        Effect.tapCause((cause) => Effect.sync(() => putProblems(submission.form, "onServer", refusal(cause))))
       )
     )
 

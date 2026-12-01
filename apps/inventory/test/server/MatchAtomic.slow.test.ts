@@ -66,6 +66,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -498,6 +499,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -561,6 +563,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -614,6 +617,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -678,6 +682,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -749,6 +754,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -840,6 +846,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -919,6 +926,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1009,6 +1017,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | ImportView
       | UploadNotFound
       | ImportNotFound
@@ -1051,6 +1060,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1092,6 +1102,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1137,6 +1148,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1244,6 +1256,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1287,6 +1300,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1340,6 +1354,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1417,6 +1432,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1501,6 +1517,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1592,6 +1609,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1634,6 +1652,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1666,6 +1685,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | {
@@ -1706,6 +1726,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1758,6 +1779,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported
@@ -1813,6 +1835,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ImportNotFound
       | AlreadyImported

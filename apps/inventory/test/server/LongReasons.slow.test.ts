@@ -57,6 +57,7 @@ import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCount
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
@@ -160,6 +161,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   | FileProblem
   | Forbidden
   | NotSignedIn
+  | StorageUnavailable
   | UploadNotFound
   | ViewNotFound
   | AlreadyImported
@@ -226,6 +228,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ViewNotFound
       | AlreadyImported
@@ -267,6 +270,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
       | FileProblem
       | Forbidden
       | NotSignedIn
+      | StorageUnavailable
       | UploadNotFound
       | ViewNotFound
       | AlreadyImported

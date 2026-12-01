@@ -37,11 +37,11 @@ import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.
 import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, sessionState } from "@inventory/access-domain/Session/Session.handler"
-import type { NotSignedIn } from "@inventory/kernel/AccessError"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import {
@@ -90,7 +90,7 @@ const add: {
     role: Role
   ): Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
-    Forbidden | S.SchemaError,
+    Forbidden | S.SchemaError | StorageUnavailable,
     CurrentActor | PeopleStore | SecureRandom.SecureRandom
   > => Effect.flatMap(S.decodeEffect(AddPerson)({ email, role }), addPerson)
 )
@@ -131,7 +131,8 @@ describe("people", () => {
         | Forbidden
         | Cause.NoSuchElementError
         | AddPersonProblem
-        | Result.Result<Person, AddPersonProblem>,
+        | Result.Result<Person, AddPersonProblem>
+        | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const seen = yield* listPeople().pipe(as(priya))
@@ -203,7 +204,7 @@ describe("people", () => {
       "links the account to a distinct membership and opens each chosen organization",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | NotSignedIn | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError,
+        Forbidden | NotSignedIn | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
         const added = yield* add(elenaAccount.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
@@ -225,7 +226,7 @@ describe("people", () => {
       "names the existing viewer role and leaves one membership and one audit line",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError,
+        Forbidden | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const sam = yield* add("sam@example.test", "viewer").pipe(as(dana), Effect.flatMap(Effect.fromResult))
@@ -250,7 +251,7 @@ describe("people", () => {
       "refuses editors and viewers and preserves the target role and audit trail",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Person | Cause.NoSuchElementError,
+        Person | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const change = changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) })
@@ -274,7 +275,7 @@ describe("people", () => {
       "cannot be demoted or removed; with a second admin the first steps down",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        void | Cause.NoSuchElementError | Forbidden | LastAdmin | PersonNotFound | Person | Member,
+        void | Cause.NoSuchElementError | Forbidden | LastAdmin | PersonNotFound | Person | Member | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom | AccessMemoryRef
       > {
         const role = (role: Role) => ChangeRole.make({ role })
@@ -321,7 +322,7 @@ describe("people", () => {
         // Removed: their account no longer opens this organization, and they cannot be removed twice.
         const user = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))
         const refused = yield* user.pipe(actorOf, Effect.flip)
-        expect(refused.reason).toBe("You are no longer a member of that organization.")
+        expect(refused).toEqual(NotSignedIn.make({ reason: "You are no longer a member of that organization." }))
         const request = yield* Effect.sync(() => expect.unreachable("a removed member cannot act")).pipe(
           as(dana),
           Effect.flip
@@ -411,7 +412,7 @@ describe("people", () => {
       "refuses both writes and keeps the other organization's viewer and both audit trails intact",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Person | void | Cause.NoSuchElementError,
+        Person | void | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const member = danaAtSupply.member.id
@@ -441,7 +442,7 @@ describe("people", () => {
       "lets one linked admin leave while another remains and records one removal",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | PersonNotFound | LastAdmin | Cause.NoSuchElementError,
+        Forbidden | PersonNotFound | LastAdmin | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) }).pipe(as(dana))
@@ -511,7 +512,7 @@ describe("people", () => {
       "gives a conflict without a role when the existing membership cannot be read back",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | S.SchemaError | Cause.NoSuchElementError,
+        Forbidden | S.SchemaError | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
         const result = yield* add("sam@example.test", "editor").pipe(as(dana))

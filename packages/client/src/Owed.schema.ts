@@ -7,7 +7,7 @@
 import type * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
-import { Commit } from "./receipt.schema.ts"
+import { Commit } from "./Receipt.schema.ts"
 
 /** A receipt queued for the page's member. */
 export class Owed extends S.Opaque<Owed, { readonly brand: unique symbol }>()(

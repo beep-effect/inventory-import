@@ -12,11 +12,19 @@ import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
+import * as Schedule from "effect/Schedule"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { RequestId } from "@inventory/kernel/Ids"
 
-import { writeRetry } from "./internal/writeRetry.ts"
+import { isTransient } from "./SayError.rules.ts"
+
+/** A write is sent again twice at most, waiting longer each time, only for a failure that may pass. */
+export const writeRetry = {
+  schedule: Schedule.exponential("400 millis").pipe(Schedule.jittered),
+  times: 2,
+  while: isTransient
+} as const
 
 /**
  * One program against the API as an Effect carrying the runtime's services, for what runs outside an atom: nothing is

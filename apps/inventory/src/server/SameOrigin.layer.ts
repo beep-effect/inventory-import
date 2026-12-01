@@ -12,8 +12,8 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import type * as Types from "effect/Types"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -44,7 +44,7 @@ export const requestSourceOf = ({
     // The address the request was sent to, from the URL the runtime received and from its Host header.
     own: A.dedupe(
       A.map(
-        A.getSomes([O.liftThrowable(() => new URL(request.originalUrl))(), HttpServerRequest.toURL(request)]),
+        A.getSomes([S.decodeOption(S.URLFromString)(request.originalUrl), HttpServerRequest.toURL(request)]),
         (url) => url.origin
       )
     )

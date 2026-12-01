@@ -9,8 +9,9 @@
 import * as O from "effect/Option"
 
 import { confidenceWords, known, unknownSource } from "./ProposalSource.data.ts"
+import { Confidence } from "./values/Confidence.value.ts"
 import type { ProposalAttribution } from "./values/ProposalAttribution.value.ts"
-import type { ProposalSource } from "./values/ProposalSource.value.ts"
+import { ProposalSource } from "./values/ProposalSource.value.ts"
 import type { SourceWords } from "./values/SourceWords.value.ts"
 
 /** What the words below read of an attribution: its source and its confidence, from any value that has both. */
@@ -34,11 +35,17 @@ export const sourceAndConfidence = (fix: Attributed): string => {
  * confidence its source did not give (Benjamin, 2026-11-26).
  */
 export const sourceLead = (fix: Attributed): string => {
-  if (O.contains(fix.by, "rule")) return O.contains(fix.confidence, "low") ? "Rule, low confidence" : "Rule"
-  if (O.contains(fix.by, "person")) return "You"
-  const who = O.contains(fix.by, "model") ? "Model's suggestion" : "Suggestion"
-  return O.match(fix.confidence, {
-    onNone: () => who,
-    onSome: (confidence) => `${who}, ${confidence} confidence`
+  const suggestion = (who: string): string =>
+    O.match(fix.confidence, {
+      onNone: () => who,
+      onSome: (confidence) => `${who}, ${confidence} confidence`
+    })
+  return O.match(fix.by, {
+    onNone: () => suggestion("Suggestion"),
+    onSome: ProposalSource.match({
+      rule: () => (O.exists(fix.confidence, Confidence.is.low) ? "Rule, low confidence" : "Rule"),
+      person: () => "You",
+      model: () => suggestion("Model's suggestion")
+    })
   })
 }

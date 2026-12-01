@@ -16,7 +16,7 @@ import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { makeApiAtoms } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
 
 import { registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"

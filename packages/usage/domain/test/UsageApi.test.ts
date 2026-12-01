@@ -25,6 +25,7 @@ import type * as Domain from "@alchemy.run/domain"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
@@ -46,6 +47,7 @@ type ApiCallError =
   | DayUsedUp
   | NotPermitted
   | NotSignedIn
+  | StorageUnavailable
   | Domain.ConsistencyTimeout
   | RpcClientError
 
