@@ -554,7 +554,7 @@ layer(TestConsole.layer)("failing checks report their own run", (it) => {
         taskId: "//#fresh",
         directory: "",
         logFile: O.none(),
-        execution: TurboExecution.makeOption({ exitCode: 7 })
+        execution: TurboExecution.makeOption({ exitCode: O.some(7), error: O.none() })
       })
     ],
     1,
