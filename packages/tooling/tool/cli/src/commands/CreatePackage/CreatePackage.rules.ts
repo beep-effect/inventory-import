@@ -160,6 +160,9 @@ export const beepOf: (target: PackageTarget) => BeepMeta = PackageTarget.match({
 /**
  * Whether a package has module folders, asked as `laws module-folders` asks it: of the UI package its folder and its
  * `beep` block make (`uiPackageOf`), by `hasModuleFolders`. A context's web layer and a ui-system review package do.
+ * A folder with an `apps/` in its path reads as an app's (`layerOf`), and `uiPackages` keeps an app only where it has a
+ * `src/web/`, which no shell writes: so the law reads such a package as no UI package, and so does the command
+ * (`create-package apps --family drivers` takes no `--module`).
  *
  * @category rules
  */
@@ -167,7 +170,7 @@ export const takesModules = (target: PackageTarget): boolean => {
   const beep = beepOf(target)
   return O.exists(
     uiPackageOf({ dir: folderOf(target), family: O.some(beep.family), layer: beep.layer }),
-    hasModuleFolders
+    (ui) => ui.layer !== "app" && hasModuleFolders(ui)
   )
 }
 

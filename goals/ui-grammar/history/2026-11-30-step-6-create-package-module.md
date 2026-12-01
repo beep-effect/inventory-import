@@ -25,14 +25,18 @@ The command asks what the law asks, not a list of its own:
 - Read that way, of the shells the command offers exactly two have module folders: `--family context --layer web`
   (layer `web`) and `--family ui-system --layer review` (layer `review`, at `packages/foundation/ui-system/<name>`;
   the review region itself sits at `packages/review`, which the command does not make). The other context layers,
-  drivers, foundation, tooling and the ui-system library do not. The command makes no app, so `app` never arises.
+  drivers, foundation, tooling and the ui-system library do not. The command makes no app, but `layerOf` reads any
+  folder with an `apps/` in its path as an app's (`packages/drivers/apps`, `packages/apps/domain`), and `uiPackages`
+  keeps an app only where it has a `src/web/`, which no shell writes. So `takesModules` answers no for layer `app`, as
+  the law does for such a package (a review finding, fixed with a test of four `apps` packages).
 
 ## The argument
 
 `--module <Module>`, an `effect/cli` option declared as `--layer` and `--kind` are (`Flag.String`, optional).
 Schema first: `PackageRequest` gained `module` (an `Option`, its `Encoded` written out), `ContextPackage` and
 `UiSystemPackage` gained `module` (a `ModuleName`, an `Option`: none for the other layers), and `BeepMeta` gained
-`modules`. `ModuleName` is `S.String.check(S.makeFilter(isModuleName))`, and `isModuleName` is the law's own test of
+`modules`. `ModuleName` is `S.String.check(S.isPattern(moduleNamePattern), S.makeFilter(isModuleName))` (the pattern, the
+law's own, steers generation: a test holds that it generates only names the law accepts), and `isModuleName` is the law's own test of
 a name in `beep.modules`, taken out of `listFaults`, which now calls it: one name, no slash, dot or space, never
 `values` or `internal`. Each refusal is a sentence, from `targetOf`, before anything is read or written:
 

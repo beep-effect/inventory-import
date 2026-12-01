@@ -12,7 +12,9 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -31,7 +33,7 @@ import {
   takesModules,
   targetOf
 } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { ModuleName, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { lines } from "./support/sync.ts"
@@ -162,6 +164,33 @@ describe("create-package's first module", () => {
       ["ui-system", "review", true],
       ["ui-system", "library", false]
     ])
+  })
+
+  it("is not asked of a package whose folder holds an apps/, which the law reads as an app with no src/web/", () => {
+    const apps: ReadonlyArray<PackageRequest.Encoded> = [
+      { name: "apps", family: "drivers" },
+      { name: "apps", family: "context", layer: "domain" },
+      { name: "apps", family: "tooling" },
+      { name: "apps", family: "foundation", kind: "primitive" }
+    ]
+    for (const encoded of apps) {
+      const target = made(encoded)
+      expect(takesModules(target)).toBe(false)
+      expect(beepOf(target).modules).toStrictEqual(O.none())
+      expect(
+        A.filter(
+          A.map(filesOf(target), (file) => file.path),
+          Str.startsWith("test/")
+        )
+      ).toStrictEqual(["test/Identity.test.ts"])
+    }
+    expect(Result.isFailure(targetOf(request({ name: "apps", family: "drivers", module: "X" })))).toBe(true)
+  })
+
+  it("names a module by a name that generates only names the law accepts", () => {
+    new TestSchema.Asserts(ModuleName).arbitrary().verifyGeneration()
+    expect(S.is(ModuleName)("Notices")).toBe(true)
+    expect(S.is(ModuleName)("values")).toBe(false)
   })
 
   it("is listed in beep.modules, and the identity test sits in its test folder", () => {

@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: A new package is made by the command
-description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules` with its first test in `test/<Module>/`. The command's slow test holds every family to the laws.
+description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules` with its first test in `test/<Module>/`. Every shell passes `bun run check` with no edit by hand, except that a web or review shell fails `laws module-folders` until its module's first file is written. The command's slow test holds every family to the laws, setting aside that one sentence.
 tags: [engineering]
 status: draft
 ---
@@ -10,11 +10,11 @@ A new package is made by `bun run beep create-package`, never by copying a sibli
 brings the sibling's code, its ledgers' lines and its scripts with it, and misses a list it is not in: the workspaces,
 fallow's projects, the app's two screen lists, the root's tsconfig references and syncpack's sources. The command
 writes the empty shell its family has and puts it in each list, so the new package passes `bun run check` before it
-holds a line of its own. A package with module folders (a context's web layer, a review package) is made with its
-first module: the command takes its name, the package lists it and its first test sits in that module's test folder,
-and the module's first file is the person's to write (see the end of this standard; goals/create-package; the
-decisions are rounds one to four in [the ideal-architecture decisions](../../explorations/ideal-architecture/decisions/),
-and
+holds a line of its own, a web or review shell excepted until its module's first file is written. A package with
+module folders (a context's web layer, a review package) is made with its first module: the command takes its name,
+the package lists it and its first test sits in that module's test folder, and the module's first file is the
+person's to write (see the end of this standard; goals/create-package; the decisions are rounds one to four in
+[the ideal-architecture decisions](../../explorations/ideal-architecture/decisions/), and
 [create-package names a new module package's first module](../../explorations/ideal-architecture/decisions/2026-11-30-create-package-names-a-new-module-packages-first-module.md)).
 
 ## Which package it makes
@@ -41,11 +41,12 @@ folders, `hasModuleFolders`, and which names are folder names, `isModuleName`). 
 
 - **The shell:** the licence, `package.json`, `tsconfig.json` and `tsconfig.test.json`, `vitest.config.ts`, the
   identity composer `src/internal/identity.ts` and one test that it composes; in a UI package it is the one file
-  `internal/` holds (`bun run block-files:check`). The test is `test/Identity.test.ts`, and in a package with module
-  folders `test/<Module>/Identity.test.ts`, whose `package.json` writes `"beep": { …, "modules": ["<Module>"] }`. A package with screens (a context's web
-  layer, every ui-system package) adds `components.json` and `.oxlintrc.json`. A domain adds the three-project vitest
-  config and a `turbo.json` naming the prove and verify inputs, and has no `prove` or `verify` script until its first
-  proof: vitest fails a project that matches no file (round four).
+  `internal/` holds (`bun run block-files:check`). The test is `test/Identity.test.ts`; a package with module folders
+  lists its first module in `package.json` (`"beep": { …, "modules": ["<Module>"] }`) and puts the test at
+  `test/<Module>/Identity.test.ts`. A package with screens (a context's web layer, every ui-system package) adds
+  `components.json` and `.oxlintrc.json`. A domain adds the three-project vitest config and a `turbo.json` naming the
+  prove and verify inputs, and has no `prove` or `verify` script until its first proof: vitest fails a project that
+  matches no file (round four).
 - **The registration:**
   - a `workspaces` pattern, only when none covers the folder;
   - the two projects in `.fallowrc.jsonc`, in order, the comments kept;

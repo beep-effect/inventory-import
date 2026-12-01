@@ -116,7 +116,7 @@ bun run check
   the comments around it stay; the list holds no comment of its own today.
 - The slow test (`test/CreatePackage.slow.test.ts`) makes the twelve packages in a temporary repository through the
   task, with a stand-in install (a real one would write through the linked `node_modules` into this repository), and
-  runs 27 laws, `config-sync --check`, the formatter's check and each package's `check`, `lint` and `test`. The
+  runs 28 laws, `config-sync --check`, the formatter's check and each package's `check`, `lint` and `test`. The
   temporary root carries what those laws read of this repository that no new package brings: empty ledgers, the
   assertion ban's settings without this repository's listed files, the unsafe assertion's package, the app's browser
   script and its project. The `defaults` law's exemptions name this repository's files, so a line saying one is not

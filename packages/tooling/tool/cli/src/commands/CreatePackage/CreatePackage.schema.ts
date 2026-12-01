@@ -17,7 +17,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { SyncFinding } from "../../Sync.schema.ts"
-import { isModuleName } from "../Laws/internal/moduleFoldersCode.ts"
+import { isModuleName, moduleNamePattern } from "../Laws/internal/moduleFoldersCode.ts"
 
 const $I = $RepoCliId.create("commands/CreatePackage/CreatePackage.schema")
 
@@ -165,7 +165,7 @@ export declare namespace PackageName {
  *
  * @category schemas
  */
-export const ModuleName = S.String.check(S.makeFilter(isModuleName)).pipe(
+export const ModuleName = S.String.check(S.isPattern(moduleNamePattern), S.makeFilter(isModuleName)).pipe(
   $I.annoteSchema("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" })
 )
 /** The decoded value of `ModuleName`. */

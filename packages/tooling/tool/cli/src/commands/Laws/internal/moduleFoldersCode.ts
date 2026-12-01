@@ -160,13 +160,21 @@ const moduleLayers: ReadonlyArray<Layer> = ["web", "review", "app"]
 export const hasModuleFolders = (ui: UiPackage): boolean => A.contains(moduleLayers, ui.layer)
 
 /**
+ * The form of a name in `beep.modules`: one name, no slash, dot or space. `isModuleName` asks it, and
+ * `create-package`'s `ModuleName` checks with it so its values are generated in that form.
+ *
+ * @example moduleNamePattern.test("Notices") // true
+ */
+export const moduleNamePattern = /^[^/.\s]+$/
+
+/**
  * Whether a name in `beep.modules` is a folder name of its own: one name, no slash, dot or space, never `values` or
  * `internal`. The law reads no case rule.
  *
  * @example isModuleName("Notices") // true
  */
 export const isModuleName = (module: string): boolean =>
-  /^[^/.\s]+$/.test(module) && module !== valuesFolder && module !== internalFolder
+  moduleNamePattern.test(module) && module !== valuesFolder && module !== internalFolder
 
 /**
  * A context's name as the stem of its own files: `catalog` is `Catalog`, `stock-count` is `StockCount`.
