@@ -2,7 +2,8 @@
  * What the screen says once a group's undo has landed (explorations/alchemy-domain, "Group undo, changed row" and "A
  * warning before a group's undo"; decisions/2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo):
  * each row of the group that another person changed after the group keeps that decision whole, and is named with the
- * name recorded at that person's press, "Row 14 was changed by Dana and stays".
+ * name recorded at that person's press, "Row 14 was changed by Dana and stays", or without the name where none was
+ * recorded, "Row 14 was changed and stays".
  *
  * @packageDocumentation
  */
@@ -73,8 +74,25 @@ describe("staysAfterUndo", () => {
     ).toStrictEqual([])
   })
 
-  it("invents no wording for a row with no recorded name: nothing is said for it", () => {
-    expect(staysAfterUndo({ before, after: { ...after, namesByChange: {} }, undone: 5, me: ana })).toStrictEqual([])
+  it("says the sentence without the name for a row whose change has no recorded name", () => {
+    // A change saved before #407 carries no name (decisions/2026-11-30-an-undo-sentence-with-no-recorded-name-drops-only-the-name).
+    expect(staysAfterUndo({ before, after: { ...after, namesByChange: {} }, undone: 5, me: ana })).toStrictEqual([
+      "Row 14 was changed and stays"
+    ])
+  })
+
+  it("names the rows it can and drops only the name where none was recorded", () => {
+    const two = {
+      own: {
+        "row-14": after.own["row-14"],
+        "row-12": { change: 7, madeOn: 1, by: "member-marcus" }
+      },
+      namesByChange: after.namesByChange
+    }
+    expect(staysAfterUndo({ before, after: two, undone: 5, me: ana })).toStrictEqual([
+      "Row 12 was changed and stays",
+      "Row 14 was changed by Dana Whitfield and stays"
+    ])
   })
 
   it("names each changed row in the file's order", () => {

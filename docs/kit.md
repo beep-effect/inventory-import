@@ -339,7 +339,7 @@ const save = useAtomSet(saveRecord)
 <Button type="submit" disabled={saving}>{saving ? "Saving" : "Save"}</Button>
 ```
 
-- **A read** (`makeApiAtoms(tag).query` in `@inventory/client/Api`) is an atom made once at module level. What it
+- **A read** (`makeApiAtoms(tag).query` in `@inventory/client/Api`) is an atom made once in the module's `.atoms.ts`. What it
   answered is kept for five minutes after the last screen stops reading it (`keepUnwatched`), so a screen change or a
   remount shows it at once and asks again behind it; one more try only for a failure that may pass (`isTransient`: the
   network, a server error, "too many requests"), never for a refusal. A read is kept per member and organization, so

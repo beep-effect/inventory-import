@@ -57,6 +57,7 @@
   },
   "beep": {
     "family": "ui-system",
-    "layer": "review"
+    "layer": "review",
+    "modules": []
   }
 }

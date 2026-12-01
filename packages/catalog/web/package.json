@@ -85,6 +85,9 @@
   "beep": {
     "family": "context",
     "context": "catalog",
-    "layer": "web"
+    "layer": "web",
+    "modules": [
+      "Notices"
+    ]
   }
 }
