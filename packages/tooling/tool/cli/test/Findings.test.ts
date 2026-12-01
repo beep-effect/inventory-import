@@ -722,7 +722,9 @@ members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, patternKeys
       place: "packages/catalog/web/package.json:41",
       key: "./*.value",
       layer: "web",
-      opened: ["screen", "component"]
+      opened: ["screen", "component"],
+      who: "a web package",
+      source: "Kinds.schema.ts, exportedBy"
     }),
     'err: packages/catalog/web/package.json:41  "./*.value" is not the pattern key of a kind a web package opens (screen, component; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out'
   ],

@@ -1734,6 +1734,10 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
       refused(hook, 'import { createContext } from "react"\nexport const FormContext = createContext(null)\n', {})
     ).toEqual(["FormContext"])
     expect(refused(hook, "export const useForm = () => 1\nexport const limit = 3\n", {})).toEqual(["limit"])
+    // A name taken apart from a call passes only beside a use<X> name of the same destructuring, not beside any hook.
+    expect(refused(hook, "export const { aThing } = makeX()\nexport const useB = () => 1\n", {})).toEqual(["aThing"])
+    // Names taken apart from an object written out are no context, whatever stands beside them.
+    expect(refused(hook, "export const { limit, useX } = { limit: 3, useX: () => 1 }\n", {})).toEqual(["limit"])
   })
 
   it("sends a lowercase context a component file exports beside a hook to the hook file", () => {

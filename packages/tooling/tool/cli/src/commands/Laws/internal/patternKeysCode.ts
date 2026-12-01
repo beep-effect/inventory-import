@@ -3,7 +3,8 @@
  * against the registry of kinds (explorations/ideal-architecture, 2026-11-29, a UI package exports one pattern key per
  * kind; 2026-11-30, a slice's web package opens the kinds the app reads). A key is kept when it is `./package.json`, a
  * named exception (`patternKeysExceptions`), a key into the kit's vendored folders (`laws exports` holds those), or the
- * pattern key the registry's maker writes (`patternKey`) for a kind whose `exportedBy` names the package's layer.
+ * pattern key the registry's maker writes (`patternKey`) for a kind whose `exportedBy` names the package's layer and,
+ * for a package with its own row (`libraryOpens`: the kit and the form package), a kind that row names.
  * Every other key is one of four: a key that names one file (an exact key, which the law's ledger may list), a pattern
  * of an opened kind with another target, a pattern of no kind the layer opens, or a target that is not one path.
  *
@@ -25,7 +26,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Layer, endingOf, kinds, patternKey } from "../Kinds.schema.ts"
-import { isVendoredUi, kitFolder } from "./uiPackages.ts"
+import { isVendoredUi, kitFolder, libraryOpens } from "./uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/patternKeysCode")
 
@@ -330,7 +331,10 @@ export const readKey = ({
   if (!Str.includes("*")(key) && !Str.includes("*")(target))
     return KeyReading.cases.Exact.make({ target, file: targetFile({ dir: folder, target }) })
   return PatternReading.match(readPatternKey({ key, target, layer }), {
-    Opened: () => KeyReading.cases.Kept.make({ as: "opened" }),
+    Opened: ({ kind }) =>
+      A.contains(openedIn({ dir: folder, layer }), kind)
+        ? KeyReading.cases.Kept.make({ as: "opened" })
+        : KeyReading.cases.NotOpened.make({}),
     WrongTarget: ({ wanted }) => KeyReading.cases.WrongTarget.make({ target, wanted }),
     NotOpened: () => KeyReading.cases.NotOpened.make({})
   })
@@ -348,23 +352,72 @@ export const openedBy = (layer: Layer): ReadonlyArray<string> =>
   )
 
 /**
- * What to write instead of an exact key whose target is `target`, in a package of layer `layer`: the pattern key of
- * the kind its ending names when the layer opens it; otherwise why no key may name it yet.
+ * The package's own row of kinds (`libraryOpens`), if it has one.
  *
- * @example exactAdvice({ target: "./src/Upload.atoms.ts", layer: "web" }) // 'write the kind\'s one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src'
+ * @example ownRow("packages/foundation/ui-system/form/") // O.some(the form package's row)
+ */
+export const ownRow = (dir: string): O.Option<ReadonlyArray<string>> =>
+  O.map(
+    A.findFirst(libraryOpens, (row) => row.dir === bareFolder(dir)),
+    (row) => row.kinds
+  )
+
+/**
+ * The kinds the package in `dir`, of layer `layer`, opens, in the registry's order: its layer's, narrowed to its own
+ * row where it has one. A row never opens a kind its layer does not.
+ *
+ * @example openedIn({ dir: "packages/foundation/ui-system/form", layer: "library" }) // ["value", "rules", "atoms", "runtime", "browser"]
+ */
+export const openedIn = ({ dir, layer }: { readonly dir: string; readonly layer: Layer }): ReadonlyArray<string> =>
+  O.match(ownRow(dir), {
+    onNone: () => openedBy(layer),
+    onSome: (row) => A.filter(openedBy(layer), (kind) => A.contains(row, kind))
+  })
+
+/**
+ * Who opens a package's kinds, in words, and where that is written: the package itself by its row of `libraryOpens`,
+ * else every package of its layer by the registry's `exportedBy`.
+ *
+ * @example openerOf({ dir: "packages/catalog/web", layer: "web" }) // { who: "a web package", source: "Kinds.schema.ts, exportedBy" }
+ */
+export const openerOf = ({
+  dir,
+  layer
+}: {
+  readonly dir: string
+  readonly layer: Layer
+}): { readonly who: string; readonly source: string } =>
+  O.isSome(ownRow(dir))
+    ? { who: "this package", source: "its row of libraryOpens, uiPackages.ts" }
+    : { who: `a ${layer} package`, source: "Kinds.schema.ts, exportedBy" }
+
+/**
+ * What to write instead of an exact key whose target is `target`, in the package in `dir`, of layer `layer`: the
+ * pattern key of the kind its ending names when the package opens it; otherwise why no key may name it yet.
+ *
+ * @example exactAdvice({ target: "./src/Upload.atoms.ts", dir: "packages/catalog/web", layer: "web" }) // 'write the kind\'s one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src'
  * @category rules
  */
-export const exactAdvice = ({ target, layer }: { readonly target: string; readonly layer: Layer }): string => {
-  const opened = openedBy(layer)
+export const exactAdvice = ({
+  target,
+  dir,
+  layer
+}: {
+  readonly target: string
+  readonly dir: string
+  readonly layer: Layer
+}): string => {
+  const opened = openedIn({ dir, layer })
+  const { who, source } = openerOf({ dir, layer })
   if (A.isReadonlyArrayEmpty(opened))
     return `a ${layer} package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (8 to 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package`
   return O.match(endingOf(target), {
     onNone: () =>
-      `the file has no kind's ending: give it the ending of a kind a ${layer} package opens (${A.join(opened, ", ")}), and that kind's pattern key reaches it`,
+      `the file has no kind's ending: give it the ending of a kind ${who} opens (${A.join(opened, ", ")}), and that kind's pattern key reaches it`,
     onSome: (ending) =>
       A.contains(opened, ending)
         ? `write the kind's one key, "${patternKey(ending)[0]}": "${patternKey(ending)[1]}", and import the file by its path under src`
-        : `a ${layer} package does not open a .${ending} file (Kinds.schema.ts, exportedBy): move what other packages read into a kind it opens (${A.join(opened, ", ")}), or keep it inside the package`
+        : `${who} does not open a .${ending} file (${source}): move what other packages read into a kind it opens (${A.join(opened, ", ")}), or keep it inside the package`
   })
 }
 

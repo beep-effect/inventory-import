@@ -308,9 +308,10 @@ const opensToTheApp: ReadonlyArray<Layer> = ["web"]
 /**
  * A library opens the kinds other packages read of the kit and the form package (goals/ui-grammar, step 8): the kit
  * opens component, atoms, rules, browser, data and hook (the vendored sonner reads `useTheme` through its key), the form
- * package rules, value, runtime, atoms and browser. The union is the layer's; each package writes the keys of its own
- * subset, since `laws pattern-keys` refuses only a key of a kind its layer does not open and never asks for one.
- * `@beep/browser`, a library too, opens browser and runtime.
+ * package rules, value, runtime, atoms and browser. The union is the layer's, the most a library may open; each of the
+ * two packages opens only its own row (`libraryOpens`, `internal/uiPackages.ts`), which `laws pattern-keys` reads
+ * before this one, so the form package's `./*.component` is refused. `@beep/browser`, a library too, opens browser and
+ * runtime.
  */
 const opensToOthers: ReadonlyArray<Layer> = ["library"]
 
