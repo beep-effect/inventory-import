@@ -41,16 +41,7 @@ export const TakeBackPreviewStoreMemory: Layer.Layer<TakeBackPreviewStore, never
       ): Effect.fn.Return<TakeBackPreviewRead, StorageUnavailable> {
         const state = yield* confirms.takeBackState(self, organizationId)
         const counts = yield* confirms.takeBackCounts(self, organizationId)
-        return TakeBackPreviewRead.make({
-          removable: state.removable,
-          restorable: state.restorable,
-          changed: state.changed,
-          changedCount: state.changedCount,
-          kept: state.kept,
-          keptCount: state.keptCount,
-          changedCreatedCount: counts.kept,
-          changedReplacedCount: counts.keptReplaced
-        })
+        return TakeBackPreviewRead.fromState({ state, counts })
       })
     )
     return TakeBackPreviewStore.of({ preview })

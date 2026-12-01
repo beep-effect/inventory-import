@@ -269,6 +269,9 @@ const variable = (name: string) => Config.option(Config.String(name)).pipe(Confi
  *
  * @category use-cases
  */
+// The user's id as `id -u` prints it: a whole number, the line's white space around it.
+const Uid = S.Trim.pipe(S.decodeTo(S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0))))
+
 export const schemaIdiomState = Effect.fn("EditHook.schemaIdiomState")(function* (
   root: string
 ): Effect.fn.Return<O.Option<string>, RepoError | PlatformError.PlatformError | Config.ConfigError, Repo | Platform> {
@@ -282,8 +285,9 @@ export const schemaIdiomState = Effect.fn("EditHook.schemaIdiomState")(function*
     () => "/tmp"
   )
   const id = yield* repo.run("id", ["-u"])
-  const uid = Number(Str.trim(id.stdout))
-  if (id.code !== 0 || !Number.isInteger(uid)) return O.none()
+  const read = yield* S.decodeEffect(Uid)(id.stdout).pipe(Effect.option)
+  if (id.code !== 0 || O.isNone(read)) return O.none()
+  const uid = read.value
   const folder = path.join(under, `beep-schema-idiom-${uid}`)
   yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 })
   const info = yield* fs.lstat(folder)

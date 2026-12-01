@@ -15,6 +15,8 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -40,10 +42,10 @@ import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/Suggestion
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
-import { auditLine, lineOf } from "./internal/auditLine.ts"
+import { auditLine } from "./internal/auditLine.ts"
 import { storageRefused } from "./internal/storage.ts"
 
-// A suggestion as its table's columns hold it; `suggestionFromStored` reads it and `suggestionToStored` writes it.
+// A suggestion as its table's columns hold it; `SuggestionColumns` reads it and writes it.
 const noRowId = "" as const
 class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -67,6 +69,27 @@ class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
   }).annotate({ description: "A suggestion as its table holds it: the row id is empty, not null, for a column" })
 ) {}
 
+// A suggestion through its table's columns, by the contract's two mappers: a row that says no whole suggestion (a
+// column one with no position, a row's with no row) is no suggestion, and the read below never selects one.
+const SuggestionColumns = Stored.pipe(
+  S.decodeTo(
+    S.toType(Suggestion),
+    SchemaTransformation.transformEffect({
+      decode: (row) =>
+        Effect.fromOption(suggestionFromStored(row)).pipe(
+          Effect.mapError(
+            () => new SchemaIssue.InvalidValue({ message: "The stored row says no whole suggestion" }, O.some(row))
+          )
+        ),
+      encode: (suggestion) => Effect.succeed(Stored.make(suggestionToStored(suggestion)))
+    })
+  ),
+  S.annotate({
+    identifier: "SuggestionColumns",
+    description: "A suggestion as the columns of importSuggestion hold it"
+  })
+)
+
 /** `SuggestionStore` on D1. */
 export const SuggestionStoreD1 = Layer.effect(
   SuggestionStore,
@@ -77,7 +100,7 @@ export const SuggestionStoreD1 = Layer.effect(
 
     const findAll = SqlSchema.findAll({
       Request: S.Struct({ org: OrganizationId, id: S.String }),
-      Result: Stored,
+      Result: SuggestionColumns,
       execute: (r) => sql`SELECT id,
                                  kind,
                                  rowId,
@@ -93,6 +116,8 @@ export const SuggestionStoreD1 = Layer.effect(
                           FROM importSuggestion
                           WHERE organizationId = ${r.org}
                             AND importId = ${r.id}
+                            AND (CASE WHEN kind = 'column' THEN columnIndex IS NOT NULL
+                              ELSE rowId <> '' AND rowNumber IS NOT NULL END)
                           ORDER BY createdAt, id`
     })
 
@@ -103,7 +128,7 @@ export const SuggestionStoreD1 = Layer.effect(
         importId: S.String,
         actor: MemberId,
         at: D1Instant,
-        row: Stored
+        row: SuggestionColumns
       }),
       Result: S.Array(S.Struct({ id: S.String })),
       execute: (r) => sql`INSERT INTO importSuggestion (id, organizationId, importId, kind, rowId, rowNumber, field,
@@ -136,8 +161,7 @@ export const SuggestionStoreD1 = Layer.effect(
           self: ImportId,
           organizationId: OrganizationId
         ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError> {
-          const rows = yield* findAll({ org: organizationId, id: self })
-          return A.getSomes(A.map(rows, suggestionFromStored))
+          return yield* findAll({ org: organizationId, id: self })
         },
         storageRefused({ step: "Suggestions.list", during: "read" })
       )
@@ -145,17 +169,17 @@ export const SuggestionStoreD1 = Layer.effect(
 
     const store: SuggestionStoreShape["store"] = Effect.fn("Suggestions.store")(
       function* (write: StoreSuggestions): Effect.fn.Return<ReadonlyArray<Suggestion>, D1Error> {
-        const audit = lineOf(write.audit)
+        const audit = write.audit
         // One batch: the audit line and every suggestion land together or not at all.
         const answers = yield* batch([
           line(audit),
           ...A.map(write.suggestions, (suggestion) =>
             insert({
-              org: audit.org,
+              org: audit.organizationId,
               importId: write.draft,
-              actor: audit.actor,
-              at: audit.at,
-              row: Stored.make(suggestionToStored(suggestion), { disableChecks: true })
+              actor: audit.actorId,
+              at: audit.createdAt,
+              row: suggestion
             })
           )
         ])

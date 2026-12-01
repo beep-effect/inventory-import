@@ -8,7 +8,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 
@@ -54,21 +53,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
       ): Effect.fn.Return<StoredDecisions, S.SchemaError | SqlError.SqlError> {
         const saves = yield* findSaves(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
         const rows = yield* findDecisions(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
-        const decisions = {
-          decisions: R.fromEntries(A.map(rows, (row) => [row.rowId, row.decisionJson] as const)),
-          authors: R.fromEntries(A.map(rows, (row) => [row.rowId, row.decidedByName] as const)),
-          deciders: R.fromEntries(A.map(rows, (row) => [row.rowId, row.decidedById] as const)),
-          savedAt: R.fromEntries(A.map(rows, (row) => [row.rowId, row.savedRevision] as const)),
-          // A row stored before who last saved it was kept has no name: it cannot say, and is never the sender's.
-          lastSavedBy: R.fromEntries(
-            A.flatMap(rows, (row) => A.map(A.fromOption(row.lastSavedById), (id) => [row.rowId, id] as const))
-          ),
-          lastSavedOn: R.fromEntries(A.map(rows, (row) => [row.rowId, row.lastSavedRevision] as const))
-        }
-        return O.match(A.head(saves), {
-          onNone: () => StoredDecisions.make(decisions),
-          onSome: ({ saves }) => StoredDecisions.make({ ...decisions, saves })
-        })
+        return StoredDecisions.fromRows({ rows, saves: O.map(A.head(saves), (row) => row.saves) })
       },
       storageRefused({ step: "Imports.decisions", during: "read" })
     )

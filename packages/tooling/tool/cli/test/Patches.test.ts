@@ -154,26 +154,33 @@ const packed: {
 const checked = Effect.map(patchesCheck(), (findings) => printed(render(patchesCheckSentence)(findings)))
 
 describe("a patch's header", () => {
-  it("is the fields above the diff, a line that starts with a space continuing the one above", () => {
-    const read = readPatch(patch("1.0.0"))
-    expect(patchReadGuards.Complete(read)).toBe(true)
-    expect(O.getOrUndefined(patchHeader(read))).toMatchObject({
-      package: "left",
-      appliesTo: "1.0.0",
-      upstream: "not yet reported",
-      why: "It says a, and the app needs b: nothing else says b.",
-      removeWhen: "The library says b.",
-      test: "test/left/SaysB.test.ts"
+  it.effect(
+    "is the fields above the diff, a line that starts with a space continuing the one above",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const read = yield* readPatch(patch("1.0.0"))
+      expect(patchReadGuards.Complete(read)).toBe(true)
+      expect(O.getOrUndefined(patchHeader(read))).toMatchObject({
+        package: "left",
+        appliesTo: "1.0.0",
+        upstream: "not yet reported",
+        why: "It says a, and the app needs b: nothing else says b.",
+        removeWhen: "The library says b.",
+        test: "test/left/SaysB.test.ts"
+      })
+      expect(read.touched).toEqual(["index.js"])
     })
-    expect(read.touched).toEqual(["index.js"])
-  })
+  )
 
-  it("names each field that is missing or empty, and says when there is no header at all", () => {
-    const partly = readPatch(`Package: left\nWhy:\n${diff("a", "b")}`)
-    expect(patchReadGuards.Incomplete(partly)).toBe(true)
-    expect(partly).toMatchObject({ missing: ["Applies-to", "Upstream", "Why", "Remove-when", "Test"] })
-    expect(patchReadGuards.Absent(readPatch(diff("a", "b")))).toBe(true)
-  })
+  it.effect(
+    "names each field that is missing or empty, and says when there is no header at all",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const partly = yield* readPatch(`Package: left\nWhy:\n${diff("a", "b")}`)
+      expect(patchReadGuards.Incomplete(partly)).toBe(true)
+      expect(partly).toMatchObject({ missing: ["Applies-to", "Upstream", "Why", "Remove-when", "Test"] })
+      const none = yield* readPatch(diff("a", "b"))
+      expect(patchReadGuards.Absent(none)).toBe(true)
+    })
+  )
 
   it("is carried to another resolution by its one line", () => {
     expect(withAppliesTo("vendor/left-bbb.tgz")(patch("vendor/left-aaa.tgz"))).toBe(patch("vendor/left-bbb.tgz"))

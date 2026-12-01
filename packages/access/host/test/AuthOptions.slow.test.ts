@@ -5,9 +5,11 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { betterAuth } from "better-auth"
@@ -74,6 +76,37 @@ it.effect(
         userAgent: "session-parity-test"
       })
     )
+  })
+)
+
+it.effect(
+  "signs in with no organization when the earliest membership's organization does not decode",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    const store = makeStore()
+    const auth = betterAuth(authOptions({ ...choices, database: memoryAdapter(store), secret, rateLimit: false }))
+    const signedUp = yield* Effect.tryPromise({
+      try: () =>
+        auth.api.signUpEmail({ body: { name: "Ada", email: "ada@example.test", password: "my-long-password" } }),
+      catch: rejectedAuthCall
+    })
+    store["member"] = [
+      {
+        id: "unreadable",
+        userId: signedUp.user.id,
+        // Not an id the app reads: a space and a slash.
+        organizationId: "org north/1",
+        role: "admin",
+        createdAt: DateTime.makeUnsafe(1000).pipe(DateTime.toDateUtc)
+      }
+    ]
+    const signedIn = yield* Effect.tryPromise({
+      try: () => auth.api.signInEmail({ body: { email: "ada@example.test", password: "my-long-password" } }),
+      catch: rejectedAuthCall
+    })
+    const sessions = store["session"]
+    assertDefined(sessions)
+    const opened = A.findFirst(sessions, (session) => session["token"] === signedIn.token)
+    expect(opened).toEqual(O.some(expect.not.objectContaining({ activeOrganizationId: expect.anything() })))
   })
 )
 

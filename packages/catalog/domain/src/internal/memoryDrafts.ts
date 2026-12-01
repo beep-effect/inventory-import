@@ -14,6 +14,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -44,7 +45,7 @@ import { Draft } from "../Import/values/Draft.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import type { ItemsAsRead } from "../Import/values/ItemsAsRead.value.ts"
-import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
+import { SavedDecisionRow, StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import type { MemDecision, MemDraft } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
@@ -382,14 +383,14 @@ export const memoryDrafts = ({
           onNone: A.empty<MemDecision>,
           onSome: (entry) => entry.decisions
         })
-        return StoredDecisions.make({
-          decisions: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.decision] as const)),
-          authors: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.author] as const)),
-          deciders: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.authorId] as const)),
-          savedAt: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.savedAt] as const)),
-          lastSavedBy: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.lastSavedBy] as const)),
-          lastSavedOn: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.lastSavedOn] as const)),
-          ...R.getSomes({ saves: O.map(found, (entry) => entry.saves) })
+        return StoredDecisions.fromRows({
+          rows: A.map(stored, (entry) =>
+            SavedDecisionRow.make({
+              ...Struct.pick(entry, ["rowId", "decision", "author", "authorId", "savedAt", "lastSavedOn"]),
+              lastSavedBy: O.some(entry.lastSavedBy)
+            })
+          ),
+          saves: O.map(found, (entry) => entry.saves)
         })
       })
     )

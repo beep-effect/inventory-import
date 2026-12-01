@@ -4,10 +4,43 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+
+/**
+ * One row's saved decision as a store reads it back: the decision, who made it (name and member id), the revision it
+ * was saved at, and who last saved the row and on which revision. A row stored before who last saved it was kept has
+ * no one: it cannot say, and is never the sender's.
+ */
+export class SavedDecisionRow extends S.Opaque<SavedDecisionRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowId: S.String,
+    decision: RowDecision,
+    author: S.String,
+    authorId: S.String,
+    savedAt: S.Finite,
+    lastSavedBy: S.Option(S.String),
+    lastSavedOn: S.Finite
+  }).annotate({ identifier: "SavedDecisionRow", description: "One row's saved decision, as a store reads it back" })
+) {}
+/** `SavedDecisionRow` on the wire. */
+export declare namespace SavedDecisionRow {
+  export interface Encoded {
+    readonly rowId: string
+    readonly decision: RowDecision.Encoded
+    readonly author: string
+    readonly authorId: string
+    readonly savedAt: number
+    readonly lastSavedBy: O.Option<string>
+    readonly lastSavedOn: number
+  }
+}
 
 /**
  * The saved draft of a review, who last decided each row, and the revision that decision was saved at: a row decided
@@ -39,7 +72,31 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
       S.withConstructorDefault(Effect.succeed(0))
     )
   }).annotate({ description: "The saved draft, its authors and save revisions." })
-) {}
+) {
+  /**
+   * The saved draft from its rows as a store reads them, and the count of saves when the import is stored.
+   *
+   * @example StoredDecisions.fromRows({ rows: [], saves: O.none() }).saves // 0
+   */
+  static readonly fromRows = (stored: {
+    readonly rows: ReadonlyArray<SavedDecisionRow>
+    readonly saves: O.Option<number>
+  }): StoredDecisions => {
+    const byRow = <B>(value: (row: SavedDecisionRow) => B): Record<string, B> =>
+      R.fromEntries(A.map(stored.rows, (row) => [row.rowId, value(row)] as const))
+    return StoredDecisions.make({
+      decisions: byRow((row) => row.decision),
+      authors: byRow((row) => row.author),
+      deciders: byRow((row) => row.authorId),
+      savedAt: byRow((row) => row.savedAt),
+      lastSavedBy: R.fromEntries(
+        A.flatMap(stored.rows, (row) => A.map(A.fromOption(row.lastSavedBy), (id) => [row.rowId, id] as const))
+      ),
+      lastSavedOn: byRow((row) => row.lastSavedOn),
+      ...R.getSomes({ saves: stored.saves })
+    })
+  }
+}
 /** `StoredDecisions` on the wire. */
 export declare namespace StoredDecisions {
   export interface Encoded {

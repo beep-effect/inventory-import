@@ -18,6 +18,7 @@ import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import { Acting } from "./importRows.ts"
 import { storageRefused } from "./storage.ts"
 
 /** The member that removes an import. */
@@ -29,7 +30,7 @@ export const removingOf = (
     }
   }
 ) => {
-  const { sql, batch, random, now, acting, Scope, Ids, RemoveRequest, stillOpen } = deps
+  const { sql, batch, random, now, Scope, Ids, RemoveRequest, stillOpen } = deps
 
   // -- Removing an import nobody needs --------------------------------------------------------------------
 
@@ -84,7 +85,7 @@ export const removingOf = (
           removedLine(
             RemoveRequest.make(
               {
-                ...acting(actor),
+                ...Acting.ofMember(actor),
                 id: draft.id,
                 activity,
                 detail: `${draft.fileName}: ${rows}, ${O.isNone(draft.importedAt) ? "nothing had been imported" : "every item it created had been taken back"}`,

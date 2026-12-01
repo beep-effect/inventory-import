@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 import type { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 
+import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
+
 /**
  * What a take-back of every confirm still in force would do now.
  *
@@ -50,7 +52,27 @@ export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonl
     identifier: "TakeBackPreviewRead",
     description: "What taking the import back would do now, over every confirm still in force"
   })
-) {}
+) {
+  /**
+   * The preview from what a take-back would do now and the two counts of the changed items, read at one moment.
+   *
+   * @example TakeBackPreviewRead.fromState({ state, counts }).changedCreatedCount === counts.kept
+   */
+  static readonly fromState = (read: {
+    readonly state: TakeBackState
+    readonly counts: TakeBackCounts
+  }): TakeBackPreviewRead =>
+    TakeBackPreviewRead.make({
+      removable: read.state.removable,
+      restorable: read.state.restorable,
+      changed: read.state.changed,
+      changedCount: read.state.changedCount,
+      kept: read.state.kept,
+      keptCount: read.state.keptCount,
+      changedCreatedCount: read.counts.kept,
+      changedReplacedCount: read.counts.keptReplaced
+    })
+}
 /**
  * The encoded side of `TakeBackPreviewRead`: the same fields.
  *
