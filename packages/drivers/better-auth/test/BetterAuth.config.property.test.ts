@@ -28,7 +28,9 @@ describe("the public auth origin", () => {
     { part: "password", address: "https://:password@app.example" },
     { part: "path", address: "https://app.example/accounts" },
     { part: "query", address: "https://app.example?view=accounts" },
-    { part: "fragment", address: "https://app.example#accounts" }
+    { part: "fragment", address: "https://app.example#accounts" },
+    { part: "empty query", address: "https://app.example?" },
+    { part: "empty fragment", address: "https://app.example#" }
   ])("rejects a URL with a forbidden $part, in the origin's own words", ({ address }) =>
     origins.decoding().failEffect(new URL(address), "Expected an http or https origin, such as https://app.example.com")
   )

@@ -79,11 +79,9 @@ describe("row completion at entry", () => {
       id: "one",
       line: 2,
       cells: { name: "File" },
-      problem: Problem.makeOption({
-        kind: "fix",
-        column: O.some("missing"),
-        fix: O.some(fix)
-      })
+      standing: ReviewRow.standingOf(
+        Problem.makeOption({ kind: "fix", answer: { kind: "fix", column: O.some("missing"), fix: fix } })
+      )
     })
     const rows = [row]
     const rechecks: Array<Readonly<Record<string, string>>> = []

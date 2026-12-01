@@ -27,13 +27,14 @@ import { query } from "@beep/browser/Dom.browser"
 import { choicesOf } from "../ReviewDraft.rules.ts"
 import type { Region, RegionTable } from "../ReviewRegion.atoms.ts"
 import { density as keptDensity } from "../ReviewRegion.atoms.ts"
-import type { FixGroup, RowView } from "../ReviewRegion.schema.ts"
-import { Entry } from "../ReviewRegion.schema.ts"
+import type { FixGroup } from "../ReviewRegion.schema.ts"
+import { ColumnSize, Entry, FilterId, RowView } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { actionsFit, expander, fillLeast, measureNeeds, statusFit } from "./GridWidths.rules.ts"
 import { AtomContext } from "./atomContext.adapter.ts"
 import { $ReviewId } from "./identity.ts"
 import { regionLayout } from "./parts.tsx"
+import { Layout } from "./schema/vocabulary.ts"
 import { planColumns, priorityOf, sameColumnPlan } from "./sizing.ts"
 import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
 
@@ -260,16 +261,16 @@ const makeGrid: {
   const showStatus = Atom.readable((get) => {
     const filter = get(region.filter)
     return (
-      filter !== "auto" &&
-      filter !== "needs" &&
-      A.some(get(table.ordered), (view) => view.status !== "ready" || O.isSome(view.decided))
+      !FilterId.is.auto(filter) &&
+      !FilterId.is.needs(filter) &&
+      A.some(get(table.ordered), (view) => !RowView.guards.ready(view) || O.isSome(view.decided))
     )
   })
   const statusWidth = Atom.readable((get) =>
     get(showStatus) ? statusFit({ views: get(region.list), kinds: get(region.kinds), words: get(region.words) }) : 0
   )
   const actionsWidth = Atom.readable((get) =>
-    get(regionLayout) === "narrow"
+    Layout.is.narrow(get(regionLayout))
       ? 0
       : actionsFit({
           entries: get(table.lines),
@@ -297,7 +298,10 @@ const makeGrid: {
   // Every row that needs the person or cannot be fixed here says why, in its own column after the name and status.
   // So does every row left out: the Left out view says why as All does.
   const reasons = Atom.readable((get) =>
-    A.some(get(region.list), (view) => view.status === "needs" || view.status === "cannot" || view.status === "out")
+    A.some(
+      get(region.list),
+      (view) => RowView.guards.needs(view) || RowView.guards.cannot(view) || RowView.guards.out(view)
+    )
   )
   const shownColumns = Atom.readable((get): ReadonlyArray<ReviewColumn> => {
     const visibility = get(table.visibility)
@@ -342,7 +346,7 @@ const makeGrid: {
       )
       // Rows with a detail carry a button before their number: a first column sized to its values makes room for it.
       return O.match(
-        O.filter(A.head(sized), (head) => detailed && head.size === "fit"),
+        O.filter(A.head(sized), (head) => detailed && ColumnSize.is.fit(head.size)),
         {
           onNone: () => first,
           onSome: (head) =>
@@ -507,7 +511,7 @@ const makeGrid: {
     (before, next) => before.items === next.items && before.total === next.total
   )
   const canLead = Atom.readable(
-    (get) => !get(readOnly) && get(region.filter) === "needs" && !get(region.ui).confirmOpen
+    (get) => !get(readOnly) && FilterId.is.needs(get(region.filter)) && !get(region.ui).confirmOpen
   )
   const lead = Atom.readable((get): O.Option<string> => {
     if (!get(canLead)) return O.none()

@@ -11,8 +11,8 @@ import { assertDefined } from "@effect/vitest/utils"
 
 import type { ColumnDef } from "@tanstack/react-table"
 import { constructTable } from "@tanstack/react-table"
-// The table's own store, as the screen's hook gives it one: a devDependency for this test, refused in src by the atoms lint.
-// oxlint-disable-next-line no-restricted-imports
+// The table's own store, as the screen's hook gives it one: a devDependency for this test, refused in src by the atoms lint
+// (the package's `.oxlintrc.json` allows it in tests).
 import { batch, createAtom } from "@tanstack/store"
 import { renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import * as React from "react"

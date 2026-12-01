@@ -366,7 +366,8 @@ const placeFromFlags = (flags: Pick<DecisionFlags, "out" | "kept">): RowPlace =>
 
 const flagsFromDecision = ({ place, accepted, reverted, edits }: ReviewDecision.Encoded): FlagsParts => ({
   out: RowPlace.guards.leftOut(place),
-  kept: place.kind === "kept" || (place.kind === "leftOut" && place.wasKept),
+  // Kept now, or left out after a keep: putting it back keeps it.
+  kept: RowPlace.guards.kept(place) || (RowPlace.guards.leftOut(place) && place.wasKept),
   accepted,
   reverted,
   edits
