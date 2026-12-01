@@ -441,9 +441,16 @@ test(
       A.some(written, (path) => Str.includes("/d1/")(path) && Str.endsWith(".sqlite")(path)),
       true
     )
+    // A database's shared-memory file can be gone by the time it is read: one that is no longer there holds nothing.
     const holding = yield* Effect.filter(
       written,
-      (path) => Effect.map(fs.readFile(path), (bytes) => Str.includes(text)(new TextDecoder("latin1").decode(bytes))),
+      (path) =>
+        Effect.map(fs.readFile(path), (bytes) => Str.includes(text)(new TextDecoder("latin1").decode(bytes))).pipe(
+          Effect.catchIf(
+            (error) => error.reason._tag === "NotFound",
+            () => Effect.succeed(false)
+          )
+        ),
       { concurrency: 1 }
     )
     deepStrictEqual(holding, [])
