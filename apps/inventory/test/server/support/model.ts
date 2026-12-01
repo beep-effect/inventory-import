@@ -13,12 +13,14 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { Models } from "../../../src/server/Models.service.ts"
 
@@ -82,14 +84,30 @@ export const itemsWritten = Effect.fn("test.itemsWritten")(function* (
 
 /**
  * Wait for the walk of the import's last take-back (`TakeBackItems`) to be recorded, and answer the import as the
- * model then holds it. It does not assert: a test that needs the walk asserts on what it reads after.
+ * model then holds it.
+ *
+ * It follows `ImportStatus` live and answers its first state with the walk recorded (`ItemsTakenBack`), so it waits
+ * as long as the walk takes and no longer. The walk is one D1 write per item and runs on the real clock, so a count
+ * of polls bounded it by the machine's speed: on a busy runner it gave up while the walk was still going and handed
+ * the test the import mid-walk. A walk not recorded within a minute of real time is a broken walk, and dies saying so.
  */
 export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
   input: Parameters<typeof statusOf>[0]
-): Effect.fn.Return<O.Option<ImportState.State>, never, Models> {
-  const walked = (state: O.Option<ImportState.State>): boolean =>
-    O.exists(state, (held) => ImportState.guards.TakenBack(held) && !ImportState.itemsBeingTakenBack(held))
-  return yield* Effect.andThen(TestClock.adjust("25 millis"), statusOf(input)).pipe(
-    Effect.repeat({ until: walked, times: 400 })
+): Effect.fn.Return<O.Option<ImportState.State>, never, Models | Scope.Scope> {
+  const models = yield* Models
+  const member = yield* models.catalogMember
+  const walked = (state: ImportState.State | null): state is ImportState.State =>
+    P.isNotNull(state) && ImportState.guards.TakenBack(state) && !ImportState.itemsBeingTakenBack(state)
+  return yield* member.ImportStatus.watch(input.importId, { headers: { [actingAsHeader]: input.memberId } }).pipe(
+    Stream.map(({ state }) => state),
+    Stream.filter(walked),
+    Stream.runHead,
+    Effect.orDie,
+    Effect.timeoutOrElse({
+      duration: "60 seconds",
+      orElse: () =>
+        Effect.die(Invariant.make({ message: "The model did not record the take-back's walk within 60 seconds" }))
+    }),
+    TestClock.withLive
   )
-})
+}, Effect.scoped)
