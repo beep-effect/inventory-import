@@ -8,21 +8,19 @@
 import * as Effect from "effect/Effect"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { $BetterAuthId } from "./internal/identity.ts"
 import { minimumSecretLength } from "./internal/signingSecret.ts"
 
 const $I = $BetterAuthId.create("BetterAuthConfig")
 
-/** Whether a URL is nothing but an origin on the web: http or https, no account, path, query or fragment. */
+/**
+ * Whether a URL is nothing but an origin on the web: http or https, no account, path, query or fragment. The whole
+ * address is held to its origin, not each part checked: `https://app.example?` and `https://app.example#` have an
+ * empty `search` and `hash`, yet their `href` keeps the `?` or `#`.
+ */
 const isWebOrigin = (url: URL): boolean =>
-  (url.protocol === "http:" || url.protocol === "https:") &&
-  Str.isEmpty(url.username) &&
-  Str.isEmpty(url.password) &&
-  url.pathname === "/" &&
-  Str.isEmpty(url.search) &&
-  Str.isEmpty(url.hash)
+  (url.protocol === "http:" || url.protocol === "https:") && url.href === `${url.origin}/`
 
 /**
  * The address people open the app at, as an origin on the web (`https://app.example.com`). Better Auth trusts this

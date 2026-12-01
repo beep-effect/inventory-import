@@ -42,13 +42,14 @@ import {
   heldCsv,
   heldLine,
   kindsOf,
+  labelOf,
   primary,
   reasonOf,
   restored,
   viewRows,
   visible
 } from "@inventory/review/ReviewDraft"
-import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import { Problem, ProblemKind, ReviewColumn, ReviewRow, openProblem } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords, reviewWords } from "@inventory/review/ReviewWords"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 
@@ -92,7 +93,7 @@ describe("who is behind a suggestion", () => {
     Effect.map(sampleRows("items_messy.csv", []), ({ rows }) => {
       const fixes = A.flatMap(rows, (row) => [
         ...row.applied,
-        ...O.toArray(O.flatMap(row.problem, (problem) => problem.fix))
+        ...O.toArray(O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.fixOf(problem)))
       ])
       const questions = A.filter(fixes, (fix) => O.contains(fix.confidence, "low"))
       expect(questions.length).toBeGreaterThan(0)
@@ -185,7 +186,9 @@ describe("every row says why", () => {
       const open = A.filter(views, (view) => view.status === "needs")
       expect(open.length).toBe(current.counts.needs)
       // A row with an empty SKU has no fix, only a refusal: it still says why, in the domain's own sentence.
-      const noFix = A.filter(open, (view) => O.isNone(O.flatMap(view.problem, (problem) => problem.fix)))
+      const noFix = A.filter(open, (view) =>
+        O.isNone(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
+      )
       expect(noFix.length).toBeGreaterThan(0)
       for (const view of open) {
         const expectedSome1 = A.findFirst(current.rows, (row) => row.id === view.row.id)
@@ -221,7 +224,9 @@ const row: {
 )
 const unknownItem = (line: number) =>
   row(line, {
-    problem: O.some(Problem.make({ kind: "unknown", reason: O.some(`Item ${line} is not in the system yet.`) }))
+    standing: ReviewRow.standingOf(
+      O.some(Problem.make({ kind: "unknown", reason: O.some(`Item ${line} is not in the system yet.`) }))
+    )
   })
 
 describe("rows that cannot be fixed here", () => {
@@ -229,7 +234,9 @@ describe("rows that cannot be fixed here", () => {
     row(2, {}),
     unknownItem(3),
     unknownItem(4),
-    row(5, { problem: O.some(Problem.make({ kind: "unit", column: O.some("name") })) })
+    row(5, {
+      standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } })))
+    })
   ]
   const fixable = fixableBy(kinds)
   const views = viewRows({ columns, recheck: O.none(), rejects: false, rows, state: emptyState, fixable })
@@ -246,15 +253,17 @@ describe("rows that cannot be fixed here", () => {
       O.some("Item 3 is not in the system yet.")
     )
     expect(
-      act({
-        columns,
-        recheck: O.none(),
-        rejects: false,
-        rows,
-        state: emptyState,
-        action: { type: "leaveOut" as const, rowIds: ["row-3"] },
-        fixable
-      }).label
+      labelOf(
+        act({
+          columns,
+          recheck: O.none(),
+          rejects: false,
+          rows,
+          state: emptyState,
+          action: { type: "leaveOut" as const, rowIds: ["row-3"] },
+          fixable
+        })
+      )
     ).toBe("")
     expect(heldLine(counts, defaultReviewWords)).toBe("3 won't be imported: Needs a decision 1, Cannot import 2")
   })
@@ -276,7 +285,13 @@ describe("a button that could do nothing is never offered", () => {
         recheck: O.none(),
         fixable: fixableBy([]),
         rejects: false,
-        rows: [row(2, { problem: O.some(Problem.make({ kind: "unit", column: O.some("name") })) })],
+        rows: [
+          row(2, {
+            standing: ReviewRow.standingOf(
+              O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } }))
+            )
+          })
+        ],
         state: emptyState
       })
     )
@@ -324,9 +339,11 @@ describe("status words", () => {
   it("are set once by the caller and said everywhere they show", () => {
     const words = reviewWords({ out: "Skipped", stored: "In stock already", needs: "Waiting on you" })
     const rows = [
-      row(2, { problem: O.some(Problem.make({ kind: "unit", column: O.some("name") })) }),
+      row(2, {
+        standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", answer: { kind: "type", column: "name" } })))
+      }),
       row(3, {}),
-      row(4, { stored: true })
+      row(4, { standing: { kind: "stored" } })
     ]
     const left = act({
       columns,

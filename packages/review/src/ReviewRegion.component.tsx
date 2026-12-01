@@ -65,9 +65,9 @@ import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 import { Action, Primary, confirmLine, heldLine, importSummary, primary, result } from "./ReviewDraft.rules.ts"
 import type { Region, RegionInput, RegionTable } from "./ReviewRegion.atoms.ts"
 import { Density, RegionScope, TableScope, density as keptDensity } from "./ReviewRegion.atoms.ts"
-import type { ReviewRegionProps, RowView } from "./ReviewRegion.schema.ts"
+import type { ImportResult, ReviewRegionProps, RowView } from "./ReviewRegion.schema.ts"
 import { ColumnMatch, ReviewHistory, notImported } from "./ReviewRegion.schema.ts"
-import { FilterId } from "./ReviewRegion.schema.ts"
+import { FilterId, LoadState, RegionMode } from "./ReviewRegion.schema.ts"
 import { GridScope } from "./internal/ReviewGrid.atoms.ts"
 import { ReviewGrid } from "./internal/ReviewGrid.tsx"
 import { ReviewQueue } from "./internal/ReviewQueue.tsx"
@@ -78,7 +78,7 @@ import { PhoneDrawer, regionLayout } from "./internal/parts.tsx"
 import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
 import { ToolButton } from "./internal/region/ToolButton.tsx"
 import type { RuleFixMode } from "./internal/schema/vocabulary.ts"
-import { ruleFixModes } from "./internal/schema/vocabulary.ts"
+import { Layout, ruleFixModes } from "./internal/schema/vocabulary.ts"
 
 // Each union's own guard, made once: these run for every row and every cell.
 const isColumnMatchUnmatched = ColumnMatch.guards.unmatched
@@ -88,7 +88,9 @@ const isPrimaryDone = Primary.$is("Done")
 
 const whole = new Intl.NumberFormat("en-US")
 /** The keys for undo and redo as the person's keyboard says them: Command on a Mac, Ctrl elsewhere. */
-const onMac = O.exists(platform(), (platform) => /Mac|iPhone|iPad/.test(platform))
+// An Apple platform names its keys with symbols. A schema of the platform's name, read with its guard.
+const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/))
+const onMac = O.exists(platform(), S.is(ApplePlatform))
 const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
 const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
 /** No keys while the region is only looking. */
@@ -190,23 +192,43 @@ function RegionWithGrid(props: WithTable) {
 }
 
 function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
-  const {
-    region,
-    table,
-    regionTable,
-    error = "Try again, or choose the file again.",
-    importNote = "",
-    totals = []
-  } = props
+  const { region, table, regionTable } = props
+  // On its own page the region has an import button and a confirm step; inside another page it has neither.
+  const standalone = RegionMode.$match(props.mode, {
+    Standalone: (standalone) => O.some(standalone),
+    Embedded: () => O.none()
+  })
+  const embedded = O.isNone(standalone)
+  const importNote = O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.importNote))
+  // The caller's sums, when it gave any.
+  const totals = O.filter(
+    O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.totals)),
+    A.isReadonlyArrayNonEmpty
+  )
+  const importing = O.exists(standalone, (standalone) => standalone.importing === true)
+  // Only a region on its own page imports: inside another page the page's own button does.
+  const onImport = (done: ImportResult): void =>
+    RegionMode.$match(props.mode, {
+      Standalone: (standalone) => standalone.onImport(done),
+      Embedded: () => undefined
+    })
+  // Where the caller's rows stand: here when it says nothing.
+  const load = O.fromUndefinedOr(props.load)
+  const failure = O.flatMap(load, (load) =>
+    LoadState.$match(load, {
+      Ready: () => O.none(),
+      Loading: () => O.none(),
+      Failed: (failed) => O.some(failed)
+    })
+  )
   const cellEditor = O.fromNullishOr(props.cellEditor)
   const grid = useAtomValue(GridScope.use())
   const layout = useAtomValue(regionLayout)
-  const narrow = layout === "narrow"
+  const narrow = Layout.is.narrow(layout)
   const titleId = React.useId()
-  const loading = props.state === "loading"
-  const failed = props.state === "error"
+  const loading = O.exists(load, LoadState.$is("Loading"))
+  const failed = O.isSome(failure)
   const readOnly = useAtomValue(region.input.readOnly)
-  const embedded = props.embedded === true
   useAtomMount(readOnly ? noKeys : regionTable.keys)
   // After a decision focus goes to the next row that needs one; after an undo, back to the row.
   useAtomSubscribe(regionTable.moves, regionTable.settleSoon)
@@ -248,12 +270,18 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   // On the other tabs Import waits too while a decision is open: filled there, it invited skipping every row
   // that still needs the person.
   const waits = narrow
-    ? filter === "needs" && counts.needs > 0
-    : !readOnly && (filter === "needs" ? leadInView : counts.needs > 0)
+    ? FilterId.is.needs(filter) && counts.needs > 0
+    : !readOnly && (FilterId.is.needs(filter) ? leadInView : counts.needs > 0)
   // Compact (36 px rows) or comfortable (44 px), remembered in this browser: a preference, not progress.
   const density = useAtomValue(keptDensity)
   const chooseDensity = useAtomSet(keptDensity)
-  const main = primary({ columns, counts, noun: props.noun, closing: O.fromNullishOr(props.closingLabel), words })
+  const main = primary({
+    columns,
+    counts,
+    noun: props.noun,
+    closing: O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.closingLabel)),
+    words
+  })
 
   const importButton = React.useRef<HTMLButtonElement>(null)
   const activityReturn = React.useRef<HTMLButtonElement>(null)
@@ -272,7 +300,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     Primary.$match(main, {
       Import: () => {
         if (counts.needs + counts.cannot + counts.out > 0) setConfirmOpen(true)
-        else props.onImport(result({ views, problemKinds, words }))
+        else onImport(result({ views, problemKinds, words }))
       },
       // Never offered as a press: an idle button is disabled, and a finished review shows words instead.
       Idle: () => undefined,
@@ -297,7 +325,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   }
   const confirm = () => {
     setConfirmOpen(false)
-    props.onImport(result({ views, problemKinds, words }))
+    onImport(result({ views, problemKinds, words }))
   }
 
   const noun = props.noun[1]
@@ -306,7 +334,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     A.findFirst(work, (item) => O.contains(activeKind, item.kind.id)),
     (item) => item.kind.label
   )
-  const statusCaption = `${props.title}: ${ReviewText.word(filter === "auto" ? words.auto : words[filter])}`
+  const statusCaption = `${props.title}: ${ReviewText.word(FilterId.is.auto(filter) ? words.auto : words[filter])}`
   const countCaption = `${whole.format(ordered.length)} ${ordered.length === 1 ? props.noun[0] : noun}`
   const caption = O.match(activeLabel, {
     onNone: () => `${statusCaption}, ${countCaption}`,
@@ -315,13 +343,13 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const filters: ReadonlyArray<{ readonly id: FilterId; readonly label: string; readonly n: number }> = [
     { id: "needs", label: words.needs, n: counts.needs },
     // Rows nothing here can fix are not decisions: they have their own tab, shown while there are any.
-    ...(counts.cannot > 0 || filter === "cannot"
+    ...(counts.cannot > 0 || FilterId.is.cannot(filter)
       ? [{ id: "cannot" as const, label: words.cannot, n: counts.cannot }]
       : []),
     { id: "ready", label: words.ready, n: counts.ready },
-    ...(counts.out > 0 || filter === "out" ? [{ id: "out" as const, label: words.out, n: counts.out }] : []),
+    ...(counts.out > 0 || FilterId.is.out(filter) ? [{ id: "out" as const, label: words.out, n: counts.out }] : []),
     // Rows already in the system have their own tab while there are any, so the tabs add up to All.
-    ...(counts.stored > 0 || filter === "stored"
+    ...(counts.stored > 0 || FilterId.is.stored(filter)
       ? [{ id: "stored" as const, label: words.stored, n: counts.stored }]
       : []),
     { id: "all", label: words.all, n: counts.total }
@@ -349,12 +377,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     </Empty>
   ) : (
     <span className="inline-flex items-center gap-1">
-      {filter === "needs" && Str.isEmpty(search)
+      {FilterId.is.needs(filter) && Str.isEmpty(search)
         ? counts.needs > 0 && O.isSome(activeLabel)
           ? `Nothing left under ${activeLabel.value}.`
           : "Nothing left to decide."
         : `No ${noun} here.`}
-      {filter === "needs" && counts.needs > 0 && Str.isEmpty(search) ? (
+      {FilterId.is.needs(filter) && counts.needs > 0 && Str.isEmpty(search) ? (
         <Button variant="link" size="sm" onClick={() => step(false)}>
           Next problem
         </Button>
@@ -401,7 +429,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       variant="outline"
       size={narrow ? "lg" : "sm"}
       aria-label="Show"
-      value={filter === "auto" ? "" : filter}
+      value={FilterId.is.auto(filter) ? "" : filter}
       onValueChange={(next) => {
         if (S.is(FilterId)(next)) chooseFilter(next)
       }}
@@ -577,12 +605,11 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
 
   // Every row that is not imported, the ones already there too: the same number the confirm and the download say.
   const skipped = held
-  const importLabel =
-    props.importing === true
-      ? `Importing ${whole.format(counts.ready)}`
-      : counts.ready > 0 && skipped > 0 && isPrimaryImport(main)
-        ? `Import ${whole.format(counts.ready)}, skip ${whole.format(skipped)}`
-        : main.label
+  const importLabel = importing
+    ? `Importing ${whole.format(counts.ready)}`
+    : counts.ready > 0 && skipped > 0 && isPrimaryImport(main)
+      ? `Import ${whole.format(counts.ready)}, skip ${whole.format(skipped)}`
+      : main.label
   // With nothing to import and nothing to decide there is no button to press: the words say so, and the caller's
   // next step (`emptyAction`, "Choose another file") stands beside them.
   const finished = isPrimaryDone(main)
@@ -606,12 +633,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
               variant={waits || idle ? "outline" : "default"}
               size={narrow ? "touch" : "sm"}
               className={confirmOpen ? "invisible flex-none" : "flex-none"}
-              disabled={props.importing === true || idle}
+              disabled={importing || idle}
               onClick={pressMain}
             >
               {/* The same words on every tab: only the button's weight says whether a decision waits. While the caller
             writes the import, the button says so: what is written is the server's to decide. */}
-              {props.importing === true ? <Spinner /> : null}
+              {importing ? <Spinner /> : null}
               {importLabel}
             </Button>
           )
@@ -626,10 +653,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         <Button
           variant="quiet"
           size={narrow ? "touch" : "xs"}
-          aria-pressed={filter === "auto"}
+          aria-pressed={FilterId.is.auto(filter)}
           onClick={() =>
             chooseFilter(
-              filter === "auto" ? O.match(opened, { onNone: () => "needs", onSome: (opened) => opened.filter }) : "auto"
+              FilterId.is.auto(filter)
+                ? O.match(opened, { onNone: () => "needs", onSome: (opened) => opened.filter })
+                : "auto"
             )
           }
         >
@@ -654,14 +683,16 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 heldLine(counts, words),
                 // The caller's sums are of the rows it will import, so they are said as that.
                 // With nothing to import there is nothing to add up.
-                ...(A.isReadonlyArrayEmpty(totals) || counts.ready === 0
-                  ? []
-                  : [
+                ...A.fromOption(
+                  O.map(
+                    O.filter(totals, () => counts.ready > 0),
+                    (totals) =>
                       `${whole.format(counts.ready)} to import: ${A.join(
                         A.map(totals, (total) => `${total.label} ${total.value}`),
                         ", "
                       )}`
-                    ])
+                  )
+                )
               ],
               Str.isNonEmpty
             ),
@@ -704,7 +735,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   ) : null
 
   const searchField = (
-    <InputGroup className={layout === "wide" ? "h-8 w-56" : "h-8 max-w-72 min-w-0 flex-1"}>
+    <InputGroup className={Layout.is.wide(layout) ? "h-8 w-56" : "h-8 max-w-72 min-w-0 flex-1"}>
       <InputGroupAddon>
         <SearchIcon aria-hidden />
       </InputGroupAddon>
@@ -731,19 +762,25 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     </h1>
   )
 
-  const failure = (
-    <div className="p-4">
-      <Alert variant="destructive" className="max-w-xl">
-        <AlertTitle>The review could not be prepared</AlertTitle>
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
-      {props.onRetry === undefined ? null : (
-        <Button variant="outline" size={narrow ? "touch" : "sm"} className="mt-3" onClick={props.onRetry}>
-          Try again
-        </Button>
-      )}
-    </div>
-  )
+  const failureNode = O.match(failure, {
+    onNone: () => null,
+    onSome: ({ error, onRetry }) => (
+      <div className="p-4">
+        <Alert variant="destructive" className="max-w-xl">
+          <AlertTitle>The review could not be prepared</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+        {O.match(onRetry, {
+          onNone: () => null,
+          onSome: (onRetry) => (
+            <Button variant="outline" size={narrow ? "touch" : "sm"} className="mt-3" onClick={onRetry}>
+              Try again
+            </Button>
+          )
+        })}
+      </div>
+    )
+  })
 
   const tableNode = (
     <ReviewGrid
@@ -757,6 +794,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     />
   )
 
+  // The confirm step's one sentence, the same in the phone's drawer and the dialog: the counts, then the caller's note.
+  const confirmDescription = O.match(importNote, {
+    onNone: () => confirmLine({ counts, noun: props.noun, words }),
+    onSome: (note) => `${confirmLine({ counts, noun: props.noun, words })} ${note}`
+  })
+
   const confirmStep = narrow ? (
     <React.Suspense fallback={null}>
       <PhoneDrawer
@@ -764,7 +807,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         onOpenChange={setConfirmOpen}
         onCloseAutoFocus={backToImport}
         title={`${main.label}?`}
-        description={`${confirmLine({ counts, noun: props.noun, words })} ${importNote}`}
+        description={confirmDescription}
         footer={
           <>
             <Button size="touch" onClick={confirm}>
@@ -784,9 +827,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       <AlertDialogContent onCloseAutoFocus={backToImport}>
         <AlertDialogHeader>
           <AlertDialogTitle>{main.label}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {confirmLine({ counts, noun: props.noun, words })} {props.importNote}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{confirmDescription}</AlertDialogDescription>
         </AlertDialogHeader>
         {summary}
         <AlertDialogFooter>
@@ -824,15 +865,15 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
             {activityButton}
           </div>
           {failed ? (
-            failure
+            failureNode
           ) : (
             <>
               <div className="flex-none px-4 pb-2">{loading ? <Skeleton className="h-11 w-full" /> : filterGroup}</div>
               <ReviewQueue
-                deciding={filter === "needs" || (filter === "cannot" && counts.blocked > 0)}
-                blocked={filter === "cannot"}
+                deciding={FilterId.is.needs(filter) || (FilterId.is.cannot(filter) && counts.blocked > 0)}
+                blocked={FilterId.is.cannot(filter)}
                 progress={
-                  filter === "cannot"
+                  FilterId.is.cannot(filter)
                     ? { total: counts.blocked, left: counts.blocked }
                     : { total: O.match(opened, { onNone: () => left, onSome: (opened) => opened.decisions }), left }
                 }
@@ -885,7 +926,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         </div>
         <div className="mx-4 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border sm:mx-6">
           {failed ? (
-            failure
+            failureNode
           ) : (
             <>
               {/* One toolbar. On a desk: the search, then the history and the table's tools at fixed places from the
@@ -895,7 +936,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                   views and the tools, the tools at the line's right end. */}
               <div className="flex flex-none flex-wrap items-center gap-2 border-b px-3 py-1">
                 {loading ? <Skeleton className="h-8 w-56" /> : searchField}
-                {layout === "wide" ? (
+                {Layout.is.wide(layout) ? (
                   <>
                     <div className="flex flex-none items-center gap-1">
                       {readOnly ? null : <Separator orientation="vertical" className="mx-1 h-6" />}
@@ -966,7 +1007,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                           size="xs"
                           className="flex-none"
                           onClick={() => {
-                            if (filter !== "needs") chooseFilter("needs")
+                            if (!FilterId.is.needs(filter)) chooseFilter("needs")
                             requestAnimationFrame(() => step(false))
                           }}
                         >

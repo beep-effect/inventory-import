@@ -146,22 +146,23 @@ export interface BetterAuthShape {
 export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I`BetterAuth`) {
   /**
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with
-   * `BetterAuthConfigError`; in development a random one is made and a warning logged.
+   * `BetterAuthConfigError`; in development a random one is made and a warning logged. A setup Better Auth cannot
+   * start (its database adapter or a plugin throws) fails with `BetterAuthError`, operation `start`.
    */
   static readonly layer: {
     (
       settings: BetterAuthSettings,
       options: (resolved: ResolvedAuth) => BetterAuthOptions
-    ): Layer.Layer<BetterAuth, BetterAuthConfigError>
+    ): Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError>
     (
       options: (resolved: ResolvedAuth) => BetterAuthOptions
-    ): (settings: BetterAuthSettings) => Layer.Layer<BetterAuth, BetterAuthConfigError>
+    ): (settings: BetterAuthSettings) => Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError>
   } = dual(
     2,
     (
       settings: BetterAuthSettings,
       options: (resolved: ResolvedAuth) => BetterAuthOptions
-    ): Layer.Layer<BetterAuth, BetterAuthConfigError> =>
+    ): Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError> =>
       Layer.effect(
         BetterAuth,
         Effect.gen(function* () {
@@ -181,6 +182,9 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               })
             })
           )
+          // Better Auth starts its database adapter and plugins when it is made, in a Promise it awaits only on the
+          // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
+          yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("start") })
           const { basePath, skipTrailingSlashes } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(
             Effect.orDie
           )

@@ -22,6 +22,7 @@ import { ScrollArea, ScrollBar } from "@inventory/ui/components/scroll-area"
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 
 import type { WorkItem } from "../ReviewDraft.rules.ts"
+import { ListMode } from "./schema/vocabulary.ts"
 
 const whole = new Intl.NumberFormat("en-US")
 
@@ -35,14 +36,14 @@ export function WorkList(props: {
   /** The kind the table is showing; undefined while it shows another view (Ready, All). */
   readonly active: O.Option<string>
   readonly onPick: (kindId: string) => void
-  readonly mode: "rail" | "chips"
+  readonly mode: ListMode
 }) {
   const items = A.map(props.items, (item) => (
     <ToggleGroupItem
       key={item.kind.id}
       value={item.kind.id}
       aria-label={`${item.kind.label}: ${item.done ? "done" : `${whole.format(item.left)} left`}`}
-      className={props.mode === "rail" ? "w-full justify-between" : undefined}
+      className={ListMode.is.rail(props.mode) ? "w-full justify-between" : undefined}
     >
       <span className="truncate">{item.kind.label}</span>
       {item.done ? (
@@ -56,7 +57,7 @@ export function WorkList(props: {
   const onValueChange = (next: string) => {
     if (Str.isNonEmpty(next)) props.onPick(next)
   }
-  if (props.mode === "rail") {
+  if (ListMode.is.rail(props.mode)) {
     return (
       <nav aria-label="Problems to settle" className="flex w-44 flex-none flex-col border-r">
         <ScrollArea className="min-h-0 flex-1">

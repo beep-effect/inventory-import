@@ -36,7 +36,8 @@
           },
           {
             // TanStack's own store, and its React binding: state outside atoms by another package's name. The review
-            // package's test drives the table's store as the table does, and says so on its one import.
+            // package's tests drive the table's store as the table does: packages/review/.oxlintrc.json restates this
+            // rule for its tests without @tanstack/store (LintOverrides.test.ts holds the two lists equal).
             "group": ["@tanstack/store", "@tanstack/store/*", "@tanstack/react-store", "@tanstack/react-store/*"],
             "message": "TanStack's store is state outside atoms: hold the value in an atom (Atom.make), and read it with useAtomValue (goals/atoms)."
           }
@@ -52,9 +53,10 @@
           },
           {
             // TanStack Form hands out its store's hooks under its own name. TanStack owns a form's state and atoms
-            // bridge it (docs/standards/forms.md), so the
-            // store is read in one module, the one exception: the form layer's integration module,
-            // packages/foundation/ui-system/form/src/Form.component.tsx, which says so on its one import.
+            // bridge it (docs/standards/forms.md), so the store is read in one module, the one exception: the form
+            // layer's integration module, packages/foundation/ui-system/form/src/Form.component.tsx, for which
+            // packages/foundation/ui-system/form/.oxlintrc.json restates this rule without this entry
+            // (LintOverrides.test.ts holds the two lists equal).
             "name": "@tanstack/react-form",
             "importNames": ["useSelector", "useStore"],
             "message": "A form's store is read in one place, @inventory/form's Form.component.tsx: draw a box with the form's own fields (form.AppField), and read the form's state in an atom with formStateOf from @inventory/form/Form.atoms (goals/forms)."

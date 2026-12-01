@@ -178,7 +178,8 @@ const root = {
   // The package whose source exports perKey, where laws atom-builds lets Atom.family be called: this repository's is
   // @beep/browser (packages/foundation/browser/browser/src/PerKey.runtime.ts), which the temporary one does not hold,
   // so a stand-in at the same path declares it as that file does. The browser shell the test makes is named clipboard,
-  // so its folder does not meet this one.
+  // so its folder does not meet this one. Its body reads a stored atom without the O.match whose onSome gives its value
+  // back, which the real file keeps by its line in defaults-baseline.json and the temporary repository has no line for.
   "packages/foundation/browser/browser/package.json": json({
     name: "@beep/browser",
     private: true,
@@ -204,15 +205,13 @@ const root = {
     "/** One atom per key, made on first use and held with an ordinary reference. */",
     "export const perKey = <K, A>(make: (key: K) => A): ((key: K) => A) => {",
     "  const made = MutableHashMap.empty<K, A>()",
-    "  return (key) =>",
-    "    O.match(MutableHashMap.get(made, key), {",
-    "      onSome: (atom) => atom,",
-    "      onNone: () => {",
-    "        const atom = make(key)",
-    "        MutableHashMap.set(made, key, atom)",
-    "        return atom",
-    "      }",
-    "    })",
+    "  return (key) => {",
+    "    const stored = MutableHashMap.get(made, key)",
+    "    if (O.isSome(stored)) return stored.value",
+    "    const atom = make(key)",
+    "    MutableHashMap.set(made, key, atom)",
+    "    return atom",
+    "  }",
     "}"
   ]),
   // The ledgers the bans read, empty: this repository's name files the temporary one does not hold, and a new package
