@@ -508,7 +508,7 @@ describe("the mounted auth route", () => {
       ): Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>> => Effect.succeedNone
     )
   }).pipe(Layer.provide(failingAuth), Layer.provideMerge(recording(mountedSpans)))
-  it.effect("answers a server failure with a generic 500", () =>
+  it.effect("answers a server failure with an empty 503, never a defect", () =>
     Effect.acquireUseRelease(
       Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
       Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, BetterAuthError> {
@@ -517,7 +517,7 @@ describe("the mounted auth route", () => {
           catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
         })
         expect(namedSpans(mountedSpans, "BetterAuth.mountRoute")).toHaveLength(1)
-        expect(response.status).toBe(500)
+        expect(response.status).toBe(503)
         const body = yield* Effect.tryPromise({
           try: () => response.text(),
           catch: (cause) => BetterAuthError.make({ operation: "handle", cause })

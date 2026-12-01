@@ -146,3 +146,33 @@ export declare namespace BetterAuthConfigError {
     readonly problem: BetterAuthConfigProblem.Encoded
   }
 }
+
+/**
+ * Something the driver relies on did not hold: the options it gave Better Auth did not read back, or a Worker's request
+ * was not a web request. A broken invariant, so a defect, never a refusal a person reads (`docs/standards/errors.md`,
+ * "A failure is a defect only where right code or a good deploy rules it out"). Where the kernel's `Invariant` is out
+ * of reach, the driver names the defect with its own tag. `message` says what broke, never a value.
+ *
+ * @category errors
+ */
+export class BetterAuthInvariant extends S.TaggedError<BetterAuthInvariant, { readonly brand: unique symbol }>(
+  $I`BetterAuthInvariant`
+)(
+  "BetterAuthInvariant",
+  { message: S.String.pipe(S.annotateKey({ description: "What the driver relied on that did not hold" })) },
+  $I.annoteError<BetterAuthInvariant>("BetterAuthInvariant", {
+    description: "Something the Better Auth driver relies on did not hold: a defect"
+  })
+) {}
+
+/**
+ * `BetterAuthInvariant` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace BetterAuthInvariant {
+  export interface Encoded {
+    readonly _tag: "BetterAuthInvariant"
+    readonly message: string
+  }
+}
