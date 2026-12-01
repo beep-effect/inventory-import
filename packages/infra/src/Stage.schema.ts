@@ -620,6 +620,12 @@ const openToAnyone = NotGiven.pipe(
   S.annotateKey({ description: "No Access policy: anyone may open the address, and sign-in is the lock" })
 )
 
+/** Telemetry to the collector the deploy's environment names. Every deployed stage but a preview. */
+const toTheCollector = ToCollector.pipe(
+  S.withConstructorDefault(Effect.sync(() => ToCollector.make({}))),
+  S.annotateKey({ description: "Cloudflare's telemetry goes to the collector the deploy's environment names" })
+)
+
 /**
  * One email of a list a person typed: surrounding spaces dropped, lower case, and shaped like an address. Cloudflare
  * Access compares the address a visitor proves they own with this one.
@@ -713,10 +719,7 @@ export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: u
     modelKey: fromVariable("OPENROUTER_API_KEY", "The model's key, read from this variable at deploy"),
     signUp: fromVariable("SIGN_UP", "The emails that may sign up, read from this variable at deploy; unset, closed"),
     access: openToAnyone,
-    telemetry: ToCollector.pipe(
-      S.withConstructorDefault(Effect.sync(() => ToCollector.make({}))),
-      S.annotateKey({ description: "Cloudflare's telemetry goes to the collector the deploy's environment names" })
-    ),
+    telemetry: toTheCollector,
     deployed: S.tag(true)
   }).pipe($I.annoteSchema("ProductionPlan", { description: "What production gets" }))
 ) {}
@@ -757,10 +760,7 @@ export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique 
     stage: S.tag("staging").pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     signUp: fromVariable("SIGN_UP", "The emails that may sign up, read from this variable at deploy; unset, none"),
-    telemetry: ToCollector.pipe(
-      S.withConstructorDefault(Effect.sync(() => ToCollector.make({}))),
-      S.annotateKey({ description: "Cloudflare's telemetry goes to the collector the deploy's environment names" })
-    ),
+    telemetry: toTheCollector,
     deployed: S.tag(true)
   }).pipe($I.annoteSchema("StagingPlan", { description: "What staging gets" }))
 ) {}
