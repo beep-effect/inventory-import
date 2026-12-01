@@ -513,8 +513,13 @@ it.effect(
         MutableHashMap.remove(saved, key)
       }
     }
+    // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
+    // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
     yield* Effect.acquireRelease(
-      Effect.sync(() => vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage })),
+      Effect.sync(() => {
+        vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage })
+        vi.stubGlobal("navigator", {})
+      }),
       () => Effect.sync(() => vi.unstubAllGlobals())
     )
     const world = yield* staged
