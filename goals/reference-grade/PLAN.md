@@ -190,10 +190,18 @@ The last row is a defect of #479's workflow, fixed in the follow-up: the job che
 so the command is always `main`'s, and the commit it is given is looked up in that history. A push run of `main` that
 failed, rather than one cancelled, has not happened yet; when one does, its skipped run is added here.
 
-**Waits** for two things that are not the agent's. The workflow runs from `main`, so the first move is the first push
-run of `main` that passes after this step merges; one run that moves it and one failed run that does not are written
-here then. The ruleset is live only once Benjamin deploys the GitHub stack, and whether GitHub takes its own app as a
-bypass on a repository a person owns is seen there first; a person's push refused is written here after it.
+**Waits** for Benjamin's deploy of the GitHub stack, which he chose on 2026-12-01 to make later
+([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-reference-points-ruleset-is-deployed-later.md)).
+Until then CI moves `reference` forward only, and nothing refuses a person's push to it. A push run of `main` that
+failed, rather than one cancelled, is added to the table above when one happens.
+
+- The deploy, his, from a workstation: `bunx alchemy deploy packages/infra/src/GitHub.stack.ts --stage prod`. It also
+  shows whether GitHub takes its own app (GitHub Actions, 15368) as the only bypass on a repository a person owns; a
+  refusal there names the ruleset.
+- Then the check, the agent's, once: `gh api repos/kriegcloud/inventory-import/rulesets` lists "reference point", and
+  a push from a workstation, `git push origin origin/reference^:refs/heads/reference` (a move back, which git would
+  also call a rewrite), and `git push origin origin/main:refs/heads/reference` (a move forward), are both refused by
+  the ruleset, with what GitHub said written here. Neither is tried before the deploy.
 
 ## Step 5, unchecked values
 
