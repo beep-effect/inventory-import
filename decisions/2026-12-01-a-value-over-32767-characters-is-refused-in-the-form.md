@@ -5,7 +5,7 @@ date: 2026-12-01
 state: answered
 ---
 
-**Decision:** Typing a value, choosing a group value and a picker's choice accept any length, but the decision they write is capped at 32,767 characters (`CellText`, the spreadsheet cell limit), so a longer value throws during the press and the edit fails without a word. What happens to a value over the limit. Held by the package quality loop (review, three findings), shortlist round 1.
+**Decision:** Typing a value, choosing a group value and a picker's choice accept any length, but the decision they write is capped at 32,767 characters (`CellText`, the spreadsheet cell limit), so a longer value throws during the press and the edit fails without a word. What happens to a value over the limit. Held by the package quality loop (review, three findings), shortlist round 1 ([shortlist](../goals/package-quality-loop/shortlist.md)).
 
 **Answer:** Refuse in the form: the cell says it holds at most 32,767 characters and keeps the draft, and a choice over the limit is never offered as a button. I chose; the agent recommended the same.
 

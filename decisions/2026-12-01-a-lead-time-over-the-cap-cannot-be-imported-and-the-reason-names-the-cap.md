@@ -5,7 +5,7 @@ date: 2026-12-01
 state: answered
 ---
 
-**Decision:** The review checks a vendor lead time only as a whole number of days, 0 or more, and builds the vendor with checks off, so a lead time above the stored cap (`Count`) reads Ready and the stored schema refuses the item after Confirm. Which outcome such a row gets. Held by the package quality loop (catalog-domain), shortlist round 1.
+**Decision:** The review checks a vendor lead time only as a whole number of days, 0 or more, and builds the vendor with checks off, so a lead time above the stored cap (`Count`) reads Ready and the stored schema refuses the item after Confirm. Which outcome such a row gets. Held by the package quality loop (catalog-domain), shortlist round 1 ([shortlist](../goals/package-quality-loop/shortlist.md)).
 
 **Answer:** Cannot import, with a reason naming the column, the value and the cap. The row is in the left-out download, and the totals add up before Confirm. I chose; the agent recommended the same.
 

@@ -5,7 +5,7 @@ date: 2026-12-01
 state: answered
 ---
 
-**Decision:** Confirm builds its write plan from one read (`reviewOf`) and guards the commit with another (`judged`), so an item edited on the Items page between the preview and Confirm can be overwritten by "Replace by SKU" without a word. What Confirm does when an item it would replace changed since the preview. Held by the package quality loop (catalog-domain), shortlist round 1.
+**Decision:** Confirm builds its write plan from one read (`reviewOf`) and guards the commit with another (`judged`), so an item edited on the Items page between the preview and Confirm can be overwritten by "Replace by SKU" without a word. What Confirm does when an item it would replace changed since the preview. Held by the package quality loop (catalog-domain), shortlist round 1 ([shortlist](../goals/package-quality-loop/shortlist.md)).
 
 **Answer:** Ask again first. Confirm refuses and shows the refreshed review, naming each item that changed, and nothing is written until the person sees what they would overwrite. I chose; the agent recommended the same.
 
