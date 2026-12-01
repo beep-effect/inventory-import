@@ -1345,6 +1345,19 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
       const risen = { [marker]: json({ reads: blockFilesRules }), [webLedger]: json({ [draft]: 2 }) }
       const rose = yield* inTree(onMainOnly, onBranch(risen))
       expect(printed(rose)).toEqual([expect.stringContaining("block-files:check OK")])
+      // While it rises, only rule state's places join: a new internal/ file, rule internal's alone, is refused.
+      const other = "packages/shop/web/src/internal/other.ts"
+      const widened = yield* inTree(
+        onMainOnly,
+        onBranch({
+          ...risen,
+          [other]: "export const other = 1\n",
+          [webLedger]: json({ [draft]: 2, [other]: 1 })
+        })
+      )
+      expect(A.drop(printed(widened), 1)).toEqual([
+        `err:   ${other}  is in ${webLedger} but not on main, at 1, and the rule state of block-files, which its ledger rises once for, finds 0 of those places: only that rule's places join the ledger. Fix the file's other places instead, or, if they came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
+      ])
       // The same ledger against a main that has the marker already: the rise is refused.
       const again = yield* inTree({ ...onMainOnly, [marker]: json({ reads: blockFilesRules }) }, onBranch(risen))
       expect(A.drop(printed(again), 1)).toEqual([

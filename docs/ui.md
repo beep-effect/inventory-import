@@ -104,7 +104,8 @@ only where it means something.
   tests too: `import * as DraftState from "./Draft.state.ts"`, then `DraftState.State`, `DraftState.update`, never
   `import { Draft } from "./Draft.state.ts"`. Check: `bun run block-files:check` (`bun run beep laws block-files`, its
   rule `state`) refuses a missing name, a name picked out of the file, a namespace of another name, a name handed on
-  by `export { … } from` and every name handed on flat by `export * from`; its ledger (`ledgers/block-files.json`, in
+  by `export { … } from` and every name handed on flat by `export * from`, each hand-on counted as a named pick
+  (decision of 2026-11-30, "a hand-on of a web state file counts as a named pick"); its ledger (`ledgers/block-files.json`, in
   each package) lists today's places, and only falls.
 - **Saved views** ("All 30", "Needs attention 7") are ghost `Button size="sm"` with `aria-pressed`; the button draws the
   selected one (`bg-muted`), so pass no class for it.

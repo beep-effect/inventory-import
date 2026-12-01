@@ -55,14 +55,22 @@
  * No file reads as the law's first rule alone, so a ledger written before its law had a second rule needs no change,
  * and a law whose ledger has no part in the tree needs none, since it lists nothing.
  * The file must say exactly the rules the law hands, in their order, or the ledger is refused with what to write: so a
- * rise always comes with a change to the law's own code, which review sees. The ledger may rise (a file the base does
- * not list may be added, a number may go up, and a carried line may hold more than its sources did) while the base it
- * is compared with, or the commit where the branch left main (`linesOnMain`'s), says fewer rules than the law reads:
- * the second keeps every push of a pull request rising after its first push passed, and the first lets the push that
- * merges it into main rise against main's `before`. Once main holds the file, neither does, and the ledger only falls
- * again. While it rises, the rest still holds: a line for a file that is not there, a carried line whose `from` names a
- * file the base does not list, a spent `from`, and, in the law, a file that breaks the rule in more places than its
- * number. A law that hands no rules is compared as before, whatever file is there.
+ * rise always comes with a change to the law's own code, which review sees. The ledger may rise while the one base it
+ * is compared with says fewer rules than the law reads, and only by the places of the rules that base lacks: the law
+ * hands the places each rule finds in each file now, so a number may go up by the new rules' places in its file, a
+ * file the base does not list may come in at no more than them, and carried lines may hold their sources and them. The
+ * rules the base reads stay capped: their places were each in the base's number, and the law refuses a number that is
+ * not its file's places. Without `LEDGER_BASE` (every check of a pull request: CI names one only for a push to main or
+ * a release branch) the base is where the branch left main, so every check of the change rises against main, by the
+ * new rule's places, and so does main's own check of its merge, against the commit before. With `LEDGER_BASE` it is
+ * the commit CI names alone: main's push of the merge rises against main's last passing push, and a base that holds
+ * the marker lets nothing rise, whatever main holds, so the push after it rises no further. Once main holds the file,
+ * nothing rises. While it rises, the rest still holds: a line
+ * for a file that is not there, a carried line whose `from` names a file the base does not list, a spent `from`, and,
+ * in the law, a file that breaks the rule in more places than its number. A law that hands no rules is compared as
+ * before, whatever file is there. What git cannot tell is held by review: a branch cut from the change before it
+ * merges is, to git, that change and more commits, so its checks against main rise with it (by the new rule's places
+ * only, as the change's own do) until the change is on main.
  *
  * @packageDocumentation
  */
@@ -373,10 +381,11 @@ export const readsAgainst = (input: {
  * sentence: a path in `from` the base does not list, and sources whose places come to more than the base held them
  * at. `carried` is each line the base does not list, with its `from`; `now` is every line's number, so what a source
  * still holds itself (by its path, or by the path git moved it to: `renamed`, new name to old) is counted too. Lines
- * that name a source in common share one total, unless `capped` is false: while the ledger rises for a rule its law
- * newly reads (`readsAgainst`), a split file may hold more than its sources did, and only its `from` is asked.
+ * that name a source in common share one total. `extraOf` is the places a file may gain beside its sources: while the
+ * ledger rises for a rule its law newly reads (`readsAgainst`), that rule's places in it now, and none otherwise, so
+ * a group may hold its sources' total and the new rule's places in its files, and no more.
  *
- * @example carriedAgainst({ path: "ledgers/waits.json", now: { "b.ts": 2, "c.ts": 2 }, carried: { "b.ts": ["a.ts"], "c.ts": ["a.ts"] }, before: { "a.ts": 3 }, renamed: {}, partOf: () => "ledgers/waits.json", capped: true }) // one sentence: 4 above 3
+ * @example carriedAgainst({ path: "ledgers/waits.json", now: { "b.ts": 2, "c.ts": 2 }, carried: { "b.ts": ["a.ts"], "c.ts": ["a.ts"] }, before: { "a.ts": 3 }, renamed: {}, partOf: () => "ledgers/waits.json", extraOf: () => 0 }) // one sentence: 4 above 3
  * @category rules
  */
 const carriedAgainst = (input: {
@@ -386,7 +395,7 @@ const carriedAgainst = (input: {
   readonly before: Ledger
   readonly renamed: Readonly<Record<string, string>>
   readonly partOf: (file: string) => string
-  readonly capped: boolean
+  readonly extraOf: (file: string) => number
 }): ReadonlyArray<string> => {
   const onMain = (source: string): boolean => R.has(input.before, source)
   const lines = A.sort(R.keys(input.carried), Order.String)
@@ -423,7 +432,7 @@ const carriedAgainst = (input: {
     )
   }
   const count = (file: string): number => O.getOrElse(R.get(input.now, file), () => 0)
-  const over = A.flatMap(input.capped ? groups : [], (group) => {
+  const over = A.flatMap(groups, (group) => {
     const held = A.reduce(group.sources, 0, (sum, source) => sum + O.getOrElse(R.get(input.before, source), () => 0))
     // What each source still holds itself: the line at its path, or at the path git moved it to.
     const own = A.filter(
@@ -437,13 +446,15 @@ const carriedAgainst = (input: {
     )
     const carried = A.sort(group.lines, Order.String)
     const total = A.reduce(A.appendAll(carried, own), 0, (sum, file) => sum + count(file))
-    if (total <= held) return []
+    const extra = A.reduce(A.appendAll(carried, own), 0, (sum, file) => sum + input.extraOf(file))
+    if (total <= held + extra) return []
     const told = A.join(
       A.map(A.appendAll(carried, own), (file) => `${file} ${count(file)} in ${input.partOf(file)}`),
       ", "
     )
+    const joining = extra === 0 ? "" : `, and the rule its ledger rises once for finds ${extra} places in them`
     return [
-      `${O.getOrElse(A.head(carried), () => "")}  is carried from ${A.join(A.sort(group.sources, Order.String), " and ")}, which main's ${input.path} holds at ${held}, but the lines that hold them now come to ${total} (${told}): a split only moves places. Lower those lines to ${held} in all, or fix the new places`
+      `${O.getOrElse(A.head(carried), () => "")}  is carried from ${A.join(A.sort(group.sources, Order.String), " and ")}, which main's ${input.path} holds at ${held}${joining}, but the lines that hold them now come to ${total} (${told}): a split only moves places. Lower those lines to ${held + extra} in all, or fix the new places`
     ]
   })
   return A.appendAll(unknown, over)
@@ -1036,9 +1047,12 @@ const leftMain = Effect.fn("ledger.leftMain")(function* (): Effect.fn.Return<O.O
 
 /**
  * How the ledger `path` stands against the rules its law hands (`readsAgainst`): its marker in the tree, against the
- * marker at the commit it is compared with and where HEAD left main, so every push of the change that adds a rule may
- * rise, and so may the push that merges it into main. A base that could not be read has nothing to rise against. A
- * law whose ledger has no part in the tree and no marker holds: it lists nothing, so nothing can rise.
+ * marker at the one commit the ledger is compared with. Without `LEDGER_BASE` that is where the branch left main, so
+ * every check of the change that adds a rule may rise against main, and so may main's own check of its merge, against
+ * the commit before; with one (a push to main or a release branch), it is the commit CI names alone, so a base that
+ * holds the marker lets nothing rise, whatever main holds, and the push after the one that rose rises no further. A
+ * base that could not be read has nothing to rise against. A law whose ledger has no part in the tree and no marker
+ * holds: it lists nothing, so nothing can rise.
  */
 const readsStandingOf = Effect.fn("ledger.readsStandingOf")(function* (at: {
   readonly path: string
@@ -1052,8 +1066,7 @@ const readsStandingOf = Effect.fn("ledger.readsStandingOf")(function* (at: {
   const there = yield* repo.exists(full)
   if (!there && !at.listing) return ReadsStanding.cases.Holds.make({})
   const now = there ? yield* Effect.asSome(repo.text(full)) : O.none<string>()
-  const left = yield* leftMain()
-  const commits = atBaseIs.Found(at.base) ? left.pipe(O.toArray, A.prepend(at.base.commit), A.dedupe) : []
+  const commits = atBaseIs.Found(at.base) ? A.of(at.base.commit) : []
   const bases = yield* Effect.forEach(
     commits,
     Effect.fnUntraced(function* (commit: string): Effect.fn.Return<O.Option<string>, RepoError> {
@@ -1070,9 +1083,13 @@ const readsStandingOf = Effect.fn("ledger.readsStandingOf")(function* (at: {
  * same ledger at the branch's base, each as one sentence naming the part a file is listed in: an entry for a file
  * that is not there, a file the base does not list, a number above the base's, a carried line whose sources the base
  * does not list or that holds more than they held there (`carriedAgainst`), a `from` kept on a line main lists that
- * this change has changed, and why the base could not be read. A law of several rules hands them as `rules`, and its
- * marker is held to them (`readsAgainst`): while it rises, a file the base does not list, a number above the base's
- * and a carried line above its sources pass.
+ * this change has changed, and why the base could not be read. A law of several rules hands them as `rules`: their
+ * names in the order they joined it, and the places each finds in each file now (`places`, rule to file to places).
+ * Its marker is held to the names (`readsAgainst`), and while the ledger rises for the rules a base was not written
+ * for, those rules' places in a file may join it and nothing else: a file at no more than the base's number and the
+ * new rules' places now, a file the base does not list at no more than the new rules' places, and carried lines at no
+ * more than their sources and the new rules' places in them. The rules the base reads stay capped, since the ledger
+ * held every place they found there and the law refuses a number that is not its file's places.
  *
  * @category rules
  */
@@ -1080,7 +1097,10 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   readonly path: string
   readonly now: Ledger
   readonly files: ReadonlyArray<string>
-  readonly rules?: A.NonEmptyReadonlyArray<string>
+  readonly rules?: {
+    readonly names: A.NonEmptyReadonlyArray<string>
+    readonly places: Readonly<Record<string, Readonly<Record<string, number>>>>
+  }
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const here = yield* ledgerPartsIn({ root: repo.root, shard: input.path })
@@ -1105,7 +1125,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     onSome: (rules) =>
       readsStandingOf({
         path: input.path,
-        rules,
+        rules: rules.names,
         base,
         listing: Result.match(here, {
           onFailure: () => true,
@@ -1114,7 +1134,24 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
       })
   })
   const readsSaid: ReadonlyArray<string> = ReadsStanding.guards.Refused(reads) ? reads.said : []
-  const rises = ReadsStanding.guards.Rises(reads)
+  // The rules the ledger rises for, and the places they find in a file now: all that may join it while it rises.
+  const rising: ReadonlyArray<string> = ReadsStanding.guards.Rises(reads) ? reads.rules : []
+  const placesOf = O.match(O.fromUndefinedOr(input.rules), {
+    onNone: (): Readonly<Record<string, Readonly<Record<string, number>>>> => ({}),
+    onSome: (rules) => rules.places
+  })
+  const extraOf = (file: string): number =>
+    A.reduce(
+      rising,
+      0,
+      (sum, rule) =>
+        O.getOrElse(
+          O.flatMap(R.get(placesOf, rule), (byFile) => R.get(byFile, file)),
+          () => 0
+        ) + sum
+    )
+  const risingFor = listed(rising)
+  const law = lawOf(input.path)
   // A line whose file git sees moved to one the law reads goes with it: the moved file is held to it by its old name.
   const movedTo = R.fromEntries(
     A.filterMap(atBaseIs.Found(base) ? R.toEntries(base.renamed) : [], ([to, from]) =>
@@ -1142,28 +1179,35 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   if (O.isNone(joined.success)) return A.appendAll(missing, readsSaid)
   const before = joined.success.value
   const wasOf = (file: string): string => O.getOrElse(R.get(base.renamed, file), () => file)
-  // While the ledger rises for a rule its law newly reads, a file main does not list and a number above main's pass.
-  const moved = A.flatMap(rises ? [] : ledgerFiles(input.now), (file) => {
+  // While the ledger rises for a rule its law newly reads, that rule's places in a file may join it, and no others.
+  const moved = A.flatMap(ledgerFiles(input.now), (file) => {
     const now = O.getOrElse(R.get(input.now, file), () => 0)
+    const extra = extraOf(file)
     // A file renamed since then is held at what main held it under its old name.
     const was = wasOf(file)
     return O.match(R.get(before, was), {
       // A carried line the base does not list is held with its sources, below.
       onNone: () =>
-        R.has(carried, file)
+        R.has(carried, file) || (A.isReadonlyArrayNonEmpty(rising) && now <= extra)
           ? []
           : [
               O.match(R.get(base.retaken, file), {
                 onNone: () =>
-                  `${file}  is in ${partOf(file)} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": ${now}, "from": [those files] }`,
+                  A.isReadonlyArrayNonEmpty(rising)
+                    ? `${file}  is in ${partOf(file)} but not on main, at ${now}, and the rule ${risingFor} of ${law}, which its ledger rises once for, finds ${extra} of those places: only that rule's places join the ledger. Fix the file's other places instead, or, if they came from files main lists (a split, or a move git does not see), write its line as { "places": ${now}, "from": [those files] }`
+                    : `${file}  is in ${partOf(file)} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": ${now}, "from": [those files] }`,
                 onSome: (old) =>
                   `${file}  is in ${partOf(file)} but not on main: it was moved from ${old}, and a file is at ${old} again, which keeps what main held there, so this one starts from nothing. Fix the file instead`
               })
             ],
       onSome: (held) =>
-        now > held
-          ? [`${file}  is held at ${now} in ${partOf(file)}, above the ${held} main holds it to: a number only falls`]
-          : []
+        now <= held + extra
+          ? []
+          : [
+              A.isReadonlyArrayNonEmpty(rising)
+                ? `${file}  is held at ${now} in ${partOf(file)}, above the ${held} main holds it to and the ${extra} places the rule ${risingFor} of ${law}, which its ledger rises once for, finds in it: only that rule's places join the ledger, and the rest only fall`
+                : `${file}  is held at ${now} in ${partOf(file)}, above the ${held} main holds it to: a number only falls`
+            ]
     })
   })
   const carriedHere: Readonly<Record<string, Carried["from"]>> = R.filter(
@@ -1177,7 +1221,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     before,
     renamed: base.renamed,
     partOf,
-    capped: !rises
+    extraOf
   })
   // A from main holds already is spent: it stays while its line is as main has it, and goes when the line changes.
   const carriedFiles = A.sort(R.keys(carried), Order.String)

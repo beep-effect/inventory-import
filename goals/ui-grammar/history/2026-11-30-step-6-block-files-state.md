@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Step 6, block-files rule state: a web .state.ts is one machine, read whole as <Stem>State"
-description: What rule state of laws block-files reads and leaves out, the ledger marker that lets a ledger rise once for a new rule, the first run's 91 lines in catalog-web with examples, what was proven by breaking each guard, what was not checked, and where the build differs from the design.
+description: What rule state of laws block-files reads and leaves out, the ledger marker that lets a ledger rise once for a new rule and only by that rule's places, the first run's 91 lines in catalog-web with examples, what was proven by breaking each guard, what is held by code and what by review, what was not checked, and where the build differs from the design.
 from: goals/ui-grammar
 ---
 
@@ -9,7 +9,8 @@ from: goals/ui-grammar
 
 The rule is Benjamin's
 ([the web state shape is a law from step 6](../../../explorations/module-taxonomy/decisions/2026-11-30-the-web-state-shape-is-a-law-from-step-6.md)).
-This change builds it in two commits. The first lets a ledger rise once. The second adds the rule.
+This change builds it in two commits, a fix after review, and a follow-up that applies two answers of Benjamin's
+(below, "The follow-up"). The first commit lets a ledger rise once. The second adds the rule.
 
 ## What the rule reads
 
@@ -22,7 +23,10 @@ This change builds it in two commits. The first lets a ledger rise once. The sec
   `<Stem>State`. This covers `src/`, `test/` and a test beside its source. Three things are each one line:
   - an import that picks names (`import { Draft } from …`, or a default import);
   - a namespace import under another name;
-  - `export { … } from` or `export type { … } from`, which hands names on. `export * as DraftState from` is allowed.
+  - `export { … } from` or `export type { … } from`, which hands names on, and `export * from`, which hands every name
+    on flat. Both count as a named pick (Benjamin, 2026-11-30:
+    [a hand-on of a web state file counts as a named pick](../../../explorations/module-taxonomy/decisions/2026-11-30-a-hand-on-of-a-web-state-file-is-a-named-pick.md)).
+    `export * as DraftState from` is allowed.
 - **Resolving a specifier.** A relative specifier is resolved from the importer's folder. A package name is resolved
   through the package's `exports`, using `resolveExport` from `Boundaries.check.ts`. So
   `@inventory/catalog-web/UploadMachine` opens `src/Upload.state.ts`. A path that names no extension is also tried
@@ -31,8 +35,8 @@ This change builds it in two commits. The first lets a ledger rise once. The sec
   - the app, the client, the review region, the kit and `@inventory/form`, because none is a web layer;
   - a dynamic `import()` and a type's `import("…")`;
   - a side-effect import, because it names nothing. (`export * from` a state file was left out by the build and is
-    read since the review: it hands every name on flat, so a reader of the barrel could pick them by name; it is one
-    line, its write `export * as <Stem>State from`. None is in the tree, so the ledger did not move.)
+    read since the review, which Benjamin's answer above confirms; its write is `export * as <Stem>State from`. None
+    is in the tree, so the ledger did not move.)
   - the generated, git-ignored `test/Encoded.types.test.ts`.
 
 The review region's machine stays in `ReviewDraft.rules.ts`. The review region is not a web layer, so the rule never
@@ -54,13 +58,16 @@ How it works (`internal/ledger.ts`, `readsAgainst`):
   marker is missing, the marker is not a list, or it is a different list.
 - **A ledger with no marker reads as the law's first rule alone.** Every ledger written before today therefore needs
   no file. A law that hands no rules is compared exactly as before.
-- **The ledger may rise while some base's marker lacks a rule.** The bases are the one the ledger is compared with
-  (CI's `LEDGER_BASE`, else the law's default) and where HEAD left main (their merge base). While it rises:
-  - numbers above main and newly listed files are allowed;
+- **The ledger may rise while the one base it is compared with lacks a rule.** That base is CI's `LEDGER_BASE` when
+  one is given (CI names one only for a push to main or a release branch), else where HEAD left main. Since the
+  follow-up, where HEAD left main is no second base beside a `LEDGER_BASE`. While it rises:
+  - a number may go up, and a file may be newly listed, by the places the new rule finds in that file now, and no
+    more (the follow-up; before it, by any number);
   - a line for a file that is not there is still refused, and so is a `from` that main does not list.
-- **Once main holds the marker, the ledger only falls again.** A test runs this over a series of pushes: the change,
-  a second push to the change, the merge into main, and the next push to main. The ledger rises on the first three
-  and not on the fourth.
+- **Once main holds the marker, the ledger only falls again.** A test runs this over a series of commits: the
+  change's checks against main rise, a check against a `LEDGER_BASE` that holds the marker rises no further, main's
+  push of the merge rises (against its before, and with no `LEDGER_BASE`, against the commit before HEAD), and the
+  next push to main does not.
 
 Why this design and not another:
 
@@ -93,7 +100,8 @@ The run came after the pilot's two `Notices` imports were changed to read the fi
 
 After the change, catalog-web's part lists 76 files at 131 places: 40 `internal` + 15 names + 76 imports. 36 of
 those files are new to the ledger. 12 files that were already listed for `internal` went up, to 2, 3 or 4. The law
-now reads 1431 files in 34 packages; before, it read 1346. The ledger now lists 132 files in all; before, it listed 96.
+read 1431 files in 34 packages when it was built (1346 before; 1444 once main was merged in, before the follow-up and
+after it). The ledger now lists 132 files in all; before, it listed 96.
 The other parts did not change: client 7, review 35, access/web 8, form 2, ui 4.
 
 Two examples:
@@ -134,6 +142,15 @@ Each guard was broken once, the test was seen to fail, and the code was restored
 - reading `test/`;
 - reading a test beside its source.
 
+**The follow-up (5 breaks):**
+
+- where HEAD left main put back as a second base: the push-series test fails (against a `LEDGER_BASE` with the
+  marker, the new line passes);
+- the number cap lifted while rising: the cap test fails;
+- a new file let in at any number while rising: four tests fail;
+- the new rule's places taken out of a carried group's cap: the carried-line test fails;
+- the law handing every line as rule `state`'s: the block-files rise test fails (a new `internal/` file passes).
+
 **After the review (2 breaks):** with `export * from` read as nothing again, the shapeless tree's test fails; with
 `ledgerNames` reading `.reads.json` again, the new `ci ledger-base` test fails. Each passes once restored.
 
@@ -146,16 +163,54 @@ again once the fix is restored.
 - Deleting `ledgers/block-files.reads.json` makes the law refuse the ledger with the missing-marker sentence.
 - Both were restored.
 
+## The follow-up: Benjamin's two answers
+
+This run changed no count: `bun run block-files:check` said "1444 files in 34 packages, ... the 132 files
+ledgers/block-files.json lists, each at its number" before it and after it, and the same against a `LEDGER_BASE` set
+to where the branch left main.
+
+**The hand-on.** Benjamin answered "Yes, count both": `export { X } from` and `export * from` a web state file are each
+a line of rule `state`. The code already counted both. The sentences that told the point as the build's own choice
+(the headers of `stateFilesCode.ts` and `BlockFiles.check.ts`'s `readWhole`, the block-files bullet of docs/laws.md,
+docs/ui.md's state file rule, and this file) now cite the decision.
+
+**The rise, held to the change that adds the rule.** The decision says a ledger "may rise in that pull request, and
+only falls again after it". As built, the rise was wider in two ways: where HEAD left main counted as a second base
+beside a `LEDGER_BASE`, and while the ledger rose, every rule's numbers were uncapped. What was built:
+
+- **(a) One base.** The ledger rises only against the commit it is compared with. A `LEDGER_BASE` that holds the
+  marker with every rule lets nothing rise, whatever main holds. Before, where HEAD left main lifted the cap there
+  too.
+- **(b) The merge base needs nothing more.** When the base is where HEAD left main, the ledger rises only if that
+  commit's marker lacks a rule. HEAD's marker must equal the law's list, or it is refused. So the marker's change is
+  always among the commits being judged when the ledger rises. No code was added for this.
+- **The cap stays on for the rules main already reads.** One number a file means the ledger cannot tell which rule a
+  place belongs to, but the law can: it hands `ledgerAgainst` the places each rule finds in each file now (`placesIn`:
+  rule `state`'s lines, and every other line as rule `internal`'s). While the ledger rises, a number may be at most
+  main's number plus the new rule's places in that file. A file main does not list comes in at no more than those
+  places, and carried lines at no more than their sources and those places. This is sound because main's number held
+  every place the old rules found, and the law refuses a number that is not its file's places. On the real tree, the
+  rise against main passes under this cap: every file's rise is rule `state`'s places.
+
+What stays held by review, because git cannot tell it:
+
+- **A branch stacked on the change before it merges.** To git it is the change plus more commits. Its checks against
+  main rise with it until the change is on main, but only by the new rule's places, like the change's own checks.
+- **The reviewer's proposal**, that where HEAD left main counts only when the branch's diff changes the marker, would
+  not close this: a stacked branch's diff against main holds the marker's change too.
+- **A pull request's checks have no `LEDGER_BASE`.** CI names one only for a push to main or a release branch, so each
+  check of the pull request is compared with main. Each such check may rise by the new rule's places, so a later push
+  may add more of them. It cannot add places of the rules main reads.
+- **Which rule the law says a line under** is the law's own code, seen in its diff. A renamed rule reads as a new one.
+
 ## Not checked
 
 - **CI's push step with a real `LEDGER_BASE`.** It was exercised only in a test repository with `vi.stubEnv`.
 - **`Ci.task.ts` `ledgerNames`** read `ledgers/block-files.reads.json` as a ledger named `block-files.reads.json`, so
   every base candidate from before the marker was passed over for every law. Since the review it reads no
   `.reads.json` as a ledger part, and `test/Ci.test.ts` holds it (a base without the marker is still chosen).
-- **The rise is ledger-wide and reaches stacked branches.** While it rises, any rule's number in any part may go up,
-  not only `state`'s; a recount over both web packages found each file's number equal to its `internal` line plus its
-  `state` lines. A branch cut from this one before it merges also rises, since where it left main has no marker.
-  Both are said in `docs/laws.md` and held by review.
+- **CI's push step against main with the marker.** No push to main has run with this change; the merge and the
+  next push were run only in planted repositories (`LedgerReads.test.ts`).
 - **`Conversation.state.ts`'s five lines.** The sentence tells it to export the machine's names, but the decision of
   2026-11-29 makes it a value and a `.browser.ts`, since it holds no machine; its lines leave with that rename.
 - **The pilot's real-tree test** asserts that `Notices` reads a state file at all, so a reshaping that moves `Notices`
@@ -169,4 +224,5 @@ again once the fix is restored.
 - **The marker is one file per law, at the root**, not one per package part, because the rules belong to the law.
   `turbo.json` adds it to `//#block-files:check`'s inputs.
 - **A ledger with no parts needs no marker.** Without this, every test tree with a clean ledger would have needed one.
-- **Hand-ons are counted.** `export { X } from` a state file is one line, like a pick. The design named only imports.
+- **Hand-ons are counted.** `export { X } from` and `export * from` a state file are each one line, like a pick. The
+  design named only imports; Benjamin's answer of 2026-11-30 confirms it.

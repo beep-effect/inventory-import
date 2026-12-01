@@ -8,8 +8,9 @@
  * From one file's syntax tree alone, every module it reads at its top and how: whole under one name
  * (`import * as X`, `import type * as X`, `export * as X from`), by its names (`import { A }`, `import type { A }`, a
  * default import, read as the name `default`), handed on by its names (`export { A } from`, `export type { A }
- * from`), or handed on flat (`export * from "x"`, every name, so a reader of the barrel picks them by name). A
- * side-effect import (`import "x"`) names nothing and is not read, nor are a dynamic `import("x")` and a type's
+ * from`), or handed on flat (`export * from "x"`, every name, so a reader of the barrel picks them by name). Each
+ * hand-on counts as a named pick (Benjamin, 2026-11-30: explorations/module-taxonomy, "a hand-on of a web state file
+ * counts as a named pick"). A side-effect import (`import "x"`) names nothing and is not read, nor are a dynamic `import("x")` and a type's
  * `import("x")`. Which file a specifier opens is resolved without the disk: a relative one
  * from the importer's folder, a package's name through that package's `exports` as node reads it (`resolveExport`,
  * `@inventory/catalog-web/UploadMachine` opens `src/Upload.state.ts`).
@@ -44,7 +45,8 @@ export const machineNames: A.NonEmptyReadonlyArray<string> = ["State", "Message"
 
 /**
  * How one statement reads a module: whole under one name, by its names, handing its names on, or handing every name
- * on flat (`export * from`), which lets a reader of the barrel pick them by name.
+ * on flat (`export * from`), which lets a reader of the barrel pick them by name. Rule `state` counts both hand-ons as
+ * it counts a pick (the decision of 2026-11-30, "a hand-on of a web state file counts as a named pick").
  *
  * @category schemas
  */

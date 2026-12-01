@@ -64,7 +64,9 @@
  * each with how many of the law's lines name it; the number only falls, held against the files there are and against
  * main. Every line that names a file counts toward that file's number, whatever rule said it, so a rule added later
  * adds to the same number; a file the parser could not read is never listed, and a folder's line (`foldered`) names
- * no file the law reads, so neither is held by the ledger.
+ * no file the law reads, so neither is held by the ledger. The law hands the ledger its rules (`blockFilesRules`) and
+ * how many lines each says of each file now (`placesIn`: rule `state`'s lines, and every other line as rule
+ * `internal`'s), so while the ledger rises once for `state` it rises by that rule's places alone.
  *
  * A file whose ending is an event's or a command's is read as a namespace named for its stem (explorations/
  * module-taxonomy, decision 2), so three things hold of it: its block's tag is the file's stem, the block is exported
@@ -737,7 +739,8 @@ const machined: {
 /**
  * What the same decision asks of every file of a web package, its tests included, that reads a web state file
  * (`stateOf` says which one a specifier opens): it is read whole, under `<Stem>State`, never by its names, nor handed
- * on by them or flat (`export * from`). One line a statement.
+ * on by them or flat (`export * from`), each hand-on counting as a named pick (Benjamin, 2026-11-30:
+ * explorations/module-taxonomy, "a hand-on of a web state file counts as a named pick"). One line a statement.
  *
  * @category rules
  */
@@ -1085,6 +1088,21 @@ const counted: (finding: BlockFilesFinding) => O.Option<string> = BlockFilesFind
 })
 
 /**
+ * How many of `findings` name each file, as the ledger counts them (`counted`): the places a rule finds in a file,
+ * handed to the ledger so it may rise by a new rule's places alone.
+ *
+ * @example placesIn([Unkind for a.ts, Unshaped for a.ts, Held]) // { "a.ts": 2 }
+ * @category rules
+ */
+export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<Record<string, number>> =>
+  A.reduce(findings, R.empty<string, number>(), (places, finding) =>
+    O.match(counted(finding), {
+      onNone: () => places,
+      onSome: (file) => ({ ...places, [file]: O.getOrElse(R.get(places, file), () => 0) + 1 })
+    })
+  )
+
+/**
  * The findings held to the ledger: a listed file's lines go when its number holds, and a line of its standing takes
  * their place when it moved, beside them when it grew, so the new ones are named. A file the ledger does not list
  * keeps its lines. `read` is the files the law read, so a line for a file it did not read is left to `ledgerAgainst`.
@@ -1200,7 +1218,11 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
   const perPackage = yield* Effect.forEach(
     layered,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<
-      { readonly read: ReadonlyArray<string>; readonly findings: ReadonlyArray<BlockFilesFinding> },
+      {
+        readonly read: ReadonlyArray<string>
+        readonly findings: ReadonlyArray<BlockFilesFinding>
+        readonly state: ReadonlyArray<BlockFilesFinding>
+      },
       RepoError
     > {
       const src = repo.join(workspace.dir, "src")
@@ -1227,7 +1249,8 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         )
         return {
           read: A.map(asked, (one) => one.file),
-          findings: A.flatMap(asked, (one) => one.findings)
+          findings: A.flatMap(asked, (one) => one.findings),
+          state: A.empty<BlockFilesFinding>()
         }
       }
       // A host's and a web's files declare no block of a model: their endings and their imports are asked.
@@ -1283,15 +1306,17 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
                   )
                 )
         })
-        return A.flatten([
-          O.toArray(unkind({ layer: workspace.layer, ui: isUi(file) }, file)),
-          declares ? declared : [],
-          declares ? shaped(file, blocks, workspace.model) : [],
-          declares ? named(file, blocks.exported) : [],
-          pickedByName(file, blocks, {}),
-          web ? machined(file, blocks.exported) : [],
-          web ? statesRead(file, imports) : []
-        ])
+        return {
+          others: A.flatten([
+            O.toArray(unkind({ layer: workspace.layer, ui: isUi(file) }, file)),
+            declares ? declared : [],
+            declares ? shaped(file, blocks, workspace.model) : [],
+            declares ? named(file, blocks.exported) : [],
+            pickedByName(file, blocks, {})
+          ]),
+          // Rule `state`'s lines, kept apart so the ledger knows how many places that rule finds in each file.
+          state: web ? A.appendAll(machined(file, blocks.exported), statesRead(file, imports)) : []
+        }
       })
       // A model's tests read a block file as a namespace too (decision 25f): each is asked what it picks by name, and
       // nothing else, so a test's own name and what it declares stay free.
@@ -1341,7 +1366,18 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           testFiles,
           A.map(besideSource, (path) => repo.relative(path, repo.root))
         ]),
-        findings: A.flatten([A.flatten(findings), folds, A.flatten(inTests), A.flatten(sourceTests)])
+        findings: A.flatten([
+          A.flatMap(findings, (one) => one.others),
+          A.flatMap(findings, (one) => one.state),
+          folds,
+          A.flatten(inTests),
+          A.flatten(sourceTests)
+        ]),
+        state: A.flatten([
+          A.flatMap(findings, (one) => one.state),
+          web ? A.flatten(inTests) : [],
+          A.flatten(sourceTests)
+        ])
       }
     }),
     { concurrency: 1 }
@@ -1351,17 +1387,24 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
     A.prepend<BlockFilesFinding, BlockFilesFinding>(problems, BlockFilesFinding.cases.Refused.make({}))
   const ledger = yield* readLedger(blockFilesLedger)
   if (Result.isFailure(ledger)) return refused([BlockFilesFinding.cases.Ledger.make({ said: ledger.failure })])
+  const findings = A.flatMap(perPackage, (one) => one.findings)
+  const everyRule = placesIn(findings)
+  const state = placesIn(A.flatMap(perPackage, (one) => one.state))
   const against = yield* ledgerAgainst({
     path: blockFilesLedger,
     now: ledger.success,
     files: read,
-    rules: blockFilesRules
+    rules: {
+      names: blockFilesRules,
+      // Every line not rule `state`'s is rule `internal`'s, the ledger's first: the rules it was written for before.
+      places: {
+        internal: R.map(everyRule, (places, file) => places - O.getOrElse(R.get(state, file), () => 0)),
+        state
+      }
+    }
   })
   const problems = A.appendAll(
-    heldToLedger(
-      A.flatMap(perPackage, (one) => one.findings),
-      { ledger: ledger.success, read }
-    ),
+    heldToLedger(findings, { ledger: ledger.success, read }),
     A.map(against, (said) => BlockFilesFinding.cases.Ledger.make({ said }))
   )
   return A.isReadonlyArrayNonEmpty(problems)
