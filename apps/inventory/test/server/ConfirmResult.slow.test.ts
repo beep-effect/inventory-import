@@ -189,7 +189,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
   )
 
   it.effect(
-    "a confirm whose counts' write fails stays confirmed, and the write is tried again with the import's next event",
+    "a confirm whose counts' write fails stays confirmed, is written with the import's next event, and its take-back counted as the walk did",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       ConfirmErrors | SqlError.SqlError | ItemChanged | ItemNotFound,
@@ -242,6 +242,19 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
       const after = yield* counted(staged.id)
       expect(after).toEqual([Counted.make({ created: 25, notImported: 0 })])
+
+      // Read with the receipt of the take-back's walk, the Result says what the walk did: every row taken back.
+      const walked = yield* receiptOf({ importId: staged.id, tag: "ItemsTakenBack" })
+      const counts = yield* delivering(countsAfter({ importId: staged.id, receipt: walked }))
+      if (!ResultCounts.guards.written(counts)) return expect.fail(`expected the counts, read ${counts.kind}`)
+      expect([
+        counts.created,
+        counts.updated,
+        counts.already,
+        counts.notImported,
+        counts.takenBack,
+        counts.rows
+      ]).toEqual([0, 0, 0, 0, 25, 25])
     })
   )
 })
