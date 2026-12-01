@@ -1,5 +1,7 @@
 # Local settings and secrets for `bun run dev`. Copy to .dev.vars (git-ignored). The app runs without it: AI features
-# then say they are off and the app uses its non-AI path.
+# then say they are off and the app uses its non-AI path. `bun run dev` hands the site's Worker the settings below
+# (`localSettingNames` in packages/infra/src/StagePlan.rules.ts) and the sign-in secret, held in memory; restart it
+# after a change. Plain Vite (`bun run --cwd apps/inventory dev`) reads the whole file.
 #
 # Every variable here is read on the server through effect/Config (src/server/Settings.config.ts), from one ConfigProvider the
 # Worker builds from its environment. Secrets are read as redacted values: logged or printed they show "<redacted>".

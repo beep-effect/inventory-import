@@ -70,15 +70,26 @@ export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>(
 )
 
 /**
- * The Worker's props with the stack's bindings as its `env`.
+ * The name the stack gives the model's Worker: on a personal stage a fixed one, so a restart of `bun run dev` finds
+ * the Durable Objects' records where the last start left them; none, and Alchemy makes its own.
+ *
+ * @category references
+ */
+export const ModelWorkerName = Context.Reference<O.Option<string>>("@inventory/model-app/Bindings/ModelWorkerName", {
+  defaultValue: O.none
+})
+
+/**
+ * The Worker's props with the stack's bindings as its `env`, and the name the stack gives it, if any.
  *
  * @category behaviour
  */
 export const bindingsFromStack = Effect.fnUntraced(function* <Props extends object>(
   props: Props
-): Effect.fn.Return<Props & { readonly env: Cloudflare.WorkerBindingProps }> {
+): Effect.fn.Return<Props & { readonly env: Cloudflare.WorkerBindingProps; readonly name?: string }> {
   const env = yield* ModelWorkerEnv
-  return { ...props, env }
+  const name = yield* ModelWorkerName
+  return { ...props, env, ...O.match(name, { onNone: () => ({}), onSome: (given) => ({ name: given }) }) }
 })
 
 /** A D1 binding as workerd hands it: an object that prepares statements and runs a batch. */
