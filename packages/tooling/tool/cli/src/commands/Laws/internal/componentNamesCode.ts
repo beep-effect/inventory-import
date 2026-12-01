@@ -1,7 +1,7 @@
 /**
  * What the component-names law (`ComponentNames.check.ts`) reads in one `.screen.tsx` or `.component.tsx` file, from
- * its syntax tree: the components the one finder gives at the top of the module (`uiComponentsCode.ts`, depth `top`),
- * held to the names a file of that ending gives them (explorations/module-taxonomy/decisions):
+ * its syntax tree: the components the one finder gives (`uiComponentsCode.ts`), held to the names a file of that ending
+ * gives them (explorations/module-taxonomy/decisions):
  *
  * - a `.screen.tsx` declares one component, named for its stem (`ItemsPage.screen.tsx` declares `ItemsPage`;
  *   2026-11-29, "a screen file holds one component"). Every other component it declares, exported or not, is a second
@@ -9,8 +9,12 @@
  *   .tsx is a component"), and a constant the file draws as JSX, `lazyScreen(…)`, `React.lazy(…)` or an alias of
  *   another component (2026-11-30, "a lazyScreen constant is a second component": no unread way around the rule). A
  *   screen whose one component is named otherwise, or leaves the file under another name, is refused, and so is a
- *   screen that declares none. A skeleton declared in a screen is a second component like any other (where a screen's
- *   skeleton sits is not yet decided);
+ *   screen that declares none. A screen is read at every depth (2026-11-30, "a component declared inside a screen's
+ *   component is a second component"): a function component declared inside a function of the screen, as the finder
+ *   finds one at depth `any` (a declaration, an arrow or function expression bound to a capitalised name, `memo(…)`,
+ *   `forwardRef(…)`), is a second one too (`nested`), made anew on every draw. A skeleton declared in a screen is a
+ *   second component like any other: a screen's skeleton is its own `<Screen>Skeleton.component.tsx` in the screen's
+ *   module (2026-11-30, "a screen's skeleton is a component file named for the screen");
  * - every component a `.component.tsx` exports, by the name it is declared under and each name it is exported under,
  *   is its stem or starts with it (2026-11-29, "a house compound component is spelled flat": `PageHeader`,
  *   `PageHeaderContent`, `PageHeaderSkeleton`). A skeleton is held by that name alone (2026-11-30, "a skeleton is held
@@ -19,9 +23,11 @@
  *
  * The stem is the file's name before its ending, whatever folder it sits in (`Notices/KeptNotices.component.tsx` is
  * `KeptNotices`). "Starts with" is read as written: `Codex` starts with `Code`. A default export with no name has no
- * name to give and is refused in both kinds. Not read: a function declared inside another (the finder's depth `top`:
- * it is a local of the component that declares it, not one of the file's), a re-export of another file's component,
- * a constant drawn only through a member (`<ReviewGallery.value />` of an `O.some(lazyScreen(…))`: the finder sees no
+ * name to give and is refused in both kinds. Not read: a constant of another value declared inside a function of a
+ * screen and drawn as JSX (a local alias, `const Icon = open ? A : B`: the lazy-constant ruling speaks of a constant
+ * at the top of the module only, so at depth only a declared function component counts), anything declared inside a
+ * function of a component file (its rule binds the exports, which are at the top), a re-export of another file's
+ * component, a constant drawn only through a member (`<ReviewGallery.value />` of an `O.some(lazyScreen(…))`: the finder sees no
  * name drawn), a class component (the finder counts none), and whether a component file has a root named for its stem
  * at all.
  *
@@ -71,13 +77,14 @@ export declare namespace NamedFileKind {
 }
 
 /**
- * What is wrong with a component's name: a second component in a screen (a function, `second`, or a constant the screen
- * draws, `constant`), the screen's one component named otherwise (`unnamed`), a screen with no component (`missing`), and a
- * component a component file exports whose name does not start with the file's stem (`prefix`).
+ * What is wrong with a component's name: a second component in a screen (a function at its top, `second`, a constant the
+ * screen draws, `constant`, or a function component declared inside a function of the screen, `nested`), the screen's
+ * one component named otherwise (`unnamed`), a screen with no component (`missing`), and a component a component file
+ * exports whose name does not start with the file's stem (`prefix`).
  *
  * @category schemas
  */
-export const NameFault = LiteralKit(["second", "constant", "unnamed", "missing", "prefix"]).pipe(
+export const NameFault = LiteralKit(["second", "constant", "nested", "unnamed", "missing", "prefix"]).pipe(
   $I.annoteSchema("NameFault", { description: "What is wrong with a component's name, for its file" })
 )
 
@@ -90,7 +97,7 @@ export type NameFault = typeof NameFault.Type
 
 /** The encoded value of `NameFault`, written out. */
 export declare namespace NameFault {
-  export type Encoded = "second" | "constant" | "unnamed" | "missing" | "prefix"
+  export type Encoded = "second" | "constant" | "nested" | "unnamed" | "missing" | "prefix"
 }
 
 /** A file the law reads: its ending's kind and its stem. */
@@ -208,16 +215,51 @@ const componentFaults = ({
   )
 
 /**
- * What the components of one file break, given its kind and stem, by line.
+ * The function components a screen declares inside its functions: those the finder gives at depth `any` and not at the
+ * top, a constant of another value left out (`const Icon = open ? A : B`, a local alias: only a constant at the top of
+ * the module is ruled a component, 2026-11-30, "a lazyScreen constant is a second component").
  *
- * @example namesFaultsOf({ kind: "screen", stem: "Items", components: [Items, Row] }) // [{ line: …, component: "Row", fault: "second" }]
+ * @example nestedIn({ top: [Items], all: [Items, Row] }) // [Row]
+ */
+export const nestedIn = ({
+  top,
+  all
+}: {
+  readonly top: ReadonlyArray<UiComponent>
+  readonly all: ReadonlyArray<UiComponent>
+}): ReadonlyArray<UiComponent> =>
+  A.filter(
+    all,
+    (component) =>
+      component.declared !== "value" &&
+      !A.some(top, (atTop) => atTop.line === component.line && atTop.name === component.name)
+  )
+
+/**
+ * What the components of one file break, given its kind and stem, by line: `nested` holds the function components a
+ * screen declares inside its functions (`nestedIn`), each a second component; a component file's are not read.
+ *
+ * @example namesFaultsOf({ kind: "screen", stem: "Items", components: [Items, Row], nested: [] }) // [{ line: …, component: "Row", fault: "second" }]
  */
 export const namesFaultsOf = (input: {
   readonly kind: NamedFileKind
   readonly stem: string
   readonly components: ReadonlyArray<UiComponent>
+  readonly nested: ReadonlyArray<UiComponent>
 }): ReadonlyArray<ComponentNamesAt> =>
-  A.sort(input.kind === "screen" ? screenFaults(input) : componentFaults(input), byLine)
+  A.sort(
+    input.kind === "screen"
+      ? A.appendAll(
+          screenFaults(input),
+          A.map(input.nested, (component): ComponentNamesAt => ({
+            line: component.line,
+            component: component.name,
+            fault: "nested"
+          }))
+        )
+      : componentFaults(input),
+    byLine
+  )
 
 /**
  * Every component of a `.screen.tsx` or `.component.tsx` whose name breaks the rule, or where and why the file was not
@@ -243,5 +285,10 @@ export const readComponentNames = (input: { readonly file: string; readonly sour
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
   if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
   const components = uiComponentsOf({ program: whole.program.value, source, depth: "top" })
-  return { stem, found: namesFaultsOf({ kind, stem, components }), unread: O.none() }
+  // A screen is read at every depth; a component file's rule binds its exports, which are at the top.
+  const nested =
+    kind === "screen"
+      ? nestedIn({ top: components, all: uiComponentsOf({ program: whole.program.value, source, depth: "any" }) })
+      : A.empty<UiComponent>()
+  return { stem, found: namesFaultsOf({ kind, stem, components, nested }), unread: O.none() }
 }

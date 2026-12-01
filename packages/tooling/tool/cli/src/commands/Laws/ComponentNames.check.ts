@@ -2,16 +2,20 @@
  * A screen declares one component, named for its stem, and every component a component file exports starts with its
  * stem (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy/decisions: "a screen file holds one
  * component", "a house compound component is spelled flat", "a lazyScreen constant is a second component", "every
- * capitalised function at the top of a UI .tsx is a component", "a skeleton is held by its name, not a slot";
- * goals/ui-grammar, step 6; `docs/standards/building-screens.md`). `ItemsPage.screen.tsx` declares `ItemsPage` and
- * nothing else; `PageHeader.component.tsx` exports `PageHeader`, `PageHeaderContent` and `PageHeaderSkeleton`.
+ * capitalised function at the top of a UI .tsx is a component", "a skeleton is held by its name, not a slot", "a
+ * component declared inside a screen's component is a second component", "a screen's skeleton is a component file
+ * named for the screen"; goals/ui-grammar, step 6; `docs/standards/building-screens.md`). `ItemsPage.screen.tsx`
+ * declares `ItemsPage` and nothing else, at any depth; `PageHeader.component.tsx` exports `PageHeader`,
+ * `PageHeaderContent` and `PageHeaderSkeleton`. A component's skeleton is `<Component>Skeleton` in that component's
+ * file; a screen's is `<Screen>Skeleton.component.tsx` in the screen's module, exporting `<Screen>Skeleton`.
  *
  * What is read: every `.screen.tsx` and `.component.tsx` git would commit in a UI package's `src/` and in an app's
  * `src/web/` (`internal/uiPackages.ts`, the one answer to which files are UI), `internal/` included; not a test
  * (`isTest`), and not the kit's vendored folders. A `.tsx` of no such ending (the app's entry, `Theme.tsx`, a file
  * under `internal/` with no ending) is not read: which ending a file takes is `laws block-files`'. Which components a
- * file declares is the one finder's answer at the top of the module (`internal/uiComponentsCode.ts`); what one file
- * breaks, and what that reading does not see, is in `internal/componentNamesCode.ts`.
+ * file declares is the one finder's answer (`internal/uiComponentsCode.ts`): at the top of the module, and in a screen
+ * at every depth too, where only a declared function component counts; what one file breaks, and what that reading
+ * does not see, is in `internal/componentNamesCode.ts`.
  *
  * `ledgers/component-names.json` in each package lists the files that broke the rule on 2026-11-30, each with how many
  * components, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not
@@ -137,6 +141,16 @@ export declare namespace ComponentNamesFinding {
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
+/**
+ * Where a skeleton goes, from its name: one named for the screen it sits in (`<stem>Skeleton` in `<stem>.screen.tsx`)
+ * stands in for that screen; any other may stand in for a component or a screen, which its name alone does not say, so
+ * both homes are given and the person chooses.
+ */
+const skeletonHome = ({ component, screen }: { readonly component: string; readonly screen: O.Option<string> }) =>
+  O.exists(screen, (stem) => component === `${stem}Skeleton`)
+    ? `${component} stands in for the screen, and a screen's skeleton is a component file of its own in the screen's module, named for the screen: move it to ${component}.component.tsx there, exporting ${component}`
+    : `a skeleton that stands in for a component is <Component>Skeleton in that component's file (PageHeaderSkeleton in PageHeader.component.tsx), and one that stands in for a screen is a component file of its own in the screen's module, named for the screen (ReviewStepSkeleton.component.tsx exports ReviewStepSkeleton): move ${component} to the one it stands in for`
+
 /** What a place breaks, and what to write instead. */
 const insteadOf = ({
   component,
@@ -148,9 +162,16 @@ const insteadOf = ({
   readonly stem: string
 }): string => {
   const see = `see ${standard}`
+  const isSkeleton = Str.endsWith("Skeleton")(component)
   switch (fault) {
     case "second":
-      return `${component} is a second component in the screen: a .screen.tsx declares one component, ${stem}, so move ${component} to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); ${see}`
+      return isSkeleton
+        ? `${component} is a skeleton, a second component in the screen: a .screen.tsx declares one component, ${stem}. ${skeletonHome({ component, screen: O.some(stem) })}; ${see}`
+        : `${component} is a second component in the screen: a .screen.tsx declares one component, ${stem}, so move ${component} to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); ${see}`
+    case "nested":
+      return isSkeleton
+        ? `${component} is a skeleton declared inside a function of the screen, so it is a second component, made anew on every draw: a .screen.tsx declares one component, ${stem}. ${skeletonHome({ component, screen: O.some(stem) })}; ${see}`
+        : `${component} is a component declared inside a function of the screen, so it is a second component, made anew on every draw, which loses its state: a .screen.tsx declares one component, ${stem}, so move ${component} to the top of ${component}.component.tsx in the screen's module and import it from there (a helper that is no component is named in lower case); ${see}`
     case "constant":
       return `${component} is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ${stem} alone, so draw a component by the name it is imported under, and one loaded lazily through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), never through a constant of the screen's; ${see}`
     case "unnamed":
@@ -162,8 +183,8 @@ const insteadOf = ({
     case "prefix":
       return Str.isEmpty(component)
         ? `the default export is a component with no name: name it ${stem}, or a name that starts with ${stem}; ${see}`
-        : Str.endsWith("Skeleton")(component)
-          ? `${component} is a skeleton exported from ${stem}.component.tsx, and a component's skeleton is <Component>Skeleton in that component's file (PageHeaderSkeleton in PageHeader.component.tsx): move it there, its name starting with that file's stem. A screen's skeleton cannot go into its .screen.tsx, which declares one component, and where it goes is not yet decided: leave it listed until it is; ${see}`
+        : isSkeleton
+          ? `${component} is a skeleton exported from ${stem}.component.tsx, whose exported components each start with ${stem}: ${skeletonHome({ component, screen: O.none() })}; ${see}`
           : `${component} is exported from ${stem}.component.tsx, whose exported components are a compound spelled flat, each ${stem} or starting with it: name it ${stem}<Part>, or move it to a .component.tsx named for it; ${see}`
   }
 }

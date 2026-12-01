@@ -27,6 +27,7 @@ import {
   componentNamesRead,
   componentNamesSentence
 } from "../src/commands/Laws/ComponentNames.check.ts"
+import type { NameFault } from "../src/commands/Laws/internal/componentNamesCode.ts"
 import { namedFileOf, readComponentNames } from "../src/commands/Laws/internal/componentNamesCode.ts"
 import { UiPackage } from "../src/commands/Laws/internal/uiPackages.ts"
 import { keptNoticesSource, noticesFolder, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
@@ -88,6 +89,14 @@ const see = "see docs/standards/building-screens.md"
 const secondWords = ({ name, stem }: { readonly name: string; readonly stem: string }) =>
   `${name} is a second component in the screen: a .screen.tsx declares one component, ${stem}, so move ${name} to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); ${see}`
 
+/** Where a skeleton named for the screen it sits in goes. */
+const screenHome = (name: string) =>
+  `${name} stands in for the screen, and a screen's skeleton is a component file of its own in the screen's module, named for the screen: move it to ${name}.component.tsx there, exporting ${name}`
+
+/** Where any other skeleton goes: both homes, for the person to choose. */
+const bothHomes = (name: string) =>
+  `a skeleton that stands in for a component is <Component>Skeleton in that component's file (PageHeaderSkeleton in PageHeader.component.tsx), and one that stands in for a screen is a component file of its own in the screen's module, named for the screen (ReviewStepSkeleton.component.tsx exports ReviewStepSkeleton): move ${name} to the one it stands in for`
+
 /** A screen with its one component and a second beside it. */
 const twoInScreen = "function Row() { return <tr /> }\nexport function ItemsPage() { return <table><Row /></table> }\n"
 
@@ -143,7 +152,7 @@ export const later = Handed
       expect(inScreen("export const ItemsPage = memo(() => <main />)\n")).toEqual([])
     })
 
-    it("passes what is no component of the file: a nested function, a lower-case helper, a value it never draws, a re-export, a component in a comment or a string", () => {
+    it("passes what is no component of the file: a lower-case helper, a value it never draws, a re-export, a component in a comment or a string", () => {
       const source = `export { Panel } from "./Panel.component.tsx"
 import { Badge } from "@x/ui/Badge.component.tsx"
 // function Commented() { return <b /> }
@@ -152,20 +161,60 @@ const Limit = 3
 const RowScope = ScopedAtom.make(() => Atom.make(0))
 function renderRow(at: number) { return <tr key={at} /> }
 export function ItemsPage() {
-  function Inner() { return <i /> }
-  const Cell = () => <td />
-  return <table><Inner /><Cell /><Badge />{renderRow(Limit)}{words}</table>
+  return <table><Badge />{renderRow(Limit)}{words}</table>
 }
 `
       expect(inScreen(source)).toEqual([])
     })
 
-    it("refuses a screen's skeleton beside it: a screen declares nothing but its one component", () => {
+    it("refuses a function component declared inside the screen's component, at any depth: a function, an arrow, memo and forwardRef", () => {
+      const source = `export function ItemsPage() {
+  function Inner() { return <i /> }
+  const Cell = () => <td />
+  const Kept = memo(function Kept() { return <p /> })
+  const Field = forwardRef<HTMLInputElement, FieldProps>((props, ref) => <input ref={ref} />)
+  function Deeper() {
+    const Deepest = () => <b />
+    return <Deepest />
+  }
+  return <table><Inner /><Cell /><Kept /><Field /><Deeper /></table>
+}
+`
+      expect(inScreen(source)).toEqual([
+        "2 Inner nested",
+        "3 Cell nested",
+        "4 Kept nested",
+        "5 Field nested",
+        "6 Deeper nested",
+        "7 Deepest nested"
+      ])
+    })
+
+    it("passes what is no component inside the screen's component: a constant of another value drawn as JSX, a lower-case helper, a capitalised value never drawn", () => {
+      const source = `export function ItemsPage({ open }: ItemsPageProps) {
+  const Icon = open ? ChevronDown : ChevronRight
+  const Lazy = lazyScreen(loadChunk(() => import("./Other.screen.tsx")))
+  const renderRow = (at: number) => <tr key={at} />
+  function cell() { return <td /> }
+  const Limit = 3
+  const Format = (at: number) => String(at)
+  return <table><Icon /><Lazy />{renderRow(Limit)}{cell()}{Format(Limit)}</table>
+}
+`
+      expect(inScreen(source)).toEqual([])
+    })
+
+    it("refuses a screen's skeleton beside it, and one inside its component: a screen declares nothing but its one component", () => {
       expect(
         inScreen(
           "export function ItemsPage() { return <main /> }\nexport function ItemsPageSkeleton() { return <div /> }\n"
         )
       ).toEqual(["2 ItemsPageSkeleton second"])
+      expect(
+        inScreen(
+          "export function ItemsPage() {\n  const ItemsPageSkeleton = () => <div />\n  return <ItemsPageSkeleton />\n}\n"
+        )
+      ).toEqual(["2 ItemsPageSkeleton nested"])
     })
   })
 
@@ -179,6 +228,16 @@ export { ItemsTableCell as Cell, Later as ItemsTableFoot }
 export const Field = forwardRef<HTMLInputElement, FieldProps>((props, ref) => <input ref={ref} />)
 `
       expect(inComponent(source)).toEqual(["2 TableRow prefix", "3 Cell prefix", "4 Later prefix", "6 Field prefix"])
+    })
+
+    it("passes a component declared inside one of its functions: its rule binds the exports, which are at the top", () => {
+      const source = `export function ItemsTable() {
+  function Row() { return <tr /> }
+  const Cell = memo(() => <td />)
+  return <table><Row /><Cell /></table>
+}
+`
+      expect(inComponent(source)).toEqual([])
     })
 
     it("passes the compound spelled flat, a skeleton named for the stem, a default export named for it, and components it does not export", () => {
@@ -271,7 +330,7 @@ export default ItemsTable
   )
 
   it("says what to write for each fault", () => {
-    const sentence = (component: string, fault: "constant" | "unnamed" | "missing" | "prefix", stem: string) =>
+    const sentence = (component: string, fault: NameFault, stem: string) =>
       printed(
         render(componentNamesSentence)([
           ComponentNamesFinding.cases.At.make({ place: "packages/stock/web/src/a.tsx:3", stem, component, fault })
@@ -290,7 +349,22 @@ export default ItemsTable
       `err: packages/stock/web/src/a.tsx:3  the screen declares no component: a .screen.tsx declares one, named for its file, People; ${see}`
     ])
     expect(sentence("TableSkeleton", "prefix", "Skeletons")).toEqual([
-      `err: packages/stock/web/src/a.tsx:3  TableSkeleton is a skeleton exported from Skeletons.component.tsx, and a component's skeleton is <Component>Skeleton in that component's file (PageHeaderSkeleton in PageHeader.component.tsx): move it there, its name starting with that file's stem. A screen's skeleton cannot go into its .screen.tsx, which declares one component, and where it goes is not yet decided: leave it listed until it is; ${see}`
+      `err: packages/stock/web/src/a.tsx:3  TableSkeleton is a skeleton exported from Skeletons.component.tsx, whose exported components each start with Skeletons: ${bothHomes("TableSkeleton")}; ${see}`
+    ])
+    expect(sentence("Row", "second", "ItemsPage")).toEqual([
+      `err: packages/stock/web/src/a.tsx:3  ${secondWords({ name: "Row", stem: "ItemsPage" })}`
+    ])
+    expect(sentence("ItemsPageSkeleton", "second", "ItemsPage")).toEqual([
+      `err: packages/stock/web/src/a.tsx:3  ItemsPageSkeleton is a skeleton, a second component in the screen: a .screen.tsx declares one component, ItemsPage. ${screenHome("ItemsPageSkeleton")}; ${see}`
+    ])
+    expect(sentence("TableSkeleton", "second", "ItemsPage")).toEqual([
+      `err: packages/stock/web/src/a.tsx:3  TableSkeleton is a skeleton, a second component in the screen: a .screen.tsx declares one component, ItemsPage. ${bothHomes("TableSkeleton")}; ${see}`
+    ])
+    expect(sentence("Cell", "nested", "ItemsPage")).toEqual([
+      `err: packages/stock/web/src/a.tsx:3  Cell is a component declared inside a function of the screen, so it is a second component, made anew on every draw, which loses its state: a .screen.tsx declares one component, ItemsPage, so move Cell to the top of Cell.component.tsx in the screen's module and import it from there (a helper that is no component is named in lower case); ${see}`
+    ])
+    expect(sentence("ItemsPageSkeleton", "nested", "ItemsPage")).toEqual([
+      `err: packages/stock/web/src/a.tsx:3  ItemsPageSkeleton is a skeleton declared inside a function of the screen, so it is a second component, made anew on every draw: a .screen.tsx declares one component, ItemsPage. ${screenHome("ItemsPageSkeleton")}; ${see}`
     ])
     expect(sentence("", "prefix", "Panel")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  the default export is a component with no name: name it Panel, or a name that starts with Panel; ${see}`
