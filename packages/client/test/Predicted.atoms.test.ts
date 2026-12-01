@@ -37,7 +37,7 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import * as Read from "@alchemy.run/domain/Read"
 import { vi } from "vitest"
 
-import { provideMember } from "@inventory/client/MemberAtoms"
+import { provideMember } from "@inventory/client/Member.runtime"
 import type { Frame, PredictAt, Snapshot } from "@inventory/client/Model"
 import { Commit, makeModelAtoms } from "@inventory/client/Model"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

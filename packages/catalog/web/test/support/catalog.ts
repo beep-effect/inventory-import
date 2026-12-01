@@ -84,7 +84,7 @@ import type { CatalogApiClient, CatalogClientShape } from "@inventory/catalog-we
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
 import { apiRuntime, forgetReads, provideApi } from "@inventory/client/Api"
 import { makeApi } from "@inventory/client/ApiRuntime"
-import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/MemberAtoms"
+import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { Invariant } from "@inventory/kernel/Invariant"
 

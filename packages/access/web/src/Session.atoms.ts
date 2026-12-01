@@ -44,13 +44,8 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { forgetReads } from "@inventory/client/Api"
 import { forgetEarly } from "@inventory/client/Early.browser"
 import { request } from "@inventory/client/Http.browser"
-import {
-  answeredFor,
-  askedOfAnswer,
-  keyOfMember,
-  memberOfAnswer,
-  settledBeforeOwnSwitch
-} from "@inventory/client/MemberAtoms"
+import { answeredFor, askedOfAnswer, keyOfMember, memberOfAnswer } from "@inventory/client/Member.rules"
+import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
 import { failureOf } from "@inventory/client/SayError"
 import { NotSignedInCause } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"

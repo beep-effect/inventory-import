@@ -44,7 +44,7 @@ interface LoadedWorkspace {
   readonly page: ReturnType<typeof openPage>
   readonly registry: AtomRegistry.AtomRegistry
   readonly imports: typeof import("@inventory/catalog-web/Imports")
-  readonly member: typeof import("@inventory/client/MemberAtoms")
+  readonly member: typeof import("@inventory/client/Member.runtime")
   readonly drawn: Effect.Effect<string>
 }
 
@@ -66,7 +66,7 @@ const load: {
         Effect.promise(() => import("@effect/atom-react")),
         Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
         Effect.promise(() => import("@inventory/catalog-web/Imports")),
-        Effect.promise(() => import("@inventory/client/MemberAtoms")),
+        Effect.promise(() => import("@inventory/client/Member.runtime")),
         Effect.promise(() => import("@inventory/access-web/Session"))
       ],
       { concurrency: "unbounded" }

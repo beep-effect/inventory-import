@@ -27,7 +27,7 @@ import * as Atom from "effect/reactivity/Atom"
 import * as TestClock from "effect/testing/TestClock"
 
 import { forgetReads, heldReadMembers, makeApiAtoms } from "@inventory/client/Api"
-import { provideMember } from "@inventory/client/MemberAtoms"
+import { provideMember } from "@inventory/client/Member.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"

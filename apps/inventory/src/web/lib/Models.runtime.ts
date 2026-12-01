@@ -49,7 +49,7 @@ const onOwnOrigin = (path: string): string => `${globalThis.location.origin}${mo
  * middleware can fail with `NotSignedIn` only. It sees the sending of a call only, never its answer
  * (node_modules/effect/src/rpc/RpcClient.ts, `onEffectRequest`: `next` is the send to the protocol), so a refusal for
  * want of a member is taken where the answer is read, by the kit's model atoms (`readAsPageMember`,
- * `sentAsPageMember` in `@inventory/client/MemberAtoms`), as `ofThisPage` takes a 401.
+ * `sentAsPageMember` in `@inventory/client/Member.runtime`), as `ofThisPage` takes a 401.
  */
 const pageHeaders = (headers: Headers.Headers): Effect.Effect<Headers.Headers> =>
   Effect.map(

@@ -34,7 +34,7 @@ import {
   stalePage
 } from "@inventory/access-web/Session"
 import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
-import { memberKey } from "@inventory/client/MemberAtoms"
+import { memberKey } from "@inventory/client/Member.atoms"
 import { reloadAction, sayError } from "@inventory/client/SayError"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"

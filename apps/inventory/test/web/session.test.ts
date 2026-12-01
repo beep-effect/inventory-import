@@ -46,7 +46,7 @@ import { Event as ActCounted } from "@inventory/catalog-domain/Import/events/Act
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { Query } from "@inventory/client/Api"
-import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
+import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -94,7 +94,7 @@ vi.mock("@beep/better-auth/Client", () => ({
 interface LoadedPage {
   readonly page: ReturnType<typeof openPage>
   readonly session: typeof import("@inventory/access-web/Session")
-  readonly member: typeof import("@inventory/client/MemberAtoms")
+  readonly member: typeof import("@inventory/client/Member.atoms")
   readonly registry: AtomRegistry.AtomRegistry
   readonly onPurpose: ReadonlyArray<string>
   readonly who: () => string
@@ -113,11 +113,21 @@ const load = (options: Parameters<typeof openPage>[0]) =>
       [
         Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@inventory/access-web/Session")),
-        Effect.promise(() => import("@inventory/client/MemberAtoms")),
+        Effect.promise(() => import("@inventory/client/Member.atoms")),
+        Effect.promise(() => import("@inventory/client/Member.runtime")),
         Effect.promise(() => import("@inventory/ui/Route.data"))
       ],
       { concurrency: "unbounded" }
-    ).pipe(Effect.map(([root, session, member, route]) => ({ page, root, session, member, route })))
+    ).pipe(
+      Effect.map(([root, session, member, memberRuntime, route]) => ({
+        page,
+        root,
+        session,
+        member,
+        memberRuntime,
+        route
+      }))
+    )
   }).pipe(
     Effect.flatMap(
       Effect.fnUntraced(function* (loaded): Effect.fn.Return<LoadedPage, never, Scope.Scope> {
@@ -127,7 +137,7 @@ const load = (options: Parameters<typeof openPage>[0]) =>
         window.addEventListener(loaded.route.leavingApp, () => onPurpose.push("left on purpose"))
         const who = () => registry.get(loaded.member.memberKey)
         const asked = () => registry.get(loaded.member.whoIsSignedInAsked)
-        const ask = () => loaded.member.askWhoIsSignedIn(registry)
+        const ask = () => loaded.memberRuntime.askWhoIsSignedIn(registry)
         const view = () => registry.get(loaded.session.sessionView)
         /** The person picks another organization in the sidebar. */
         const pick = (organization: string) => {
@@ -475,7 +485,7 @@ describe("a write pressed on the page", () => {
         [
           Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
           Effect.promise(() => import("@inventory/client/Api")),
-          Effect.promise(() => import("@inventory/client/MemberAtoms")),
+          Effect.promise(() => import("@inventory/client/Member.atoms")),
           Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts")),
           Effect.promise(() => import("effect/http/HttpClient")),
           Effect.promise(() => import("effect/http/HttpClientRequest")),
@@ -662,7 +672,8 @@ interface BrowserWithServer {
   readonly drawn: () => string
   readonly marcusSignsInElsewhere: (said: boolean) => void
   readonly api: typeof import("@inventory/client/Api")
-  readonly member: typeof import("@inventory/client/MemberAtoms")
+  readonly member: typeof import("@inventory/client/Member.atoms")
+  readonly memberRuntime: typeof import("@inventory/client/Member.runtime")
   readonly session: typeof import("@inventory/access-web/Session")
 }
 
@@ -674,12 +685,13 @@ interface BrowserWithServer {
 const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<BrowserWithServer, never, Scope.Scope> {
   const page = openPage({ ...pageStart() })
   vi.resetModules()
-  const [root, api, member, session, http, HttpClient, HttpClientRequest, HttpClientResponse, Headers] =
+  const [root, api, member, memberRuntime, session, http, HttpClient, HttpClientRequest, HttpClientResponse, Headers] =
     yield* Effect.all(
       [
         Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@inventory/client/Api")),
-        Effect.promise(() => import("@inventory/client/MemberAtoms")),
+        Effect.promise(() => import("@inventory/client/Member.atoms")),
+        Effect.promise(() => import("@inventory/client/Member.runtime")),
         Effect.promise(() => import("@inventory/access-web/Session")),
         Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts")),
         Effect.promise(() => import("effect/http/HttpClient")),
@@ -744,7 +756,7 @@ const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<Brows
     page.kept[session.changedKey] = "another tab"
     if (said) window.dispatchEvent(Object.assign(new Event("storage"), { key: session.changedKey }))
   }
-  return { page, registry, server, rows, save, drawn, marcusSignsInElsewhere, api, member, session }
+  return { page, registry, server, rows, save, drawn, marcusSignsInElsewhere, api, member, memberRuntime, session }
 })
 
 describe("the member a page names on its calls", () => {
@@ -983,7 +995,7 @@ describe("leaving the page", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* browserWithServer()
       expect(t.api.heldReadMembers()).toEqual(["mem_dana/org_prairie"])
-      t.member.askWhoIsSignedIn(t.registry)
+      t.memberRuntime.askWhoIsSignedIn(t.registry)
       yield* settle
       answerAt(t.page, 1, signedInAs({ who: "marcus", organization: "prairie" }), 200)
       yield* settle
@@ -1031,7 +1043,8 @@ interface BrowserWithModel {
   readonly count: Query<Effect.Success<CountRead>, Effect.Error<CountRead>>
   readonly drawn: () => O.Option<Effect.Success<CountRead>>
   readonly marcusSignsInElsewhere: () => void
-  readonly member: typeof import("@inventory/client/MemberAtoms")
+  readonly member: typeof import("@inventory/client/Member.atoms")
+  readonly memberRuntime: typeof import("@inventory/client/Member.runtime")
 }
 
 /**
@@ -1048,6 +1061,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     root,
     api,
     member,
+    memberRuntime,
     session,
     models,
     modelApp,
@@ -1066,7 +1080,8 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     [
       Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
       Effect.promise(() => import("@inventory/client/Api")),
-      Effect.promise(() => import("@inventory/client/MemberAtoms")),
+      Effect.promise(() => import("@inventory/client/Member.atoms")),
+      Effect.promise(() => import("@inventory/client/Member.runtime")),
       Effect.promise(() => import("@inventory/access-web/Session")),
       Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
       Effect.promise(() => import("@inventory/model-app/Models")),
@@ -1167,6 +1182,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     drawn,
     marcusSignsInElsewhere,
     member,
+    memberRuntime,
     session,
     catalogContext: hosted.catalog
   }
@@ -1249,7 +1265,7 @@ describe("Catalog commands use the pressing member's session", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const t = yield* catalogEdit
       const before = t.server.named.length
-      t.member.askWhoIsSignedIn(t.registry)
+      t.memberRuntime.askWhoIsSignedIn(t.registry)
       yield* settle
       t.press()
       yield* settle

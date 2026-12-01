@@ -33,8 +33,9 @@ import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { writeRetry } from "./ApiRuntime.runtime.ts"
-import type { NotSentElsewhere } from "./Member.atoms.ts"
-import { asPressed, memberKey } from "./Member.atoms.ts"
+import { memberKey } from "./Member.atoms.ts"
+import type { NotSentElsewhere } from "./Member.runtime.ts"
+import { asPressed } from "./Member.runtime.ts"
 import { Out } from "./Out.schema.ts"
 import { isTransient } from "./SayError.rules.ts"
 

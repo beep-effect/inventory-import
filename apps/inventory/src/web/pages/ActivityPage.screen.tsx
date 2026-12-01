@@ -23,7 +23,7 @@ import {
 } from "@inventory/catalog-web/ImportDecisions"
 import { pastImports } from "@inventory/catalog-web/Imports"
 import { PastImportsList, pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/PastImports"
-import { ofMember } from "@inventory/client/MemberAtoms"
+import { ofMember } from "@inventory/client/Member.atoms"
 import { failureOf, sayError } from "@inventory/client/SayError"
 import { PageHeader, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"

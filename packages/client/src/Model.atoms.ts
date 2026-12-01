@@ -55,17 +55,10 @@ import { apiRuntime, invalidate, keepUnwatched, later, makeApiAtoms, makeHolds }
 import { newRequestId } from "./ApiRuntime.runtime.ts"
 import { askedAgainWhenBack } from "./Connection.atoms.ts"
 import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
-import type { NotSentElsewhere } from "./Member.atoms.ts"
-import {
-  keptOfMember,
-  keyOfMember,
-  member as memberAtom,
-  memberKey,
-  onceSignedInKnown,
-  readAsPageMember,
-  refusedForWantOfAMember,
-  sentAsPageMember
-} from "./Member.atoms.ts"
+import { keptOfMember, member as memberAtom, memberKey } from "./Member.atoms.ts"
+import { keyOfMember } from "./Member.rules.ts"
+import type { NotSentElsewhere } from "./Member.runtime.ts"
+import { onceSignedInKnown, readAsPageMember, refusedForWantOfAMember, sentAsPageMember } from "./Member.runtime.ts"
 import { Owed } from "./Owed.schema.ts"
 import type { Frame } from "./ReadFrame.schema.ts"
 import { ReadFrame, readFrameOf } from "./ReadFrame.schema.ts"

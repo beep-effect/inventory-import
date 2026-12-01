@@ -56,7 +56,7 @@ import {
   switchOrganization,
   wasSignedIn
 } from "@inventory/access-web/Session"
-import { beforeOwnSwitch } from "@inventory/client/MemberAtoms"
+import { beforeOwnSwitch } from "@inventory/client/Member.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"

@@ -49,7 +49,7 @@ import { UploadState } from "@inventory/catalog-web/UploadMachine"
 import { makeApi } from "@inventory/client/ApiRuntime"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
-import { settledBeforeOwnSwitch } from "@inventory/client/MemberAtoms"
+import { settledBeforeOwnSwitch } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { leavingApp } from "@inventory/ui/Route.data"
 

@@ -16,7 +16,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
-import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
+import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import type { MemberId } from "@inventory/kernel/Ids"

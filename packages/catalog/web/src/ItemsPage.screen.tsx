@@ -33,7 +33,7 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
 import { loadChunk } from "@inventory/client/Chunk.browser"
-import { member } from "@inventory/client/MemberAtoms"
+import { member } from "@inventory/client/Member.atoms"
 import { sayError } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
 import { Code } from "@inventory/ui/Code.component"

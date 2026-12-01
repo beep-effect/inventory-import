@@ -29,7 +29,7 @@ import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { onTestFinished, vi } from "vitest"
 
 import { serverAnswered } from "@inventory/client/Connection.browser"
-import { provideMember } from "@inventory/client/MemberAtoms"
+import { provideMember } from "@inventory/client/Member.runtime"
 import { Commit, makeModelAtoms } from "@inventory/client/Model"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"

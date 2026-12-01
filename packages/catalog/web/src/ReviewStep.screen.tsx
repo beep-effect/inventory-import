@@ -34,7 +34,7 @@ import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/
 import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { press, registryOf } from "@inventory/client/Api"
-import { member } from "@inventory/client/MemberAtoms"
+import { member } from "@inventory/client/Member.atoms"
 import { toastCause } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
 import { rowName } from "@inventory/review/ReviewDraft"

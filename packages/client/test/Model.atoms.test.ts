@@ -46,13 +46,9 @@ import { expectTypeOf } from "vitest"
 
 import { forgetReads, heldReadMembers, keepUnwatched, makeHolds, provideApi } from "@inventory/client/Api"
 import { modelHttpClient } from "@inventory/client/Http.browser"
-import {
-  NotSentElsewhere,
-  keyOfMember,
-  memberKey,
-  provideMember,
-  provideWhoIsSignedInAsked
-} from "@inventory/client/MemberAtoms"
+import { memberKey } from "@inventory/client/Member.atoms"
+import { keyOfMember } from "@inventory/client/Member.rules"
+import { NotSentElsewhere, provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
 import { Commit, makeModelAtoms } from "@inventory/client/Model"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

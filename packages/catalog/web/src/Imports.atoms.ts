@@ -36,7 +36,7 @@ import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view
 import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import { apiRuntime, invalidate } from "@inventory/client/Api"
-import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
+import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { PredictAt, Prediction } from "@inventory/client/Model"
 import { Commit } from "@inventory/client/Model"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"

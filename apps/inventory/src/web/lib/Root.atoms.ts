@@ -18,7 +18,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { actor, askedWhenChangedElsewhere, session, signedInAsked } from "@inventory/access-web/Session"
 import { provideApi } from "@inventory/client/Api"
 import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
-import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/MemberAtoms"
+import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
 import { thisTab } from "@inventory/client/Tab.atoms"
 
 /**

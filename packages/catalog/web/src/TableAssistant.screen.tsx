@@ -31,7 +31,7 @@ import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
 import { apiNow, apiRuntime, press, registryOf } from "@inventory/client/Api"
-import { member, memberKey, ofMember } from "@inventory/client/MemberAtoms"
+import { member, memberKey, ofMember } from "@inventory/client/Member.atoms"
 import { sayCause } from "@inventory/client/SayError"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { Button } from "@inventory/ui/components/button"

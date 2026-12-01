@@ -47,13 +47,8 @@ import { invalidate, nextMicrotask, onceEnded } from "@inventory/client/Api"
 import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 import { request } from "@inventory/client/Http.browser"
-import {
-  askWhoIsSignedIn,
-  beforeOwnSwitch,
-  keptOfMember,
-  memberKey,
-  onceSignedInKnown
-} from "@inventory/client/MemberAtoms"
+import { beforeOwnSwitch, keptOfMember, memberKey } from "@inventory/client/Member.atoms"
+import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
 import { failureOf, sayError } from "@inventory/client/SayError"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { navigate } from "@inventory/ui/Route.browser"
