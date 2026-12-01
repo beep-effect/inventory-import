@@ -2,7 +2,7 @@
 type: Goal
 title: Dual everywhere
 description: "Every plain function given a name at module scope that takes two values or more is dual, its subject first, but a React hook: the widened dual:check holds it with a ledger that only falls, and the sweep takes the ledger to none and deletes it, with no change to what the code does."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -64,7 +64,7 @@ with 2 or more parameters shouldn't be dual is if that function is a react hook.
       broken case and pass the free ones (a callback handed to a call, a library-typed object, a hook, a dual, one
       value, another library's augmented types).
 - [x] SH-3 in `docs/standards/shapes.md` and `docs/laws.md` state the rule. `bun run docs:check` passes.
-- [ ] The 457 places it found on 2026-11-30 (213 files) are dual, or name the library type that orders them, with no
+- [x] The 457 places it found on 2026-11-30 (213 files) are dual, or name the library type that orders them, with no
       change to what the code does; `bun run dual:check` passes with no ledger and no new exception, in one pull
       request.
 
