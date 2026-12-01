@@ -23,7 +23,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
-import type * as HttpClient from "effect/http/HttpClient"
+import * as HttpClient from "effect/http/HttpClient"
 
 import * as Span from "@beep/observability/Span"
 
@@ -106,7 +106,13 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
               // Without it the provider sends Anthropic models the schema with `strict: null`, OpenRouter does not enforce
               // it, and Claude answers in a ```json fence the decoder refuses (seen live: every answer was badAnswer).
               strictJsonSchema: true
-            }).pipe(Layer.provide(OpenRouterClient.layer({ apiKey: access.apiKey })))
+            }).pipe(
+              // A failed status is read from the provider's raw body: the client's own 429 codec drops `error.type`, so
+              // a spent quota ("insufficient_quota") would read as busy and be tried again three times.
+              Layer.provide(
+                OpenRouterClient.layer({ apiKey: access.apiKey, transformClient: HttpClient.filterStatusOk })
+              )
+            )
           )
           // What the span says, in OpenTelemetry's names: the model asked, then the one that answered, whether it was a
           // fallback, and what the whole call used (each attempt's own span beneath holds its own). Never the prompt

@@ -31,7 +31,6 @@ import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Headers from "effect/http/Headers"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
-import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -823,30 +822,28 @@ describe("over OpenRouter's real client", () => {
   }
 
   const quotaRequests = MutableRef.make(0)
-  // The generated 429 codec drops error.type. Use the client's HTTP status-error path to preserve the raw body.
-  const quotaTransport = HttpClient.make((request) =>
-    Effect.sync(() => {
+  // The production transport: no status filter of the test's own, so the 429 reaches the client as OpenRouter sends it.
+  const quotaHttp = OpenRouterTest.overHttp(
+    settings,
+    () => {
       MutableRef.increment(quotaRequests)
-      const response = Response.json(
+      return Response.json(
         { error: { code: 429, type: "insufficient_quota", message: "Quota exhausted" } },
         { status: 429, headers: json.headers }
       )
-      return HttpClientResponse.fromWeb(request, response)
-    })
-  ).pipe(HttpClient.filterStatusOk)
-  layer(OpenRouter.layer(settings, fast).pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, quotaTransport))))(
-    "HTTP 429 with insufficient_quota",
-    (it) => {
-      it.effect(
-        "refuses without retrying quota exhaustion",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
-          const error = yield* failure
-          expect(error).toMatchObject({ trouble: "refused", retryable: false })
-          expect(MutableRef.get(quotaRequests)).toBe(1)
-        })
-      )
-    }
+    },
+    fast
   )
+  layer(quotaHttp)("HTTP 429 with insufficient_quota", (it) => {
+    it.effect(
+      "refuses without retrying quota exhaustion",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
+        const error = yield* failure
+        expect(error).toMatchObject({ trouble: "refused", retryable: false })
+        expect(MutableRef.get(quotaRequests)).toBe(1)
+      })
+    )
+  })
 
   const hungHttp = (policy: ModelPolicy) => {
     const started = Deferred.makeUnsafe<void>()
