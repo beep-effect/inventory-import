@@ -40,7 +40,7 @@ import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import type { PredictAt, Prediction } from "@inventory/client/Model"
 import { Commit } from "@inventory/client/Model"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
-import { navigate } from "@inventory/ui/Route"
+import { navigate } from "@inventory/ui/Route.browser"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import type { CatalogClient, Client } from "./Catalog.runtime.ts"

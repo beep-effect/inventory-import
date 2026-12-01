@@ -23,9 +23,9 @@ and the decisions behind them in `DECISIONS.md`.
 | A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/foundation/ui-system/ui/src/components/data-table/`, `packages/catalog/web/src/ItemsPage.screen.tsx` |
 | A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx` |
 | A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
-| Something on its way | `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes; `PageHeaderSkeleton` beside the header's parts and `ViewsSkeleton` beside `Views` | `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`), `@inventory/ui/PageHeader` (`PageHeader.component.tsx`), `@inventory/ui/Views` (`Views.component.tsx`) |
+| Something on its way | `TableSkeleton` (and `TableSkeletonGrid`, the review's grid), `TablePageSkeleton`, `StepsSkeleton` in the real boxes, with `someColumns` for a table whose page has not loaded; a screen's own skeleton beside it (`ReviewStepSkeleton`, `UploadStepSkeleton` in catalog-web's `Review/` and `Upload/`); `PageHeaderSkeleton` beside the header's parts and `ViewsSkeleton` beside `Views` | `@inventory/ui/TableSkeleton.component`, `@inventory/ui/TableSkeleton.rules`, `@inventory/ui/TablePageSkeleton.component`, `@inventory/ui/StepsSkeleton.component` (`packages/foundation/ui-system/ui/src/`), `@inventory/catalog-web/Review/ReviewStepSkeleton.component`, `@inventory/catalog-web/Upload/UploadStepSkeleton.component`, `@inventory/ui/PageHeader.component` (`PageHeader.component.tsx`), `@inventory/ui/Views.component` (`Views.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError`; `answeredByLine` in `packages/catalog/web/src/internal/answeredBy.ts` |
-| A form and its problems | `@inventory/form`: declare it through the context's `makeForms` factory and open it with the definition's `useForm` | [Forms standard](standards/forms.md), `packages/catalog/web/src/ItemEdit.form.ts` and `ItemEditor.screen.tsx` |
+| A form and its problems | `@inventory/form`: declare it through the context's `makeForms` factory (`@inventory/form/Form.runtime`) and open it with the definition's `useForm`; `fieldCodec` and `across` from `@inventory/form/Form.rules`, `Problems` and `noProblems` from `@inventory/form/values/Problems.value`, a form's state as an atom with `formStateOf` (`@inventory/form/Form.atoms`) | [Forms standard](standards/forms.md), `packages/catalog/web/src/ItemEdit.form.ts` and `ItemEditor.screen.tsx` |
 | Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api`, `@inventory/client/OptimisticAtoms`; `packages/catalog/web/src/Catalog.data.ts`, `packages/access/web/src/Access.data.ts` |
 | The browser, read without a throw | `@beep/browser`: the DOM's nullable reads as Options (`query`, `closest`, `data`, `byId`, `refCallback`, `portalTarget` and the rest); the two storages and the file database (`sharedStorage`, `tabStorage`, `localStore`, `fileDatabase`), each refusal none; the window, the navigator and Web Locks; `focusReturned` for focus a dialog gives back; the page's one runtime (`pageRuntime`, for work that is not an atom's); and `perKey`, the one way to key an atom. Every family may import it | `@beep/browser/Dom.browser`, `Storage.browser`, `Window.browser`, `Focus.browser`, `PageRuntime.runtime`, `PerKey.runtime` (`packages/foundation/browser/browser/src/`) |
 | Act on selected rows or cells | `ActionBar`, passed to `DataGrid` as `actionBar` | `packages/foundation/ui-system/ui/src/components/action-bar.tsx` |
@@ -200,7 +200,7 @@ const recordsTable = createDataTableConfig({
   columns: { name: { variant: "text" }, unit: { variant: "select" }, price: { variant: "number" }, date: {} },
   defaultSorting: [{ id: "code", desc: false }], enableGlobalFilter: true
 })
-// 2. The question for the server is an atom read from the address (`location` from `@inventory/ui/Route`), the same
+// 2. The question for the server is an atom read from the address (`location` from `@inventory/ui/Route.atoms`), the same
 //    address the table writes its state to; the page is a read whose question comes from it. Both at module level.
 const recordsQuestion = Atom.map(location, ({ params }) => recordsTable.parse(params.toString()))
 const recordsPage = catalogApi.query((api, get) => {
@@ -352,8 +352,9 @@ const save = useAtomSet(saveRecord)
   server knows (a confirm, a take-back, adding a person by email) is `ask` and shows its progress instead. A write is
   sent again only by `send` and `write`, and only for a failure that may pass.
 - **Every problem of a form at once.** Open the definition with `useForm`. Draw boxes with the bound `TextField`,
-  `LongTextField`, `ChoiceField` and `SwitchField` on `form.AppField`. Use `FormProblem` for problems of the whole form
-  and `SubmitButton` for its submit. The layer marks all invalid boxes on Save, then checks them as the person types.
+  `LongTextField`, `ChoiceField` and `SwitchField` on `form.AppField` (TanStack's keys for `FormTextField` and its
+  siblings in `Form.component.tsx`). Use `FormProblem` for problems of the whole form and `SubmitButton` for its
+  submit. The layer marks all invalid boxes on Save, then checks them as the person types.
   An empty Name and a price with three decimals are both named after one press. [Forms standard](standards/forms.md)
 - **A failure in words**: `sayError(error)` gives `{ title, sentence, problems }` for any failure the browser can
   meet (a typed API error, a refused request with every field named, the network, a server error, an answer that
@@ -362,8 +363,8 @@ const save = useAtomSet(saveRecord)
   the server words `AiUnavailable` with too: no key, a key refused or out of credit, busy, a bad answer, not
   answering), and
   `answeredByLine(answeredBy)` says which path answered ("Answered by the rules: …").
-- **Loading, empty, error, data**: a skeleton in the real boxes while it loads (`@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`): a table's
-  frame and header with 36px rows, the review's bands, the upload; the page header's is `PageHeaderSkeleton` in `@inventory/ui/PageHeader`), a sentence and what to do when
+- **Loading, empty, error, data**: a skeleton in the real boxes while it loads (`@inventory/ui/TableSkeleton.component` and `@inventory/ui/TablePageSkeleton.component`: a table's
+  frame and header with 36px rows; a screen's own beside it, as catalog-web's `ReviewStepSkeleton` draws the review's bands; the page header's is `PageHeaderSkeleton` in `@inventory/ui/PageHeader.component`), a sentence and what to do when
   empty, `sayError` with "Try again" (disabled while it refetches) on error.
 
 ## Tables

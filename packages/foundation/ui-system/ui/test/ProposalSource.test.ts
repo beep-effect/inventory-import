@@ -7,7 +7,9 @@ import * as S from "effect/Schema"
 
 import { describe, expect, it } from "vitest"
 
-import { ProposalAttribution, sourceAndConfidence } from "@inventory/ui/ProposalSource"
+import { sourceAndConfidence } from "@inventory/ui/ProposalSource.rules"
+
+import { ProposalAttribution } from "../src/values/ProposalAttribution.value.ts"
 
 const read = S.decodeResult(ProposalAttribution)
 const write = S.encodeResult(ProposalAttribution)

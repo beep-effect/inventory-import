@@ -42,8 +42,9 @@ import { addOpen, addPersonForm, emailMissing, emailRefused, roleRefused } from 
 import { auditEvents } from "@inventory/access-web/AuditEvents"
 import { notSentElsewhere } from "@inventory/client/MemberAtoms"
 import { installFailureReporting, sayError } from "@inventory/client/SayError"
-import { FormSentence, Problems, noProblems, saidOfForm } from "@inventory/form/Form"
-import { drawnIn } from "@inventory/form/FormHook"
+import { drawnIn } from "@inventory/form/FormFocus.browser"
+import { FormSentence } from "@inventory/form/values/FormSentence.value"
+import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "@inventory/kernel/Ids"
@@ -56,7 +57,7 @@ import { accessRegistry, mount } from "./Fixtures.ts"
 
 const success = vi.hoisted(() => vi.fn())
 vi.mock("sonner", () => ({ toast: { success } }))
-vi.mock("@inventory/ui/ListTable", () => ({ ListTable: () => null }))
+vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: () => null }))
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 

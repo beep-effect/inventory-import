@@ -12,8 +12,8 @@ import {
   PageHeaderLine,
   PageHeaderSkeleton,
   PageHeaderTitle
-} from "@inventory/ui/PageHeader"
-import { Views, ViewsSkeleton } from "@inventory/ui/Views"
+} from "@inventory/ui/PageHeader.component"
+import { Views, ViewsSkeleton } from "@inventory/ui/Views.component"
 
 const draw = (element: React.ReactElement) => ReactDOMServer.renderToStaticMarkup(element)
 const h = React.createElement

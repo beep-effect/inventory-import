@@ -55,9 +55,9 @@ only where it means something.
 - **AI output is a proposal.** It lands as Draft or Needs a decision, shows its reason, and the person confirms it.
   Show what the model did as past-tense lines ("Mapped 12 columns", "Flagged 3 rows").
 - Every async view has four states: loading (skeleton), empty (what to do next), error (what happened and what to
-  try), and data. Skeletons in the real boxes are in `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`),
-  but for the page header's (`PageHeaderSkeleton`, beside its parts in `@inventory/ui/PageHeader`) and the saved views'
-  (`ViewsSkeleton`, beside `Views` in `@inventory/ui/Views`).
+  try), and data. Skeletons in the real boxes are in the kit's `TableSkeleton.component.tsx`, `TablePageSkeleton.component.tsx` and
+  `StepsSkeleton.component.tsx`, a screen's own in a component file of the screen's module (`ReviewStepSkeleton`), but for the page header's (`PageHeaderSkeleton`, beside its parts in `@inventory/ui/PageHeader.component`) and the saved views'
+  (`ViewsSkeleton`, beside `Views` in `@inventory/ui/Views.component`).
 - **Codes in `font-mono`**: a record's code, a SKU, a part number, a barcode, a lot or serial, a document number,
   anything a person compares character by character, wherever a table or card shows it. In `ReviewRegion` that is
   `code: true` on the column; elsewhere wrap the value in `Code`. Names, descriptions, quantities and money stay in the text face.
@@ -71,8 +71,8 @@ only where it means something.
 - **Title row**: `PageHeader`, a flat compound (`flex flex-wrap justify-between gap-4`): `PageHeaderContent` (the
   title block, `min-w-0 flex-1 basis-60`) holds `PageHeaderTitle` and `PageHeaderLine` (`loading` keeps its height),
   then `PageHeaderActions` (`flex flex-wrap gap-2`).
-- **Decide a layout from the room the page has**, not the window: the atoms `isNarrow` and `contentBelow(px)` from
-  `@inventory/ui/ContentWidth` (read with `useAtomValue`) already subtract the sidebar. A `md:` class or
+- **Decide a layout from the room the page has**, not the window: the atoms `isNarrow` and `contentBelowOf(px)` from
+  `@inventory/ui/ContentWidth.atoms` (read with `useAtomValue`) already subtract the sidebar. A `md:` class or
   `useIsMobile()` in a page is wrong on a tablet with the sidebar open.
 - **State is atoms** (`effect/reactivity`, read with `@effect/atom-react`; goals/atoms). A value a screen holds is
   `Atom.make`; one worked out from others is `Atom.readable` or `Atom.map`; state that belongs to one component on

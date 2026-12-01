@@ -114,7 +114,7 @@ const load = (options: Parameters<typeof openPage>[0]) =>
         Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@inventory/access-web/Session")),
         Effect.promise(() => import("@inventory/client/MemberAtoms")),
-        Effect.promise(() => import("@inventory/ui/Route"))
+        Effect.promise(() => import("@inventory/ui/Route.data"))
       ],
       { concurrency: "unbounded" }
     ).pipe(Effect.map(([root, session, member, route]) => ({ page, root, session, member, route })))

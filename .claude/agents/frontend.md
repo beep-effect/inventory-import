@@ -55,8 +55,8 @@ a chosen CSV or Excel file in a worker and send its rows to the server in pieces
 `SheetChooser` (`packages/catalog/web/src/internal/SheetChooser.tsx`) for the sheet: never write another reader.
 The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgressHook` (a refresh loses
 nothing), `sayError` from `@inventory/client/SayError` (words for any failure), `newRequestId` from
-`@inventory/client/ApiRuntime` (one write per press), and `@inventory/ui/Skeletons`
-(`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`) (loading in the real boxes). Use them before writing your own.
+`@inventory/client/ApiRuntime` (one write per press), and the kit's skeletons
+(`@inventory/ui/TableSkeleton.component`, `@inventory/ui/TablePageSkeleton.component`) (loading in the real boxes). Use them before writing your own.
 
 For how a component is meant to be used, ask the shadcn tools (`mcp__shadcn`) or the `shadcn` skill before guessing
 at props. For a screen people work in all day, the `design-taste-frontend` skill has the house rules

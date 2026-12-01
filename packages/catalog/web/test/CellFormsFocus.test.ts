@@ -28,7 +28,7 @@ import { focusReturned } from "@beep/browser/Focus.browser"
 
 import type { DimensionsDraft } from "@inventory/catalog-web/CellDrafts"
 import { VendorDraft } from "@inventory/catalog-web/CellDrafts"
-import { drawnIn } from "@inventory/form/FormHook"
+import { drawnIn } from "@inventory/form/FormFocus.browser"
 
 import { dimensionsForm } from "../src/Dimensions.form.ts"
 import type { VendorsValues } from "../src/Vendors.form.ts"

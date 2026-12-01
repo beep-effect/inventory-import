@@ -18,7 +18,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
-import { stringify } from "@inventory/ui/Json"
+import { stringify } from "@inventory/ui/Json.rules"
 
 /** The cell's JSON, or nothing where it is not JSON (a cell cut off): then it is read piece by piece. */
 const parsed = S.decodeUnknownOption(S.fromJsonString(S.Unknown))

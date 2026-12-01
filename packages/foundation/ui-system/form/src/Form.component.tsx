@@ -1,0 +1,259 @@
+/**
+ * The design system's fields bound to TanStack's form: a box of text, a longer box, a choice, a switch, what is wrong
+ * with the whole form, and its one filled button. `FormApp.hook.ts` hands them to TanStack under its own keys
+ * (`field.TextField`, `form.SubmitButton`). TanStack owns the form's state; each box reads its field from TanStack's
+ * context.
+ *
+ * This is the one module that reads TanStack's store through its hook. The atoms lint names the exception
+ * in `.oxlintrc.atoms.jsonc`, and `docs/standards/forms.md` describes how the bridge works.
+ *
+ * @packageDocumentation
+ */
+
+import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
+import * as O from "effect/Option"
+
+// The one exception the atoms lint names (`.oxlintrc.atoms.jsonc`): the fields and the form read TanStack's store here.
+// oxlint-disable-next-line no-restricted-imports
+import { useSelector } from "@tanstack/react-form"
+import * as React from "react"
+
+import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
+import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
+import { Button } from "@inventory/ui/components/button"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@inventory/ui/components/field"
+import { Input } from "@inventory/ui/components/input"
+import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Spinner } from "@inventory/ui/components/spinner"
+import { Switch } from "@inventory/ui/components/switch"
+import { Textarea } from "@inventory/ui/components/textarea"
+
+import { boxRefOf } from "./Form.atoms.ts"
+import { useFieldContext, useFormContext } from "./Form.hook.ts"
+import { errorSentence, formSentence } from "./Form.rules.ts"
+
+/** The first thing wrong with the box this is drawn in, as TanStack holds it. */
+const useProblem = (): O.Option<string> => {
+  const field = useFieldContext<unknown>()
+  return useSelector(field.store, (state) => A.findFirst(state.meta.errors, (error) => errorSentence(error)))
+}
+
+const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-invalid": true as const } : {})
+
+const Said = (props: { readonly problem: O.Option<string> }) =>
+  O.match(props.problem, { onNone: () => null, onSome: (said) => <FieldError>{said}</FieldError> })
+
+/** What a box of text is drawn with: see `FormTextField`. */
+export type FormTextFieldProps = {
+  readonly label: string
+  readonly hint?: string
+  readonly inputMode?: "decimal" | "numeric"
+  readonly type?: "text" | "email" | "password" | "date"
+  readonly placeholder?: string
+  readonly autoComplete?: string
+  readonly required?: boolean
+  readonly autoFocus?: boolean
+  readonly touch?: boolean
+  readonly maxLength?: number
+}
+
+/**
+ * A box of text: a name, digits, a date, an email. `type` and `autoComplete` are the input's own, so an email box
+ * gets the phone's email keyboard, a date box the browser's own calendar (it still holds year-month-day text), and a
+ * box for somebody else's email is not filled with the person's own (`autoComplete="off"` keeps the browser's
+ * suggestions away from a box they do not fit). `placeholder` is what an empty box shows ("Not set"). `autoFocus`
+ * puts the caret in it as the form opens, and `touch` makes it a tap target of 44 px on a phone, as a panel opened
+ * from a row needs (docs/standards/phone.md).
+ * `maxLength` is the input's own too: nothing longer can be typed in, as a server's bound asks (a password of 128).
+ */
+export const FormTextField = (props: FormTextFieldProps) => {
+  const field = useFieldContext<string>()
+  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
+  const problem = useProblem()
+  const id = React.useId()
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <Input
+        id={id}
+        ref={boxRefs.ref}
+        name={field.name}
+        value={field.state.value}
+        type={props.type}
+        placeholder={props.placeholder}
+        autoComplete={props.autoComplete}
+        required={props.required}
+        maxLength={props.maxLength}
+        inputMode={props.inputMode}
+        autoFocus={props.autoFocus}
+        className={props.touch === true ? "max-md:h-11" : undefined}
+        onChange={(event) => field.handleChange(event.target.value)}
+        onBlur={field.handleBlur}
+        {...invalid(problem)}
+      />
+      {props.hint === undefined ? null : <FieldDescription>{props.hint}</FieldDescription>}
+      <Said problem={problem} />
+    </Field>
+  )
+}
+
+/** What a box of longer text is drawn with: its label, and how many lines high it is. */
+export type FormLongTextFieldProps = { readonly label: string; readonly rows?: number }
+
+/** A box of longer text, `rows` lines high. */
+export const FormLongTextField = (props: FormLongTextFieldProps) => {
+  const field = useFieldContext<string>()
+  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
+  const problem = useProblem()
+  const id = React.useId()
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <Textarea
+        id={id}
+        ref={boxRefs.ref}
+        name={field.name}
+        rows={props.rows}
+        value={field.state.value}
+        onChange={(event) => field.handleChange(event.target.value)}
+        onBlur={field.handleBlur}
+        {...invalid(problem)}
+      />
+      <Said problem={problem} />
+    </Field>
+  )
+}
+
+/** What a choice is drawn with: see `FormChoiceField`. */
+export type FormChoiceFieldProps<Choice extends string> = {
+  readonly label: string
+  readonly choices: ReadonlyArray<Choice>
+  readonly labelOf?: (choice: Choice) => string
+  readonly touch?: boolean
+}
+
+/**
+ * One of a listed set. The list is the schema's literals, so a choice outside it cannot be made; `labelOf` words each
+ * choice for the person ("Editor: can import"), and a choice is shown as itself without it. A problem a refusal put on
+ * the box is said under it, as a text box's is. `touch`, as on `FormTextField`.
+ */
+export const FormChoiceField = <Choice extends string>(props: FormChoiceFieldProps<Choice>) => {
+  const field = useFieldContext<Choice>()
+  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
+  const problem = useProblem()
+  const id = React.useId()
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <NativeSelect
+        id={id}
+        ref={boxRefs.ref}
+        name={field.name}
+        value={field.state.value}
+        className={props.touch === true ? "max-md:h-11" : undefined}
+        onChange={(event) =>
+          O.map(
+            A.findFirst(props.choices, (choice) => choice === event.target.value),
+            (choice) => field.handleChange(choice)
+          )
+        }
+        onBlur={field.handleBlur}
+        {...invalid(problem)}
+      >
+        {A.map(props.choices, (choice) => (
+          <NativeSelectOption key={choice} value={choice}>
+            {props.labelOf === undefined ? choice : props.labelOf(choice)}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <Said problem={problem} />
+    </Field>
+  )
+}
+
+/** What a switch is drawn with: its label. */
+export type FormSwitchFieldProps = { readonly label: string }
+
+/** A yes or a no. */
+export const FormSwitchField = (props: FormSwitchFieldProps) => {
+  const field = useFieldContext<boolean>()
+  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
+  const problem = useProblem()
+  const id = React.useId()
+  return (
+    <Field>
+      <div className="flex items-center gap-2">
+        <Switch
+          id={id}
+          ref={boxRefs.ref}
+          checked={field.state.value}
+          onCheckedChange={field.handleChange}
+          {...invalid(problem)}
+        />
+        <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      </div>
+      <Said problem={problem} />
+    </Field>
+  )
+}
+
+/** What the form's own problem is drawn with: an alert's title, or none for the sentence alone. */
+export type FormProblemProps = { readonly title?: string }
+
+/**
+ * What is wrong that no one box holds: a refusal the server gave of the whole form, or a failure, with the reference
+ * of one on our side on a line of its own under the sentence, as every alert of the app shows it. Given no `title`,
+ * it is the sentence alone, a line under the boxes as a box's own problem is drawn (the sign-in page's, which has
+ * said a refusal so since before its form moved here).
+ */
+export const FormProblem = (props: FormProblemProps) => {
+  const form = useFormContext()
+  const said = useSelector(form.store, (state) => A.findFirst(state.errors, formSentence))
+  return O.match(said, {
+    onNone: () => null,
+    onSome: (problem) =>
+      O.match(O.fromUndefinedOr(props.title), {
+        onNone: () => (
+          <FieldError>
+            {problem.sentence}
+            <ReferenceLine reference={problem.reference} />
+          </FieldError>
+        ),
+        onSome: (title) => (
+          <Alert variant="destructive">
+            <AlertTitle>{title}</AlertTitle>
+            <AlertDescription>
+              {problem.sentence}
+              <ReferenceLine reference={problem.reference} />
+            </AlertDescription>
+          </Alert>
+        )
+      })
+  })
+}
+
+/** What the form's button is drawn with: its words, and whether it waits or draws a spinner. */
+export type FormSubmitButtonProps = {
+  readonly children: string
+  readonly waiting?: boolean
+  readonly spinner?: boolean
+}
+
+/**
+ * The form's one filled button. It says what it does, and waits while the form checks what was typed and, given
+ * `waiting` (the definition's submit atom's own, `useAtomValue(form.submit).waiting`), while the submit runs. Given
+ * `spinner`, it draws the kit's spinner before its words: for a button whose wait is the person's own press, where
+ * another press on the screen (a test account's one-click sign-in) can also make it wait.
+ */
+export const FormSubmitButton = ({ children, waiting = false, spinner = false }: FormSubmitButtonProps) => {
+  const form = useFormContext()
+  const submitting = useSelector(form.store, (state) => state.isSubmitting)
+  return (
+    <Button type="submit" disabled={submitting || waiting}>
+      {spinner ? <Spinner /> : null}
+      {children}
+    </Button>
+  )
+}

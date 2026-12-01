@@ -4,13 +4,14 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { afterEach, expect, it, vi } from "vitest"
 
 import {
+  contentBelowOf,
   contentWidth,
   isNarrow,
   sidebarExpanded,
   sidebarIsDrawer,
-  sidebarTakes,
-  sidebarWasOpen
-} from "@inventory/ui/ContentWidth"
+  sidebarTakes
+} from "@inventory/ui/ContentWidth.atoms"
+import { sidebarWasOpen } from "@inventory/ui/ContentWidth.browser"
 
 vi.hoisted(() => {
   vi.stubGlobal("document", { cookie: "" })
@@ -44,6 +45,17 @@ it("uses the content width and stops reserving sidebar space below 768 pixels", 
   expect(read()).toEqual([720, true, false])
   browser.resize(767)
   expect(read()).toEqual([767, true, true])
+  registry.dispose()
+})
+
+it("keeps one atom per width, and each says whether the page's area is narrower than its width", () => {
+  const browser = new Viewport()
+  vi.stubGlobal("window", browser)
+  const registry = AtomRegistry.make()
+  expect(contentBelowOf(1024)).toBe(contentBelowOf(1024))
+  expect(contentBelowOf(768)).toBe(isNarrow)
+  // 1000 wide less the open sidebar's 256 leaves 744.
+  expect([registry.get(contentBelowOf(745)), registry.get(contentBelowOf(744))]).toEqual([true, false])
   registry.dispose()
 })
 

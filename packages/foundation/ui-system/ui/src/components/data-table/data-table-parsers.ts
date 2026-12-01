@@ -15,7 +15,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { stringify } from "@inventory/ui/Json"
+// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
+import { stringify } from "@inventory/ui/Json.rules"
 import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
 import type {
   ColumnFilterItem,

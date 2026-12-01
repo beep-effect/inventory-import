@@ -26,12 +26,12 @@ import { AuditEvents, auditEvents } from "@inventory/access-web/AuditEvents"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
-import type { ListTable } from "@inventory/ui/ListTable"
+import type { ListTable } from "@inventory/ui/ListTable.component"
 
 import { accessRegistry } from "./Fixtures.ts"
 
 const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<AuditTrail[number]>>[0]) => null>(() => null))
-vi.mock("@inventory/ui/ListTable", () => ({ ListTable: table }))
+vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: table }))
 
 it.effect(
   "finds only the audit row that carries the searched reference",

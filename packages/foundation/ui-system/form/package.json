@@ -8,8 +8,11 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./Form": "./src/Form.ts",
-    "./FormHook": "./src/FormHook.component.tsx"
+    "./*.rules": "./src/*.rules.ts",
+    "./*.value": "./src/*.value.ts",
+    "./*.runtime": "./src/*.runtime.ts",
+    "./*.atoms": "./src/*.atoms.ts",
+    "./*.browser": "./src/*.browser.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -17,6 +20,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/browser": "workspace:*",
     "@beep/identity": "workspace:*",
     "@effect/atom-react": "catalog:",
     "@inventory/ui": "workspace:*",

@@ -42,10 +42,11 @@ jobs:
         format('reference-nothing-{0}', github.run_id) }}
       cancel-in-progress: false
     steps:
+      # main as the workflow runs it, not the commit CI checked: the command is the one main has now, so a run for a
+      # commit older than the command (or than a fix to it) still runs it. The whole history, so the step can say
+      # which history holds which; the commit it is given is found there, or is not on main.
       - uses: actions/checkout@v4
         with:
-          # The commit CI checked, with the whole history, so the step can say which history holds which.
-          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:

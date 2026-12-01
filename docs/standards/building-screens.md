@@ -17,7 +17,7 @@ status: draft
   in `packages/foundation/ui-system/ui/src/theme.css` (the brand's zinc and forest-green scales; IBM Plex Sans, and JetBrains Mono for codes, so 0
   and O, and 1, l and I, cannot be confused). Layout, density and type size are measured from the product's real
   screens, not guessed. Check: `bun run check` passes (the design-system lint), and the diff adds no hex value or
-  palette colour outside `packages/foundation/ui-system/ui/src/theme.css` and the two page colours in `packages/foundation/ui-system/ui/src/Theme.tsx`.
+  palette colour outside `packages/foundation/ui-system/ui/src/theme.css` and the two page colours in `packages/foundation/ui-system/ui/src/Theme.atoms.ts`.
 - **Taste is checked with a tool and by looking**: the inspector at 1440, 768 and 390 px (the `qa` skill, step 3),
   then open the screenshots. Check: no FAIL in its findings.
 
@@ -46,8 +46,8 @@ status: draft
   component's skeleton is `<Stem>Skeleton` in that component's file, held by that name and by no `data-slot`; a
   screen's skeleton is its own component file in the screen's module, named for the screen
   (`ReviewStepSkeleton.component.tsx` exports `ReviewStepSkeleton`), since its `.screen.tsx` declares one component.
-  The kit's screen skeletons in `Skeletons.component.tsx` stay listed until they move (goals/ui-grammar, steps 8 and
-  12) (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy/decisions: "a screen file holds one
+  The kit's `TablePageSkeleton.component.tsx` and `StepsSkeleton.component.tsx` stand in for their screens until those
+  screens' steps move them (goals/ui-grammar, step 12) (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy/decisions: "a screen file holds one
   component", "a house compound component is spelled flat", "a lazyScreen constant is a second component", "every
   capitalised function at the top of a UI .tsx is a component", "a skeleton is held by its name, not a slot", "a
   component declared inside a screen's component is a second component", "a screen's skeleton is a component file

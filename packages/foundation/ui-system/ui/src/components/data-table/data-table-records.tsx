@@ -20,7 +20,8 @@ import type { ColumnDef, RowData } from "@tanstack/react-table"
 import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
 
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
+// Local change: the kit's content width is an atoms file and is read by its kind (goals/ui-grammar, step 8).
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"

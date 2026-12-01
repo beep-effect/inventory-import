@@ -22,17 +22,21 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { askBeforeLeaving, importViewShown } from "@inventory/catalog-web/Imports"
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 import { KeptNotices } from "@inventory/catalog-web/Notices/KeptNotices.component"
+import { ReviewStepSkeleton } from "@inventory/catalog-web/Review/ReviewStepSkeleton.component"
 import { importInAddress } from "@inventory/catalog-web/Route"
+import { UploadStepSkeleton } from "@inventory/catalog-web/Upload/UploadStepSkeleton.component"
 import type { ChunkLoad } from "@inventory/client/Chunk"
 import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
 import { sayError } from "@inventory/client/SayError"
 import type { Role } from "@inventory/kernel/Role"
 import { hasRole } from "@inventory/kernel/Role"
-import { isNarrow } from "@inventory/ui/ContentWidth"
-import { contentBelow } from "@inventory/ui/ContentWidth"
-import { ReferenceLine } from "@inventory/ui/ReferenceLine"
-import { linkTo, location } from "@inventory/ui/Route"
-import { ReviewSkeleton, StepsSkeleton, TablePageSkeleton, UploadSkeleton, someColumns } from "@inventory/ui/Skeletons"
+import { contentBelowOf, isNarrow } from "@inventory/ui/ContentWidth.atoms"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
+import { location } from "@inventory/ui/Route.atoms"
+import { linkTo } from "@inventory/ui/Route.browser"
+import { StepsSkeleton } from "@inventory/ui/StepsSkeleton.component"
+import { TablePageSkeleton } from "@inventory/ui/TablePageSkeleton.component"
+import { someColumns } from "@inventory/ui/TableSkeleton.rules"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   Breadcrumb,
@@ -120,9 +124,9 @@ function ImportPageSkeleton(props: { readonly params: URLSearchParams }) {
       <StepsSkeleton />
       <div className="min-h-0 flex-1">
         {step === "upload" ? (
-          <UploadSkeleton />
+          <UploadStepSkeleton />
         ) : step === "review" ? (
-          <ReviewSkeleton />
+          <ReviewStepSkeleton />
         ) : (
           <TablePageSkeleton line action caption="Rows" columns={someColumns(6)} />
         )}
@@ -145,7 +149,7 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
   const fileName = AsyncResult.isSuccess(opened) ? O.some(opened.value.fileName) : O.none()
   const inImport = AppPath.is["/"](props.page.path) && O.isSome(props.importId)
   // The organization is already named at the top of the sidebar: beside a narrow page the bar keeps its room.
-  const short = useAtomValue(contentBelow(1024))
+  const short = useAtomValue(contentBelowOf(1024))
   return (
     <Breadcrumb>
       <BreadcrumbList className="flex-nowrap">
