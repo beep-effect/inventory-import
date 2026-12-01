@@ -58,8 +58,8 @@ import { EveryoneStillIn } from "./session.ts"
 
 const organizationId = "org_prairie"
 const by = "ana"
-const owner = Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
-const editor = Actor.make({ ...owner, memberId: "dana" })
+const owner = Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
+const editor = Actor.make({ ...owner, memberId: "dana", name: "Dana" })
 const importId = ImportId.make("00000000-0000-4000-8000-000000000231")
 const seedImport = ImportId.make("00000000-0000-4000-8000-000000000232")
 const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000233")

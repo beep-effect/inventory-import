@@ -450,6 +450,38 @@ turbo.json              The task graph: twelve package tasks and the root tasks 
 Paths in this file and in `docs/` that start `src/`, `test/`, `migrations/`, `public/` or `scripts/` are inside
 `apps/inventory/`.
 
+**What the kernel holds.** `@inventory/kernel` is a shared kernel, as domain-driven design uses the term. It is not
+a place for utilities, helpers or generic modules (Benjamin, 2026-12-01,
+[the kernel holds shared language only](../explorations/ideal-architecture/decisions/2026-12-01-the-kernel-holds-shared-language-only.md)). A file is in the kernel only
+if it passes this test:
+
+- It names a thing of the business, or it names who acts.
+- Two or more contexts use that name.
+
+A technique that reads the same in another product fails the test. It goes to a foundation package:
+
+| Where | What it holds | Example |
+| --- | --- | --- |
+| `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
+| `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv` |
+| `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
+| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1` |
+
+The files that say who acts pass the test: `Identity.middleware.ts`, `Actor.context.ts`, `Agent.context.ts` and
+`SessionLookup.port.ts`. They are not an exception ([who acts is kernel language](../explorations/ideal-architecture/decisions/2026-12-01-who-acts-is-kernel-language.md)).
+
+Five things in the kernel fail the test today. Each has a decision that says where it goes. No file has moved yet:
+
+| In the kernel today | Goes to | Decision |
+| --- | --- | --- |
+| `Wire.schema.ts` | `@beep/schema`, as a local file | [Wire](../explorations/ideal-architecture/decisions/2026-12-01-wire-moves-to-beep-schema-as-a-local-file.md) |
+| `Text.schema.ts` (`DisplayName`, `Sentence`, `Instant`) | `@beep/schema`, one file each | [Text](../explorations/ideal-architecture/decisions/2026-12-01-displayname-sentence-and-instant-move-to-beep-schema.md) |
+| `Invariant.errors.ts` | `@beep/schema`, as a local file | [Invariant](../explorations/ideal-architecture/decisions/2026-12-01-invariant-moves-to-beep-schema.md) |
+| `SameOrigin.middleware.ts`, with `CrossSiteRequest` | `@beep/same-origin`, the first capability package | [SameOrigin](../explorations/ideal-architecture/decisions/2026-12-01-sameorigin-moves-whole-to-a-foundation-capability-package.md), [its name](../explorations/ideal-architecture/decisions/2026-12-01-the-first-capability-package-is-beep-same-origin.md) |
+| `RequestId`, `TraceId` and `referenceHeader` of `Ids.id.ts` | `@beep/observability` | [request ids](../explorations/ideal-architecture/decisions/2026-12-01-requestid-and-traceid-move-to-beep-observability.md) |
+
+No law checks this test. A review holds it until a law does.
+
 **The kind of a file.** A file's ending names its kind: `Import.aggregate.ts` is an aggregate, `Uom.value.ts` a
 value. The registry of kinds (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`) holds 62 kinds, says
 which layers may hold each, and names no file by its path. Every package has a layer: a context's four by the

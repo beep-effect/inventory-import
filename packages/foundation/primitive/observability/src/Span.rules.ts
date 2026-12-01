@@ -1,7 +1,7 @@
 /**
  * The ways our code writes on a span: what is known before the work, what only the answer knows and how it ended
  * (each in the trailing-transform position of `Effect.fn`, keeping the effect's type), a note from inside a body,
- * what every span beneath carries, and the one log line an outcome is said in.
+ * what every span beneath carries, what the request's own span carries, and the one log line an outcome is said in.
  * The one thing a reader must not break: `outcome` goes after `Effect.orDie` in a pipe, so it says what the caller gets.
  *
  * @packageDocumentation
@@ -12,11 +12,14 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual, identity } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
+import type * as Tracer from "effect/Tracer"
 
-import type { SpanAttributes } from "./Keys.vocab.ts"
+import type { SpanAttributes, SpanValue } from "./Keys.vocab.ts"
 
 /**
  * Writes `attributes` on the current span before `self` runs, so they are there however it ends. The record is
@@ -64,6 +67,43 @@ export const under =
   (attributes: SpanAttributes) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.annotateSpans(self, attributes)
+
+/** The span that serves the request `span` belongs to: itself or the nearest above it of kind `server`, if any. */
+const servingOf = (span: Tracer.AnySpan): O.Option<Tracer.Span> =>
+  Match.valueTags(span, {
+    Span: (one) => (one.kind === "server" ? O.some(one) : O.flatMap(one.parent, servingOf)),
+    ExternalSpan: () => O.none()
+  })
+
+/**
+ * Writes `attributes` on the current span and on the span of the request it serves: the nearest span of kind
+ * `server` above it, which the HTTP router opens for each request. For what a search must find from the request
+ * itself (the flow a command it sent started). Where no request is served (a test calling a service, a job), the
+ * current span alone carries them.
+ *
+ * **Example** (The flow a Confirm starts)
+ *
+ * ```ts
+ * yield* Span.onRequest({ "domain.correlation_id": commandId })
+ * ```
+ *
+ * @category rules
+ */
+export const onRequest = (attributes: SpanAttributes): Effect.Effect<void> =>
+  Effect.andThen(
+    Effect.annotateCurrentSpan(attributes),
+    Effect.flatMap(Effect.option(Effect.currentParentSpan), (current) =>
+      O.match(O.flatMap(current, servingOf), {
+        onNone: () => Effect.void,
+        onSome: (request) =>
+          Effect.sync(() =>
+            A.forEach(R.toEntries<string, SpanValue | undefined>(attributes), ([key, value]) =>
+              request.attribute(key, value)
+            )
+          )
+      })
+    )
+  )
 
 /**
  * One Info line for an outcome a person could ask about (a Confirm, a take-back, a sign-in, a model's answer): the
