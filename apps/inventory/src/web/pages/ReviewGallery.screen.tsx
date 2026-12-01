@@ -21,9 +21,13 @@ import { toast } from "sonner"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { proposing } from "@inventory/review/Draft/DraftStart.rules"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { LoadState, RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { LoadState, Problem, ProblemKind, RegionMode, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
 import {
   activity,
   columns,

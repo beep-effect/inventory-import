@@ -22,7 +22,7 @@ import { ScrollArea, ScrollBar } from "@inventory/ui/components/scroll-area"
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 
 import type { WorkItem } from "../Draft/values/WorkItem.value.ts"
-import { ListMode } from "./schema/vocabulary.ts"
+import { ListMode } from "../Region/values/ListMode.value.ts"
 
 const whole = new Intl.NumberFormat("en-US")
 

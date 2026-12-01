@@ -10,9 +10,12 @@ import * as HashMap from "effect/HashMap"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
-import type { ReviewRow, SavedDecisions } from "../ReviewRegion.schema.ts"
-import { DraftStep, ReviewDraft, ReviewState } from "../ReviewRegion.schema.ts"
+import type { ReviewRow } from "../Region/values/ReviewRow.value.ts"
+import { DraftStep } from "./values/DraftStep.value.ts"
 import { ReviewDecision } from "./values/ReviewDecision.value.ts"
+import { ReviewDraft } from "./values/ReviewDraft.value.ts"
+import { ReviewState } from "./values/ReviewState.value.ts"
+import type { SavedDecisions } from "./values/SavedDecisions.value.ts"
 
 export const emptyState: ReviewState = ReviewState.make({ decisions: HashMap.empty() })
 

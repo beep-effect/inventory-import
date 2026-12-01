@@ -21,8 +21,13 @@ import { CsvReadOptions } from "@beep/csv/CsvOptions"
 import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
-import { Fix, Problem, ProblemKind, ReviewColumn, ReviewRow, Why } from "@inventory/review/ReviewTypes"
-import { defaultReviewWords } from "@inventory/review/ReviewWords"
+import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { Why } from "@inventory/review/Region/values/Why.value"
 
 const columns = [
   ReviewColumn.make({ display: identity, id: "name", label: "Name" }),

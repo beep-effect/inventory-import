@@ -43,8 +43,8 @@ import { giveView, importTable, importView, importViewShown } from "@inventory/c
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { act } from "@inventory/review/Draft/Act.rules"
 import { saved } from "@inventory/review/Draft/DraftStart.rules"
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
+import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 import type { RowChanges } from "../src/Draft.state.ts"
 import { DraftEvent, settled } from "../src/Draft.state.ts"

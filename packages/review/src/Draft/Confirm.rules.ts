@@ -10,18 +10,19 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Counts, ProblemKind, ReviewColumn, ReviewWords } from "../ReviewRegion.schema.ts"
-import {
-  ColumnMatch,
-  HeldRow,
-  ImportChange,
-  ImportResult,
-  ReadyRow,
-  RowView,
-  notImported
-} from "../ReviewRegion.schema.ts"
+import { ColumnMatch } from "../Region/values/ColumnMatch.value.ts"
+import { HeldRow } from "../Region/values/HeldRow.value.ts"
+import { ImportChange } from "../Region/values/ImportChange.value.ts"
+import { ImportResult } from "../Region/values/ImportResult.value.ts"
+import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
+import { ReadyRow } from "../Region/values/ReadyRow.value.ts"
+import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 import { kindsOf, plural, reasonOf } from "./DraftWords.rules.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
+import type { Counts } from "./values/Counts.value.ts"
+import { notImported } from "./values/Counts.value.ts"
+import { RowView } from "./values/RowView.value.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // The footer

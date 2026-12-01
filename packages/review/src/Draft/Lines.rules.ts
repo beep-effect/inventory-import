@@ -13,9 +13,15 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { Counts, Entry, FixGroup, QueueEntry } from "../ReviewRegion.schema.ts"
-import { Fix, Problem, ProblemKind, RowView, openProblem } from "../ReviewRegion.schema.ts"
+import { Fix } from "../Region/values/Fix.value.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
+import { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import { kindCount, waitingGroups } from "./Groups.rules.ts"
+import type { Counts } from "./values/Counts.value.ts"
+import type { Entry } from "./values/Entry.value.ts"
+import type { FixGroup } from "./values/FixGroup.value.ts"
+import type { QueueEntry } from "./values/QueueEntry.value.ts"
+import { RowView, openProblem } from "./values/RowView.value.ts"
 import { WorkItem } from "./values/WorkItem.value.ts"
 
 // Resolve Fix only after the modules in the review schema cycle have loaded.

@@ -18,10 +18,15 @@ import { result } from "@inventory/review/Draft/Confirm.rules"
 import { emptyState, fromDraft, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { Fix, Problem, ReviewColumn, ReviewRow, RowView, Why } from "@inventory/review/ReviewTypes"
-import { defaultReviewWords } from "@inventory/review/ReviewWords"
+import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { Why } from "@inventory/review/Region/values/Why.value"
 
 const columns = A.map(["name", "missing", "toString", "constructor", "__proto__"], (id) =>
   ReviewColumn.make({ id, label: id, display: identity })

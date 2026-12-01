@@ -21,17 +21,26 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { ReviewColumn, ReviewState, RowDecision, Step, UndoStep } from "../ReviewRegion.schema.ts"
-import { Act, ActPart, Patch, Problem, ReviewRow, RowView, isTypedMark, openProblem } from "../ReviewRegion.schema.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
+import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
 import { $ReviewId } from "../internal/identity.ts"
 import { appliedGroups } from "./Counts.rules.ts"
 import { columnFor, plural } from "./DraftWords.rules.ts"
 import { waitingGroups } from "./Groups.rules.ts"
 import type { Fixable, Recheck } from "./Standing.rules.ts"
 import { leaveOut, viewRows } from "./Standing.rules.ts"
+import { Act } from "./values/Act.value.ts"
+import { ActPart } from "./values/ActPart.value.ts"
 import { Action, RevertHow } from "./values/Action.value.ts"
+import { isTypedMark } from "./values/CellMark.value.ts"
+import { Patch } from "./values/Patch.value.ts"
 import { ReviewDecision } from "./values/ReviewDecision.value.ts"
+import type { ReviewState } from "./values/ReviewState.value.ts"
 import { isLeftOut, kept, putBack } from "./values/RowPlace.value.ts"
+import { RowView, openProblem } from "./values/RowView.value.ts"
+import type { Step } from "./values/Step.value.ts"
+import type { UndoStep } from "./values/UndoStep.value.ts"
 
 const $I = $ReviewId.create("ReviewDraft")
 
@@ -68,7 +77,7 @@ export type Outcome = Data.TaggedEnum<{
 export const Outcome = Data.taggedEnum<Outcome>()
 
 /** One row a press wrote: what the press did to it, and its whole decision after the press. */
-export type Written = { readonly row: string; readonly patch: Patch; readonly decision: RowDecision }
+export type Written = { readonly row: string; readonly patch: Patch; readonly decision: ReviewDecision }
 
 /** What a press wrote: nothing after an undo, a redo or a press that changed nothing. */
 export const writtenOf: (outcome: Outcome) => ReadonlyArray<Written> = Outcome.$match({
@@ -101,16 +110,16 @@ export const focusOf: (outcome: Outcome) => O.Option<string> = Outcome.$match({
 /** Nothing changed: the state as it was, nothing to announce. */
 const unchanged = (state: ReviewState): Outcome => Outcome.Unchanged({ state })
 
-type SwapResult = { readonly decisions: HashMap.HashMap<string, RowDecision>; readonly mirror: UndoStep }
+type SwapResult = { readonly decisions: HashMap.HashMap<string, ReviewDecision>; readonly mirror: UndoStep }
 
 /**
  * Takes `step` off one stack and puts its mirror on the other: the rows go back to the decisions `step` holds, and
  * the mirror holds the decisions they had a moment ago, so the opposite press brings them back exactly.
  */
 const swap: {
-  (step: UndoStep): (decisions: HashMap.HashMap<string, RowDecision>) => SwapResult
-  (decisions: HashMap.HashMap<string, RowDecision>, step: UndoStep): SwapResult
-} = dual(2, (decisions: HashMap.HashMap<string, RowDecision>, step: UndoStep): SwapResult => {
+  (step: UndoStep): (decisions: HashMap.HashMap<string, ReviewDecision>) => SwapResult
+  (decisions: HashMap.HashMap<string, ReviewDecision>, step: UndoStep): SwapResult
+} = dual(2, (decisions: HashMap.HashMap<string, ReviewDecision>, step: UndoStep): SwapResult => {
   const mirror: UndoStep = {
     label: step.label,
     before: HashMap.map(step.before, (_, rowId) => HashMap.get(decisions, rowId)),
@@ -183,12 +192,12 @@ const rivalsLeftOut: {
 interface Deciding {
   readonly views: ReadonlyArray<RowView>
   readonly viewOf: (rowId: string) => O.Option<RowView>
-  readonly decisionOf: (rowId: string) => O.Option<RowDecision>
+  readonly decisionOf: (rowId: string) => O.Option<ReviewDecision>
   readonly has: (rowId: string) => boolean
   /** Writes one row: its decision after the press, and what the press did to it. */
   readonly set: {
-    (decision: RowDecision, patch: Patch): (rowId: string) => void
-    (rowId: string, decision: RowDecision, patch: Patch): void
+    (decision: ReviewDecision, patch: Patch): (rowId: string) => void
+    (rowId: string, decision: ReviewDecision, patch: Patch): void
   }
   readonly written: () => number
   /** Accepting a fix: an undone rule fix goes back into force, a proposal is marked accepted. */
@@ -223,10 +232,10 @@ const decide: {
     rejects: input.rejects
   })
   const byId = MutableHashMap.fromIterable(A.map(views, (view) => [view.row.id, view] as const))
-  const decisionOf = (rowId: string): O.Option<RowDecision> => HashMap.get(state.decisions, rowId)
+  const decisionOf = (rowId: string): O.Option<ReviewDecision> => HashMap.get(state.decisions, rowId)
   // What the press did to each row it wrote, and the rows in the order it first wrote them.
   const next = MutableHashMap.empty<string, Written>()
-  const set: Deciding["set"] = dual(3, (rowId: string, decision: RowDecision, patch: Patch): void => {
+  const set: Deciding["set"] = dual(3, (rowId: string, decision: ReviewDecision, patch: Patch): void => {
     MutableHashMap.set(next, rowId, { row: rowId, decision, patch })
   })
   const accept = (view: RowView): void => {
@@ -280,9 +289,9 @@ const decide: {
 
 /** A fix's column taken out of force on one decision: no longer accepted, and undone. */
 const reverting: {
-  (column: string): (decision: O.Option<RowDecision>) => RowDecision
-  (decision: O.Option<RowDecision>, column: string): RowDecision
-} = dual(2, (decision: O.Option<RowDecision>, column: string): RowDecision =>
+  (column: string): (decision: O.Option<ReviewDecision>) => ReviewDecision
+  (decision: O.Option<ReviewDecision>, column: string): ReviewDecision
+} = dual(2, (decision: O.Option<ReviewDecision>, column: string): ReviewDecision =>
   O.match(decision, {
     onNone: () => ReviewDecision.make({ reverted: [column] }),
     onSome: (decision) =>

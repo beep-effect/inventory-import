@@ -1,3 +1,6 @@
 {
-  "packages/review/src/internal/schema/props.ts": 2
+  "packages/review/src/ReviewRegion.component.tsx": {
+    "places": 2,
+    "from": ["packages/review/src/internal/schema/props.ts"]
+  }
 }

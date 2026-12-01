@@ -16,10 +16,6 @@
   "packages/review/src/internal/region/ActivityPanel.tsx": 1,
   "packages/review/src/internal/region/ToolButton.tsx": 1,
   "packages/review/src/internal/schema/EditText.schema.ts": 1,
-  "packages/review/src/internal/schema/activity.ts": 1,
-  "packages/review/src/internal/schema/props.ts": 1,
-  "packages/review/src/internal/schema/vocabulary.ts": 1,
-  "packages/review/src/internal/schema/words.ts": 1,
   "packages/review/src/internal/sizing.ts": 1,
   "packages/review/src/internal/tanstackTable.adapter.ts": 1,
   "packages/review/src/internal/tanstackVirtual.adapter.ts": 1

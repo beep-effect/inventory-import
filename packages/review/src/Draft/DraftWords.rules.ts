@@ -15,21 +15,22 @@ import * as Str from "effect/String"
 
 import type { CsvRecord } from "@beep/csv/CsvTable"
 
-import type { FixGroup, ProblemKind, ReviewColumn, ReviewWords } from "../ReviewRegion.schema.ts"
-import {
-  AppliedHow,
-  CellMark,
-  Choice,
-  Confidence,
-  Fix,
-  GroupHeading,
-  Problem,
-  ProblemAnswer,
-  ReviewRow,
-  RowView,
-  Why
-} from "../ReviewRegion.schema.ts"
+import { Choice } from "../Region/values/Choice.value.ts"
+import { Confidence } from "../Region/values/Confidence.value.ts"
+import { Fix } from "../Region/values/Fix.value.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
+import { ProblemAnswer } from "../Region/values/ProblemAnswer.value.ts"
+import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
+import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
+import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
+import { Why } from "../Region/values/Why.value.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
+import { AppliedHow } from "./values/AppliedHow.value.ts"
+import { CellMark } from "./values/CellMark.value.ts"
+import type { FixGroup } from "./values/FixGroup.value.ts"
+import { GroupHeading } from "./values/GroupHeading.value.ts"
+import { RowView } from "./values/RowView.value.ts"
 import { TotalCells } from "./values/TotalCells.value.ts"
 
 /** What the import will carry, by how each row got ready: the lines of the confirm step. */

@@ -38,26 +38,24 @@ import { unsafeAssert } from "@beep/unsafe-assert"
 import { proposing, saved } from "@inventory/review/Draft/DraftStart.rules"
 import { choicesOf } from "@inventory/review/Draft/DraftWords.rules"
 import { waitingGroups } from "@inventory/review/Draft/Groups.rules"
+import { Act } from "@inventory/review/Draft/values/Act.value"
+import { ActPart } from "@inventory/review/Draft/values/ActPart.value"
 import { Action } from "@inventory/review/Draft/values/Action.value"
+import { Entry } from "@inventory/review/Draft/values/Entry.value"
 import type { HistoryPress } from "@inventory/review/Draft/values/HistoryStep.value"
 import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import type { HistoryBinding } from "@inventory/review/Draft/values/ReviewHistory.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import type { RowView } from "@inventory/review/Draft/values/RowView.value"
+import { openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
+import { Step } from "@inventory/review/Draft/values/Step.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { Why } from "@inventory/review/Region/values/Why.value"
 import { Wanted, preloadPhoneDrawer, regionAtom, regionTableAtom } from "@inventory/review/ReviewRegion.atoms"
-import type { ReviewState, RowView } from "@inventory/review/ReviewTypes"
-import {
-  Act,
-  ActPart,
-  Entry,
-  Fix,
-  Problem,
-  ProblemKind,
-  ReviewRow,
-  Step,
-  Why,
-  openProblem,
-  rivalOf
-} from "@inventory/review/ReviewTypes"
 import { progressOf, progressUnticked } from "@inventory/review/SavedProgress/SavedProgress.atoms"
 import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import type { UntickedRows } from "@inventory/review/SavedProgress/values/UntickedRows.value"

@@ -52,24 +52,23 @@ import {
 } from "../Draft/DraftWords.rules.ts"
 import { queue } from "../Draft/Lines.rules.ts"
 import { decided } from "../Draft/Lines.rules.ts"
+import { Entry } from "../Draft/values/Entry.value.ts"
+import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
+import { GroupHeading } from "../Draft/values/GroupHeading.value.ts"
+import type { QueueEntry } from "../Draft/values/QueueEntry.value.ts"
+import { RowView, firstCellName, leftOutReasonOf, openProblem, proposedMark } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
+import { defaultReviewWords } from "../Region/ReviewWords.data.ts"
+import { FilterId } from "../Region/values/FilterId.value.ts"
+import type { Fix } from "../Region/values/Fix.value.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
+import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
+import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
 import type { Region } from "../ReviewRegion.atoms.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import { RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
-import type { Fix, FixGroup, ProblemKind, QueueEntry, ReviewColumn, ReviewRegionProps } from "../ReviewRegion.schema.ts"
-import {
-  Entry,
-  FilterId,
-  GroupHeading,
-  Problem,
-  ReviewRow,
-  RowView,
-  firstCellName,
-  leftOutReasonOf,
-  openProblem,
-  proposedMark
-} from "../ReviewRegion.schema.ts"
-import { defaultReviewWords } from "../ReviewWords.data.ts"
+import type { ReviewRegionProps } from "../ReviewRegion.component.tsx"
 import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
 import { $ReviewId } from "./identity.ts"
 import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Reason, ReasonTag } from "./parts.tsx"

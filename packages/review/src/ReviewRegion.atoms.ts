@@ -40,34 +40,36 @@ import { kindCount, visible, waitingGroups } from "./Draft/Groups.rules.ts"
 import { decisionsLeft, workList } from "./Draft/Lines.rules.ts"
 import { ReviewText } from "./Draft/ReviewText.rules.ts"
 import { fixableBy, viewRows } from "./Draft/Standing.rules.ts"
+import type { Act } from "./Draft/values/Act.value.ts"
 import type { Action } from "./Draft/values/Action.value.ts"
+import { CellMark } from "./Draft/values/CellMark.value.ts"
 import { CountStart } from "./Draft/values/CountStart.value.ts"
+import type { Counts } from "./Draft/values/Counts.value.ts"
+import type { Entry } from "./Draft/values/Entry.value.ts"
 import { FacetStart } from "./Draft/values/FacetStart.value.ts"
+import type { FixGroup } from "./Draft/values/FixGroup.value.ts"
 import type { HistoryBinding } from "./Draft/values/ReviewHistory.value.ts"
+import type { ReviewState } from "./Draft/values/ReviewState.value.ts"
+import type { RowView } from "./Draft/values/RowView.value.ts"
+import { openProblem } from "./Draft/values/RowView.value.ts"
 import { TotalCells } from "./Draft/values/TotalCells.value.ts"
-import type { Act, Entry } from "./ReviewRegion.schema.ts"
-import type {
-  Counts,
-  FixGroup,
-  ProblemKind,
-  ReviewColumn,
-  ReviewRow,
-  ReviewState,
-  ReviewWords,
-  RowView
-} from "./ReviewRegion.schema.ts"
-import type { RowAction } from "./ReviewRegion.schema.ts"
-import { CellMark, FilterId, Problem, openProblem } from "./ReviewRegion.schema.ts"
-import { reviewWords } from "./ReviewWords.data.ts"
+import type { RowAction } from "./Region/ReviewRegion.rules.ts"
+import { FilterId } from "./Region/values/FilterId.value.ts"
+import { Layout } from "./Region/values/Layout.value.ts"
+import { ListMode } from "./Region/values/ListMode.value.ts"
+import { Problem } from "./Region/values/Problem.value.ts"
+import type { ProblemKind } from "./Region/values/ProblemKind.value.ts"
+import type { ReviewColumn } from "./Region/values/ReviewColumn.value.ts"
+import type { ReviewRow } from "./Region/values/ReviewRow.value.ts"
+import { ReviewWords } from "./Region/values/ReviewWords.value.ts"
+import type { RuleFixMode } from "./Region/values/RuleFixMode.value.ts"
+import { ruleFixModes } from "./Region/values/RuleFixMode.value.ts"
 import type { UntickedRows } from "./SavedProgress/values/UntickedRows.value.ts"
 import { AtomContext } from "./internal/atomContext.adapter.ts"
 import type { Stop, Wanted } from "./internal/atoms/moves.ts"
 import { makeRegionTable } from "./internal/atoms/regionTable.ts"
 import { $ReviewId } from "./internal/identity.ts"
 import { regionLayout } from "./internal/parts.tsx"
-import type { RuleFixMode } from "./internal/schema/vocabulary.ts"
-import { Layout, ListMode } from "./internal/schema/vocabulary.ts"
-import { ruleFixModes } from "./internal/schema/vocabulary.ts"
 
 class PhoneDrawerChunkNotLoaded extends S.TaggedError<PhoneDrawerChunkNotLoaded, { readonly brand: unique symbol }>()(
   "PhoneDrawerChunkNotLoaded",
@@ -370,7 +372,7 @@ const makeRegion: {
   const fixable = Atom.map(problemKinds, fixableBy)
   const rejects = Atom.map(input.ruleFixes, (how) => how === ruleFixModes.apply)
   const kinds = Atom.map(problemKinds, (now) => HashMap.fromIterable(A.map(now, (entry) => [entry.id, entry] as const)))
-  const words = Atom.map(input.words, reviewWords)
+  const words = Atom.map(input.words, (given) => ReviewWords.make(given))
   const id = input.id
 
   const ui = Atom.make(RegionUi.make({}))

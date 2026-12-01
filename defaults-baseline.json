@@ -173,10 +173,21 @@
     "packages/review/src/Draft/Groups.rules.ts": [1, 0, 0, 0],
     "packages/review/src/Draft/Lines.rules.ts": [1, 0, 0, 0],
     "packages/review/src/Draft/Standing.rules.ts": [2, 0, 0, 0],
+    "packages/review/src/Draft/values/CellMark.value.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/review/src/ReviewRegion.schema.ts"]
+    },
     "packages/review/src/Draft/values/TotalCells.value.ts": [1, 0, 0, 0],
+    "packages/review/src/Region/values/Problem.value.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/review/src/ReviewRegion.schema.ts"]
+    },
+    "packages/review/src/Region/values/ReviewRow.value.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/review/src/ReviewRegion.schema.ts"]
+    },
     "packages/review/src/ReviewRegion.atoms.ts": [5, 0, 0, 0],
     "packages/review/src/ReviewRegion.component.tsx": [2, 0, 0, 0],
-    "packages/review/src/ReviewRegion.schema.ts": [3, 0, 0, 0],
     "packages/review/src/internal/GridBands.tsx": [3, 0, 0, 0],
     "packages/review/src/internal/GridRow.tsx": [6, 0, 0, 0],
     "packages/review/src/internal/GridWidths.rules.ts": [2, 0, 0, 0],

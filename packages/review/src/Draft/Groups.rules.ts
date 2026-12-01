@@ -13,10 +13,15 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
-import type { Counts, Fix, GroupHeading } from "../ReviewRegion.schema.ts"
-import { FilterId, FixGroup, Problem, RowView, countedCannot } from "../ReviewRegion.schema.ts"
+import { FilterId } from "../Region/values/FilterId.value.ts"
+import type { Fix } from "../Region/values/Fix.value.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import { CountStart } from "./values/CountStart.value.ts"
+import type { Counts } from "./values/Counts.value.ts"
+import { FixGroup } from "./values/FixGroup.value.ts"
+import type { GroupHeading } from "./values/GroupHeading.value.ts"
+import { RowView, countedCannot } from "./values/RowView.value.ts"
 import { originText } from "./values/TotalCells.value.ts"
 
 /** Undecided rows of one problem kind: none when the kind has no row waiting. */

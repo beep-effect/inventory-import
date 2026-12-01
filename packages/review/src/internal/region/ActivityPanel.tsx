@@ -14,7 +14,7 @@ import * as React from "react"
 import { AgentRun } from "@inventory/ui/AgentRun.component"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 
-import type { Activity } from "../../ReviewRegion.schema.ts"
+import type { Activity } from "../../Region/values/Activity.value.ts"
 import { PhoneDrawer } from "../parts.tsx"
 
 const stepTag = { read: "Read", rule: "Rule", model: "Model" } as const

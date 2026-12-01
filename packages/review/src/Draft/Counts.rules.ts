@@ -11,10 +11,14 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Counts, FixGroup } from "../ReviewRegion.schema.ts"
-import { AppliedHow, CellMark, RowView, completeCounts } from "../ReviewRegion.schema.ts"
 import type { Gathered } from "./Groups.rules.ts"
 import { fixGroupOf, gathered } from "./Groups.rules.ts"
+import { AppliedHow } from "./values/AppliedHow.value.ts"
+import { CellMark } from "./values/CellMark.value.ts"
+import type { Counts } from "./values/Counts.value.ts"
+import { completeCounts } from "./values/Counts.value.ts"
+import type { FixGroup } from "./values/FixGroup.value.ts"
+import { RowView } from "./values/RowView.value.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // Counts, filters, groups

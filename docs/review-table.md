@@ -42,7 +42,7 @@ month its own row of the region, labelled "3 · Feb").
 | `readOnly` | An atom of a boolean: true while the person may look but not decide. The region's buttons, its keys and the width of its answers follow it |
 | `ruleFixes` | An atom of `"propose"` (the default) or `"apply"`: see "Asking first" below |
 | `embedded` | Inside a page with its own heading, counts and import button: the title is an `h2`, the toolbar keeps Undo and Redo, and the region shows neither its own tally nor its import button, so `onImport` is never called. See "When records have a parent" |
-| `words` | An atom of the task's own words for the tabs and the statuses, each set once and used on every tab, tag, count, sentence and downloaded file; what is left out keeps its default (`defaultReviewWords` in `packages/review/src/ReviewWords.data.ts`). The tabs: `needs` (Needs you), `cannot` (Can't fix here), `ready`, `out` (Left out), `all`; a row's tag: `stored` (Already there), `auto` (Auto-fixed), `accepted`, `kept`, `edited`, `chosen`; and `nothingNew` ("Nothing new: this file is already in") and `nothingToImport` ("Nothing here can be imported") in place of the import button. `{ needs: "Waiting on you" }`. The table's caption follows them |
+| `words` | An atom of the task's own words for the tabs and the statuses, each set once and used on every tab, tag, count, sentence and downloaded file; what is left out keeps its default (`defaultReviewWords` in `packages/review/src/Region/ReviewWords.data.ts`). The tabs: `needs` (Needs you), `cannot` (Can't fix here), `ready`, `out` (Left out), `all`; a row's tag: `stored` (Already there), `auto` (Auto-fixed), `accepted`, `kept`, `edited`, `chosen`; and `nothingNew` ("Nothing new: this file is already in") and `nothingToImport` ("Nothing here can be imported") in place of the import button. `{ needs: "Waiting on you" }`. The table's caption follows them |
 | `totals` | `[{ label, value }]`: the sums that matter, worked out by you from the rows you will import ("Purchase $3,771.18"), shown in the footer. Never add different units or currencies in one |
 | `rowAction` | An atom of `Option<(row) => ({ label, onSelect }) \| undefined>` (none while there is no such answer): one more answer on a row that needs the person, for rows with a parent ("Leave job J-2044 out"). Each such row keeps its own answers, under a group heading too (no ticks there; the heading's button then says "for all 3"): its fix, pick or typing, then "Other answers" with typing a value beside a fix, "Leave row 8 out" and yours, each in full; a phone card lists them as buttons. Return `undefined` for a row it does not fit. The widths of the table's answers are worked out from it, so it is an atom like the rows: `Atom.make(O.some(fn))` at module level, or a derived atom when it reads the page's state |
 | `decisions` | The person's decisions with their undo and redo, as the caller's own atom (`Atom.Atom<ReviewState>`). The region reads it and never writes it: after every press it hands the decisions as they stand to `onState` (`saved(state)` is the plain data), and whoever keeps them writes them where `decisions` reads; a caller's own writable atom is given as both. Start it with `proposing(rows)` (the rules' fixes as proposals), `emptyState`, `restored(saved)` for decisions kept as plain data (a new history), or `fromDraft(draft)` for a review kept with its Undo and Redo (`toDraft(state)`) |
@@ -56,7 +56,8 @@ header as found, rows with the row number the person sees in Excel, and notes. T
 
 ```tsx
 import type { SpreadsheetTable } from "../../domain/Spreadsheet.ts"
-import { Activity, ReviewRow } from "@inventory/review/ReviewTypes"
+import { Activity } from "@inventory/review/Region/values/Activity.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 const headers = { name: "Name", unit: "UOM", qty: "Qty on hand" } // our field id -> the file's header
 
@@ -99,7 +100,10 @@ file does not have is a `match: { state: "unmatched", candidates }` on that colu
 ```tsx
 import { AppShell } from "@/components/app/AppShell.component"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 

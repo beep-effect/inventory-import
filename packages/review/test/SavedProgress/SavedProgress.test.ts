@@ -37,10 +37,11 @@ import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { fixableBy } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { storedJson } from "@inventory/review/Kept/Kept.browser"
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { Problem, ReviewRow } from "@inventory/review/ReviewTypes"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import {
   FileNotKept,
   dropFile,

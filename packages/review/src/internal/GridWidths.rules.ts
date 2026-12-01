@@ -17,23 +17,21 @@ import { RowAnswer, answerOf } from "../Draft/Answers.rules.ts"
 import { askFor, choicesOf, rowName, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
 import { spellingOf } from "../Draft/Groups.rules.ts"
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
+import { appliedFix } from "../Draft/values/AppliedHow.value.ts"
+import { CellMark, markSourceOf } from "../Draft/values/CellMark.value.ts"
+import { Decided } from "../Draft/values/Decided.value.ts"
+import { Entry } from "../Draft/values/Entry.value.ts"
+import { MarkSource } from "../Draft/values/MarkSource.value.ts"
+import { RowView, rivalOf } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
+import { Choice } from "../Region/values/Choice.value.ts"
+import { ColumnSize } from "../Region/values/ColumnSize.value.ts"
+import type { Fix } from "../Region/values/Fix.value.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
+import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
+import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
-import type { Fix, ProblemKind, ReviewWords } from "../ReviewRegion.schema.ts"
-import {
-  CellMark,
-  Choice,
-  ColumnSize,
-  Decided,
-  Entry,
-  MarkSource,
-  Problem,
-  RowView,
-  appliedFix,
-  markSourceOf,
-  rivalOf
-} from "../ReviewRegion.schema.ts"
-import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { longValue } from "./parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.

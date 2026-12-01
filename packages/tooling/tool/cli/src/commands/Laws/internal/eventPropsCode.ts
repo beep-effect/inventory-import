@@ -9,8 +9,8 @@
  * A prop is a member (a property signature) of one of these, declared in the file:
  *
  * - a type alias or an interface at the top of the module whose name ends `Props`, exported or not, in a `.ts` file
- *   too: the review region's props are declared in `internal/schema/props.ts`, and its component takes them from
- *   there;
+ *   too (the review region's props were declared in a `.ts` of their own until step 10 of goals/ui-grammar put them
+ *   in the component's file);
  * - a component's first parameter's type, as the components' finder gives it (`uiComponentsCode.ts`, at any depth):
  *   an inline type literal, the literals of an intersection or a union, and a type the file itself declares under any
  *   name, followed through its aliases;

@@ -15,28 +15,29 @@ import * as R from "effect/Record"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type {
-  CellMark,
-  Decided,
-  Fix,
-  ProblemAnswer,
-  ProblemKind,
-  ReviewColumn,
-  ReviewState,
-  RowDecision,
-  RowView
-} from "../ReviewRegion.schema.ts"
-import { Problem, ReviewRow, RowStanding, appliedMark, proposalMark, typedMark } from "../ReviewRegion.schema.ts"
+import type { Fix } from "../Region/values/Fix.value.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
+import type { ProblemAnswer } from "../Region/values/ProblemAnswer.value.ts"
+import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
+import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
+import { RowStanding } from "../Region/values/RowStanding.value.ts"
 import { $ReviewId } from "../internal/identity.ts"
+import type { CellMark } from "./values/CellMark.value.ts"
+import { appliedMark, proposalMark, typedMark } from "./values/CellMark.value.ts"
+import type { Decided } from "./values/Decided.value.ts"
 import { ReviewDecision } from "./values/ReviewDecision.value.ts"
+import type { ReviewState } from "./values/ReviewState.value.ts"
 import { isKept, isLeftOut, leftOut, remembersKeep } from "./values/RowPlace.value.ts"
+import type { RowView } from "./values/RowView.value.ts"
 import { originText, totalCells } from "./values/TotalCells.value.ts"
 
 /** True when the person left the row out. */
-const leftOutRow = (decision: O.Option<RowDecision>): boolean => O.isSome(decision) && isLeftOut(decision.value.place)
+const leftOutRow = (decision: O.Option<ReviewDecision>): boolean =>
+  O.isSome(decision) && isLeftOut(decision.value.place)
 
 /** The decision with the row left out, remembering whether it had been kept. */
-export const leaveOut = (decision: O.Option<RowDecision>): RowDecision =>
+export const leaveOut = (decision: O.Option<ReviewDecision>): ReviewDecision =>
   O.match(decision, {
     onNone: () => ReviewDecision.make({ place: leftOut(false) }),
     onSome: (decision) => ReviewDecision.make({ ...decision, place: leftOut(remembersKeep(decision.place)) })
@@ -141,7 +142,7 @@ export const leftOutForKept = (kept: string): string => `Row ${kept} was kept, s
 
 const build: {
   (
-    decision: O.Option<RowDecision>,
+    decision: O.Option<ReviewDecision>,
     rivals: Rivals,
     recheck: O.Option<Recheck>,
     fixable: Fixable,
@@ -150,7 +151,7 @@ const build: {
   ): (row: ReviewRow) => RowView
   (
     row: ReviewRow,
-    decision: O.Option<RowDecision>,
+    decision: O.Option<ReviewDecision>,
     rivals: Rivals,
     recheck: O.Option<Recheck>,
     fixable: Fixable,
@@ -161,7 +162,7 @@ const build: {
   7,
   (
     row: ReviewRow,
-    decision: O.Option<RowDecision>,
+    decision: O.Option<ReviewDecision>,
     rivals: Rivals,
     recheck: O.Option<Recheck>,
     fixable: Fixable,
@@ -324,7 +325,7 @@ export function viewRows(input: {
   /** The caller's kinds: a row whose problem is of a kind marked `fixable: false` is `cannot`, not `needs`. */
   readonly fixable: Fixable
   /**
-   * A fix whose column is in `RowDecision.reverted` is rejected, not offered again: the file's value stands and the
+   * A fix whose column is in `ReviewDecision.reverted` is rejected, not offered again: the file's value stands and the
    * row waits for the person. Without it (rule fixes held back as proposals) a reverted fix is a proposal to take.
    */
   readonly rejects: boolean
@@ -335,13 +336,13 @@ export function viewRows(input: {
   // Read once into a record, then looked up per row: at 50,000 rows a HashMap lookup per row (twice per decision
   // press, once in `act` and once for the screen) made a press measurably slower. Row ids are the region's own. Each
   // decision is wrapped once here, so a row with none is the one shared `none` and no row allocates on its lookup.
-  const byRow: Readonly<Record<string, O.Option<RowDecision>>> = R.fromEntries(
+  const byRow: Readonly<Record<string, O.Option<ReviewDecision>>> = R.fromEntries(
     HashMap.map(decisions, (decision) => O.some(decision))
   )
   // Missing decisions remain None; existing wrapped decisions are reused without copying.
   Object.setPrototypeOf(byRow, null)
-  const noDecision = O.none<RowDecision>()
-  const decisionOf = (rowId: string): O.Option<RowDecision> => O.flatten(O.fromUndefinedOr(byRow[rowId]))
+  const noDecision = O.none<ReviewDecision>()
+  const decisionOf = (rowId: string): O.Option<ReviewDecision> => O.flatten(O.fromUndefinedOr(byRow[rowId]))
   // A copy is gone once it is left out, or once the person typed a new value into the cell they shared. Named only
   // when a row is left out for it, so the rows are indexed by id the first time one is.
   let byId: O.Option<MutableHashMap.MutableHashMap<string, ReviewRow>> = O.none()

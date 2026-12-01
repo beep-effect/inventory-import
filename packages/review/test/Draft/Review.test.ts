@@ -38,29 +38,28 @@ import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
 import { entries, nextProblem, queue, sections } from "@inventory/review/Draft/Lines.rules"
 import { fixableBy, leftOutForKept } from "@inventory/review/Draft/Standing.rules"
 import { viewRows } from "@inventory/review/Draft/Standing.rules"
+import { Act } from "@inventory/review/Draft/values/Act.value"
 import { Action } from "@inventory/review/Draft/values/Action.value"
+import { CellMark } from "@inventory/review/Draft/values/CellMark.value"
+import { Entry } from "@inventory/review/Draft/values/Entry.value"
+import { GroupPatches } from "@inventory/review/Draft/values/GroupPatches.value"
+import { GroupRows } from "@inventory/review/Draft/values/GroupRows.value"
+import { Patch } from "@inventory/review/Draft/values/Patch.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { kept as keptPlace } from "@inventory/review/Draft/values/RowPlace.value"
+import { RowView, decidedOf, leftOutReasonOf, openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
+import { SavedDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
 import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { Act, CellMark, Entry, GroupPatches, GroupRows, Patch } from "@inventory/review/ReviewTypes"
-import {
-  Choice,
-  Fix,
-  Problem,
-  ProblemAnswer,
-  ProblemKind,
-  ReviewColumn,
-  ReviewRow,
-  RowView,
-  SavedDecisions,
-  Why,
-  decidedOf,
-  leftOutReasonOf,
-  openProblem,
-  rivalOf
-} from "@inventory/review/ReviewTypes"
-import { defaultReviewWords } from "@inventory/review/ReviewWords"
+import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+import { Choice } from "@inventory/review/Region/values/Choice.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { ProblemAnswer } from "@inventory/review/Region/values/ProblemAnswer.value"
+import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { Why } from "@inventory/review/Region/values/Why.value"
 import { columns, columnsUnmatched, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 import {
   lineColumns,

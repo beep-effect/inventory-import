@@ -7,7 +7,7 @@
 
 import * as S from "effect/Schema"
 
-import { ProblemKind } from "../../ReviewRegion.schema.ts"
+import { ProblemKind } from "../../Region/values/ProblemKind.value.ts"
 import { $ReviewId } from "../../internal/identity.ts"
 
 /** One line of the work list: a problem kind, how many of its rows still need the person, and whether it is done. */

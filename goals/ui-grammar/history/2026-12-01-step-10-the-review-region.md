@@ -142,3 +142,59 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    Differs from the plan: the decision file for "a `Data.TaggedEnum` sits in its rules file" was to wait in the
    scratchpad's `decisions-step10`, which does not exist, so it is not copied into
    `explorations/module-taxonomy/decisions/`; the orchestrator holds it.
+7. **Region and Draft values II.** `ReviewRegion.schema.ts`, the hub, is gone, and so are `internal/schema/vocabulary.ts`,
+   `activity.ts`, `words.ts` and `props.ts`. Every shape is a file of its own, each with the identity it had
+   (`$ReviewId.create("ReviewRegion")`, `"parts"` for `Layout` and `ListMode`):
+   - `Region/values/`: `ProblemKind` (with `ProblemTone`), `ColumnCandidate`, `ColumnMatch` (with `ColumnMatchState`,
+     `ColumnMatchSource` and the private `MatchedColumn`, `UnmatchedColumn`), `ReviewColumn` (the private `ColumnData`),
+     `Why`, `Fix`, `Choice`, `ProblemAnswer` (with `AnswerKind`), `Problem` (the private `noAnswer`), `RowStanding`
+     (with `RowStandingKind`), `ReviewRow` (the private `openStanding`), `ImportChange` (with `ChangeSource`,
+     `ChangeDecider`, `ChangeHow`), `ReadyRow`, `HeldRow` (with `HeldBy`), `ImportResult`, `Cells`; from the vocabulary
+     `ColumnSize`, `FixSource`, `Confidence`, `FilterId`, `RuleFixMode` (with `ruleFixModes`), `Layout`, `ListMode`;
+     from `activity.ts` `ActivityStep` (with `ActivitySource`), `Fact`, `Activity`; `words.ts` is `ReviewWords.value.ts`
+     (git sees the rename).
+   - `Draft/values/`: `UndoStep`, `ReviewState`, `Step`, `Patch` (with `PatchKind`), `ActPart`, `Act` (with `ActType`
+     and its private helpers), `GroupPatches`, `GroupRows`, `AppliedHow` (with `AppliedHowKind`, `appliedFix`),
+     `CellMark` (with `CellMarkState`, the private `ProposedMark`, `AppliedMark`, and `appliedMark`, `typedMark`,
+     `isTypedMark`, `markSourceOf`, `proposalMark`, `fixSourceOrUnknown`), `RowView` (with `RowStatus`, `proposedMark`,
+     `firstCellName`, `openProblem`, `decidedOf`, `leftOutReasonOf`, `rivalOf`, `countedCannot`), `Variant`,
+     `GroupHeading` (with `GroupHeadingKind`), `FixGroup` (with `headingValue`), `Entry` (with `EntryType` and its four
+     private cases), `QueueEntry`, `Counts` (with `completeCounts`, `notImported`), `SavedDecisions`, `DraftStep`,
+     `ReviewDraft`, `Count`; from the vocabulary `MarkSource` and `Decided`.
+   - `ReviewWords.data.ts` is `Region/ReviewWords.data.ts` (git rename) with `defaultReviewWords` alone: `reviewWords`,
+     a function named `...Words`, went; its reader in `ReviewRegion.atoms.ts` and catalog-web's `reviewHonesty` test
+     call `ReviewWords.make`.
+   - `props.ts`: `ReviewRegionProps` is in `ReviewRegion.component.tsx` (still at the root until part 11), and `Total`,
+     `CellEditor`, `RowAction`, `LoadState`, `RegionMode`, `WhyActions` are in `Region/ReviewRegion.rules.ts`.
+
+   Changed from the hub to say what it is: `Count` and `Cells`, private in the hub and read by several shapes, are
+   exported with their written-out `Encoded`; `RuleFixMode`, private, is exported (`laws block-files`: a value file
+   exports its stem); `RowDecision`, an alias of `ReviewDecision`, went and its three readers name `ReviewDecision`;
+   `QueueEntry` takes its two cases as `Entry.cases.group` and `Entry.cases.row` instead of the private schemas (the JSON
+   Schema document of both is the same, compared before the move). `RowView`'s encoded side names `Problem.Encoded`
+   where the hub had a private alias.
+
+   Before the move `StoredKeys.test.ts` gained a pin of the 58 identifiers (the hub's 31 exported shapes, the
+   vocabulary's 22 kits, the activity's four and `ReviewWords`, and `Layout`, `ListMode` under `parts`), which passed
+   on the old files and passes unchanged; and one of `QueueEntry`'s two cases. The keys `./ReviewTypes` and
+   `./ReviewWords` went; `beep.modules` gains `Region`. 69 files rewritten: inside the review 27 source files and 9
+   tests and fixtures, catalog-web 7 source files and 8 tests, the app's two gallery screens, and the cli's
+   `rootSources.ts`, `Words.test.ts`, `turbo.json` (the event-props test reads the component's file now) and two
+   comments; `docs/ui.md`, `docs/architecture.md`, `docs/review-table.md`.
+
+   Lines fallen: pattern-keys 2 (`ReviewRegion.schema.ts`, `ReviewWords.data.ts`); module-folders 2 (the same);
+   block-files 4 (`internal/schema/activity.ts`, `props.ts`, `vocabulary.ts`, `words.ts`); words 1
+   (`ReviewWords.data.ts`); props-types `ReviewRegion.component.tsx` 1 (its props type is in its file now). Carried:
+   event-props `internal/schema/props.ts` 2 is `ReviewRegion.component.tsx` `{ "places": 2, "from": [props.ts] }`
+   (`onState`, `onAct`, renamed in part 12); the defaults baseline's hub line `[3, 0, 0, 0]` is three lines of
+   `{ "held": [1, 0, 0, 0], "from": [the hub] }`: `Draft/values/CellMark.value.ts` (`fixSourceOrUnknown`'s `O.match`),
+   `Region/values/Problem.value.ts` (the ask's "Choose") and `Region/values/ReviewRow.value.ts` (a row's name); the
+   opaque-structs exception of the hub, 11 per-press structs, is seven entries with the same reason
+   (`ShapeRules.check.ts`): `CellMark` 2, `Counts` 1, `Entry` 4, `FixGroup` 1, `ReviewState` 1, `UndoStep` 1,
+   `Variant` 1. The decision "an in-memory union sits in the rules file that reads it" is copied into
+   `explorations/module-taxonomy/decisions/` with this part.
+
+   Proven by breaking once: an identity string changed in `Entry.value.ts`, the new pin failed; `QueueEntry` built from
+   the group case twice, `StoredKeys.test.ts` failed to load (no test ran); before the new pin, the review suite ran
+   175 of its 291 tests (files that failed to load are not counted in that line, which is all I read) and catalog-web's
+   608 passed, so only the pin names the fault.

@@ -16,7 +16,7 @@ import * as O from "effect/Option"
 import type * as Ordering from "effect/Ordering"
 import * as S from "effect/Schema"
 
-import { ColumnSize } from "../ReviewRegion.schema.ts"
+import { ColumnSize } from "../Region/values/ColumnSize.value.ts"
 import { $ReviewId } from "./identity.ts"
 
 const $I = $ReviewId.create("sizing")

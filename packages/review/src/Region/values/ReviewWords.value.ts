@@ -1,6 +1,6 @@
 /**
- * Every status and tab word the region shows, with its default.
- * The review package's own: `ReviewRegion.schema.ts` hands `ReviewWords` on under its own path.
+ * `ReviewWords`, as `internal/schema/words.ts` first wrote it; its identity is the one it had there
+ * (`$ReviewId.create("ReviewRegion")`).
  *
  * @packageDocumentation
  */
@@ -8,7 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../identity.ts"
+import { $ReviewId } from "../../internal/identity.ts"
 
 const $I = $ReviewId.create("ReviewRegion")
 

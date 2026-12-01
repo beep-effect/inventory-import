@@ -27,27 +27,31 @@ import { OtherAnswer, RowAnswer } from "../Draft/Answers.rules.ts"
 import { answerOf, otherAnswers } from "../Draft/Answers.rules.ts"
 import { askFor, choicesOf, columnFor, reasonOf, rowName, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
 import { leftOutByPerson } from "../Draft/Standing.data.ts"
-import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
-import type { Fix, FixGroup, ProblemKind, ReviewRegionProps, ReviewWords } from "../ReviewRegion.schema.ts"
+import { appliedFix } from "../Draft/values/AppliedHow.value.ts"
+import { CellMark } from "../Draft/values/CellMark.value.ts"
+import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
 import {
-  CellMark,
-  Choice,
-  Problem,
-  ReviewRow,
   RowView,
-  appliedFix,
   decidedOf,
   firstCellName,
   leftOutReasonOf,
   proposedMark,
   rivalOf
-} from "../ReviewRegion.schema.ts"
-import { ReviewColumn } from "../ReviewRegion.schema.ts"
+} from "../Draft/values/RowView.value.ts"
+import { WhyActions } from "../Region/ReviewRegion.rules.ts"
+import { Choice } from "../Region/values/Choice.value.ts"
+import type { Fix } from "../Region/values/Fix.value.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
+import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
+import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
+import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
+import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
+import type { ReviewRegionProps } from "../ReviewRegion.component.tsx"
 import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
 import { reasonColumn } from "./ReviewGrid.atoms.ts"
 import { CellValue, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody, codeFace } from "./parts.tsx"
-import { WhyActions } from "./schema/props.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied

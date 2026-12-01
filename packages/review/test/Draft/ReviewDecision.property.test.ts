@@ -15,78 +15,64 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { Act, ActType } from "@inventory/review/Draft/values/Act.value"
+import { ActPart } from "@inventory/review/Draft/values/ActPart.value"
 import { Action, ActionType, RevertHow } from "@inventory/review/Draft/values/Action.value"
+import { AppliedHow, AppliedHowKind } from "@inventory/review/Draft/values/AppliedHow.value"
+import { CellMark, CellMarkState } from "@inventory/review/Draft/values/CellMark.value"
 import { CellText } from "@inventory/review/Draft/values/CellText.value"
 import { ColumnKey } from "@inventory/review/Draft/values/ColumnKey.value"
+import { Counts } from "@inventory/review/Draft/values/Counts.value"
+import { Decided } from "@inventory/review/Draft/values/Decided.value"
 import { DecisionFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { DraftStep } from "@inventory/review/Draft/values/DraftStep.value"
+import { Entry, EntryType } from "@inventory/review/Draft/values/Entry.value"
+import { FixGroup } from "@inventory/review/Draft/values/FixGroup.value"
+import { GroupHeading, GroupHeadingKind } from "@inventory/review/Draft/values/GroupHeading.value"
+import { GroupPatches } from "@inventory/review/Draft/values/GroupPatches.value"
+import { GroupRows } from "@inventory/review/Draft/values/GroupRows.value"
+import { MarkSource } from "@inventory/review/Draft/values/MarkSource.value"
+import { Patch, PatchKind } from "@inventory/review/Draft/values/Patch.value"
+import { QueueEntry } from "@inventory/review/Draft/values/QueueEntry.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDecisionFromFlags.value"
+import { ReviewDraft } from "@inventory/review/Draft/values/ReviewDraft.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { RowKey } from "@inventory/review/Draft/values/RowKey.value"
 import { RowPlace, RowPlaceKind } from "@inventory/review/Draft/values/RowPlace.value"
+import { RowStatus, RowView } from "@inventory/review/Draft/values/RowView.value"
+import { SavedDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
+import { Step } from "@inventory/review/Draft/values/Step.value"
 import { TotalCells } from "@inventory/review/Draft/values/TotalCells.value"
+import { UndoStep } from "@inventory/review/Draft/values/UndoStep.value"
+import { Variant } from "@inventory/review/Draft/values/Variant.value"
+import { Activity } from "@inventory/review/Region/values/Activity.value"
+import { ActivitySource, ActivityStep } from "@inventory/review/Region/values/ActivityStep.value"
+import { Choice } from "@inventory/review/Region/values/Choice.value"
+import { ColumnCandidate } from "@inventory/review/Region/values/ColumnCandidate.value"
+import { ColumnMatch, ColumnMatchSource, ColumnMatchState } from "@inventory/review/Region/values/ColumnMatch.value"
+import { ColumnSize } from "@inventory/review/Region/values/ColumnSize.value"
+import { Confidence } from "@inventory/review/Region/values/Confidence.value"
+import { Fact } from "@inventory/review/Region/values/Fact.value"
+import { FilterId } from "@inventory/review/Region/values/FilterId.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { FixSource } from "@inventory/review/Region/values/FixSource.value"
+import { HeldBy, HeldRow } from "@inventory/review/Region/values/HeldRow.value"
 import {
-  Act,
-  ActPart,
-  ActType,
-  Activity,
-  ActivitySource,
-  ActivityStep,
-  AnswerKind,
-  AppliedHow,
-  AppliedHowKind,
-  CellMark,
-  CellMarkState,
   ChangeDecider,
   ChangeHow,
   ChangeSource,
-  Choice,
-  ColumnCandidate,
-  ColumnMatch,
-  ColumnMatchSource,
-  ColumnMatchState,
-  ColumnSize,
-  Confidence,
-  Counts,
-  Decided,
-  DraftStep,
-  Entry,
-  EntryType,
-  Fact,
-  FilterId,
-  Fix,
-  FixGroup,
-  FixSource,
-  GroupHeading,
-  GroupHeadingKind,
-  GroupPatches,
-  GroupRows,
-  HeldBy,
-  HeldRow,
-  ImportChange,
-  ImportResult,
-  MarkSource,
-  Patch,
-  PatchKind,
-  Problem,
-  ProblemAnswer,
-  ProblemKind,
-  ProblemTone,
-  QueueEntry,
-  ReadyRow,
-  ReviewDraft,
-  ReviewRow,
-  ReviewState,
-  ReviewWords,
-  RowStanding,
-  RowStandingKind,
-  RowStatus,
-  RowView,
-  SavedDecisions,
-  Step,
-  UndoStep,
-  Variant,
-  Why
-} from "@inventory/review/ReviewTypes"
+  ImportChange
+} from "@inventory/review/Region/values/ImportChange.value"
+import { ImportResult } from "@inventory/review/Region/values/ImportResult.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { AnswerKind, ProblemAnswer } from "@inventory/review/Region/values/ProblemAnswer.value"
+import { ProblemKind, ProblemTone } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReadyRow } from "@inventory/review/Region/values/ReadyRow.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { ReviewWords } from "@inventory/review/Region/values/ReviewWords.value"
+import { RowStanding, RowStandingKind } from "@inventory/review/Region/values/RowStanding.value"
+import { Why } from "@inventory/review/Region/values/Why.value"
 import { ProgressStep } from "@inventory/review/SavedProgress/values/ProgressStep.value"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"

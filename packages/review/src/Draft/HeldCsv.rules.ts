@@ -10,8 +10,11 @@
 import * as Csv from "@beep/csv/Csv"
 import { CsvWriteOptions } from "@beep/csv/CsvOptions"
 
-import type { ProblemKind, ReviewColumn, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
+import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
+import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
+import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 import { heldLines } from "./DraftWords.rules.ts"
+import type { RowView } from "./values/RowView.value.ts"
 
 /**
  * How the file is spelled: commas, CRLF after every line, a cell quoted only when it must be, and a byte-order mark

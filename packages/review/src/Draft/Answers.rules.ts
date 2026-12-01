@@ -9,9 +9,13 @@ import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import type { Choice, Fix, RowAction } from "../ReviewRegion.schema.ts"
-import { Problem, ProblemAnswer, RowView, proposedMark } from "../ReviewRegion.schema.ts"
+import type { RowAction } from "../Region/ReviewRegion.rules.ts"
+import type { Choice } from "../Region/values/Choice.value.ts"
+import type { Fix } from "../Region/values/Fix.value.ts"
+import { Problem } from "../Region/values/Problem.value.ts"
+import { ProblemAnswer } from "../Region/values/ProblemAnswer.value.ts"
 import { choicesOf, rowName, weakGuess } from "./DraftWords.rules.ts"
+import { RowView, proposedMark } from "./values/RowView.value.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // The person's actions. Each is one undo step.

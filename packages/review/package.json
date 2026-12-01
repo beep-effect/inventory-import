@@ -9,8 +9,6 @@
   "exports": {
     "./package.json": "./package.json",
     "./ReviewRegion": "./src/ReviewRegion.component.tsx",
-    "./ReviewTypes": "./src/ReviewRegion.schema.ts",
-    "./ReviewWords": "./src/ReviewWords.data.ts",
     "./*.value": "./src/*.value.ts",
     "./*.rules": "./src/*.rules.ts",
     "./*.atoms": "./src/*.atoms.ts",
@@ -64,6 +62,7 @@
     "modules": [
       "Draft",
       "Kept",
+      "Region",
       "SavedProgress"
     ]
   }

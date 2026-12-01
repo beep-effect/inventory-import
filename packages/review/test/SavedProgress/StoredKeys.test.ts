@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -25,17 +26,65 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { vi } from "vitest"
 
 import { Density, density } from "@inventory/review/Density.atoms"
+import { Act, ActType } from "@inventory/review/Draft/values/Act.value"
+import { ActPart } from "@inventory/review/Draft/values/ActPart.value"
+import { AppliedHow, AppliedHowKind } from "@inventory/review/Draft/values/AppliedHow.value"
+import { CellMark, CellMarkState } from "@inventory/review/Draft/values/CellMark.value"
 import { CellText } from "@inventory/review/Draft/values/CellText.value"
 import { ColumnKey } from "@inventory/review/Draft/values/ColumnKey.value"
 import { CountStart } from "@inventory/review/Draft/values/CountStart.value"
+import { Counts } from "@inventory/review/Draft/values/Counts.value"
+import { Decided } from "@inventory/review/Draft/values/Decided.value"
 import { DecisionFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { DraftStep } from "@inventory/review/Draft/values/DraftStep.value"
+import { Entry, EntryType } from "@inventory/review/Draft/values/Entry.value"
 import { FacetStart } from "@inventory/review/Draft/values/FacetStart.value"
+import { GroupHeading, GroupHeadingKind } from "@inventory/review/Draft/values/GroupHeading.value"
+import { MarkSource } from "@inventory/review/Draft/values/MarkSource.value"
+import { Patch, PatchKind } from "@inventory/review/Draft/values/Patch.value"
+import { QueueEntry } from "@inventory/review/Draft/values/QueueEntry.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDecisionFromFlags.value"
+import { ReviewDraft } from "@inventory/review/Draft/values/ReviewDraft.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { RowKey } from "@inventory/review/Draft/values/RowKey.value"
 import { RowPlace, RowPlaceKind, kept as keptPlace, leftOut } from "@inventory/review/Draft/values/RowPlace.value"
+import { RowStatus, RowView } from "@inventory/review/Draft/values/RowView.value"
+import { SavedDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
+import { Step } from "@inventory/review/Draft/values/Step.value"
 import { TotalCells } from "@inventory/review/Draft/values/TotalCells.value"
+import { UndoStep } from "@inventory/review/Draft/values/UndoStep.value"
+import { Variant } from "@inventory/review/Draft/values/Variant.value"
 import { kept } from "@inventory/review/Kept/Kept.atoms"
+import { Activity } from "@inventory/review/Region/values/Activity.value"
+import { ActivitySource, ActivityStep } from "@inventory/review/Region/values/ActivityStep.value"
+import { Choice } from "@inventory/review/Region/values/Choice.value"
+import { ColumnCandidate } from "@inventory/review/Region/values/ColumnCandidate.value"
+import { ColumnMatch, ColumnMatchSource, ColumnMatchState } from "@inventory/review/Region/values/ColumnMatch.value"
+import { ColumnSize } from "@inventory/review/Region/values/ColumnSize.value"
+import { Confidence } from "@inventory/review/Region/values/Confidence.value"
+import { Fact } from "@inventory/review/Region/values/Fact.value"
+import { FilterId } from "@inventory/review/Region/values/FilterId.value"
+import { Fix } from "@inventory/review/Region/values/Fix.value"
+import { FixSource } from "@inventory/review/Region/values/FixSource.value"
+import { HeldBy, HeldRow } from "@inventory/review/Region/values/HeldRow.value"
+import {
+  ChangeDecider,
+  ChangeHow,
+  ChangeSource,
+  ImportChange
+} from "@inventory/review/Region/values/ImportChange.value"
+import { ImportResult } from "@inventory/review/Region/values/ImportResult.value"
+import { Layout } from "@inventory/review/Region/values/Layout.value"
+import { ListMode } from "@inventory/review/Region/values/ListMode.value"
+import { Problem } from "@inventory/review/Region/values/Problem.value"
+import { AnswerKind, ProblemAnswer } from "@inventory/review/Region/values/ProblemAnswer.value"
+import { ProblemKind, ProblemTone } from "@inventory/review/Region/values/ProblemKind.value"
+import { ReadyRow } from "@inventory/review/Region/values/ReadyRow.value"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import { ReviewWords } from "@inventory/review/Region/values/ReviewWords.value"
+import { RowStanding, RowStandingKind } from "@inventory/review/Region/values/RowStanding.value"
+import { Why } from "@inventory/review/Region/values/Why.value"
 import type { FileNotKept } from "@inventory/review/SavedProgress/SavedFile.browser"
 import { dropFile, loadFile, saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
 import { progressOf } from "@inventory/review/SavedProgress/SavedProgress.atoms"
@@ -190,6 +239,85 @@ describe("the names of the stored schemas", () => {
     expect(S.resolveAnnotations(CountStart)?.identifier).toBe("@beep/inventory/review/internal/CountStart/CountStart")
     expect(S.resolveAnnotations(FacetStart)?.identifier).toBe("@beep/inventory/review/internal/CountStart/FacetStart")
     expect(S.resolveAnnotations(TotalCells)?.identifier).toBe("@beep/inventory/review/ReviewDraft/TotalCells")
+  })
+
+  it("are those of the review's shapes, as first written in ReviewRegion.schema.ts and internal/schema/", () => {
+    const shapes = [
+      [ProblemKind, "ProblemKind"],
+      [ColumnCandidate, "ColumnCandidate"],
+      [ColumnMatch, "ColumnMatch"],
+      [Why, "Why"],
+      [Fix, "Fix"],
+      [Choice, "Choice"],
+      [ProblemAnswer, "ProblemAnswer"],
+      [Problem, "Problem"],
+      [RowStanding, "RowStanding"],
+      [ReviewRow, "ReviewRow"],
+      [UndoStep, "UndoStep"],
+      [ReviewState, "ReviewState"],
+      [Step, "Step"],
+      [Patch, "Patch"],
+      [ActPart, "ActPart"],
+      [Act, "Act"],
+      [AppliedHow, "AppliedHow"],
+      [CellMark, "CellMark"],
+      [RowView, "RowView"],
+      [Variant, "Variant"],
+      [GroupHeading, "GroupHeading"],
+      [Entry, "Entry"],
+      [QueueEntry, "QueueEntry"],
+      [Counts, "Counts"],
+      [ImportChange, "ImportChange"],
+      [ReadyRow, "ReadyRow"],
+      [HeldRow, "HeldRow"],
+      [ImportResult, "ImportResult"],
+      [SavedDecisions, "SavedDecisions"],
+      [DraftStep, "DraftStep"],
+      [ReviewDraft, "ReviewDraft"],
+      [ProblemTone, "ProblemTone"],
+      [ColumnMatchState, "ColumnMatchState"],
+      [ColumnMatchSource, "ColumnMatchSource"],
+      [ColumnSize, "ColumnSize"],
+      [FixSource, "FixSource"],
+      [MarkSource, "MarkSource"],
+      [Confidence, "Confidence"],
+      [PatchKind, "PatchKind"],
+      [ActType, "ActType"],
+      [RowStatus, "RowStatus"],
+      [AppliedHowKind, "AppliedHowKind"],
+      [GroupHeadingKind, "GroupHeadingKind"],
+      [RowStandingKind, "RowStandingKind"],
+      [AnswerKind, "AnswerKind"],
+      [CellMarkState, "CellMarkState"],
+      [Decided, "Decided"],
+      [EntryType, "EntryType"],
+      [FilterId, "FilterId"],
+      [ChangeSource, "ChangeSource"],
+      [ChangeDecider, "ChangeDecider"],
+      [ChangeHow, "ChangeHow"],
+      [HeldBy, "HeldBy"],
+      [ActivitySource, "ActivitySource"],
+      [ActivityStep, "ActivityStep"],
+      [Fact, "Fact"],
+      [Activity, "Activity"],
+      [ReviewWords, "ReviewWords"]
+    ] as const
+    expect(A.map(shapes, ([schema]) => S.resolveAnnotations(schema)?.identifier)).toEqual(
+      A.map(shapes, ([, name]) => `@beep/inventory/review/ReviewRegion/${name}`)
+    )
+    expect(S.resolveAnnotations(Layout)?.identifier).toBe("@beep/inventory/review/parts/Layout")
+    expect(S.resolveAnnotations(ListMode)?.identifier).toBe("@beep/inventory/review/parts/ListMode")
+  })
+
+  it("hold a phone's queue to a group or a row, the two cases of Entry it was first built from", () => {
+    expect(
+      S.toJsonSchemaDocument(QueueEntry).definitions["@beep/inventory/review/ReviewRegion/QueueEntry"]
+    ).toMatchObject({
+      anyOf: [
+        { $ref: "#/$defs/@beep~1inventory~1review~1ReviewRegion~1GroupEntry" },
+        { $ref: "#/$defs/@beep~1inventory~1review~1ReviewRegion~1RowEntry" }
+      ]
+    })
   })
 })
 

@@ -16,8 +16,9 @@ import { toast } from "sonner"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
+import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
+import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import { RegionMode, ReviewRow } from "@inventory/review/ReviewTypes"
 import {
   JobReview,
   lineColumns,
