@@ -119,6 +119,7 @@
     "type-imports:check": "oxlint --disable-nested-config --deny-warnings -c .oxlintrc.type-imports.jsonc .",
     "type-imports:fix": "oxlint --disable-nested-config -c .oxlintrc.type-imports.jsonc --fix . && oxfmt",
     "typecheck": "turbo run check",
+    "unchecked:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws unchecked",
     "vendor:check": "bun packages/tooling/tool/cli/src/bin.main.ts vendor check",
     "version-sync": "bun packages/tooling/tool/cli/src/bin.main.ts version-sync",
     "waits:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws waits",

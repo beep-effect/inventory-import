@@ -14,7 +14,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $XlsxId } from "./internal/identity.ts"
-import { partsOf, serialOf } from "./internal/serial.ts"
+import { DAYS_1904, partsOf, serialOf } from "./internal/serial.ts"
 
 const $I = $XlsxId.create("XlsxSerial")
 
@@ -46,6 +46,23 @@ export declare namespace XlsxDateSystem {
  * @category constants
  */
 export const MAX_SERIAL = 2_958_465.999
+
+/**
+ * The last serial a date system shows a calendar for: the end of 31 December 9999, which is 1,462 days earlier
+ * counted from 1904 than from 1900. A serial past it is a number no calendar field can hold.
+ *
+ * **Example** (The two systems)
+ *
+ * ```ts
+ * import { maxSerialOf } from "@beep/xlsx/XlsxSerial"
+ *
+ * maxSerialOf("1900") // => 2958465.999
+ * maxSerialOf("1904") // => 2957003.999
+ * ```
+ *
+ * @category constants
+ */
+export const maxSerialOf = (system: XlsxDateSystem): number => (system === "1904" ? MAX_SERIAL - DAYS_1904 : MAX_SERIAL)
 
 /**
  * A date or time as a count of days, the time of day its fraction.
@@ -115,6 +132,17 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
       second: parts.second
     })
   })
+
+  /**
+   * The calendar fields of a serial in a date system, when the system's calendar has that day: none past
+   * `maxSerialOf(system)`, which `fromSerial` cannot hold (a 1904 serial near the end of 9999).
+   */
+  static readonly fromSerialOption: {
+    (serial: XlsxSerial, system: XlsxDateSystem): O.Option<XlsxCalendar>
+    (system: XlsxDateSystem): (serial: XlsxSerial) => O.Option<XlsxCalendar>
+  } = dual(2, (serial: XlsxSerial, system: XlsxDateSystem): O.Option<XlsxCalendar> =>
+    serial <= maxSerialOf(system) ? O.some(XlsxCalendar.fromSerial(serial, system)) : O.none()
+  )
 
   /** The serial of calendar fields in a date system, when the sheet's calendar has that moment. */
   static readonly toSerial: {

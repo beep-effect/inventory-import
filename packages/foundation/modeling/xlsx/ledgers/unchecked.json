@@ -1,0 +1,5 @@
+{
+  "packages/foundation/modeling/xlsx/src/Xlsx.ts": 3,
+  "packages/foundation/modeling/xlsx/src/internal/sheet.ts": 9,
+  "packages/foundation/modeling/xlsx/src/internal/workbookPart.ts": 1
+}

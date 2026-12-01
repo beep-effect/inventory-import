@@ -21,8 +21,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxColumn, XlsxRange, XlsxRowNumber } from "./XlsxAddress.schema.ts"
-import { XlsxCell, XlsxNumberFormat, holdsSomething } from "./XlsxCell.schema.ts"
-import { XlsxDateSystem } from "./XlsxSerial.schema.ts"
+import { XlsxCell, XlsxNumberFormat, XlsxValue, holdsSomething } from "./XlsxCell.schema.ts"
+import { XlsxDateSystem, maxSerialOf } from "./XlsxSerial.schema.ts"
 import { $XlsxId } from "./internal/identity.ts"
 import { builtinFormats } from "./internal/numberFormat.ts"
 import { isXmlSafe } from "./internal/text.ts"
@@ -259,6 +259,37 @@ export declare namespace XlsxSheetCount {
  */
 export const FIRST_CUSTOM_FORMAT = 164
 
+/**
+ * Every date of a workbook has a calendar day in its date system: counted from 1904, the last day of 9999 is 1,462
+ * days earlier than counted from 1900 (`maxSerialOf`), and a later serial is a number no read gives back as a date.
+ */
+const datesFitSystem = S.makeFilter<{
+  readonly dateSystem: XlsxDateSystem
+  readonly sheets: ReadonlyArray<{
+    readonly rows: ReadonlyArray<{ readonly cells: ReadonlyArray<{ readonly value: XlsxValue }> }>
+  }>
+}>(
+  (workbook) => {
+    const last = maxSerialOf(workbook.dateSystem)
+    for (const sheet of workbook.sheets) {
+      for (const row of sheet.rows) {
+        for (const cell of row.cells) {
+          if (XlsxValue.guards.Date(cell.value) && cell.value.serial > last) return false
+        }
+      }
+    }
+    return true
+  },
+  $I.annote("DatesFitSystem", {
+    title: "Dates its date system shows",
+    description: "Every date of the workbook is on or before the last day its date system has a calendar for",
+    expected: "dates on or before 31 December 9999 in the workbook's date system"
+  })
+)
+
+/** The last number format id a workbook can hold. */
+const LAST_FORMAT_ID = 65_535
+
 /** Excel's own id for each built-in code, the lowest where a code has two. */
 const builtinIds: { readonly [code: string]: number } = R.fromEntries(
   A.map(A.reverse(R.toEntries(builtinFormats)), ([id, code]) => [code, Number(id)] as const)
@@ -455,7 +486,9 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
-  }).pipe($I.annoteSchema("XlsxWorkbook", { description: "A workbook's values, sheet by sheet" }))
+  })
+    .check(datesFitSystem)
+    .pipe($I.annoteSchema("XlsxWorkbook", { description: "A workbook's values, sheet by sheet" }))
 ) {
   /**
    * The workbook as a file gives it back, which is what a write followed by a read returns: rows in rising order,
@@ -503,6 +536,25 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
       })
     })
     return XlsxWorkbook.make({ dateSystem: workbook.dateSystem, sheets, dropped: [] })
+  }
+
+  /**
+   * Whether `canonical` has an id for every custom number format the workbook writes: ids run from 164 to 65,535, so
+   * a workbook with more distinct custom codes than that cannot be written. Ask it before `canonical`, which numbers
+   * the codes and has no id past the last.
+   */
+  static readonly formatsFit = (workbook: Pick<XlsxWorkbook, "sheets">): boolean => {
+    const custom = MutableHashSet.empty<string>()
+    for (const sheet of workbook.sheets) {
+      for (const row of sheet.rows) {
+        for (const cell of row.cells) {
+          if (!isWritten(cell)) continue
+          const code = XlsxCell.canonical(cell).format.code
+          if (O.isNone(R.get(builtinIds, code))) MutableHashSet.add(custom, code)
+        }
+      }
+    }
+    return MutableHashSet.size(custom) <= LAST_FORMAT_ID - FIRST_CUSTOM_FORMAT + 1
   }
 
   /** The sheet of a name, whatever the case, when the workbook has it. */

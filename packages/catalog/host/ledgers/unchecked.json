@@ -1,0 +1,15 @@
+{
+  "packages/catalog/host/src/DraftStore.adapter.ts": 1,
+  "packages/catalog/host/src/ImportStore.adapter.ts": 4,
+  "packages/catalog/host/src/ItemStore.adapter.ts": 5,
+  "packages/catalog/host/src/SuggestionStore.adapter.ts": 1,
+  "packages/catalog/host/src/internal/auditLine.ts": 1,
+  "packages/catalog/host/src/internal/importColumns.ts": 2,
+  "packages/catalog/host/src/internal/importConfirm.ts": 4,
+  "packages/catalog/host/src/internal/importLists.ts": 7,
+  "packages/catalog/host/src/internal/importRemoving.ts": 2,
+  "packages/catalog/host/src/internal/importStaged.ts": 4,
+  "packages/catalog/host/src/internal/importTakeBack.ts": 5,
+  "packages/catalog/host/src/internal/importUploads.ts": 5,
+  "packages/catalog/host/src/internal/itemRow.ts": 1
+}

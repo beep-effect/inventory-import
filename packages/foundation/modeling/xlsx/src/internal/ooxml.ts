@@ -164,6 +164,13 @@ export const relationshipsOf = (input: {
 
 const escape = /_x([0-9A-Fa-f]{4})_/g
 
+/**
+ * The longest a cell's text may be as written in the XML: Excel writes a character XML cannot hold as `_xHHHH_`, seven
+ * written for one read, so text that reads back within `maxCellChars` is at most seven times as long as written. The
+ * limit itself is on the text as read (Benjamin, 2026-12-01: "maxCellChars measures decoded text").
+ */
+export const writtenCellChars = (maxCellChars: number): number => maxCellChars * 7
+
 /** Cell text as it is meant: Excel writes a character XML cannot hold as `_xHHHH_`. */
 export const unescaped = (text: string): string => {
   if (!Str.includes("_x")(text)) return text
