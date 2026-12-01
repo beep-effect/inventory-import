@@ -283,7 +283,6 @@ test, read from the syntax tree. Its ledger landed with the places of 2026-12-01
 | `infra` | 3 | 7 |
 | `ontology` | 1 | 6 |
 | `apps/model` | 2 | 5 |
-| `drivers/better-auth` | 1 | 3 |
 | `access/web`, `drivers/d1`, `drivers/openrouter` | 1 each | 1 each |
 
 Then the ledger is emptied a package a pull request, each place rewritten by its kind in the census: a typed failure
@@ -298,8 +297,17 @@ Emptied so far:
   Effect plugin's options, a vendored package's files): each catches its `SchemaError` and dies with the CLI's own
   `Unencodable` (`src/Cli.errors.ts`), saying which value, as the kernel's `Invariant` is out of the tooling's reach.
   Only a developer meets these, so nothing was looked at on screen.
+- `drivers/better-auth`, 3 places, and its hook's `Effect.die`. Named with the driver's own `BetterAuthInvariant` (the
+  kernel is out of its reach): the options it gave Better Auth reading back, and a Worker's /api/auth request being a
+  web request. Typed: a Better Auth handler that rejects (its database failing, say) is answered as an empty 503 and
+  logged with the cause, which the sign-in form says as it said the 500 before ("Something went wrong. Try again."). A
+  hook's refusal now fails with Better Auth's own `APIError("FORBIDDEN")` rather than dying with it; the Promise
+  rejects with the same error, so Better Auth answers the same 403.
+- `drivers/openrouter`, 1 place: token totals the provider sent that are not counts are a malformed reply,
+  `ModelUnavailable` with `badAnswer`, as decided for malformed replies
+  ([decision](../../decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md)).
 
-What is left, 147 places in 51 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 143 places in 49 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -317,7 +325,6 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | `apps/model` | 2 | 5 | config 3, encode 2, stored-decode 2 (the expiry sweep) | in the background | #511 |
 | `drivers/better-auth` | 1 | 3 | external 2, own-decode, rejection | yes | #505 |
 | `drivers/d1` | 1 | 1 | external (its test layer) | no | |
-| `drivers/openrouter` | 1 | 1 | input-decode, invariant | yes | #505 |
 | `access/web` | 1 | 1 | never | yes | schema-and-unions, lane g |
 
 In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
