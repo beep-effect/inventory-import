@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { RepoError } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { GitHub, SWEEP_LABEL, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
@@ -192,7 +192,11 @@ const stampLive = Effect.fn("Pr.stampLive")(function* (target: {
     base: target.pr.baseRefName,
     role: target.role
   })
-  const stamped = yield* stamp({ live: target.pr.body, replacement: target.replacement, context }).pipe(Effect.orDie)
+  const stamped = yield* stamp({ live: target.pr.body, replacement: target.replacement, context }).pipe(
+    Effect.catchTag("SchemaError", () =>
+      Effect.die(Unencodable.make({ message: "the pull request's body with its provenance footer did not encode" }))
+    )
+  )
   if (stamped.changed) yield* github.setBody(bodyUpdate({ number: target.pr.number, body: stamped.body }))
   return { changed: stamped.changed, twin: stamped.twin, notes }
 })
@@ -372,6 +376,10 @@ export const previewFooter = Effect.fn("Pr.footer")(function* (request: {
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | SessionSources> {
   const branch = yield* currentBranch
   const { context, notes } = yield* contextFor({ pr: request.pr, branch, base: request.base, role: "opened" })
-  const footer = yield* renderFooter(merged(O.none(), context)).pipe(Effect.orDie)
+  const footer = yield* renderFooter(merged(O.none(), context)).pipe(
+    Effect.catchTag("SchemaError", () =>
+      Effect.die(Unencodable.make({ message: "the provenance footer did not encode" }))
+    )
+  )
   return [...notes, Str.trimEnd(footer)]
 })
