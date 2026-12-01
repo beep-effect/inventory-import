@@ -99,7 +99,7 @@ ledger rises once for a new rule").
 | `config-sync:check` | The configuration that follows from the workspaces |
 | `configs:check` | The root's own configuration files type-check |
 | `conflict-markers:check` | No line of a merge conflict in any file git would commit, a Markdown code block excepted |
-| `defaults:check` | No file holding more fallbacks (including zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema than its baseline allows, the baseline compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says |
+| `defaults:check` | No file holding more fallbacks (including an `O.match` whose `onSome` gives its value back, zero-argument synchronous onNone expression arrows returning numbers, empty strings, empty arrays, empty objects, null or undefined in contract/domain/host, and Result.getOrThrow or Effect.runSync member calls in src outside tests), absence checks (including Option/Result/Exit if or ternary guards in tests and unwrapped S.optionalKey in contract/domain/host), Option unwraps or clean-ups outside a schema than its baseline allows, the baseline compared with main's so its numbers only fall, unless the law itself counts more than when main's was written, which the baseline's `reads` says |
 | `deprecated:check` | No deprecated API used, read from every file's types (`docs/standards/deprecated-apis.md`) |
 | `diagnostics:check` | No `@effect-diagnostics` comment |
 | `die:check` | No text given to `Effect.die`, which takes an `Invariant` |
@@ -114,6 +114,7 @@ ledger rises once for a new rule").
 | `format:check` | The format check (oxfmt `--check`) |
 | `imports:check` | The Effect imports (`imports:fix` repairs code) |
 | `keys:check` | The key scan |
+| `literal-aliases:check` | A named set of words a `LiteralKit` and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
 | `lockfile:check` | `bun.lock` holding what every package.json asks for, a copy resolved again and compared byte for byte |
 | `loggers:check` | No `Logger.layer` on the server drops the tracer's logger |
 | `metrics:check` | No metric is made outside a `.metrics.ts` file or labelled past the allowed subset |
@@ -123,6 +124,7 @@ ledger rises once for a new rule").
 | `native-arrays:check` | Every list method the type-check's `preferEffectArray` leaves alone written with `effect/Array` (`docs/standards/idioms.md`, ID-3) |
 | `ontology-terms:check` | Every mark on a record made by the vocabulary's typed helpers where a gate reads it, and only the ontology package loading the vocabulary |
 | `opaque-structs:check` | No named struct schema |
+| `option-identity:check` | Where `defaults:check` does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an `Option` with a fallback `O.getOrElse`, never `O.match` whose `onSome` gives its value back, but in the files its ledger lists (`docs/laws.md`) |
 | `patches:check` | Every patch to a dependency with its header and a test of its own, for what is installed (`docs/patches.md`) |
 | `patches:installed` | Every task that runs code waits until what is installed holds the patches (`docs/patches.md`) |
 | `patches:prove` | Every patch needed: its test fails with that one patch left out (`docs/patches.md`) |
@@ -145,6 +147,8 @@ ledger rises once for a new rule").
 | `squash:check` | No cause squashed outside a test (`docs/standards/errors.md`) |
 | `swallow:check` | No failure dropped without a log level |
 | `tags:check` | No `_tag` compared or built by hand in any src or test folder |
+| `test-asserts:check` | A test narrows a `Result`, an `Exit` or an `Option` with the assert that names the value, never `assertTrue(X.isY(x))` or `expect(X.isY(x)).toBe(true)`, but in the files its ledger lists (`docs/laws.md`) |
+| `test-bodies:check` | A test body that runs a generator `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)`, but in the files its ledger lists (`docs/laws.md`) |
 | `throw:check` | No throw statement, in any code file git would commit or its doc comments' examples |
 | `try:check` | No try statement, in any code file git would commit or its doc comments' examples |
 | `type-imports:check` | Every type-only import its own `import type` statement, never `import { type A }` (`type-imports:fix` repairs code) |
