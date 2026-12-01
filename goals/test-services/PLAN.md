@@ -190,5 +190,13 @@ What was learned:
   stand in for it, each use saying which library in a comment.
 - A test that must see a real process start waits on a signal from it (a file it writes, watched), then moves the
   test's clock; it never sleeps to give the process time.
-- Not seen on screen: pull request 378 changed where six screens read the time for a date label. No browser looked
-  at one across a year's end.
+- Seen on screen on 2026-11-30 (main at `0f29a013`, plain Vite, a fresh database, both sample files imported at
+  9:00 PM Central): the six date labels pull request 378 moved read the local time. The Result step reads "Dana
+  Whitfield · Nov 30, 2026, 9:02 PM"; Activity's events, its decisions and the imports read "Nov 30, 9:02 PM"; the
+  Upload step's open-import card reads "Dana Whitfield · Nov 30, 9:01 PM"; the Items table's Added cell reads
+  "Nov 30 · Dana Whitfield". Not seen: a label across a year's end (no stored row was edited to reach one;
+  `Dates.test.ts` holds it), and the take-back dialog's "changed" lines, which need a changed record.
+- After the close-out the spec's forced full check was run again on main at `423fe535`: seven runs, the last three
+  green in a row (170 of 170). Two failed under load: one on worker processes ended by a signal, one on
+  `Stack.slow.test.ts`'s 75-second bound, which is
+  [left to its owner](../../explorations/effect-test-services/decisions/2026-11-30-the-stack-tests-75-second-bound-is-left-to-its-owner.md).

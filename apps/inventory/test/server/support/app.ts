@@ -63,6 +63,7 @@ import {
 } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -167,7 +168,7 @@ export const SignedOutAuth = BetterAuthTest.signedOut
 export const CatalogTwins = Layer.mergeAll(
   draftRowsMemory,
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
-  ConfirmPlanStoreMemory
+  Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
 
 // Both test hosts stamp commands with the fixture's clock.

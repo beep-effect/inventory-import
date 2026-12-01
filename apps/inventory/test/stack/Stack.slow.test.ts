@@ -73,6 +73,7 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -440,9 +441,13 @@ test(
       A.some(written, (path) => Str.includes("/d1/")(path) && Str.endsWith(".sqlite")(path)),
       true
     )
+    // A database's shared-memory file can be gone by the time it is read: one that is no longer there holds nothing.
     const holding = yield* Effect.filter(
       written,
-      (path) => Effect.map(fs.readFile(path), (bytes) => Str.includes(text)(new TextDecoder("latin1").decode(bytes))),
+      (path) =>
+        Effect.map(fs.readFile(path), (bytes) => Str.includes(text)(new TextDecoder("latin1").decode(bytes))).pipe(
+          Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false))
+        ),
       { concurrency: 1 }
     )
     deepStrictEqual(holding, [])
@@ -499,7 +504,7 @@ test(
         catalogStores: Layer.mergeAll(
           draftRowsMemory,
           Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
-          ConfirmPlanStoreMemory
+          Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
         )
       })
     )

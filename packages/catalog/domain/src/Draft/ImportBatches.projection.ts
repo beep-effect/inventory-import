@@ -1,6 +1,8 @@
 /**
- * What each confirm and take-back of an import did, written where the Result step and Activity read it: today's
- * `importBatch`, `importOutcome`, `importChange` and the confirm's and take-back's `activity` lines. Keyed by the
+ * What each confirm and take-back of an import did, written on D1 to tables of its own (`importBatchRow`,
+ * `importOutcomeRow`, `importChangeRow` and the confirm's and take-back's lines in `importLineRow`; decision of
+ * 2026-11-30, "Tables of its own"), beside today's, which today's confirm and take-back still write and the Result step
+ * and Activity still read. Keyed by the
  * import, so the handler is given one import's events at a time and in order, one at a time. Delivery is at least
  * once, so every write carries its event's place and the store writes each place once (decision 18).
  *

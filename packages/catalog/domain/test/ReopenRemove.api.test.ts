@@ -26,6 +26,7 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -84,7 +85,7 @@ const staged = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
-      Layer.provide(ConfirmPlanStoreMemory),
+      Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(Layer.succeedContext(drafts))
     )

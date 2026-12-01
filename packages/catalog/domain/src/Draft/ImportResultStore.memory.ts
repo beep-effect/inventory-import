@@ -18,12 +18,13 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
+import type { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { ImportBatchesState } from "./ImportBatchStore.memory.ts"
-import { ImportBatchesMemory } from "./ImportBatchStore.memory.ts"
+import { ImportBatchesMemory, importBatchesMemory } from "./ImportBatchStore.memory.ts"
+import type { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import type { StoredResult } from "./ImportResult.rules.ts"
-import { outcomesPageOf } from "./ImportResult.rules.ts"
+import { outcomesPageOf, rowOutcomeOf } from "./ImportResult.rules.ts"
 import type { ImportResultStoreShape } from "./ImportResultStore.port.ts"
 import { ImportResultStore } from "./ImportResultStore.port.ts"
 import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
@@ -40,18 +41,6 @@ const byRow: Order.Order<BatchOutcome> = Order.combine(
   Order.mapInput(Order.Number, (row: BatchOutcome) => row.rowNumber),
   Order.mapInput(Order.Number, (row: BatchOutcome) => row.part)
 )
-
-/** What the result says of one stored outcome: a part of 0 is a row that is one item, which the answer leaves out. */
-const rowOutcomeOf = (row: BatchOutcome): RowOutcome =>
-  outcomeOf({
-    rowNumber: row.rowNumber,
-    part: O.liftPredicate((part: number) => part > 0)(row.part),
-    sku: row.sku,
-    name: row.name,
-    outcome: row.outcome,
-    reason: row.reason,
-    decidedBy: row.decidedBy
-  })
 
 /** One organization's import, as a read names it. */
 type Asked = { readonly importId: string; readonly organizationId: string }
@@ -127,3 +116,17 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
     return ImportResultStore.of({ latest, outcomes })
   })
 )
+
+/**
+ * The batches' twin and the Result step's reads over it, in one: what a test that hosts the catalog's model gives
+ * for `ImportBatchStore` and `ImportResultStore`, each test its own. It reads the plan store the same build gives it,
+ * which must be the one the model's confirm stages its plans in.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const importResultsMemory: Layer.Layer<
+  ImportResultStore | ImportBatchStore | ImportBatchesMemory,
+  never,
+  ConfirmPlanStore
+> = ImportResultStoreMemory.pipe(Layer.provideMerge(importBatchesMemory))

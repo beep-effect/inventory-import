@@ -28,6 +28,7 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -58,7 +59,7 @@ const ports = Layer.mergeAll(
   EveryoneStillIn,
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   draftRowsMemory,
-  ConfirmPlanStoreMemory
+  Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
 
 /** The model as a host builds it from a Layer of handlers: on the memory platform, over the ports' twins. */
