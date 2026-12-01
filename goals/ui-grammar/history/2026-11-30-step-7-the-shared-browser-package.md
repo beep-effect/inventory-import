@@ -105,9 +105,11 @@ pattern-keys, props-types, words) do not read it. The laws every package meets (
 collections, promises, native-arrays and the rest) do, and it passes each with nothing set aside. `runs` reads it
 too: its folders of browser code (`isBrowserCode` in `Laws/internal/failuresCode.ts`) name
 `packages/foundation/browser/<name>/src/`, so an `Effect.runFork` there is refused; `loggers` leaves it out as browser
-code. One consequence is open: rule holds does not read it, so a constant or a schema exported from one of its
-`.browser.ts` or `.runtime.ts` files would pass every law. Whether the holds rule should read a foundation package of
-the kind `browser` is Benjamin's question, handed up with this step; `uiPackages.ts` is unchanged until he answers.
+code. Rule `holds` of `laws block-files` reads its `.browser.ts` and `.runtime.ts` files too, known by the folder
+`packages/foundation/browser/<name>/src/` (Benjamin, 2026-11-30, "rule holds reads the browser package's browser and
+runtime files"): a constant or a schema exported from one is refused. Each of today's files passes, so no ledger
+moved; a planted constant in `Storage.browser.ts` and in `PageRuntime.runtime.ts` was refused, each with its line.
+`uiPackages.ts` is unchanged: the package stays a library.
 
 ## What was proven
 
@@ -124,10 +126,31 @@ the kind `browser` is Benjamin's question, handed up with this step; `uiPackages
 - `bun run --cwd apps/inventory build` exited 0, the reader worker among its chunks, and its identity check passed.
 - The slow create-package test passed with thirteen packages, its `perKey` stand-in moved to `@beep/browser`'s path.
 
+## Seen on screen
+
+A plain Vite server on port 5177 (Benjamin allowed it by dialog), a fresh database, the headless browser, signed in as
+Dana Whitfield, on the branch with `main` merged:
+
+- The app loaded on the Upload step with no console error but the live reads' WebSocket.
+- Pressed "Switch to dark theme": the page went dark, and after a reload it was dark and the button read "Switch to
+  light theme".
+- Pressed "Use items_messy.csv" on the cold server: the Review step came up, "200 rows read · 20 values fixed for
+  you", Needs a decision 24, Cannot import 21, Ready 155. The step bar sat in the top bar.
+- Pressed "Leave out 2": the counts read 20, 21, 157; after a reload they read the same and "Undo: 2 rows left out"
+  was there.
+- Chose Row height "Comfortable": after a reload the button read "Row height: comfortable".
+- Pressed "Import 157, skip 43", then "Import 157 items": the Result step read "Imported 157", "Not imported 43".
+- Items: "157 items". Chose Name, Desc: the first row read "Zinc-Plated Workbench", the address read
+  `sort=name.desc,sku.asc`, and both were the same after a reload. Pressed `/`: focus went to "Search items".
+- People: "3 people", the table drawn.
+
 ## Not checked
 
-- Nothing was seen on screen: the orchestrator does the screen check (the app loads, a table sorts, a theme change is
-  kept after a reload, focus comes back to the line after the Import dialog, an upload on a cold dev server).
+- Focus coming back to a waiting row's line after the Import dialog (`focusReturned`) was not seen on screen: the
+  rows that wait come from another tab or a closed one, which the plain Vite server did not show. Its test,
+  `CellFormsFocus.test.ts`, passes the same arguments.
+- Two tabs of one import were not looked at: plain Vite has no model Worker, and its console showed the live reads'
+  WebSocket refused (not compared with `main`).
 - `bun run check` in full and `bun run check:full` were not run.
 - The kit's `Theme.tsx` keeps its own storage read and write. Its comment now says `@beep/browser/Storage.browser`
   offers the same two calls and that the pair stays until the kit's house files move (step 8).

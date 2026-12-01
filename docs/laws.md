@@ -404,7 +404,8 @@ ledger part, so a base from before the marker is still a base.
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
   package, each with the number of the law's lines that name it, whatever rule said them; the number only falls, against
   the files there are and against main. Its rule `holds` reads every file of a UI layer's kind outside `internal/`
-  and the tests: each export is one its kind's file holds (the row's `uiHolds`), a tagged error and a type in every
+  and the tests, and the `.browser.ts` and `.runtime.ts` files of a foundation package of the kind browser
+  (`@beep/browser`): each export is one its kind's file holds (the row's `uiHolds`), a tagged error and a type in every
   kind, and every other export is one line naming what it is and the file of its kind beside it (a literal constant in
   a `.atoms.ts` goes to the `.data.ts`, a function in a `.data.ts` to the `.rules.ts`, JSX in a `.data.ts` to named
   components the table names); a UI `.value.ts` exports the shape it is named for, a slice's root runtime its
