@@ -24,6 +24,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { vi } from "vitest"
 
+import { Density, density } from "@inventory/review/Density.atoms"
 import { kept } from "@inventory/review/Kept"
 import { ReviewDecision, kept as keptPlace, leftOut } from "@inventory/review/ReviewDecision"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
@@ -31,8 +32,6 @@ import { SavedProgress, StoredFile, StoredReview, StoredStep, progressKey } from
 import type { FileNotKept } from "@inventory/review/SavedProgressHook"
 import { dropFile, loadFile, progressOf, saveFile } from "@inventory/review/SavedProgressHook"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
-
-import { Density, density } from "../src/Density.atoms.ts"
 
 // The browser's storage, which outlives a refresh.
 const browser = vi.hoisted(() => {

@@ -16,6 +16,13 @@
     "./SavedProgress": "./src/SavedProgress.schema.ts",
     "./SavedProgressHook": "./src/SavedProgress.hook.ts",
     "./Kept": "./src/Kept.atoms.ts",
+    "./*.value": "./src/*.value.ts",
+    "./*.rules": "./src/*.rules.ts",
+    "./*.atoms": "./src/*.atoms.ts",
+    "./*.data": "./src/*.data.ts",
+    "./*.component": "./src/*.component.tsx",
+    "./*.hook": "./src/*.hook.ts",
+    "./*.browser": "./src/*.browser.ts",
     "./fixtures/*": "./test/fixtures/*.ts"
   },
   "scripts": {

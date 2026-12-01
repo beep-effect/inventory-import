@@ -23,8 +23,8 @@ import {
   ReviewColumn,
   ReviewRow
 } from "@inventory/review/ReviewTypes"
+import { ReviewText } from "@inventory/review/internal/ReviewText.rules"
 
-import { ReviewText } from "../../src/internal/ReviewText.rules.ts"
 import { $ReviewId } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
 

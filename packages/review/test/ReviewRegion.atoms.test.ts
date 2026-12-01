@@ -36,6 +36,7 @@ import { afterEach, beforeEach, onTestFinished, vi } from "vitest"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { Action, choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
+import { Wanted, preloadPhoneDrawer, regionAtom, regionTableAtom } from "@inventory/review/ReviewRegion.atoms"
 import type { HistoryBinding, HistoryPress, ReviewState, RowView } from "@inventory/review/ReviewTypes"
 import {
   Act,
@@ -58,7 +59,6 @@ import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixt
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-import { Wanted, preloadPhoneDrawer, regionAtom, regionTableAtom } from "../src/ReviewRegion.atoms.ts"
 import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
 import { regionLayout } from "../src/internal/parts.tsx"
 

@@ -3,8 +3,9 @@ import { deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 
+import { ReviewText } from "@inventory/review/internal/ReviewText.rules"
+
 import { CountStart, FacetStart } from "../src/internal/CountStart.schema.ts"
-import { ReviewText } from "../src/internal/ReviewText.rules.ts"
 
 describe("new facet groups and comparison text", () => {
   it.prop("count starts generate valid values", [Arbitrary.schema(CountStart)], ([value]) => {
