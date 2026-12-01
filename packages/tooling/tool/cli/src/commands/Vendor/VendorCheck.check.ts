@@ -228,7 +228,7 @@ export const vendorCheckSentence: (finding: VendorCheckFinding) => Line = Vendor
 })
 
 const decoder = new TextDecoder()
-const asJson = S.encodeEffect(S.fromJsonString(S.Unknown))
+const asJson = S.encodeEffect(S.fromJsonString(S.Json))
 
 interface Checked {
   readonly problems: ReadonlyArray<VendorCheckFinding>
@@ -379,10 +379,12 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
       )
 
       const own = yield* repo.json(ExportsOnly)(repo.join(dir, "package.json"))
-      const ownExports = yield* asJson(own.exports).pipe(Effect.orDie)
+      // Compared as written, since key order matters; a package.json with no exports key differs from any record.
+      const ownExports = yield* Effect.transposeOption(O.map(own.exports, asJson)).pipe(Effect.orDie)
       const recorded = yield* asJson(manifest.exports).pipe(Effect.orDie)
-      const exportsDiffer =
-        ownExports === recorded ? nothing : problem(VendorCheckFinding.cases.ExportsDiffer.make({ where }))
+      const exportsDiffer = O.contains(ownExports, recorded)
+        ? nothing
+        : problem(VendorCheckFinding.cases.ExportsDiffer.make({ where }))
       return merge([
         ...files,
         { problems: A.flatten(strays), patched: A.empty<VendorCheckFinding>(), counted: 0 },

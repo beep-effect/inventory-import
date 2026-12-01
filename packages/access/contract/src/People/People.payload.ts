@@ -26,7 +26,12 @@ export class AddPerson extends S.Opaque<AddPerson, { readonly brand: unique symb
     email: EmailToFind.pipe(
       S.annotateKey({ description: emailDescription, messageMissingKey: "Give the email the person signed up with." })
     ),
-    role: Role.pipe(S.annotateKey({ messageMissingKey: "Choose a role: viewer, editor or admin." }))
+    role: Role.pipe(
+      S.annotateKey({
+        description: "The role the person being added is given in this organization",
+        messageMissingKey: "Choose a role: viewer, editor or admin."
+      })
+    )
   }).pipe($I.annoteSchema("AddPerson", { description: "Add the person who signed up with this email, with this role" }))
 ) {}
 /** The encoded value of `AddPerson`, written out. */
@@ -44,7 +49,12 @@ export declare namespace AddPerson {
  */
 export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique symbol }>()(
   S.Struct({
-    role: Role.pipe(S.annotateKey({ messageMissingKey: "Choose a role: viewer, editor or admin." }))
+    role: Role.pipe(
+      S.annotateKey({
+        description: "The role the member is given in this organization, in place of the one they have",
+        messageMissingKey: "Choose a role: viewer, editor or admin."
+      })
+    )
   }).pipe($I.annoteSchema("ChangeRole", { description: "Give a member this role" }))
 ) {}
 /** The encoded value of `ChangeRole`, written out. */
@@ -61,7 +71,14 @@ export declare namespace ChangeRole {
  *
  * @category schemas
  */
-export const AddPersonOutcome = S.Result(Person, AddPersonProblem).pipe(
+export const AddPersonOutcome = S.Result(
+  S.suspend(() => Person).annotate({
+    description: "The person added, or already in the organization with that role"
+  }),
+  S.suspend(() => AddPersonProblem).annotate({
+    description: "Why the person could not be added, shown beside the email typed"
+  })
+).pipe(
   $I.annoteSchema("AddPersonOutcome", {
     description: "The person added, or why they could not be (an AddPersonProblem)"
   })

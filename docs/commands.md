@@ -125,6 +125,7 @@ ledger rises once for a new rule").
 | `ontology-terms:check` | Every mark on a record made by the vocabulary's typed helpers where a gate reads it, and only the ontology package loading the vocabulary |
 | `opaque-structs:check` | No named struct schema |
 | `option-identity:check` | Where `defaults:check` does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an `Option` with a fallback `O.getOrElse`, never `O.match` whose `onSome` gives its value back, but in the files its ledger lists (`docs/laws.md`) |
+| `or-die:check` | No failure made a defect unnamed (`Effect.orDie`, `Effect.orDieWith`) in code that is not a test: a typed failure, or `Effect.die` with an `Invariant` (`docs/standards/errors.md`) |
 | `patches:check` | Every patch to a dependency with its header and a test of its own, for what is installed (`docs/patches.md`) |
 | `patches:installed` | Every task that runs code waits until what is installed holds the patches (`docs/patches.md`) |
 | `patches:prove` | Every patch needed: its test fails with that one patch left out (`docs/patches.md`) |

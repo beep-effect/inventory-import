@@ -1,0 +1,7 @@
+{
+  "packages/tooling/tool/cli/src/commands/Laws/DeprecatedApis.check.ts": 1,
+  "packages/tooling/tool/cli/src/commands/Pr/Pr.task.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Quality/Strict.check.ts": 3,
+  "packages/tooling/tool/cli/src/commands/Vendor/VendorCheck.check.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Vendor/VendorSync.task.ts": 3
+}
