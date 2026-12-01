@@ -55,9 +55,14 @@ export const squashes: {
   )
 })
 
-/** The folders whose code runs in the browser: the app's page, the web packages, and the packages every page uses. */
+/**
+ * The folders whose code runs in the browser: the app's page, the web packages, the packages every page uses, and the
+ * foundation packages of the kind browser (`packages/foundation/browser/<name>`, where `@beep/browser` keeps the page's
+ * one runtime).
+ */
 const browserFolders: ReadonlyArray<RegExp> = [
   /^apps\/[^/]+\/src\/web\//,
+  /^packages\/foundation\/browser\/[^/]+\/src\//,
   /^packages\/[^/]+\/web\/src\//,
   /^packages\/client\/src\//,
   /^packages\/review\/src\//,

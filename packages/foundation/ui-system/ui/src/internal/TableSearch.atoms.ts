@@ -199,7 +199,8 @@ export const makeBox: {
             const command =
               Eq.equals(readCommandKey(event.key), commandK) && (event.ctrlKey || event.metaKey) && !event.altKey
             // A dialog open over the table keeps its keys.
-            const inDialog = event.target instanceof Element && O.isSome(closest("[role=dialog]")(event.target))
+            const inDialog =
+              event.target instanceof Element && O.isSome(closest<Element>("[role=dialog]")(event.target))
             const node = field()
             if ((!slash && !command) || inDialog || !(node instanceof HTMLInputElement)) return
             event.preventDefault()

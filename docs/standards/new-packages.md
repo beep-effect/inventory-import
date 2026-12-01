@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: A new package is made by the command
-description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a foundation package of the kind `browser` gets a DOM project with no Node types and the browser lint; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 34 laws it lists.
+description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a foundation package of the kind `browser` gets a DOM project with no Node types and the browser lint; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 35 laws it lists.
 tags: [engineering]
 status: draft
 ---
@@ -48,13 +48,13 @@ or odd name is written as given. A refused run writes nothing.
   file `src/<Module>/<Module>.data.ts` (a header and one constant, `export const moduleName = "<Module>"`, the
   module's name under a name that is an identifier whatever the module is called) and puts the test at
   `test/<Module>/Identity.test.ts`, which also reads `moduleName` from the data file, so fallow's audit reaches the
-  file from a test and does not count it as dead code. A package with screens (a context's web layer, every ui-system package) adds
-  `components.json` and `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser and has no
-  screens: its `tsconfig.json` has the DOM's types and no Node's (`"types": []`), so its source cannot reach a Node
-  global, its `tsconfig.test.json` adds Node's for the tests, its `.oxlintrc.json` is the client's (the browser lint
-  and the atoms rule), and it is in neither of the app's screen lists. A domain adds the three-project vitest config and a `turbo.json` naming the
-  prove and verify inputs, and has no `prove` or `verify` script until its first proof: vitest fails a project that
-  matches no file (round four).
+  file from a test and does not count it as dead code. A package with screens (a context's web layer, every ui-system
+  package) adds `components.json` and `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser
+  and has no screens: its `tsconfig.json` has the DOM's types and no Node's (`"types": []`), so its source cannot reach
+  a Node global, its `tsconfig.test.json` adds Node's for the tests, its `.oxlintrc.json` is the client's (the browser
+  lint and the atoms rule), and it is in neither of the app's screen lists. A domain adds the three-project vitest
+  config and a `turbo.json` naming the prove and verify inputs, and has no `prove` or `verify` script until its first
+  proof: vitest fails a project that matches no file (round four).
 - **The registration:**
   - a `workspaces` pattern, only when none covers the folder;
   - the two projects in `.fallowrc.jsonc`, in order, the comments kept;
@@ -77,12 +77,11 @@ family the command does not offer is a design question for Benjamin, not a copy.
 ## The check
 
 - `bun run --cwd packages/tooling/tool/cli test:slow` runs `test/CreatePackage.slow.test.ts`. It makes one package of
-  every family and layer or kind (thirteen packages) in a temporary repository, through the command's own task, and runs the 35 laws it
-  lists, the UI grammar's laws among them (`atom-builds`, `atom-names`, `block-files`, `component-names`,
-  `event-props`, `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands later joins the
-  list),
-  `config-sync --check`, the formatter's check, and each package's `check`, `lint` and `test` over them. It does not
-  run every task of `bun run check`, nor fallow.
+  every family and layer or kind (thirteen packages) in a temporary repository, through the command's own task, and
+  runs the 35 laws it lists, the UI grammar's laws among them (`atom-builds`, `atom-names`, `block-files`,
+  `component-names`, `event-props`, `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands
+  later joins the list), `config-sync --check`, the formatter's check, and each package's `check`, `lint` and `test`
+  over them. It does not run every task of `bun run check`, nor fallow.
 - A fast test (`test/CreatePackageParity.test.ts`) holds each family's file list and manifest keys (the top-level
   keys, the scripts and the `beep` keys, `beep.modules` among them) equal to a real sibling's, every allowed
   difference named with its reason. Sources are not compared, the first module's data file among them: what a

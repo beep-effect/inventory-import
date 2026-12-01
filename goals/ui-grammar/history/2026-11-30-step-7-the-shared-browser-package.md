@@ -7,21 +7,26 @@ from: goals/ui-grammar
 
 # The shared browser package, 2026-11-30
 
-Step 7's status cell in [PLAN.md](../PLAN.md) is left to the orchestrator. Six commits on
-`ui-grammar/step-7-browser`, each one working step.
+Step 7's status cell in [PLAN.md](../PLAN.md) is left to the orchestrator. Seven commits on
+`ui-grammar/step-7-browser`, each one working step, then a merge of `main` (for its fix of catalog-web's fold test) and
+one commit of fixes after two reviews ("After review" below).
+
+The decision that offers the kind asked, before building, whether rich-telemetry's steps 1 and 6 still touch the page
+runtime: that goal is closed (all seven steps `done` in `goals/rich-telemetry/PLAN.md`), so nothing of it does.
 
 ## What was built
 
 1. **create-package learns the kind `browser`.** `FoundationKind` lists five kinds. A new schema, `PackageRuns`
-   (`node`, `browser`, `screens`), says where a package's code runs, and `runsOf` reads it; `hasScreens` still decides
-   the app's two screen lists. A browser shell has the client's DOM tsconfig without `jsx` and with no Node types in
+   (`node`, `browser`, `screens`), says where a package's code runs, and `runsOf` reads it; `hasScreens` (`runsOf` says
+   `screens`) decides the app's two screen lists. A browser shell has the client's DOM tsconfig without `jsx` and with no Node types in
    its source (`"types": []`), Node's types in its tests, the client's `.oxlintrc.json` (the browser lint and the atoms
    rule), the plain lint script and no screen files. `--module` is refused for it. The slow test makes a thirteenth
    package, `clipboard`, of the kind, and every listed law, config-sync, the formatter and its own check, lint and test
    pass on it.
 2. **The package is made by the command**: `bun run beep create-package browser --family foundation --kind browser`,
    committed as the command wrote it (the shell, `bun.lock`, two fallow projects, one root tsconfig reference). The
-   parity test holds the kind's shell to it with no difference.
+   parity test holds the kind's shell to it with no difference; since the sibling came from the command, that case
+   pins the shell against a later change, and does not hold it to an older practice.
 3. **One page runtime.** `@beep/browser/PageRuntime.runtime` holds `installPageRuntime` and `pageRuntime`. The
    client's `PageRuntime.browser.ts` and the kit's `PageRuntime.ts` are deleted with their `./PageRuntime` keys, and
    `web.main.tsx` installs the app's runtime once.
@@ -75,7 +80,10 @@ No ledger gained a file and no line was carried: each line left with its file or
 - `block-files`: 161 lines on `main`, 155 now. Left: the kit's `PageRuntime.ts` and `internal/browser.ts`,
   catalog-web's `internal/browser.ts` and `internal/dom.adapter.ts`, the review region's `internal/browser.ts`, and
   the client's `Tab.atoms.ts` (its one place was the `browserLocks` re-export, which went).
-  `packages/review/src/internal/keptStore.ts` stays at 1.
+  `packages/review/src/internal/keptStore.ts` stays at 1, and it now also holds the review's legacy reading
+  (`StorageText`, a schema, `refusal` and `storedJson`) that left `internal/browser.ts`: that code is still in a UI
+  package's `internal/` folder, so the review's line leaving is a move, not a fix. It goes when the review region
+  takes its module folders (step 10).
 - `pattern-keys`: 82 lines on `main`, 79 now. Left: the client's `PageRuntime.browser.ts` and `Storage.browser.ts`,
   the kit's `PageRuntime.ts`.
 - `defaults`: the exemption that named the review's `internal/browser.ts` (an absence place) is removed; no absence
@@ -93,18 +101,23 @@ family `ui-system`), as
 and [the UI layers' batch of kinds](../../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-layers-batch-of-kinds.md)
 say. `library` already holds `browser` and `runtime`, so no registry change was needed. The UI laws (block-files'
 rules internal, state and holds, atom-builds, atom-names, component-names, event-props, module-folders,
-pattern-keys, props-types, words) do not read it; the laws every package meets (boundaries, defaults, imports,
-collections, promises, native-arrays and the rest) do, and it passes each with nothing set aside. One consequence:
-rule holds does not read it, so a constant or a schema exported from one of its `.browser.ts` files would pass every
-law, and review holds that.
+pattern-keys, props-types, words) do not read it. The laws every package meets (boundaries, defaults, imports,
+collections, promises, native-arrays and the rest) do, and it passes each with nothing set aside. `runs` reads it
+too: its folders of browser code (`isBrowserCode` in `Laws/internal/failuresCode.ts`) name
+`packages/foundation/browser/<name>/src/`, so an `Effect.runFork` there is refused; `loggers` leaves it out as browser
+code. One consequence is open: rule holds does not read it, so a constant or a schema exported from one of its
+`.browser.ts` or `.runtime.ts` files would pass every law. Whether the holds rule should read a foundation package of
+the kind `browser` is Benjamin's question, handed up with this step; `uiPackages.ts` is unchanged until he answers.
 
 ## What was proven
 
 - Each new test of the package was broken once in the code and failed: the page runtime's install, `perKey`'s memo,
   the storage's read, `browserLocks`, the focus mark, a search parameter's empty value. The create-package test failed
   when the browser kind was given the Node shell.
-- `bun run check:changed` before each commit: every task passed but `@inventory/catalog-web#check`, which fails on
-  `main` too (`test/ReviewModelFold.fold.test.ts:1017`, a duplicate `byName`; pull request 455 fixes it). One run also
+- `bun run check:changed` before each of the first seven commits: every task passed but
+  `@inventory/catalog-web#check`, which failed on the branch's base too (`test/ReviewModelFold.fold.test.ts:1017`, a
+  duplicate `byName`). `main` fixed it in `b96aa4e4`; the branch merged `main` after that, and catalog-web's check
+  passes. One run also
   failed catalog-domain's `ImportPredict` property test once; it passed three times alone and on the next run.
 - The stored-key pins of step 1 (the client's `StoredKeys.test`, access/web's `Session.storedKeys.test`, the review's
   `SavedProgress.test`) pass unchanged.
@@ -116,4 +129,21 @@ law, and review holds that.
 - Nothing was seen on screen: the orchestrator does the screen check (the app loads, a table sorts, a theme change is
   kept after a reload, focus comes back to the line after the Import dialog, an upload on a cold dev server).
 - `bun run check` in full and `bun run check:full` were not run.
-- The kit's `Theme.tsx` comment still says it may not use the client's storage; the theme is step 8's.
+- The kit's `Theme.tsx` keeps its own storage read and write. Its comment now says `@beep/browser/Storage.browser`
+  offers the same two calls and that the pair stays until the kit's house files move (step 8).
+
+## After review
+
+Two reviewers read the branch. What changed:
+
+- `main` merged in, so catalog-web's type check passes on the branch.
+- `runs` reads `@beep/browser` (above); `Failures.test.ts` refuses a `runFork` under
+  `packages/foundation/browser/browser/src/`, and failed with the new folder taken out.
+- The kit's one `closest` call asks for `closest<Element>`, as the kit's own copy typed it: the shared helper's type
+  defaults to `HTMLElement`, which an SVG ancestor is not.
+- `hasScreens` is written from `runsOf`, and the create-package `tsconfigs` matches on `PackageRuns`; the
+  create-package tests pass unchanged.
+- The atom-builds and atom-names test fixtures import `perKey` from `@beep/browser/PerKey.runtime`.
+- `docs/laws.md`, `docs/standards/errors.md` and `docs/standards/new-packages.md` name the browser kind where the runs
+  law is described and are wrapped again; `new-packages.md` says 35 laws in its description, as its body and the slow
+  test do.

@@ -47,7 +47,7 @@ describe("laws atom-builds, one file", () => {
   it("refuses a build in a screen, at module level and while a component draws, one place for each outermost build", () => {
     expect(
       inScreen(`${atom}import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import { perKey } from "@inventory/client/Api"
+import { perKey } from "@beep/browser/PerKey.runtime"
 const rows = Atom.make(1)
 const drawings = Atom.make(0).pipe(Atom.keepAlive)
 const keyed = perKey((id: string) => Atom.make(id))

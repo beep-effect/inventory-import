@@ -292,20 +292,6 @@ export const folderOf: (target: PackageTarget) => string = PackageTarget.match({
 })
 
 /**
- * Whether a package has screens, so the app's two stylesheet lists name it: a context's web layer and every
- * ui-system package.
- *
- * @category rules
- */
-export const hasScreens: (target: PackageTarget) => boolean = PackageTarget.match({
-  context: ({ layer }) => layer === "web",
-  drivers: () => false,
-  foundation: () => false,
-  tooling: () => false,
-  "ui-system": () => true
-})
-
-/**
  * Where a package's code runs: `screens` for a context's web layer and every ui-system package, `browser` for a
  * foundation package of the kind `browser` (a DOM project with no Node types, the browser lint, and no screens), and
  * `node` for everything else.
@@ -319,6 +305,13 @@ export const runsOf: (target: PackageTarget) => PackageRuns = PackageTarget.matc
   tooling: (): PackageRuns => "node",
   "ui-system": (): PackageRuns => "screens"
 })
+
+/**
+ * Whether a package has screens, so the app's two stylesheet lists name it: `runsOf` says `screens`.
+ *
+ * @category rules
+ */
+export const hasScreens = (target: PackageTarget): boolean => runsOf(target) === "screens"
 
 /**
  * A name's words as one word of a type's name, as `@beep/identity` spells an accessor: `stock-count` is

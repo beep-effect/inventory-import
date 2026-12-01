@@ -6,9 +6,9 @@
  * also has its first module's data file, `src/<Module>/<Module>.data.ts` (decision of 2026-11-30, "a new module's
  * first file is its data file"), so the module it lists holds a file; a package with screens also has
  * `components.json` and `.oxlintrc.json`, a package that runs in the browser with no screens (the foundation kind
- * `browser`) `.oxlintrc.json` and a TypeScript project with the DOM and no Node types, and a domain the multi-project vitest config and its `turbo.json`. The
- * `package.json` is a value (`manifestOf`), encoded through its schema by the task. A test holds each family's files
- * and manifest keys equal to a sibling's (`test/CreatePackageParity.test.ts`).
+ * `browser`) `.oxlintrc.json` and a TypeScript project with the DOM and no Node types, and a domain the multi-project
+ * vitest config and its `turbo.json`. The `package.json` is a value (`manifestOf`), encoded through its schema by the
+ * task. A test holds each family's files and manifest keys equal to a sibling's (`test/CreatePackageParity.test.ts`).
  *
  * @packageDocumentation
  */
@@ -24,6 +24,7 @@ import {
   composerOf,
   depthOf,
   folderOf,
+  hasScreens,
   identifierRootOf,
   moduleDataPathOf,
   moduleOf,
@@ -32,8 +33,7 @@ import {
   pathFrom,
   runsOf
 } from "./CreatePackage.rules.ts"
-import type { PackageRuns } from "./CreatePackage.schema.ts"
-import { PackageJson, PackageTarget } from "./CreatePackage.schema.ts"
+import { PackageJson, PackageRuns, PackageTarget } from "./CreatePackage.schema.ts"
 
 /** A file of a new package: its path inside the package's folder, and its text. */
 export interface PackageFile {
@@ -106,7 +106,7 @@ export const manifestOf = (input: {
   readonly description: O.Option<string>
 }): PackageJson => {
   const folder = folderOf(input.target)
-  const screens = runsOf(input.target) === "screens"
+  const screens = hasScreens(input.target)
   const lint = screens
     ? `oxlint --quiet src test; lint=$?; oxlint --disable-nested-config --deny-warnings -c ${upFrom(folder)}/.oxlintrc.shadcn.jsonc src && exit $lint`
     : "oxlint --quiet src test"
@@ -169,60 +169,60 @@ const browserTsconfig = (input: { readonly up: string; readonly test: boolean })
 })
 
 const tsconfigs = (input: { readonly up: string; readonly runs: PackageRuns }): ReadonlyArray<PackageFile> =>
-  input.runs === "browser"
-    ? [browserTsconfig({ up: input.up, test: false }), browserTsconfig({ up: input.up, test: true })]
-    : input.runs === "screens"
-      ? [
-          {
-            path: "tsconfig.json",
-            text: lines([
-              "{",
-              `  "extends": "${input.up}/tsconfig.base.json",`,
-              `  "$schema": "${input.up}/node_modules/@effect/tsgo/schema.json",`,
-              '  "compilerOptions": {',
-              '    "lib": ["ESNext", "DOM"],',
-              '    "module": "esnext",',
-              '    "moduleResolution": "bundler",',
-              '    "types": ["vite/client"],',
-              '    "jsx": "react-jsx"',
-              "  },",
-              '  "include": ["src"]',
-              "}"
-            ])
-          },
-          {
-            path: "tsconfig.test.json",
-            text: lines([
-              "{",
-              '  "extends": "./tsconfig.json",',
-              '  "compilerOptions": { "types": ["vite/client", "node"] },',
-              '  "include": ["src", "test"]',
-              "}"
-            ])
-          }
-        ]
-      : [
-          {
-            path: "tsconfig.json",
-            text: lines([
-              "{",
-              `  "extends": "${input.up}/tsconfig.base.json",`,
-              '  "include": ["src"],',
-              '  "compilerOptions": { "types": ["node"] }',
-              "}"
-            ])
-          },
-          {
-            path: "tsconfig.test.json",
-            text: lines([
-              "{",
-              `  "extends": "${input.up}/tsconfig.base.json",`,
-              '  "include": ["src", "test"],',
-              '  "compilerOptions": { "types": ["node"] }',
-              "}"
-            ])
-          }
-        ]
+  PackageRuns.match(input.runs, {
+    browser: () => [browserTsconfig({ up: input.up, test: false }), browserTsconfig({ up: input.up, test: true })],
+    screens: () => [
+      {
+        path: "tsconfig.json",
+        text: lines([
+          "{",
+          `  "extends": "${input.up}/tsconfig.base.json",`,
+          `  "$schema": "${input.up}/node_modules/@effect/tsgo/schema.json",`,
+          '  "compilerOptions": {',
+          '    "lib": ["ESNext", "DOM"],',
+          '    "module": "esnext",',
+          '    "moduleResolution": "bundler",',
+          '    "types": ["vite/client"],',
+          '    "jsx": "react-jsx"',
+          "  },",
+          '  "include": ["src"]',
+          "}"
+        ])
+      },
+      {
+        path: "tsconfig.test.json",
+        text: lines([
+          "{",
+          '  "extends": "./tsconfig.json",',
+          '  "compilerOptions": { "types": ["vite/client", "node"] },',
+          '  "include": ["src", "test"]',
+          "}"
+        ])
+      }
+    ],
+    node: () => [
+      {
+        path: "tsconfig.json",
+        text: lines([
+          "{",
+          `  "extends": "${input.up}/tsconfig.base.json",`,
+          '  "include": ["src"],',
+          '  "compilerOptions": { "types": ["node"] }',
+          "}"
+        ])
+      },
+      {
+        path: "tsconfig.test.json",
+        text: lines([
+          "{",
+          `  "extends": "${input.up}/tsconfig.base.json",`,
+          '  "include": ["src", "test"],',
+          '  "compilerOptions": { "types": ["node"] }',
+          "}"
+        ])
+      }
+    ]
+  })
 
 const vitestConfig = (input: { readonly up: string; readonly domain: boolean }): PackageFile => ({
   path: "vitest.config.ts",
