@@ -14,8 +14,8 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { Counts, Entry, FixGroup, QueueEntry, RowView } from "../../ReviewRegion.schema.ts"
-import { Fix, ProblemKind } from "../../ReviewRegion.schema.ts"
+import type { Counts, Entry, FixGroup, QueueEntry } from "../../ReviewRegion.schema.ts"
+import { Fix, Problem, ProblemKind, RowView, openProblem } from "../../ReviewRegion.schema.ts"
 import { $ReviewId } from "../identity.ts"
 import { kindCount, waitingGroups } from "./groups.ts"
 
@@ -45,7 +45,7 @@ export function entries(input: {
   readonly applied: boolean
 }): ReadonlyArray<Entry> {
   const rows = (views: ReadonlyArray<RowView>): ReadonlyArray<Entry> =>
-    A.map(views, (view) => ({ type: "row" as const, view }))
+    A.map(views, (view): Entry => ({ type: "row", view }))
   if (A.isReadonlyArrayEmpty(input.groups)) return rows(input.list)
   const owner = MutableHashMap.empty<string, string>()
   for (const group of input.groups) for (const rowId of group.rowIds) MutableHashMap.set(owner, rowId, group.id)
@@ -85,16 +85,13 @@ export function sections(input: {
   }
 }): ReadonlyArray<Entry> {
   return A.flatMap(input.problemKinds, (kind): ReadonlyArray<Entry> => {
-    const rows = A.filter(input.list, (view) => O.exists(view.problem, (problem) => problem.kind === kind.id))
+    const rows = A.filter(input.list, (view) => O.exists(openProblem(view), (problem) => problem.kind === kind.id))
     if (A.isReadonlyArrayEmpty(rows)) return []
     const groups = A.filter(input.groups, (group) => group.kind === kind.id)
     const collapsed = input.collapsed(kind, A.isReadonlyArrayNonEmpty(groups))
     const safe = A.map(
       A.filter(rows, (view) =>
-        O.exists(
-          O.flatMap(view.problem, (problem) => problem.fix),
-          (fix) => A.containsWith(sameFix)(view.row.applied, fix)
-        )
+        O.exists(O.flatMap(openProblem(view), Problem.fixOf), (fix) => A.containsWith(sameFix)(view.row.applied, fix))
       ),
       (view) => view.row.id
     )
@@ -122,8 +119,8 @@ export function queue(input: {
 }): ReadonlyArray<QueueEntry> {
   if (input.blocked === true) {
     return A.map(
-      A.filter(input.views, (view) => view.status === "needs" && view.blocked === true),
-      (view): QueueEntry => ({ type: "row" as const, view })
+      A.filter(input.views, (view) => RowView.guards.needs(view) && view.blocked),
+      (view): QueueEntry => ({ type: "row", view })
     )
   }
   const split = HashSet.fromIterable(input.split)
@@ -133,13 +130,13 @@ export function queue(input: {
   )
   const covered = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
   return [
-    ...A.map(groups, (group): QueueEntry => ({ type: "group" as const, group, applied: false })),
+    ...A.map(groups, (group): QueueEntry => ({ type: "group", group, applied: false })),
     ...A.map(
       A.filter(
         input.views,
-        (view) => view.status === "needs" && view.blocked !== true && !MutableHashSet.has(covered, view.row.id)
+        (view) => RowView.guards.needs(view) && !view.blocked && !MutableHashSet.has(covered, view.row.id)
       ),
-      (view): QueueEntry => ({ type: "row" as const, view })
+      (view): QueueEntry => ({ type: "row", view })
     )
   ]
 }
@@ -159,7 +156,7 @@ export function nextProblem(input: {
     const index = input.back === true ? start - step : start + step
     const next = O.filter(
       A.get(list, ((index % list.length) + list.length) % list.length),
-      (view) => view.status === "needs" && !O.contains(input.afterId, view.row.id)
+      (view) => RowView.guards.needs(view) && !O.contains(input.afterId, view.row.id)
     )
     if (O.isSome(next)) return O.some(next.value.row.id)
   }

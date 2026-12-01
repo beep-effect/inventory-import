@@ -22,7 +22,7 @@ branch from fresh `main` and its own pull request.
 | 1 | Eight questions answered and written in the decision log (2026-11-30) | Benjamin | done |
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name waits for step 3 | agent | doing |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law | agent | todo |
-| 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen | agent | todo |
+| 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
 | 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below | agent | todo |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | todo |
@@ -127,6 +127,64 @@ Step 2 was written on 2026-12-01, before step 3 could start. Its two halves diff
 - SF-6's check line, `docs/laws.md` and `docs/commands.md` name `unions:check` and `bun run beep laws unions`. Neither
   exists until step 3, and a document that names a command nobody can run says what was not checked. They go in step
   3's pull request, as the order above says.
+
+## Step 4: what the worked example found
+
+Written on 2026-12-01 in branch `schema-unions/step-4-review`. All 56 lines of `census/review.md` are closed:
+48 `moved`, 8 `kept` with their reasons. Benjamin chose to turn the region's input into unions in this step
+(`explorations/ideal-architecture/decisions/2026-12-01-the-review-regions-input-unions-go-in-step-4.md`).
+
+What moved:
+
+- The region's input: `ReviewRow.standing` (`open`, `problem`, `leftOut`, `stored`), `Problem.answer` (`fix`, `pick`,
+  `type`, `none`), an applied mark's `how` (`typed`, `accepted`, `ruled`; `MarkAuthor` is gone) and
+  `FixGroup.heading` (`value`, `labelled`, `mixed`). Each is a `LiteralKit(...).toTaggedUnion("kind")` with unnamed
+  members, so the opaque-structs exception of `ReviewRegion.schema.ts` fell from 12 places to 11.
+- `RowView` is a union by status, each member with only its own fields.
+- In memory only, as `Data.TaggedEnum` (decision 2): `RowAnswer` (worked out once by `answerOf`, read by the table
+  row, the phone's card and the actions column's width), `Outcome`, and, because they hold functions, the props
+  `LoadState` (`load`), `RegionMode` (`mode`) and `WhyActions`.
+- The comparisons by hand of a status, a filter, a layout or a column size read the kits' own `.is`, `.match` and
+  the unions' `.guards`.
+
+What the brief did not say, for the lanes after this one (LANE.md is corrected from this list):
+
+- `S.decodeSync` and `S.encodeSync` are refused by the type-check (`schemaSync`). A codec proposed for a pure
+  function that needs its value at once (lines 1, 21, 22, 44) cannot be called there. Such a line is `kept` with that
+  reason, as `SkuKey.rules.ts` was (Benjamin, 2026-11-23).
+- `defaults:check` counts a `getOrElse`, an `onNone` that returns `""` or `[]`, and `O.getOrNull` in a file with no
+  ledger. A union read in a component keeps its `Option` and matches it where it is used.
+- A `LiteralKit` has `.is` and `.match` but no `.isAnyOf` and no `.guards`. A union made with `toTaggedUnion` has both.
+- A new file under a UI package's `internal/` is refused by `block-files:check`: an in-memory union goes in its
+  module's file (`RowAnswer` is in `ReviewDraft.rules.ts`).
+- A `LiteralKit` exported from a screen file breaks `fast-refresh:check`: `Layout` and `ListMode` moved to
+  `internal/schema/vocabulary.ts`.
+- `GridWidths.actionsFit` sizes a row with a weak guess by its proposal's buttons, while the row draws a box to type
+  in. The worked example keeps that width (the `Guess` case) so no column moves. Whether the column should shrink to
+  the box is a question for whoever next changes that column.
+
+Seen on screen on 2026-12-01 (`bun run dev`, site on 1341, model on 1342, a throwaway port change not committed),
+signed in as Dana Whitfield:
+
+- "Use items_messy.csv": "200 rows read · 20 values fixed for you", Needs a decision 24, Cannot import 21, Ready
+  155, "Import 155, skip 45", as on `main`.
+- A group heading ("awp-1853 (1) · jlk-2867 (1) becomes each row its own value") and its Why ("Rule · Medium.");
+  "Accept for the 2 ticked" took the SKU group away and "Undo: 2 fixes accepted" appeared.
+- "Other category" on row 130, typed `consumables`: the row moved to Cannot import (22) with "Changed by Dana
+  Whitfield", "was Component now consumables" and the reason 'Category "consumables" is not one of the 5
+  categories.'; Undo put it back (24 and 21).
+- An auto-fixed date's Why ("Rule · High.", "Undo this fix"): undone, the row came to Needs a decision (25) and the
+  line read "19 values fixed for you". A month-or-day guess's Why offered both readings and "Reject this proposal";
+  "Use 2024-06-04 (day first)" made the row Ready.
+- At 700 px the queue's cards: a group card ("Accept for 2", "Review 2 one by one"), a row card for each answer
+  kind ("Type another SKU", "Set first received", "Use 35.82" with "Reject this proposal", two choices). Typed
+  `JLK-2868` on row 195: the clash cleared for both rows, "Import 157, skip 43".
+- The confirm dialog: "43 items won't be imported (Needs a decision 22, Cannot import 21). Your file is not changed.
+  Each row becomes a new item. A SKU already there is skipped; if its values differ, you choose to keep or replace
+  it." with 2 typed or chosen, 16 fixed by a rule, 139 unchanged (157). "Keep reviewing"; nothing was imported.
+- The gallery: `?state=loading` (skeleton rows, no Import), `?state=error` ("The review could not be prepared",
+  "Try again"), and `?state=parent` (the region inside a job: no Import of its own; "Pick a unit" offered "m, as 13
+  of 13 lines with this SKU say (suggested)", not preselected; picked, the parent read "17 jobs ready").
 
 ## Current blocker
 

@@ -40,7 +40,7 @@ import { hasRole } from "@inventory/kernel/Role"
 import { rowName } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
 import type { Problem, ReviewColumn } from "@inventory/review/ReviewTypes"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
+import { RegionMode, ReviewRow } from "@inventory/review/ReviewTypes"
 import { Activity } from "@inventory/review/ReviewTypes"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
@@ -216,7 +216,7 @@ const recheckOf = perKey((id: ImportId) =>
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
         // is what the review of every decision says (the row's own problem).
         const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
-        if (O.exists(problem, (open) => open.kind === "changed") && answered) return asked.row.problem
+        if (O.exists(problem, (open) => open.kind === "changed") && answered) return ReviewRow.problemOf(asked.row)
         return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
       }
     })
@@ -465,13 +465,21 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         words={wordsAtom}
         summary={summary}
         summaryAction={summaryAction}
-        // The sums of the rows that will be imported, as the domain reads them from the digits: unit cost times
-        // quantity on hand, and each unit of measure's quantity on its own (quantities in different units are never
-        // added). The same value over every row of the file is in the activity.
-        totals={[
-          { label: "Stock value", value: totalText(sums.readyStockValue) },
-          ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: whole.format(total.quantity) }))
-        ]}
+        mode={RegionMode.Standalone({
+          onImport: commit,
+          // The sums of the rows that will be imported, as the domain reads them from the digits: unit cost times
+          // quantity on hand, and each unit of measure's quantity on its own (quantities in different units are never
+          // added). The same value over every row of the file is in the activity.
+          totals: [
+            { label: "Stock value", value: totalText(sums.readyStockValue) },
+            ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: whole.format(total.quantity) }))
+          ],
+          importNote:
+            "Each row becomes a new item. A SKU already there is skipped; if its values differ, you choose to keep or replace it.",
+          // Reopened after it created its items: with nothing more to add, the person can still close it again.
+          ...(A.isReadonlyArrayNonEmpty(view.createdRows) ? { closingLabel: "Close this import" } : {}),
+          importing: committing
+        })}
         activity={activity}
         recheck={given.recheck}
         cellEditor={cellEditor}
@@ -479,10 +487,6 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         ruleFixes={ruleFixesAtom}
         readOnly={modeled ? modelLookingOnly(view.id) : lookingOnly}
         readOnlyNote="View only. An editor can import."
-        importNote="Each row becomes a new item. A SKU already there is skipped; if its values differ, you choose to keep or replace it."
-        // Reopened after it created its items: with nothing more to add, the person can still close it again.
-        {...(A.isReadonlyArrayNonEmpty(view.createdRows) ? { closingLabel: "Close this import" } : {})}
-        importing={committing}
         {...(canMatch
           ? {
               onMatchColumn: dual(2, (columnId: string, source: string): void => {
@@ -509,7 +513,6 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             Choose another file
           </Button>
         }
-        onImport={commit}
       />
     </AboveReview>
   )

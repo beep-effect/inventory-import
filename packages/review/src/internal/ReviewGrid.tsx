@@ -34,8 +34,8 @@ import {
 
 import { choicesOf, rowsWord } from "../ReviewDraft.rules.ts"
 import { RegionScope, TableScope, density as keptDensity } from "../ReviewRegion.atoms.ts"
-import type { ReviewRegionProps, RowView } from "../ReviewRegion.schema.ts"
-import { ColumnMatch } from "../ReviewRegion.schema.ts"
+import type { ReviewRegionProps } from "../ReviewRegion.schema.ts"
+import { ColumnMatch, RowView } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { Detail, GroupRow, KindRow } from "./GridBands.tsx"
 import { Row } from "./GridRow.tsx"
@@ -323,7 +323,9 @@ export function ReviewGrid(props: GridProps) {
                         words={words}
                         group={group}
                         banded={
-                          banding && O.exists(group, (group) => O.isNone(choicesOf(group))) && view.status === "needs"
+                          banding &&
+                          O.exists(group, (group) => O.isNone(choicesOf(group))) &&
+                          RowView.guards.needs(view)
                         }
                         rowAction={rowAction}
                         cellEditor={props.cellEditor}

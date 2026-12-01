@@ -33,7 +33,7 @@ import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import type { ReviewDecision } from "@inventory/review/ReviewDecision"
 import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
-import type { SavedDecisions as RegionDecisions } from "@inventory/review/ReviewTypes"
+import type { ProblemAnswer, SavedDecisions as RegionDecisions, RowStanding } from "@inventory/review/ReviewTypes"
 import {
   Choice,
   Fix,
@@ -142,18 +142,30 @@ export const toRegionProblem: {
   (problem: Problem, options: { readonly withoutRivals: boolean }): RegionProblem
 } = dual(2, (problem: Problem, options: { readonly withoutRivals: boolean }): RegionProblem => {
   const pick = choicesFor(problem)
+  const column = problem.kind === "changed" ? O.some(storedChoice) : problem.field
+  // A pick between equal buttons, else the proposal, else a value to type into its column.
+  const answer = O.match(O.all({ pick, column }), {
+    onSome: ({ pick, column }): ProblemAnswer => ({ kind: "pick", column, choices: pick.choices }),
+    onNone: () =>
+      O.match(problem.proposal, {
+        onSome: (proposal): ProblemAnswer => ({ kind: "fix", column, fix: toFix(proposal, O.none()) }),
+        onNone: () =>
+          O.match(column, {
+            onSome: (column): ProblemAnswer => ({ kind: "type", column }),
+            onNone: (): ProblemAnswer => ({ kind: "none" })
+          })
+      })
+  })
   return RegionProblem.make({
     kind: problem.kind,
     tone: O.some(problem.tone),
     reason: O.some(problem.message),
-    column: problem.kind === "changed" ? O.some(storedChoice) : problem.field,
+    answer,
     ask: O.orElse(
       O.map(pick, (pick) => pick.ask),
       () => problem.ask
     ),
-    choices: O.map(pick, (pick) => pick.choices),
     note: problem.note,
-    fix: O.map(problem.proposal, (proposal) => toFix(proposal, O.none())),
     rivals: A.isReadonlyArrayEmpty(problem.rivals) || options.withoutRivals ? O.none() : O.some(problem.rivals)
   })
 })
@@ -179,7 +191,7 @@ export const reasonShown: {
 export const leftOutOffer = (kept: string): RegionProblem =>
   RegionProblem.make({
     kind: "clash",
-    column: O.some("sku"),
+    answer: { kind: "type", column: "sku" },
     ask: O.some("Type another SKU"),
     rivals: O.some([kept])
   })
@@ -195,7 +207,7 @@ const toRegionRow: {
     label: O.map(row.part, (part) => rowPlace({ rowNumber: row.rowNumber, label: O.some(part.label) }))
   }
   // Already stored: nothing to decide and nothing written; the region counts it apart under All with its tag.
-  if (row.status === "already") return ReviewRow.make({ ...where, cells: row.file, stored: true })
+  if (row.status === "already") return ReviewRow.make({ ...where, cells: row.file, standing: { kind: "stored" } })
   const decided = decisionOfRow(decisions, row.id)
   const accepted = decided.accepted
   // A lossless rule fix is always offered through `applied` (the region holds it back or puts it in force from
@@ -220,23 +232,40 @@ const toRegionRow: {
     open,
     (open) => hasKeep(decided) || A.some(open.rivals, (id) => R.has(decisionOfRow(decisions, id).edits, "sku"))
   )
+  const problem = O.orElse(
+    O.map(open, (open) =>
+      RegionProblem.make({
+        ...toRegionProblem(open, { withoutRivals: stricter }),
+        reason: O.some(reasonShown(open.message, row.reasons.length))
+      })
+    ),
+    // What such a row still offers (Benjamin, 2026-11-29: "Type another SKU, see row N"): the kept row side by
+    // side, and another SKU, which makes it its own row again. The region does not ask it or count it.
+    () => O.map(row.leftOutFor, leftOutOffer)
+  )
+  const standing = O.match(
+    // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
+    O.flatMap(row.leftOutFor, () => row.reason),
+    {
+      onSome: (reason): RowStanding => ({ kind: "leftOut", reason, problem }),
+      onNone: () =>
+        O.match(problem, {
+          onNone: (): RowStanding => ({ kind: "open" }),
+          // Where the domain counts the row: Cannot import when any problem needs a typed value, however the first
+          // reads.
+          onSome: (problem): RowStanding => ({
+            kind: "problem",
+            problem,
+            blocked: row.status === "needs" ? O.some(row.outcome === "cannot") : O.none()
+          })
+        })
+    }
+  )
   return ReviewRow.make({
     ...where,
     cells: row.file,
-    // Where the domain counts the row: Cannot import when any problem needs a typed value, however the first reads.
-    blocked: row.status === "needs" ? O.some(row.outcome === "cannot") : O.none(),
-    // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
-    leftOut: O.flatMap(row.leftOutFor, () => row.reason),
     ...(A.isReadonlyArrayEmpty(applied) ? {} : { applied }),
-    problem: O.orElse(
-      O.map(open, (open) => ({
-        ...toRegionProblem(open, { withoutRivals: stricter }),
-        reason: O.some(reasonShown(open.message, row.reasons.length))
-      })),
-      // What such a row still offers (Benjamin, 2026-11-29: "Type another SKU, see row N"): the kept row side by
-      // side, and another SKU, which makes it its own row again. The region does not ask it or count it.
-      () => O.map(row.leftOutFor, leftOutOffer)
-    )
+    standing
   })
 })
 

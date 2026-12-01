@@ -25,15 +25,18 @@ import {
   count,
   decisionsLeft,
   emptyState,
+  focusOf,
   heldCsv,
+  labelOf,
   nextKind,
   result,
   viewRows,
   visible,
-  workList
+  workList,
+  writtenOf
 } from "@inventory/review/ReviewDraft"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
+import { Problem, ReviewRow } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 
@@ -173,8 +176,8 @@ describe("column sizing", () => {
 })
 
 describe("undo and redo", () => {
-  const ready = A.filter(rows, (row) => O.isNone(row.problem))
-  const needing = A.filter(rows, (row) => O.isSome(row.problem))
+  const ready = A.filter(rows, (row) => O.isNone(ReviewRow.problemOf(row)))
+  const needing = A.filter(rows, (row) => O.isSome(ReviewRow.problemOf(row)))
   const PickKind = LiteralKit(["leaveOut", "edit", "accept", "undo", "redo"])
   class Pick extends S.Opaque<Pick, { readonly brand: unique symbol }>()(
     S.Struct({
@@ -187,9 +190,9 @@ describe("undo and redo", () => {
     assertDefined(one)
     const open = needing[pick.at % needing.length]
     assertDefined(open)
-    assertTrue(O.isSome(open.problem), "expected a present test value")
-    assertTrue(O.isSome(open.problem.value.column), "expected a present test value")
-    const column = open.problem.value.column.value
+    const subject = O.flatMap(ReviewRow.problemOf(open), Problem.columnOf)
+    assertTrue(O.isSome(subject), "expected a present test value")
+    const column = subject.value
     return PickKind.match(pick.kind, {
       leaveOut: (): Action => Action.cases.leaveOut.make({ rowIds: [one.id] }),
       edit: (): Action => Action.cases.edit.make({ rowId: open.id, column, value: `v${pick.at}` }),
@@ -209,7 +212,7 @@ describe("undo and redo", () => {
       state: prefix,
       action: Action.cases.edit.make({ rowId: row.id, column: "name", value: "History anchor" })
     })
-    expect(appended.written).toHaveLength(1)
+    expect(writtenOf(appended)).toHaveLength(1)
     expect(appended.state.undo.length).toBe(prefix.undo.length + 1)
     return appended.state
   }
@@ -253,7 +256,7 @@ describe("undo and redo", () => {
       state,
       action: Action.cases.edit.make({ rowId: row.id, column: "name", value: "New future" })
     })
-    expect(A.map(outcome.written, (write) => write.decision.edits.name)).toEqual(["New future"])
+    expect(A.map(writtenOf(outcome), (write) => write.decision.edits.name)).toEqual(["New future"])
     expect(outcome.state.redo).toEqual([])
   })
 
@@ -279,7 +282,7 @@ describe("undo and redo", () => {
       action: Action.cases.undo.make({})
     })
     expect([undone.state.undo.length, undone.state.redo.length]).toEqual([0, 1])
-    expect(undone.label).toBe("Undone: 1 row left out")
+    expect(labelOf(undone)).toBe("Undone: 1 row left out")
     const redone = act({
       columns,
       recheck: O.none(),
@@ -290,19 +293,21 @@ describe("undo and redo", () => {
       action: Action.cases.redo.make({})
     })
     expect([redone.state.undo.length, redone.state.redo.length]).toEqual([1, 0])
-    expect(redone.label).toBe("Redone: 1 row left out")
-    expect(redone.focus).toEqual(O.some(row.id))
+    expect(labelOf(redone)).toBe("Redone: 1 row left out")
+    expect(focusOf(redone)).toEqual(O.some(row.id))
     // Nothing to redo: nothing happens.
     expect(
-      act({
-        columns,
-        recheck: O.none(),
-        fixable: fixableBy([]),
-        rejects: false,
-        rows,
-        state: redone.state,
-        action: Action.cases.redo.make({})
-      }).label
+      labelOf(
+        act({
+          columns,
+          recheck: O.none(),
+          fixable: fixableBy([]),
+          rejects: false,
+          rows,
+          state: redone.state,
+          action: Action.cases.redo.make({})
+        })
+      )
     ).toBe("")
   })
 })
@@ -317,7 +322,7 @@ describe("the work list", () => {
     const first = list[0]
     assertDefined(first)
     const ids = A.map(
-      A.filter(rows, (row) => O.exists(row.problem, (problem) => problem.kind === first.kind.id)),
+      A.filter(rows, (row) => O.exists(ReviewRow.problemOf(row), (problem) => problem.kind === first.kind.id)),
       (row) => row.id
     )
     const state = act({
@@ -373,7 +378,7 @@ describe("a row already in the system", () => {
     id: "row-900",
     line: 900,
     cells: { name: "Hex bolt M6", sku: "HB-M6" },
-    stored: true
+    standing: { kind: "stored" }
   })
   const all = [...rows, stored]
   const viewsOf = (state: ReviewState) =>
@@ -399,26 +404,30 @@ describe("a row already in the system", () => {
 
   it("cannot be left out or edited: there is nothing to decide", () => {
     expect(
-      act({
-        columns,
-        recheck: O.none(),
-        fixable: fixableBy([]),
-        rejects: false,
-        rows: all,
-        state: emptyState,
-        action: Action.cases.leaveOut.make({ rowIds: [stored.id] })
-      }).label
+      labelOf(
+        act({
+          columns,
+          recheck: O.none(),
+          fixable: fixableBy([]),
+          rejects: false,
+          rows: all,
+          state: emptyState,
+          action: Action.cases.leaveOut.make({ rowIds: [stored.id] })
+        })
+      )
     ).toBe("")
     expect(
-      act({
-        columns,
-        recheck: O.none(),
-        fixable: fixableBy([]),
-        rejects: false,
-        rows: all,
-        state: emptyState,
-        action: Action.cases.edit.make({ rowId: stored.id, column: "name", value: "X" })
-      }).label
+      labelOf(
+        act({
+          columns,
+          recheck: O.none(),
+          fixable: fixableBy([]),
+          rejects: false,
+          rows: all,
+          state: emptyState,
+          action: Action.cases.edit.make({ rowId: stored.id, column: "name", value: "X" })
+        })
+      )
     ).toBe("")
   })
 })
