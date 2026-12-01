@@ -63,7 +63,8 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
     Alchemy.inMemoryState()
   )
 
-const declarations = github.pipe(InfraStage.provided, Effect.andThen(Alchemy.Stack))
+const githubForStage = github.pipe(InfraStage.provided)
+const declarations = githubForStage.pipe(Effect.andThen(Alchemy.Stack))
 
 const repoSettings = {
   PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "production-account",
@@ -115,6 +116,15 @@ const environmentsOfSecrets = (stack: Alchemy.Stack["Service"]) =>
       : Result.failVoid
   )
 
+const environmentsOfVariables = (stack: Alchemy.Stack["Service"]) =>
+  A.filterMap(R.values(stack.resources), (resource) =>
+    resource.Type === GitHub.Variable.Type
+      ? Result.succeed([resource.Props.name, resource.Props.environment?.LogicalId, resource.Props.value])
+      : Result.failVoid
+  )
+
+const adminBypass = [{ actorType: "RepositoryRole", actorId: 5, bypassMode: "always" }]
+
 layer(
   declarationLayer({
     stage: "prod",
@@ -127,7 +137,9 @@ layer(
   it.effect(
     "restricts production and staging and sends secrets to their exact scopes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderError, Effect.Services<typeof declarations> | State> {
-      const stack = yield* declarations
+      const result = yield* githubForStage
+      const stack = yield* Alchemy.Stack
+      expect(result).toMatchObject({ modelKey: "written to production", turboCache: "team inventory, written" })
       expect(resourceProps(stack, "Production")).toMatchObject({
         name: "production",
         reviewers: { users: ["release-reviewer"] },
@@ -154,6 +166,8 @@ layer(
         ["ProductionModelKey", "synthetic-model-key"],
         ["ProductionSignUpList", repoSettings.SIGN_UP],
         ["PreviewAccess", repoSettings.PREVIEW_ACCESS],
+        ["PreviewTestAccountPassword", repoSettings.PREVIEW_TEST_ACCOUNT_PASSWORD],
+        ["StagingTestAccountPassword", repoSettings.PREVIEW_TEST_ACCOUNT_PASSWORD],
         ["TurboCacheReadToken", cacheSettings.TURBO_CACHE_READ_TOKEN],
         ["TurboCacheWriteToken", cacheSettings.TURBO_CACHE_WRITE_TOKEN]
       ] as const
@@ -171,6 +185,29 @@ layer(
         name: "DEPLOY_WITHOUT_MODEL_KEY",
         value: "false"
       })
+      // No email is ever written as a variable, and each environment holds its own account.
+      expect(environmentsOfVariables(stack)).toEqual([
+        ["CLOUDFLARE_ACCOUNT_ID", "Production", "production-account"],
+        ["DEPLOY_WITHOUT_MODEL_KEY", "Production", "false"],
+        ["CLOUDFLARE_ACCOUNT_ID", "Preview", "preview-account"],
+        ["CLOUDFLARE_ACCOUNT_ID", "Staging", "preview-account"],
+        ["TURBO_CACHE_API", undefined, cacheSettings.TURBO_CACHE_API],
+        ["TURBO_CACHE_TEAM", undefined, "inventory"]
+      ])
+      const token = stack.resources.ProductionDeployToken
+      assertDefined(token)
+      expect(token.Props).toMatchObject({
+        accountId: "production-account",
+        policies: [
+          { resources: { "com.cloudflare.api.account.production-account": "*" } },
+          {
+            resources: {
+              "com.cloudflare.api.account.production-account": { "com.cloudflare.api.account.zone.*": "*" }
+            }
+          }
+        ]
+      })
+      expect(resourceProps(stack, "Repository")).toMatchObject({ deleteBranchOnMerge: true })
     })
   )
 
@@ -200,21 +237,27 @@ layer(
     "requires the CI jobs on main and protects release tags and branches",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
       const stack = yield* declarations
-      const [, checkName, proofsName] = Str.match(
-        /^  check:\r?\n    name: ([^\r\n]+)[\s\S]*?^  proofs:\r?\n    name: ([^\r\n]+)/m
-      )(ciWorkflow).pipe(O.getOrThrow)
+      const matched = Str.match(/^  check:\r?\n    name: ([^\r\n]+)[\s\S]*?^  proofs:\r?\n    name: ([^\r\n]+)/m)(
+        ciWorkflow
+      )
+      assertTrue(O.isSome(matched), "ci.yml must name the check and proofs jobs")
+      const [, checkName, proofsName] = matched.value
       expect([checkName, proofsName]).toEqual(["Check, test and build", "Proofs and search of the model"])
       expect(resourceProps(stack, "Main")).toMatchObject({
         target: "branch",
         enforcement: "active",
         conditions: { include: ["~DEFAULT_BRANCH"] },
-        requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }] }
+        bypassActors: adminBypass,
+        pullRequest: { requiredApprovingReviewCount: 0 },
+        requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }] },
+        deletion: true,
+        nonFastForward: true
       })
       expect(resourceProps(stack, "ReleaseTags")).toMatchObject({
         target: "tag",
         enforcement: "active",
         conditions: { include: ["refs/tags/v*"] },
-        bypassActors: [{ actorType: "RepositoryRole", actorId: 5, bypassMode: "always" }],
+        bypassActors: adminBypass,
         creation: true,
         update: true,
         deletion: true
@@ -223,6 +266,7 @@ layer(
         target: "branch",
         enforcement: "active",
         conditions: { include: ["refs/heads/release/*"] },
+        bypassActors: adminBypass,
         deletion: true,
         nonFastForward: true
       })
@@ -236,7 +280,12 @@ layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_M
     it.effect(
       "sets the explicit production flag and declares no cache resources",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
-        const stack = yield* declarations
+        const result = yield* githubForStage
+        const stack = yield* Alchemy.Stack
+        expect(result).toMatchObject({
+          modelKey: "none, on purpose: production's rules answer",
+          turboCache: "none: CI keeps turbo's local cache"
+        })
         expect(resourceProps(stack, "ProductionWithoutModelKey")).toMatchObject({
           environment: stack.resources.Production,
           name: "DEPLOY_WITHOUT_MODEL_KEY",
@@ -257,27 +306,80 @@ layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_M
   }
 )
 
+layer(
+  declarationLayer({
+    stage: "prod",
+    env: { ...repoSettings, OPENROUTER_API_KEY: "synthetic-model-key", DEPLOY_WITHOUT_MODEL_KEY: "true" }
+  })
+)("GitHub declarations with a model key and the flag", (it) => {
+  it.effect(
+    "still writes the key, and tells production it has one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderError, Effect.Services<typeof declarations> | State> {
+      const result = yield* githubForStage
+      const stack = yield* Alchemy.Stack
+      expect(result).toMatchObject({ modelKey: "written to production" })
+      const key = stack.resources.ProductionModelKey
+      assertDefined(key)
+      const written = yield* readSecret(key.Props.value)
+      expect(written).toBe("synthetic-model-key")
+      expect(resourceProps(stack, "ProductionWithoutModelKey")).toMatchObject({ value: "false" })
+    })
+  )
+})
+
 const previewEmailList = "  Ben@Example.test, qa@example.test "
 const sharedPassword = "synthetic-shared-password"
 const inventoryForStage = inventory.pipe(InfraStage.provided)
 
-layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: "synthetic-model-key" } }))(
+const signUpList = "invite@example.test"
+
+layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: "synthetic-model-key", SIGN_UP: signUpList } }))(
   "production inventory",
   (it) => {
     it.effect(
-      "declares no seeds and answers only on its custom hostname",
+      "declares no seeds and answers only on its custom hostname, with its key and sign-up list",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         RenderError,
         Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
       > {
-        yield* inventoryForStage
+        const result = yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
         expect(resourceProps(stack, "Website")).toMatchObject({
           workersDev: false,
           domain: { name: "inventory.beep-effect.com", zoneName: "beep-effect.com" }
         })
+        const env = websiteEnv(stack)
+        const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
+        expect(modelKey).toBe("synthetic-model-key")
+        expect(env.SIGN_UP).toBe(signUpList)
+        expect(env).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
+        expect(result).toMatchObject({
+          model: "a model answers",
+          signUp: "the named emails",
+          testAccountPassword: "none: this stage has no test account",
+          opens: "for anyone; sign-in is the lock"
+        })
+      })
+    )
+  }
+)
+
+layer(declarationLayer({ stage: "prod", env: { DEPLOY_WITHOUT_MODEL_KEY: "true" } }))(
+  "production inventory without a model key, on purpose",
+  (it) => {
+    it.effect(
+      "hands the Worker no key and says the rules answer",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        RenderError,
+        Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+      > {
+        const result = yield* inventoryForStage
+        const stack = yield* Alchemy.Stack
+        expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
+        expect(result).toMatchObject({ model: "the rules answer" })
       })
     )
   }
@@ -286,7 +388,12 @@ layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: "synthetic-mo
 layer(
   declarationLayer({
     stage: "pr-42",
-    env: { PREVIEW_ACCESS: previewEmailList, PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword }
+    env: {
+      PREVIEW_ACCESS: previewEmailList,
+      PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
+      OPENROUTER_API_KEY: "synthetic-model-key",
+      SIGN_UP: signUpList
+    }
   })
 )("preview inventory", (it) => {
   it.effect(
@@ -316,11 +423,82 @@ layer(
       yield* expectWebsitePassword(sharedPassword)(stack)
       const shown = yield* Output.evaluate(result.testAccountPassword, upstream)
       expect(shown).toBe("the one every preview shares; never shown")
+      // A preview's plan names no key and no sign-up list: what the environment holds never reaches it.
+      expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
+      expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
+      expect(result).toMatchObject({
+        model: "the rules answer",
+        signUp: "closed",
+        opens: "for the named emails only, after Cloudflare Access",
+        telemetry: "kept in Cloudflare"
+      })
     })
   )
 })
 
+const collectorSettings = {
+  TELEMETRY_COLLECTOR_URL: " https://otel.example.test/otlp/ ",
+  TELEMETRY_COLLECTOR_AUTHORIZATION: "Basic a b"
+}
+
+layer(
+  declarationLayer({ stage: "staging", env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword, ...collectorSettings } })
+)("staging inventory with a collector", (it) => {
+  it.effect(
+    "sends Cloudflare's traces and logs and the Worker's own to the collector, with its header encoded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+    > {
+      const result = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(resourceProps(stack, "TelemetryTraces")).toMatchObject({
+        url: "https://otel.example.test/otlp/v1/traces",
+        logpushDataset: "opentelemetry-traces"
+      })
+      expect(resourceProps(stack, "TelemetryLogs")).toMatchObject({
+        url: "https://otel.example.test/otlp/v1/logs",
+        logpushDataset: "opentelemetry-logs"
+      })
+      const env = websiteEnv(stack)
+      expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBe("https://otel.example.test/otlp")
+      const headers = yield* readSecret(env.OTEL_EXPORTER_OTLP_HEADERS)
+      expect(headers).toBe("authorization=Basic%20a%20b")
+      expect(result).toMatchObject({
+        telemetry: "traces and logs go to the collector its environment names"
+      })
+    })
+  )
+})
+
+layer(declarationLayer({ stage: "staging", env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword } }))(
+  "staging inventory without a collector",
+  (it) => {
+    it.effect(
+      "declares no destination and hands the Worker no collector",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        RenderError,
+        Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+      > {
+        const result = yield* inventoryForStage
+        const stack = yield* Alchemy.Stack
+        expect(A.filter(R.keys(stack.resources), Str.startsWith("Telemetry"))).toEqual([])
+        expect(A.filter(R.keys(websiteEnv(stack)), Str.startsWith("OTEL_"))).toEqual([])
+        expect(result).toMatchObject({ telemetry: "kept in Cloudflare" })
+      })
+    )
+  }
+)
+
 type RenderError = Config.ConfigError | Output.InvalidReferenceError | Output.MissingSourceError
+
+const websiteEnv = (stack: Alchemy.Stack["Service"]) => {
+  const website = stack.resources.Website
+  assertDefined(website)
+  return website.Props.env
+}
 
 const expectWebsitePassword = (expected: string) =>
   Effect.fnUntraced(function* (stack: Alchemy.Stack["Service"]): Effect.fn.Return<void, RenderError, State> {

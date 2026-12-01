@@ -38,13 +38,18 @@ export const opEnvFile = "env/op.env"
  */
 export const ownEnvFile = "env/op.env.local"
 
-const BareReference = S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/))
+/** A 1Password reference written bare in an env file. */
+const BareReference = S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/)).pipe(
+  $I.annoteSchema("BareReference", { description: "op://vault/item/field, without spaces or quotes" })
+)
+
+/** A 1Password reference written in double quotes in an env file, so its names may hold spaces. */
+const QuotedReference = S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/)).pipe(
+  $I.annoteSchema("QuotedReference", { description: '"op://vault/item/field", in double quotes' })
+)
 
 /** An env-file reference, with only enclosing quotes removed. */
-const ReferenceValue = S.Union([
-  BareReference,
-  S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/))
-]).pipe(
+const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
   S.decodeTo(
     S.String,
     SchemaTransformation.transform({
@@ -92,5 +97,5 @@ export const secretNamesOf = (plan: StagePlan): ReadonlyArray<string> => [
   ...(plan.modelKey.from === "environment" ? [plan.modelKey.variable] : []),
   ...(testPasswordOf(plan) === "given" ? [previewPasswordVariable] : []),
   ...(plan.access.from === "environment" ? [plan.access.variable] : []),
-  ...(plan.kind === "production" && plan.signUp.from === "environment" ? [plan.signUp.variable] : [])
+  ...(plan.kind === "production" ? [plan.signUp.variable] : [])
 ]

@@ -5,8 +5,10 @@
  */
 
 import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -35,3 +37,10 @@ export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Reda
 /** Read text if the setting contains any bytes. */
 export const textOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.flatMap(S.decodeOption(S.NonEmptyString))))
+
+/**
+ * A rule's refusal as a stack's defect: a stack has one failure a person fixes by a setting, and a refused plan is
+ * not one, so the deploy stops with the refusal printed whole.
+ */
+export const refusedDies = <A, E>(result: Result.Result<A, E>): Effect.Effect<A> =>
+  result.pipe(Effect.fromResult, Effect.orDie)

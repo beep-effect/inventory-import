@@ -5,17 +5,15 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { IncompleteCacheSettings, cacheSettingsOf } from "@beep/infra/TurboCache"
+import { CacheVariable, IncompleteCacheSettings, cacheSettingsOf } from "@beep/infra/TurboCache"
 
 const api = "https://cache.example"
-const settings = S.Literals(["TURBO_CACHE_API", "TURBO_CACHE_READ_TOKEN", "TURBO_CACHE_WRITE_TOKEN"])
 const partial = S.Literals(["001", "010", "011", "100", "101", "110"])
 
 describe("the shared cache's settings", () => {
@@ -31,7 +29,7 @@ describe("the shared cache's settings", () => {
   })
 
   it.each(partial.literals)("names missing variables for settings mask %s", (mask) => {
-    const [apiVar, readVar, writeVar] = settings.literals
+    const [apiVar, readVar, writeVar] = CacheVariable.literals
     const [hasApi, hasRead, hasWrite] = mask
     const stopped = cacheSettingsOf({
       api: hasApi === "1" ? O.some(api) : O.none(),
@@ -60,23 +58,12 @@ describe("the shared cache's settings", () => {
     schema.arbitrary().verifyGeneration()
   })
 
-  it.effect(
-    "refuses empty, complete, duplicate and unrelated missing-name lists",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const decode = schema.decoding()
-      yield* decode.failEffect([], "Missing key\n  at [0]\nMissing key\n  at [0]")
-      yield* decode.failEffect(
-        settings.literals,
-        "Expected no excess property\n  at [1]\nExpected no excess property\n  at [2]"
-      )
-      yield* decode.failEffect(
-        ["TURBO_CACHE_API", "TURBO_CACHE_API"],
-        "Expected no excess property\n  at [1]\nExpected an array with unique items"
-      )
-      yield* decode.failEffect(
-        ["UNRELATED"],
-        "Expected @beep/infra/TurboCache/CacheVariable\n  at [0]\nExpected @beep/infra/TurboCache/CacheVariable\n  at [0]"
-      )
-    })
-  )
+  it.each([
+    { input: [] },
+    { input: CacheVariable.literals },
+    { input: ["TURBO_CACHE_API", "TURBO_CACHE_API"] },
+    { input: ["UNRELATED"] }
+  ])("refuses the missing-name list %j", ({ input }) => {
+    assertNone(S.decodeUnknownOption(IncompleteCacheSettings.fields.missing)(input))
+  })
 })

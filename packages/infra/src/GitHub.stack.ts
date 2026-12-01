@@ -36,11 +36,11 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
@@ -51,13 +51,13 @@ import * as Secrets from "alchemy/Secrets"
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
+import { ProductionPlan } from "./Stage.schema.ts"
 import {
   givenPreviewAccess,
   givenPreviewToken,
   givenSignUpList,
   givenTestPassword,
   modelKeyFor,
-  planFor,
   previewAccessVariable,
   previewAccountVariable,
   previewPasswordVariable,
@@ -74,8 +74,11 @@ import {
   cacheWriteEnvironment,
   cacheWriteTokenVariable
 } from "./TurboCache.rules.ts"
-import { exactTrueOf, secretOf } from "./internal/Deployment.config.ts"
+import { exactTrueOf, refusedDies, secretOf } from "./internal/Deployment.config.ts"
 import { NonBlankSecret } from "./internal/Secret.ts"
+
+/** Production's plan: the stage whose model key and sign-up list this stack writes. */
+const prod = ProductionPlan.make({})
 
 /** The repository the deploy workflow runs in. */
 const repository = { owner: "kriegcloud", repository: "inventory-import" } as const
@@ -85,7 +88,7 @@ const repository = { owner: "kriegcloud", repository: "inventory-import" } as co
  * password, their token and account, and the emails that may open a preview.
  */
 const repositorySecrets: ReadonlyArray<string> = [
-  ...Result.match(planFor("prod"), { onFailure: () => [], onSuccess: secretNamesOf }),
+  ...secretNamesOf(prod),
   previewPasswordVariable,
   previewAccessVariable,
   previewTokenVariable,
@@ -104,6 +107,11 @@ const requiredChecks = ["Check, test and build", "Proofs and search of the model
 
 /** GitHub's id of the repository role "admin", the one actor that may bypass the rule on `main`. */
 const adminRole = 5
+
+/** The one bypass every ruleset here has: an admin, always. */
+const adminBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
+  { actorType: "RepositoryRole", actorId: adminRole, bypassMode: "always" }
+]
 
 /**
  * What a deploy job may do in one account: the Worker and its assets, the database, and the state store's secrets.
@@ -139,42 +147,28 @@ export const github = Effect.gen(function* () {
   // he made in the previews' account. This stack mints none there, because the login it is deployed with does not
   // reach that account; without the token it stops, as no preview could deploy.
   const givenPreviewTokenValue = yield* secretOf(previewTokenVariable)
-  const previewToken = yield* Result.match(givenPreviewToken(givenPreviewTokenValue), {
-    onFailure: Effect.die,
-    onSuccess: Effect.succeed
-  })
+  const previewToken = yield* givenPreviewTokenValue.pipe(givenPreviewToken, refusedDies)
   const approver = yield* Config.String("PRODUCTION_APPROVER")
   // Production's sign-up list (decision I8), now from 1Password: never a default, so a run again that lost the
   // line stops instead of closing production to everyone.
   const givenSignUp = yield* secretOf(signUpVariable)
-  const signUp = yield* Result.match(givenSignUpList(givenSignUp), {
-    onFailure: Effect.die,
-    onSuccess: Effect.succeed
-  })
+  const signUp = yield* givenSignUp.pipe(givenSignUpList, refusedDies)
   // Production's plan says where its model key comes from. With none given this stack stops, as production's own
   // deploy would, unless the flag says a deploy without a model is meant; the flag is then handed on to it.
-  const prod = yield* Result.match(planFor("prod"), { onFailure: Effect.die, onSuccess: Effect.succeed })
-  const given = yield* secretOf("OPENROUTER_API_KEY")
+  const given = yield* secretOf(prod.modelKey.variable)
   const withoutOnPurpose = yield* exactTrueOf(withoutModelKeyFlag)
-  const modelKey = yield* Result.match(
-    modelKeyFor({ stage: prod.stage, source: prod.modelKey, key: given, withoutOnPurpose }),
-    { onFailure: Effect.die, onSuccess: Effect.succeed }
+  const modelKey = yield* refusedDies(
+    modelKeyFor({ stage: prod.stage, source: prod.modelKey, key: given, withoutOnPurpose })
   )
 
   // The one password every preview's test accounts take (decision "infra, a preview's password"). Without it no
   // preview could be signed in to, so this stack stops as a preview's own deploy would.
   const givenPreviewPassword = yield* secretOf(previewPasswordVariable)
-  const previewPassword = yield* Result.match(
-    givenTestPassword({ stage: "pr-<number>", given: givenPreviewPassword }),
-    { onFailure: Effect.die, onSuccess: Effect.succeed }
-  )
+  const previewPassword = yield* refusedDies(givenTestPassword({ stage: "pr-<number>", given: givenPreviewPassword }))
   // The emails that may open a preview (step 7). Checked here as a preview's deploy checks them, so a list that
   // is no list of emails stops this stack, on the owner's workstation, and not every preview after it.
   const givenAccess = yield* Config.Redacted(previewAccessVariable).pipe(Config.option)
-  const previewAccess = yield* Result.match(givenPreviewAccess(givenAccess), {
-    onFailure: Effect.die,
-    onSuccess: Effect.succeed
-  })
+  const previewAccess = yield* givenAccess.pipe(givenPreviewAccess, refusedDies)
 
   // Production deploys after CI passed on a release branch whose head carries its tag (decisions "releases and
   // deploys"). The deploy workflow is started for that by CI's completed run, which GitHub runs from main: this
@@ -225,13 +219,13 @@ export const github = Effect.gen(function* () {
     ...repository,
     environment: production,
     name: withoutModelKeyFlag,
-    value: O.isNone(modelKey) && withoutOnPurpose ? "true" : "false"
+    value: O.isNone(modelKey) ? "true" : "false"
   })
   if (O.isSome(modelKey)) {
     yield* GitHub.Secret("ProductionModelKey", {
       ...repository,
       environment: production,
-      name: "OPENROUTER_API_KEY",
+      name: prod.modelKey.variable,
       value: modelKey.value
     })
   }
@@ -289,10 +283,7 @@ export const github = Effect.gen(function* () {
   )
   const cacheRead = yield* secretOf(cacheReadTokenVariable)
   const cacheWriteToken = yield* secretOf(cacheWriteTokenVariable)
-  const cache = yield* Result.match(cacheSettingsOf({ api: cacheApi, read: cacheRead, write: cacheWriteToken }), {
-    onFailure: Effect.die,
-    onSuccess: Effect.succeed
-  })
+  const cache = yield* refusedDies(cacheSettingsOf({ api: cacheApi, read: cacheRead, write: cacheWriteToken }))
   if (O.isSome(cache)) {
     yield* GitHub.Variable("TurboCacheApi", { ...repository, name: cacheApiVariable, value: cache.value.api })
     yield* GitHub.Variable("TurboCacheTeam", { ...repository, name: cacheTeamVariable, value: cacheTeam })
@@ -334,10 +325,10 @@ export const github = Effect.gen(function* () {
     target: "branch",
     enforcement: "active",
     conditions: { include: ["~DEFAULT_BRANCH"] },
-    bypassActors: [{ actorType: "RepositoryRole", actorId: adminRole, bypassMode: "always" }],
+    bypassActors: adminBypass,
     pullRequest: { requiredApprovingReviewCount: 0 },
     requiredStatusChecks: {
-      checks: [{ context: requiredChecks[0] }, { context: requiredChecks[1] }],
+      checks: A.map(requiredChecks, (context) => ({ context })),
       strictRequiredStatusChecksPolicy: false
     },
     deletion: true,
@@ -352,7 +343,7 @@ export const github = Effect.gen(function* () {
     target: "tag",
     enforcement: "active",
     conditions: { include: ["refs/tags/v*"] },
-    bypassActors: [{ actorType: "RepositoryRole", actorId: adminRole, bypassMode: "always" }],
+    bypassActors: adminBypass,
     creation: true,
     update: true,
     deletion: true
@@ -363,7 +354,7 @@ export const github = Effect.gen(function* () {
     target: "branch",
     enforcement: "active",
     conditions: { include: ["refs/heads/release/*"] },
-    bypassActors: [{ actorType: "RepositoryRole", actorId: adminRole, bypassMode: "always" }],
+    bypassActors: adminBypass,
     deletion: true,
     nonFastForward: true
   })
@@ -375,7 +366,7 @@ export const github = Effect.gen(function* () {
     previewAccess: "written to the previews as a secret",
     turboCache: O.isSome(cache) ? `team ${cacheTeam}, written` : "none: CI keeps turbo's local cache"
   }
-})
+}).pipe(Effect.withSpan("GitHub.stack"))
 
 /**
  * The repository's settings: `bunx alchemy deploy packages/infra/src/GitHub.stack.ts --stage prod`, from a

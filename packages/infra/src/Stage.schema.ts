@@ -477,6 +477,25 @@ const fromVariable: {
   )
 )
 
+/**
+ * The variable production's sign-up list is read from: emails separated by commas, `closed` or `open`. In a
+ * workflow it is the `production` environment's secret, which the repository's stack writes from a 1Password item
+ * (Benjamin, 2026-11-26: "Yes, both together"); on a workstation the line of this name in `env/op.env.local` is
+ * production's list, and only production's plan asks 1Password for it, so staging never takes it.
+ *
+ * @category constants
+ */
+export const signUpVariable = "SIGN_UP"
+
+/**
+ * The variable a preview's deploy reads the emails that may open it from: the `preview` environment's secret, which
+ * the repository's stack writes from a 1Password item (Benjamin, 2026-11-26: "Repository stack"). A secret, never a
+ * variable, because the repository and its logs are public.
+ *
+ * @category constants
+ */
+export const previewAccessVariable = "PREVIEW_ACCESS"
+
 /** What every stage but production is seeded with: the two test organizations, then the test accounts. */
 const rehearsalSeedTuple = S.Tuple([
   S.Literal("organizations").pipe(S.annotateKey({ description: "The test organizations loaded first" })),
@@ -717,7 +736,10 @@ export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: u
       S.annotateKey({ description: "No seed file: production holds people's own data" })
     ),
     modelKey: fromVariable("OPENROUTER_API_KEY", "The model's key, read from this variable at deploy"),
-    signUp: fromVariable("SIGN_UP", "The emails that may sign up, read from this variable at deploy; unset, closed"),
+    signUp: fromVariable(
+      signUpVariable,
+      "The emails that may sign up, read from this variable at deploy; unset, closed"
+    ),
     access: openToAnyone,
     telemetry: toTheCollector,
     deployed: S.tag(true)
@@ -759,7 +781,7 @@ export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique 
     kind: S.tag("staging"),
     stage: S.tag("staging").pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
-    signUp: fromVariable("SIGN_UP", "The emails that may sign up, read from this variable at deploy; unset, none"),
+    signUp: fromVariable(signUpVariable, "The emails that may sign up, read from this variable at deploy; unset, none"),
     telemetry: toTheCollector,
     deployed: S.tag(true)
   }).pipe($I.annoteSchema("StagingPlan", { description: "What staging gets" }))
@@ -795,7 +817,7 @@ export class PreviewPlan extends S.Opaque<PreviewPlan, { readonly brand: unique 
     stage: PreviewStageName.pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     access: fromVariable(
-      "PREVIEW_ACCESS",
+      previewAccessVariable,
       "The emails that may open the preview, behind Cloudflare Access, read from this variable at deploy; unset, the deploy stops"
     ),
     deployed: S.tag(true)

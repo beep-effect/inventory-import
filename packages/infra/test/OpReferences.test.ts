@@ -131,6 +131,8 @@ describe("the references a stack asks 1Password for", () => {
     expect(names("pr-42")).toEqual(["PREVIEW_TEST_ACCOUNT_PASSWORD", "PREVIEW_ACCESS"])
     expect(names("staging")).toEqual(["PREVIEW_TEST_ACCOUNT_PASSWORD"])
     expect(names("test_ben")).toEqual([])
+    // A personal stage's stack names no secrets provider: its plan names no secret.
+    expect(names("dev_ben")).toEqual([])
   })
 })
 

@@ -5,10 +5,11 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertExitFailure } from "@effect/vitest/utils"
-import * as Cause from "effect/Cause"
+import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
 
@@ -28,6 +29,19 @@ const stageLayer = ({ stage, dev }: { readonly stage: string; readonly dev: bool
   )
 
 const deployed = Layer.build(InfraStage.layer)
+
+/**
+ * The exit stopped with this one defect. The plan's span annotates the defect with its trace, so the defect is read
+ * and not the whole cause.
+ */
+const assertDiesWith: {
+  (defect: unknown): (exit: Exit.Exit<unknown, unknown>) => void
+  (exit: Exit.Exit<unknown, unknown>, defect: unknown): void
+} = dual(2, (exit: Exit.Exit<unknown, unknown>, defect: unknown): void => {
+  assertTrue(Exit.isFailure(exit))
+  expect(exit.cause.reasons).toHaveLength(1)
+  assertSuccess(Exit.findDefect(exit), defect)
+})
 
 describe("InfraStage", () => {
   layer(stageLayer({ stage: "pr-42", dev: false }))((it) => {
@@ -50,7 +64,7 @@ describe("InfraStage", () => {
       "reports the unknown stage when a deploy omits --stage",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
         const exit = yield* Effect.exit(deployed)
-        assertExitFailure(exit, Cause.die(UnknownStage.make({ stage: "live_ben" })))
+        assertDiesWith(exit, UnknownStage.make({ stage: "live_ben" }))
       })
     )
 
@@ -58,7 +72,7 @@ describe("InfraStage", () => {
       "reports the unknown stage when starting the local stack",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
         const exit = yield* Effect.exit(InfraStage.personal)
-        assertExitFailure(exit, Cause.die(UnknownStage.make({ stage: "live_ben" })))
+        assertDiesWith(exit, UnknownStage.make({ stage: "live_ben" }))
       })
     )
   })
@@ -68,7 +82,7 @@ describe("InfraStage", () => {
       "stops a deploy of a personal stage",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
         const exit = yield* Effect.exit(deployed)
-        assertExitFailure(exit, Cause.die(StageNotDeployed.make({ stage: "dev_ben" })))
+        assertDiesWith(exit, StageNotDeployed.make({ stage: "dev_ben" }))
       })
     )
   })
@@ -101,7 +115,7 @@ describe("InfraStage", () => {
         `refuses ${stage} on the local-only stack`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Alchemy.Stage | AlchemyContext | Scope.Scope> {
           const exit = yield* Effect.exit(InfraStage.personal)
-          assertExitFailure(exit, Cause.die(NotOnThisMachine.make({ stage })))
+          assertDiesWith(exit, NotOnThisMachine.make({ stage }))
         })
       )
     })

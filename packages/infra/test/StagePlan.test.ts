@@ -454,6 +454,8 @@ describe("the plan of a stage", () => {
     it("deploys production with its key, and without one only when the flag says it is meant", () => {
       expect(keyFor("prod", O.some("key"), false)).toEqual(Result.succeed(O.some("key")))
       expect(keyFor("prod", O.none(), true)).toEqual(Result.succeed(O.none()))
+      // A key given with the flag is still written: the flag allows none, it never drops one.
+      expect(keyFor("prod", O.some("key"), true)).toEqual(Result.succeed(O.some("key")))
     })
 
     it("gives a preview, staging and a test stage no key, whatever the environment holds", () => {

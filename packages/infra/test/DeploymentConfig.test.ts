@@ -80,13 +80,23 @@ layer(provider)("deploy settings", (it) => {
   )
 })
 
+/** Each reader of a deploy setting, which must hand a failed source's error on. */
+const readers: ReadonlyArray<{
+  readonly reading: string
+  readonly read: (variable: string) => Config.Config<unknown>
+}> = [
+  { reading: "text", read: textOf },
+  { reading: "a secret", read: secretOf },
+  { reading: "a flag", read: exactTrueOf }
+]
+
 const unavailable = new ConfigProvider.SourceError({ message: "synthetic config unavailable" })
 
 layer(ConfigProvider.layer(ConfigProvider.make(() => Effect.fail(unavailable))))("failed config source", (it) => {
-  it.effect(
-    "propagates provider failure reading text",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
-      const exit = yield* Effect.exit(textOf("SETTING"))
+  it.effect.each(readers)(
+    "propagates provider failure reading $reading",
+    Effect.fnUntraced(function* ({ read }): Effect.fn.Return<void, Config.ConfigError> {
+      const exit = yield* Effect.exit(read("SETTING"))
       assertExitFailure(exit, Cause.fail(new Config.ConfigError(unavailable)))
     })
   )
