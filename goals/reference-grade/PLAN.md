@@ -311,11 +311,9 @@ Emptied so far:
   in `StageUploadOverCatalog` the staging's send, in `ImportCommandsOverCatalog` the read of an import's last change
   (`lastChange`) and the sends of Confirm, Take back, Reopen and Remove. No sentence a person reads changed; the
   places a person can meet stay as they were, so the walk on `bun run dev` only checked that nothing else did.
-
 - `drivers/d1`, 1 place: the test layer's release of its D1 proxy. A finalizer cannot fail and the tests it ends have
   run, so a dispose that fails is dropped by name at Warn ("The D1 test proxy could not be disposed"), never made a
   defect. Only the tests meet it, so nothing was looked at on screen.
-
 
 What is left, 135 places in 44 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
