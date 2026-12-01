@@ -725,7 +725,11 @@ export declare namespace Concept {
   }
 }
 
-/** One code list: its concepts keyed by notation, in the order a screen lists them. */
+/**
+ * One code list: its concepts keyed by notation. A record keeps the order its keys were written in, except that a
+ * notation that is a whole number with no leading zero ("1", "12") comes first, in numeric order; an order of display
+ * for such codes is not held here.
+ */
 export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: unique symbol }>()(
   S.Struct({
     ...termFields,
@@ -734,7 +738,12 @@ export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: uni
     concepts: S.Record(
       Notation.annotateKey({ description: "A concept's notation" }),
       Concept.annotateKey({ description: "One concept in the scheme" }).pipe(S.Opaque<Concept>())
-    ).pipe(S.annotateKey({ description: "Its codes, keyed by notation, in the order a screen lists them" }))
+    ).pipe(
+      S.annotateKey({
+        description:
+          "Its codes, keyed by notation, in the order written, but whole-number notations first, in numeric order"
+      })
+    )
   }).pipe($I.annoteSchema("ConceptScheme", { description: "One code list" }))
 ) {}
 
