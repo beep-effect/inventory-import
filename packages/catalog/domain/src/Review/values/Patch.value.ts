@@ -51,9 +51,7 @@ export const Patch = S.Union([
       description: "keep: the stored item stays. replace: the file's row replaces it"
     })
   })
-])
-  .annotate({ description: "What one press did to one row" })
-  .pipe(S.toTaggedUnion("kind"))
+]).pipe(S.annotate({ description: "What one press did to one row" }), S.toTaggedUnion("kind"))
 /** The decoded value of `Patch`. */
 export type Patch = typeof Patch.Type
 /** `Patch` on the wire. */
