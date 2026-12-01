@@ -38,6 +38,9 @@ import { AssistantLog } from "./AssistantLog.port.ts"
 import { checkCommand, readByRules } from "./TableView.rules.ts"
 export const noKey = "No AI key is set, so the rules answered."
 
+/** What an answer says when AI is turned off, with a key set or not (the orchestrator's words, 2026-12-01). */
+export const turnedOff = "AI is turned off, so the rules answered."
+
 /**
  * What an answer says when the table's columns and their values are too long to send to the model. The request is
  * refused before the day's allowance is touched, so it costs nothing (Benjamin, 2026-11-30).
@@ -115,7 +118,7 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   const log = yield* AssistantLog
   const random = yield* SecureRandom.SecureRandom
   if (!ModelAvailability.is.on(answerer.status)) {
-    return answerByRules({ request, why: noKey })
+    return answerByRules({ request, why: ModelAvailability.is.off(answerer.status) ? turnedOff : noKey })
   }
   const catalog = yield* toJson(
     PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })

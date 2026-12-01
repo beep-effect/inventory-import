@@ -39,7 +39,7 @@ import type { ModelAnswer } from "@beep/openrouter/OpenRouter"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
-import { ModelId, ModelPrompt, OffReason } from "@beep/openrouter/OpenRouterModel"
+import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
@@ -484,10 +484,13 @@ const counted = () => {
 }
 
 describe("AI off", () => {
-  for (const why of OffReason.literals) {
+  for (const [why, trouble] of [
+    ["noKey", "noKey"],
+    ["disabled", "off"]
+  ] as const) {
     layer(OpenRouterTest.off(why, model))(`scripted off: ${why}`, (it) => {
       it.effect(
-        "reports its status and fails with noKey in both call forms",
+        `reports its status and fails with ${trouble} in both call forms`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const openRouter = yield* OpenRouter
           const direct = yield* Effect.flip(openRouter.generateObject(prompt, Greeting))
@@ -495,8 +498,8 @@ describe("AI off", () => {
           expect(openRouter.status).toMatchObject({ kind: "off", why, model })
           expect(direct).toBeInstanceOf(ModelUnavailable)
           expect(piped).toBeInstanceOf(ModelUnavailable)
-          expect(direct).toMatchObject({ trouble: "noKey", retryable: false })
-          expect(piped).toMatchObject({ trouble: "noKey", retryable: false })
+          expect(direct).toMatchObject({ trouble, retryable: false })
+          expect(piped).toMatchObject({ trouble, retryable: false })
         })
       )
     })
@@ -524,16 +527,32 @@ describe("AI off", () => {
     )
   )("turned off with a key", (it) => {
     it.effect(
-      "says noKey, and makes no request",
+      "says off, and makes no request",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
         const openRouter = yield* OpenRouter
         const error = yield* failure
         expect(openRouter.status).toMatchObject({ kind: "off", why: "disabled" })
-        expect(error.trouble).toBe("noKey")
+        expect(error.trouble).toBe("off")
         expect(MutableRef.get(sent)).toBe(0)
       })
     )
   })
+  // Turning AI off wins over a missing key: the person is never asked for a key while AI is turned off.
+  layer(OpenRouterTest.overHttp(OpenRouterSettings.make({ model, enabled: false }), counted, ModelPolicy.default))(
+    "turned off with no key",
+    (it) => {
+      it.effect(
+        "says off, not noKey, and makes no request",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
+          const openRouter = yield* OpenRouter
+          const error = yield* failure
+          expect(openRouter.status).toMatchObject({ kind: "off", why: "disabled" })
+          expect(error.trouble).toBe("off")
+          expect(MutableRef.get(sent)).toBe(0)
+        })
+      )
+    }
+  )
 })
 
 /**
