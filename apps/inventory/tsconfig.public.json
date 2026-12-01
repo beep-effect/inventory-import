@@ -1,8 +1,8 @@
 {
   // The one script the page loads before the app (public/theme-init.js), so it has a project with the browser's
   // types: `bun run beep laws deprecated-apis` refuses a code file that has none. It lives here, not in public/,
-  // because everything in public/ is served. `plugins` is empty: no Effect rule applies to this one browser script
-  // (the agent's judgement, as for scripts/tsconfig.json).
+  // because everything in public/ is served. `plugins` is empty: public/theme-init.js is plain browser JavaScript run
+  // before the app loads Effect, so no Effect rule applies to it.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.public.tsbuildinfo",
