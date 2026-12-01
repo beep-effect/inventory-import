@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -330,9 +331,12 @@ describe("laws block-files", () => {
   it.effect(
     "reads a maker through parentheses, !, as, satisfies, <T>x, x<T> and a sequence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const policy = (stem: string, callee: string) => ({
+      const policy: {
+        (callee: string): (stem: string) => Readonly<Record<string, string>>
+        (stem: string, callee: string): Readonly<Record<string, string>>
+      } = dual(2, (stem: string, callee: string) => ({
         [`packages/shop/domain/src/${stem}.rules.ts`]: `${domain}export class ${stem} extends ${callee}("${stem}", {}) {}\n`
-      })
+      }))
       const report = yield* inTree(
         {
           ...placed,
@@ -1033,8 +1037,14 @@ describe("laws block-files: internal/ in a UI package", () => {
   }
 
   /** The refusal of a file under internal/ in a UI package, for a layer as the law names it. */
-  const refusal = (file: string, stem: string, extension: string, layer: string) =>
-    `err:   ${file} sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else: move it to the folder of its module and give it the ending of its kind, ${stem}.<kind>.${extension} with a kind the registry holds for ${layer} (Kinds.schema.ts); private means left out of the package's exports`
+  const refusal: {
+    (stem: string, extension: string, layer: string): (file: string) => string
+    (file: string, stem: string, extension: string, layer: string): string
+  } = dual(
+    4,
+    (file: string, stem: string, extension: string, layer: string) =>
+      `err:   ${file} sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else: move it to the folder of its module and give it the ending of its kind, ${stem}.<kind>.${extension} with a kind the registry holds for ${layer} (Kinds.schema.ts); private means left out of the package's exports`
+  )
 
   /** The refusal of a file under internal/ whose name already holds at the path it moves to: it moves, keeping its name. */
   const kept = (file: string) =>
@@ -1453,14 +1463,26 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
   const atom = 'import * as Atom from "effect/reactivity/Atom"\n'
 
   /** Each line rule holds says of one file of a web package, as the law writes it. */
-  const said = (file: string, source: string, layer: KindLayer = "web") =>
-    A.map(holdsIn({ file, source, layer, root: O.none() }), (finding) => blockFilesSentence(finding).text)
+  const said: {
+    (source: string, options: { readonly layer?: KindLayer }): (file: string) => ReadonlyArray<string>
+    (file: string, source: string, options: { readonly layer?: KindLayer }): ReadonlyArray<string>
+  } = dual(
+    3,
+    (file: string, source: string, { layer = "web" }: { readonly layer?: KindLayer }): ReadonlyArray<string> =>
+      A.map(holdsIn({ file, source, layer, root: O.none() }), (finding) => blockFilesSentence(finding).text)
+  )
 
   /** The names rule holds refuses in one file. */
-  const refused = (file: string, source: string, layer: KindLayer = "web") =>
-    A.filterMap(holdsIn({ file, source, layer, root: O.none() }), (finding) =>
-      BlockFilesFinding.guards.Unheld(finding) ? Result.succeed(finding.name) : Result.failVoid
-    )
+  const refused: {
+    (source: string, options: { readonly layer?: KindLayer }): (file: string) => ReadonlyArray<string>
+    (file: string, source: string, options: { readonly layer?: KindLayer }): ReadonlyArray<string>
+  } = dual(
+    3,
+    (file: string, source: string, { layer = "web" }: { readonly layer?: KindLayer }): ReadonlyArray<string> =>
+      A.filterMap(holdsIn({ file, source, layer, root: O.none() }), (finding) =>
+        BlockFilesFinding.guards.Unheld(finding) ? Result.succeed(finding.name) : Result.failVoid
+      )
+  )
 
   // Each kind's row, one export it holds and one it does not: the file, its layer, what passes and what is refused.
   const rows: ReadonlyArray<readonly [file: string, layer: KindLayer, passes: string, refuses: string, name: string]> =
@@ -1523,14 +1545,18 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
   it("passes an export each kind holds and refuses one it does not, on every UI row but state's", () => {
     for (const [file, layer, passes, refuses, name] of rows) {
       const path = `packages/shop/${layer}/${file}`
-      expect([file, said(path, passes, layer)]).toEqual([file, []])
-      expect([file, refused(path, `${passes}${refuses}`, layer)]).toEqual([file, [name]])
+      expect([file, said(path, passes, { layer })]).toEqual([file, []])
+      expect([file, refused(path, `${passes}${refuses}`, { layer })]).toEqual([file, [name]])
     }
   })
 
   it("says what the export is, what the file holds and where it goes", () => {
     expect(
-      said("packages/shop/web/src/Items.atoms.ts", `${atom}export const count = Atom.make(0)\nexport const limit = 3\n`)
+      said(
+        "packages/shop/web/src/Items.atoms.ts",
+        `${atom}export const count = Atom.make(0)\nexport const limit = 3\n`,
+        {}
+      )
     ).toEqual([
       "  packages/shop/web/src/Items.atoms.ts:3 exports limit, a literal constant, which its kind's file does not hold (it holds atoms, write atoms and functions that answer an atom): move it to Items.data.ts, beside this file, which holds a table of constants"
     ])
@@ -1541,7 +1567,8 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     expect(
       said(
         "packages/shop/web/src/Items.runtime.ts",
-        `${schema}export const open = () => 1\nexport const limit = 3\nexport const Kept = S.Struct({})\n`
+        `${schema}export const open = () => 1\nexport const limit = 3\nexport const Kept = S.Struct({})\n`,
+        {}
       )
     ).toEqual([
       "  packages/shop/web/src/Items.runtime.ts:3 exports limit, a literal constant, which its kind's file does not hold (it holds the context's atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry): move it to Items.data.ts, beside this file, which holds a table of constants",
@@ -1556,7 +1583,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
       said(
         "packages/client/src/Items.atoms.ts",
         `${atom}export const count = Atom.make(0)\nexport const limit = 3\nexport const useItems = () => 1\n`,
-        "client"
+        { layer: "client" }
       )
     ).toEqual([
       "  packages/client/src/Items.atoms.ts:3 exports limit, a literal constant, which its kind's file does not hold (it holds atoms, write atoms and functions that answer an atom): the client holds no kind for it: move it to the package that uses it",
@@ -1569,7 +1596,9 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
       const path = `packages/shop/${layer}/${file}`
       expect([
         file,
-        refused(path, `${errorClass}export type Shown = string\nexport interface Kept { readonly n: number }\n`, layer)
+        refused(path, `${errorClass}export type Shown = string\nexport interface Kept { readonly n: number }\n`, {
+          layer
+        })
       ]).toEqual([file, []])
     }
   })
@@ -1580,16 +1609,23 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     expect(
       said(
         "packages/shop/web/src/Items.data.tsx",
-        'import { PriceCell } from "./PriceCell.component.tsx"\nexport const columns = [{ id: "price", cell: PriceCell }]\n'
+        'import { PriceCell } from "./PriceCell.component.tsx"\nexport const columns = [{ id: "price", cell: PriceCell }]\n',
+        {}
       )
     ).toEqual([])
     expect(
-      refused("packages/shop/web/src/Items.data.tsx", 'export const columns = [{ id: "price", cell: () => <b /> }]\n')
+      refused(
+        "packages/shop/web/src/Items.data.tsx",
+        'export const columns = [{ id: "price", cell: () => <b /> }]\n',
+        {}
+      )
     ).toEqual(["columns"])
   })
 
   it("names a UI value file for the shape it exports, and a slice's root runtime for its client and its Api", () => {
-    expect(said("packages/shop/web/src/values/Filter.value.ts", `${schema}export const Level = S.String\n`)).toEqual([
+    expect(
+      said("packages/shop/web/src/values/Filter.value.ts", `${schema}export const Level = S.String\n`, {})
+    ).toEqual([
       "  packages/shop/web/src/values/Filter.value.ts exports no Filter: a UI value file is named for the one shape it exports: export Filter here, or name the file for the shape it holds"
     ])
     const root = "packages/shop/web/src/Shop.runtime.ts"
@@ -1609,8 +1645,8 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
   })
 
   it("reads no state file, and no file whose layer does not hold its kind", () => {
-    expect(said("packages/shop/web/src/Cart.state.ts", "export const limit = 3\n")).toEqual([])
-    expect(said("packages/shop/host/src/Items.atoms.ts", "export const limit = 3\n", "host")).toEqual([])
+    expect(said("packages/shop/web/src/Cart.state.ts", "export const limit = 3\n", {})).toEqual([])
+    expect(said("packages/shop/host/src/Items.atoms.ts", "export const limit = 3\n", { layer: "host" })).toEqual([])
   })
 
   it("refuses a value handed on from a file of another kind, and passes one of the same kind, a state file or a key", () => {
@@ -1618,50 +1654,57 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     expect(
       refused(
         rules,
-        'export * from "./Items.atoms.ts"\nexport { limit } from "./Items.data"\nexport * from "./Basket.atoms.js"\n'
+        'export * from "./Items.atoms.ts"\nexport { limit } from "./Items.data"\nexport * from "./Basket.atoms.js"\n',
+        {}
       )
     ).toEqual(["*", "limit", "*"])
     expect(
       said(
         rules,
-        'export * from "./Totals.rules.ts"\nexport { picked } from "./Cart.state.ts"\nexport { api } from "@inventory/client/Api"\n'
+        'export * from "./Totals.rules.ts"\nexport { picked } from "./Cart.state.ts"\nexport { api } from "@inventory/client/Api"\n',
+        {}
       )
     ).toEqual([])
   })
 
   it("leaves a name ending Words or Sentence to the words law, whatever it is", () => {
-    expect(said("packages/shop/web/src/Items.rules.ts", 'export const itemsWords = { title: "Items" }\n')).toEqual([])
+    expect(said("packages/shop/web/src/Items.rules.ts", 'export const itemsWords = { title: "Items" }\n', {})).toEqual(
+      []
+    )
     expect(
       said(
         "packages/shop/web/src/Review.data.ts",
-        "export const reviewWords = (n: number) => n\nexport const countSentence = () => 1\n"
+        "export const reviewWords = (n: number) => n\nexport const countSentence = () => 1\n",
+        {}
       )
     ).toEqual([])
   })
 
   it("passes a capitalised value a component file exports, which may be a component, and refuses a lowercase one", () => {
     const row = "packages/shop/web/src/Row.component.tsx"
-    expect(said(row, "export const RowContext = createContext(null)\n")).toEqual([])
-    expect(said(row, "export const Row = Object.assign(() => <tr />, { Cell: () => <td /> })\n")).toEqual([])
-    expect(refused(row, "export const rowContext = createContext(null)\nexport const row = () => <tr />\n")).toEqual([
-      "rowContext",
-      "row"
-    ])
+    expect(said(row, "export const RowContext = createContext(null)\n", {})).toEqual([])
+    expect(said(row, "export const Row = Object.assign(() => <tr />, { Cell: () => <td /> })\n", {})).toEqual([])
+    expect(
+      refused(row, "export const rowContext = createContext(null)\nexport const row = () => <tr />\n", {})
+    ).toEqual(["rowContext", "row"])
   })
 
   it("knows a component or a hook by its own name, whatever name it is exported under", () => {
     expect(
-      said("packages/shop/web/src/Row.component.tsx", "const Row = () => <tr />\nexport { Row as RowLine }\n")
+      said("packages/shop/web/src/Row.component.tsx", "const Row = () => <tr />\nexport { Row as RowLine }\n", {})
     ).toEqual([])
     expect(
       said(
         "packages/shop/web/src/Items.screen.tsx",
-        "const ItemsPage = () => <main />\nexport { ItemsPage as default }\n"
+        "const ItemsPage = () => <main />\nexport { ItemsPage as default }\n",
+        {}
       )
     ).toEqual([])
-    expect(said("packages/shop/web/src/Items.hook.ts", "export default function useItems() { return 1 }\n")).toEqual([])
     expect(
-      said("packages/shop/web/src/Items.hook.ts", "const useItems = () => 1\nexport { useItems as default }\n")
+      said("packages/shop/web/src/Items.hook.ts", "export default function useItems() { return 1 }\n", {})
+    ).toEqual([])
+    expect(
+      said("packages/shop/web/src/Items.hook.ts", "const useItems = () => 1\nexport { useItems as default }\n", {})
     ).toEqual([])
   })
 

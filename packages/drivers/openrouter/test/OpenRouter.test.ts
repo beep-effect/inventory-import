@@ -15,7 +15,7 @@ import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
-import { identity, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
@@ -194,7 +194,11 @@ describe("a scripted model", () => {
         policy: fast,
         prompt,
         schema: Greeting,
-        withConfig: identity,
+        withConfig: dual(
+          2,
+          <A, E, R>(effect: Effect.Effect<A, E, R>, _maxOutputTokens: O.Option<number>): Effect.Effect<A, E, R> =>
+            effect
+        ),
         providerText: O.some(identity)
       })
       expect(answer.answered).toMatchObject({ model, fallback: false })
@@ -542,26 +546,37 @@ describe("over OpenRouter's real client", () => {
   const json = { status: 200, headers: { "content-type": "application/json" } }
   const reportedModel = "google/gemini-3.8-flash-2026"
   const encodeCompletion = S.encodeEffect(S.fromJsonString(Generated.SendChatCompletionRequest200))
-  const completion = (
-    costFields: Pick<Generated.ChatUsage, "cost">,
-    choices: Generated.SendChatCompletionRequest200["choices"]
-  ) =>
-    new Response(
-      Effect.runSync(
-        encodeCompletion(
-          Generated.SendChatCompletionRequest200.make({
-            id: "gen-test",
-            object: "chat.completion",
-            created: 1,
-            model: reportedModel,
-            system_fingerprint: null,
-            choices,
-            usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17, ...costFields }
-          })
-        )
-      ),
-      json
-    )
+  const completion: {
+    (
+      choices: Generated.SendChatCompletionRequest200["choices"]
+    ): (costFields: Pick<Generated.ChatUsage, "cost">) => Response
+    (
+      costFields: Pick<Generated.ChatUsage, "cost">,
+      choices: Generated.SendChatCompletionRequest200["choices"]
+    ): Response
+  } = dual(
+    2,
+    (
+      costFields: Pick<Generated.ChatUsage, "cost">,
+      choices: Generated.SendChatCompletionRequest200["choices"]
+    ): Response =>
+      new Response(
+        Effect.runSync(
+          encodeCompletion(
+            Generated.SendChatCompletionRequest200.make({
+              id: "gen-test",
+              object: "chat.completion",
+              created: 1,
+              model: reportedModel,
+              system_fingerprint: null,
+              choices,
+              usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17, ...costFields }
+            })
+          )
+        ),
+        json
+      )
+  )
   const answer = (costFields: Pick<Generated.ChatUsage, "cost">) =>
     completion(costFields, [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: hello.text } }])
   const requests = MutableRef.make<ReadonlyArray<{ readonly headers: Headers.Headers; readonly body: string }>>([])

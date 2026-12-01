@@ -67,14 +67,24 @@ export const choicesAt = (input: {
   const columnCount = input.head.columns.length
   const now = last.value
   // The first matching from which `field` has read `column`, without a break up to the last.
-  const since = (field: Field, column: O.Option<number>): number =>
-    A.reduceRight(matchings, { at: now.matching, open: true }, (sofar, entry) =>
-      sofar.open && sameColumn(readIn(entry, { field, columnCount }), column)
-        ? { at: entry.matching, open: true }
-        : { at: sofar.at, open: false }
-    ).at
-  const choiceOf = (field: Field, column: O.Option<number>): MappingChoice =>
+  const since: {
+    (column: O.Option<number>): (field: Field) => number
+    (field: Field, column: O.Option<number>): number
+  } = dual(
+    2,
+    (field: Field, column: O.Option<number>): number =>
+      A.reduceRight(matchings, { at: now.matching, open: true }, (sofar, entry) =>
+        sofar.open && sameColumn(readIn(entry, { field, columnCount }), column)
+          ? { at: entry.matching, open: true }
+          : { at: sofar.at, open: false }
+      ).at
+  )
+  const choiceOf: {
+    (column: O.Option<number>): (field: Field) => MappingChoice
+    (field: Field, column: O.Option<number>): MappingChoice
+  } = dual(2, (field: Field, column: O.Option<number>): MappingChoice =>
     MappingChoice.make({ field, column, by: "person", at: since(field, column) })
+  )
   // Every field that reads a column, as a choice of it; every field set to none, or past the file, as a choice of none.
   const candidates = A.filterMap(fields, (field) =>
     FieldColumn.match(now.columns[field], {

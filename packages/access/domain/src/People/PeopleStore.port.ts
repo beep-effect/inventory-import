@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -119,7 +120,10 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
     Effect.gen(function* () {
       const ref = yield* AccessMemoryRef
 
-      const personOf = (state: AccessMemoryState, row: MemoryMembership): Person => {
+      const personOf: {
+        (row: MemoryMembership): (state: AccessMemoryState) => Person
+        (state: AccessMemoryState, row: MemoryMembership): Person
+      } = dual(2, (state: AccessMemoryState, row: MemoryMembership): Person => {
         const account = O.flatMap(row.userId, (userId) => A.findFirst(state.accounts, (a) => a.userId === userId))
         return Person.make({
           memberId: row.member.id,
@@ -129,19 +133,33 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           role: row.member.role,
           joinedAt: row.joinedAt
         })
-      }
-      const inOrganization = (state: AccessMemoryState, organization: OrganizationId) =>
+      })
+      const inOrganization: {
+        (organization: OrganizationId): (state: AccessMemoryState) => ReadonlyArray<MemoryMembership>
+        (state: AccessMemoryState, organization: OrganizationId): ReadonlyArray<MemoryMembership>
+      } = dual(2, (state: AccessMemoryState, organization: OrganizationId): ReadonlyArray<MemoryMembership> =>
         A.filter(state.memberships, (row) => MemoryMembership.isCurrentIn(row, organization))
-      const candidates = (state: AccessMemoryState, organization: OrganizationId) =>
+      )
+      const candidates: {
+        (organization: OrganizationId): (state: AccessMemoryState) => ReadonlyArray<AdminCandidate>
+        (state: AccessMemoryState, organization: OrganizationId): ReadonlyArray<AdminCandidate>
+      } = dual(2, (state: AccessMemoryState, organization: OrganizationId): ReadonlyArray<AdminCandidate> =>
         A.map(
           A.filter(state.memberships, (row) => row.member.organizationId === organization),
           (row) => AdminCandidate.make({ memberId: row.member.id, role: row.member.role, linked: O.isSome(row.userId) })
         )
-      const found = (state: AccessMemoryState, organization: OrganizationId, member: MemberId) =>
-        A.findFirst(
-          state.memberships,
-          (row) => MemoryMembership.isCurrentIn(row, organization) && row.member.id === member
-        )
+      )
+      const found: {
+        (organization: OrganizationId, member: MemberId): (state: AccessMemoryState) => O.Option<MemoryMembership>
+        (state: AccessMemoryState, organization: OrganizationId, member: MemberId): O.Option<MemoryMembership>
+      } = dual(
+        3,
+        (state: AccessMemoryState, organization: OrganizationId, member: MemberId): O.Option<MemoryMembership> =>
+          A.findFirst(
+            state.memberships,
+            (row) => MemoryMembership.isCurrentIn(row, organization) && row.member.id === member
+          )
+      )
 
       const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
         organization: OrganizationId

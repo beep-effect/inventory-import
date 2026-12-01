@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Scope from "effect/Scope"
 
@@ -88,8 +89,12 @@ describe("conflicts census", () => {
   })
 
   it("holds the goal to no merge that conflicted in bookkeeping only, and says how many are still to come", () => {
-    const merge = (commit: string, files: ReadonlyArray<string>) =>
+    const merge: {
+      (files: ReadonlyArray<string>): (commit: string) => ReplayedMerge
+      (commit: string, files: ReadonlyArray<string>): ReplayedMerge
+    } = dual(2, (commit: string, files: ReadonlyArray<string>) =>
       ReplayedMerge.make({ commit, day: "2026-11-30", files })
+    )
     const clean = merge("a", [])
     const plan = merge("b", ["goals/x/PLAN.md"])
     const code = merge("c", ["goals/x/PLAN.md", "packages/x/src/a.ts"])

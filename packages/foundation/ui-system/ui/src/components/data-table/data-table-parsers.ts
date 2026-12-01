@@ -83,7 +83,11 @@ export const getColumnFilterParser: {
           return getIsActiveFilter(filter) && getIsValidFilterValue(filter) ? filter : null
         },
         serialize: serializeColumnFilter,
-        eq: (a, b) => serializeColumnFilter(a) === serializeColumnFilter(b)
+        eq: dual(
+          2,
+          (a: ColumnFilterItem<TColumnId>, b: ColumnFilterItem<TColumnId>): boolean =>
+            serializeColumnFilter(a) === serializeColumnFilter(b)
+        )
       })
     )
   }

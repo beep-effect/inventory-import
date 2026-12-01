@@ -34,13 +34,15 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { ledgerShard } from "./internal/ledger.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import { helpersNotDual, mutableProperties } from "./internal/shapesCode.ts"
+import type { Node } from "./internal/tryCode.ts"
 
 /** What neither law reads, from the root. */
 export const shapesLeftOut: ReadonlyArray<string> = [".agents/", ".codex/", `${scratchpadFolder}/`, "vendor/"]
@@ -54,7 +56,7 @@ export const dualSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: helpersNotDual,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => helpersNotDual(program)),
   exceptions: []
 }
 
@@ -67,7 +69,7 @@ export const readonlySpec: ListedSpec = {
   ledger: O.some(ledgerShard("readonly")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: mutableProperties,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => mutableProperties(program)),
   exceptions: []
 }
 

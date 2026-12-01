@@ -250,10 +250,13 @@ const reached: {
   (next: (key: string) => ReadonlyArray<string>): (from: string) => HashSet.HashSet<string>
   (from: string, next: (key: string) => ReadonlyArray<string>): HashSet.HashSet<string>
 } = dual(2, (from: string, next: (key: string) => ReadonlyArray<string>): HashSet.HashSet<string> => {
-  const walk = (frontier: ReadonlyArray<string>, seen: HashSet.HashSet<string>): HashSet.HashSet<string> => {
+  const walk: {
+    (seen: HashSet.HashSet<string>): (frontier: ReadonlyArray<string>) => HashSet.HashSet<string>
+    (frontier: ReadonlyArray<string>, seen: HashSet.HashSet<string>): HashSet.HashSet<string>
+  } = dual(2, (frontier: ReadonlyArray<string>, seen: HashSet.HashSet<string>): HashSet.HashSet<string> => {
     const fresh = A.dedupe(A.filter(A.flatMap(frontier, next), (key) => !HashSet.has(seen, key)))
     return A.isReadonlyArrayNonEmpty(fresh) ? walk(fresh, HashSet.union(seen, HashSet.fromIterable(fresh))) : seen
-  }
+  })
   return walk([from], HashSet.empty())
 })
 
@@ -383,12 +386,15 @@ const onGistCycle: {
   (start: string): (vocabulary: Vocabulary) => boolean
   (vocabulary: Vocabulary, start: string): boolean
 } = dual(2, (vocabulary: Vocabulary, start: string): boolean => {
-  const step = (name: string, left: number): boolean => {
+  const step: {
+    (left: number): (name: string) => boolean
+    (name: string, left: number): boolean
+  } = dual(2, (name: string, left: number): boolean => {
     const next = O.flatMap(R.get(vocabulary.gist.classes, name), (gist) => gist.parent)
     if (O.isNone(next)) return false
     if (next.value === start) return true
     return left > 0 && step(next.value, left - 1)
-  }
+  })
   return step(start, R.size(vocabulary.gist.classes))
 })
 
@@ -568,9 +574,16 @@ const domainCheck: {
  */
 const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
   const parentOf = (name: string): O.Option<GistProperty> => R.get(vocabulary.gist.properties, name)
-  const missing = (kind: TermKind, key: string, name: string): Finding =>
+  const missing: {
+    (key: string, name: string): (kind: TermKind) => Finding
+    (kind: TermKind, key: string, name: string): Finding
+  } = dual(3, (kind: TermKind, key: string, name: string): Finding =>
     finding("C9", kind, key, `Its gist parent ${name} is not on the gist list.`)
-  const onList = (name: string, part: string, declared: O.Option<string>): ReadonlyArray<Finding> =>
+  )
+  const onList: {
+    (part: string, declared: O.Option<string>): (name: string) => ReadonlyArray<Finding>
+    (name: string, part: string, declared: O.Option<string>): ReadonlyArray<Finding>
+  } = dual(3, (name: string, part: string, declared: O.Option<string>): ReadonlyArray<Finding> =>
     O.match(declared, {
       onNone: () => [],
       onSome: (cls) =>
@@ -578,6 +591,7 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
           ? []
           : [finding("C9", "gist", name, `Its ${part} ${cls} is not on the gist list.`)]
     })
+  )
   return [
     ...A.flatMap(R.toEntries(vocabulary.gist.properties), ([name, gist]) => [
       ...onList(name, "domain", gist.domain),

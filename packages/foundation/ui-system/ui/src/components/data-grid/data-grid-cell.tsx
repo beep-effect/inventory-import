@@ -54,7 +54,10 @@ function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React
 
 /** What one cell on screen keeps between draws: the caller's ref, held on the node across a change of its callback. */
 interface KeptRef {
-  readonly hold: (ref: React.Ref<HTMLDivElement> | undefined, node: HTMLDivElement) => void
+  readonly hold: {
+    (node: HTMLDivElement): (ref: React.Ref<HTMLDivElement> | undefined) => void
+    (ref: React.Ref<HTMLDivElement> | undefined, node: HTMLDivElement): void
+  }
   readonly release: () => void
 }
 
@@ -75,14 +78,14 @@ const keptCellRef = Atom.family((_instance: string) =>
       heldNode = null
     }
     return {
-      hold: (ref, node) => {
+      hold: dual(2, (ref: React.Ref<HTMLDivElement> | undefined, node: HTMLDivElement): void => {
         releasing = false
         if (heldCleanup !== undefined && heldRef === ref && heldNode === node) return
         letGo()
         heldRef = ref
         heldNode = node
         heldCleanup = composeRefs(ref)(node) ?? undefined
-      },
+      }),
       release: () => {
         releasing = true
         queueMicrotask(() => {

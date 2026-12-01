@@ -40,11 +40,15 @@ export const memoryUploads = ({
   ImportStoreShape,
   "beginUpload" | "findUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload"
 > => {
-  const uploadOf = (state: CatalogState, actor: Member, id: string): O.Option<MemUpload> =>
+  const uploadOf: {
+    (actor: Member, id: string): (state: CatalogState) => O.Option<MemUpload>
+    (state: CatalogState, actor: Member, id: string): O.Option<MemUpload>
+  } = dual(3, (state: CatalogState, actor: Member, id: string): O.Option<MemUpload> =>
     A.findFirst(
       state.uploads,
       (upload) => upload.organizationId === actor.organizationId && upload.actorId === actor.id && upload.id === id
     )
+  )
 
   const asUpload = (upload: MemUpload): Upload =>
     Upload.make(

@@ -134,9 +134,15 @@ interface Opened {
     SaveRefusal
   >
   readonly save: (lost: boolean) => Effect.Effect<SaveAnswer, SaveRefusal>
-  readonly elsewhere: (row: string, decision: SavedDecisions[string]) => Effect.Effect<SaveAnswer, SaveRefusal>
+  readonly elsewhere: {
+    (decision: SavedDecisions[string]): (row: string) => Effect.Effect<SaveAnswer, SaveRefusal>
+    (row: string, decision: SavedDecisions[string]): Effect.Effect<SaveAnswer, SaveRefusal>
+  }
   readonly look: Effect.Effect<void, ReadRefusal>
-  readonly match: (field: Field, heading: (typeof headings)[number]) => Effect.Effect<ImportView, MatchRefusal>
+  readonly match: {
+    (heading: (typeof headings)[number]): (field: Field) => Effect.Effect<ImportView, MatchRefusal>
+    (field: Field, heading: (typeof headings)[number]): Effect.Effect<ImportView, MatchRefusal>
+  }
   readonly stored: (row: string) => Effect.Effect<O.Option<SavedDecisions[string]>, ReadRefusal>
   readonly draft: () => Draft
   readonly reload: () => void
@@ -234,10 +240,14 @@ const opened = Effect.fnUntraced(function* (): Effect.fn.Return<
     })
   )
   const look = Effect.map(read, (view) => happen(arrived(view)))
-  const match = (field: Field, heading: (typeof headings)[number]) =>
+  const match: {
+    (heading: (typeof headings)[number]): (field: Field) => Effect.Effect<ImportView, MatchRefusal>
+    (field: Field, heading: (typeof headings)[number]): Effect.Effect<ImportView, MatchRefusal>
+  } = dual(2, (field: Field, heading: (typeof headings)[number]): Effect.Effect<ImportView, MatchRefusal> =>
     imports
       .match({ params, payload: { field, column: A.findFirstIndex(headings, (one) => one === heading) } })
       .pipe(as(marcus))
+  )
   happen(DraftEvent.cases.Opened.make({ kept: O.none() }))
   yield* look
   return {

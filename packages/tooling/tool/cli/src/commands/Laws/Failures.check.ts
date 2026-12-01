@@ -23,6 +23,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
@@ -38,8 +39,9 @@ import {
   swallows,
   undeclaredRefusals
 } from "./internal/failuresCode.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
+import type { Node } from "./internal/tryCode.ts"
 
 /** What the squashed-cause law is. */
 export const squashSpec: ListedSpec = {
@@ -120,7 +122,7 @@ export const dieSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: stringDies,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => stringDies(program)),
   exceptions: []
 }
 

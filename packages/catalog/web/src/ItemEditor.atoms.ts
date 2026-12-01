@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -259,7 +260,7 @@ export const editItem = Atom.family((id: StoredItem["id"]) =>
       })
     ],
     failed: (save) => `${save.base.name} was not saved.`,
-    retry: (save, registry, cause) => ({
+    retry: dual(3, (save: ItemSave, registry: AtomRegistry.AtomRegistry, cause: Cause.Cause<ItemSaveFailure>) => ({
       label: "Edit again",
       onClick: editAgain({
         registry,
@@ -271,14 +272,14 @@ export const editItem = Atom.family((id: StoredItem["id"]) =>
           notice: O.none()
         })
       })
-    }),
+    })),
     settled: O.some([...catalogKeys.imports, ...catalogKeys.itemFacets, ...catalogKeys.activity]),
-    onAnswer: (saved, _save, registry) => {
+    onAnswer: dual(3, (saved: StoredItem, _save: ItemSave, registry: AtomRegistry.AtomRegistry): void => {
       // An editor open on this item now, or opened before the row is read again, is on the saved revision.
       registry.update(savedItems, (held) => HashMap.set(held, id, saved))
       toast.success(`Saved ${saved.sku}`)
-    },
-    onRefused: (error, save, registry) =>
+    }),
+    onRefused: dual(3, (error: ItemSaveFailure, save: ItemSave, registry: AtomRegistry.AtomRegistry): boolean =>
       O.match(changedMeanwhile(error), {
         onNone: () => false,
         onSome: (now) => {
@@ -308,6 +309,7 @@ export const editItem = Atom.family((id: StoredItem["id"]) =>
           return true
         }
       })
+    )
   })
 )
 

@@ -11,6 +11,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -36,12 +37,18 @@ import { inTree } from "./support/tree.ts"
 const suppliesCollector = (source: string): boolean => {
   const file = ts.createSourceFile(stackSource, source, ts.ScriptTarget.Latest, true)
   const printer = ts.createPrinter({ removeComments: true })
-  const memberCall = (node: ts.Node, owner: string, member: string): node is ts.CallExpression =>
-    ts.isCallExpression(node) &&
-    ts.isPropertyAccessExpression(node.expression) &&
-    ts.isIdentifier(node.expression.expression) &&
-    node.expression.expression.text === owner &&
-    node.expression.name.text === member
+  const memberCall: {
+    (owner: string, member: string): (node: ts.Node) => node is ts.CallExpression
+    (node: ts.Node, owner: string, member: string): node is ts.CallExpression
+  } = dual(
+    3,
+    (node: ts.Node, owner: string, member: string): node is ts.CallExpression =>
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === owner &&
+      node.expression.name.text === member
+  )
 
   const visit = (node: ts.Node): true | undefined => {
     if (

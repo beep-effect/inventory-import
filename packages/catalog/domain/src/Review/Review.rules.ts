@@ -647,7 +647,10 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
   const quantity = blank("quantityOnHand") ? O.some(0) : readCount(values.quantityOnHand)
   // An empty optional cell reads, as no value: the outer Option says whether the cell reads, the inner whether it holds one.
   const reorder = blank("reorderPoint") ? O.some(O.none<number>()) : O.map(readCount(values.reorderPoint), O.some)
-  const flag = (field: "isActive" | "lotTracked", byDefault: boolean): O.Option<boolean> =>
+  const flag: {
+    (byDefault: boolean): (field: "isActive" | "lotTracked") => O.Option<boolean>
+    (field: "isActive" | "lotTracked", byDefault: boolean): O.Option<boolean>
+  } = dual(2, (field: "isActive" | "lotTracked", byDefault: boolean): O.Option<boolean> =>
     blank(field)
       ? O.some(byDefault)
       : values[field] === "true"
@@ -655,6 +658,7 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
         : values[field] === "false"
           ? O.some(false)
           : O.none()
+  )
   const active = flag("isActive", true)
   const lot = flag("lotTracked", false)
   const date = (field: DateField): O.Option<O.Option<string>> =>

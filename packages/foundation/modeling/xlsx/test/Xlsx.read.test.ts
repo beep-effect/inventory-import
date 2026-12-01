@@ -965,11 +965,14 @@ describe("one sheet at a time", () => {
 })
 
 describe("what a file is", () => {
-  const bytesOf = (head: ReadonlyArray<number>, text: string, wide: boolean): Uint8Array => {
+  const bytesOf: {
+    (text: string, wide: boolean): (head: ReadonlyArray<number>) => Uint8Array
+    (head: ReadonlyArray<number>, text: string, wide: boolean): Uint8Array
+  } = dual(3, (head: ReadonlyArray<number>, text: string, wide: boolean): Uint8Array => {
     const letters = new TextEncoder().encode(text)
     const body = A.flatMap(A.fromIterable(letters), (unit) => (wide ? [unit, 0] : [unit]))
     return new Uint8Array([...head, ...body])
-  }
+  })
   const zip = [0x50, 0x4b, 0x03, 0x04]
   const ole = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 

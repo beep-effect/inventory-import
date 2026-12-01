@@ -392,29 +392,48 @@ describe("laws boundaries", () => {
   it.effect(
     "refuses a screen that loads a port of its model, by the kind of the file the entry names",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const context = (
-        layer: string,
-        dependencies: Record<string, string> = {},
-        exports: Record<string, string> = {}
-      ) =>
-        json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
+      const context: {
+        (options: {
+          readonly dependencies?: Record<string, string>
+          readonly exports?: Record<string, string>
+        }): (layer: string) => string
+        (
+          layer: string,
+          options: {
+            readonly dependencies?: Record<string, string>
+            readonly exports?: Record<string, string>
+          }
+        ): string
+      } = dual(
+        2,
+        (
+          layer: string,
+          {
+            dependencies = {},
+            exports = {}
+          }: {
+            readonly dependencies?: Record<string, string>
+            readonly exports?: Record<string, string>
+          }
+        ): string =>
+          json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
+      )
       const model = { "@x/shop-domain": "workspace:*" }
       const report = yield* inTree(
         {
           ...base,
           "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
-          "packages/shop/domain/package.json": context(
-            "domain",
-            {},
-            {
+          "packages/shop/domain/package.json": context("domain", {
+            dependencies: {},
+            exports: {
               "./ItemStore": "./src/ItemStore.port.ts",
               "./ItemRules": "./src/Item.rules.ts",
               "./Restock": "./src/Restock.policy.ts",
               "./StockView": "./src/Stock.view.ts",
               "./Old": "./src/Old.store.ts"
             }
-          ),
-          "packages/shop/web/package.json": context("web", model),
+          }),
+          "packages/shop/web/package.json": context("web", { dependencies: model }),
           // A port and a policy are closed to a screen, a port under its older ending too; rules and a view are open.
           "packages/shop/web/src/Items.screen.tsx":
             'import { ItemStore } from "@x/shop-domain/ItemStore"\nimport { rules } from "@x/shop-domain/ItemRules"\n' +
@@ -425,7 +444,7 @@ describe("laws boundaries", () => {
             'import type { ItemStore } from "@x/shop-domain/ItemStore"\nexport type Store = ItemStore\n',
           "packages/shop/web/test/Items.test.ts": 'import "@x/shop-domain/ItemStore"\n',
           // The host and the app are who a port is for.
-          "packages/shop/host/package.json": context("host", model),
+          "packages/shop/host/package.json": context("host", { dependencies: model }),
           "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-domain/ItemStore"\nimport "@x/shop-domain/Restock"\n',
           "apps/till/package.json": pkg("@x/till", {}, { dependencies: model }),
           "apps/till/src/main.ts": 'import "@x/shop-domain/ItemStore"\n'
@@ -468,21 +487,40 @@ describe("laws boundaries", () => {
   it.effect(
     "refuses a screen that loads a port through a pattern key, by the kind the pattern resolves to",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const context = (
-        layer: string,
-        dependencies: Record<string, string> = {},
-        exports: Record<string, string> = {}
-      ) =>
-        json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
+      const context: {
+        (options: {
+          readonly dependencies?: Record<string, string>
+          readonly exports?: Record<string, string>
+        }): (layer: string) => string
+        (
+          layer: string,
+          options: {
+            readonly dependencies?: Record<string, string>
+            readonly exports?: Record<string, string>
+          }
+        ): string
+      } = dual(
+        2,
+        (
+          layer: string,
+          {
+            dependencies = {},
+            exports = {}
+          }: {
+            readonly dependencies?: Record<string, string>
+            readonly exports?: Record<string, string>
+          }
+        ): string =>
+          json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
+      )
       const model = { "@x/shop-domain": "workspace:*" }
       const report = yield* inTree(
         {
           ...base,
           "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
-          "packages/shop/domain/package.json": context(
-            "domain",
-            {},
-            {
+          "packages/shop/domain/package.json": context("domain", {
+            dependencies: {},
+            exports: {
               "./package.json": "./package.json",
               "./*.port": "./src/*.port.ts",
               "./*.rules": "./src/*.rules.ts",
@@ -490,8 +528,8 @@ describe("laws boundaries", () => {
               // A longer prefix is read first, as node reads it: this one names a policy under `Stock/`.
               "./Stock/*.view": "./src/Stock/*.policy.ts"
             }
-          ),
-          "packages/shop/web/package.json": context("web", model),
+          }),
+          "packages/shop/web/package.json": context("web", { dependencies: model }),
           "packages/shop/web/src/Items.screen.tsx":
             'import { ItemStore } from "@x/shop-domain/Item/ItemStore.port"\n' +
             'import { rules } from "@x/shop-domain/Item/Item.rules"\n' +
@@ -502,7 +540,7 @@ describe("laws boundaries", () => {
           "packages/shop/web/src/Items.atoms.ts":
             'import type { ItemStore } from "@x/shop-domain/Item/ItemStore.port"\nexport type Store = ItemStore\n',
           "packages/shop/web/test/Items.test.ts": 'import "@x/shop-domain/Item/ItemStore.port"\n',
-          "packages/shop/host/package.json": context("host", model),
+          "packages/shop/host/package.json": context("host", { dependencies: model }),
           "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-domain/Item/ItemStore.port"\n'
         },
         Effect.map(boundaries(), render(boundariesSentence))
@@ -525,27 +563,45 @@ describe("laws boundaries", () => {
   it.effect(
     "still lets the app load a web package's component, value, browser, hook, runtime and main files, and still keeps a domain from opening a hook",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const context = (
-        layer: string,
-        dependencies: Record<string, string> = {},
-        exports: Record<string, string> = {}
-      ) =>
-        json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
+      const context: {
+        (options: {
+          readonly dependencies?: Record<string, string>
+          readonly exports?: Record<string, string>
+        }): (layer: string) => string
+        (
+          layer: string,
+          options: {
+            readonly dependencies?: Record<string, string>
+            readonly exports?: Record<string, string>
+          }
+        ): string
+      } = dual(
+        2,
+        (
+          layer: string,
+          {
+            dependencies = {},
+            exports = {}
+          }: {
+            readonly dependencies?: Record<string, string>
+            readonly exports?: Record<string, string>
+          }
+        ): string =>
+          json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
+      )
       const opened = ["component", "value", "browser", "hook", "runtime", "main"]
       const report = yield* inTree(
         {
           ...base,
           "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
-          "packages/shop/domain/package.json": context(
-            "domain",
-            {},
-            { "./package.json": "./package.json", "./*.hook": "./src/*.hook.ts" }
-          ),
-          "packages/shop/web/package.json": context(
-            "web",
-            {},
-            R.fromEntries(A.map(opened, (kind) => [`./*.${kind}`, `./src/*.${kind}.ts`] as const))
-          ),
+          "packages/shop/domain/package.json": context("domain", {
+            dependencies: {},
+            exports: { "./package.json": "./package.json", "./*.hook": "./src/*.hook.ts" }
+          }),
+          "packages/shop/web/package.json": context("web", {
+            dependencies: {},
+            exports: R.fromEntries(A.map(opened, (kind) => [`./*.${kind}`, `./src/*.${kind}.ts`] as const))
+          }),
           "apps/till/package.json": pkg("@x/till", {}, { dependencies: { "@x/shop-web": "workspace:*" } }),
           "apps/till/src/main.ts":
             'import "@x/shop-web/Items/ItemsTable.component"\nimport "@x/shop-web/Items/values/Filter.value"\n' +
@@ -567,8 +623,12 @@ describe("laws boundaries", () => {
   it.effect(
     "refuses, in a domain and a contract, a key that names one file or a pattern of a kind not opened",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const context = (layer: string, exports: Record<string, unknown>) =>
+      const context: {
+        (exports: Record<string, unknown>): (layer: string) => string
+        (layer: string, exports: Record<string, unknown>): string
+      } = dual(2, (layer: string, exports: Record<string, unknown>) =>
         json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, exports })
+      )
       const report = yield* inTree(
         {
           ...base,
@@ -598,10 +658,22 @@ describe("laws boundaries", () => {
         },
         Effect.map(boundaries(), render(boundariesSentence))
       )
-      const one = (where: string, key: string, layer: string) =>
-        `err:   ${where} exports ${key}, a key that names one file: a ${layer} exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)`
-      const not = (where: string, key: string, layer: string) =>
-        `err:   ${where} exports ${key}: a ${layer}'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a ${layer} (Kinds.schema.ts)`
+      const one: {
+        (key: string, layer: string): (where: string) => string
+        (where: string, key: string, layer: string): string
+      } = dual(
+        3,
+        (where: string, key: string, layer: string) =>
+          `err:   ${where} exports ${key}, a key that names one file: a ${layer} exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)`
+      )
+      const not: {
+        (key: string, layer: string): (where: string) => string
+        (where: string, key: string, layer: string): string
+      } = dual(
+        3,
+        (where: string, key: string, layer: string) =>
+          `err:   ${where} exports ${key}: a ${layer}'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a ${layer} (Kinds.schema.ts)`
+      )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
         one("packages/shop/contract/package.json", "./Described", "contract"),
@@ -619,7 +691,10 @@ describe("laws boundaries", () => {
   it.effect(
     "lets the ontology package use the foundation, the kernel and a context's contract, and nothing else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const contextPkg = (name: string, layer: string) => pkg(name, { family: "context", context: "access", layer }, {})
+      const contextPkg: {
+        (layer: string): (name: string) => string
+        (name: string, layer: string): string
+      } = dual(2, (name: string, layer: string) => pkg(name, { family: "context", context: "access", layer }, {}))
       const ontology = (dependencies: Record<string, string>) =>
         pkg("@x/ontology", { family: "ontology" }, { dependencies })
       const tree = {
@@ -668,27 +743,52 @@ describe("laws boundaries", () => {
   it.effect(
     "refuses a context's domain or host another context's domain, and lets the model's Worker import both",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const contextPkg = (name: string, context: string, layer: string, dependencies: Record<string, string> = {}) =>
-        pkg(name, { family: "context", context, layer }, { dependencies })
+      const contextPkg: {
+        (
+          context: string,
+          layer: string,
+          options: { readonly dependencies?: Record<string, string> }
+        ): (name: string) => string
+        (
+          name: string,
+          context: string,
+          layer: string,
+          options: { readonly dependencies?: Record<string, string> }
+        ): string
+      } = dual(
+        4,
+        (
+          name: string,
+          context: string,
+          layer: string,
+          { dependencies = {} }: { readonly dependencies?: Record<string, string> }
+        ): string => pkg(name, { family: "context", context, layer }, { dependencies })
+      )
       const tree = {
         ...base,
-        "packages/usage/contract/package.json": contextPkg("@x/usage-contract", "usage", "contract"),
+        "packages/usage/contract/package.json": contextPkg("@x/usage-contract", "usage", "contract", {}),
         "packages/usage/domain/package.json": contextPkg("@x/usage-domain", "usage", "domain", {
-          "@x/usage-contract": "workspace:*"
+          dependencies: {
+            "@x/usage-contract": "workspace:*"
+          }
         }),
-        "packages/catalog/contract/package.json": contextPkg("@x/catalog-contract", "catalog", "contract")
+        "packages/catalog/contract/package.json": contextPkg("@x/catalog-contract", "catalog", "contract", {})
       }
       const passing = yield* inTree(
         {
           ...tree,
           "packages/catalog/domain/package.json": contextPkg("@x/catalog-domain", "catalog", "domain", {
-            "@x/catalog-contract": "workspace:*",
-            "@x/kernel": "workspace:*"
+            dependencies: {
+              "@x/catalog-contract": "workspace:*",
+              "@x/kernel": "workspace:*"
+            }
           }),
           "packages/catalog/domain/src/a.ts": 'import "@x/catalog-contract/Import"\nimport "@x/kernel/Ids"\n',
           "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
-            "@x/catalog-domain": "workspace:*",
-            "@x/usage-contract": "workspace:*"
+            dependencies: {
+              "@x/catalog-domain": "workspace:*",
+              "@x/usage-contract": "workspace:*"
+            }
           }),
           "packages/catalog/host/src/a.ts":
             'import "@x/catalog-domain/Model"\nimport "@x/usage-contract/ModelAllowance"\n',
@@ -713,11 +813,15 @@ describe("laws boundaries", () => {
         {
           ...tree,
           "packages/catalog/domain/package.json": contextPkg("@x/catalog-domain", "catalog", "domain", {
-            "@x/usage-domain": "workspace:*"
+            dependencies: {
+              "@x/usage-domain": "workspace:*"
+            }
           }),
           "packages/catalog/domain/src/a.ts": 'import "@x/usage-domain/Allowance"\n',
           "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
-            "@x/usage-domain": "workspace:*"
+            dependencies: {
+              "@x/usage-domain": "workspace:*"
+            }
           }),
           "packages/catalog/host/src/a.ts": 'import "@x/usage-domain/ServerApi"\n'
         },
@@ -790,8 +894,14 @@ describe("laws boundaries", () => {
         },
         Effect.map(boundaries(), render(boundariesSentence))
       )
-      const refused = (where: string, specifier: string) =>
-        `err:   ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
+      const refused: {
+        (specifier: string): (where: string) => string
+        (where: string, specifier: string): string
+      } = dual(
+        2,
+        (where: string, specifier: string) =>
+          `err:   ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
+      )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
         "err:   @x/shop declares @x/scratchpad: nothing depends on the scratchpad. Move what it needs into a package",
@@ -849,8 +959,14 @@ describe("laws boundaries", () => {
         },
         Effect.map(boundaries(), render(boundariesSentence))
       )
-      const refused = (where: string, specifier: string) =>
-        `err:   ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
+      const refused: {
+        (specifier: string): (where: string) => string
+        (where: string, specifier: string): string
+      } = dual(
+        2,
+        (where: string, specifier: string) =>
+          `err:   ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
+      )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
         "err:   the root's package.json declares @x/scratchpad: nothing depends on the scratchpad. Move what it needs into a package",

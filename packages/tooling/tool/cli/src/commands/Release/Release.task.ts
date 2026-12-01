@@ -1213,7 +1213,12 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
   const only = (finding: TagFinding) => ({ findings: A.of(finding), before: O.none<string>() })
   const version = versionOf(tag)
   if (O.isNone(version) || !Str.startsWith("v")(tag)) return only(TagFinding.cases.NotAVersion.make({ tag }))
-  const cannotTell = (step: string, said: string) => only(cannotReadTag(tag)(step, said))
+  const cannotTell: {
+    (
+      said: string
+    ): (step: string) => { readonly findings: A.NonEmptyArray<TagFinding>; readonly before: O.Option<string> }
+    (step: string, said: string): { readonly findings: A.NonEmptyArray<TagFinding>; readonly before: O.Option<string> }
+  } = dual(2, (step: string, said: string) => only(cannotReadTag(tag)(step, said)))
   const notRelease = (why: string) => only(notReleaseCommit(tag)(why))
   const branch = branchOf(version.value)
   const commit = `refs/tags/${tag}^{commit}`
@@ -1332,8 +1337,12 @@ export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
   const { branch } = input
   if (O.isNone(releaseLineOf(branch))) return A.of<TagFinding>(TagFinding.cases.NotAReleaseBranch.make({ branch }))
   const commit = short(input.commit)
-  const cannotTell = (step: string, said: string) =>
+  const cannotTell: {
+    (said: string): (step: string) => A.NonEmptyArray<TagFinding>
+    (step: string, said: string): A.NonEmptyArray<TagFinding>
+  } = dual(2, (step: string, said: string) =>
     A.of<TagFinding>(TagFinding.cases.CannotTell.make({ tag: commit, said: `git could not ${step}: ${said}` }))
+  )
   if (O.isNone(Str.match(/^[0-9a-f]{40}$/)(input.commit))) {
     return cannotTell("read the commit", `"${input.commit}" is not a commit's full hash`)
   }

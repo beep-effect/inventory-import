@@ -375,7 +375,10 @@ describe("the person's own switch of organization", () => {
       const { addressInAnother } = yield* Effect.promise(
         () => import("../../src/web/components/app/AppSidebar.component.tsx")
       )
-      const at = (pathname: string, search: string) => addressInAnother({ pathname, search })
+      const at: {
+        (search: string): (pathname: string) => string
+        (pathname: string, search: string): string
+      } = dual(2, (pathname: string, search: string): string => addressInAnother({ pathname, search }))
       expect([at("/", "?import=5&step=review"), at("/items", "?search=oak&category=tools"), at("/people", "")]).toEqual(
         ["/", "/items", "/people"]
       )
@@ -545,11 +548,14 @@ describe("what is typed, chosen or open", () => {
       )
       const { registry } = t
       /** A state of a screen that is drawn: what the person put in it, and whether it is there. */
-      const held = <A>(atom: Atom.Writable<A>, value: A) => {
+      const held: {
+        <A>(value: A): (atom: Atom.Writable<A>) => () => boolean
+        <A>(atom: Atom.Writable<A>, value: A): () => boolean
+      } = dual(2, <A>(atom: Atom.Writable<A>, value: A): (() => boolean) => {
         registry.mount(atom)
         registry.set(atom, value)
         return () => registry.get(atom) === value
-      }
+      })
       const states = [
         held(addPerson.addOpen, true),
         held(activity.chosenView, O.some("events" as const)),

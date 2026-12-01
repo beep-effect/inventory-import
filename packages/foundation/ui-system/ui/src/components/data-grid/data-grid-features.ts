@@ -179,7 +179,10 @@ interface TableState_DataGridData {
 
 interface TableOptions_DataGridData<TData extends RowData> {
   readOnly?: boolean
-  onDataChange?: (data: TData[], details: DataChangeDetails<TData>) => void
+  readonly onDataChange?: {
+    (details: DataChangeDetails<TData>): (data: TData[]) => void
+    (data: TData[], details: DataChangeDetails<TData>): void
+  }
   batchUpdateDelay?: number
   // Local change: row creation may finish inline or return an Effect.
   createRow?: (details: CreateRowDetails) => TData | null | Effect.Effect<TData | null, string>
@@ -194,11 +197,20 @@ interface TableOptions_DataGridData<TData extends RowData> {
 
 interface Table_DataGridData<TData extends RowData> {
   getIsReadOnly: () => boolean
-  updateCells: (updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[], options?: UpdateCellsOptions) => void
+  readonly updateCells: {
+    (options: UpdateCellsOptions): (updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[]) => void
+    (updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[], options: UpdateCellsOptions): void
+  }
   commitCellUpdates: () => void
-  subscribeCell: (rowId: string, columnId: string, listener: () => void) => () => void
+  readonly subscribeCell: {
+    (columnId: string, listener: () => void): (rowId: string) => () => void
+    (rowId: string, columnId: string, listener: () => void): () => void
+  }
   clearCells: (cells: CellPosition[]) => void
-  addRows: (rows: TData[], options?: AddRowsOptions) => string[]
+  readonly addRows: {
+    (options: AddRowsOptions): (rows: TData[]) => string[]
+    (rows: TData[], options: AddRowsOptions): string[]
+  }
   deleteRows: (rowIds: string[]) => void
   undo: () => number
   redo: () => number
@@ -230,13 +242,18 @@ interface NavigateOptions {
 }
 
 interface Table_DataGridNavigation {
-  getNavigationTarget: (
-    from: CellPosition,
-    direction: NavigationDirection,
-    options?: NavigateOptions
-  ) => CellPosition | null
-  navigate: (direction: NavigationDirection, options?: NavigateOptions) => CellPosition | null
-  scrollToCell: (rowId: string, columnId: string) => void
+  readonly getNavigationTarget: {
+    (direction: NavigationDirection, options: NavigateOptions): (from: CellPosition) => CellPosition | null
+    (from: CellPosition, direction: NavigationDirection, options: NavigateOptions): CellPosition | null
+  }
+  readonly navigate: {
+    (options: NavigateOptions): (direction: NavigationDirection) => CellPosition | null
+    (direction: NavigationDirection, options: NavigateOptions): CellPosition | null
+  }
+  readonly scrollToCell: {
+    (columnId: string): (rowId: string) => void
+    (rowId: string, columnId: string): void
+  }
   getFocusedHeaderColumnId: () => string | null
   setFocusedHeaderColumnId: (updater: Updater<string | null>) => void
 }
@@ -335,7 +352,10 @@ interface TableOptions_DataGridSelection {
 interface Table_DataGridSelection {
   getHasCellRangeSelection: () => boolean
   getHasRowSelection: () => boolean
-  getIsCellSelected: (rowId: string, columnId: string) => boolean
+  readonly getIsCellSelected: {
+    (columnId: string): (rowId: string) => boolean
+    (rowId: string, columnId: string): boolean
+  }
   getSelectedRangeCellCount: () => number
   clearSelection: () => void
   clearRowSelection: () => void
@@ -494,7 +514,7 @@ const dataGridCellEditingFeature: TableFeature = {
           setEditingCell(null)
 
           const direction = options?.moveToNextRow ? "down" : options?.direction
-          if (direction) instance.navigate(direction)
+          if (direction) instance.navigate(direction, {})
         }
       }
     })
@@ -660,15 +680,17 @@ const dataGridDataFeature: TableFeature = {
         fn: () => !!instance.options.readOnly
       },
       table_updateCells: {
-        fn: (updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[], options?: UpdateCellsOptions) =>
-          updateCells(instance, updates, options ?? {})
+        fn: dual(2, (updates: CellUpdate | RowUpdate | (CellUpdate | RowUpdate)[], options: UpdateCellsOptions): void =>
+          updateCells(instance, updates, options)
+        )
       },
       table_commitCellUpdates: {
         fn: () => commitCellUpdates(instance, getCellUpdateStore(instance))
       },
       table_subscribeCell: {
-        fn: (rowId: string, columnId: string, listener: () => void) =>
+        fn: dual(3, (rowId: string, columnId: string, listener: () => void): (() => void) =>
           subscribeCell(instance, rowId, columnId, listener)
+        )
       },
       table_clearCells: {
         fn: (cells: CellPosition[]) =>
@@ -682,8 +704,9 @@ const dataGridDataFeature: TableFeature = {
           )
       },
       table_addRows: {
-        fn: (rows: RowData[], options?: AddRowsOptions) =>
-          runWithReason(instance, "add-rows", () => addRows(instance, rows, options ?? {}))
+        fn: dual(2, (rows: RowData[], options: AddRowsOptions): string[] =>
+          runWithReason(instance, "add-rows", () => addRows(instance, rows, options))
+        )
       },
       table_deleteRows: {
         fn: (rowIds: string[]) => runWithReason(instance, "delete-rows", () => deleteRows(instance, rowIds))
@@ -1590,14 +1613,19 @@ const dataGridNavigationFeature: TableFeature = {
 
     assignTableAPIs("dataGridNavigationFeature", table, {
       table_getNavigationTarget: {
-        fn: (from: CellPosition, direction: NavigationDirection, options?: NavigateOptions) =>
-          getNavigationTarget(instance, from, direction, options ?? {})
+        fn: dual(
+          3,
+          (from: CellPosition, direction: NavigationDirection, options: NavigateOptions): CellPosition | null =>
+            getNavigationTarget(instance, from, direction, options)
+        )
       },
       table_navigate: {
-        fn: (direction: NavigationDirection, options?: NavigateOptions) => navigate(instance, direction, options ?? {})
+        fn: dual(2, (direction: NavigationDirection, options: NavigateOptions): CellPosition | null =>
+          navigate(instance, direction, options)
+        )
       },
       table_scrollToCell: {
-        fn: (rowId: string, columnId: string) => instance.options.onCellScroll?.({ rowId, columnId })
+        fn: dual(2, (rowId: string, columnId: string): void => instance.options.onCellScroll?.({ rowId, columnId }))
       },
       table_getFocusedHeaderColumnId: {
         fn: () => instance.atoms.focusedHeaderColumnId.get()
@@ -1688,10 +1716,13 @@ const getNavigationTarget: {
     // Local change: each direction answers the cell it lands on (null when Tab has nowhere to go), read with the
     // directions' LiteralKit instead of a `switch` that wrote to two variables.
     type Landing = { rowIndex: number; columnId: string } | null
-    const at = (nextRow: number, nextColumn: string = from.columnId): Landing => ({
+    const at: {
+      (nextColumn: string): (nextRow: number) => Landing
+      (nextRow: number, nextColumn: string): Landing
+    } = dual(2, (nextRow: number, nextColumn: string): Landing => ({
       rowIndex: nextRow,
       columnId: nextColumn
-    })
+    }))
     const sideways = (toward: "left" | "right"): Landing => {
       const horizontalIds = options.extend ? dataColumnIds : columnIds
       const columnIndex = horizontalIds.indexOf(from.columnId)
@@ -1701,7 +1732,7 @@ const getNavigationTarget: {
     }
     const pageSideways = (toward: "pageleft" | "pageright"): Landing => {
       const columnIndex = dataColumnIds.indexOf(from.columnId)
-      if (columnIndex === -1) return at(rowIndex)
+      if (columnIndex === -1) return at(rowIndex, from.columnId)
       const step = toward === "pageright" ? HORIZONTAL_PAGE_SIZE : -HORIZONTAL_PAGE_SIZE
       return at(
         rowIndex,
@@ -1722,18 +1753,18 @@ const getNavigationTarget: {
     }
 
     const landing = NavigationDirections.match(direction, {
-      up: () => at(Math.max(0, rowIndex - 1)),
-      down: () => at(Math.min(lastRowIndex, rowIndex + 1)),
+      up: () => at(Math.max(0, rowIndex - 1), from.columnId),
+      down: () => at(Math.min(lastRowIndex, rowIndex + 1), from.columnId),
       left: sideways,
       right: sideways,
       home: () => at(rowIndex, firstDataColumnId ?? from.columnId),
       end: () => at(rowIndex, lastDataColumnId ?? from.columnId),
       "ctrl+home": () => at(0, firstDataColumnId ?? from.columnId),
       "ctrl+end": () => at(lastRowIndex, lastDataColumnId ?? from.columnId),
-      "ctrl+up": () => at(0),
-      "ctrl+down": () => at(lastRowIndex),
-      pageup: () => at(Math.max(0, rowIndex - pageSize)),
-      pagedown: () => at(Math.min(lastRowIndex, rowIndex + pageSize)),
+      "ctrl+up": () => at(0, from.columnId),
+      "ctrl+down": () => at(lastRowIndex, from.columnId),
+      pageup: () => at(Math.max(0, rowIndex - pageSize), from.columnId),
+      pagedown: () => at(Math.min(lastRowIndex, rowIndex + pageSize), from.columnId),
       pageleft: pageSideways,
       pageright: pageSideways,
       tab: tabbed,
@@ -2040,7 +2071,7 @@ const pasteCells: {
             const row = yield* settle(() => createRow({ reason: "paste" }), fallback)
             if (row) newRows.push(row)
           }
-          runWithReason(table, "paste", () => table.addRows(newRows))
+          runWithReason(table, "paste", () => table.addRows(newRows, {}))
           yield* waitForRowCount(table, rowCount + newRows.length)
         }
       }
@@ -2659,7 +2690,7 @@ const dataGridSelectionFeature: TableFeature = {
         fn: () => getHasRowSelection(instance)
       },
       table_getIsCellSelected: {
-        fn: (rowId: string, columnId: string) => {
+        fn: dual(2, (rowId: string, columnId: string): boolean => {
           if (
             !instance.options.enableSingleCellSelection &&
             !getHasCellRangeSelection(instance.atoms.cellSelection.get())
@@ -2671,7 +2702,7 @@ const dataGridSelectionFeature: TableFeature = {
           }
           const row = instance.getRowModel().rowsById[rowId]
           return row?.getAllCellsByColumnId()[columnId]?.getIsSelected() ?? false
-        }
+        })
       },
       table_getSelectedRangeCellCount: {
         fn: () =>

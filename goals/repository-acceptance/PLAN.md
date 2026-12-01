@@ -35,6 +35,28 @@ Steps 1 and 2 are done, and so is everything in step 4 that does not need the ne
 - On screen, signed in as Dana Whitfield of Example Works (test). "Use items_messy.csv": "200 rows read · 20 values fixed for you · "Internal Notes" is not imported (20 rows have a value)", Needs a decision 24, Cannot import 21, Ready 155, All 200, and the button "Import 155, skip 45". These match the README. "Use items_clean.csv": 25 rows read, Needs a decision 0, Ready 25, "Import 25 items".
 - `bun run docs:check` OK.
 
+### Step 1 again, on Alchemy's `bun run dev` (2026-11-30, `e2f5ecc2`)
+
+Run again because its input changed: since #429 `bun run dev` starts the app's own stack on Alchemy's local providers
+(the site on 1337, the model's Worker on 1338, data kept under `.alchemy/`), and the README's quick start says so.
+
+- Fresh clone of `kriegcloud/inventory-import` at `e2f5ecc25251e3ca6707f35b9a8a431aa9aded73`. Through mise
+  2026.11.16: `bun --version` 1.4.4, `node --version` v22.23.4. `bun install --frozen-lockfile`: 536 packages in 4 s.
+- `bun run dev`: `db migrate` applied 105 migrations to a new local database, then "[ModelWorker] ready at" after
+  23 s and "[Website] ready at" after 31 s from the command. Not as the README runs it in one respect: 1337 and 1338
+  were held for other sessions, and the stack has no port setting (each address moves to the next free port, as the
+  README says), so in this clone only, `dev: { port: 1341 }` was added to the site's declaration and the model's
+  `dev.port` set to 1342. Nothing else was changed, and the clone was put back afterwards.
+- On screen (http://localhost:1341), opened signed in as Dana Whitfield, admin of Example Works (test), on "Import
+  items" with "Use items_messy.csv" and "Use items_clean.csv", each with its download link to
+  `/samples/<file>`. "Use items_messy.csv": "200 rows read · 20 values fixed for you · "Internal Notes" is not
+  imported (20 rows have a value)", Needs a decision 24, Cannot import 21, Ready 155, All 200, "Import 155, skip
+  45", and the line "45 won't be imported: Needs a decision 24, Cannot import 21 · 155 to import: Stock value
+  $40,259,038.27, …". "Use items_clean.csv": "25 rows read", Needs a decision 0, Ready 25, All 25, "Import 25
+  items". Both match the README's quick start, so no correction is needed.
+- Both samples are where the README says: `apps/inventory/public/samples/items_messy.csv` (200 items) and
+  `items_clean.csv` (25). `bun run docs:check` OK.
+
 ### Step 2, pin rehearsal (2026-11-29, disposable clone at `1cf3bb4d`)
 
 - Start: tree `47cfff586011c2a1eac1394337523dce45c4952a`, pin `449ba5c` (the head of the library's main). Candidate: `32b476f`, the previous pin, still served by the registry ([compare](https://github.com/alchemy-run/alchemy/compare/449ba5c...32b476f)). `bun install --frozen-lockfile` and `bun run alchemy:check` OK before the move.
@@ -49,9 +71,12 @@ Steps 1 and 2 are done, and so is everything in step 4 that does not need the ne
 
 - `bun run two-reviewers` (`apps/inventory/scripts/two-reviewers.mjs`) starts this checkout's dev server on a free port. It runs on an empty database of its own (`INVENTORY_LOCAL_STATE`, read by `vite.config.ts` and `scripts/migrate-local.mjs`), so the developer's database is never touched. The draft is a five-row file made from the clean sample: rows 1 and 2 (Oak Foam Insert, Poly Label Roll) say "Finished Good", and row 1's first received is "04/06/2024". The shipped messy sample has no group whose rows ask a second question a person settles by hand. Dana uploads the file and presses "Use finished-goods for the 2 ticked". Marcus signs in through the account menu in a context of his own, opens the draft and presses "Use 2024-06-04 (day first) for Oak Foam Insert". Dana then presses "Undo: 2 fixes accepted". After both reload, the script reads both rows on both screens.
 - Failing control (2026-11-29, `1cf3bb4d`, and again rebased on `0e7b6787`): `bun run two-reviewers` exits 1 with 6 differences. On both screens the changed row lost Marcus's date and the group's fix, and nothing names Marcus. The untouched row lost the fix, as it should. Counts: 2 / 3 / 5 fresh, 1 / 4 / 5 after the accept, 2 / 3 / 5 on both screens after the undo and reload. Before the undo, Marcus's screen showed his date and the fix. The same journey played by hand in the browser read the same.
-- `--expect former` holds that behaviour and exits 0. CI's job "Two reviewers on one draft" runs it until the cutover drops the flag, so the job holds "Row 14 stays whole". "Check, test and build" waits for the job.
+- `--expect former` holds that behaviour. Until 27720f95 (2026-11-30) CI's job ran it; now it runs `--expect chosen` (below).
 - Selection: `bun run beep check affects <base> <subjects>` (`CheckAffects.schema.ts`) walks the subjects' dependencies at any depth and adds what every install reads (the lockfile, `vendor/`, `packages/patches/`, the workflow). A subject that names no workspace runs the job and says so. That fired on the rebase: `#130` renamed `*-model` to `*-domain`, and the command printed "runs: no workspace is named @inventory/catalog-model, @inventory/access-model". `test/CheckAffects.test.ts` reads the subjects from `ci.yml` itself. Its cases: the review, the draft's store, a migration and sign-in are selected; `@beep/types`, which no subject depends on directly, is selected; the ontology, `docs/verify.md` and this plan are skipped. 11 cases pass, and they fail with the transitive walk taken out (3) or the install files taken out (1).
-- Waiting for step 3: the passing run, CI without `--expect former`, and the former exception in `packages/catalog/web/test/ReviewModelFold.fold.test.ts` and `docs/verify.md` ("a row's undo under a later group").
+- **Passing run (2026-11-30).** Since 27720f95, CI's job "Two reviewers on one draft" runs `journey two-reviewers --expect chosen` on the local two-Worker stack (`bun run dev:alchemy`, the stack `bun run dev` runs since #429, its state in memory): the review on the model. It passed on main at `190051bf` ([run 46575733139](https://github.com/kriegcloud/inventory-import/actions/runs/46575733139/job/142400592168)), and at `c8d2b595` and `7fd2aaed`, whose runs failed on other jobs. Run here in a disposable clone at `e2f5ecc2` (the site's and the model's dev ports set to 1343 and 1344 in that clone only, since 1337 and 1338 were held), 51 s: "two-reviewers OK  both screens after the reload show the chosen behaviour". Counts 2 / 3 / 5 fresh, 1 / 4 / 5 after the accept and on both screens after the undo and reload. On both screens the changed row shows Marcus's date, the group's fix and his name; the untouched row has neither date nor fix. Dana's screen said "Row 2 was changed by Marcus Oyelaran and stays".
+- **Control on the chosen behaviour (2026-11-30, same clone).** With `staysAfterUndo` (`packages/catalog/web/src/UndoStays.rules.ts`) made to return nothing, the same command exits 1: "Dana's screen after her undo: says the changed row stays is false, wanted true", "two-reviewers FAIL  1 differ from the chosen behaviour". The row half's control is the one above, on the code before the cutover (6 differences). Putting the former undo back into the model was tried and not reached: an undone group laid over a later-decided row in `fold`, and that row's own decision dropped in `DraftRows.projection.ts`'s `foldAt`, each left the reloaded rows as they were (the second only lost the sentence), because the rows the screen reloads are the ones the projection stores, read by `ImportReview.query.ts`. Neither change is committed.
+- **Selection (2026-11-30).** The job now asks `bun run beep check profile two-reviewers "$BASE"` (`CheckProfile.command.ts`), which replaced `check affects`. `packages/tooling/tool/cli/test/CheckProfile.test.ts`, 38 of 38: the review, the draft's store, a migration, sign-in, `@beep/types` (no subject depends on it directly), the model's Worker and `InventoryDev.stack.ts` run the job; the ontology does not; `docs/verify.md` now runs it, as a document `@inventory/catalog-domain`'s tasks read. Not rerun: the cases with the transitive walk or the install files taken out.
+- Waiting for step 3 (web-23, undo and redo as acts): the former exception in `packages/catalog/web/test/ReviewModelFold.fold.test.ts` ("Today's `act` differs here", above the case "a row's undo under a later group is refused naming the group, and taken once the group is taken back") and `docs/verify.md` ("Today's `act` differs there").
 
 ### Step 5, the dedicated organization (2026-11-29, staging at `975628d2`)
 

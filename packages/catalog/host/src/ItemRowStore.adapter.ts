@@ -125,28 +125,30 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
       return owner.value.organizationId
     })
 
-    const statementsOf = (
-      write: ItemRowWrite,
-      organizationId: string
-    ): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> => {
-      const place: WritePlace = write.place
-      const item = itemOf(write)
-      const pending = (query: Statement.Statement<unknown>) =>
-        D1.statement({ Request: S.Void, Result: NoRows, execute: () => query })(undefined)
-      const fresh = sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
+    const statementsOf: {
+      (organizationId: string): (write: ItemRowWrite) => ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>>
+      (write: ItemRowWrite, organizationId: string): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>>
+    } = dual(
+      2,
+      (write: ItemRowWrite, organizationId: string): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> => {
+        const place: WritePlace = write.place
+        const item = itemOf(write)
+        const pending = (query: Statement.Statement<unknown>) =>
+          D1.statement({ Request: S.Void, Result: NoRows, execute: () => query })(undefined)
+        const fresh = sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
         AND projection = ${projection} AND stream = ${place.stream} AND seq = ${place.seq})`
-      const record = D1.statement({
-        Request: S.Struct({ fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
-        Result: NoRows,
-        execute: ({ fields, version }) => sql`UPDATE itemRow SET fields = ${fields}, version = ${version}
+        const record = D1.statement({
+          Request: S.Struct({ fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
+          Result: NoRows,
+          execute: ({ fields, version }) => sql`UPDATE itemRow SET fields = ${fields}, version = ${version}
           WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`
-      })
-      const made = ItemRowWrite.match(write, {
-        Created: ({ row }) => [
-          D1.statement({
-            Request: ItemRow,
-            Result: NoRows,
-            execute: (row) => sql`INSERT INTO itemRow
+        })
+        const made = ItemRowWrite.match(write, {
+          Created: ({ row }) => [
+            D1.statement({
+              Request: ItemRow,
+              Result: NoRows,
+              execute: (row) => sql`INSERT INTO itemRow
             (organizationId, item, createdBy, importId, confirm, sourceRow, sourcePart, fields, version)
             SELECT ${organizationId}, ${row.item}, ${row.createdBy}, ${row.importId}, ${row.confirm}, ${row.row},
               ${row.part}, ${row.fields}, ${row.version}
@@ -155,40 +157,41 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
               createdBy = excluded.createdBy, importId = excluded.importId, confirm = excluded.confirm,
               sourceRow = excluded.sourceRow, sourcePart = excluded.sourcePart, fields = excluded.fields,
               version = excluded.version`
-          })(row)
-        ],
-        Replaced: ({ copy, fields, version }) => [
-          record({ fields, version }),
-          D1.statement({
-            Request: S.Struct({ ...ReplacedCopy.fields, restored: S.BooleanFromBit }),
-            Result: NoRows,
-            execute: (copy) => sql`INSERT INTO itemRowCopy
+            })(row)
+          ],
+          Replaced: ({ copy, fields, version }) => [
+            record({ fields, version }),
+            D1.statement({
+              Request: S.Struct({ ...ReplacedCopy.fields, restored: S.BooleanFromBit }),
+              Result: NoRows,
+              execute: (copy) => sql`INSERT INTO itemRowCopy
               (organizationId, item, stream, seq, importId, confirm, replacedById, fields, version, replacedBy, restored)
               SELECT ${organizationId}, ${item}, ${place.stream}, ${place.seq}, ${copy.importId}, ${copy.confirm},
                 ${copy.by}, ${copy.fields}, ${copy.version}, ${copy.replacedBy}, ${copy.restored}
               WHERE ${fresh}
               ON CONFLICT (organizationId, item, stream, seq) DO NOTHING`
-          })(copy)
-        ],
-        // The copy is marked against the version the row is on before the restore, so it goes first.
-        Restored: ({ importId, fields, version }) => [
-          pending(sql`UPDATE itemRowCopy SET restored = 1
+            })(copy)
+          ],
+          // The copy is marked against the version the row is on before the restore, so it goes first.
+          Restored: ({ importId, fields, version }) => [
+            pending(sql`UPDATE itemRowCopy SET restored = 1
             WHERE organizationId = ${organizationId} AND item = ${item} AND importId = ${importId} AND restored = 0
               AND replacedBy = (SELECT version FROM itemRow WHERE organizationId = ${organizationId} AND item = ${item})
               AND ${fresh}`),
-          record({ fields, version })
-        ],
-        Removed: () => [
-          pending(sql`DELETE FROM itemRow WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`)
-        ]
-      })
-      return [
-        ...made,
-        pending(sql`INSERT INTO projectionMarker (organizationId, projection, stream, seq, importId)
+            record({ fields, version })
+          ],
+          Removed: () => [
+            pending(sql`DELETE FROM itemRow WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`)
+          ]
+        })
+        return [
+          ...made,
+          pending(sql`INSERT INTO projectionMarker (organizationId, projection, stream, seq, importId)
           VALUES (${organizationId}, ${projection}, ${place.stream}, ${place.seq}, ${item})
           ON CONFLICT (organizationId, projection, stream, seq) DO NOTHING`)
-      ]
-    }
+        ]
+      }
+    )
 
     const write: ItemRowStoreShape["write"] = Effect.fn("ItemRowStore.write")(function* (
       writes: ReadonlyArray<ItemRowWrite>

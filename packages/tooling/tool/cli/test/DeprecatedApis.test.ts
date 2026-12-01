@@ -410,7 +410,15 @@ export const framed = <iframe title="Frame" frameBorder={0} />
     patience
   )
 
-  const loosened = (extra: Readonly<Record<string, unknown>>, rule = "error") =>
+  const loosened: {
+    (options: {
+      readonly rule?: string
+    }): (extra: Readonly<Record<string, unknown>>) => Effect.Effect<ReadonlyArray<string>, RepoError>
+    (
+      extra: Readonly<Record<string, unknown>>,
+      options: { readonly rule?: string }
+    ): Effect.Effect<ReadonlyArray<string>, RepoError>
+  } = dual(2, (extra: Readonly<Record<string, unknown>>, { rule = "error" }: { readonly rule?: string }) =>
     said(
       {
         "packages/use/src/Use.ts": `import { old } from "@x/lib/Lib"\nexport const value = old\n`,
@@ -424,6 +432,7 @@ export const framed = <iframe title="Frame" frameBorder={0} />
       },
       {}
     )
+  )
   const unchecked = Str.takeLeft(170)(
     "err: deprecated:check FAIL  .oxlintrc.deprecated-apis.jsonc must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: "
   )
@@ -433,18 +442,18 @@ export const framed = <iframe title="Frame" frameBorder={0} />
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answers = yield* Effect.forEach(
         [
-          loosened({ ignorePatterns: ["packages/use/**"] }),
-          loosened({ overrides: [{ files: ["packages/use/**"], rules: { "typescript/no-deprecated": "off" } }] }),
-          loosened({ extends: ["./other.json"] }),
-          loosened({}, "warn"),
-          loosened({ rules: { "typescript/no-deprecated": "error", "no-console": "off" } })
+          loosened({ ignorePatterns: ["packages/use/**"] }, {}),
+          loosened({ overrides: [{ files: ["packages/use/**"], rules: { "typescript/no-deprecated": "off" } }] }, {}),
+          loosened({ extends: ["./other.json"] }, {}),
+          loosened({}, { rule: "warn" }),
+          loosened({ rules: { "typescript/no-deprecated": "error", "no-console": "off" } }, {})
         ],
         (answer) => answer,
         { concurrency: 1 }
       )
       expect(A.map(answers, A.map(Str.takeLeft(170)))).toEqual(A.makeBy(5, () => [unchecked]))
       // The profile as it must be still finds the use: the five above differ from it in one thing each.
-      const exact = yield* loosened({})
+      const exact = yield* loosened({}, {})
       expect(exact).toEqual([refused, "err: packages/use/src/Use.ts:2:22  `old` is deprecated. use next"])
     }),
     patience * 2
@@ -472,8 +481,14 @@ export const glued = old
 // ${off("oxlint", "-next-line", { rules: "typescript/no-deprecated-thing" })}
 export const another = next
 `)
-      const silenced = (line: number, written: string) =>
-        `err: deprecated:check FAIL  packages/use/src/Use.tsx:${line} turns the rule off (${written}): no comment does. Move to what the note names`
+      const silenced: {
+        (written: string): (line: number) => string
+        (line: number, written: string): string
+      } = dual(
+        2,
+        (line: number, written: string) =>
+          `err: deprecated:check FAIL  packages/use/src/Use.tsx:${line} turns the rule off (${written}): no comment does. Move to what the note names`
+      )
       expect(lines).toEqual([
         silenced(2, off("eslint", "-next-line", {})),
         silenced(4, off("oxlint", "-next-line", {})),
@@ -498,8 +513,14 @@ export const header = \`
 /** Never write // ${off("eslint", "-next-line", { rules: "typescript/no-deprecated" })} here. */
 export const value = next
 `)
-      const silenced = (line: number, written: string) =>
-        `err: deprecated:check FAIL  packages/use/src/Use.tsx:${line} turns the rule off (${written}): no comment does. Move to what the note names`
+      const silenced: {
+        (written: string): (line: number) => string
+        (line: number, written: string): string
+      } = dual(
+        2,
+        (line: number, written: string) =>
+          `err: deprecated:check FAIL  packages/use/src/Use.tsx:${line} turns the rule off (${written}): no comment does. Move to what the note names`
+      )
       expect(lines).toEqual([
         silenced(3, off("eslint", "-next-line", {})),
         silenced(5, off("eslint", "-next-line", {}))

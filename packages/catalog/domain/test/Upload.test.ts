@@ -8,6 +8,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -293,16 +294,33 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: t
       Effect.Services<typeof importsEndpoints>
     > {
       const imports = yield* importsEndpoints
-      const begin = (member: Member, key: string) =>
+      type Begun = Effect.Effect<
+        Result.Result.Success<Effect.Success<ReturnType<typeof imports.beginUpload>>>,
+        | Effect.Error<ReturnType<typeof imports.beginUpload>>
+        | Result.Result.Failure<Effect.Success<ReturnType<typeof imports.beginUpload>>>
+      >
+      const begin: {
+        (key: string): (member: Member) => Begun
+        (member: Member, key: string): Begun
+      } = dual(2, (member: Member, key: string): Begun =>
         imports
           .beginUpload({
             payload: { key: UploadKey.make(key), head: UploadHead.make(uploadHead), rowCount: 1, chunkCount: 1 }
           })
           .pipe(as(member), Effect.flatMap(Effect.fromResult))
+      )
       const first = yield* begin(marcus, "first-pending")
       const other = yield* begin(elena, "other-pending")
-      const put = (member: Member, id: typeof first.id) =>
+      type Put = Effect.Effect<
+        Effect.Success<ReturnType<typeof imports.putChunk>>,
+        Effect.Error<ReturnType<typeof imports.putChunk>>
+      >
+      const put: {
+        (id: typeof first.id): (member: Member) => Put
+        (member: Member, id: typeof first.id): Put
+      } = dual(2, (member: Member, id: typeof first.id): Put =>
         imports.putChunk({ params: { id }, payload: originalPiece }).pipe(as(member))
+      )
       yield* TestClock.adjust(`${abandonedAfterMinutes} minutes`)
       yield* begin(marcus, "cutoff-pending")
       const atCutoff = yield* put(marcus, first.id).pipe(Effect.flatMap(Effect.fromResult))

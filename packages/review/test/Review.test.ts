@@ -522,14 +522,22 @@ describe("one undo step per accept", () => {
 
 describe("a press as the act it hands on", () => {
   const step = "step-1"
-  const acts = (state: ReviewState, action: Action) => actsOf({ action, outcome: run(state, action), step })
-  const only = (state: ReviewState, action: Action): Act => {
+  const acts: {
+    (action: Action): (state: ReviewState) => ReadonlyArray<Act>
+    (state: ReviewState, action: Action): ReadonlyArray<Act>
+  } = dual(2, (state: ReviewState, action: Action): ReadonlyArray<Act> =>
+    actsOf({ action, outcome: run(state, action), step })
+  )
+  const only: {
+    (action: Action): (state: ReviewState) => Act
+    (state: ReviewState, action: Action): Act
+  } = dual(2, (state: ReviewState, action: Action): Act => {
     const made = acts(state, action)
     expect(made).toHaveLength(1)
     const act = made[0]
     assertDefined(act)
     return act
-  }
+  })
 
   it("says for every row it wrote what it did to it and the row's whole decision after it", () => {
     const outcome = run(emptyState, Action.cases.acceptGroup.make({ groupId: "unit:each", except: [] }))
@@ -1036,7 +1044,7 @@ describe("the first screen and the confirm step", () => {
       list: visible({ kind: O.none(), views: all, filter: "needs" }),
       groups: waitingGroups({ kind: O.none(), views: all }),
       problemKinds,
-      collapsed: (_kind, hasGroups) => !hasGroups
+      collapsed: dual(2, (_kind: ProblemKind, hasGroups: boolean): boolean => !hasGroups)
     })
     expect(
       A.map(A.filter(lines, Entry.guards.kind), (line) =>
@@ -1316,7 +1324,7 @@ describe("the approved standards", () => {
       list: visible({ kind: O.none(), views: views(start), filter: "needs" }),
       groups: waitingGroups({ kind: O.none(), views: views(start) }),
       problemKinds,
-      collapsed: () => false
+      collapsed: dual(2, (_kind: ProblemKind, _hasGroups: boolean): boolean => false)
     })
     const safe = A.flatMap(lines, (line) => (Entry.guards.kind(line) ? line.safe : []))
     expect(safe).toHaveLength(17)
@@ -1444,7 +1452,10 @@ describe("records with a parent: label, choices, rowAction, and undo across view
       state,
       recheck: O.some(recheckLine)
     })
-  const lineRun = (state: ReviewState, action: Action) =>
+  const lineRun: {
+    (action: Action): (state: ReviewState) => Outcome
+    (state: ReviewState, action: Action): Outcome
+  } = dual(2, (state: ReviewState, action: Action): Outcome =>
     act({
       columns: lineColumns,
       fixable: fixableBy([]),
@@ -1454,16 +1465,20 @@ describe("records with a parent: label, choices, rowAction, and undo across view
       action,
       recheck: O.some(recheckLine)
     })
+  )
   const lineOf = (kind: string): ReviewRow => {
     const row = A.findFirst(lines, (candidate) => O.exists(candidate.problem, (problem) => problem.kind === kind))
     assertTrue(O.isSome(row), `no ${kind} line in the gallery's jobs`)
     return row.value
   }
-  const lineView = (state: ReviewState, rowId: string) => {
+  const lineView: {
+    (rowId: string): (state: ReviewState) => RowView
+    (state: ReviewState, rowId: string): RowView
+  } = dual(2, (state: ReviewState, rowId: string): RowView => {
     const view = A.findFirst(lineViews(state), (candidate) => candidate.row.id === rowId)
     assertTrue(O.isSome(view), `no line ${rowId}`)
     return view.value
-  }
+  })
   const extra = { label: "Leave job J-2045 out", onSelect: () => undefined }
 
   it("the sample has three kinds of question on its lines", () => {
@@ -1667,8 +1682,12 @@ describe("records with a parent: label, choices, rowAction, and undo across view
   })
 
   it("the page counts the jobs from the person's answers, not the region", () => {
-    const tally = (state: ReviewState, leftOut: ReadonlyArray<string>) =>
+    const tally: {
+      (leftOut: ReadonlyArray<string>): (state: ReviewState) => ReadonlyArray<string>
+      (state: ReviewState, leftOut: ReadonlyArray<string>): ReadonlyArray<string>
+    } = dual(2, (state: ReviewState, leftOut: ReadonlyArray<string>): ReadonlyArray<string> =>
       A.map(reviewJobs({ jobs, decisions: saved(state), leftOut }), (review) => review.status)
+    )
     const statuses = (list: ReadonlyArray<string>) => [
       A.filter(list, (status) => status === "ready").length,
       A.filter(list, (status) => status === "waiting").length

@@ -9,6 +9,7 @@
 
 import { useAtom } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -16,6 +17,7 @@ import { createColumnHelper } from "@tanstack/react-table"
 
 import { DataGrid } from "@inventory/ui/components/data-grid/data-grid"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import type { DataChangeDetails } from "@inventory/ui/components/data-grid/data-grid-types"
 import { useDataGrid } from "@inventory/ui/components/data-grid/use-data-grid"
 
 /** One row: the same four values twice, the second set for the columns with their own `cell`. */
@@ -90,7 +92,7 @@ export default function GridGallery() {
     data: A.copy(data),
     columns,
     getRowId: rowId,
-    onDataChange: setData
+    onDataChange: dual(2, (next: GridRow[], _details: DataChangeDetails<GridRow>): void => setData(next))
   })
   return (
     <main className="flex flex-col gap-4 p-4">

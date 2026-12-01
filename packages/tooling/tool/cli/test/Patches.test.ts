@@ -293,8 +293,14 @@ describe("patches check", () => {
         }),
         checked
       )
-      const notWaiting = (file: string, task: string) =>
-        `err: ${file}: the task "${task}" does not wait for //#patches:installed, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "//#patches:installed" to its dependsOn, or to a task it depends on`
+      const notWaiting: {
+        (task: string): (file: string) => string
+        (file: string, task: string): string
+      } = dual(
+        2,
+        (file: string, task: string) =>
+          `err: ${file}: the task "${task}" does not wait for //#patches:installed, so it can run on an install that is behind the patches and be replayed after \`bun install\` as if it had run with them. Add "//#patches:installed" to its dependsOn, or to a task it depends on`
+      )
       expect(lines).toEqual([
         notWaiting("turbo.json", "prove"),
         notWaiting("turbo.json", "fold"),
@@ -506,15 +512,25 @@ describe("patches prove", () => {
     const findings = yield* patchesProve()
     return printed(render(patchesProveSentence)(findings))
   })
-  const expects = (what: string, how: "toBe" | "not.toBe" = "toBe") =>
-    `import { expect, it } from "vitest"\nimport { said } from "left"\n\nit("says it", () => {\n  expect(said).${how}("${what}")\n})\n`
-  const two = (second: string, files: Tree): Tree =>
+  const expects: {
+    (options: { readonly how?: "toBe" | "not.toBe" }): (what: string) => string
+    (what: string, options: { readonly how?: "toBe" | "not.toBe" }): string
+  } = dual(
+    2,
+    (what: string, { how = "toBe" }: { readonly how?: "toBe" | "not.toBe" }) =>
+      `import { expect, it } from "vitest"\nimport { said } from "left"\n\nit("says it", () => {\n  expect(said).${how}("${what}")\n})\n`
+  )
+  const two: {
+    (files: Tree): (second: string) => Tree
+    (second: string, files: Tree): Tree
+  } = dual(2, (second: string, files: Tree): Tree =>
     registry({
       "packages/patches/left/02-second.patch": second,
       "packages/patches/left.patch": patch("1.0.0") + second,
       "node_modules/left/package.json": json({ name: "left", version: "1.0.0", type: "module", main: "index.js" }),
       ...files
     })
+  )
 
   it.effect(
     "leaves out one patch at a time: a patch that names another's test is not shown to be needed",
@@ -522,7 +538,7 @@ describe("patches prove", () => {
       const lines = yield* inTree(
         two(header("1.0.0", {}) + otherDiff("x", "y"), {
           "node_modules/left/other.js": otherSays("y"),
-          "packages/patches/test/left/SaysB.test.ts": expects("b")
+          "packages/patches/test/left/SaysB.test.ts": expects("b", {})
         }),
         proved
       )
@@ -542,8 +558,8 @@ describe("patches prove", () => {
       const lines = yield* inTree(
         two(onTop, {
           "node_modules/left/index.js": says("c"),
-          "packages/patches/test/left/SaysB.test.ts": expects("a", "not.toBe"),
-          "packages/patches/test/left/second/SaysC.test.ts": expects("c")
+          "packages/patches/test/left/SaysB.test.ts": expects("a", { how: "not.toBe" }),
+          "packages/patches/test/left/second/SaysC.test.ts": expects("c", {})
         }),
         proved
       )
@@ -561,8 +577,8 @@ describe("patches prove", () => {
       const lines = yield* inTree(
         two(onTop, {
           "node_modules/left/index.js": says("c"),
-          "packages/patches/test/left/SaysB.test.ts": expects("c"),
-          "packages/patches/test/left/second/SaysC.test.ts": expects("c")
+          "packages/patches/test/left/SaysB.test.ts": expects("c", {}),
+          "packages/patches/test/left/second/SaysC.test.ts": expects("c", {})
         }),
         proved
       )

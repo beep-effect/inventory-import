@@ -439,7 +439,10 @@ interface Deciding {
   readonly decisionOf: (rowId: string) => O.Option<RowDecision>
   readonly has: (rowId: string) => boolean
   /** Writes one row: its decision after the press, and what the press did to it. */
-  readonly set: (rowId: string, decision: RowDecision, patch: Patch) => void
+  readonly set: {
+    (decision: RowDecision, patch: Patch): (rowId: string) => void
+    (rowId: string, decision: RowDecision, patch: Patch): void
+  }
   readonly written: () => number
   /** Accepting a fix: an undone rule fix goes back into force, a proposal is marked accepted. */
   readonly accept: (view: RowView) => void
@@ -476,9 +479,9 @@ const decide: {
   const decisionOf = (rowId: string): O.Option<RowDecision> => HashMap.get(state.decisions, rowId)
   // What the press did to each row it wrote, and the rows in the order it first wrote them.
   const next = MutableHashMap.empty<string, Outcome["written"][number]>()
-  const set = (rowId: string, decision: RowDecision, patch: Patch): void => {
+  const set: Deciding["set"] = dual(3, (rowId: string, decision: RowDecision, patch: Patch): void => {
     MutableHashMap.set(next, rowId, { row: rowId, decision, patch })
-  }
+  })
   const accept = (view: RowView): void => {
     const proposed = O.flatMap(view.problem, (problem) => problem.fix)
     if (view.status !== "needs" || O.isNone(proposed)) return

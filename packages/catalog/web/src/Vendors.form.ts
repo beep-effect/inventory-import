@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -112,5 +113,7 @@ export const vendorsAcross: ReadonlyArray<Across<VendorsValues>> = [
 export const vendorsForm = catalogForms.make({
   schema: VendorsForm,
   across: vendorsAcross,
-  submit: (read) => Effect.succeed(vendorsCell(read.vendors))
+  submit: dual(2, (read: VendorsForm, _context: { readonly values: VendorsValues }) =>
+    Effect.succeed(vendorsCell(read.vendors))
+  )
 })

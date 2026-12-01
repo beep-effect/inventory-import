@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -64,7 +64,10 @@ export type Context = {
   /** The item the organization already has under this SKU key, if any. A hash lookup: a file can hold 50,000 rows. */
   readonly storedOf: (key: string) => O.Option<ItemFields>
   /** How many rows have exactly this text in this field. */
-  readonly countOf: (field: Field, text: string) => number
+  readonly countOf: {
+    (text: string): (field: Field) => number
+    (field: Field, text: string): number
+  }
   /** How many rows have a value in this field at all. */
   readonly filledOf: (field: Field) => number
   /** How each date column's own rows settle "03/04": rows that can only be day first, and only month first. */
@@ -125,11 +128,17 @@ export const makeContext = (input: {
     A.map(fields, (field) => [field, A.groupBy(rows, (row) => `v:${row.file[field]}`)] as const)
   )
   // A text no row has is in no tally: nothing found counts as no rows.
-  const countOf = (field: Field, text: string): number =>
-    O.match(
-      O.flatMap(R.get(tallies, field), (tally) => R.get(tally, `v:${text}`)),
-      { onNone: A.empty, onSome: identity }
-    ).length
+  const countOf: {
+    (text: string): (field: Field) => number
+    (field: Field, text: string): number
+  } = dual(
+    2,
+    (field: Field, text: string): number =>
+      O.match(
+        O.flatMap(R.get(tallies, field), (tally) => R.get(tally, `v:${text}`)),
+        { onNone: A.empty, onSome: identity }
+      ).length
+  )
   const filledOf = (field: Field): number => rows.length - countOf(field, "")
   const orderOf = (field: DateField) => {
     // Only dates written in numbers say which comes first: "Jun 19, 2024" has one reading and settles nothing.

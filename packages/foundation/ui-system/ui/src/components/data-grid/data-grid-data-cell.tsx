@@ -47,7 +47,10 @@ interface DataGridDataCellProps<TData extends RowData> extends DataGridCellProps
 
 /** What one cell on screen keeps between draws: whether it is a preview and the row it was last drawn for. */
 interface CellKept {
-  readonly isPreview: (rowId: string, isScrolling: boolean) => boolean
+  readonly isPreview: {
+    (isScrolling: boolean): (rowId: string) => boolean
+    (rowId: string, isScrolling: boolean): boolean
+  }
 }
 
 /** A cell's `CellKept`, made for each instance (its `useId`) and let go when the cell leaves the screen. */
@@ -60,7 +63,7 @@ const cellKept = Atom.family((_instance: string) =>
       // is drawn for another row while scrolling, kept until scrolling ends whatever row it is drawn for next; a full
       // cell once scrolling ends. Each step leaves the state where the same draw finds it, so a draw React repeats
       // gives the same answer.
-      isPreview: (rowId, isScrolling) => {
+      isPreview: dual(2, (rowId: string, isScrolling: boolean): boolean => {
         if (drawnFor === undefined) {
           drawnFor = rowId
           previewing = isScrolling
@@ -71,7 +74,7 @@ const cellKept = Atom.family((_instance: string) =>
         }
         if (previewing && !isScrolling) previewing = false
         return previewing
-      }
+      })
     }
   }).pipe(Atom.setIdleTTL(0))
 )
@@ -175,7 +178,10 @@ function DataGridDataCellImpl<TData extends RowData>({ isScrolling, ...props }: 
 }
 
 interface DataGridWrittenCellProps<TData extends RowData> extends DataGridCellProps<TData> {
-  writeCell: (element: HTMLElement, value: unknown) => void
+  writeCell: {
+    (value: unknown): (element: HTMLElement) => void
+    (element: HTMLElement, value: unknown): void
+  }
 }
 
 function DataGridWrittenCell<TData extends RowData>({ writeCell, ...props }: DataGridWrittenCellProps<TData>) {

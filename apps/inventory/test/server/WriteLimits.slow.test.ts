@@ -631,7 +631,10 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
       const beforeOption = found
       assertTrue(O.isSome(beforeOption), "expected before to be present")
       const before = beforeOption.value
-      const write = (confirm: string, read: ItemsAsRead) =>
+      const write: {
+        (read: ItemsAsRead): (confirm: string) => ConfirmWrite
+        (confirm: string, read: ItemsAsRead): ConfirmWrite
+      } = dual(2, (confirm: string, read: ItemsAsRead): ConfirmWrite =>
         ConfirmWrite.make({
           draft: id,
           fileName: "large.csv",
@@ -652,6 +655,7 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
             createdAt: now
           })
         })
+      )
       // The last of the 150,000 created rows is not the one there: nothing is written.
       const other = ItemsAsRead.make({
         ...everything,

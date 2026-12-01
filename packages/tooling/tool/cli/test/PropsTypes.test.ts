@@ -10,6 +10,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -264,7 +265,10 @@ export function Why(props: WhyProps) { return <b /> }
   )
 
   it("never tells a type built on <Component>Props to be aliased as itself, and asks a nameless default export for a name", () => {
-    const sentence = (component: string, fault: "written" | "misnamed" | "anonymous", written: string) =>
+    const sentence: {
+      (fault: "written" | "misnamed" | "anonymous", written: string): (component: string) => ReadonlyArray<string>
+      (component: string, fault: "written" | "misnamed" | "anonymous", written: string): ReadonlyArray<string>
+    } = dual(3, (component: string, fault: "written" | "misnamed" | "anonymous", written: string) =>
       printed(
         render(propsTypesSentence)([
           PropsTypesFinding.cases.At.make({
@@ -275,6 +279,7 @@ export function Why(props: WhyProps) { return <b /> }
           })
         ])
       )
+    )
     const folded = (written: string) => [
       `err: packages/stock/web/src/Panel.component.tsx:3  Panel takes ${written}, a type built on PanelProps: write what it adds in the declaration of PanelProps in this file (or give the base type another name), so its first parameter is PanelProps alone; ${standard}`
     ]

@@ -96,10 +96,14 @@ describe("version-sync", () => {
   it.effect(
     "Effect's packages, the documents and what vendor sync writes follow the `effect` every package states",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const vendorSync = (effect: string, vitest: string) =>
+      const vendorSync: {
+        (vitest: string): (effect: string) => string
+        (effect: string, vitest: string): string
+      } = dual(2, (effect: string, vitest: string) =>
         lines([
           `const kit = [["effect", "${effect}"] as const, ["@effect/vitest", "${effect}"], ["vitest", "${vitest}"]]`
         ])
+      )
       const cli = (effect: string) =>
         json({
           name: "@beep/repo-cli",

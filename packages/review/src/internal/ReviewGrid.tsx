@@ -53,7 +53,10 @@ export type { Density, GroupActions, RowActions } from "../ReviewRegion.atoms.ts
 /** A column that could not be found in the file: the choice sits in its own header, where the values will appear. */
 function MatchSelect(props: {
   readonly column: ReviewColumn
-  readonly onMatch: (columnId: string, source: string) => void
+  readonly onMatch: {
+    (source: string): (columnId: string) => void
+    (columnId: string, source: string): void
+  }
 }) {
   return O.match(O.filter(props.column.match, isColumnMatchUnmatched), {
     onNone: () => null,
@@ -88,7 +91,7 @@ type GridProps = {
   readonly caption: string
   /** One row across the table when the filter has nothing to show. */
   readonly empty: React.ReactNode
-  readonly onMatch: ((columnId: string, source: string) => void) | undefined
+  readonly onMatch: NonNullable<ReviewRegionProps["onMatchColumn"]> | undefined
   /** The caller's own form for a value the person has to give: read when a row is drawn. */
   readonly cellEditor: O.Option<NonNullable<ReviewRegionProps["cellEditor"]>>
   /** Inside a card: the card's edge is the gutter, and the frame draws no rules of its own above and below. */

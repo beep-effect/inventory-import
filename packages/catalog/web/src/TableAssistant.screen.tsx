@@ -97,7 +97,10 @@ export type AssistedTable = {
 
 type TableView = {
   read(): ViewState
-  write(before: ViewState, next: ViewState): void
+  readonly write: {
+    (next: ViewState): (before: ViewState) => void
+    (before: ViewState, next: ViewState): void
+  }
 }
 
 /** Reads and writes the parts of a table's view the assistant may change. */
@@ -117,7 +120,7 @@ export const useTableView: {
       search: P.isString(search) ? search : ""
     })
   },
-  write: (before: ViewState, next: ViewState) => {
+  write: dual(2, (before: ViewState, next: ViewState): void => {
     if (!sameSorting(before.sorting, next.sorting)) table.setSorting([...next.sorting])
     if (!sameFilters(before.filters, next.filters)) {
       table.setColumnFilters(A.map(next.filters, (filter) => ({ ...filter })))
@@ -126,7 +129,7 @@ export const useTableView: {
       table.setColumnVisibility({ ...next.visibility })
     }
     if (searchable && before.search !== next.search) table.setGlobalFilter(next.search)
-  }
+  })
 }))
 
 /** The columns the assistant has hidden or shown, kept from before a refresh, for the table's first state. */
@@ -356,7 +359,10 @@ export function TableAssistant(props: {
   useAtomMount(askAssistant)
 
   // Added to the conversation as it stands when the answer lands, not as it stood when the question was asked.
-  const record = (entry: Entry, visibility: O.Option<Readonly<Record<string, boolean>>>) => {
+  const record: {
+    (visibility: O.Option<Readonly<Record<string, boolean>>>): (entry: Entry) => void
+    (entry: Entry, visibility: O.Option<Readonly<Record<string, boolean>>>): void
+  } = dual(2, (entry: Entry, visibility: O.Option<Readonly<Record<string, boolean>>>): void => {
     const now = registry.get(conversationAtom)
     registry.set(
       conversationAtom,
@@ -366,7 +372,7 @@ export function TableAssistant(props: {
         visibility: { ...O.match(visibility, { onNone: () => now.visibility, onSome: (visibility) => visibility }) }
       })
     )
-  }
+  })
 
   const send = (words: string) =>
     O.map(readPrompt(words), (typed) => {
@@ -477,42 +483,59 @@ export function TableAssistant(props: {
       })
     })
 
-  const update = (
-    id: string,
-    change: (entry: Entry, now: ViewState) => { readonly entry: Entry; readonly next: ViewState }
-  ) => {
-    const now = view.read()
-    // The changed entry's next view is carried out of the walk; every other entry stays as it is.
-    const [next, entries] = A.mapAccum(conversation.entries, now, (next, entry): readonly [ViewState, Entry] => {
-      if (entry.id !== id) return [next, entry]
-      const done = change(entry, now)
-      return [done.next, done.entry]
-    })
-    view.write(now, next)
-    save(Conversation.make({ ...conversation, entries, visibility: { ...next.visibility } }))
-  }
+  const update: {
+    (
+      change: (entry: Entry, now: ViewState) => { readonly entry: Entry; readonly next: ViewState }
+    ): (id: string) => void
+    (id: string, change: (entry: Entry, now: ViewState) => { readonly entry: Entry; readonly next: ViewState }): void
+  } = dual(
+    2,
+    (
+      id: string,
+      change: (entry: Entry, now: ViewState) => { readonly entry: Entry; readonly next: ViewState }
+    ): void => {
+      const now = view.read()
+      // The changed entry's next view is carried out of the walk; every other entry stays as it is.
+      const [next, entries] = A.mapAccum(conversation.entries, now, (next, entry): readonly [ViewState, Entry] => {
+        if (entry.id !== id) return [next, entry]
+        const done = change(entry, now)
+        return [done.next, done.entry]
+      })
+      view.write(now, next)
+      save(Conversation.make({ ...conversation, entries, visibility: { ...next.visibility } }))
+    }
+  )
 
   // The changes still in force after a given one, across every later request, in order.
-  const laterThan = (id: string, index: number) => {
+  const laterThan: {
+    (index: number): (id: string) => ReadonlyArray<Applied["change"]>
+    (id: string, index: number): ReadonlyArray<Applied["change"]>
+  } = dual(2, (id: string, index: number): ReadonlyArray<Applied["change"]> => {
     const at = A.findFirstIndex(conversation.entries, (entry) => entry.id === id)
     return A.flatMap(conversation.entries, (entry, e) =>
       A.flatMap(entry.applied, (applied, i) =>
         !applied.removed && (O.isNone(at) || e > at.value || (e === at.value && i > index)) ? [applied.change] : []
       )
     )
-  }
+  })
 
   // Every change before a given one, removed or not, in order.
-  const earlierThan = (id: string, index: number) => {
+  const earlierThan: {
+    (index: number): (id: string) => ReadonlyArray<Applied>
+    (id: string, index: number): ReadonlyArray<Applied>
+  } = dual(2, (id: string, index: number): ReadonlyArray<Applied> => {
     const at = A.findFirstIndex(conversation.entries, (entry) => entry.id === id)
     if (O.isNone(at)) return []
     return A.flatMap(conversation.entries, (entry, e) =>
       A.filter(entry.applied, (_, i) => e < at.value || (e === at.value && i < index))
     )
-  }
+  })
 
   // A change a later one has overtaken is only marked removed: taking it back would undo the later change too.
-  const removeChange = (id: string, index: number) =>
+  const removeChange: {
+    (index: number): (id: string) => void
+    (id: string, index: number): void
+  } = dual(2, (id: string, index: number): void =>
     update(id, (entry, now) =>
       O.match(A.get(entry.applied, index), {
         onNone: () => ({ entry, next: now }),
@@ -530,6 +553,7 @@ export function TableAssistant(props: {
               }
       })
     )
+  )
 
   // The request's changes are taken back last first, each as if the person removed it.
   const undo = (id: string) =>

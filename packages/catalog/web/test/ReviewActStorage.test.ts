@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -58,10 +59,10 @@ it.effect(
     const writes: Array<readonly [string, string]> = []
     const removals: Array<string> = []
     const storage = {
-      write: (key: string, text: string) => {
+      write: dual(2, (key: string, text: string): O.Option<void> => {
         writes.push([key, text])
         return O.some(undefined)
-      },
+      }),
       remove: (key: string) => {
         removals.push(key)
         return O.some(undefined)

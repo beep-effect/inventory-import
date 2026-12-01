@@ -18,6 +18,7 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type {
+  AccessorFn,
   CellSelectionBounds,
   CellSelectionState,
   Column,
@@ -446,7 +447,7 @@ export function getIsDataColumn<TData extends RowData>(column: Column<DataGridFe
 }
 
 export function getColumnValueReader<TData extends RowData>(
-  column: { accessorFn?: (original: TData, index: number) => unknown } | undefined
+  column: { accessorFn?: AccessorFn<TData> } | undefined
 ): ColumnValueReader<TData> {
   const accessorFn = column?.accessorFn
 

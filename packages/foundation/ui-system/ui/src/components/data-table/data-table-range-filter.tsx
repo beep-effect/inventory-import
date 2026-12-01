@@ -7,6 +7,7 @@
 "use client"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import type { Column, RowData } from "@tanstack/react-table"
@@ -29,7 +30,10 @@ interface DataTableRangeFilterProps<TData extends RowData> extends React.Compone
   filter: ColumnFilterItem
   column: Column<DataTableFeatures, TData>
   inputId: string
-  onFilterUpdate: (filterId: string, updates: Partial<Omit<ColumnFilterItem, "filterId">>) => void
+  onFilterUpdate: {
+    (updates: Partial<Omit<ColumnFilterItem, "filterId">>): (filterId: string) => void
+    (filterId: string, updates: Partial<Omit<ColumnFilterItem, "filterId">>): void
+  }
 }
 
 export function DataTableRangeFilter<TData extends RowData>({
@@ -74,14 +78,17 @@ export function DataTableRangeFilter<TData extends RowData>({
     })
   }
 
-  function onDraftChange(index: 0 | 1, value: string) {
+  const onDraftChange: {
+    (value: string): (index: 0 | 1) => void
+    (index: 0 | 1, value: string): void
+  } = dual(2, (index: 0 | 1, value: string): void => {
     const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
     setDrafts(nextDrafts)
 
     const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), {})
     if (nextBounds) onBoundsUpdate(nextBounds)
     onInvalidChange(!nextBounds)
-  }
+  })
 
   function onDraftCommit() {
     if (drafts[0] === null && drafts[1] === null) return

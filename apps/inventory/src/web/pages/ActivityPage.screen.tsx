@@ -7,6 +7,7 @@
 
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -45,6 +46,14 @@ export const chosenView = ofMember((): O.Option<ActivityView> => O.none())
 const skeletonColumns = (columns: ReadonlyArray<{ readonly label: string; readonly width: O.Option<number> }>) =>
   A.map(columns, (column) => ({ label: O.some(column.label), ...R.getSomes({ width: column.width }) }))
 
+/** One list as the page shows it: what was read, why it failed, whether it is being read again, and how to ask. */
+type Shaped<A> = {
+  readonly data: O.Option<A>
+  readonly error: O.Option<unknown>
+  readonly updating: boolean
+  readonly refetch: () => void
+}
+
 /**
  * Who decided what: the shell over three lists. "Decisions" is the catalog screens' list of every value an import
  * wrote that differs from the file (`@inventory/catalog-web/ImportDecisions`). "Events" is the audit trail (the access screens' list, `@inventory/access-web/AuditEvents`).
@@ -58,12 +67,15 @@ export function ActivityPage() {
   const pastRead = useAtomValue(pastImports)
   const askPastAgain = useAtomRefresh(pastImports)
   // Each list in the same shape, for the one error and skeleton below.
-  const shapeOf = <A,>(read: AsyncResult.AsyncResult<A, unknown>, refetch: () => void) => ({
+  const shapeOf: {
+    (refetch: () => void): <A>(read: AsyncResult.AsyncResult<A, unknown>) => Shaped<A>
+    <A>(read: AsyncResult.AsyncResult<A, unknown>, refetch: () => void): Shaped<A>
+  } = dual(2, <A,>(read: AsyncResult.AsyncResult<A, unknown>, refetch: () => void): Shaped<A> => ({
     data: AsyncResult.value(read),
     error: AsyncResult.isFailure(read) && !read.waiting ? failureOf(read.cause) : O.none(),
     updating: read.waiting,
     refetch
-  })
+  }))
   const changes = shapeOf(changesRead, askChangesAgain)
   const eventsRead = useAtomValue(auditEvents)
   const askEventsAgain = useAtomRefresh(auditEvents)

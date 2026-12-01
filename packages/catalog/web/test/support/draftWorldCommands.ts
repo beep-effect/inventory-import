@@ -450,7 +450,10 @@ export const runIn: {
       const then = previous.value
       const base = R.get(then.decisions, row)
       const value = valueOf(to)
-      const side = (decision: Value, parts: Partial<Side>): Side =>
+      const side: {
+        (parts: Partial<Side>): (decision: Value) => Side
+        (decision: Value, parts: Partial<Side>): Side
+      } = dual(2, (decision: Value, parts: Partial<Side>): Side =>
         Side.make({
           decision,
           madeOn,
@@ -462,6 +465,7 @@ export const runIn: {
           refused: O.none(),
           ...parts
         })
+      )
       const refused = O.some("Your role was changed.")
       const other = valueOf(to === "out" ? "kept" : "out")
       const add = (one: Value): void => {

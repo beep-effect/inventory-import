@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
+import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -130,10 +131,16 @@ interface World {
   readonly seen: () => { readonly item: Item; readonly waiting: boolean }
   /** The person saves an edit. */
   readonly press: (input: Edit) => void
-  /** The server answers the `n`th edit it was sent. */
-  readonly answer: (n: number, saved?: Item) => Effect.Effect<boolean>
-  /** The server refuses the `n`th edit it was sent. */
-  readonly refuse: (n: number, failure?: Refused) => Effect.Effect<boolean>
+  /** The server answers the `n`th edit it was sent, with the item it saved if it says. */
+  readonly answer: {
+    (saved: O.Option<Item>): (n: number) => Effect.Effect<boolean>
+    (n: number, saved: O.Option<Item>): Effect.Effect<boolean>
+  }
+  /** The server refuses the `n`th edit it was sent, with its own refusal if it says. */
+  readonly refuse: {
+    (failure: O.Option<Refused>): (n: number) => Effect.Effect<boolean>
+    (n: number, failure: O.Option<Refused>): Effect.Effect<boolean>
+  }
   /** The row that holds the write leaves the screen. */
   readonly leave: () => void
   /** The write's own result, as the row's Save button reads it. */
@@ -230,19 +237,25 @@ const world = Effect.fnUntraced(function* (
         ),
     changes: [optimisticChange<Item, never, Edit>(itemShown, Item.applyEdit)],
     failed: () => "The item was not saved.",
-    onAnswer: (answer, input, registry) => {
+    onAnswer: dual(3, (answer: Item, input: Edit, registry: AtomRegistry.AtomRegistry): void => {
       answered.push([answer, input, registry])
-    },
-    onRefused: (error, input, registry) => {
-      refused.push([error, input, registry])
-      return options.handlesRefusal
-    },
-    retry: (input) => ({
-      label: "Edit again",
-      onClick: () => {
-        retried.push(input)
-      }
     }),
+    onRefused: dual(
+      3,
+      (error: NotSentElsewhere | Refused, input: Edit, registry: AtomRegistry.AtomRegistry): boolean => {
+        refused.push([error, input, registry])
+        return options.handlesRefusal
+      }
+    ),
+    retry: dual(
+      3,
+      (input: Edit, _registry: AtomRegistry.AtomRegistry, _cause: Cause.Cause<NotSentElsewhere | Refused>) => ({
+        label: "Edit again",
+        onClick: () => {
+          retried.push(input)
+        }
+      })
+    ),
     readAgainAfterRefusal: options.readAgainAfterRefusal
   })
   const registry = yield* registryOnTestClock({
@@ -258,22 +271,22 @@ const world = Effect.fnUntraced(function* (
     return { item: result.pipe(AsyncResult.value, assertedValue), waiting: result.waiting }
   }
   const press = (input: Edit) => registry.set(edit, input)
-  const answer = (n: number, saved?: Item) => {
+  const answer: World["answer"] = dual(2, (n: number, saved: O.Option<Item>): Effect.Effect<boolean> => {
     const answer = answers[n]
     assertDefined(answer)
-    return Deferred.succeed(answer, O.fromUndefinedOr(saved))
-  }
-  const refuse = (n: number, failure?: Refused) => {
+    return Deferred.succeed(answer, saved)
+  })
+  const refuse: World["refuse"] = dual(2, (n: number, failure: O.Option<Refused>): Effect.Effect<boolean> => {
     const answer = answers[n]
     assertDefined(answer)
     return Deferred.fail(
       answer,
-      O.match(O.fromUndefinedOr(failure), {
+      O.match(failure, {
         onNone: () => Refused.make({ reason: "This item was changed by someone else." }),
         onSome: (error) => error
       })
     )
-  }
+  })
   /** The write's own result, as the row's Save button reads it: busy while a press is out, then the answer. */
   const write = () => {
     const result = registry.get(edit)
@@ -324,13 +337,13 @@ describe("two optimistic edits in flight", () => {
       t.press(Edit.make({ name: O.some("Hex bolt") }))
       t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
-      yield* t.answer(0)
+      yield* t.answer(0, O.none())
       yield* settle
       expect([dependent(), t.dependentReads()]).toEqual([O.some("before"), 1])
 
       const refreshed = yield* Deferred.make<Item>()
       t.holdRead(refreshed)
-      yield* t.answer(1)
+      yield* t.answer(1, O.none())
       yield* settle
       expect(t.reads()).toBe(2)
       expect([dependent(), t.dependentReads()]).toEqual([O.some("before"), 1])
@@ -351,10 +364,10 @@ describe("two optimistic edits in flight", () => {
       t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "box" }, waiting: true })
-      yield* t.answer(1)
+      yield* t.answer(1, O.none())
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "box" }, waiting: true })
-      yield* t.answer(0)
+      yield* t.answer(0, O.none())
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "box" }, waiting: false })
       expect(t.stored("org_prairie")).toEqual({ name: "Hex bolt", unit: "box" })
@@ -373,13 +386,13 @@ describe("two optimistic edits in flight", () => {
       t.press(Edit.make({ name: O.some("Hex bolt") }))
       t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
-      yield* t.refuse(0)
+      yield* t.refuse(0, O.none())
       yield* settle
       expect(toast).not.toHaveBeenCalled()
       // Before the other edit has answered: the refused name is back, the other edit still shows, and waits.
       expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "box" }, waiting: true })
       expect(t.reads()).toBe(1)
-      yield* t.answer(1)
+      yield* t.answer(1, O.none())
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "box" }, waiting: false })
       expect(t.reads()).toBe(2)
@@ -394,10 +407,10 @@ describe("two optimistic edits in flight", () => {
       t.press(Edit.make({ name: O.some("Hex bolt") }))
       t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
-      yield* t.refuse(1)
+      yield* t.refuse(1, O.none())
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "each" }, waiting: true })
-      yield* t.refuse(0)
+      yield* t.refuse(0, O.none())
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: false })
       expect(t.reads()).toBe(1)
@@ -420,7 +433,7 @@ describe("an optimistic edit whose row leaves the screen", () => {
       // registry's idle sweep (20 ms of the library's clock), which is what lets it go.
       t.leave()
       yield* libraryTimePasses("80 millis")
-      yield* t.answer(0)
+      yield* t.answer(0, O.none())
       yield* settle
       expect(t.stored("org_prairie")).toEqual({ name: "Hex bolt", unit: "each" })
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "each" }, waiting: false })
@@ -428,7 +441,7 @@ describe("an optimistic edit whose row leaves the screen", () => {
       // A later edit of the same item still settles: the first left nothing counted in flight.
       t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
-      yield* t.answer(1)
+      yield* t.answer(1, O.none())
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "box" }, waiting: false })
       expect(t.reads()).toBe(3)
@@ -449,7 +462,7 @@ describe("an optimistic edit that answers after the person switched organization
       t.switchTo("org_lakeside")
       yield* settle
       expect(t.reads()).toBe(2)
-      yield* t.answer(0)
+      yield* t.answer(0, O.none())
       yield* settle
       expect(t.stored("org_prairie")).toEqual({ name: "Hex bolt", unit: "each" })
       expect(t.stored("org_lakeside")).toEqual({ name: "Washer", unit: "bag" })
@@ -471,10 +484,10 @@ describe("an optimistic edit that answers after the person switched organization
       // Their own save in the new organization answers first; the older one, pressed in the other, last.
       t.press(Edit.make({ unit: O.some("box") }))
       yield* settle
-      yield* t.answer(1)
+      yield* t.answer(1, O.none())
       yield* settle
       expect(t.reads()).toBe(2)
-      yield* t.answer(0)
+      yield* t.answer(0, O.none())
       yield* settle
       expect(t.reads()).toBe(3)
       expect(t.stored("org_prairie")).toEqual({ name: "Hex bolt", unit: "each" })
@@ -495,7 +508,7 @@ it.effect(
     t.holdRead(refresh)
     t.press(input)
     yield* settle
-    yield* t.answer(0, saved)
+    yield* t.answer(0, O.some(saved))
     yield* settle
     expect(t.reads()).toBe(2)
     expect(t.write().waiting).toBe(true)
@@ -512,7 +525,7 @@ it.effect(
     const refusal = Refused.make({ reason: "The item changed while the editor was open." })
     t.press(rejected)
     yield* settle
-    yield* t.refuse(1, refusal)
+    yield* t.refuse(1, O.some(refusal))
     yield* settle
     expect(t.write()).toEqual({ waiting: false, tag: "Failure" })
     expect(t.answered).toHaveLength(1)
@@ -537,7 +550,7 @@ describe("a refused write that asks for its reads again", () => {
       yield* settle
       const refresh = yield* Deferred.make<Item>()
       t.holdRead(refresh)
-      yield* t.refuse(0)
+      yield* t.refuse(0, O.none())
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: true })
       expect(t.reads()).toBe(2)
@@ -556,7 +569,7 @@ it.effect(
     const rejected = Edit.make({ name: O.some("Hex bolt"), unit: O.some("box") })
     t.press(rejected)
     yield* settle
-    yield* t.refuse(0)
+    yield* t.refuse(0, O.none())
     yield* settle
     expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: false })
     expect(toast).toHaveBeenCalledExactlyOnceWith("That did not work", {
@@ -598,7 +611,7 @@ it.effect(
     t.registry.dispose()
     yield* settle
     expect(t.finalized).toEqual(["send"])
-    yield* t.answer(0)
+    yield* t.answer(0, O.none())
     yield* settle
     expect(t.stored("org_prairie").name).toBe("Bolt")
     expect(set).not.toHaveBeenCalled()
@@ -626,7 +639,7 @@ it.effect(
           }
         : stop
     })
-    yield* t.answer(0)
+    yield* t.answer(0, O.none())
     yield* settle
     expect(t.reads()).toBe(2)
     expect(t.finalized).toEqual(["send"])

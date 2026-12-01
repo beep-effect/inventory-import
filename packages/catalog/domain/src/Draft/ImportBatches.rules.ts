@@ -124,7 +124,10 @@ export const rowCame: {
   (skipped: O.Option<ItemWriteSkipReason>): (row: PlannedRow) => RowCame
   (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame
 } = dual(2, (row: PlannedRow, skipped: O.Option<ItemWriteSkipReason>): RowCame => {
-  const written = (sku: string, outcome: "created" | "updated"): RowCame =>
+  const written: {
+    (outcome: "created" | "updated"): (sku: string) => RowCame
+    (sku: string, outcome: "created" | "updated"): RowCame
+  } = dual(2, (sku: string, outcome: "created" | "updated"): RowCame =>
     O.match(skipped, {
       onNone: (): RowCame => ({ outcome, reason: "", decidedBy: decidedByNobody }),
       onSome: (why): RowCame =>
@@ -132,6 +135,7 @@ export const rowCame: {
           ? { outcome: "notImported", reason: changedAfterConfirm(sku), decidedBy: decidedByNobody }
           : { outcome: "already", reason: alreadyThere, decidedBy: decidedByNobody }
     })
+  )
   return PlannedRow.match(row, {
     update: (one): RowCame => written(one.sku, "updated"),
     ready: (one): RowCame => written(one.sku, "created"),

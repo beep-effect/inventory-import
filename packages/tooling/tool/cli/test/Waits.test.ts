@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -105,8 +106,12 @@ export const millis = Clock.currentTimeMillis
 
 describe("laws waits", () => {
   it("reads each place from the syntax tree, never from a comment or a string", () => {
-    const at = (file: string, source: string) =>
+    const at: {
+      (source: string): (file: string) => ReadonlyArray<string>
+      (file: string, source: string): ReadonlyArray<string>
+    } = dual(2, (file: string, source: string) =>
       A.map(readWaits({ file, source }).found, ({ kind, line }) => `${line} ${kind}`)
+    )
     expect(at("packages/x/test/a.test.ts", waitingTest)).toEqual(["2 sleep", "4 sleep", "6 timer"])
     expect(at("packages/x/test/a.test.ts", allowedTest)).toEqual([])
     expect(at("packages/x/src/a.ts", allowedSource)).toEqual([])

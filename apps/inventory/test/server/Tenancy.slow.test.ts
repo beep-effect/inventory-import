@@ -12,6 +12,7 @@ import * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import type * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -118,11 +119,17 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         VALUES ('imp_p', 'org_prairie', 'mem_dana', 'Dana Whitfield', 'items.csv', '{}', 1, 'imported', ${at})`
       yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
         VALUES ('bat_p', 'org_prairie', 'imp_p', 'mem_dana', 'Dana Whitfield', ${at})`
-      const item = (id: string, org: string, by: string) =>
-        sql`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, importId, batchId,
+      const item: {
+        (org: string, by: string): (id: string) => Effect.Effect<ReadonlyArray<SqlConnection.Row>, SqlError.SqlError>
+        (id: string, org: string, by: string): Effect.Effect<ReadonlyArray<SqlConnection.Row>, SqlError.SqlError>
+      } = dual(
+        3,
+        (id: string, org: string, by: string): Effect.Effect<ReadonlyArray<SqlConnection.Row>, SqlError.SqlError> =>
+          sql`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, importId, batchId,
             sourceRow, createdById, createdBy, createdAt)
           VALUES (${id}, ${org}, 'XXX-0001', 'XXX-0001', 'Bracket', 'components', 'EA', '1.5', 'imp_p', 'bat_p', 2,
             ${by}, 'Someone', ${at})`
+      )
 
       // Sample Supply writing as Example Works' admin, onto Example Works' import, or with Example Works' confirm: each one refused.
       const errors = [

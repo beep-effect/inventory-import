@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -64,12 +65,17 @@ describe("the usage model's Apis in process, as one member", () => {
       const refused = yield* Effect.result(takeAs(ana))
       assertFailure(refused, DayUsedUp.make({ day: 20_783 }))
       // The other organization: nothing taken from it, and its first call counts one.
-      const readAs = (actor: typeof hal, after: ReadonlyArray<AtLeast>) =>
+      type AllowanceRead = Effect.Effect<Effect.Success<AllowanceReadEffect>, Effect.Error<AllowanceReadEffect>>
+      const readAs: {
+        (after: ReadonlyArray<AtLeast>): (actor: typeof hal) => AllowanceRead
+        (actor: typeof hal, after: ReadonlyArray<AtLeast>): AllowanceRead
+      } = dual(2, (actor: typeof hal, after: ReadonlyArray<AtLeast>): AllowanceRead =>
         Effect.service(UsageMemberApi.Client).pipe(
           Effect.flatMap((usage) => usage.AllowanceToday.get(actor.organizationId, { atLeast: after })),
           asMember(inProcess(UsageMemberApi, actor)),
           Effect.scoped
         )
+      )
       const untouched = yield* readAs(hal, [])
       const first = yield* takeAs(hal)
       const harbor = yield* readAs(hal, [first])

@@ -238,8 +238,12 @@ const patchesFor = (input: {
           lift: A.some(view.row.applied, (applied) => applied.column === fix.column)
         })
     )
-  const each = (rows: ReadonlyArray<string>, patchOf: (view: RowView) => O.Option<Patch>): Unit =>
+  const each: {
+    (patchOf: (view: RowView) => O.Option<Patch>): (rows: ReadonlyArray<string>) => Unit
+    (rows: ReadonlyArray<string>, patchOf: (view: RowView) => O.Option<Patch>): Unit
+  } = dual(2, (rows: ReadonlyArray<string>, patchOf: (view: RowView) => O.Option<Patch>): Unit =>
     A.getSomes(A.map(rows, (row) => O.map(O.flatMap(R.get(byId, row), patchOf), (patch): Written => ({ row, patch }))))
+  )
   const groupRows = (group: {
     readonly rowIds: ReadonlyArray<string>
     readonly except: ReadonlyArray<string> | undefined
@@ -619,17 +623,23 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
    * ("behindOne"), or before the first of the other person's acts since the presser's own last change ("behindAll").
    * Either holds only while the import's last change is the other person's: a screen is never behind its own act.
    */
-  const staleFor = (actor: Actor, screen: Screen): O.Option<Seen> => {
+  const staleFor: {
+    (screen: Screen): (actor: Actor) => O.Option<Seen>
+    (actor: Actor, screen: Screen): O.Option<Seen>
+  } = dual(2, (actor: Actor, screen: Screen): O.Option<Seen> => {
     if (Screen.is.live(screen)) return O.none()
     const since = A.takeWhile(A.reverse(history), (entry) => entry.by !== actor.memberId)
     return O.map(Screen.is.behindOne(screen) ? A.head(since) : A.last(since), (entry) => entry.before)
-  }
-  const heldBack = (command: string, answer: BehindAnswer): void => {
+  })
+  const heldBack: {
+    (answer: BehindAnswer): (command: string) => void
+    (command: string, answer: BehindAnswer): void
+  } = dual(2, (command: string, answer: BehindAnswer): void => {
     const key = `${command} ${answer}`
     const count = R.get(behindAnswers, key)
     assertTrue(O.isSome(count), `the observed answer category is initialized: ${key}`)
     behindAnswers = R.set(behindAnswers, key, count.value + 1)
-  }
+  })
   const as = (actor: Actor): void => {
     if (actor.memberId === acting.memberId) return
     steps.push(Story.provide(CurrentActor, actor))
@@ -664,7 +674,13 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     readonly row: string
   }): { readonly name: BehindAnswer | "Taken"; readonly step: O.Option<Step> } => {
     const { top, covered, flags, seen } = input
-    const refused = (name: BehindAnswer, step: Step) => ({ name, step: O.some(step) })
+    const refused: {
+      (step: Step): (name: BehindAnswer) => { readonly name: BehindAnswer; readonly step: O.Option<Step> }
+      (name: BehindAnswer, step: Step): { readonly name: BehindAnswer; readonly step: O.Option<Step> }
+    } = dual(2, (name: BehindAnswer, step: Step): { readonly name: BehindAnswer; readonly step: O.Option<Step> } => ({
+      name,
+      step: O.some(step)
+    }))
     const noChangeHere = { name: "NoChange" as const, step: O.none() }
     if (seen.sawGroup !== lastGroup) return refused("GroupedSince", Story.rejected(GroupedSince.make({})))
     const onRow = O.match(top, {
@@ -835,7 +851,10 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     })
   )
 
-  const undoRow = (actor: Actor, step: string, row: string, undo: number, screen: Screen): Undid => {
+  const undoRow: {
+    (step: string, row: string, undo: number, screen: Screen): (actor: Actor) => Undid
+    (actor: Actor, step: string, row: string, undo: number, screen: Screen): Undid
+  } = dual(5, (actor: Actor, step: string, row: string, undo: number, screen: Screen): Undid => {
     as(actor)
     const stack = stackOf(row)
     const mine = O.exists(A.last(stack), (top) => top.level.change === undo && top.level.by === actor.memberId)
@@ -958,7 +977,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     own = R.set(own, row, rest)
     undoneOf = R.set(undoneOf, row, LastUndo.make({ change: undo, by: actor.memberId }))
     return "taken"
-  }
+  })
 
   interface GroupActOptions {
     readonly actor: Actor
@@ -1035,7 +1054,10 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     }, Effect.orDie)
   )
 
-  const undoGroup = (actor: Actor, step: string, screen: Screen): Undid =>
+  const undoGroup: {
+    (step: string, screen: Screen): (actor: Actor) => Undid
+    (actor: Actor, step: string, screen: Screen): Undid
+  } = dual(3, (actor: Actor, step: string, screen: Screen): Undid =>
     O.match(
       A.findFirst(groups, (group) => group.step === step),
       {
@@ -1097,7 +1119,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
         }
       }
     )
-
+  )
   return {
     steps,
     readings,
@@ -1107,12 +1129,16 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     decideRow,
     decideGroup,
     /** Takes back what a press sent: a row's act by UndoRowStep.Command, a group act by UndoGroup.Command. */
-    undo: (actor: Actor, step: string, sent: Sent, screen: Screen): Undid =>
+    undo: dual<
+      (step: string, sent: Sent, screen: Screen) => (actor: Actor) => Undid,
+      (actor: Actor, step: string, sent: Sent, screen: Screen) => Undid
+    >(4, (actor: Actor, step: string, sent: Sent, screen: Screen): Undid =>
       Sent.match(sent, {
         Nothing: (): Undid => "taken",
         RowAct: ({ row, change }) => undoRow(actor, step, row, change, screen),
         GroupAct: (group) => undoGroup(actor, group.step, screen)
-      }),
+      })
+    ),
     /** Reads back every instance the last press touched, then keeps all of them as they stand. */
     mark: (): void => {
       for (const row of A.dedupe(touchedRows)) {
@@ -1364,24 +1390,42 @@ const liveReview = (input: {
    * Each row of a step gets a new touch (with `touching: "changed"`, only a row whose decision it changed from
    * `before`): what it carried before, and what it carries now.
    */
-  const touchStep = (step: UndoStep, before: HashMap.HashMap<string, ReviewDecision>) => {
-    const rows = rowsOf(step)
-    const prior: Touches = R.fromEntries(A.map(rows, (row) => [row, touchOf(row)] as const))
-    for (const row of rows) {
-      const unchanged = O.match(HashMap.get(decisions, row), {
-        onNone: () => !O.exists(HashMap.get(before, row), (decision) => !ReviewDecision.isEmpty(decision)),
-        onSome: (now) => holdsAlready(HashMap.get(before, row), now)
-      })
-      if (input.touching === "changed" && unchanged) continue
-      tick += 1
-      touch = R.set(touch, row, tick)
+  const touchStep: {
+    (
+      before: HashMap.HashMap<string, ReviewDecision>
+    ): (step: UndoStep) => { readonly prior: Touches; readonly after: Touches }
+    (
+      step: UndoStep,
+      before: HashMap.HashMap<string, ReviewDecision>
+    ): { readonly prior: Touches; readonly after: Touches }
+  } = dual(
+    2,
+    (
+      step: UndoStep,
+      before: HashMap.HashMap<string, ReviewDecision>
+    ): { readonly prior: Touches; readonly after: Touches } => {
+      const rows = rowsOf(step)
+      const prior: Touches = R.fromEntries(A.map(rows, (row) => [row, touchOf(row)] as const))
+      for (const row of rows) {
+        const unchanged = O.match(HashMap.get(decisions, row), {
+          onNone: () => !O.exists(HashMap.get(before, row), (decision) => !ReviewDecision.isEmpty(decision)),
+          onSome: (now) => holdsAlready(HashMap.get(before, row), now)
+        })
+        if (input.touching === "changed" && unchanged) continue
+        tick += 1
+        touch = R.set(touch, row, tick)
+      }
+      const after: Touches = R.fromEntries(A.map(rows, (row) => [row, touchOf(row)] as const))
+      return { prior, after }
     }
-    const after: Touches = R.fromEntries(A.map(rows, (row) => [row, touchOf(row)] as const))
-    return { prior, after }
-  }
+  )
   /** Every step's rows still carry the touches it expects. */
-  const stands = (rows: ReadonlyArray<string>, touches: O.Option<Touches>): boolean =>
+  const stands: {
+    (touches: O.Option<Touches>): (rows: ReadonlyArray<string>) => boolean
+    (rows: ReadonlyArray<string>, touches: O.Option<Touches>): boolean
+  } = dual(2, (rows: ReadonlyArray<string>, touches: O.Option<Touches>): boolean =>
     O.exists(touches, (t) => A.every(rows, (row) => O.exists(R.get(t, row), (n) => n === touchOf(row))))
+  )
   /** Where there is no answer: the map becomes the model's fold, and every row it moved, or `also` names, is touched. */
   const follow = (also: ReadonlyArray<string>): HashMap.HashMap<string, ReviewDecision> => {
     const before = decisions
@@ -1400,7 +1444,10 @@ const liveReview = (input: {
     return before
   }
   /** `act`'s step for what the model did, on every row that moved and on `also`. */
-  const stepFrom = (before: HashMap.HashMap<string, ReviewDecision>, also: ReadonlyArray<string>): UndoStep => {
+  const stepFrom: {
+    (also: ReadonlyArray<string>): (before: HashMap.HashMap<string, ReviewDecision>) => UndoStep
+    (before: HashMap.HashMap<string, ReviewDecision>, also: ReadonlyArray<string>): UndoStep
+  } = dual(2, (before: HashMap.HashMap<string, ReviewDecision>, also: ReadonlyArray<string>): UndoStep => {
     const rows = A.filter(A.dedupe([...HashMap.keys(before), ...HashMap.keys(decisions), ...also]), (row) => {
       const now = HashMap.get(decisions, row)
       return A.contains(also, row) || O.isNone(now) || !holdsAlready(HashMap.get(before, row), now.value)
@@ -1410,7 +1457,7 @@ const liveReview = (input: {
       before: HashMap.fromIterable(A.map(rows, (row) => [row, HashMap.get(before, row)] as const)),
       focus: O.none()
     }
-  }
+  })
 
   interface SendOptions {
     readonly actor: Actor
@@ -1442,7 +1489,10 @@ const liveReview = (input: {
   )
 
   /** The translation says of every row what `act` wrote. */
-  const agrees = (step: string, unit: Unit, written: ReadonlyArray<string>, next: ReviewState): void => {
+  const agrees: {
+    (unit: Unit, written: ReadonlyArray<string>, next: ReviewState): (step: string) => void
+    (step: string, unit: Unit, written: ReadonlyArray<string>, next: ReviewState): void
+  } = dual(4, (step: string, unit: Unit, written: ReadonlyArray<string>, next: ReviewState): void => {
     const rows = A.map(unit, (w) => w.row)
     if (rows.length !== written.length || !A.every(written, (row) => A.contains(rows, row))) {
       apart.push(`${step}: the translation wrote ${A.join(rows, ",")}, act ${A.join(written, ",")}`)
@@ -1456,7 +1506,7 @@ const liveReview = (input: {
         }
       })
     }
-  }
+  })
 
   interface PressOptions {
     readonly action: Action
@@ -1473,7 +1523,10 @@ const liveReview = (input: {
       const person = personOf(actor)
       const step = `press-${presses}`
       presses += 1
-      const actOn = (steps: Person["steps"], pressed: Action) =>
+      const actOn: {
+        (pressed: Action): (steps: Person["steps"]) => ReturnType<typeof act>
+        (steps: Person["steps"], pressed: Action): ReturnType<typeof act>
+      } = dual(2, (steps: Person["steps"], pressed: Action): ReturnType<typeof act> =>
         act({
           columns: reviewColumns,
           fixable: fixableBy([]),
@@ -1483,6 +1536,7 @@ const liveReview = (input: {
           action: pressed,
           ...checking
         })
+      )
       let pressed: Pressed = { kind: "new", sent: Sent.cases.Nothing.make({}), answer: true, undid: "taken", rows: [] }
       if (action.type === "undo") {
         O.map(O.all([A.last(person.undo), A.last(person.steps.undo)]), ([done, taken]) => {

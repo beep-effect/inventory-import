@@ -12,6 +12,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -262,8 +263,14 @@ export const FieldWords = S.String
   )
 
   it("keeps each sentence of a layer that holds .data.ts as it was", () => {
-    const said = (kind: "table-outside-data" | "value-words", tables: boolean) =>
-      wordsSentence(WordsFinding.cases.At.make({ place: "a.ts:1", name: "statusWords", kind, tables })).text
+    const said: {
+      (tables: boolean): (kind: "table-outside-data" | "value-words") => string
+      (kind: "table-outside-data" | "value-words", tables: boolean): string
+    } = dual(
+      2,
+      (kind: "table-outside-data" | "value-words", tables: boolean) =>
+        wordsSentence(WordsFinding.cases.At.make({ place: "a.ts:1", name: "statusWords", kind, tables })).text
+    )
     expect(said("table-outside-data", true)).toContain("move it to the .data.ts of its module")
     expect(said("value-words", true)).toContain("or write the table as an object literal in a .data.ts")
     expect(said("table-outside-data", false)).not.toContain("of its module, so every screen's words")

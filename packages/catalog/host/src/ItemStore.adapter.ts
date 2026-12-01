@@ -27,6 +27,7 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import type * as Statement from "effect/sql/Statement"
 
+import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
@@ -290,19 +291,29 @@ export const ItemStoreD1 = Layer.effect(
 
     // The organization's condition first, then the search, then the filters' group in parentheses after AND,
     // whatever joins the filters.
-    const scoped = (org: string, narrowed: Narrowed) =>
+    const scoped: {
+      (narrowed: Narrowed): (org: string) => Statement.Fragment
+      (org: string, narrowed: Narrowed): Statement.Fragment
+    } = dual(2, (org: string, narrowed: Narrowed): Statement.Fragment =>
       sql.and([
         sql`organizationId = ${org}`,
         ...O.toArray(narrowed.search),
         ...O.match(narrowed.filters, { onNone: A.empty, onSome: (group) => [sql`(${group})`] })
       ])
-    const pageRows = (narrowed: Narrowed, order: Statement.Fragment) =>
-      D1.statement({
-        Request: PageRequest,
-        Result: S.Array(ItemRow),
-        execute: (r) => sql`SELECT ${itemColumns(sql)}
+    )
+    const pageRows: {
+      (order: Statement.Fragment): (narrowed: Narrowed) => (request: PageRequest) => Pending<ReadonlyArray<ItemRow>>
+      (narrowed: Narrowed, order: Statement.Fragment): (request: PageRequest) => Pending<ReadonlyArray<ItemRow>>
+    } = dual(
+      2,
+      (narrowed: Narrowed, order: Statement.Fragment): ((request: PageRequest) => Pending<ReadonlyArray<ItemRow>>) =>
+        D1.statement({
+          Request: PageRequest,
+          Result: S.Array(ItemRow),
+          execute: (r) => sql`SELECT ${itemColumns(sql)}
           FROM item WHERE ${scoped(r.org, narrowed)} ORDER BY ${order} LIMIT ${r.perPage} OFFSET ${r.offset}`
-      })
+        })
+    )
     const pageCount = (narrowed: Narrowed) =>
       D1.statement({
         Request: OrganizationId,
@@ -342,8 +353,14 @@ export const ItemStoreD1 = Layer.effect(
       })
     )
     // Items whose index row holds an FTS5 query, in this organization. The subquery is read once, not per item.
-    const inIndex = (org: string, query: string) =>
-      sql`rowid IN (SELECT rowid FROM itemSearch WHERE itemSearch MATCH ${query} AND organizationId = ${org})`
+    const inIndex: {
+      (query: string): (org: string) => Statement.Fragment
+      (org: string, query: string): Statement.Fragment
+    } = dual(
+      2,
+      (org: string, query: string): Statement.Fragment =>
+        sql`rowid IN (SELECT rowid FROM itemSearch WHERE itemSearch MATCH ${query} AND organizationId = ${org})`
+    )
     const everywhere = ["name", "sku", "description"] as const
 
     // Every word must be found (word order does not matter); the indexed ones are one MATCH of all of them.
@@ -429,14 +446,21 @@ export const ItemStoreD1 = Layer.effect(
         FROM item WHERE organizationId = ${org}`
     })
 
-    const emptyCondition = (column: Statement.Fragment, operator: FilterOperator) =>
+    const emptyCondition: {
+      (operator: FilterOperator): (column: Statement.Fragment) => O.Option<Statement.Fragment>
+      (column: Statement.Fragment, operator: FilterOperator): O.Option<Statement.Fragment>
+    } = dual(2, (column: Statement.Fragment, operator: FilterOperator): O.Option<Statement.Fragment> =>
       operator === "isEmpty"
         ? O.some(sql`(${column} IS NULL OR ${column} = '')`)
         : O.some(sql`(${column} IS NOT NULL AND ${column} <> '')`)
+    )
 
     // Name, SKU and description. "Is not" and "does not contain" include an item with no description: it does not contain the
     // text either.
-    const textCondition = (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment> =>
+    const textCondition: {
+      (operand: FilterOperand): (column: Statement.Fragment) => O.Option<Statement.Fragment>
+      (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment>
+    } = dual(2, (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment> =>
       FilterOperand.matchOrElse(
         operand,
         {
@@ -450,6 +474,7 @@ export const ItemStoreD1 = Layer.effect(
         },
         () => O.none<Statement.Fragment>()
       )
+    )
 
     // A list is one JSON parameter read with json_each, so fifty units are one bound value of D1's hundred.
     const selectCondition = Effect.fn("Items.selectCondition")(function* ({
@@ -474,7 +499,10 @@ export const ItemStoreD1 = Layer.effect(
     })
 
     // Unknown flags are dropped. Both flags in a list cover every item.
-    const flagCondition = (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment> => {
+    const flagCondition: {
+      (operand: FilterOperand): (column: Statement.Fragment) => O.Option<Statement.Fragment>
+      (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment>
+    } = dual(2, (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment> => {
       const { operator } = operand
       if (equalOperand(operand)) {
         return O.map(readFlag(operand.value), (flag) =>
@@ -487,44 +515,46 @@ export const ItemStoreD1 = Layer.effect(
       return O.some(
         operator === "inArray" ? sql`(${column} IN ${sql.in(flags)})` : sql`(${column} NOT IN ${sql.in(flags)})`
       )
-    }
+    })
 
     // A number: the quantity as typed, the unit cost in dollars. "Is not" includes a
     // item with no price, as it does for text.
-    const numberCondition = (
-      column: Statement.Fragment,
-      operand: FilterOperand,
-      read: typeof costFilter
-    ): O.Option<Statement.Fragment> => {
-      const { operator } = operand
-      if (FilterOperand.guards.isEmpty(operand)) return O.some(sql`(${column} IS NULL)`)
-      if (FilterOperand.guards.isNotEmpty(operand)) return O.some(sql`(${column} IS NOT NULL)`)
-      if (FilterOperand.guards.isBetween(operand)) {
-        const ends = read.range(operand.value)
-        return O.flatMap(ends, ([from, to]) => {
-          const clauses = [
-            ...O.match(from, { onNone: A.empty, onSome: (cents) => [sql`${column} >= ${cents}`] }),
-            ...O.match(to, { onNone: A.empty, onSome: (cents) => [sql`${column} <= ${cents}`] })
-          ]
-          return A.isReadonlyArrayNonEmpty(clauses) ? O.some(sql`(${sql.and(clauses)})`) : O.none()
-        })
-      }
-      if (arrayOperand(operand)) return O.none()
-      return O.flatMap(read.amount(operand.value), (cents) =>
-        FilterOperator.matchOrElse(
-          operator,
-          {
-            eq: () => O.some(sql`(${column} = ${cents})`),
-            ne: () => O.some(sql`(${column} IS NOT ${cents})`),
-            lt: () => O.some(sql`(${column} < ${cents})`),
-            lte: () => O.some(sql`(${column} <= ${cents})`),
-            gt: () => O.some(sql`(${column} > ${cents})`),
-            gte: () => O.some(sql`(${column} >= ${cents})`)
-          },
-          () => O.none<Statement.Fragment>()
+    const numberCondition: {
+      (operand: FilterOperand, read: typeof costFilter): (column: Statement.Fragment) => O.Option<Statement.Fragment>
+      (column: Statement.Fragment, operand: FilterOperand, read: typeof costFilter): O.Option<Statement.Fragment>
+    } = dual(
+      3,
+      (column: Statement.Fragment, operand: FilterOperand, read: typeof costFilter): O.Option<Statement.Fragment> => {
+        const { operator } = operand
+        if (FilterOperand.guards.isEmpty(operand)) return O.some(sql`(${column} IS NULL)`)
+        if (FilterOperand.guards.isNotEmpty(operand)) return O.some(sql`(${column} IS NOT NULL)`)
+        if (FilterOperand.guards.isBetween(operand)) {
+          const ends = read.range(operand.value)
+          return O.flatMap(ends, ([from, to]) => {
+            const clauses = [
+              ...O.match(from, { onNone: A.empty, onSome: (cents) => [sql`${column} >= ${cents}`] }),
+              ...O.match(to, { onNone: A.empty, onSome: (cents) => [sql`${column} <= ${cents}`] })
+            ]
+            return A.isReadonlyArrayNonEmpty(clauses) ? O.some(sql`(${sql.and(clauses)})`) : O.none()
+          })
+        }
+        if (arrayOperand(operand)) return O.none()
+        return O.flatMap(read.amount(operand.value), (cents) =>
+          FilterOperator.matchOrElse(
+            operator,
+            {
+              eq: () => O.some(sql`(${column} = ${cents})`),
+              ne: () => O.some(sql`(${column} IS NOT ${cents})`),
+              lt: () => O.some(sql`(${column} < ${cents})`),
+              lte: () => O.some(sql`(${column} <= ${cents})`),
+              gt: () => O.some(sql`(${column} > ${cents})`),
+              gte: () => O.some(sql`(${column} >= ${cents})`)
+            },
+            () => O.none<Statement.Fragment>()
+          )
         )
-      )
-    }
+      }
+    )
 
     // A filter is read by its column's variant, never by the variant the request claims for it.
     const condition = Effect.fn("Items.condition")(function* (
@@ -596,7 +626,10 @@ export const ItemStoreD1 = Layer.effect(
 
     // What the span says: how many filters and sorts, which page of what size, and what came back. Never a filter's
     // value or a search word.
-    const pageSpan = <E, R>(effect: Effect.Effect<ItemPage, E, R>, query: ItemQuery) =>
+    const pageSpan: {
+      (query: ItemQuery): <E, R>(effect: Effect.Effect<ItemPage, E, R>) => Effect.Effect<ItemPage, never, R>
+      <E, R>(effect: Effect.Effect<ItemPage, E, R>, query: ItemQuery): Effect.Effect<ItemPage, never, R>
+    } = dual(2, <E, R>(effect: Effect.Effect<ItemPage, E, R>, query: ItemQuery): Effect.Effect<ItemPage, never, R> =>
       effect.pipe(
         Effect.orDie,
         Span.before({
@@ -608,6 +641,7 @@ export const ItemStoreD1 = Layer.effect(
         Span.after((found) => ({ "items.total": found.total, "db.response.returned_rows": found.data.length })),
         Span.outcome()
       )
+    )
 
     const page: ItemStoreShape["page"] = dual(
       2,

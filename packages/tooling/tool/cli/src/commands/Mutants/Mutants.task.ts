@@ -1127,8 +1127,13 @@ export const mutants: {
 
     yield* repo.write(repo.join(home, "results.tsv"), trialTable(chosen, trialFor))
 
-    const countOf = (ms: ReadonlyArray<Mutant>, name: TrialClass) =>
-      A.filter(ms, (m) => classOf(trialFor(m)) === name).length
+    const countOf: {
+      (name: TrialClass): (ms: ReadonlyArray<Mutant>) => number
+      (ms: ReadonlyArray<Mutant>, name: TrialClass): number
+    } = dual(
+      2,
+      (ms: ReadonlyArray<Mutant>, name: TrialClass) => A.filter(ms, (m) => classOf(trialFor(m)) === name).length
+    )
     const classCounts = A.filter(
       A.map(TrialClass.literals, (name) => Count.make({ name, count: countOf(chosen, name) })),
       (c) => c.count > 0

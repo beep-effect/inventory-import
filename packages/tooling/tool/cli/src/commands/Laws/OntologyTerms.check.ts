@@ -417,25 +417,41 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
   const third = yield* readConfigs(unreadParents([...named, ...first, ...second]))
   const configs = [...named, ...first, ...second, ...third]
   /** The `paths` a configuration works with: its own, or else the nearest its `extends` gives, read from where they are written. */
-  const pathsOf = (
-    file: string,
-    seen: ReadonlyArray<string>
-  ): ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }> => {
-    const config = A.findFirst(configs, (candidate) => candidate.file === file)
-    if (O.isNone(config) || A.contains(seen, file)) return []
-    if (O.isSome(config.value.own)) return [config.value.own.value]
-    // A later entry of `extends` wins over an earlier one.
-    return A.take(
-      A.flatMap(A.reverse(config.value.parents), (parent) => pathsOf(parent, [...seen, file])),
-      1
-    )
-  }
+  const pathsOf: {
+    (
+      seen: ReadonlyArray<string>
+    ): (
+      file: string
+    ) => ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }>
+    (
+      file: string,
+      seen: ReadonlyArray<string>
+    ): ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }>
+  } = dual(
+    2,
+    (
+      file: string,
+      seen: ReadonlyArray<string>
+    ): ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }> => {
+      const config = A.findFirst(configs, (candidate) => candidate.file === file)
+      if (O.isNone(config) || A.contains(seen, file)) return []
+      if (O.isSome(config.value.own)) return [config.value.own.value]
+      // A later entry of `extends` wins over an earlier one.
+      return A.take(
+        A.flatMap(A.reverse(config.value.parents), (parent) => pathsOf(parent, [...seen, file])),
+        1
+      )
+    }
+  )
   const aliases = A.flatMap(configs, (config) =>
     A.map(pathsOf(config.file, []), (found) => ({ folder: folderOf(config.file), ...found }))
   )
 
   /** Every file a specifier written in `file` may lead to, from the root. */
-  const leadsTo = (file: string, written: string): ReadonlyArray<string> => {
+  const leadsTo: {
+    (written: string): (file: string) => ReadonlyArray<string>
+    (file: string, written: string): ReadonlyArray<string>
+  } = dual(2, (file: string, written: string): ReadonlyArray<string> => {
     // A bundler's query (`?raw`, `?url`) or a fragment names the same file.
     const specifier = Str.replace(/^(.[^?#]*)[?#].*$/s, "$1")(written)
     const here = folderOf(file)
@@ -460,7 +476,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
       return A.map(targetsOf(manifest.exports, entry), (target) => fromRoot(manifest.folder, target))
     })
     return A.flatMap([...byImports, ...byPaths, ...byExports], candidates)
-  }
+  })
 
   // A package the kit is copied into keeps beep-effect's code as it is, its own `term` annotation included: rule 6
   // does not read it.
@@ -550,8 +566,12 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
           Read: (read) => {
             // A maker of helpers is no mark: it is read apart from the helpers' calls.
             // A helper is one the file takes from the module that makes the five: a function of the same name is none.
-            const comesFrom = (use: { readonly from: string }, module: string): boolean =>
+            const comesFrom: {
+              (module: string): (use: { readonly from: string }) => boolean
+              (use: { readonly from: string }, module: string): boolean
+            } = dual(2, (use: { readonly from: string }, module: string): boolean =>
               A.contains(leadsTo(file, use.from), module)
+            )
             const marks = A.filter(
               read.uses,
               (use) => A.contains(helperNames, use.helper) && comesFrom(use, helperModule)

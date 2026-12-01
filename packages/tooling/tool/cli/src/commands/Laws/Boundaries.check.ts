@@ -607,7 +607,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     : O.none<string>()
   // By its name; by a path from the file; or by an alias that climbs out of its folder into the scratchpad (`@/` and
   // `#` forms, `~/`): such a path names the scratchpad's folder among its parts after a `..`.
-  const intoScratchpad = (file: string, specifier: string): boolean => {
+  const intoScratchpad: {
+    (specifier: string): (file: string) => boolean
+    (file: string, specifier: string): boolean
+  } = dual(2, (file: string, specifier: string): boolean => {
     const path = Str.replace(/^!/, "")(specifier)
     if (O.contains(scratchName, packageOf(path))) return true
     if (Str.startsWith(".")(path)) {
@@ -615,10 +618,13 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     }
     const parts = Str.split("/")(path)
     return !packageName.test(path) && A.contains(parts, "..") && A.contains(parts, scratchpadFolder)
-  }
+  })
   // What a file names besides its imports: the paths of `import.meta.glob`, and in a stylesheet, `@import` and
   // `@source`. Either pulls files into a build.
-  const named = (file: string, text: string): ReadonlyArray<string> =>
+  const named: {
+    (text: string): (file: string) => ReadonlyArray<string>
+    (file: string, text: string): ReadonlyArray<string>
+  } = dual(2, (file: string, text: string): ReadonlyArray<string> =>
     Str.endsWith(".css")(file)
       ? A.map(A.fromIterable(Str.matchAll(/@(?:import|source)\s+(?:url\()?["']([^"']+)["']/g)(text)), (m) => m[1] ?? "")
       : A.flatMap(
@@ -627,8 +633,12 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
           ),
           (m) => A.map(A.fromIterable(Str.matchAll(/["'`]([^"'`]+)["'`]/g)(m[1] ?? "")), (g) => g[1] ?? "")
         )
+  )
   /** Every way a file reaches into the scratchpad, as findings. */
-  const reaching = (file: string, text: string): ReadonlyArray<BoundariesFinding> =>
+  const reaching: {
+    (text: string): (file: string) => ReadonlyArray<BoundariesFinding>
+    (file: string, text: string): ReadonlyArray<BoundariesFinding>
+  } = dual(2, (file: string, text: string): ReadonlyArray<BoundariesFinding> =>
     A.map(
       A.filter(
         A.appendAll(Str.endsWith(".css")(file) ? [] : readImports({ file, source: text }), named(file, text)),
@@ -636,8 +646,12 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       ),
       (specifier) => BoundariesFinding.cases.IntoScratchpad.make({ where: repo.relative(file, repo.root), specifier })
     )
+  )
   /** A package.json's `imports` map (`#exp/*`) whose target is in the scratchpad. */
-  const mappedInto = (file: string, text: string): ReadonlyArray<BoundariesFinding> =>
+  const mappedInto: {
+    (text: string): (file: string) => ReadonlyArray<BoundariesFinding>
+    (file: string, text: string): ReadonlyArray<BoundariesFinding>
+  } = dual(2, (file: string, text: string): ReadonlyArray<BoundariesFinding> =>
     O.match(objectOf("imports")(text), {
       onNone: () => A.empty<BoundariesFinding>(),
       onSome: (block) =>
@@ -650,6 +664,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
             })
         )
     })
+  )
   // The repository's own files at its root (alchemy.run.ts is what a deploy runs) and its own package.json.
   const rootEntries = yield* repo.entries(repo.root)
   const rootFiles = A.map(

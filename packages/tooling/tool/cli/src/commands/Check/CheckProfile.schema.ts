@@ -576,8 +576,12 @@ const changed = (count: number): string => `${count} changed file${count === 1 ?
  */
 export const changeProfile = (input: ProfileInput): ChangeProfile => {
   const since = `since ${Str.slice(0, 8)(input.base)}`
-  const answer = (change: ChangeKind, run: boolean, sentence: string) =>
+  const answer: {
+    (run: boolean, sentence: string): (change: ChangeKind) => ChangeProfile
+    (change: ChangeKind, run: boolean, sentence: string): ChangeProfile
+  } = dual(3, (change: ChangeKind, run: boolean, sentence: string) =>
     ChangeProfile.make({ job: input.job, change, run, sentence })
+  )
   if (!A.isReadonlyArrayNonEmpty(input.changedFiles))
     return answer(
       ChangeKind.cases.Unreadable.make({ why: `no file changed ${since}` }),

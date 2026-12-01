@@ -29,6 +29,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
@@ -36,7 +37,7 @@ import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/Mat
 import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import { apiRuntime, invalidate } from "@inventory/client/Api"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
-import type { Prediction } from "@inventory/client/Model"
+import type { PredictAt, Prediction } from "@inventory/client/Model"
 import { Commit } from "@inventory/client/Model"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { navigate } from "@inventory/ui/Route"
@@ -209,7 +210,7 @@ export const removeImport = Atom.family((id: ImportId) =>
       }))
     ],
     failed: (view) => `${view.fileName} was not removed.`,
-    onAnswer: (_answer, view, registry) => {
+    onAnswer: dual(3, (_answer: void, view: ImportView, registry: AtomRegistry.AtomRegistry): void => {
       // Said when the server answers, not after the list has been read again: that read can take seconds.
       toast(`Removed ${view.fileName}`)
       importView(id).letGo(registry)
@@ -218,7 +219,7 @@ export const removeImport = Atom.family((id: ImportId) =>
       // still open erases its own when it finds the import gone.
       forgetDraft({ registry, id })
       registry.set(openWorkbook(id), O.none())
-    },
+    }),
     readAgainAfterRefusal: true,
     settled: O.some(catalogKeys.activity)
   })
@@ -235,15 +236,18 @@ export const giveView = Atom.fnSync((view: ImportView, get) => {
 })
 
 type StatusEntry = Parameters<typeof ImportStatus.evolve>[1]
+type StatusState = Parameters<typeof ImportStatus.evolve>[0]
+type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type MatchPrediction = Prediction<ColumnMatched.Event, StatusEntry["envelope"]>
 const MatchPrediction = Data.taggedEnum<MatchPrediction>()
 
 /** The live import status with this tab's outstanding column match shown. */
 export const importMatching = catalogModel.predicted({
-  watch: (client, id: ImportId) => client.ImportStatus.watch(id),
-  events: (client, id: ImportId) => client.ImportStatus.events(id),
-  fold: (id, state, event: ColumnMatched.Event, envelope: StatusEntry["envelope"]) =>
+  watch: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.watch(id)),
+  events: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.events(id)),
+  fold: dual(4, (id: ImportId, state: StatusState, event: ColumnMatched.Event, envelope: StatusEntry["envelope"]) =>
     ImportStatus.evolve(state, { name: "Import", event, source: Import.ref(id), envelope })
+  )
 })
 
 /** The review projected from the model, waiting for any match receipt from this page. */
@@ -299,28 +303,31 @@ export const sendColumnMatchOf = perKey((id: ImportId) =>
     shows: O.some(
       importMatching.predicted({
         key: (command: MatchColumn.Command) => command.importId,
-        predict: (state, command, { member, ...at }): MatchPrediction =>
-          O.match(member, {
-            onNone: () => MatchPrediction.Unpredictable(),
-            onSome: (who) =>
-              Import.predict(
-                O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity }),
-                command,
-                {
-                  ...at,
-                  context: Context.make(
-                    CurrentActor,
-                    Actor.make({
-                      organizationId: who.organizationId,
-                      memberId: who.id,
-                      name: who.name,
-                      role: who.role,
-                      agent: O.none()
-                    })
-                  )
-                }
-              )
-          })
+        predict: dual(
+          3,
+          (state: StatusState, command: MatchColumn.Command, { member, ...at }: PredictAt): MatchPrediction =>
+            O.match(member, {
+              onNone: () => MatchPrediction.Unpredictable(),
+              onSome: (who) =>
+                Import.predict(
+                  O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity }),
+                  command,
+                  {
+                    ...at,
+                    context: Context.make(
+                      CurrentActor,
+                      Actor.make({
+                        organizationId: who.organizationId,
+                        memberId: who.id,
+                        name: who.name,
+                        role: who.role,
+                        agent: O.none()
+                      })
+                    )
+                  }
+                )
+            })
+        )
       })
     )
   })

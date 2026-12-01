@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -375,7 +376,11 @@ describe("parser policies", () => {
 
   it("retains a quoted empty cell split across pieces and skips the following bare blank line", () => {
     const options = CsvReadOptions.make({ delimiter: comma, blankLines: "skip" })
-    const read = Csv.parseBytesInPiecesResult(encoder.encode('""\n\n'), { options, pieceChars: 1, onPiece: () => {} })
+    const read = Csv.parseBytesInPiecesResult(encoder.encode('""\n\n'), {
+      options,
+      pieceChars: 1,
+      onPiece: dual(3, (_records: number, _charsRead: number, _charsTotal: number): void => {})
+    })
     assertSuccess(
       Result.map(read, (value) => value.table.records),
       [[""]]

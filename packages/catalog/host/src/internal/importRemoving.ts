@@ -21,7 +21,12 @@ import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 
 /** The member that removes an import. */
 export const removingOf = (
-  deps: ImportStoreKit & { readonly stillOpen: (org: string, id: string) => Statement.Fragment }
+  deps: ImportStoreKit & {
+    readonly stillOpen: {
+      (id: string): (org: string) => Statement.Fragment
+      (org: string, id: string): Statement.Fragment
+    }
+  }
 ) => {
   const { sql, batch, random, now, acting, Scope, Ids, RemoveRequest, stillOpen } = deps
 
@@ -30,11 +35,17 @@ export const removingOf = (
   // An import may be removed while it is open and has no item in force: never confirmed, or every confirm taken
   // back with nothing kept. Its items, if any, would point at it (and the foreign key would refuse anyway).
   // A replace still in force keeps it too: its copy of the item as it was is what a take-back puts back.
-  const removable = (org: string, id: string) => sql`(${stillOpen(org, id)}
+  const removable: {
+    (id: string): (org: string) => Statement.Fragment
+    (org: string, id: string): Statement.Fragment
+  } = dual(
+    2,
+    (org: string, id: string): Statement.Fragment => sql`(${stillOpen(org, id)}
       AND NOT EXISTS (SELECT 1 FROM item WHERE organizationId = ${org} AND importId = ${id})
       AND NOT EXISTS (SELECT 1 FROM importReplaced p JOIN importBatch b
           ON b.organizationId = p.organizationId AND b.id = p.batchId
         WHERE p.organizationId = ${org} AND p.importId = ${id} AND b.takeBackId IS NULL))`
+  )
   const removedLine = D1.statement({
     Request: RemoveRequest,
     Result: NoRows,

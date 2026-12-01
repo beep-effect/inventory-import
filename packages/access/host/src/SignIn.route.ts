@@ -10,6 +10,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -96,24 +97,27 @@ const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(
 /** Better Auth's endpoints at /api/auth/*, served by the same router as the HttpApi, behind the cross-site rule. */
 export const SignInRoute = BetterAuth.route({
   basePath: "/api/auth",
-  guard: Effect.fn("SignIn.guard")(function* (
-    request: HttpServerRequest.HttpServerRequest,
-    publicOrigin
-  ): Effect.fn.Return<O.Option<HttpServerResponse.HttpServerResponse>> {
-    const encoded: RequestSource.Encoded = {
-      method: request.method,
-      ...R.getSomes({
-        fetchSite: Headers.get(request.headers, "sec-fetch-site"),
-        origin: Headers.get(request.headers, "origin")
-      }),
-      own: [...O.toArray(O.map(HttpServerRequest.toURL(request), (url) => url.origin)), ...O.toArray(publicOrigin)]
-    }
-    const source = yield* S.decodeEffect(RequestSource)(encoded).pipe(Effect.orDie)
-    if (RequestSource.allows(source)) return O.none()
-    yield* Effect.logWarning("Refused a sign-in request from another site").pipe(
-      Effect.annotateLogs(R.getSomes({ "http.origin": source.origin, "http.sec_fetch_site": source.fetchSite }))
-    )
-    const answer = yield* refused
-    return O.some(answer)
-  })
+  guard: dual(
+    2,
+    Effect.fn("SignIn.guard")(function* (
+      request: HttpServerRequest.HttpServerRequest,
+      publicOrigin: O.Option<string>
+    ): Effect.fn.Return<O.Option<HttpServerResponse.HttpServerResponse>> {
+      const encoded: RequestSource.Encoded = {
+        method: request.method,
+        ...R.getSomes({
+          fetchSite: Headers.get(request.headers, "sec-fetch-site"),
+          origin: Headers.get(request.headers, "origin")
+        }),
+        own: [...O.toArray(O.map(HttpServerRequest.toURL(request), (url) => url.origin)), ...O.toArray(publicOrigin)]
+      }
+      const source = yield* S.decodeEffect(RequestSource)(encoded).pipe(Effect.orDie)
+      if (RequestSource.allows(source)) return O.none()
+      yield* Effect.logWarning("Refused a sign-in request from another site").pipe(
+        Effect.annotateLogs(R.getSomes({ "http.origin": source.origin, "http.sec_fetch_site": source.fetchSite }))
+      )
+      const answer = yield* refused
+      return O.some(answer)
+    })
+  )
 })

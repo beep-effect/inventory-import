@@ -9,7 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -78,16 +78,50 @@ const nothing = "null"
 const browserStore = Layer.sync(KeyValueStore.KeyValueStore)(() => {
   const storage = lookup()
   // With no storage: nothing is read, and a write is refused.
-  const reading = <A>(method: string, key: string, read: (kept: Storage) => A, absent: A) =>
-    O.match(storage, {
-      onNone: () => Effect.succeed(absent),
-      onSome: (storage) => Effect.try({ try: () => read(storage), catch: (cause) => refusal({ method, key, cause }) })
-    })
-  const writing = (method: string, key: string, write: (kept: Storage) => void) =>
-    O.match(storage, {
-      onNone: () => Effect.fail(refusal({ method, key, cause: "the browser gives no storage" })),
-      onSome: (storage) => Effect.try({ try: () => write(storage), catch: (cause) => refusal({ method, key, cause }) })
-    }).pipe(Effect.tapError(() => Effect.logWarning("The browser would not save review progress")))
+  const reading: {
+    <A>(
+      key: string,
+      read: (kept: Storage) => A,
+      absent: A
+    ): (method: string) => Effect.Effect<A, KeyValueStore.KeyValueStoreError>
+    <A>(
+      method: string,
+      key: string,
+      read: (kept: Storage) => A,
+      absent: A
+    ): Effect.Effect<A, KeyValueStore.KeyValueStoreError>
+  } = dual(
+    4,
+    <A>(
+      method: string,
+      key: string,
+      read: (kept: Storage) => A,
+      absent: A
+    ): Effect.Effect<A, KeyValueStore.KeyValueStoreError> =>
+      O.match(storage, {
+        onNone: () => Effect.succeed(absent),
+        onSome: (storage) => Effect.try({ try: () => read(storage), catch: (cause) => refusal({ method, key, cause }) })
+      })
+  )
+  const writing: {
+    (
+      key: string,
+      write: (kept: Storage) => void
+    ): (method: string) => Effect.Effect<void, KeyValueStore.KeyValueStoreError>
+    (method: string, key: string, write: (kept: Storage) => void): Effect.Effect<void, KeyValueStore.KeyValueStoreError>
+  } = dual(
+    3,
+    (
+      method: string,
+      key: string,
+      write: (kept: Storage) => void
+    ): Effect.Effect<void, KeyValueStore.KeyValueStoreError> =>
+      O.match(storage, {
+        onNone: () => Effect.fail(refusal({ method, key, cause: "the browser gives no storage" })),
+        onSome: (storage) =>
+          Effect.try({ try: () => write(storage), catch: (cause) => refusal({ method, key, cause }) })
+      }).pipe(Effect.tapError(() => Effect.logWarning("The browser would not save review progress")))
+  )
   return KeyValueStore.makeStringOnly({
     get: (key) =>
       O.match(storage, {

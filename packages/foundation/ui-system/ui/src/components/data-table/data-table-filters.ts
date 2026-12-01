@@ -466,7 +466,10 @@ const filterRows: {
       }
     }
 
-    function fromLeafs(rowsToFilter: Row<TFeatures, TData>[], depth: number): Row<TFeatures, TData>[] {
+    const fromLeafs: {
+      (depth: number): (rowsToFilter: Row<TFeatures, TData>[]) => Row<TFeatures, TData>[]
+      (rowsToFilter: Row<TFeatures, TData>[], depth: number): Row<TFeatures, TData>[]
+    } = dual(2, (rowsToFilter: Row<TFeatures, TData>[], depth: number): Row<TFeatures, TData>[] => {
       const filtered: Row<TFeatures, TData>[] = []
 
       for (const row of rowsToFilter) {
@@ -482,9 +485,12 @@ const filterRows: {
       }
 
       return filtered
-    }
+    })
 
-    function fromRoot(rowsToFilter: Row<TFeatures, TData>[], depth: number): Row<TFeatures, TData>[] {
+    const fromRoot: {
+      (depth: number): (rowsToFilter: Row<TFeatures, TData>[]) => Row<TFeatures, TData>[]
+      (rowsToFilter: Row<TFeatures, TData>[], depth: number): Row<TFeatures, TData>[]
+    } = dual(2, (rowsToFilter: Row<TFeatures, TData>[], depth: number): Row<TFeatures, TData>[] => {
       const filtered: Row<TFeatures, TData>[] = []
 
       for (const row of rowsToFilter) {
@@ -505,7 +511,7 @@ const filterRows: {
       }
 
       return filtered
-    }
+    })
 
     if (instance.options.filterFromLeafRows) {
       const filtered = fromLeafs(rows, 0)

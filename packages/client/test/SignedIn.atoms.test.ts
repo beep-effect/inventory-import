@@ -204,13 +204,35 @@ describe("state kept for the page", () => {
 })
 
 describe("a session's answer, as a page takes it", () => {
-  const take = (before: O.Option<Member>, after: O.Option<Member>, chosen: boolean, answer: string) => {
-    const left: Array<string> = []
-    return answeredFor({ answer, before, after, chosen, leave: () => left.push("left") }).pipe(
-      Effect.timeoutOption("5 millis"),
-      Effect.map((answer) => ({ answer, left }))
-    )
-  }
+  const take: {
+    (
+      after: O.Option<Member>,
+      chosen: boolean,
+      answer: string
+    ): (
+      before: O.Option<Member>
+    ) => Effect.Effect<{ readonly answer: O.Option<string>; readonly left: ReadonlyArray<string> }>
+    (
+      before: O.Option<Member>,
+      after: O.Option<Member>,
+      chosen: boolean,
+      answer: string
+    ): Effect.Effect<{ readonly answer: O.Option<string>; readonly left: ReadonlyArray<string> }>
+  } = dual(
+    4,
+    (
+      before: O.Option<Member>,
+      after: O.Option<Member>,
+      chosen: boolean,
+      answer: string
+    ): Effect.Effect<{ readonly answer: O.Option<string>; readonly left: ReadonlyArray<string> }> => {
+      const left: Array<string> = []
+      return answeredFor({ answer, before, after, chosen, leave: () => left.push("left") }).pipe(
+        Effect.timeoutOption("5 millis"),
+        Effect.map((answer) => ({ answer, left }))
+      )
+    }
+  )
 
   it.effect(
     "is the page's while the member is the same, the page had nobody, or the person chose it",

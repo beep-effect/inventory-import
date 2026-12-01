@@ -12,6 +12,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -497,27 +498,43 @@ layer(TestConsole.layer)("ci main-head and ci release-head", (it) => {
           yield* git("tag", "-a", "v1.0.0", "-m", "v1.0.0")
           yield* withOrigin()
           yield* git("push", "-q", "origin", "release/1.0", "v1.0.0")
-          const asked = (checked: string, tag: string, branch = "release/1.0") =>
+          const asked: {
+            (
+              tag: string,
+              options: { readonly branch?: string }
+            ): (
+              checked: string
+            ) => Effect.Effect<Ran, RepoError, Repo | TestConsole.TestConsole | NodeServices.NodeServices | Scope.Scope>
+            (
+              checked: string,
+              tag: string,
+              options: { readonly branch?: string }
+            ): Effect.Effect<Ran, RepoError, Repo | TestConsole.TestConsole | NodeServices.NodeServices | Scope.Scope>
+          } = dual(3, (checked: string, tag: string, { branch = "release/1.0" }: { readonly branch?: string }) =>
             step({ args: ["release-head", branch, tag, checked] })
+          )
           const ended = (ran: Ran) => ran.ended
-          const whileHead = yield* asked(first, "v1.0.0")
-          const noSuchTag = yield* asked(first, "v1.0.9")
-          const noSuchBranch = yield* asked(first, "v1.0.0", "release/9.9")
+          const whileHead = yield* asked(first, "v1.0.0", {})
+          const noSuchTag = yield* asked(first, "v1.0.9", {})
+          const noSuchBranch = yield* asked(first, "v1.0.0", { branch: "release/9.9" })
           // A later release of the line is pushed while the first waits for its approval.
           const second = yield* commit("chore: release v1.0.1")
           yield* git("tag", "-a", "v1.0.1", "-m", "v1.0.1")
           yield* git("push", "-q", "origin", "release/1.0", "v1.0.1")
-          const replaced = yield* asked(first, "v1.0.0")
-          const later = yield* asked(second, "v1.0.1")
-          const movedTag = yield* asked(second, "v1.0.0")
+          const replaced = yield* asked(first, "v1.0.0", {})
+          const later = yield* asked(second, "v1.0.1", {})
+          const movedTag = yield* asked(second, "v1.0.0", {})
           // Refs whose names only end as the real ones do, listed first by `git ls-remote`, answer for nothing.
           yield* git("push", "-q", "origin", `${first}:refs/heads/a/refs/heads/release/1.0`)
           yield* git("push", "-q", "origin", "v1.0.0:refs/tags/a/refs/tags/v1.0.1")
-          const decoys = yield* Effect.all([asked(first, "v1.0.0"), asked(first, "v1.0.1"), asked(second, "v1.0.1")], {
-            concurrency: 1
-          })
+          const decoys = yield* Effect.all(
+            [asked(first, "v1.0.0", {}), asked(first, "v1.0.1", {}), asked(second, "v1.0.1", {})],
+            {
+              concurrency: 1
+            }
+          )
           yield* git("push", "-q", "origin", "v1.0.1:refs/tags/a/refs/tags/v1.0.0")
-          const decoyTagAtHead = yield* asked(second, "v1.0.0")
+          const decoyTagAtHead = yield* asked(second, "v1.0.0", {})
           expect(
             A.map([whileHead, noSuchTag, noSuchBranch, replaced, later, movedTag, ...decoys, decoyTagAtHead], ended)
           ).toEqual(["ok", "stopped", "stopped", "stopped", "ok", "stopped", "stopped", "stopped", "ok", "stopped"])

@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -45,6 +46,9 @@ const byRow: Order.Order<BatchOutcome> = Order.combine(
 /** One organization's import, as a read names it. */
 type Asked = { readonly importId: string; readonly organizationId: string }
 
+/** What the form-only rules changed in the rows a confirm wrote: the rows touched and the cells. */
+type Fixed = { readonly rows: number; readonly cells: number }
+
 /**
  * `ImportResultStore` over the batches' twin.
  *
@@ -56,7 +60,10 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
   Effect.gen(function* () {
     const { ref } = yield* ImportBatchesMemory
     // The import's newest confirm stored under the organization, if any.
-    const newest = (state: ImportBatchesState, asked: Asked): O.Option<ImportBatch> =>
+    const newest: {
+      (asked: Asked): (state: ImportBatchesState) => O.Option<ImportBatch>
+      (state: ImportBatchesState, asked: Asked): O.Option<ImportBatch>
+    } = dual(2, (state: ImportBatchesState, asked: Asked): O.Option<ImportBatch> =>
       state.batches.pipe(
         HashMap.values,
         A.fromIterable,
@@ -64,15 +71,23 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         A.sort(byConfirm),
         A.last
       )
+    )
     // The import's rows, by row then part; the store keeps one outcome a row, the newest confirm's.
-    const rowsOf = (state: ImportBatchesState, asked: Asked): ReadonlyArray<BatchOutcome> =>
+    const rowsOf: {
+      (asked: Asked): (state: ImportBatchesState) => ReadonlyArray<BatchOutcome>
+      (state: ImportBatchesState, asked: Asked): ReadonlyArray<BatchOutcome>
+    } = dual(2, (state: ImportBatchesState, asked: Asked): ReadonlyArray<BatchOutcome> =>
       O.match(newest(state, asked), {
         onNone: () => A.empty(),
         onSome: () =>
           O.match(HashMap.get(state.outcomes, asked.importId), { onNone: () => A.empty(), onSome: A.sort(byRow) })
       })
+    )
     // What the form-only rules changed in the rows the confirms wrote, as `findFixed` counts it on D1.
-    const fixedOf = (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>) => {
+    const fixedOf: {
+      (asked: Asked, rows: ReadonlyArray<BatchOutcome>): (state: ImportBatchesState) => Fixed
+      (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>): Fixed
+    } = dual(3, (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>): Fixed => {
       const wrote = HashSet.fromIterable(
         A.map(
           A.filter(rows, (row) => row.outcome === "created" || row.outcome === "updated"),
@@ -90,7 +105,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         rows: HashSet.size(HashSet.fromIterable(A.map(ruled, (one) => `${one.rowNumber}.${one.part}`))),
         cells: ruled.length
       }
-    }
+    })
     const latest: ImportResultStoreShape["latest"] = Effect.fn("ImportResultStore.latest")(
       function* (asked): Effect.fn.Return<O.Option<StoredResult>> {
         const state = yield* Ref.get(ref)

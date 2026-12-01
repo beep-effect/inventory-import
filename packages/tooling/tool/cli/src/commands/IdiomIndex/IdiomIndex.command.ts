@@ -30,10 +30,10 @@ export interface IdiomIndexCommandOptions<E, R> {
   /** The index as the `--check` failure names it. */
   readonly committedIndex: string
   /** Compares the committed folder under a root with the generated files. */
-  readonly diff: (
-    repoRoot: string,
-    files: ReadonlyArray<IdiomIndexFile>
-  ) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, E, R>
+  readonly diff: {
+    (files: ReadonlyArray<IdiomIndexFile>): (repoRoot: string) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, E, R>
+    (repoRoot: string, files: ReadonlyArray<IdiomIndexFile>): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, E, R>
+  }
   /** The index folder, relative to the root. */
   readonly directory: string
   /** What a summary line counts. */
@@ -43,10 +43,10 @@ export interface IdiomIndexCommandOptions<E, R> {
   /** What the index is generated from. */
   readonly source: string
   /** Rewrites the committed folder under a root to the generated files. */
-  readonly write: (
-    repoRoot: string,
-    files: ReadonlyArray<IdiomIndexFile>
-  ) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, E, R>
+  readonly write: {
+    (files: ReadonlyArray<IdiomIndexFile>): (repoRoot: string) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, E, R>
+    (repoRoot: string, files: ReadonlyArray<IdiomIndexFile>): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, E, R>
+  }
 }
 
 const printLines = (lines: ReadonlyArray<string>) =>

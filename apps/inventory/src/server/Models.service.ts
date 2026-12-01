@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -416,56 +417,69 @@ export const StageUploadOverCatalog = Layer.effect(
     const models = yield* Models
     // The upload becoming an import, as the store's own finish said it before the host took the write: which import,
     // and how it ended.
-    const staged = <E, R>(effect: Effect.Effect<void, E, R>, staging: Parameters<StageUploadShape["stage"]>[0]) =>
-      effect.pipe(
-        Span.before({ "import.id": staging.upload.id }),
-        Span.after(() => ({ "import.result": "finished" })),
-        Span.outcome(),
-        Effect.scoped
-      )
-    const stage: StageUploadShape["stage"] = Effect.fn("StageUpload.stage")(function* ({
-      upload,
-      table,
-      actor
-    }): Effect.fn.Return<void, Forbidden | UploadNotFound, Scope.Scope> {
-      const headers = yield* carriedNow
-      const server = yield* models.catalogServer
-      const member = yield* models.catalogMember
-      yield* namesFlow(upload.id)
-      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] }))).pipe(
-        Effect.orDie
-      )
-      const recorded = server
-        .StageImport(
-          { importId: upload.id, fileName: table.fileName, rows: table.rows.length, columns },
-          { commandId: upload.id, headers }
+    const staged: {
+      (
+        staging: Parameters<StageUploadShape["stage"]>[0]
+      ): <E, R>(effect: Effect.Effect<void, E, R>) => Effect.Effect<void, E, Exclude<R, Scope.Scope>>
+      <E, R>(
+        effect: Effect.Effect<void, E, R>,
+        staging: Parameters<StageUploadShape["stage"]>[0]
+      ): Effect.Effect<void, E, Exclude<R, Scope.Scope>>
+    } = dual(
+      2,
+      <E, R>(
+        effect: Effect.Effect<void, E, R>,
+        staging: Parameters<StageUploadShape["stage"]>[0]
+      ): Effect.Effect<void, E, Exclude<R, Scope.Scope>> =>
+        effect.pipe(
+          Span.before({ "import.id": staging.upload.id }),
+          Span.after(() => ({ "import.result": "finished" })),
+          Span.outcome(),
+          Effect.scoped
         )
-        .pipe(
-          Effect.flatMap((receipt) =>
-            member.ImportReview({ importId: upload.id }, { atLeast: receipt.commits, headers })
+    )
+    const stage: StageUploadShape["stage"] = Effect.fn("StageUpload.stage")(
+      function* ({ upload, table, actor }): Effect.fn.Return<void, Forbidden | UploadNotFound, Scope.Scope> {
+        const headers = yield* carriedNow
+        const server = yield* models.catalogServer
+        const member = yield* models.catalogMember
+        yield* namesFlow(upload.id)
+        const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] }))).pipe(
+          Effect.orDie
+        )
+        const recorded = server
+          .StageImport(
+            { importId: upload.id, fileName: table.fileName, rows: table.rows.length, columns },
+            { commandId: upload.id, headers }
           )
-        )
-      yield* recorded.pipe(
-        Effect.asVoid,
-        Effect.catchIf(S.is(NotFoundOrNotPermitted), Effect.fail, Effect.die),
-        Effect.catchTags({
-          ImportNotFound: () =>
-            Effect.fail(
-              UploadNotFound.make({
-                reason:
-                  "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again."
-              })
-            ),
-          NotPermitted: () =>
-            Effect.fail(
-              Forbidden.make({
-                reason: `Finishing an upload in ${actor.organizationName} needs the editor role: ask an admin there.`,
-                required: "editor"
-              })
+          .pipe(
+            Effect.flatMap((receipt) =>
+              member.ImportReview({ importId: upload.id }, { atLeast: receipt.commits, headers })
             )
-        })
-      )
-    }, staged)
+          )
+        yield* recorded.pipe(
+          Effect.asVoid,
+          Effect.catchIf(S.is(NotFoundOrNotPermitted), Effect.fail, Effect.die),
+          Effect.catchTags({
+            ImportNotFound: () =>
+              Effect.fail(
+                UploadNotFound.make({
+                  reason:
+                    "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again."
+                })
+              ),
+            NotPermitted: () =>
+              Effect.fail(
+                Forbidden.make({
+                  reason: `Finishing an upload in ${actor.organizationName} needs the editor role: ask an admin there.`,
+                  required: "editor"
+                })
+              )
+          })
+        )
+      },
+      staged<Forbidden | UploadNotFound, Scope.Scope>
+    )
     return StageUpload.of({ stage })
   })
 )
@@ -534,13 +548,16 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const sessions = yield* SessionLookup
 
     // The items the review compares the rows against, as stored now, with their ids and revisions.
-    const storedFor = (
-      importId: ImportId,
-      organizationId: Member["organizationId"]
-    ): Effect.Effect<ReadonlyArray<StoredItem>> =>
-      Effect.flatMap(drafts.compared({ importId }), (compared) =>
-        imports.storedAmong(A.dedupe(A.map(compared.storedItems, skuKey)), organizationId)
-      )
+    const storedFor: {
+      (organizationId: Member["organizationId"]): (importId: ImportId) => Effect.Effect<ReadonlyArray<StoredItem>>
+      (importId: ImportId, organizationId: Member["organizationId"]): Effect.Effect<ReadonlyArray<StoredItem>>
+    } = dual(
+      2,
+      (importId: ImportId, organizationId: Member["organizationId"]): Effect.Effect<ReadonlyArray<StoredItem>> =>
+        Effect.flatMap(drafts.compared({ importId }), (compared) =>
+          imports.storedAmong(A.dedupe(A.map(compared.storedItems, skuKey)), organizationId)
+        )
+    )
     // Waits until `DraftRows` has handled what the receipt recorded. A read that is refused or times out is logged:
     // the command is recorded either way, and the endpoint answers from what D1 holds.
     const settled = Effect.fnUntraced(function* ({

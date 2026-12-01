@@ -8,6 +8,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -84,5 +85,7 @@ export declare namespace DimensionsForm {
 /** The dimensions popover's form: its submit gives the cell's JSON, which the popover's `save` writes. */
 export const dimensionsForm = catalogForms.make({
   schema: DimensionsForm,
-  submit: (sizes) => Effect.succeed(dimensionsText(sizes))
+  submit: dual(2, (sizes: DimensionsForm, _context: { readonly values: DimensionsForm.Encoded }) =>
+    Effect.succeed(dimensionsText(sizes))
+  )
 })

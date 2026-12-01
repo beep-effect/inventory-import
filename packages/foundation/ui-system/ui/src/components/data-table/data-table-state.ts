@@ -30,7 +30,10 @@ import { location, navigate } from "@inventory/ui/Route"
 
 interface ParserBase<T> {
   readonly serialize: (value: T) => string | string[]
-  readonly eq: (a: T, b: T) => boolean
+  readonly eq: {
+    (b: T): (a: T) => boolean
+    (a: T, b: T): boolean
+  }
 }
 
 export interface SingleParser<T> extends ParserBase<T> {
@@ -71,7 +74,10 @@ const sameValue: {
 export function createParser<T>(options: {
   parse: (value: string) => T | null
   serialize: (value: T) => string
-  eq?: (a: T, b: T) => boolean
+  eq?: {
+    (b: T): (a: T) => boolean
+    (a: T, b: T): boolean
+  }
 }): SingleParser<T> {
   const parser: SingleParser<T> = {
     type: "single",
@@ -105,7 +111,13 @@ export function parseAsStringEnum<const T extends string>(values: readonly T[]) 
  * dropped, and `?status=` alone reads as `[]`.
  */
 export function parseAsNativeArrayOf<T>(item: SingleParser<T>) {
-  const eq = (a: T[], b: T[]) => a.length === b.length && a.every((value, index) => item.eq(value, b[index] as T))
+  const eq: {
+    (b: T[]): (a: T[]) => boolean
+    (a: T[], b: T[]): boolean
+  } = dual(
+    2,
+    (a: T[], b: T[]): boolean => a.length === b.length && a.every((value, index) => item.eq(value, b[index] as T))
+  )
   const parser: MultiParser<T[]> = {
     type: "multi",
     parse: (values) => {
@@ -192,7 +204,10 @@ export const localTableState = Atom.family((_instance: string) => Atom.make<Tabl
  * the component leaves the screen (the atom's finalizer), so nothing fires for a component that is gone.
  */
 export interface OneTimer {
-  readonly start: (run: () => void, ms: number) => void
+  readonly start: {
+    (ms: number): (run: () => void) => void
+    (run: () => void, ms: number): void
+  }
   readonly cancel: () => void
 }
 
@@ -210,13 +225,13 @@ export const oneTimer = Atom.family((_instance: string) =>
     }
     get.addFinalizer(cancel)
     return {
-      start: (run, ms) => {
+      start: dual(2, (run: () => void, ms: number): void => {
         cancel()
         waiting = setTimeout(() => {
           waiting = undefined
           run()
         }, ms)
-      },
+      }),
       cancel
     }
   }).pipe(Atom.setIdleTTL(0))
@@ -417,8 +432,12 @@ export function useTableStates<P extends Record<string, AnyParser>>(
   const [kept, setKept] = useAtom(local)
   const { params } = useAtomValue(location)
 
-  const stateOf = (keptNow: TableStateRecord, paramsNow: URLSearchParams) =>
+  const stateOf: {
+    (paramsNow: URLSearchParams): (keptNow: TableStateRecord) => TableStateRecord
+    (keptNow: TableStateRecord, paramsNow: URLSearchParams): TableStateRecord
+  } = dual(2, (keptNow: TableStateRecord, paramsNow: URLSearchParams): TableStateRecord =>
     urlKeys === undefined ? keptNow : tableStateFromAddress(paramsNow, parsers, urlKeys)
+  )
   const state = stateOf(kept, params)
 
   const setValues = (update: ParserUpdate<P>) => {

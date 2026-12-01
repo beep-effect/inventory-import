@@ -28,7 +28,7 @@ import { dual } from "effect/Function"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { Middleware, Placement } from "@floating-ui/react-dom"
+import type { Middleware, Placement, UseFloatingOptions } from "@floating-ui/react-dom"
 import {
   autoUpdate,
   flip,
@@ -287,7 +287,8 @@ interface StepInstance {
   readonly setFloating: React.RefObject<((node: HTMLElement | null) => void) | null>
   readonly elementRef: React.RefObject<HTMLDivElement | null>
   readonly arrowRef: React.RefObject<HTMLSpanElement | null>
-  readonly whileOnScreen: (reference: Element | VirtualTarget, floating: HTMLElement, update: () => void) => () => void
+  /** floating-ui's `whileElementsMounted`, whose order floating-ui sets. */
+  readonly whileOnScreen: NonNullable<UseFloatingOptions["whileElementsMounted"]>
   readonly pointerInside: React.RefObject<boolean>
   readonly focusInside: React.RefObject<boolean>
   readonly lastFocused: React.RefObject<FocusableElement | null>
@@ -296,9 +297,6 @@ interface StepInstance {
     readonly defaultFooter: Keep<PartsDraw>
   }
 }
-
-/** floating-ui's virtual element, which a step's target never is. */
-type VirtualTarget = Parameters<typeof autoUpdate>[0]
 
 /** What a footer's latest draw was given. */
 interface FooterDraw {
@@ -1672,17 +1670,20 @@ function TourSkip(props: React.ComponentProps<typeof Button>) {
 }
 
 interface TourStepCounterProps extends DivProps {
-  format?: (current: number, total: number) => string
+  format?: {
+    (total: number): (current: number) => string
+    (current: number, total: number): string
+  }
 }
 
+/** The counter's words when the caller gives none: "2 / 5". */
+const countedSteps: {
+  (total: number): (current: number) => string
+  (current: number, total: number): string
+} = dual(2, (current: number, total: number): string => `${current} / ${total}`)
+
 function TourStepCounter(props: TourStepCounterProps) {
-  const {
-    format = (current, total) => `${current} / ${total}`,
-    asChild,
-    className,
-    children,
-    ...stepCounterProps
-  } = props
+  const { format = countedSteps, asChild, className, children, ...stepCounterProps } = props
 
   const { tour, value } = useTourParts(STEP_COUNTER_NAME)
   const steps = useAtomValue(tour.steps)

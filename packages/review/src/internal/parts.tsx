@@ -8,7 +8,7 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -209,7 +209,10 @@ function OverlayBody(props: OverlayProps) {
       </>
     )
   }
-  const later = (next: boolean, wait: number) => {
+  const later: {
+    (wait: number): (next: boolean) => void
+    (next: boolean, wait: number): void
+  } = dual(2, (next: boolean, wait: number): void => {
     stopTimer()
     MutableRef.set(
       timer,
@@ -218,7 +221,7 @@ function OverlayBody(props: OverlayProps) {
         setOpen(next)
       }, wait)
     )
-  }
+  })
   const mouse = (event: React.PointerEvent) => props.hover === true && event.pointerType === "mouse"
   return (
     <Popover

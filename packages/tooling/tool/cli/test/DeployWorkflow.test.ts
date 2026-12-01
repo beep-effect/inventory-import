@@ -285,7 +285,10 @@ layer(here)("the deploy workflow", (it) => {
           "(Deploy production)"
         ]
       })
-      const named = (job: string, name: string) =>
+      const named: {
+        (name: string): (job: string) => string
+        (job: string, name: string): string
+      } = dual(2, (job: string, name: string) =>
         O.getOrElse(
           O.flatMap(R.get(jobs, job), (one) =>
             O.flatMap(
@@ -295,6 +298,7 @@ layer(here)("the deploy workflow", (it) => {
           ),
           () => "no such step"
         )
+      )
       expect({
         preview: named("preview", "Deploy the preview"),
         cleanup: named("cleanup", "Destroy the preview"),
@@ -396,24 +400,76 @@ layer(here)("the deploy workflow", (it) => {
           told: step.env ?? {},
           when: step.if ?? "always"
         }))
-      const uses = (does: string, given: Record<string, unknown>, when = "always") => ({
+      const uses: {
+        (
+          given: Record<string, unknown>,
+          options: { readonly when?: string }
+        ): (does: string) => {
+          readonly does: string | undefined
+          readonly named: string
+          readonly given: Record<string, unknown>
+          readonly told: Record<string, string>
+          readonly when: string
+        }
+        (
+          does: string,
+          given: Record<string, unknown>,
+          options: { readonly when?: string }
+        ): {
+          readonly does: string | undefined
+          readonly named: string
+          readonly given: Record<string, unknown>
+          readonly told: Record<string, string>
+          readonly when: string
+        }
+      } = dual(3, (does: string, given: Record<string, unknown>, { when = "always" }: { readonly when?: string }) => ({
         does,
         named: "",
         given,
         told: {},
         when
-      })
-      const checkout = (given: Record<string, unknown>) => uses("actions/checkout@v4", given)
-      const node = (when = "always") => uses("actions/setup-node@v4", { "node-version-file": ".tool-versions" }, when)
-      const bun = (when = "always") => uses("oven-sh/setup-bun@v2", { "bun-version-file": ".bun-version" }, when)
+      }))
+      const checkout = (given: Record<string, unknown>) => uses("actions/checkout@v4", given, {})
+      const node = (when = "always") =>
+        uses("actions/setup-node@v4", { "node-version-file": ".tool-versions" }, { when })
+      const bun = (when = "always") => uses("oven-sh/setup-bun@v2", { "bun-version-file": ".bun-version" }, { when })
       // What a step is told is part of what it does: a guard given another commit to compare checks nothing.
-      const runs = (named: string, does: string, when = "always", told: Record<string, string> = {}) => ({
-        does,
-        named,
-        given: {},
-        told,
-        when
-      })
+      const runs: {
+        (
+          does: string,
+          options: { readonly when?: string; readonly told?: Record<string, string> }
+        ): (named: string) => {
+          readonly does: string | undefined
+          readonly named: string
+          readonly given: Record<string, unknown>
+          readonly told: Record<string, string>
+          readonly when: string
+        }
+        (
+          named: string,
+          does: string,
+          options: { readonly when?: string; readonly told?: Record<string, string> }
+        ): {
+          readonly does: string | undefined
+          readonly named: string
+          readonly given: Record<string, unknown>
+          readonly told: Record<string, string>
+          readonly when: string
+        }
+      } = dual(
+        3,
+        (
+          named: string,
+          does: string,
+          { told = {}, when = "always" }: { readonly when?: string; readonly told?: Record<string, string> }
+        ) => ({
+          does,
+          named,
+          given: {},
+          told,
+          when
+        })
+      )
       const ciBranch = "${{ github.event.workflow_run.head_branch }}"
       const ciSha = "${{ github.event.workflow_run.head_sha }}"
       const onHead = "steps.head.outputs.deploy == 'true'"
@@ -434,56 +490,58 @@ layer(here)("the deploy workflow", (it) => {
           checkout({ "fetch-depth": 0 }),
           node(),
           bun(),
-          runs("", install),
+          runs("", install, {}),
           // The job asks what the change is, and its three steps of work run unless the answer says `run=false`.
-          runs("What the change is", askTheProfile, "always", { BASE: "HEAD^1" }),
-          runs("Show the plan", showThePlan('"$STAGE"'), reached),
-          runs("Stop a plan that loses the database", planGuard, reached),
-          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', reached)
+          runs("What the change is", askTheProfile, { when: "always", told: { BASE: "HEAD^1" } }),
+          runs("Show the plan", showThePlan('"$STAGE"'), { when: reached }),
+          runs("Stop a plan that loses the database", planGuard, { when: reached }),
+          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', { when: reached })
         ],
         cleanup: [
-          runs("Refuse any stage but a preview", refusePreviewOnly),
+          runs("Refuse any stage but a preview", refusePreviewOnly, {}),
           checkout({}),
           node(),
           bun(),
-          runs("", install),
-          runs("Destroy the preview", 'bunx alchemy destroy --stage "$STAGE" --yes')
+          runs("", install, {}),
+          runs("Destroy the preview", 'bunx alchemy destroy --stage "$STAGE" --yes', {})
         ],
         staging: [
           checkout(ciCommit),
           node(),
           bun(),
-          runs("", install),
-          runs("Deploy only the commit main is at", onlyMainsHead, "always", { CHECKED: ciSha }),
-          runs("Show the plan", showThePlan("staging"), onHead),
-          runs("Stop a plan that loses the database", planGuard, onHead),
-          runs("Deploy staging", "bunx alchemy deploy --stage staging --yes", onHead)
+          runs("", install, {}),
+          runs("Deploy only the commit main is at", onlyMainsHead, { when: "always", told: { CHECKED: ciSha } }),
+          runs("Show the plan", showThePlan("staging"), { when: onHead }),
+          runs("Stop a plan that loses the database", planGuard, { when: onHead }),
+          runs("Deploy staging", "bunx alchemy deploy --stage staging --yes", { when: onHead })
         ],
         "release-tag": [
           checkout({ ref: "main", "fetch-depth": 0 }),
-          runs("Fetch the tags as pushed", "git fetch --force --tags origin"),
+          runs("Fetch the tags as pushed", "git fetch --force --tags origin", {}),
           bun(),
-          runs("", install),
+          runs("", install, {}),
           runs(
             "Refuse a release that is not one",
             'bun run beep release verify-head "$BRANCH" "$CHECKED" --output "$GITHUB_OUTPUT"',
-            "always",
-            { BRANCH: ciBranch, CHECKED: ciSha }
+            { when: "always", told: { BRANCH: ciBranch, CHECKED: ciSha } }
           )
         ],
         production: [
           checkout(ciCommit),
           node(),
           bun(),
-          runs("", install),
-          runs("Deploy only a release that is still its branch's head", onlyTheBranchsHead, "always", {
-            BRANCH: ciBranch,
-            CHECKED: ciSha,
-            TAG: "${{ needs.release-tag.outputs.tag }}"
+          runs("", install, {}),
+          runs("Deploy only a release that is still its branch's head", onlyTheBranchsHead, {
+            when: "always",
+            told: {
+              BRANCH: ciBranch,
+              CHECKED: ciSha,
+              TAG: "${{ needs.release-tag.outputs.tag }}"
+            }
           }),
-          runs("Show the plan", showThePlan("prod")),
-          runs("Stop a plan that loses the database", planGuard),
-          runs("Deploy production", "bunx alchemy deploy --stage prod --yes")
+          runs("Show the plan", showThePlan("prod"), {}),
+          runs("Stop a plan that loses the database", planGuard, {}),
+          runs("Deploy production", "bunx alchemy deploy --stage prod --yes", {})
         ]
       })
       // The only places the file names the deploy tool are those four commands and the three plans before a

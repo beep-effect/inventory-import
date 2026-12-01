@@ -72,7 +72,13 @@ interface SessionFixtureShape {
 const standInSources = Effect.fn("test.standInSources")(function* (): Effect.fn.Return<SessionFixtureShape> {
   const table = yield* Ref.make<SourceTable>({})
   const asked = yield* Ref.make<ReadonlyArray<string>>(A.empty())
-  const ask = <A>(lookup: string, answer: (table: SourceTable) => Answer<A> | undefined, empty: A) =>
+  const ask: {
+    <A>(
+      answer: (table: SourceTable) => Answer<A> | undefined,
+      empty: A
+    ): (lookup: string) => Effect.Effect<A, LookupFailed>
+    <A>(lookup: string, answer: (table: SourceTable) => Answer<A> | undefined, empty: A): Effect.Effect<A, LookupFailed>
+  } = dual(3, <A>(lookup: string, answer: (table: SourceTable) => Answer<A> | undefined, empty: A) =>
     Ref.update(asked, A.append(lookup)).pipe(
       Effect.andThen(Ref.get(table)),
       Effect.flatMap((current) =>
@@ -82,6 +88,7 @@ const standInSources = Effect.fn("test.standInSources")(function* (): Effect.fn.
         })
       )
     )
+  )
   const t3Thread: SessionSourcesShape["t3Thread"] = (lookup) =>
     Ref.update(asked, A.append(`t3 ${lookup.threadId}`)).pipe(
       Effect.andThen(Ref.get(table)),

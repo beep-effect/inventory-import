@@ -51,6 +51,17 @@ import { commitStep, takeBackStep } from "./memorySteps.ts"
 
 const byMoment = Order.mapInput(DateTime.Order, (confirm: MemConfirm) => confirm.at)
 
+/** What a take-back reads of one organization's import: its confirms in force, and the items they wrote or replaced. */
+type TakeBackRows = {
+  readonly confirms: ReadonlyArray<MemConfirm>
+  readonly live: (confirm: ConfirmId) => boolean
+  readonly mine: ReadonlyArray<MemItem>
+  readonly copies: ReadonlyArray<MemReplaced>
+  readonly itemOf: (copy: MemReplaced) => O.Option<MemItem>
+  readonly changedCreated: (kept: boolean) => ReadonlyArray<MemItem>
+  readonly changedReplaced: (kept: boolean) => ReadonlyArray<MemItem>
+}
+
 export const memoryConfirms = ({
   ref
 }: TwinParts): Pick<
@@ -70,7 +81,10 @@ export const memoryConfirms = ({
   | "outcomes"
   | "items"
 > => {
-  const itemsOfOrg = (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem> =>
+  const itemsOfOrg: {
+    (organizationId: OrganizationId): (state: CatalogState) => ReadonlyArray<StoredItem>
+    (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem>
+  } = dual(2, (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem> =>
     A.sort(
       A.map(
         A.filter(state.items, (entry) => entry.organizationId === organizationId),
@@ -78,6 +92,7 @@ export const memoryConfirms = ({
       ),
       Order.mapInput(Order.String, (item: StoredItem) => item.sku)
     )
+  )
 
   const historyIn: {
     (importId: string): (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<ImportEvent>>
@@ -132,7 +147,10 @@ export const memoryConfirms = ({
     })
   )
 
-  const takeBackRows = (state: CatalogState, organizationId: OrganizationId, importId: string) => {
+  const takeBackRows: {
+    (organizationId: OrganizationId, importId: string): (state: CatalogState) => TakeBackRows
+    (state: CatalogState, organizationId: OrganizationId, importId: string): TakeBackRows
+  } = dual(3, (state: CatalogState, organizationId: OrganizationId, importId: string): TakeBackRows => {
     const confirms = A.sort(
       A.filter(
         state.confirms,
@@ -162,7 +180,7 @@ export const memoryConfirms = ({
         )
       )
     return { confirms, live, mine, copies, itemOf, changedCreated, changedReplaced }
-  }
+  })
 
   const takeBackState: ImportStoreShape["takeBackState"] = dual(
     2,

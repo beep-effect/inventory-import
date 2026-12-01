@@ -191,7 +191,10 @@ type Page = {
   readonly asked: { readonly times: number }
   readonly open: (view: ImportView) => () => void
   readonly decide: (rowId: string) => void
-  readonly answer: (n: number, revision: number) => Effect.Effect<boolean>
+  readonly answer: {
+    (revision: number): (n: number) => Effect.Effect<boolean>
+    (n: number, revision: number): Effect.Effect<boolean>
+  }
 }
 const page: {
   (
@@ -316,7 +319,7 @@ const page: {
           },
           decide: (rowId: string) =>
             registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
-          answer: (n: number, revision: number) => {
+          answer: dual(2, (n: number, revision: number): Effect.Effect<boolean> => {
             const requiredEntry1 = A.get(saves, n)
             assertTrue(O.isSome(requiredEntry1), "expected saves[n]")
             return Deferred.succeed(requiredEntry1.value.answer, {
@@ -325,7 +328,7 @@ const page: {
               notApplied: [],
               decidedSince: []
             })
-          }
+          })
         }
       })
     )
