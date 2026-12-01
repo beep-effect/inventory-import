@@ -59,7 +59,8 @@ const firstMembership = MemoryMembership.make({
   ...danaAtSupply,
   joinedAt: O.some(DateTime.makeUnsafe("2025-12-01T00:00:00.000Z"))
 })
-const orderedSeed = { ...seed, memberships: [firstMembership, dana, elena] }
+// Listed after the later membership, so only the join times can put it first, as D1 does.
+const orderedSeed = { ...seed, memberships: [dana, firstMembership, elena] }
 
 layer(accessMemory(seed))("the session", (it) => {
   it.effect(

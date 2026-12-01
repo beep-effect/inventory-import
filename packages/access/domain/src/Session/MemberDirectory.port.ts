@@ -7,10 +7,12 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
@@ -57,6 +59,13 @@ export interface MemberDirectoryShape {
   ) => Effect.Effect<O.Option<Member>, StorageUnavailable>
 }
 
+// Earliest membership first, then member id: the order D1 reads a person's memberships in (`ORDER BY m.createdAt,
+// m.id`), whatever order the seed lists them. A row with no join time sorts first, as SQLite sorts a NULL.
+const joinOrder = Order.combine(
+  Order.mapInput(O.makeOrder(DateTime.Order), (row: MemoryMembership) => row.joinedAt),
+  Order.mapInput(Order.String, (row: MemoryMembership) => row.member.id)
+)
+
 /**
  * People and their organizations, for the identity seam.
  *
@@ -80,17 +89,18 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
         (user: UserId): (state: AccessMemoryState) => ReadonlyArray<MemoryMembership>
         (state: AccessMemoryState, user: UserId): ReadonlyArray<MemoryMembership>
       } = dual(2, (state: AccessMemoryState, user: UserId): ReadonlyArray<MemoryMembership> =>
-        A.filter(state.memberships, (row) => linkedCurrent(row, user))
+        A.sort(
+          A.filter(state.memberships, (row) => linkedCurrent(row, user)),
+          joinOrder
+        )
       )
       const actorFor: MemberDirectoryShape["actorFor"] = Effect.fn("Members.findByUser")(function* (
         user: SignedInUser
       ): Effect.fn.Return<O.Option<Member>> {
         const state = yield* Ref.get(ref)
         const membership = A.findFirst(
-          state.memberships,
-          (row) =>
-            linkedCurrent(row, user.userId) &&
-            (O.isNone(user.active) || row.member.organizationId === user.active.value)
+          of(state, user.userId),
+          (row) => O.isNone(user.active) || row.member.organizationId === user.active.value
         )
         return O.map(membership, (row) => row.member)
       })
