@@ -639,6 +639,23 @@
       ],
       "outputs": []
     },
+    // No failure is made a defect unnamed (`beep laws or-die`; docs/standards/errors.md), but in the files its ledger
+    // names: every code file under apps/ and packages/ is an input, with its ledger and the law's own source.
+    "//#or-die:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "packages/foundation/**/vendor.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/or-die.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every patch to a dependency has its header and its test, is for what bun.lock holds, applies to the kept file
     // it names, and is what is installed (`beep patches check`, docs/patches.md). The last is read from
     // node_modules, which no input can stand for: bun leaves a patch out with one warning line and exit 0. So this
@@ -1077,6 +1094,24 @@
         "!apps/**/{dist,.wrangler,.turbo}/**",
         "!packages/**/{dist,.turbo}/**",
         "**/ledgers/unchecked.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // No union told apart by hand or left open (`beep laws unions`; docs/standards/schema-first.md, SF-6), but in the
+    // files its ledger names: every code file under apps/ and packages/ is an input, with its ledger and the law's own
+    // source.
+    "//#unions:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "packages/foundation/**/vendor.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/unions.json",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []

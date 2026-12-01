@@ -9,6 +9,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import {
   AuthDriverOptions,
@@ -18,7 +19,8 @@ import {
   AuthSecret,
   AuthSession,
   AuthSessionAnswer,
-  AuthUserId
+  AuthUserId,
+  RoutePath
 } from "@beep/better-auth/BetterAuthSession"
 
 import { generatesOnlyValid } from "./support/generatesOnlyValid.ts"
@@ -43,3 +45,14 @@ generatesOnlyValid(AuthEndpoint)("AuthEndpoint")
 generatesOnlyValid(AuthSession)("AuthSession")
 generatesOnlyValid(AuthSessionAnswer)("AuthSessionAnswer")
 generatesOnlyValid(AuthSecret)("AuthSecret")
+generatesOnlyValid(RoutePath)("RoutePath")
+
+it.effect(
+  "reads a route's path without its trailing slashes",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const decoding = new TestSchema.Asserts(RoutePath).decoding()
+    yield* decoding.succeedEffect("/api/auth//", "/api/auth")
+    yield* decoding.succeedEffect("/sign-in/email", "/sign-in/email")
+    yield* decoding.succeedEffect("/", "")
+  })
+)

@@ -30,7 +30,16 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { MachineShape, RobotRequest } from "./Reason.service.ts"
-import { JarFound, JarNotFetched, JavaFound, Machine, RobotResult, robotPin } from "./Reason.service.ts"
+import {
+  JarFound,
+  JarNotFetched,
+  JavaFound,
+  JavaVersionFromProbe,
+  Machine,
+  RobotCommand,
+  RobotResult,
+  robotPin
+} from "./Reason.service.ts"
 import { ProcessResult } from "./internal/ProcessResult.schema.ts"
 
 const vendorFolder = "/usr/lib/jvm"
@@ -95,13 +104,14 @@ const machine = Effect.gen(function* () {
   /** What `java -version` says there, or none when nothing answers. It prints to the error stream. */
   const versionAt = (where: string) =>
     Effect.flatMap(run(where, ["-version"], here), (asked) =>
-      S.decodeEffect(JavaFound)({
-        where,
-        version:
-          ProcessResult.guards.Exited(asked) && asked.code === 0
-            ? O.flatMap(Str.match(/version "([^"]+)"/)(asked.stderr), A.get(1))
-            : O.none<string>()
-      }).pipe(Effect.orDie)
+      ProcessResult.match(asked, {
+        Exited: ({ code, stderr }) =>
+          code === 0 ? S.decodeEffect(JavaVersionFromProbe)(stderr) : Effect.succeed(O.none<string>()),
+        Stopped: () => Effect.succeed(O.none<string>())
+      }).pipe(
+        Effect.flatMap((version) => S.decodeEffect(JavaFound)({ where, version })),
+        Effect.orDie
+      )
     )
 
   const javas: MachineShape["javas"] = Effect.gen(function* () {
@@ -157,8 +167,10 @@ const machine = Effect.gen(function* () {
         const document = path.join(work, "run.ttl")
         const report = path.join(work, "profile.txt")
         yield* Effect.orDie(fs.writeFileString(document, input.document))
-        const flags =
-          input.command === "validate-profile" ? ["--profile", "DL", "--output", report] : ["--reasoner", "hermit"]
+        const flags = RobotCommand.match(input.command, {
+          "validate-profile": () => ["--profile", "DL", "--output", report],
+          reason: () => ["--reasoner", "hermit"]
+        })
         const ran = yield* run(input.java, ["-jar", jarFile, input.command, "--input", document, ...flags], work)
         const written = yield* Effect.orElseSucceed(fs.readFileString(report), () => "")
         return ProcessResult.match(ran, {

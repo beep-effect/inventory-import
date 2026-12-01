@@ -183,6 +183,24 @@ copied tests included, with no override.
   a comment or a string is no place; the kit's hashed files and every test are left out. What it does not see is in
   the header of `Laws/internal/uncheckedCode.ts`. Its ledger (`ledgers/unchecked.json`, in each package) held 214
   places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A defect is named at its place** (decided for Benjamin by the orchestrator, 2026-12-01;
+  `docs/standards/errors.md`; goals/reference-grade, step 6): no `Effect.orDie` or `Effect.orDieWith` in any code file
+  under `apps/` and `packages/` that is not a test (`or-die:check`, `bun run beep laws or-die`). A failure a person can
+  meet is a typed failure the screen words; one right code or a good deploy rules out is caught by its tag and answered
+  with `Effect.die(Invariant.make({ message }))`, which `die:check` reads. The law reads the syntax tree, so the words
+  in a comment or a string are no place; the kit's hashed files and every test are left out. What it does not see is
+  in the header of `Laws/internal/orDieCode.ts`. Its ledger (`ledgers/or-die.json`, in each package) held 158 places
+  in 56 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A union is told apart by its own match** (Benjamin, 2026-11-30, "unions:check holds SF-6 and the census closes
+  the rest"; `docs/standards/schema-first.md`, SF-6; goals/schema-and-unions, step 3): in any code file under `apps/`
+  and `packages/` that is not a test, no `switch` (one on a `_tag` is `tags:check`'s), no discriminator (`kind`,
+  `type`, `status`, `state`, `mode`, `variant`, `step`, `outcome`) compared by hand with a word some schema declares
+  (`LiteralKit`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag), and no `S.Union` with a struct or class
+  member that no `S.toTaggedUnion` closes (`unions:check`, `bun run beep laws unions`). The law reads the syntax tree;
+  tests, the vendored ui components and hooks and the kit's hashed files are left out. What it does not see is in the
+  header of `Laws/internal/unionsCode.ts`. Its ledger (`ledgers/unions.json`, in each package) held 229 places in 88
+  files on 2026-12-01, and 164 in 75 once step 4 had cleared review's. It is compared with main's as the bans' ledgers are, and only falls: each package's lane takes its
+  lines off. A hidden sum and a sentinel are no parser's: the census of goals/schema-and-unions holds them.
 - **No check is turned off in code of ours** (goals/reference-grade, step 7): no comment turns a linter's rule off
   (`oxlint-disable` or `eslint-disable`, for a line, the next one or the file) and none the compiler's (`@ts-ignore`,
   `@ts-nocheck`), in any code file under `apps/` and `packages/`, tests included (`silenced:check`,

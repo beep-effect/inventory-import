@@ -77,6 +77,7 @@ import {
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
+import { orDie, orDieSentence } from "./OrDie.check.ts"
 import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
@@ -108,6 +109,7 @@ import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { unchecked, uncheckedSentence } from "./Unchecked.check.ts"
+import { unions, unionsSentence } from "./Unions.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { words, wordsSentence } from "./Words.check.ts"
 
@@ -629,6 +631,20 @@ export const nativeArraysCommand = Command.make("native-arrays", { files }, (fla
   ])
 )
 
+/** `laws or-die`: no failure is made a defect unnamed (`Effect.orDie`), but in the files its ledger names. */
+export const orDieCommand = Command.make("or-die", {}, () => Effect.flatMap(orDie(), emit(orDieSentence))).pipe(
+  Command.withDescription(
+    "No Effect.orDie or Effect.orDieWith in source: a failure a person can meet is typed, a defect is named at its place"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`or-die:check`",
+      does: "No failure made a defect unnamed (`Effect.orDie`, `Effect.orDieWith`) in code that is not a test: a typed failure, or `Effect.die` with an `Invariant` (`docs/standards/errors.md`)"
+    })
+  ])
+)
+
 /** `laws ontology-terms`: the vocabulary's marks are typed helpers' and only the ontology package loads its value. */
 export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
   Effect.flatMap(ontologyTerms(), emit(ontologyTermsSentence))
@@ -1029,6 +1045,20 @@ export const uncheckedCommand = Command.make("unchecked", {}, () =>
   ])
 )
 
+/** `laws unions`: no union is told apart by hand or left open, but in the files its ledger names. */
+export const unionsCommand = Command.make("unions", {}, () => Effect.flatMap(unions(), emit(unionsSentence))).pipe(
+  Command.withDescription(
+    "No switch, no discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6)"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`unions:check`",
+      does: "No `switch`, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no `S.Union` of structs left without `S.toTaggedUnion`, in code that is not a test (`docs/standards/schema-first.md`, SF-6)"
+    })
+  ])
+)
+
 /** `laws waits`: no test waits in real time and no source reads the wall clock, but in the files its ledger names. */
 export const waitsCommand = Command.make("waits", {}, () =>
   Effect.flatMap(waits(waitsExceptions), emit(waitsSentence(waitsExceptions)))
@@ -1163,6 +1193,7 @@ export const lawsCommand = Command.make("laws").pipe(
     ontologyTermsCommand,
     opaqueStructsCommand,
     optionIdentityCommand,
+    orDieCommand,
     patternKeysCommand,
     placesCommand,
     privatePathsCommand,
@@ -1190,6 +1221,7 @@ export const lawsCommand = Command.make("laws").pipe(
     throwCommand,
     tryCommand,
     uncheckedCommand,
+    unionsCommand,
     waitsCommand,
     wordsCommand
   ])

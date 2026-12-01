@@ -7,7 +7,7 @@
 import { it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { AccessSeedInput } from "@inventory/access-domain/Access.memory"
+import { AccessSeedInput, MembershipLink } from "@inventory/access-domain/Access.memory"
 import { AdminCandidate } from "@inventory/access-domain/People/LastAdmin.rules"
 import { AddPersonWrite, RemovePersonWrite, SetRoleWrite } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
@@ -18,14 +18,16 @@ import { SignUpInvited, SignUpOpen, SignUpRule } from "@inventory/access-domain/
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 
-import { PeopleAction, Said } from "../src/internal/peopleAudit.ts"
+import { PeopleAction, PeopleChange, Said } from "../src/internal/peopleAudit.ts"
 
 it.each([
   ["AccessSeedInput", AccessSeedInput],
   ["Account", Account],
   ["AdminCandidate", AdminCandidate],
   ["PeopleAction", PeopleAction],
+  ["PeopleChange", PeopleChange],
   ["Said", Said],
+  ["MembershipLink", MembershipLink],
   ["AddPersonWrite", AddPersonWrite],
   ["SetRoleWrite", SetRoleWrite],
   ["RemovePersonWrite", RemovePersonWrite],

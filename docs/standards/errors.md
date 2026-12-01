@@ -121,6 +121,17 @@ can do about it.
   text: `Effect.die(Invariant.make({ message: "item count returned no row" }))`. Its line has a tag to search by, and
   its message says what broke, never row content or a secret. Anything the person is meant to read is a typed failure
   instead. Check: `bun run die:check` refuses `Effect.die` given a string or a template, tests included.
+- **A failure is a defect only where right code or a good deploy rules it out** (decided for Benjamin by the
+  orchestrator, 2026-12-01; goals/reference-grade, step 6): a broken invariant, encoding or decoding a value our own
+  code made, or a setting missing at start. Every other failure a person can meet is a typed failure the screen words
+  through `sayError`, never a bare 500: a storage error, an outside system's (the model's Worker, a platform call), a
+  stored row that no longer decodes, outside input, a refusal the domain declares, a timeout. An allowed defect is
+  named at its place: the error caught by its tag and answered with
+  `Effect.die(Invariant.make({ message: "the import's own columns did not encode" }))`, never `Effect.orDie` or
+  `Effect.orDieWith`, which make every failure of an effect a defect without saying which. The message says what
+  broke, never the caught error's text, which can hold a row's content. Check: `bun run or-die:check` refuses both in
+  code that is not a test; its ledger (`ledgers/or-die.json`, in each package) held 158 places in 56 files on
+  2026-12-01 and only falls.
 - **A write not sent after a switch of organization is a refusal** (Benjamin, 2026-11-29): `NotSentElsewhere` is in
   the write atoms' failures, said in its own words ("You opened another organization before it was sent…"), and is
   never a defect, so the browser does not report it as a bug. Check: `packages/client/test/SignedIn.atoms.test.ts` and

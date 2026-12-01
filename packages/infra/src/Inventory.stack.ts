@@ -42,8 +42,7 @@ import ModelWorker, {
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
-import type { PlanSource } from "./Stage.schema.ts"
-import { TelemetrySource, TestPassword } from "./Stage.schema.ts"
+import { PlanSource, StagePlan, TelemetrySource, TestPassword } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
   givenTestPassword,
@@ -68,7 +67,10 @@ const modelIds = { AI_MODEL: "anthropic/claude-haiku-5.5", AI_FALLBACK_MODELS: "
 const settingFrom =
   <A>(read: (variable: string) => Config.Config<O.Option<A>>) =>
   (source: PlanSource) =>
-    source.from === "nowhere" ? Config.succeed(O.none<A>()) : read(source.variable)
+    PlanSource.match(source, {
+      nowhere: () => Config.succeed(O.none<A>()),
+      environment: ({ variable }) => read(variable)
+    })
 
 const redactedTextFrom = settingFrom(redactedTextOf)
 const secretFrom = settingFrom(secretOf)
@@ -142,7 +144,7 @@ export const inventory = Effect.gen(function* () {
   // Decision I3: minted once and kept in Alchemy's state. Losing the state signs every person out. A personal stage
   // takes the one it is given (`GivenSignInSecret`), so its state, kept in memory but for the database's record, never
   // has to keep one; a deployed stage never takes one given.
-  const givenSecret = plan.deployed ? O.none() : yield* GivenSignInSecret
+  const givenSecret = StagePlan.guards.personal(plan) ? yield* GivenSignInSecret : O.none()
   const signInSecret = O.isSome(givenSecret)
     ? givenSecret.value
     : (yield* Alchemy.Random("SignInSecret", { bytes: 32 })).text
@@ -247,8 +249,9 @@ export const inventory = Effect.gen(function* () {
   // A personal stage that keeps its data names its two Workers itself, so a restart of `bun run dev` finds the
   // Durable Objects' records on disk where the last start left them (their folders are named after the Worker); any
   // other stage keeps the names Alchemy makes.
-  const kept = plan.deployed ? false : yield* KeptAcrossRestarts
-  const localSettings = plan.deployed ? {} : yield* GivenLocalSettings
+  const personal = StagePlan.guards.personal(plan)
+  const kept = personal ? yield* KeptAcrossRestarts : false
+  const localSettings = personal ? yield* GivenLocalSettings : {}
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
     kept ? O.some(localWorkerName({ stage: plan.stage, worker, linkedWorktree })) : O.none()

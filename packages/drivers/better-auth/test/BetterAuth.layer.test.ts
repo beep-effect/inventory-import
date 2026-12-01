@@ -422,16 +422,7 @@ const expectedSession = AuthSession.make({
 })
 const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
   const options = authServerOptions()
-  const validSession = S.encodeResult(AuthSessionAnswer)(
-    O.some({
-      session: {
-        userId: expectedSession.userId,
-        activeOrganizationId: expectedSession.activeOrganizationId,
-        expiresAt: expectedSession.expiresAt
-      },
-      user: { email: expectedSession.email }
-    })
-  )
+  const validSession = S.encodeResult(AuthSessionAnswer)(O.some(expectedSession))
   assertTrue(Result.isSuccess(validSession), "The controlled session should encode")
   return {
     ...options,

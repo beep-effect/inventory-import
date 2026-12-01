@@ -15,6 +15,7 @@ import * as Flag from "effect/cli/Flag"
 import { CommandsRow, CommandsRows } from "../Docs/CommandsPage.schema.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
 import { mergeThroughGate } from "./PrMerge.task.ts"
+import { PrNumber } from "./Provenance.schema.ts"
 
 const printed = (lines: ReadonlyArray<string>) =>
   Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })
@@ -79,7 +80,10 @@ export const prOpenCommand = Command.make(
 export const prBodyCommand = Command.make(
   "body",
   {
-    number: Argument.Int("number").pipe(Argument.withDescription("The pull request's number")),
+    number: Argument.Int("number").pipe(
+      Argument.withSchema(PrNumber),
+      Argument.withDescription("The pull request's number")
+    ),
     bodyFile: Flag.String("body-file").pipe(Flag.withDescription("A Markdown file with the new body"))
   },
   (args) =>
@@ -101,7 +105,11 @@ export const prBodyCommand = Command.make(
 export const prFooterCommand = Command.make(
   "footer",
   {
-    pr: Flag.Int("pr").pipe(Flag.withDescription("The pull request's number, for the footer's JSON"), Flag.optional),
+    pr: Flag.Int("pr").pipe(
+      Flag.withSchema(PrNumber),
+      Flag.withDescription("The pull request's number, for the footer's JSON"),
+      Flag.optional
+    ),
     base
   },
   (args) => previewFooter({ pr: args.pr, base: args.base }).pipe(Effect.flatMap(printed))
@@ -126,7 +134,10 @@ export const prFooterCommand = Command.make(
 export const prMergeCommand = Command.make(
   "merge",
   {
-    number: Argument.Int("number").pipe(Argument.withDescription("The pull request's number")),
+    number: Argument.Int("number").pipe(
+      Argument.withSchema(PrNumber),
+      Argument.withDescription("The pull request's number")
+    ),
     wait: Flag.Boolean("wait").pipe(
       Flag.withDescription("While the pull request's run is still running, wait for it instead of stopping"),
       Flag.withDefault(false)

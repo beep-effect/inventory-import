@@ -117,8 +117,9 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I`Sess
             signUp: signUpOfferOf(settings.signUp)
           })
           const session = yield* auth.session(headers).pipe(Effect.orDie)
+          const user = yield* signedIn(session)
           return yield* accessHandlers
-            .sessionState({ user: O.map(session, signedIn), features })
+            .sessionState({ user, features })
             .pipe(Effect.provideService(MemberDirectory, directory))
         })
         return Sessions.of({ state })

@@ -6,9 +6,12 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -117,17 +120,46 @@ const ColumnLetters = S.NonEmptyString.check(S.isMaxLength(3)).pipe(
  * @category utilities
  */
 export const columnFromLetters = (letters: string): O.Option<XlsxColumn> =>
-  O.flatMap(S.decodeOption(ColumnLetters)(letters), (uppercase) => {
-    let n = 0
-    for (const letter of uppercase) {
-      const place = Str.indexOf(letter)(ALPHABET)
-      if (O.isNone(place)) return O.none()
-      n = n * 26 + place.value + 1
-    }
-    return O.liftPredicate(n - 1, S.is(XlsxColumn))
-  })
+  S.decodeOption(XlsxColumnFromLetters)(letters)
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+/** The 0-based column of uppercase letters, counted in base 26; `XlsxColumn` then bounds it. */
+const columnOfLetters = SchemaGetter.transformEffect<number, string>((uppercase) => {
+  let n = 0
+  for (const letter of uppercase) {
+    const place = Str.indexOf(letter)(ALPHABET)
+    if (O.isNone(place))
+      return Effect.fail(
+        new SchemaIssue.InvalidValue({ message: `"${uppercase}" is not a column's letters` }, uppercase)
+      )
+    n = n * 26 + place.value + 1
+  }
+  return Effect.succeed(n - 1)
+})
+
+/**
+ * A column from the letters Excel shows for it, such as `AB`; lower case is accepted, and it encodes back to its
+ * uppercase letters.
+ *
+ * @category schemas
+ */
+export const XlsxColumnFromLetters = ColumnLetters.pipe(
+  S.decodeTo(XlsxColumn, { decode: columnOfLetters, encode: SchemaGetter.transform(columnLetters) }),
+  $I.annoteSchema("XlsxColumnFromLetters", { description: "A 0-based worksheet column from its letters" })
+)
+
+/**
+ * Runtime type of {@link XlsxColumnFromLetters}.
+ *
+ * @category models
+ */
+export type XlsxColumnFromLetters = typeof XlsxColumnFromLetters.Type
+
+/** `XlsxColumnFromLetters` on the wire. */
+export declare namespace XlsxColumnFromLetters {
+  export type Encoded = string
+}
 const addressPattern = /^\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})$/
 const rangePattern = /^([^:]+)(?::([^:]+))?$/
 
@@ -153,11 +185,7 @@ export class XlsxAddress extends S.Opaque<XlsxAddress, { readonly brand: unique 
 ) {
   /** The address a reference such as `B7` or `$B$7` names, when it is on the sheet. */
   static readonly parse = (reference: string): O.Option<XlsxAddress> =>
-    O.flatMap(O.fromNullishOr(addressPattern.exec(reference)), (found) =>
-      O.flatMap(O.all([A.get(found, 1), A.get(found, 2)]), ([letters, digits]) =>
-        O.flatMap(columnFromLetters(letters), (column) => XlsxAddress.makeOption({ column, row: Number(digits) }))
-      )
-    )
+    S.decodeOption(XlsxAddressFromReference)(reference)
 
   /** The reference Excel writes for an address: `B7`. */
   static readonly format = (address: Pick<XlsxAddress, "column" | "row">): string =>
@@ -170,6 +198,40 @@ export declare namespace XlsxAddress {
     readonly column: XlsxColumn.Encoded
     readonly row: XlsxRowNumber.Encoded
   }
+}
+
+/** The column and row a reference's text names; `XlsxAddress` then bounds them. */
+const addressOfReference = SchemaGetter.transformEffect<XlsxAddress.Encoded, string>((reference) =>
+  Effect.fromOption(
+    O.flatMap(O.fromNullishOr(addressPattern.exec(reference)), (found) =>
+      O.flatMap(O.all([A.get(found, 1), A.get(found, 2)]), ([letters, digits]) =>
+        O.map(columnFromLetters(letters), (column) => ({ column, row: Number(digits) }))
+      )
+    ),
+    () => new SchemaIssue.InvalidValue({ message: `"${reference}" is not a cell's reference` }, reference)
+  )
+)
+
+/**
+ * A cell's address from the reference Excel writes, such as `B7` or `$B$7`; it encodes back to `B7`.
+ *
+ * @category schemas
+ */
+export const XlsxAddressFromReference = S.String.pipe(
+  S.decodeTo(XlsxAddress, { decode: addressOfReference, encode: SchemaGetter.transform(XlsxAddress.format) }),
+  $I.annoteSchema("XlsxAddressFromReference", { description: "A cell's address from its reference, such as B7" })
+)
+
+/**
+ * Runtime type of {@link XlsxAddressFromReference}.
+ *
+ * @category models
+ */
+export type XlsxAddressFromReference = typeof XlsxAddressFromReference.Type
+
+/** `XlsxAddressFromReference` on the wire. */
+export declare namespace XlsxAddressFromReference {
+  export type Encoded = string
 }
 
 /**
@@ -195,7 +257,7 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
   }).pipe($I.annoteSchema("XlsxRange", { description: "A rectangle of cells, by two opposite corners" }))
 ) {
   /** The same rectangle with its top-left corner first and its bottom-right corner last. */
-  static readonly ordered = (range: Pick<XlsxRange, "first" | "last">): XlsxRange =>
+  static readonly ordered = (range: XlsxRange.Encoded): XlsxRange =>
     XlsxRange.make({
       first: XlsxAddress.make({
         column: Math.min(range.first.column, range.last.column),
@@ -208,15 +270,10 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
     })
 
   /** The range a reference such as `A1:C3` names, ordered; one cell alone is the range of that cell. */
-  static readonly parse = (reference: string): O.Option<XlsxRange> =>
-    O.flatMap(O.fromNullishOr(rangePattern.exec(reference)), (found) => {
-      const first = O.flatMap(A.get(found, 1), XlsxAddress.parse)
-      const last = O.match(O.fromUndefinedOr(found[2]), { onNone: () => first, onSome: XlsxAddress.parse })
-      return O.flatMap(first, (a) => O.map(last, (b) => XlsxRange.ordered({ first: a, last: b })))
-    })
+  static readonly parse = (reference: string): O.Option<XlsxRange> => S.decodeOption(XlsxRangeFromReference)(reference)
 
   /** The reference Excel writes for a range, top-left corner first: `A1:C3`. */
-  static readonly format = (range: Pick<XlsxRange, "first" | "last">): string => {
+  static readonly format = (range: XlsxRange.Encoded): string => {
     const ordered = XlsxRange.ordered(range)
     return `${XlsxAddress.format(ordered.first)}:${XlsxAddress.format(ordered.last)}`
   }
@@ -242,4 +299,39 @@ export declare namespace XlsxRange {
     readonly first: XlsxAddress.Encoded
     readonly last: XlsxAddress.Encoded
   }
+}
+
+/** The two corners a range's text names, ordered; one cell alone is both corners. */
+const rangeOfReference = SchemaGetter.transformEffect<XlsxRange.Encoded, string>((reference) =>
+  Effect.fromOption(
+    O.flatMap(O.fromNullishOr(rangePattern.exec(reference)), (found) => {
+      const first = O.flatMap(A.get(found, 1), XlsxAddress.parse)
+      const last = O.match(O.fromUndefinedOr(found[2]), { onNone: () => first, onSome: XlsxAddress.parse })
+      return O.flatMap(first, (a) => O.map(last, (b) => XlsxRange.ordered({ first: a, last: b })))
+    }),
+    () => new SchemaIssue.InvalidValue({ message: `"${reference}" is not a range's reference` }, reference)
+  )
+)
+
+/**
+ * A range from the reference Excel writes, such as `A1:C3` or `B2`, ordered; it encodes back to `A1:C3`, top-left
+ * corner first.
+ *
+ * @category schemas
+ */
+export const XlsxRangeFromReference = S.String.pipe(
+  S.decodeTo(XlsxRange, { decode: rangeOfReference, encode: SchemaGetter.transform(XlsxRange.format) }),
+  $I.annoteSchema("XlsxRangeFromReference", { description: "A range from its reference, such as A1:C3" })
+)
+
+/**
+ * Runtime type of {@link XlsxRangeFromReference}.
+ *
+ * @category models
+ */
+export type XlsxRangeFromReference = typeof XlsxRangeFromReference.Type
+
+/** `XlsxRangeFromReference` on the wire. */
+export declare namespace XlsxRangeFromReference {
+  export type Encoded = string
 }

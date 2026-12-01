@@ -92,6 +92,7 @@ import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -218,7 +219,14 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
           request,
           pageMember
         }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
-          const source = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
+          // In a Worker the request came as a web `Request`, which `toWeb` hands back as it is: it cannot fail here.
+          const source = yield* HttpServerRequest.toWeb(request).pipe(
+            Effect.catch(() =>
+              Effect.die(
+                Invariant.make({ message: "The request a page sent the model's Worker was not a web request" })
+              )
+            )
+          )
           // The path past the route's prefix is the model Worker's own: `/usage/member`, or `/usage/member/<id>` for a
           // live read.
           const path = O.match(HttpServerRequest.toURL(request), {
@@ -370,8 +378,10 @@ export const inMemoryHost = () => {
  * (`usedUpSentence`, "... They come back at midnight UTC."). Any other refusal cannot be reached from the three askers
  * (each runs for a signed-in member of the organization it names, and a viewer asks only to view) and is a defect, as
  * is a model Worker that cannot be reached or answers with a fault: none of the askers answers by its rules then, and
- * the request it answers ends as a 500, as it did when the count on D1 failed (whether they should is Benjamin's,
- * with the words they would say). Sent with the default consistency, so a take never waits on a view.
+ * the request it answers ends as a 500, as it did when the count on D1 failed. That last is to become a third answer,
+ * `uncounted`, which the askers answer by their rules, built with the catalog's ports in step 6 of reference-grade
+ * (`decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md`). Sent with the default
+ * consistency, so a take never waits on a view.
  */
 export const ModelAllowanceOverUsage = Layer.effect(
   ModelAllowanceGateway,
@@ -445,7 +455,9 @@ export const StageUploadOverCatalog = Layer.effect(
         const member = yield* models.catalogMember
         yield* namesFlow(upload.id)
         const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] }))).pipe(
-          Effect.orDie
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(Invariant.make({ message: "The upload's field columns, matched by the app, did not encode" }))
+          )
         )
         const recorded = server
           .StageImport(

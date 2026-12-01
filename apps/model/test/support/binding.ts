@@ -28,7 +28,7 @@ import * as Domain from "@alchemy.run/domain"
 import type { HttpEffect } from "alchemy/Http"
 import type { MemoryDB } from "better-auth/adapters/memory"
 
-import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -152,9 +152,8 @@ export const membershipOf = ({
       organizationId: member.organizationId,
       organizationName
     }),
-    userId: O.some(UserId.make(userId)),
-    joinedAt: O.none(),
-    removed: false
+    link: MembershipLink.cases.linked.make({ userId: UserId.make(userId) }),
+    joinedAt: O.none()
   })
 
 /** A client reaching the Worker's own session lookup and fetch over the memory host. */

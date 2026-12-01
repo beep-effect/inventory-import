@@ -92,7 +92,22 @@ const renderIri: {
   )
 )
 
-const isNfc = (value: string): boolean => Str.normalize("NFC")(value) === value
+/** Words in Unicode's composed form (NFC), the one form the files write, so one text has one spelling. */
+export const NfcText = S.String.check(
+  S.makeFilter((value: string) => Str.normalize("NFC")(value) === value, {
+    identifier: "NfcText",
+    expected: "words in Unicode's composed form, NFC",
+    title: "Composed words",
+    description: "The words must be in Unicode's composed form, NFC."
+  })
+).pipe($I.annoteSchema("NfcText", { description: "Words in Unicode normalization form C" }))
+/** Runtime type of {@link NfcText}. */
+export type NfcText = typeof NfcText.Type
+/** `NfcText` on the wire. */
+export declare namespace NfcText {
+  export type Encoded = string
+}
+const isNfc = S.is(NfcText)
 
 /** The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text. */
 export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
@@ -103,6 +118,17 @@ export type BooleanLexical = typeof BooleanLexical.Type
 /** `BooleanLexical` on the wire. */
 export declare namespace BooleanLexical {
   export type Encoded = "true" | "false"
+}
+
+/** A boolean value as the word the files write for it: `true` is `true`, `false` is `false`. */
+export const BooleanText = S.Literals([true, false])
+  .transform(["true", "false"])
+  .pipe($I.annoteSchema("BooleanText", { description: "A boolean read as its Turtle keyword" }))
+/** Runtime type of {@link BooleanText}. */
+export type BooleanText = typeof BooleanText.Type
+/** `BooleanText` on the wire. */
+export declare namespace BooleanText {
+  export type Encoded = boolean
 }
 
 /**

@@ -61,8 +61,16 @@ export const dumpFolder = "inventory-dumps"
 /** How long the export may run before this command stops it: Cloudflare's own polling has no bound. */
 export const exportMinutes = 15
 
-/** D1 loads no statement longer than this back (its limit on one SQL statement), so a longer row is not restored. */
+/**
+ * D1 loads no statement longer than this many bytes back (its limit on one SQL statement), so a longer row is not
+ * restored. The bytes are UTF-8's: a row of accented or other non-ASCII text reaches the limit in fewer characters.
+ */
 export const longestStatement = 100_000
+
+const utf8 = new TextEncoder()
+
+/** A line's length as D1 counts it: its UTF-8 bytes, not its characters. */
+const bytesOf = (line: string): number => utf8.encode(line).length
 
 /** A stage's name, as the stack takes it. */
 const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/))
@@ -197,7 +205,7 @@ const insertInto = /^INSERT INTO "([^"]+)"/
 export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: string; readonly rows: number }> =>
   pipe(
     Str.split("\n")(dump),
-    A.filter((line) => Str.length(line) > longestStatement),
+    A.filter((line) => bytesOf(line) > longestStatement),
     A.map((line) =>
       pipe(
         Str.match(insertInto)(line),
@@ -219,8 +227,8 @@ export interface DumpOptions {
   readonly dryRun: boolean
   readonly previewProfile: string
   readonly productionProfile: string
-  /** His home folder: dumps go under it and nowhere else. */
-  readonly home: string
+  /** His home folder: dumps go under it and nowhere else. A dry run needs none. */
+  readonly home: O.Option<string>
 }
 
 class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
@@ -229,7 +237,9 @@ class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol 
     dryRun: S.Boolean.pipe(S.annotateKey({ description: "Print the steps without taking a dump" })),
     previewProfile: S.String.pipe(S.annotateKey({ description: "The profile for preview stages" })),
     productionProfile: S.String.pipe(S.annotateKey({ description: "The profile for production" })),
-    home: S.String.pipe(S.annotateKey({ description: "The home folder under which the dump is written" }))
+    home: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The home folder under which the dump is written; a dry run needs none" })
+    )
   }).pipe($I.annoteSchema("DumpRequest", { description: "A validated request for a database dump" }))
 ) {}
 
@@ -298,6 +308,12 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   if (options.dryRun) {
     return yield* Effect.forEach(dumpDryRun(options), workstation.say, { concurrency: 1, discard: true })
   }
+  if (O.isNone(options.home)) {
+    return yield* stop(
+      "HOME is not set, so there is no home folder to put the dump in. Set HOME to your home folder and run it again. Nothing was started."
+    )
+  }
+  const home = options.home.value
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
@@ -338,7 +354,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
 
   const now = yield* DateTime.now
   const time = pipe(DateTime.formatIso(now), Str.replace(/[:.]/g, ""), Str.slice(0, 17))
-  const folder = path.join(options.home, dumpFolder)
+  const folder = path.join(home, dumpFolder)
   const file = path.join(folder, `${options.stage}-${time}Z.sql`)
   yield* fs.makeDirectory(folder, { recursive: true }).pipe(
     Effect.andThen(fs.chmod(folder, 0o700)),

@@ -125,6 +125,7 @@ ledger rises once for a new rule").
 | `ontology-terms:check` | Every mark on a record made by the vocabulary's typed helpers where a gate reads it, and only the ontology package loading the vocabulary |
 | `opaque-structs:check` | No named struct schema |
 | `option-identity:check` | Where `defaults:check` does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an `Option` with a fallback `O.getOrElse`, never `O.match` whose `onSome` gives its value back, but in the files its ledger lists (`docs/laws.md`) |
+| `or-die:check` | No failure made a defect unnamed (`Effect.orDie`, `Effect.orDieWith`) in code that is not a test: a typed failure, or `Effect.die` with an `Invariant` (`docs/standards/errors.md`) |
 | `patches:check` | Every patch to a dependency with its header and a test of its own, for what is installed (`docs/patches.md`) |
 | `patches:installed` | Every task that runs code waits until what is installed holds the patches (`docs/patches.md`) |
 | `patches:prove` | Every patch needed: its test fails with that one patch left out (`docs/patches.md`) |
@@ -154,6 +155,7 @@ ledger rises once for a new rule").
 | `try:check` | No try statement, in any code file git would commit or its doc comments' examples |
 | `type-imports:check` | Every type-only import its own `import type` statement, never `import { type A }` (`type-imports:fix` repairs code) |
 | `unchecked:check` | No constructor's checks turned off (`disableChecks`) outside a schema's decode, in code that is not a test (`docs/standards/schema-first.md`, SF-11) |
+| `unions:check` | No `switch`, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no `S.Union` of structs left without `S.toTaggedUnion`, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
 | `vendor:check` | The vendored-kit hash check |
 | `version-sync` | Every version written in more than one place equal to its one source |
 | `waits:check` | No `Effect.sleep` or `setTimeout` in a test and no `DateTime.nowUnsafe` in source (`docs/standards/engineering.md`, "Tests") |

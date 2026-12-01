@@ -8,6 +8,8 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { $BetterAuthId } from "./internal/identity.ts"
@@ -95,50 +97,6 @@ export declare namespace NewOrganization {
 }
 
 /**
- * The part of the client's answer this driver reads: no error, or the error's HTTP status, code and sentence.
- * Whatever else is in it (the session, the user, the organization) is ignored: who is signed in is asked of the app.
- *
- * @category schemas
- */
-export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: unique symbol }>()(
-  S.Struct({
-    error: S.OptionFromNullOr(
-      S.Struct({
-        status: S.Int.pipe(S.annotateKey({ description: "The HTTP status of the refusal (429: too many attempts)" })),
-        code: S.UndefinedOr(S.String).pipe(
-          S.annotateKey({ description: "Better Auth's error code, when it gives one" }),
-          S.optionalKey,
-          S.decodeTo(S.Option(S.String), SchemaTransformation.optionFromOptional<string>()),
-          S.catchDecoding(() => Effect.succeedSome(O.none<string>()))
-        ),
-        message: S.UndefinedOr(S.String).pipe(
-          S.annotateKey({
-            description: "Better Auth's own message, when it has one: the provider's text, not the app's words"
-          }),
-          S.optionalKey,
-          S.decodeTo(S.Option(S.String), SchemaTransformation.optionFromOptional<string>())
-        )
-      })
-    ).pipe(S.annotateKey({ description: "None when Better Auth did what was asked" }))
-  }).pipe($I.annoteSchema("ClientAnswer", { description: "Whether Better Auth did what the browser asked" }))
-) {}
-
-/**
- * `ClientAnswer` as the client answers.
- *
- * @category schemas
- */
-export declare namespace ClientAnswer {
-  export interface Encoded {
-    readonly error: {
-      readonly status: number
-      readonly code?: string | undefined
-      readonly message?: string | undefined
-    } | null
-  }
-}
-
-/**
  * Better Auth did not do what the browser asked. `status` is the refusal's HTTP status, none when no answer came (the
  * network, or an answer that could not be read); `sentence` is Better Auth's own message ("Invalid email or password"),
  * when it gave one: the provider's text, which a screen maps to the app's words by `code` rather than showing as it is
@@ -177,5 +135,61 @@ export declare namespace BetterAuthRefused {
     readonly status: O.Option<number>
     readonly code?: string
     readonly sentence: O.Option<string>
+  }
+}
+
+/**
+ * The part of the client's answer this driver reads: no error, or the error's HTTP status, code and sentence.
+ * Whatever else is in it (the session, the user, the organization) is ignored: who is signed in is asked of the app.
+ *
+ * @category schemas
+ */
+export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    error: S.OptionFromNullOr(
+      S.Struct({
+        status: S.Int.pipe(S.annotateKey({ description: "The HTTP status of the refusal (429: too many attempts)" })),
+        code: S.UndefinedOr(S.String).pipe(
+          S.annotateKey({ description: "Better Auth's error code, when it gives one" }),
+          S.optionalKey,
+          S.decodeTo(S.Option(S.String), SchemaTransformation.optionFromOptional<string>()),
+          S.catchDecoding(() => Effect.succeedSome(O.none<string>()))
+        ),
+        message: S.UndefinedOr(S.String).pipe(
+          S.annotateKey({
+            description: "Better Auth's own message, when it has one: the provider's text, not the app's words"
+          }),
+          S.optionalKey,
+          S.decodeTo(S.Option(S.String), SchemaTransformation.optionFromOptional<string>())
+        )
+      }).pipe(
+        S.decodeTo(S.toType(BetterAuthRefused), {
+          decode: SchemaGetter.transform(({ status, code, message }) =>
+            BetterAuthRefused.make({ status: O.some(status), code, sentence: message })
+          ),
+          encode: SchemaGetter.transformEffect((refused: BetterAuthRefused) =>
+            Effect.fromOption(
+              O.map(refused.status, (status) => ({ status, code: refused.code, message: refused.sentence })),
+              () => new SchemaIssue.InvalidValue({ message: "a refusal with no answer is no answer of Better Auth's" })
+            )
+          )
+        })
+      )
+    ).pipe(S.annotateKey({ description: "The refusal, or none when Better Auth did what was asked" }))
+  }).pipe($I.annoteSchema("ClientAnswer", { description: "Whether Better Auth did what the browser asked" }))
+) {}
+
+/**
+ * `ClientAnswer` as the client answers.
+ *
+ * @category schemas
+ */
+export declare namespace ClientAnswer {
+  export interface Encoded {
+    readonly error: {
+      readonly status: number
+      readonly code?: string | undefined
+      readonly message?: string | undefined
+    } | null
   }
 }

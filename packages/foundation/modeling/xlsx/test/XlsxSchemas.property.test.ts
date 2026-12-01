@@ -15,12 +15,16 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import {
   MAX_COLUMN,
   XlsxAddress,
+  XlsxAddressFromReference,
   XlsxColumn,
+  XlsxColumnFromLetters,
   XlsxRange,
+  XlsxRangeFromReference,
   XlsxRowNumber,
   columnFromLetters,
   columnLetters
@@ -84,6 +88,7 @@ import { XlsxContainer, XlsxOutline, XlsxRead, XlsxSheetOutline } from "@beep/xl
 import { MAX_SERIAL, XlsxCalendar, XlsxDateSystem, XlsxSerial } from "@beep/xlsx/XlsxSerial"
 import {
   XlsxDroppedPart,
+  XlsxExcelSheetName,
   XlsxRow,
   XlsxSheetCount,
   XlsxSheetInfo,
@@ -100,6 +105,10 @@ const schemas: Record<string, S.Top> = {
   XlsxRowNumber,
   XlsxAddress,
   XlsxRange,
+  XlsxColumnFromLetters,
+  XlsxAddressFromReference,
+  XlsxRangeFromReference,
+  XlsxExcelSheetName,
   XlsxDateSystem,
   XlsxSerial,
   XlsxCalendar,
@@ -230,6 +239,51 @@ describe("addresses", () => {
     expect(XlsxAddress.parse("A01")).toEqual(O.none())
     expect(XlsxAddress.parse("A1048577")).toEqual(O.none())
   })
+})
+
+describe("references as schemas", () => {
+  it.effect(
+    "a column decodes from its letters, in either case, and encodes to them in upper case",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const codec = new TestSchema.Asserts(XlsxColumnFromLetters)
+      yield* codec.decoding().succeedEffect("ab", 27)
+      yield* codec.decoding().succeedEffect("XFD", 16_383)
+      yield* codec.decoding().failEffect("A1", `"A1" is not a column's letters`)
+      yield* codec.decoding().failEffect("XFE", "Expected a value between 0 and 16383")
+      yield* codec.encoding().succeedEffect(27, "AB")
+    })
+  )
+  it.effect(
+    "an address decodes from a reference with or without $ and encodes to its plain reference",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const codec = new TestSchema.Asserts(XlsxAddressFromReference)
+      yield* codec.decoding().succeedEffect("$B$7", XlsxAddress.make({ column: 1, row: 7 }))
+      yield* codec.decoding().failEffect("A0", `"A0" is not a cell's reference`)
+      yield* codec.encoding().succeedEffect(XlsxAddress.make({ column: 1, row: 7 }), "B7")
+    })
+  )
+  it.effect(
+    "a range decodes from a reference with its corners ordered and encodes top-left first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const codec = new TestSchema.Asserts(XlsxRangeFromReference)
+      const a1c3 = XlsxRange.make({
+        first: XlsxAddress.make({ column: 0, row: 1 }),
+        last: XlsxAddress.make({ column: 2, row: 3 })
+      })
+      yield* codec.decoding().succeedEffect("C3:A1", a1c3)
+      yield* codec.decoding().failEffect("A1:B2:C3", `"A1:B2:C3" is not a range's reference`)
+      yield* codec.encoding().succeedEffect(a1c3, "A1:C3")
+    })
+  )
+  it.effect(
+    "an Excel sheet name is at most 31 characters with none of : \\ / ? * [ ]",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const codec = new TestSchema.Asserts(XlsxExcelSheetName)
+      yield* codec.decoding().succeedEffect("Stock (March)")
+      yield* codec.decoding().failEffect(Str.repeat(32)("a"), "Expected a value with a length of at most 31")
+      yield* codec.decoding().failEffect("Q1/Q2", "Expected a name without any of : \\ / ? * [ ]")
+    })
+  )
 })
 
 const ymd: {

@@ -25,6 +25,7 @@
     "@beep/better-auth": "workspace:*",
     "@beep/browser": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
     "@effect/atom-react": "catalog:",
     "@inventory/access-contract": "workspace:*",
     "@inventory/client": "workspace:*",

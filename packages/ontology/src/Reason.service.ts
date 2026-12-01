@@ -20,10 +20,13 @@ import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import tradingFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P01.fixture.ttl?raw"
 import rolelessFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P02.fixture.ttl?raw"
@@ -144,6 +147,26 @@ const JavaVersionFromString = S.String.pipe(
     })
   )
 )
+
+/**
+ * What `java -version` prints to its error stream, read for the version text it names: none when it names none. A
+ * version is not written back as the lines Java printed.
+ *
+ * @example S.decodeEffect(JavaVersionFromProbe)('openjdk version "17.0.2" 2022-01-18') // Some("17.0.2")
+ */
+export const JavaVersionFromProbe = S.String.pipe(
+  S.decodeTo(S.Option(S.String), {
+    decode: SchemaGetter.transform((stderr: string) => O.flatMap(Str.match(/version "([^"]+)"/)(stderr), A.get(1))),
+    encode: SchemaGetter.forbidden(() => "a version is not written back as the lines java printed")
+  }),
+  $I.annoteSchema("JavaVersionFromProbe", { description: "The version text java -version names, if it names one" })
+)
+/** Runtime type of {@link JavaVersionFromProbe}. */
+export type JavaVersionFromProbe = typeof JavaVersionFromProbe.Type
+/** `JavaVersionFromProbe` on the wire. */
+export declare namespace JavaVersionFromProbe {
+  export type Encoded = string
+}
 
 /** One place the machine may keep a Java, and the version found there: none when no Java answers there. */
 export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symbol }>()(
@@ -367,6 +390,41 @@ export declare namespace Verdict {
   export type Encoded = "consistent" | "inconsistent"
 }
 
+/** What the reasoner came to: the files consistent, an inconsistency reported, or a stop for another reason. */
+export const ReasonOutcome = LiteralKit(["consistent", "inconsistent", "stopped"]).pipe(
+  $I.annoteSchema("ReasonOutcome", { description: "What one run of the reasoner came to" })
+)
+/** Runtime type of {@link ReasonOutcome}. */
+export type ReasonOutcome = typeof ReasonOutcome.Type
+/** `ReasonOutcome` on the wire. */
+export declare namespace ReasonOutcome {
+  export type Encoded = "consistent" | "inconsistent" | "stopped"
+}
+
+/**
+ * A reasoner's result read as its outcome: an exit of 0 is consistent; another exit is an inconsistency when ROBOT
+ * says so, and a stop for another reason when it does not. The outcome is not written back as a result.
+ */
+export const ReasonOutcomeFromResult = RobotResult.pipe(
+  S.decodeTo(ReasonOutcome, {
+    decode: SchemaGetter.transform((result: RobotResult) =>
+      result.code === 0
+        ? ReasonOutcome.Enum.consistent
+        : Str.includes("The ontology is inconsistent")(result.output)
+          ? ReasonOutcome.Enum.inconsistent
+          : ReasonOutcome.Enum.stopped
+    ),
+    encode: SchemaGetter.forbidden(() => "an outcome is not written back as the reasoner's output")
+  }),
+  $I.annoteSchema("ReasonOutcomeFromResult", { description: "A reasoner's result read as its outcome" })
+)
+/** Runtime type of {@link ReasonOutcomeFromResult}. */
+export type ReasonOutcomeFromResult = typeof ReasonOutcomeFromResult.Type
+/** `ReasonOutcomeFromResult` on the wire. */
+export declare namespace ReasonOutcomeFromResult {
+  export type Encoded = RobotResult.Encoded
+}
+
 /** One run: the files it joins, what the reasoner must find, and the forbidden conclusion it stands for. */
 export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -586,29 +644,30 @@ const reasonOne: {
       })
     }
     const reasoned = yield* machine.robot(RobotRequest.make({ java, command: "reason", document }))
-    const inconsistent = reasoned.code !== 0 && Str.includes("The ontology is inconsistent")(reasoned.output)
-    if (run.must === "consistent" && reasoned.code !== 0) {
-      return yield* RunRefused.make({
-        run: run.name,
-        reason: inconsistent
-          ? "it must be consistent, and the reasoner reports an inconsistency"
-          : "it must be consistent, and the reasoner stopped for another reason",
-        output: reasoned.output
-      })
-    }
-    if (run.must === "inconsistent" && !inconsistent) {
-      return yield* RunRefused.make({
-        run: run.name,
-        reason:
-          reasoned.code === 0
-            ? "the reasoner must report an inconsistency, and it found the files consistent"
-            : "the reasoner must report an inconsistency, and it stopped for another reason",
-        output: reasoned.output
-      })
-    }
-    return `${run.ban}: ${run.name} is ${
-      run.must === "consistent" ? "in the DL profile and consistent" : "in the DL profile and reported inconsistent"
-    }`
+    const outcome = yield* S.decodeEffect(ReasonOutcomeFromResult)(reasoned).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Invariant.make({ message: "a reasoner's result did not read as one of its three outcomes" }))
+      )
+    )
+    const refuse = (reason: string) => RunRefused.make({ run: run.name, reason, output: reasoned.output })
+    yield* Verdict.match(run.must, {
+      consistent: () =>
+        ReasonOutcome.match(outcome, {
+          consistent: () => Effect.void,
+          inconsistent: () => refuse("it must be consistent, and the reasoner reports an inconsistency"),
+          stopped: () => refuse("it must be consistent, and the reasoner stopped for another reason")
+        }),
+      inconsistent: () =>
+        ReasonOutcome.match(outcome, {
+          consistent: () => refuse("the reasoner must report an inconsistency, and it found the files consistent"),
+          inconsistent: () => Effect.void,
+          stopped: () => refuse("the reasoner must report an inconsistency, and it stopped for another reason")
+        })
+    })
+    return `${run.ban}: ${run.name} is ${Verdict.match(run.must, {
+      consistent: () => "in the DL profile and consistent",
+      inconsistent: () => "in the DL profile and reported inconsistent"
+    })}`
   })
 )
 

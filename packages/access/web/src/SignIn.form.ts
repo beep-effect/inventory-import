@@ -22,6 +22,7 @@ import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 
@@ -33,6 +34,19 @@ import { organizationSlug } from "./internal/organizationSlug.ts"
 import { withPageContext } from "./internal/pageContext.ts"
 
 const $I = $AccessWebId.create("SignIn")
+
+/** The sign-in page's two forms: signing in, or making an account. */
+export const ShownForm = LiteralKit(["sign-in", "sign-up"]).pipe(
+  $I.annoteSchema("ShownForm", { description: "Which of the sign-in page's two forms is shown" })
+)
+
+/** One of the page's two forms. */
+export type ShownForm = typeof ShownForm.Type
+
+/** `ShownForm` as written. */
+export declare namespace ShownForm {
+  export type Encoded = "sign-in" | "sign-up"
+}
 
 /** What the name box says when it is empty. */
 export const nameMissing = "Give your name."
@@ -201,18 +215,37 @@ const isFieldSentence = S.is(FieldSentence)
 /** A refusal of Better Auth's in the person's sentence. */
 const refusedOf = (refused: BetterAuthRefused): SignInRefused => SignInRefused.make({ reason: authSentence(refused) })
 
-/** The codes Better Auth defines for a duplicate account and the Have I Been Pwned plugin's password refusal. */
-const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused => {
-  const { status, code, sentence } = refused
-  if (O.contains(status, 429) || O.isNone(sentence) || !isFieldSentence(sentence.value)) return refusedOf(refused)
-  if (O.contains(code, "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") || O.contains(code, "USER_ALREADY_EXISTS")) {
-    return SignUpFieldRefused.make({ field: "email", reason: sentence.value })
-  }
-  if (O.contains(code, "PASSWORD_COMPROMISED")) {
-    return SignUpFieldRefused.make({ field: "password", reason: sentence.value })
-  }
-  return refusedOf(refused)
+/**
+ * The Better Auth codes that refuse one sign-up box, read as that box: a duplicate account's two codes refuse the
+ * email, and the Have I Been Pwned plugin's refuses the password.
+ */
+export const RefusedBox = S.Literals([
+  "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+  "USER_ALREADY_EXISTS",
+  "PASSWORD_COMPROMISED"
+]).transform(["email", "email", "password"])
+
+/** The sign-up box a refusal code names. */
+export type RefusedBox = typeof RefusedBox.Type
+
+/** The Better Auth codes that name a box. */
+export declare namespace RefusedBox {
+  export type Encoded = "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"
 }
+
+const refusedBox = S.decodeUnknownOption(RefusedBox)
+
+/**
+ * A sign-up refusal said on the box its code names, in Better Auth's own sentence; one said of the form where too many
+ * attempts were made, the code names no box, or there is no sentence worth reading.
+ */
+const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused =>
+  O.contains(refused.status, 429)
+    ? refusedOf(refused)
+    : O.match(
+        O.all({ field: O.flatMap(refused.code, refusedBox), reason: O.filter(refused.sentence, isFieldSentence) }),
+        { onNone: () => refusedOf(refused), onSome: (box) => SignUpFieldRefused.make(box) }
+      )
 
 /** Asks who is signed in again, as the page does after any sign-in: the app's first screen follows the answer. */
 const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AtomRegistry.AtomRegistry> {

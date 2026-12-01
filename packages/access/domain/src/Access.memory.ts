@@ -20,7 +20,7 @@ import { $AccessDomainId } from "./internal/identity.ts"
 import type { MemoryMembership } from "./internal/memory.ts"
 import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./internal/memory.ts"
 
-export { AccessMemoryState, MemoryAccount, MemoryMembership } from "./internal/memory.ts"
+export { AccessMemoryState, MembershipLink, MemoryAccount, MemoryMembership } from "./internal/memory.ts"
 export { AccessMemoryRef } from "./internal/memory.ts"
 
 const $I = $AccessDomainId.create("Access.memory")

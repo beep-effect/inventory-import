@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Activity } from "@inventory/kernel/Activity"
+import { Role } from "@inventory/kernel/Role"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { $AccessDomainId } from "./identity.ts"
 
@@ -40,3 +42,48 @@ export declare namespace Said {
     readonly detail: string
   }
 }
+
+/**
+ * A change to an organization's people, as its audit line records it: whom it was, and their role before and after.
+ * Each kind is said in one sentence of its own (`saidOf`).
+ */
+export const PeopleChange = LiteralKit(["added", "roleChanged", "removed"])
+  .toTaggedUnion("kind")({
+    added: {
+      name: DisplayName.pipe(S.annotateKey({ description: "Who was added" })),
+      role: Role.pipe(S.annotateKey({ description: "The role they were added as" }))
+    },
+    roleChanged: {
+      name: DisplayName.pipe(S.annotateKey({ description: "Whose role changed" })),
+      from: Role.pipe(S.annotateKey({ description: "Their role before" })),
+      to: Role.pipe(S.annotateKey({ description: "Their role after" }))
+    },
+    removed: {
+      name: DisplayName.pipe(S.annotateKey({ description: "Who was removed" })),
+      role: Role.pipe(S.annotateKey({ description: "The role they had" }))
+    }
+  })
+  .pipe($I.annoteSchema("PeopleChange", { description: "A change to an organization's people" }))
+
+/** A change to an organization's people. */
+export type PeopleChange = typeof PeopleChange.Type
+
+/** A change to an organization's people, written out. */
+export declare namespace PeopleChange {
+  export type Encoded =
+    | { readonly kind: "added"; readonly name: DisplayName.Encoded; readonly role: Role.Encoded }
+    | {
+        readonly kind: "roleChanged"
+        readonly name: DisplayName.Encoded
+        readonly from: Role.Encoded
+        readonly to: Role.Encoded
+      }
+    | { readonly kind: "removed"; readonly name: DisplayName.Encoded; readonly role: Role.Encoded }
+}
+
+/** What the audit line says of a change: its action, and its detail in the words each kind has always had. */
+export const saidOf = PeopleChange.match({
+  added: ({ name, role }) => Said.make({ action: "Added a person", detail: `${name} as ${role}` }),
+  roleChanged: ({ name, from, to }) => Said.make({ action: "Changed a role", detail: `${name}: ${from} to ${to}` }),
+  removed: ({ name, role }) => Said.make({ action: "Removed a person", detail: `${name} (${role})` })
+})

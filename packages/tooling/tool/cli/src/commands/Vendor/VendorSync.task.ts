@@ -28,7 +28,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { RepoError } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import type { RepoShape, ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -451,12 +451,18 @@ export const vendorSync: {
           },
           dependencies: asking(dependencies),
           devDependencies: asking(devDependencies)
-        }).pipe(Effect.orDie)
+        }).pipe(
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(Unencodable.make({ message: "the vendored package.json did not encode" }))
+          )
+        )
         yield* repo.write(repo.join(target, "package.json"), `${packageJson}\n`)
         const base = repo.relative("tsconfig.base.json", pkg.dir)
         const tsconfig = (include: ReadonlyArray<string>) =>
           pretty({ extends: base, include, compilerOptions: { types: ["node"] } }).pipe(
-            Effect.orDie,
+            Effect.catchTag("SchemaError", () =>
+              Effect.die(Unencodable.make({ message: "the vendored tsconfig did not encode" }))
+            ),
             Effect.map((text) => `${text}\n`)
           )
         const srcConfig = yield* tsconfig(["src"])
@@ -634,7 +640,9 @@ here under the same name and the same export subpaths, and is replaced by the pu
         exports: exportsMap,
         files: A.appendAll<unknown, unknown>(sourceEntries, testEntries),
         local
-      }).pipe(Effect.orDie)
+      }).pipe(
+        Effect.catchTag("SchemaError", () => Effect.die(Unencodable.make({ message: "vendor.json did not encode" })))
+      )
       yield* repo.write(repo.join(target, "vendor.json"), `${manifest}\n`)
       return VendorSyncFinding.cases.Vendored.make({
         name: pkg.name,
