@@ -1,6 +1,6 @@
 {
   "packages/review/test/Kept/KeptStore.test.ts": 2,
   "packages/review/test/ReviewRegion.atoms.test.ts": 2,
-  "packages/review/test/SavedProgress.test.ts": 7,
-  "packages/review/test/StoredKeys.test.ts": 5
+  "packages/review/test/SavedProgress/SavedProgress.test.ts": 7,
+  "packages/review/test/SavedProgress/StoredKeys.test.ts": 5
 }

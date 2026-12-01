@@ -1,7 +1,6 @@
 {
   "packages/review/src/Density.atoms.ts": 1,
   "packages/review/src/ReviewDraft.rules.ts": 2,
-  "packages/review/src/SavedProgress.hook.ts": 7,
   "packages/review/src/internal/CountStart.schema.ts": 1,
   "packages/review/src/internal/GridBands.tsx": 1,
   "packages/review/src/internal/GridRow.tsx": 1,

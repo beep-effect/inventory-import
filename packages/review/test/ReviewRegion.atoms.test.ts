@@ -53,8 +53,9 @@ import {
   openProblem,
   rivalOf
 } from "@inventory/review/ReviewTypes"
-import type { UntickedRows } from "@inventory/review/SavedProgress"
-import { progressOf, progressUnticked, progressWith } from "@inventory/review/SavedProgressHook"
+import { progressOf, progressUnticked } from "@inventory/review/SavedProgress/SavedProgress.atoms"
+import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import type { UntickedRows } from "@inventory/review/SavedProgress/values/UntickedRows.value"
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"

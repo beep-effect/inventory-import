@@ -35,3 +35,38 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    `test/KeptStore.test.ts` 1; block-files `internal/keptStore.ts` 1; atom-builds `internal/keptStore.ts` 1. Moved with
    its rename: test-bodies `test/Kept/KeptStore.test.ts` 2. Proven by breaking once: the bare-word reading left out of
    `storedJson`, 2 `SavedProgress` tests failed; the store writing a wrong value, 10 review tests failed.
+4. **SavedProgress/.** `SavedProgress.schema.ts` and `SavedProgress.hook.ts` split into ten files; git sees neither as
+   a rename (each kept less than half of its file), so the commit says where each piece went:
+   - `values/StoredStep`, `StoredReview`, `StoredFile`, `ProgressStep`, `UntickedRows` and `SavedProgress`, each
+     `.value.ts`, each with `$ReviewId.create("SavedProgress")` so every identifier is the one it had
+     (`@beep/inventory/review/SavedProgress/<Name>`). `FileSize` stays private with `StoredFile`; the private `Count`
+     goes with `SavedProgress`, its only reader (the plan put it with `UntickedRows`, which does not read it).
+   - `SavedProgress.rules.ts`: `ProgressScope`, `progressKey` (and its private `escapePart`), `progressWith`, `NowIn`,
+     `storedReview`, `restoredReview` (and the private `toStoredStep`, `fromStoredStep`).
+   - `SavedFile.browser.ts`: `FileNotKept`, `saveFile`, `loadFile`, `loadFileForResume`, `dropFile`, with the private
+     `openFiles`, `inFiles` and the names `saved-progress` and `files` byte for byte.
+   - `SavedProgress.atoms.ts`: `progressOf`, `progressUnticked`, `fileNotKeptOf` (the private `fileNotKeptAt`, now
+     exported for the hook), the private `progressAt`, `noProgress`, `registryOf` and the `Kept` codec. The two
+     `Atom.family` calls are `perKey` from `@beep/browser/PerKey.runtime`: each keyed atom is held for the life of the
+     page instead of weakly. A refusal said beside one file is no longer lost to a garbage collection; values and
+     keys are the same.
+   - `SavedProgress.hook.ts`: `useSavedProgress` and its private `useProgress`.
+
+   Before the move, `StoredKeys.test.ts` gained a pin of the six identifiers, which passed on the old files and passes
+   unchanged. The `./SavedProgress` and `./SavedProgressHook` keys went: 17 importer files rewritten (catalog-web src 9,
+   catalog-web tests 2, the app's `workspace.test.ts`, review tests 5), and two relative lines inside the review
+   (`ReviewRegion.atoms.ts`, `internal/schema/props.ts`). The tests moved to `test/SavedProgress/`. `beep.modules` is
+   `["Kept", "SavedProgress"]`. Docs: `docs/kit.md`, `docs/standards/saved-progress.md`, `.claude/agents/frontend.md`.
+
+   The refs law found a module of hooks only by an exact key (`hookModulesOf`), so with `./SavedProgressHook` gone it
+   would no longer have read `useSavedProgress` as a hook. `isHookModule` now also matches a package's pattern key of
+   hooks (`@inventory/review/*.hook`) by its start and its end; `RefCallbacks.test.ts` imports a hook through such a key.
+
+   Lines fallen: pattern-keys 2 (`SavedProgress.hook.ts`, `SavedProgress.schema.ts`); module-folders 4 (the two files
+   and `test/SavedProgress.test.ts`, `test/StoredKeys.test.ts`); block-files `SavedProgress.hook.ts` 7; atom-builds
+   `SavedProgress.hook.ts` 5. Moved with their renames: test-asserts `SavedProgress.test.ts` 3 and `StoredKeys.test.ts`
+   1, test-bodies 7 and 5. Proven by breaking once: an identity string changed, the new pin failed; the database named
+   `saved-progres`, 1 failed; the refs law with the pattern match taken out, its new case failed; `fileNotKeptOf` made
+   without `perKey`, the new test of it failed (one atom per key). Not caught by any test: the hook setting `notKept`
+   false where the save fails (tried in the review, `RefusedStorage` and `UploadOwner` suites); unchanged code, left
+   as it was.

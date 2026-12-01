@@ -35,7 +35,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import { progressKey } from "@inventory/review/SavedProgress"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { leavingApp } from "@inventory/ui/Route.data"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 

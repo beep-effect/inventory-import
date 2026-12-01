@@ -3,7 +3,5 @@
   "packages/review/src/ReviewDraft.rules.ts": 1,
   "packages/review/src/ReviewRegion.component.tsx": 1,
   "packages/review/src/ReviewRegion.schema.ts": 1,
-  "packages/review/src/ReviewWords.data.ts": 1,
-  "packages/review/src/SavedProgress.hook.ts": 1,
-  "packages/review/src/SavedProgress.schema.ts": 1
+  "packages/review/src/ReviewWords.data.ts": 1
 }

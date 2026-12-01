@@ -27,10 +27,17 @@ import { vi } from "vitest"
 import { Density, density } from "@inventory/review/Density.atoms"
 import { kept } from "@inventory/review/Kept/Kept.atoms"
 import { ReviewDecision, kept as keptPlace, leftOut } from "@inventory/review/ReviewDecision"
-import type { ProgressScope } from "@inventory/review/SavedProgress"
-import { SavedProgress, StoredFile, StoredReview, StoredStep, progressKey } from "@inventory/review/SavedProgress"
-import type { FileNotKept } from "@inventory/review/SavedProgressHook"
-import { dropFile, loadFile, progressOf, saveFile } from "@inventory/review/SavedProgressHook"
+import type { FileNotKept } from "@inventory/review/SavedProgress/SavedFile.browser"
+import { dropFile, loadFile, saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
+import { progressOf } from "@inventory/review/SavedProgress/SavedProgress.atoms"
+import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { ProgressStep } from "@inventory/review/SavedProgress/values/ProgressStep.value"
+import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
+import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
+import { StoredReview } from "@inventory/review/SavedProgress/values/StoredReview.value"
+import { StoredStep } from "@inventory/review/SavedProgress/values/StoredStep.value"
+import { UntickedRows } from "@inventory/review/SavedProgress/values/UntickedRows.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 // The browser's storage, which outlives a refresh.
@@ -144,6 +151,18 @@ const chosenText =
 const first = SavedProgress.first(savedAt)
 const firstText =
   '{"version":1,"step":"upload","file":null,"review":null,"decided":0,"needed":0,"savedAt":"2026-11-29T12:00:00.000Z"}'
+
+// The schemas' names as each was made before any moved: a moved file keeps the identity it had.
+describe("the names of the stored schemas", () => {
+  it("are those of the saved progress, as first written", () => {
+    expect(S.resolveAnnotations(StoredStep)?.identifier).toBe("@beep/inventory/review/SavedProgress/StoredStep")
+    expect(S.resolveAnnotations(StoredReview)?.identifier).toBe("@beep/inventory/review/SavedProgress/StoredReview")
+    expect(S.resolveAnnotations(StoredFile)?.identifier).toBe("@beep/inventory/review/SavedProgress/StoredFile")
+    expect(S.resolveAnnotations(ProgressStep)?.identifier).toBe("@beep/inventory/review/SavedProgress/ProgressStep")
+    expect(S.resolveAnnotations(UntickedRows)?.identifier).toBe("@beep/inventory/review/SavedProgress/UntickedRows")
+    expect(S.resolveAnnotations(SavedProgress)?.identifier).toBe("@beep/inventory/review/SavedProgress/SavedProgress")
+  })
+})
 
 describe("the localStorage key of saved progress", () => {
   it("is progress:v1 with the organization, the member and the screen", () => {

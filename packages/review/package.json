@@ -13,8 +13,6 @@
     "./ReviewWords": "./src/ReviewWords.data.ts",
     "./ReviewDecision": "./src/ReviewDecision.schema.ts",
     "./ReviewDraft": "./src/ReviewDraft.rules.ts",
-    "./SavedProgress": "./src/SavedProgress.schema.ts",
-    "./SavedProgressHook": "./src/SavedProgress.hook.ts",
     "./*.value": "./src/*.value.ts",
     "./*.rules": "./src/*.rules.ts",
     "./*.atoms": "./src/*.atoms.ts",
@@ -66,7 +64,8 @@
     "family": "ui-system",
     "layer": "review",
     "modules": [
-      "Kept"
+      "Kept",
+      "SavedProgress"
     ]
   }
 }

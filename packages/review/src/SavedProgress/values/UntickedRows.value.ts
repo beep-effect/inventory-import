@@ -1,0 +1,27 @@
+/**
+ * Rows the person unticked in each fix group, as the saved progress stores them. Its identity is the one it had in
+ * `SavedProgress.schema.ts`.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { RowKey } from "../../ReviewDecision.schema.ts"
+import { $ReviewId } from "../../internal/identity.ts"
+
+const $I = $ReviewId.create("SavedProgress")
+
+/** Rows the person unticked, keyed by the fix group they were unticked in. */
+export const UntickedRows = S.Record(
+  S.String.annotateKey({ description: "The fix group's id" }),
+  S.Array(RowKey.annotateKey({ description: "An unticked row's id" })).annotateKey({
+    description: "The unticked rows in this fix group"
+  })
+).pipe($I.annoteSchema("UntickedRows", { description: "Rows the person unticked in each fix group" }))
+/** The decoded unticked rows by fix group. */
+export type UntickedRows = typeof UntickedRows.Type
+/** Unticked rows as they are stored. */
+export declare namespace UntickedRows {
+  export type Encoded = { readonly [groupId: string]: ReadonlyArray<RowKey.Encoded> }
+}

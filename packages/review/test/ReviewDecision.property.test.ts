@@ -90,7 +90,11 @@ import {
   Variant,
   Why
 } from "@inventory/review/ReviewTypes"
-import { ProgressStep, SavedProgress, StoredFile, StoredReview, StoredStep } from "@inventory/review/SavedProgress"
+import { ProgressStep } from "@inventory/review/SavedProgress/values/ProgressStep.value"
+import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
+import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
+import { StoredReview } from "@inventory/review/SavedProgress/values/StoredReview.value"
+import { StoredStep } from "@inventory/review/SavedProgress/values/StoredStep.value"
 
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Record<string, S.Top> = {

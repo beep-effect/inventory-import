@@ -31,7 +31,8 @@ import { fixableBy } from "@inventory/review/ReviewDraft"
 import { Action, act } from "@inventory/review/ReviewDraft"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
-import { SavedProgress, restoredReview } from "@inventory/review/SavedProgress"
+import { restoredReview } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 
 import before from "./fixtures/draft-before-the-move.txt?raw"
 

@@ -62,7 +62,7 @@ import type {
 import type { RowAction } from "./ReviewRegion.schema.ts"
 import { CellMark, FilterId, Problem, openProblem } from "./ReviewRegion.schema.ts"
 import { reviewWords } from "./ReviewWords.data.ts"
-import type { UntickedRows } from "./SavedProgress.schema.ts"
+import type { UntickedRows } from "./SavedProgress/values/UntickedRows.value.ts"
 import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { AtomContext } from "./internal/atomContext.adapter.ts"

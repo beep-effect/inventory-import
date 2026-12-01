@@ -20,7 +20,7 @@ import type {
   ReviewRow,
   ReviewState
 } from "../../ReviewRegion.schema.ts"
-import type { UntickedRows } from "../../SavedProgress.schema.ts"
+import type { UntickedRows } from "../../SavedProgress/values/UntickedRows.value.ts"
 import type { Activity } from "./activity.ts"
 import type { HistoryBinding } from "./history.ts"
 import type { RuleFixMode } from "./vocabulary.ts"

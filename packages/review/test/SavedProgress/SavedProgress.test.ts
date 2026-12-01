@@ -39,24 +39,20 @@ import { Action, act, emptyState } from "@inventory/review/ReviewDraft"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { Problem, ReviewRow } from "@inventory/review/ReviewTypes"
-import type { ProgressScope } from "@inventory/review/SavedProgress"
-import {
-  SavedProgress,
-  StoredFile,
-  StoredReview,
-  progressKey,
-  restoredReview,
-  storedReview
-} from "@inventory/review/SavedProgress"
 import {
   FileNotKept,
   dropFile,
   loadFile,
   loadFileForResume,
-  progressOf,
-  progressWith,
   saveFile
-} from "@inventory/review/SavedProgressHook"
+} from "@inventory/review/SavedProgress/SavedFile.browser"
+import { fileNotKeptOf, progressOf } from "@inventory/review/SavedProgress/SavedProgress.atoms"
+import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressKey, restoredReview, storedReview } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
+import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
+import { StoredReview } from "@inventory/review/SavedProgress/values/StoredReview.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
@@ -718,4 +714,19 @@ describe("the spreadsheet kept in IndexedDB", () => {
       Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))
     )
   )
+})
+
+// Whether the chosen file was not kept is one atom per progress key (`perKey`), held for the life of the page: the same
+// key reads the same atom, so a refusal said beside one file stays until it is let go, and another key starts unsaid.
+describe("whether the chosen file was not kept", () => {
+  it("is one atom per key, false at first and apart from every other key", () => {
+    const registry = AtomRegistry.make()
+    const key = progressKey({ organizationId: "org_prairie", memberId: "mem_dana", screen: "import" })
+    expect(fileNotKeptOf(key)).toBe(fileNotKeptOf(key))
+    expect(registry.get(fileNotKeptOf(key))).toBe(false)
+    registry.set(fileNotKeptOf(key), true)
+    expect(registry.get(fileNotKeptOf(key))).toBe(true)
+    expect(registry.get(fileNotKeptOf(""))).toBe(false)
+    registry.dispose()
+  })
 })
