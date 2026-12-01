@@ -10,7 +10,7 @@ import type { Workflow } from "@cloudflare/workers-types"
 import { createTestHarness } from "wrangler"
 
 it.effect(
-  "exhausts typed authorization retries, keeps that plan, and fences the next one",
+  "exhausts typed authorization retries, keeps that plan, fences the next one, and runs a step again when D1 fails in SQL",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const unused = fileURLToPath(new URL("./fixtures/UnusedWorkerDependency.ts", import.meta.url))
     const harness = yield* Effect.acquireRelease(
@@ -30,7 +30,10 @@ it.effect(
                   "@vitejs/devtools/config": unused
                 },
                 vars: { ALCHEMY_PHASE: "runtime" },
-                workflows: [{ name: "sweep", binding: "Sweep", class_name: "SweepWorkflow" }]
+                workflows: [
+                  { name: "sweep", binding: "Sweep", class_name: "SweepWorkflow" },
+                  { name: "sweep-d1", binding: "SweepD1", class_name: "SweepD1Workflow" }
+                ]
               }
             }
           ]
@@ -39,14 +42,21 @@ it.effect(
       (harness) => Effect.promise(() => harness.close())
     )
     yield* Effect.promise(() => harness.listen())
-    const worker = harness.getWorker<{ readonly Sweep: Workflow }>()
-    const introspector = yield* Effect.promise(() => worker.introspectWorkflow("Sweep"))
-    yield* Effect.promise(() => introspector.modifyAll((modifier) => modifier.disableRetryDelays()))
-    const { Sweep } = yield* Effect.promise(() => worker.getEnv())
-    const instance = yield* Effect.promise(() => Sweep.create({ id: "sweep-retry" }))
-    const observed = yield* Effect.promise(() => worker.introspectWorkflowInstance("Sweep", instance.id))
-    yield* Effect.promise(() => observed.waitForStatus("complete"))
-    const output = yield* Effect.promise(() => observed.getOutput())
-    expect(output).toEqual({ authorizations: 6, remaining: ["first"] })
+    const worker = harness.getWorker<{ readonly Sweep: Workflow; readonly SweepD1: Workflow }>()
+    const env = yield* Effect.promise(() => worker.getEnv())
+    /** Runs one instance of `binding` with no retry delays and reads what it returned. */
+    const outputOf = Effect.fnUntraced(function* (binding: "Sweep" | "SweepD1"): Effect.fn.Return<unknown> {
+      const introspector = yield* Effect.promise(() => worker.introspectWorkflow(binding))
+      yield* Effect.promise(() => introspector.modifyAll((modifier) => modifier.disableRetryDelays()))
+      const instance = yield* Effect.promise(() => env[binding].create({ id: `${binding}-retry` }))
+      const observed = yield* Effect.promise(() => worker.introspectWorkflowInstance(binding, instance.id))
+      yield* Effect.promise(() => observed.waitForStatus("complete"))
+      return yield* Effect.promise(() => observed.getOutput())
+    })
+    const output = yield* outputOf("Sweep")
+    expect(output).toEqual({ authorizations: 6, removals: 1, remaining: ["first"] })
+    // D1 fails in SQL on the removal's first two attempts: the engine runs the step a third time, and it sweeps.
+    const retried = yield* outputOf("SweepD1")
+    expect(retried).toEqual({ authorizations: 8, removals: 3, remaining: ["first"] })
   }, Effect.scoped)
 )

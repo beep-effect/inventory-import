@@ -36,13 +36,14 @@ import type { LiftRoute, NodeStepRead } from "@beep/vocabulary/Pointer"
 import { Direction, MarkReading, fieldsOf, readKeyMark } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
-import type { Iri, Triple } from "./Graph.schema.ts"
-import { link, literal } from "./Graph.schema.ts"
+import { Iri, LiteralNode, Triple, link } from "./Graph.schema.ts"
 import type { ProjectContext } from "./Project.rules.ts"
 import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
 import { BooleanText, misread } from "./Write.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
 import { Property, classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
+
+const isIri = S.is(Iri)
 
 const $I = $OntologyId.create("Lift")
 
@@ -95,7 +96,13 @@ export declare namespace LiftContext {
   }
 }
 
-type Field = { readonly name: string; readonly ast: SchemaAST.AST; readonly mark: MarkReading }
+/** A field of the record: its key as the schema holds it, which every lookup uses, and its name for refusals. */
+type Field = {
+  readonly key: PropertyKey
+  readonly name: string
+  readonly ast: SchemaAST.AST
+  readonly mark: MarkReading
+}
 
 type Attribute = Extract<Property, { readonly kind: "datatype" }>
 
@@ -239,7 +246,16 @@ const literalsOf: {
     if (O.isSome(problem)) {
       return yield* refused(at, `the field's value ${problem.value}`)
     }
-    return [literal(subject, predicate, text.value, datatype)]
+    // A value the field's schema takes can be longer than a value of the graph holds: refused here, naming the field,
+    // instead of a defect where the triple is made.
+    const object = LiteralNode.makeOption({ value: text.value, datatype })
+    if (O.isNone(object)) {
+      return yield* refused(
+        at,
+        `the field's value is ${text.value.length} characters long, more than a value of the graph holds`
+      )
+    }
+    return [Triple.make({ subject, predicate, object: object.value })]
   })
 )
 
@@ -465,7 +481,12 @@ const pathTriples: {
       if (O.exists(localOf(context.prefix)(nodeStep.node), (local) => storesNoId(context.vocabulary, local))) {
         return yield* refused(at, `${nodeStep.node} stores no id, so the lift makes no node of it from this record`)
       }
+      // The node is named by the field: a name no IRI can end (a space in it) is refused here, naming the field,
+      // instead of a defect where the first triple is made.
       const node = `${subject}/${field.name}`
+      if (!isIri(node)) {
+        return yield* refused(at, `the field's name cannot end the IRI of the node it makes: ${node}`)
+      }
       const nodeClass = yield* iriOf(context, at, nodeStep.node)
       const linking = yield* iriOf(context, at, nodeStep.property)
       const typed = link(node, typeIri, nodeClass)
@@ -539,12 +560,22 @@ export const lift: {
       return yield* refused(none, `${own.value} stores no id, so the lift makes no node of it (decision 135)`)
     }
     const fields = A.map(signatures.value, (signature): Field => ({
+      key: signature.name,
       name: String(signature.name),
       ast: signature.type,
       mark: readKeyMark(signature.type)
     }))
+    // No property of the graph is named by a symbol, so a field keyed by one states nothing the lift can write. One
+    // marked as standing for no term states nothing anyway, and is left to lift.
+    const symbolKeyed = A.findFirst(fields, (field) => P.isSymbol(field.key) && !MarkReading.guards.noTerm(field.mark))
+    if (O.isSome(symbolKeyed)) {
+      return yield* refused(
+        O.some(symbolKeyed.value.name),
+        "the field's key is a symbol, which names no property of the graph: give it a string key"
+      )
+    }
     const valueOf = (field: Field): O.Option<unknown> =>
-      P.hasProperty(value, field.name) ? O.some(value[field.name]) : O.none()
+      P.hasProperty(value, field.key) ? O.some(value[field.key]) : O.none()
     const termOf = (field: Field): O.Option<string> =>
       MarkReading.guards.term(field.mark) ? local(field.mark.term) : O.none()
     const isId = (field: Field): boolean => O.contains(termOf(field), own.value)
@@ -568,7 +599,7 @@ export const lift: {
       LiftRefused.make({ field: none, reason: "the value does not encode through the record's schema" })
     )
     const encodedOf = (field: Field): O.Option<unknown> =>
-      P.hasProperty(encoded, field.name) ? O.some(encoded[field.name]) : O.none()
+      P.hasProperty(encoded, field.key) ? O.some(encoded[field.key]) : O.none()
     const subject = `${vocabulary.base}/data/${organization}/${own.value}/${identifier.value}`
     const typed = link(subject, typeIri, `${vocabulary.namespace}${own.value}`)
     const statements = yield* Effect.forEach(
