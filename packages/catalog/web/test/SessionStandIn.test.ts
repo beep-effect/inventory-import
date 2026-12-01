@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { memberKey } from "@inventory/client/MemberAtoms"
@@ -25,7 +26,7 @@ interface SignedInPage {
 }
 
 /** Dana's page, in Prairie, on the test's clock, and how to ask who is signed in again. */
-const page = Effect.fnUntraced(function* (): Effect.fn.Return<SignedInPage, never> {
+const page = Effect.fnUntraced(function* (): Effect.fn.Return<SignedInPage, never, Scope.Scope> {
   const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
   const registry = yield* registryOnTestClock({
     ...registryStart,
@@ -55,7 +56,7 @@ const marcusInNorthline = memberOf({
 describe("the person's own switch, as the tests' page has it", () => {
   it.effect(
     "is her own account in the organization she chose: the page goes on, as her member there",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()
@@ -68,7 +69,7 @@ describe("the person's own switch, as the tests' page has it", () => {
 
   it.effect(
     "answered for another account in that organization: the page is left",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()
@@ -81,7 +82,7 @@ describe("the person's own switch, as the tests' page has it", () => {
 
   it.effect(
     "is over with the answer it got: somebody else there later leaves the page",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()
@@ -99,7 +100,7 @@ describe("the person's own switch, as the tests' page has it", () => {
 
   it.effect(
     "is over with any answer: one for the member she had ends it, and the next in Northline is not hers",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()

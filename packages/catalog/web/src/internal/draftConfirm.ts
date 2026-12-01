@@ -12,9 +12,21 @@ import * as R from "effect/Record"
 
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
-import type { Draft, Side, Stepped } from "../Draft.state.ts"
-import { DraftEffect, HeldBack, changesBetween, deltaOf, hasDecision, only, sameDecision } from "../Draft.state.ts"
-import { changesOf, heldAt, heldDecisions, shown } from "./draftHolds.ts"
+import type { Side } from "../Draft.state.ts"
+import {
+  ConfirmPhase,
+  Draft,
+  DraftEffect,
+  Flight,
+  HeldBack,
+  Stepped,
+  changesBetween,
+  deltaOf,
+  hasDecision,
+  only,
+  sameDecision
+} from "../Draft.state.ts"
+import { changesOf, shown } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
 import { matchWithin, oldestOf } from "./draftParts.ts"
 import { sending } from "./draftSends.ts"
@@ -31,7 +43,7 @@ export const holdingBack: {
   const before = O.match(draft.heldBack, { onNone: () => HeldBack.make({}), onSome: identity })
   return reached({
     ...draft,
-    confirm: "idle",
+    confirm: ConfirmPhase.Enum.idle,
     seenWhileWaiting: O.none(),
     heldUntil: O.isSome(draft.heldBack) ? Math.max(draft.heldUntil, why.until) : why.until,
     heldBack: HeldBack.makeOption(
@@ -49,7 +61,7 @@ export const reached = (draft: Draft): Draft =>
   O.match(draft.heldBack, {
     onNone: () => draft,
     onSome: (why) => {
-      const read = why.read || (O.isSome(draft.held) && heldAt(draft) >= draft.heldUntil)
+      const read = why.read || (O.isSome(draft.held) && Draft.heldAt(draft) >= draft.heldUntil)
       // Rows whose decisions were taken back are named apart, not counted again here.
       const apart = R.keys(
         R.filter(
@@ -59,7 +71,10 @@ export const reached = (draft: Draft): Draft =>
       ).length
       return read === why.read && apart === why.apart
         ? draft
-        : { ...draft, heldBack: HeldBack.makeOption({ ...why, read, apart }, { disableChecks: true }) }
+        : Draft.make(
+            { ...draft, heldBack: HeldBack.makeOption({ ...why, read, apart }, { disableChecks: true }) },
+            { disableChecks: true }
+          )
     }
   })
 
@@ -73,7 +88,7 @@ const rides: {
   (side: Side, rowId: string): (draft: Draft) => boolean
   (draft: Draft, side: Side, rowId: string): boolean
 } = dual(3, (draft: Draft, side: Side, rowId: string): boolean => {
-  const theirs = R.get(heldDecisions(draft), rowId)
+  const theirs = R.get(Draft.heldDecisions(draft), rowId)
   return (
     O.isNone(matchWithin(draft, side)) &&
     (side.live || sameDecision(side.decision, theirs) || hasDecision(side.seen, theirs))
@@ -89,32 +104,46 @@ const rides: {
 export const confirming = (input: Draft): Stepped => {
   const draft = lined(input)
   if (!R.isEmptyReadonlyRecord(draft.lines)) {
-    return only({ ...draft, confirm: "idle", seenWhileWaiting: O.none(), stopped: draft.stopped + 1 })
+    return only(
+      Draft.make(
+        { ...draft, confirm: ConfirmPhase.Enum.idle, seenWhileWaiting: O.none(), stopped: draft.stopped + 1 },
+        { disableChecks: true }
+      )
+    )
   }
-  if (O.isNone(draft.held)) return only({ ...draft, confirm: "idle" })
+  if (O.isNone(draft.held))
+    return only(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.idle }, { disableChecks: true }))
   if (!R.every(draft.unsent, (side, rowId) => rides(draft, side, rowId))) {
-    const saved = sending({ ...draft, confirm: "waiting" })
-    return O.isSome(saved.draft.flight) ? saved : { ...saved, draft: { ...saved.draft, confirm: "idle" } }
+    const saved = sending(Draft.make({ ...draft, confirm: ConfirmPhase.Enum.waiting }, { disableChecks: true }))
+    return O.isSome(saved.draft.flight)
+      ? saved
+      : { ...saved, draft: { ...saved.draft, confirm: ConfirmPhase.Enum.idle } }
   }
   const id = draft.lastId + 1
   const { revision } = draft.held.value
-  return {
-    draft: {
-      ...draft,
-      lastId: id,
-      flight: O.some({ id, rows: draft.unsent }),
-      unsent: {},
-      confirm: "out",
-      seenWhileWaiting: O.none(),
-      confirmOn: revision
+  return Stepped.make(
+    {
+      draft: {
+        ...draft,
+        lastId: id,
+        flight: O.some(Flight.make({ id, rows: draft.unsent }, { disableChecks: true })),
+        unsent: {},
+        confirm: ConfirmPhase.Enum.out,
+        seenWhileWaiting: O.none(),
+        confirmOn: revision
+      },
+      effects: [
+        DraftEffect.cases.Confirm.make(
+          {
+            id,
+            revision,
+            madeOn: R.map(draft.unsent, oldestOf),
+            delta: deltaOf(changesOf(draft.unsent))
+          },
+          { disableChecks: true }
+        )
+      ]
     },
-    effects: [
-      DraftEffect.Confirm({
-        id,
-        revision,
-        madeOn: R.map(draft.unsent, oldestOf),
-        delta: deltaOf(changesOf(draft.unsent))
-      })
-    ]
-  }
+    { disableChecks: true }
+  )
 }

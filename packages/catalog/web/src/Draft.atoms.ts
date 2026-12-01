@@ -35,17 +35,19 @@ import { heldLocks, holdLock } from "@inventory/client/Locks"
 import { member } from "@inventory/client/MemberAtoms"
 import { browserWindow, sharedStorage, storageText } from "@inventory/client/Storage"
 import { browserLocks, lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import { kept } from "@inventory/review/Kept"
+import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { leavingApp } from "@inventory/ui/Route"
 
 import { call, catalogRuntime } from "./Catalog.runtime.ts"
 import type { Draft, Named, Waiting } from "./Draft.state.ts"
-import { emptyDraft, startAgain } from "./Draft.state.ts"
+import { MemberRef, emptyDraft, startAgain } from "./Draft.state.ts"
 import { leaveRemoved, leaveTakenUp } from "./Notices/Notices.runtime.ts"
 import { decisionsIn, eachOnce } from "./internal/draftNaming.ts"
 import { waiting } from "./internal/draftSends.ts"
-import { tabHasReviewActs } from "./internal/reviewActStorage.ts"
+import { screenParts, tabHasReviewActs } from "./internal/reviewActStorage.ts"
 import { StoredWaiting, fileNameOf, storedFromText, toStored, toWaiting } from "./internal/storedWaiting.ts"
 
 /**
@@ -56,22 +58,13 @@ import { StoredWaiting, fileNameOf, storedFromText, toStored, toWaiting } from "
  */
 export const draftOf = perKey((_id: ImportId) => Atom.keepAlive(Atom.make<Draft>(emptyDraft)))
 
-/** A member as the draft knows whom its rows belong to. */
-export interface Owner {
-  readonly organizationId: string
-  readonly id: string
-}
-
-const sameMember: {
-  (one: Owner, other: Owner): boolean
-  (other: Owner): (one: Owner) => boolean
-} = dual(2, (one: Owner, other: Owner): boolean => one.id === other.id && one.organizationId === other.organizationId)
+const sameMember = S.toEquivalence(MemberRef)
 
 /**
  * The member one import's draft belongs to: whoever was signed in when the step opened, a row was decided or a held
  * one settled, rows were taken up. None while the draft holds nothing of anyone's that the server has not.
  */
-const draftOwner = perKey((_id: ImportId) => Atom.make<O.Option<Owner>>(O.none()).pipe(Atom.keepAlive))
+const draftOwner = perKey((_id: ImportId) => Atom.make<O.Option<MemberRef>>(O.none()).pipe(Atom.keepAlive))
 
 /** One import's draft in one registry: what the helpers below look at. */
 interface DraftIn {
@@ -82,11 +75,11 @@ interface DraftIn {
 /** True when the draft in memory belongs to another member than the one signed in now. */
 export const ownedByAnother = ({ id, registry }: DraftIn): boolean =>
   O.exists(registry.get(draftOwner(id)), (owner) =>
-    O.exists(registry.get(member), (actor) => !sameMember(owner, actor))
+    O.exists(registry.get(member), (actor) => !sameMember(owner, MemberRef.of(actor)))
   )
 
 /** The member one import's draft belongs to now: none while it holds nothing of anyone's the server has not. */
-export const ownerOf = ({ id, registry }: DraftIn): O.Option<Owner> => registry.get(draftOwner(id))
+export const ownerOf = ({ id, registry }: DraftIn): O.Option<MemberRef> => registry.get(draftOwner(id))
 
 /**
  * True while `owner` is the member signed in: only then are the rows that member decided sent or confirmed. Rows that
@@ -96,28 +89,28 @@ export const ownerOf = ({ id, registry }: DraftIn): O.Option<Owner> => registry.
  */
 export const signedInAs = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly owner: O.Option<Owner>
+  readonly owner: O.Option<MemberRef>
 }): boolean =>
   O.match(input.owner, {
     onNone: () => true,
-    onSome: (owner) => O.exists(input.registry.get(member), (actor) => sameMember(owner, actor))
+    onSome: (owner) => O.exists(input.registry.get(member), (actor) => sameMember(owner, MemberRef.of(actor)))
   })
 
 /** True when somebody other than `owner` is signed in now: said so, not as a sign-out. */
 export const anotherThan = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly owner: O.Option<Owner>
+  readonly owner: O.Option<MemberRef>
 }): boolean =>
-  O.exists(input.owner, (owner) => O.exists(input.registry.get(member), (actor) => !sameMember(owner, actor)))
+  O.exists(input.owner, (owner) =>
+    O.exists(input.registry.get(member), (actor) => !sameMember(owner, MemberRef.of(actor)))
+  )
 
 /**
  * The member signed in now acts on the draft (opens the step, decides a row, settles one, takes rows up, presses the
  * confirm): from here on its rows are theirs, kept under their key. With nobody signed in, it stays whose it was.
  */
 export const claimDraft = ({ id, registry }: DraftIn): void =>
-  void O.map(registry.get(member), (actor) =>
-    registry.set(draftOwner(id), O.some({ organizationId: actor.organizationId, id: actor.id }))
-  )
+  void O.map(registry.get(member), (actor) => registry.set(draftOwner(id), O.some(MemberRef.of(actor))))
 
 /**
  * Lets the draft in memory go because it belongs to another member than the one signed in now: its rows stay kept in
@@ -138,40 +131,19 @@ const waitingAt = Atom.family((key: string) =>
 
 /** The scope one import's waiting rows are kept under for one member, in one organization: every tab's begins so. */
 const scopeOf: {
-  (
-    actor: Owner,
-    id: ImportId
-  ): {
-    readonly organizationId: string
-    readonly memberId: string
-    readonly screen: string
-  }
-  (id: ImportId): (actor: Owner) => {
-    readonly organizationId: string
-    readonly memberId: string
-    readonly screen: string
-  }
-} = dual(
-  2,
-  (
-    actor: Owner,
-    id: ImportId
-  ): {
-    readonly organizationId: string
-    readonly memberId: string
-    readonly screen: string
-  } => ({
-    organizationId: actor.organizationId,
-    memberId: actor.id,
-    screen: `import:${id}:waiting`
-  })
-)
+  (actor: MemberRef, id: ImportId): ProgressScope
+  (id: ImportId): (actor: MemberRef) => ProgressScope
+} = dual(2, (actor: MemberRef, id: ImportId): ProgressScope => ({
+  organizationId: actor.organizationId,
+  memberId: actor.id,
+  screen: `import:${id}:waiting`
+}))
 
 /** The key one import's waiting rows are kept under for one member, in one organization, by one tab. */
 const keyOf: {
-  (actor: Owner, id: ImportId, tab: string): string
-  (id: ImportId, tab: string): (actor: Owner) => string
-} = dual(3, (actor: Owner, id: ImportId, tab: string): string =>
+  (actor: MemberRef, id: ImportId, tab: string): string
+  (id: ImportId, tab: string): (actor: MemberRef) => string
+} = dual(3, (actor: MemberRef, id: ImportId, tab: string): string =>
   progressKey({ ...scopeOf(actor, id), screen: `import:${id}:waiting:${tab}` })
 )
 
@@ -180,9 +152,9 @@ const keyOf: {
  * page kept for every tab (no tab in its key) counts as a tab that is gone.
  */
 const otherTabs: {
-  (actor: Owner, id: ImportId, tab: string): ReadonlyArray<Entry>
-  (id: ImportId, tab: string): (actor: Owner) => ReadonlyArray<Entry>
-} = dual(3, (actor: Owner, id: ImportId, tab: string): ReadonlyArray<Entry> => {
+  (actor: MemberRef, id: ImportId, tab: string): ReadonlyArray<Entry>
+  (id: ImportId, tab: string): (actor: MemberRef) => ReadonlyArray<Entry>
+} = dual(3, (actor: MemberRef, id: ImportId, tab: string): ReadonlyArray<Entry> => {
   // Where the browser refuses to list its storage (some private windows), no other tab kept anything.
   const keys = sharedStorage.keys()
   if (O.isNone(keys)) return []
@@ -239,7 +211,7 @@ export const takeUpGoneTabs = (input: {
 }): void => {
   const { registry, id } = input
   O.map(O.all({ actor: registry.get(member), tab: registry.get(thisTab) }), ({ actor, tab }) => {
-    const others = otherTabs(actor, id, tab)
+    const others = otherTabs(MemberRef.of(actor), id, tab)
     if (!A.isReadonlyArrayNonEmpty(others)) return
     takingGone(others, (entry) =>
       takeEntry(registry, entry.key, (stored) =>
@@ -247,7 +219,7 @@ export const takeUpGoneTabs = (input: {
           O.map(entry.tab, (from) =>
             leaveTakenUp({
               registry,
-              of: actor,
+              of: MemberRef.of(actor),
               tab: from,
               from: { id, fileName: fileNameOf(stored) },
               rows: R.keys(decisionsIn(kept).rows),
@@ -369,7 +341,7 @@ export const keptWaiting = (input: {
   pipe(
     O.all({ actor: input.registry.get(member), tab: input.registry.get(thisTab) }),
     O.flatMap(({ actor, tab }) => {
-      const key = keyOf(actor, input.id, tab)
+      const key = keyOf(MemberRef.of(actor), input.id, tab)
       input.registry.update(keysRead, HashSet.add(key))
       return toWaiting(input.registry.get(waitingAt(key)))
     })
@@ -386,7 +358,7 @@ export const unreadKept = (input: {
 }): O.Option<Waiting> =>
   pipe(
     O.all({ actor: input.registry.get(member), tab: input.registry.get(thisTab) }),
-    O.filter(({ actor, tab }) => !HashSet.has(input.registry.get(keysRead), keyOf(actor, input.id, tab))),
+    O.filter(({ actor, tab }) => !HashSet.has(input.registry.get(keysRead), keyOf(MemberRef.of(actor), input.id, tab))),
     O.flatMap(() => keptWaiting(input))
   )
 
@@ -447,23 +419,20 @@ export const takeBackDismissals = Atom.family((key: string) =>
 )
 
 /** Where one member's dismissals of one import's take-backs are kept. */
-export const dismissalsKey = (of: { readonly actor: Owner; readonly id: ImportId }): string =>
+export const dismissalsKey = (of: { readonly actor: MemberRef; readonly id: ImportId }): string =>
   progressKey({ organizationId: of.actor.organizationId, memberId: of.actor.id, screen: `import:${of.id}:takenBack` })
 
 /** The members whose rows of one import this page may hold: the draft's, the person signed in now, and `also`. */
-const membersHere = ({ also, id, registry }: DraftIn & { readonly also: O.Option<Owner> }): ReadonlyArray<Owner> =>
-  A.dedupeWith(
-    A.getSomes([
-      registry.get(draftOwner(id)),
-      O.map(registry.get(member), (actor) => ({ organizationId: actor.organizationId, id: actor.id })),
-      also
-    ]),
-    sameMember
-  )
+const membersHere = ({
+  also,
+  id,
+  registry
+}: DraftIn & { readonly also: O.Option<MemberRef> }): ReadonlyArray<MemberRef> =>
+  A.dedupeWith(A.getSomes([registry.get(draftOwner(id)), O.map(registry.get(member), MemberRef.of), also]), sameMember)
 
 /** Rows let go with their import: whose they were, and what was kept of them. */
 interface LetGo {
-  readonly owner: Owner
+  readonly owner: MemberRef
   readonly named: Named
   readonly fileName: O.Option<string>
 }
@@ -474,12 +443,12 @@ interface LetGo {
  * stays: that tab finds the import gone itself, and lets its own go.
  */
 const lettingGo = (
-  input: DraftIn & { readonly owners: ReadonlyArray<Owner>; readonly gone: (letGo: LetGo) => void }
+  input: DraftIn & { readonly owners: ReadonlyArray<MemberRef>; readonly gone: (letGo: LetGo) => void }
 ): void => {
   const { gone, id, owners, registry } = input
   const draft = registry.get(draftOf(id))
   const of = registry.get(draftOwner(id))
-  const isOwner = (owner: Owner): boolean => O.exists(of, (drafts) => sameMember(drafts, owner))
+  const isOwner = (owner: MemberRef): boolean => O.exists(of, (drafts) => sameMember(drafts, owner))
   if (O.isNone(of) || A.some(owners, isOwner)) {
     registry.update(draftOf(id), startAgain)
     registry.set(draftOwner(id), O.none())
@@ -515,7 +484,9 @@ export const forgetDraft = (input: DraftIn): void =>
  * and named in this tab until dismissed (Benjamin, 2026-11-21: nothing is dropped unnamed). Rows of a member of another
  * organization are not that import's: they stay. Waits for this tab's id, under which they are named.
  */
-const letRemovedGo = (input: DraftIn & { readonly organizationId: string; readonly also: O.Option<Owner> }): void => {
+const letRemovedGo = (
+  input: DraftIn & { readonly organizationId: OrganizationId; readonly also: O.Option<MemberRef> }
+): void => {
   const { id, organizationId, registry } = input
   onceTabKnown(registry, (tab) =>
     lettingGo({
@@ -567,7 +538,7 @@ const onceTabKnown: {
  */
 const entriesOfThisTab = (input: {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly actor: Owner
+  readonly actor: MemberRef
   readonly tab: string
 }): ReadonlyArray<{ readonly key: string; readonly id: ImportId; readonly sends: boolean; readonly own: boolean }> => {
   // Where the browser refuses to list its storage (some private windows), this tab kept nothing there.
@@ -575,28 +546,21 @@ const entriesOfThisTab = (input: {
   if (O.isNone(keys)) return []
   const { actor, registry, tab } = input
   const own = progressKey({ organizationId: actor.organizationId, memberId: actor.id, screen: "" })
-  // The escaped start and end of the last part of every key this tab writes, whatever the member and the import.
-  const bare = Str.length(progressKey({ organizationId: "", memberId: "", screen: "" }))
-  const escaped = (screen: string) => Str.slice(bare)(progressKey({ organizationId: "", memberId: "", screen }))
-  const start = escaped("import:")
-  const end = escaped(`:waiting:${tab}`)
-  const found: Array<{ readonly key: string; readonly id: ImportId; readonly sends: boolean; readonly own: boolean }> =
-    []
-  for (const key of keys.value) {
-    if (!Str.endsWith(end)(key)) continue
-    const screen = A.lastNonEmpty(Str.split(":")(key))
-    if (!Str.startsWith(start)(screen)) continue
-    const id = pipe(
-      screen,
-      Str.slice(Str.length(start), Str.length(screen) - Str.length(end)),
-      Str.replaceAll("%3A", ":"),
-      Str.replaceAll("%25", "%")
+  // Every key this tab writes names the screen "import:<id>:waiting:<tab>", whatever the member and the import.
+  return A.getSomes(
+    A.map(keys.value, (key) =>
+      O.flatMap(screenParts(key), ([kind, id, entry, owner, ...rest]) =>
+        kind === "import" && entry === "waiting" && owner === tab && A.isReadonlyArrayEmpty(rest) && S.is(ImportId)(id)
+          ? O.some({
+              key,
+              id,
+              sends: O.exists(toWaiting(registry.get(waitingAt(key))), sends),
+              own: Str.startsWith(own)(key)
+            })
+          : O.none()
+      )
     )
-    if (!S.is(ImportId)(id)) continue
-    const waits = O.exists(toWaiting(registry.get(waitingAt(key))), sends)
-    found.push({ key, id, sends: waits, own: Str.startsWith(own)(key) })
-  }
-  return found
+  )
 }
 
 /**
@@ -621,7 +585,7 @@ export const rememberReviewWaiting = (input: {
  * organization the rows belong to (`of`): a session switched to another organization in another tab, between the
  * session's answer and this read, finds nothing there and says nothing of them. Any other answer, or none, leaves them.
  */
-const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: Owner }): void => {
+const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: MemberRef }): void => {
   catalogRuntime().runFork(
     call((api) => api.imports.get({ params: { id } })).pipe(
       Effect.asVoid,
@@ -664,14 +628,14 @@ export const askBeforeLeaving = Atom.readable((get) => {
   // Rows this tab kept before a reload wait to be sent wherever the person is, whether or not their import's step is
   // opened again: they count from the start.
   O.map(O.all({ actor: get(member), tab: get(thisTab) }), ({ actor, tab }) => {
-    const found = entriesOfThisTab({ registry, actor, tab })
+    const found = entriesOfThisTab({ registry, actor: MemberRef.of(actor), tab })
     const sending = A.map(
       A.filter(found, (entry) => entry.sends),
       (entry) => entry.key
     )
     registry.update(entriesToSend, (now) => HashSet.union(now, HashSet.fromIterable(sending)))
     for (const { id, own } of found) {
-      if (own) forgetIfRemoved({ registry, id, of: { organizationId: actor.organizationId, id: actor.id } })
+      if (own) forgetIfRemoved({ registry, id, of: MemberRef.of(actor) })
     }
   })
   const ask = (event: BeforeUnloadEvent) => {

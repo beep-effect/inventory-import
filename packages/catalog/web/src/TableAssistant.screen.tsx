@@ -13,6 +13,7 @@ import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -30,7 +31,7 @@ import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
 import { apiNow, apiRuntime, perKey, press, registryOf } from "@inventory/client/Api"
 import { member, memberKey, ofMember } from "@inventory/client/MemberAtoms"
 import { sayCause } from "@inventory/client/SayError"
-import { stringify } from "@inventory/ui/Json"
+import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { Button } from "@inventory/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
 import { Input } from "@inventory/ui/components/input"
@@ -47,8 +48,16 @@ import {
   writeConversation
 } from "./Conversation.state.ts"
 import { Applied, Conversation, Entry } from "./Conversation.state.ts"
-import type { ViewState } from "./internal/view.ts"
+import { Sort, ViewState } from "./internal/view.ts"
 import { ViewFilter, applyAll, describe, overtaken, takeBack } from "./internal/view.ts"
+
+/** Two column visibilities that show and hide the same columns, whatever order they were written in. */
+const sameVisibility = S.toEquivalence(ViewState.fields.visibility)
+/** Two sort orders that sort by the same columns the same way. */
+const sameSorting = S.toEquivalence(ViewState.fields.sorting)
+/** Two filter lists that filter the same columns the same way. */
+const sameFilters = S.toEquivalence(ViewState.fields.filters)
+
 /** What a submitted table request says after its surrounding spaces are removed. */
 const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
   description: "Words asking for a table view, with no surrounding spaces"
@@ -99,19 +108,19 @@ export const useTableView: {
     const filters = A.filter(table.atoms.columnFilters.get(), (filter): filter is ViewFilter =>
       S.is(ViewFilter)(filter)
     )
-    return {
-      sorting: table.atoms.sorting.get(),
+    return ViewState.make({
+      sorting: A.map(table.atoms.sorting.get(), (sort) => Sort.make(sort)),
       filters,
       visibility: table.atoms.columnVisibility.get(),
-      search: typeof search === "string" ? search : ""
-    }
+      search: P.isString(search) ? search : ""
+    })
   },
   write: (before: ViewState, next: ViewState) => {
-    if (stringify(before.sorting) !== stringify(next.sorting)) table.setSorting([...next.sorting])
-    if (stringify(before.filters) !== stringify(next.filters)) {
+    if (!sameSorting(before.sorting, next.sorting)) table.setSorting([...next.sorting])
+    if (!sameFilters(before.filters, next.filters)) {
       table.setColumnFilters(A.map(next.filters, (filter) => ({ ...filter })))
     }
-    if (stringify(before.visibility) !== stringify(next.visibility)) {
+    if (!sameVisibility(before.visibility, next.visibility)) {
       table.setColumnVisibility({ ...next.visibility })
     }
     if (searchable && before.search !== next.search) table.setGlobalFilter(next.search)
@@ -120,19 +129,11 @@ export const useTableView: {
 
 /** The columns the assistant has hidden or shown, kept from before a refresh, for the table's first state. */
 export const keptVisibility: {
-  (
-    scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
-  ): (table: string) => O.Option<Readonly<Record<string, boolean>>>
-  (
-    table: string,
-    scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
-  ): O.Option<Readonly<Record<string, boolean>>>
+  (scope: O.Option<Omit<ProgressScope, "screen">>): (table: string) => O.Option<Readonly<Record<string, boolean>>>
+  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>>
 } = dual(
   2,
-  (
-    table: string,
-    scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
-  ): O.Option<Readonly<Record<string, boolean>>> =>
+  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>> =>
     O.map(scope, (scope) => readConversation(conversationKey(scope, table)).visibility)
 )
 
@@ -182,7 +183,18 @@ const assistantPending = perKey((_conversation: string) => Atom.make<O.Option<st
 const noPending = Atom.make<O.Option<string>>(O.none())
 
 /** A drawing of one table's assistant: another number each time the assistant comes on screen. */
-export type AssistantScreen = { readonly table: string; readonly drawing: number }
+class AssistantScreen extends S.Opaque<AssistantScreen, { readonly brand: unique symbol }>()(
+  S.Struct({ table: S.String, drawing: S.Int }).annotate({
+    identifier: "AssistantScreen",
+    description: "One drawing of a table's assistant"
+  })
+) {}
+declare namespace AssistantScreen {
+  export interface Encoded {
+    readonly table: string
+    readonly drawing: number
+  }
+}
 
 /** Counts the drawings of every assistant, so no two are the same. */
 const drawings = Atom.make(0).pipe(Atom.keepAlive)
@@ -202,7 +214,7 @@ export const assistantPresent = perKey((table: string) =>
       const registry = get.registry
       registry.update(drawings, (n) => n + 1)
       const drawing = registry.get(drawings)
-      registry.set(assistantScreen(table), O.some({ table, drawing }))
+      registry.set(assistantScreen(table), AssistantScreen.makeOption({ table, drawing }))
       get.addFinalizer(() =>
         registry.update(assistantScreen(table), (now) =>
           O.exists(now, (drawn) => drawn.drawing === drawing) ? O.none() : now
@@ -214,19 +226,31 @@ export const assistantPresent = perKey((table: string) =>
 )
 
 /** Where a request was asked from: who was signed in to which organization, and which drawing of the assistant. */
-export interface AskedFrom {
-  readonly member: string
-  readonly screen: O.Option<AssistantScreen>
+class AskedFrom extends S.Opaque<AskedFrom, { readonly brand: unique symbol }>()(
+  S.Struct({ member: S.String, screen: S.Option(AssistantScreen) }).annotate({
+    identifier: "AskedFrom",
+    description: "The member and drawing in effect when the assistant was asked"
+  })
+) {}
+declare namespace AskedFrom {
+  export interface Encoded {
+    readonly member: string
+    readonly screen: O.Option<AssistantScreen.Encoded>
+  }
 }
+
+export type { AskedFrom, AssistantScreen }
 
 /** Where a request asked now would be asked from. */
 export const askingFrom: {
   (table: string): (registry: AtomRegistry.AtomRegistry) => AskedFrom
   (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom
-} = dual(2, (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom => ({
-  member: registry.get(memberKey),
-  screen: registry.get(assistantScreen(table))
-}))
+} = dual(2, (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom =>
+  AskedFrom.make({
+    member: registry.get(memberKey),
+    screen: registry.get(assistantScreen(table))
+  })
+)
 
 /**
  * True when an answer may still change the table: the same person is signed in to the same organization, and the
@@ -370,9 +394,7 @@ export function TableAssistant(props: {
                   outcome: "failed",
                   answeredBy: O.none(),
                   note: O.none(),
-                  reason: O.some(`The answer came after you left ${props.name}, so nothing was changed. Ask again.`),
-                  applied: [],
-                  undone: false
+                  reason: O.some(`The answer came after you left ${props.name}, so nothing was changed. Ask again.`)
                 },
                 { disableChecks: true }
               ),
@@ -392,9 +414,7 @@ export function TableAssistant(props: {
                   outcome: "failed",
                   answeredBy: O.none(),
                   note: O.none(),
-                  reason: O.some(words.value.sentence),
-                  applied: [],
-                  undone: false
+                  reason: O.some(words.value.sentence)
                 },
                 { disableChecks: true }
               ),
@@ -413,9 +433,7 @@ export function TableAssistant(props: {
                     prompt: typed,
                     outcome: "refused",
                     ...whoAnswered(failure),
-                    reason: O.some(failure.reason),
-                    applied: [],
-                    undone: false
+                    reason: O.some(failure.reason)
                   },
                   { disableChecks: true }
                 ),
@@ -444,11 +462,9 @@ export function TableAssistant(props: {
                     Applied.make({
                       change,
                       label: describe(props.columns, change),
-                      patch,
-                      removed: false
+                      patch
                     })
-                  ),
-                  undone: false
+                  )
                 },
                 { disableChecks: true }
               ),
@@ -464,12 +480,11 @@ export function TableAssistant(props: {
     change: (entry: Entry, now: ViewState) => { readonly entry: Entry; readonly next: ViewState }
   ) => {
     const now = view.read()
-    let next = now
-    const entries = A.map(conversation.entries, (entry) => {
-      if (entry.id !== id) return entry
+    // The changed entry's next view is carried out of the walk; every other entry stays as it is.
+    const [next, entries] = A.mapAccum(conversation.entries, now, (next, entry): readonly [ViewState, Entry] => {
+      if (entry.id !== id) return [next, entry]
       const done = change(entry, now)
-      next = done.next
-      return done.entry
+      return [done.next, done.entry]
     })
     view.write(now, next)
     save(Conversation.make({ ...conversation, entries, visibility: { ...next.visibility } }))
@@ -516,19 +531,9 @@ export function TableAssistant(props: {
 
   // The request's changes are taken back last first, each as if the person removed it.
   const undo = (id: string) =>
-    update(id, (entry, now) => {
-      const after = laterThan(id, entry.applied.length)
-      let next = now
-      const applied = A.map(entry.applied, (a) => Applied.make(a))
-      for (const { one, i } of A.reverse(A.map(applied, (one, i) => ({ one, i })))) {
-        if (one.removed) continue
-        if (!overtaken(one.change, after)) {
-          next = takeBack(next, one, [...earlierThan(id, 0), ...A.take(applied, i)])
-        }
-        applied[i] = Applied.make({ ...one, removed: true })
-      }
-      return { entry: Entry.make({ ...entry, undone: true, applied }), next }
-    })
+    update(id, (entry, now) =>
+      Entry.undo({ entry, now, before: earlierThan(id, 0), after: laterThan(id, entry.applied.length) })
+    )
 
   const suggestions = suggestionsFor(props.columns)
   const latest = O.orElse(pending, () => O.map(A.last(conversation.entries), (entry) => entry.prompt))

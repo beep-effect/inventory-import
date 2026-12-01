@@ -5,20 +5,28 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import { RequestId } from "@inventory/kernel/Ids"
 import { progressKey } from "@inventory/review/SavedProgress"
 
+import { ActSent, QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
 import {
   StoredReviewQueue,
   legacyReviewQueueKeys,
+  otherReviewQueues,
   restoreReviewQueue,
   reviewQueueKey,
-  saveReviewQueue
+  saveReviewQueue,
+  screenParts,
+  tabHasReviewActs
 } from "../src/internal/reviewActStorage.ts"
 
 it.effect(
@@ -27,7 +35,20 @@ it.effect(
     const onDisk = `[{"state":"sent","act":{"commandId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61","command":{"_tag":"UndoGroup","importId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60","step":"one-group","undo":2,"opening":1,"seen":3}}}]`
     const saved = StoredReviewQueue.pipe(S.fromJsonString)
     const restored = yield* S.decodeEffect(saved)(onDisk)
-    expect(O.isSome(restored)).toBe(true)
+    assertSome(restored, [
+      ActSent.make({
+        act: QueuedReviewAct.make({
+          commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+          command: UndoGroup.Command.make({
+            importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),
+            step: "one-group",
+            undo: 2,
+            opening: 1,
+            seen: 3
+          })
+        })
+      })
+    ])
     const key = reviewQueueKey({
       organizationId: "prairie",
       memberId: "dana",
@@ -55,7 +76,6 @@ it.effect(
       storage: { ...storage, keys: () => O.some([]), read: () => O.some(rewritten) }
     })
     expect(reloaded).toEqual(restored)
-    expect(rewritten).toContain("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
     const removed = yield* saveReviewQueue({ key, queue: O.some([]), storage })
     expect(removed).toBe(true)
     expect(removals).toEqual([key])
@@ -105,3 +125,61 @@ it.effect(
     expect(erased).toEqual([previous])
   })
 )
+
+const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
+const otherImport = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
+const scope = { organizationId: "prairie", memberId: "dana" }
+const thisTab = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63"
+const secondTab = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64"
+const thirdTab = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65"
+const waitingQueue = `[{"state":"waiting","act":{"commandId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61","command":{"_tag":"UndoGroup","importId":"${importId}","step":"one-group","undo":2,"opening":1,"seen":3}}}]`
+const storageOf = (entries: ReadonlyArray<readonly [string, string]>) => ({
+  keys: () => O.some(A.map(entries, ([key]) => key)),
+  read: (key: string) =>
+    O.map(
+      A.findFirst(entries, ([at]) => at === key),
+      ([, text]) => text
+    )
+})
+
+it("says a tab has review acts only for its own non-empty queue of an import", () => {
+  const own = reviewQueueKey({ ...scope, importId, tab: thisTab })
+  const other = reviewQueueKey({ ...scope, importId, tab: secondTab })
+  expect(tabHasReviewActs({ tab: thisTab, storage: storageOf([[own, waitingQueue]]) })).toBe(true)
+  expect(tabHasReviewActs({ tab: thisTab, storage: storageOf([[own, "[]"]]) })).toBe(false)
+  expect(tabHasReviewActs({ tab: thisTab, storage: storageOf([[other, waitingQueue]]) })).toBe(false)
+  expect(
+    tabHasReviewActs({
+      tab: thisTab,
+      storage: storageOf([[Str.replace("progress:", "elsewhere:")(own), waitingQueue]])
+    })
+  ).toBe(false)
+  const notAnImport = progressKey({ ...scope, screen: `import:not-an-import:acts:${thisTab}` })
+  expect(tabHasReviewActs({ tab: thisTab, storage: storageOf([[notAnImport, waitingQueue]]) })).toBe(false)
+  expect(tabHasReviewActs({ tab: thisTab, storage: { keys: () => O.none(), read: () => O.none() } })).toBe(false)
+})
+
+it("adopts only the same import's queues of other tabs whose ids are request ids", () => {
+  const key = reviewQueueKey({ ...scope, importId, tab: thisTab })
+  const second = reviewQueueKey({ ...scope, importId, tab: secondTab })
+  const third = reviewQueueKey({ ...scope, importId, tab: thirdTab })
+  const notARequest = reviewQueueKey({ ...scope, importId, tab: "tab-x" })
+  const elsewhere = reviewQueueKey({ ...scope, importId: otherImport, tab: secondTab })
+  const storage = storageOf(A.map([key, second, notARequest, third, elsewhere], (at) => [at, waitingQueue] as const))
+  expect(otherReviewQueues({ key, tab: thisTab, storage })).toEqual([
+    { tab: secondTab, key: second },
+    { tab: thirdTab, key: third }
+  ])
+})
+
+it("reads back the parts of a key's screen as they were before the key escaped them", () => {
+  const scope = { organizationId: "org:1%", memberId: "member%3A2" }
+  // A part with the escape character in it, and one that reads like an escape, come back as they were written.
+  assertSome(screenParts(progressKey({ ...scope, screen: "import:ab%c:waiting:t%3A1" })), [
+    "import",
+    "ab%c",
+    "waiting",
+    "t%3A1"
+  ])
+  expect(O.isNone(screenParts("progress:v2:o:m:import"))).toBe(true)
+})

@@ -17,8 +17,7 @@ import * as S from "effect/Schema"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 
-import type { Line, Waiting } from "../Draft.state.ts"
-import { Named, Side } from "../Draft.state.ts"
+import { Line, Named, Side, Waiting } from "../Draft.state.ts"
 
 const StoredDecision = S.OptionFromNullOr(RowDecision)
 type StoredDecisionEncoded = RowDecision.Encoded | null
@@ -136,7 +135,7 @@ export class WaitingEntry extends S.Opaque<WaitingEntry, { readonly brand: uniqu
     seen: S.Record(S.String, StoredSeveral).pipe(S.OptionFromOptionalKey),
     held: S.Record(S.String, OlderHeld).pipe(S.OptionFromOptionalKey),
     fileName: S.OptionFromOptionalKey(S.String)
-  })
+  }).annotate({ description: "One import's waiting rows as this browser keeps them, current and older forms" })
 ) {}
 export declare namespace WaitingEntry {
   export interface Encoded {
@@ -240,16 +239,19 @@ const olderLine = (input: {
     ...closed
   ]
   return OlderHold.match(held.why, {
-    refused: ({ reason }): Line => ({
-      sides: waits ? gone(O.some(reason)) : own({ overtaken: false, refused: O.some(reason) }),
-      theirs: O.none()
-    }),
-    elsewhere: ({ theirs }) => ({ sides: own({ overtaken: true, refused: O.none() }), theirs: O.some(theirs) }),
+    refused: ({ reason }): Line =>
+      Line.make({
+        sides: waits ? gone(O.some(reason)) : own({ overtaken: false, refused: O.some(reason) }),
+        theirs: O.none()
+      }),
+    elsewhere: ({ theirs }) =>
+      Line.make({ sides: own({ overtaken: true, refused: O.none() }), theirs: O.some(theirs) }),
     // This tab's own waits beside the line, or is saved: what is asked about is the others'.
-    othertab: ({ thisTab }) => ({
-      sides: O.isNone(thisTab) && A.isReadonlyArrayNonEmpty(closed) ? closed : gone(O.none()),
-      theirs: O.none()
-    })
+    othertab: ({ thisTab }) =>
+      Line.make({
+        sides: O.isNone(thisTab) && A.isReadonlyArrayNonEmpty(closed) ? closed : gone(O.none()),
+        theirs: O.none()
+      })
   })
 }
 
@@ -263,7 +265,7 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
         onSome: (beside) => Named.make({ rows: entry.rows, beside })
       })
       const all = O.match(entry.theirs, { onNone: () => named, onSome: (theirs) => Named.make({ ...named, theirs }) })
-      return { rows: {}, lines: {}, confirms, leftOver: O.some(all) }
+      return Waiting.make({ rows: {}, lines: {}, confirms, leftOver: O.some(all) })
     }
     const made = entry.madeOn
     const seenOf = (rowId: string): O.Option<Side["seen"]> => O.flatMap(entry.seen, (seen) => R.get(seen, rowId))
@@ -277,7 +279,7 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
         refused: O.none()
       })
     )
-    const initial: Waiting = { rows: older, lines: {}, confirms, leftOver: O.none() }
+    const initial = Waiting.make({ rows: older, lines: {}, confirms, leftOver: O.none() })
     const withHeld = O.match(entry.held, {
       onNone: () => initial,
       onSome: (held) => ({
@@ -291,7 +293,7 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
         ...withHeld,
         lines: {
           ...withHeld.lines,
-          ...R.map(lines, (line): Line => ({ sides: A.map(line.sides, sideFrom), theirs: line.theirs }))
+          ...R.map(lines, (line) => Line.make({ sides: A.map(line.sides, sideFrom), theirs: line.theirs }))
         }
       })
     })

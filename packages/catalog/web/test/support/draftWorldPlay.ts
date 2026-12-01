@@ -137,7 +137,7 @@ export const holds = (world: World): void => {
       // With nothing on its way and nothing waiting to be sent, the screen waits for nothing: it holds no saved row over
       // a picture that lacks it (nobody would bring the newer one), it is not behind a revision it has been told of,
       // and when that revision is the server's latest, what it shows is what the server holds, but for its lines.
-      expect(O.isNone(draft.landed), "a saved row still waits for a picture nobody asked for").toBe(true)
+      assertTrue(O.isNone(draft.landed), "a saved row still waits for a picture nobody asked for")
       // A pick of a decision of hers ends with it on the server, or asked about again on a line.
       if (world.current.server.open) {
         for (const [row, promise] of R.toEntries(world.current.promised)) {
@@ -184,7 +184,7 @@ export const quiet = (world: World): void => {
   }
 }
 
-const tos = ["out", "kept", "accepted", "acceptedOut", "empty", "nothing"] as const
+const tos = Command.cases.Decide.fields.to.literals
 
 /** What a run may include besides deciding, saving, reading and settling lines. */
 export interface Play {

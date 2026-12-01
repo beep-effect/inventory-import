@@ -46,10 +46,9 @@ import { followRemoval, importTable, importView, importViewShown } from "./Impor
 import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { UploadStep } from "./UploadStep.screen.tsx"
 import { SheetButton } from "./internal/SheetButton.tsx"
-import { parameter } from "./internal/browser.ts"
 import { Dom } from "./internal/dom.adapter.ts"
 import { openedOf } from "./internal/result.ts"
-import { importAddress, importInAddress } from "./internal/route.ts"
+import { ImportStep, importAddress, importInAddress, stepInAddress } from "./internal/route.ts"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
 // is on its way the person sees a skeleton of that step, in its own boxes.
@@ -64,13 +63,12 @@ const ResultStep = lazyScreen(
   loadChunk(() => import("./ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
 )
 
-const steps = [
-  { value: "upload", title: "Upload" },
-  { value: "match", title: "Match" },
-  { value: "review", title: "Review" },
-  { value: "result", title: "Result" }
-] as const
-type Step = (typeof steps)[number]["value"]
+const steps: ReadonlyArray<{ readonly value: ImportStep; readonly title: string }> = [
+  { value: ImportStep.Enum.upload, title: "Upload" },
+  { value: ImportStep.Enum.match, title: "Match" },
+  { value: ImportStep.Enum.review, title: "Review" },
+  { value: ImportStep.Enum.result, title: "Result" }
+]
 
 /** What the page follows while the address names no import: nothing. */
 const nothingToFollow = Atom.readable((): void => undefined)
@@ -154,10 +152,10 @@ export function ImportPage() {
   const tableRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importTable }))
   const view = openedOf({ read: viewRead, isGone })
   const table = openedOf({ read: tableRead, isGone })
-  const wanted = parameter("step")(params)
+  const wanted = stepInAddress(params)
   // Confirmed, or confirmed and taken back: either way the result screen is where it stands.
   const imported = O.exists(view.data, (value) => value.status !== "open")
-  const step: Step =
+  const step: ImportStep =
     // An address that names something that is no import is said so on the step it asked for, not answered
     // with the upload screen as if it named none.
     (O.isNone(importId) && !malformed) || O.contains(wanted, "upload")
@@ -175,17 +173,19 @@ export function ImportPage() {
           : O.contains(wanted, "match")
             ? "match"
             : "review"
-  const reachable = (value: Step): boolean =>
+  const reachable = (value: ImportStep): boolean =>
     value === "upload" || (O.isSome(importId) && O.isSome(view.data) && (value === "result") === imported)
 
   const barSlot = Dom.portalTarget(useAtomValue(barSlotAtom))
   const narrow = useAtomValue(isNarrow)
 
-  const go = (value: string) => {
-    if (value === "upload")
-      navigate(O.isNone(importId) ? "/" : importAddress(importId.value, "upload"), { replace: false })
-    else if (O.isSome(importId)) navigate(importAddress(importId.value, value), { replace: false })
-  }
+  // The stepper hands back the value of one of `steps`, as text.
+  const go = (value: string) =>
+    O.map(S.decodeUnknownOption(ImportStep)(value), (to) => {
+      if (ImportStep.is.upload(to))
+        navigate(O.isNone(importId) ? "/" : importAddress(importId.value, to), { replace: false })
+      else if (O.isSome(importId)) navigate(importAddress(importId.value, to), { replace: false })
+    })
 
   const waiting = O.isSome(importId) && (O.isNone(view.data) || O.isNone(table.data))
   const skeleton =

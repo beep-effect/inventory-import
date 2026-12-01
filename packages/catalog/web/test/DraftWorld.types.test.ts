@@ -6,13 +6,14 @@
  * @packageDocumentation
  */
 
-import { describe, expectTypeOf, it } from "vitest"
+import { describe, expectTypeOf, it } from "@effect/vitest"
 
-import type { Choices, Command } from "./support/draftWorld.ts"
+import type { Choices, Command, Writer } from "./support/draftWorld.ts"
 
 describe("the draft world's written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
     expectTypeOf<Command.Encoded>().toEqualTypeOf<typeof Command.Encoded>()
     expectTypeOf<Choices.Encoded>().toEqualTypeOf<typeof Choices.Encoded>()
+    expectTypeOf<Writer.Encoded>().toEqualTypeOf<typeof Writer.Encoded>()
   })
 })

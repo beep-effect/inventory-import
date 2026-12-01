@@ -16,8 +16,8 @@ import * as R from "effect/Record"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
-import type { Draft, Waiting } from "../../src/Draft.state.ts"
-import { DraftEvent, Side, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
+import type { Draft } from "../../src/Draft.state.ts"
+import { DraftEvent, Line, Side, TakenBackAt, Waiting, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
 import { decisionsIn } from "../../src/internal/draftNaming.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"
 import type { Value, World } from "./draftWorld.ts"
@@ -72,7 +72,7 @@ export const runIn: {
   Command.match(command, {
     PressConfirm: () => {
       if (world.current.draft.onScreen)
-        O.map(world.current.draft.held, () => dispatchIn(world, DraftEvent.ConfirmPressed()))
+        O.map(world.current.draft.held, () => dispatchIn(world, DraftEvent.cases.ConfirmPressed.make({})))
     },
     ServerTakesConfirm: () =>
       void O.map(world.current.confirm, (confirm) => {
@@ -119,7 +119,13 @@ export const runIn: {
             if (!O.exists(world.current.view, (view) => view.revision > made.revision))
               updateWorld(world, { view: O.some(made) })
             updateWorld(world, { told: Math.max(world.current.told, made.revision) })
-            dispatchIn(world, DraftEvent.ConfirmDone({ id, revision: made.revision, decisions: made.decisions }))
+            dispatchIn(
+              world,
+              DraftEvent.cases.ConfirmDone.make(
+                { id, revision: made.revision, decisions: made.decisions },
+                { disableChecks: true }
+              )
+            )
             return
           }
           const accepts = A.map(
@@ -133,7 +139,9 @@ export const runIn: {
           allWaited(world)
           dispatchIn(
             world,
-            received === "moved" ? DraftEvent.ConfirmMoved({ id }) : DraftEvent.ConfirmStale({ id, accepts })
+            received === "moved"
+              ? DraftEvent.cases.ConfirmMoved.make({ id })
+              : DraftEvent.cases.ConfirmStale.make({ id, accepts })
           )
         })
       }),
@@ -143,7 +151,7 @@ export const runIn: {
       void O.map(world.current.confirm, ({ id }) => {
         updateWorld(world, { confirm: O.none() })
         allWaited(world)
-        dispatchIn(world, DraftEvent.ConfirmFailed({ id }))
+        dispatchIn(world, DraftEvent.cases.ConfirmFailed.make({ id }))
       }),
     Decide: ({ row, to }) => {
       if (!world.current.draft.onScreen) return
@@ -203,7 +211,7 @@ export const runIn: {
         )
         if (!theirsStands) updateWorld(world, { besideWaited: R.remove(world.current.besideWaited, row) })
         updateWorld(world, { region: O.some(after) })
-        dispatchIn(world, DraftEvent.Decided({ changes: change(row, to) }))
+        dispatchIn(world, DraftEvent.cases.Decided.make({ changes: change(row, to) }))
         // Decided back to what the screen knew before anything of it was sent: an undo, not a decision of its own.
         const is = (fact: { readonly row: string; readonly value: Value }) =>
           fact.row === row && sameDecision(fact.value, value)
@@ -258,7 +266,7 @@ export const runIn: {
         matchedAt: revision,
         takenBack: A.isReadonlyArrayEmpty(rows)
           ? world.current.server.takenBack
-          : [...world.current.server.takenBack, { revision, rows }]
+          : [...world.current.server.takenBack, TakenBackAt.make({ revision, rows })]
       })
     },
     // Somebody else confirms the import as the server holds it: it is closed, one revision on.
@@ -288,7 +296,7 @@ export const runIn: {
       const back = keptForm(world.current.kept)
       expect(back, "what the browser keeps is not what comes back after a reload").toEqual(world.current.kept)
       updateWorld(world, { draft: emptyDraft })
-      dispatchIn(world, DraftEvent.Opened({ kept: back }))
+      dispatchIn(world, DraftEvent.cases.Opened.make({ kept: back }))
       updateWorld(world, { read: O.some(O.none()) })
     },
     ServerTakesSave: ({ which }) =>
@@ -353,14 +361,14 @@ export const runIn: {
               }
             }
           }
-          dispatchIn(world, DraftEvent.SaveAnswered({ id: save.id, ...answer }))
+          dispatchIn(world, DraftEvent.cases.SaveAnswered.make({ id: save.id, ...answer }))
         })
       }),
     SaveFails: ({ which }) =>
       void O.map(saveOf(world, which), (save) => {
         if (isCurrent(world, save)) allWaited(world)
         dropSave(world, save)
-        dispatchIn(world, DraftEvent.SaveFailed({ id: save.id }))
+        dispatchIn(world, DraftEvent.cases.SaveFailed.make({ id: save.id }))
       }),
     SaveSignedOut: ({ which }) =>
       void O.map(saveOf(world, which), (save) => {
@@ -370,7 +378,7 @@ export const runIn: {
             if (isCurrent(world, save)) allWaited(world)
             lost(world, save)
             dropSave(world, save)
-            dispatchIn(world, DraftEvent.SaveSignedOut({ id: save.id }))
+            dispatchIn(world, DraftEvent.cases.SaveSignedOut.make({ id: save.id }))
           }
         })
       }),
@@ -390,11 +398,14 @@ export const runIn: {
               }
             }
             dropSave(world, save)
-            dispatchIn(world, DraftEvent.SaveRefused({ id: save.id, reason: "The import was already imported." }))
+            dispatchIn(
+              world,
+              DraftEvent.cases.SaveRefused.make({ id: save.id, reason: "The import was already imported." })
+            )
           }
         })
       }),
-    SaveAgain: () => dispatchIn(world, DraftEvent.SaveAgain()),
+    SaveAgain: () => dispatchIn(world, DraftEvent.cases.SaveAgain.make({})),
     // The tab asks for the import again, and gives the view it holds again meanwhile, as waiting.
     ReturnToTab: () => {
       if (!world.current.draft.onScreen) return
@@ -418,7 +429,7 @@ export const runIn: {
       O.map(first, (view) => put(world, view))
     },
     Leave: () => {
-      if (world.current.draft.onScreen) dispatchIn(world, DraftEvent.Left())
+      if (world.current.draft.onScreen) dispatchIn(world, DraftEvent.cases.Left.make({}))
     },
     ComeBack: () => {
       if (world.current.draft.onScreen) return
@@ -501,12 +512,12 @@ export const runIn: {
         })
       }
       const onLine = as === "refused" ? [own, ...sides] : beside === "another" ? [own, ...sides] : sides
-      const entry: Waiting = {
+      const entry = Waiting.make({
         rows: A.contains(onLine, own) ? {} : { [row]: own },
-        lines: A.isReadonlyArrayEmpty(onLine) ? {} : { [row]: { sides: onLine, theirs: O.none() } },
+        lines: A.isReadonlyArrayEmpty(onLine) ? {} : { [row]: Line.make({ sides: onLine, theirs: O.none() }) },
         confirms: O.some(then.confirms),
         leftOver: O.none()
-      }
+      })
       const before = world.current.draft
       // Decided the same in this tab, refused in the other: this tab's own stands, and may be sent. Only this tab's own
       // decision as it stands now: one on its way that she has decided again since is not what stands.
@@ -529,7 +540,7 @@ export const runIn: {
       updateWorld(world, { refused: A.filter(world.current.refused, (one) => !isOwn(one)) })
       const expectedSome1 = O.some(entry).pipe(keptForm)
       assertTrue(O.isSome(expectedSome1), "expected O.some(entry).pipe(keptForm)")
-      dispatchIn(world, DraftEvent.TakenUp({ here: false, kept: expectedSome1.value }))
+      dispatchIn(world, DraftEvent.cases.TakenUp.make({ here: false, kept: expectedSome1.value }))
       // What it added to the row waited: it is sent over what it names, never as a live press.
       // (A refused one beside is a notice: this tab's own press is as it was.) Added only beside this tab's own, waiting
       // or on its way, as a side of the row's line, that press is as it was too: what waited is the side
