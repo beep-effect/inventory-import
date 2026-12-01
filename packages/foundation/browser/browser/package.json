@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./*.browser": "./src/*.browser.ts",
     "./*.runtime": "./src/*.runtime.ts"
   },
   "scripts": {
@@ -20,6 +21,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"

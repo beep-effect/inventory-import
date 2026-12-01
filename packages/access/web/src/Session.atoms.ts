@@ -35,6 +35,7 @@ import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials } from "@beep/better-auth/ClientSchema"
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { sharedStorage, tabStorage } from "@beep/browser/Storage.browser"
 
 import { SessionState, SessionStatus, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
@@ -51,7 +52,6 @@ import {
   settledBeforeOwnSwitch
 } from "@inventory/client/MemberAtoms"
 import { failureOf } from "@inventory/client/SayError"
-import { sharedStorage, tabStorage } from "@inventory/client/Storage"
 import { NotSignedInCause } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import { leaveApp, navigate } from "@inventory/ui/Route"

@@ -17,10 +17,11 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { tabStorage } from "@beep/browser/Storage.browser"
+import { browserLocks } from "@beep/browser/Window.browser"
 
 import type { LockRefused } from "./Locks.browser.ts"
 import { holdLock, waitForLock } from "./Locks.browser.ts"
-import { browserLocks, tabStorage } from "./Storage.browser.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */
 const tabSlot = "inventory:tab"
@@ -51,9 +52,6 @@ export const lockOf = (tab: string): string => `inventory-tab:${tab}`
  * @example takingOf("6f1c…") // "inventory-taking:6f1c…"
  */
 export const takingOf = (tab: string): string => `inventory-taking:${tab}`
-
-/** The browser's locks, or none where it has none (an old browser, a test). */
-export { browserLocks } from "./Storage.browser.ts"
 
 /**
  * The id this tab holds its lock under, starting from `first`: an id whose lock another open tab holds (this tab is a
