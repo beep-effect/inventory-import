@@ -202,7 +202,9 @@ export const removeImport = Atom.family((id: ImportId) =>
             RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: pressOf(view.press).seen })
           )
         ),
-        Effect.flatMap((payload) => catalogApi.send((api) => api.imports.remove({ params: { id }, payload }))),
+        Effect.flatMap((payload) =>
+          catalogApi.send((api) => outlivesThePage(api.imports.remove({ params: { id }, payload })))
+        ),
         Effect.catchTag("ImportNotFound", () => Effect.void)
       ),
     changes: [
@@ -300,39 +302,42 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
 
 /** Send the columns and matching captured when the person pressed, using one command id for every attempt. */
 export const sendColumnMatchOf = perKey((id: ImportId) =>
-  catalogModel.command<MatchColumn.Command>()((client, command, sent) => client.MatchColumn(command, sent), {
-    reactivityKeys: O.some([...catalogKeys.import(id), ...catalogKeys.activity]),
-    shows: O.some(
-      importMatching.predicted({
-        key: (command: MatchColumn.Command) => command.importId,
-        predict: dual(
-          3,
-          (state: StatusState, command: MatchColumn.Command, { member, ...at }: PredictAt): MatchPrediction =>
-            O.match(member, {
-              onNone: () => MatchPrediction.Unpredictable(),
-              onSome: (who) =>
-                Import.predict(
-                  O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity }),
-                  command,
-                  {
-                    ...at,
-                    context: Context.make(
-                      CurrentActor,
-                      Actor.make({
-                        organizationId: who.organizationId,
-                        memberId: who.id,
-                        name: who.name,
-                        role: who.role,
-                        agent: O.none()
-                      })
-                    )
-                  }
-                )
-            })
-        )
-      })
-    )
-  })
+  catalogModel.command<MatchColumn.Command>()(
+    (client, command, sent) => outlivesThePage(client.MatchColumn(command, sent)),
+    {
+      reactivityKeys: O.some([...catalogKeys.import(id), ...catalogKeys.activity]),
+      shows: O.some(
+        importMatching.predicted({
+          key: (command: MatchColumn.Command) => command.importId,
+          predict: dual(
+            3,
+            (state: StatusState, command: MatchColumn.Command, { member, ...at }: PredictAt): MatchPrediction =>
+              O.match(member, {
+                onNone: () => MatchPrediction.Unpredictable(),
+                onSome: (who) =>
+                  Import.predict(
+                    O.match(O.fromNullOr(state), { onNone: () => Import.definition.initial, onSome: identity }),
+                    command,
+                    {
+                      ...at,
+                      context: Context.make(
+                        CurrentActor,
+                        Actor.make({
+                          organizationId: who.organizationId,
+                          memberId: who.id,
+                          name: who.name,
+                          role: who.role,
+                          agent: O.none()
+                        })
+                      )
+                    }
+                  )
+              })
+          )
+        })
+      )
+    }
+  )
 )
 
 /** What a confirm, a reopen or a take-back changes besides the import itself: what lists it and what it wrote. */
@@ -346,7 +351,7 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
   Effect.fnUntraced(function* (
     id: ImportId
   ): Effect.fn.Return<ImportView, ImportEndpointError<"reopen">, AtomRegistry.AtomRegistry | CatalogClient> {
-    const opened = yield* catalogApi.ask((api) => api.imports.reopen({ params: { id } }))
+    const opened = yield* catalogApi.ask((api) => outlivesThePage(api.imports.reopen({ params: { id } })))
     const registry = yield* AtomRegistry.AtomRegistry
     registry.set(importView(id), opened)
     invalidate(afterImportChange)

@@ -20,6 +20,7 @@ import { AddPerson } from "@inventory/access-contract/People/People.payload"
 import type { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import { outlivesThePage } from "@inventory/client/Api.runtime"
 import { ofMember } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { Role } from "@inventory/kernel/Role"
@@ -94,7 +95,7 @@ export const addOpen = ofMember(() => false)
  * Adding a person, as the people endpoint is asked. Who is in the organization and the audit trail change, so both
  * are asked again.
  */
-const sendAdd = accessApi.write<AddPerson>()((api, payload) => api.people.add({ payload }), {
+const sendAdd = accessApi.write<AddPerson>()((api, payload) => outlivesThePage(api.people.add({ payload })), {
   reactivityKeys: O.some([...accessKeys.people, ...accessKeys.activity])
 })
 

@@ -161,7 +161,7 @@ it.effect(
     const confirmed = viewAt({ revision: 10, status: "imported" })
     const reopened = viewAt({ revision: 11, status: "open", decisions: { "row-1": decisionFromFlags({ out: true }) } })
     const answer = yield* Deferred.make<ImportView>()
-    const asked: Array<typeof importId> = []
+    const asked: Array<{ readonly id: typeof importId; readonly keptAlive: boolean }> = []
     let openReads = 0
     let pastReads = 0
     const registry = yield* registryOnTestClock({
@@ -179,9 +179,10 @@ it.effect(
               pastReads += 1
               return PastImports.make({ imports: [], older: 0 })
             }),
+          // Sent as the browser keeps it when the page is left (`keepalive`), like the take-back.
           reopen: ({ params }) =>
-            Effect.suspend(() => {
-              asked.push(params.id)
+            Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
+              asked.push({ id: params.id, keptAlive: O.exists(init, (given) => given.keepalive === true) })
               return Deferred.await(answer)
             })
         }
@@ -195,7 +196,7 @@ it.effect(
     yield* settle
     registry.set(reopenImport, importId)
     yield* settle
-    expect(asked).toEqual([importId])
+    expect(asked).toEqual([{ id: importId, keptAlive: true }])
     expect(registry.get(reopenImport).waiting).toBe(true)
     expect(AsyncResult.value(registry.get(read))).toEqual(O.some(confirmed))
     expect([openReads, pastReads]).toEqual([1, 1])
