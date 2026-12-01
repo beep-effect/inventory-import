@@ -136,6 +136,11 @@ catalog-host, 41 in catalog-domain and 6 in catalog-web.
 
   The catalog-web lines that name order 6 wait on other codecs (the stored decision, items, facets) or are pure files
   `schemaSync` holds: none waits on these five.
+- **Part 6d** (branch `schema-unions/order-6d-keys`) takes the composite keys the memory twins composed:
+  - The draft, batch and item twins keep each write's mark as its place (`InputPlace`, `WritePlace`), compared by
+    stream and number as the D1 marker row is keyed, so no `stream:seq` text is made (catalog-domain 23, 69).
+  - `withFields` spreads `ItemFields` without its SKU over the stored item (catalog-domain 156).
+  - `itemKeyOf` (71) is kept: the aggregate's `keyOf` needs the text at once, and `ItemInstanceId` reads it back.
 - **The last part** (branch `schema-unions/step-5-order-6-host-last`, built on 6b, after #612) moves lines 12, 32, 36
   and 37:
   - `Acting.ofMember` names who acts.

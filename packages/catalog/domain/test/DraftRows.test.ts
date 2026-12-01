@@ -344,7 +344,9 @@ describe("DraftRows, through the handler its Layer builds", () => {
           })
         ])
       )
-      expect(state.marks).toEqual(HashSet.fromIterable([`${importStream}:1`, `${importStream}:2`, `${importStream}:3`]))
+      expect(state.marks).toEqual(
+        HashSet.fromIterable(A.map([1, 2, 3], (seq) => InputPlace.make({ stream: importStream, seq })))
+      )
     })
   )
 
@@ -393,7 +395,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
       expect(O.map(historyOf(state), (rows) => rows.length)).toEqual(O.some(1))
       // The staging's mark and the act's: one each, however many times either was handed.
       expect(HashSet.size(state.marks)).toBe(2)
-      expect(HashSet.has(state.marks, `${importStream}:2`)).toBe(true)
+      expect(HashSet.has(state.marks, InputPlace.make({ stream: importStream, seq: 2 }))).toBe(true)
       // The facts the act added are written once.
       expect(O.map(HashMap.get(state.facts, id), (facts) => facts.length)).toEqual(O.some(4))
     })

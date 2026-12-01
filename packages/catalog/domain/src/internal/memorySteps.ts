@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
@@ -30,26 +31,14 @@ import type { MemSet } from "./memoryRows.ts"
 import { MemChange, MemConfirm, MemDecision, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
 import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 
-// The fields a replace writes over and a take-back puts back: every value but the SKU and the item's origin.
+// The fields a replace writes over and a take-back puts back: every value of `ItemFields` but the SKU, over the item's
+// origin.
 const withFields: {
   (fields: ItemFields): (item: StoredItem) => StoredItem
   (item: StoredItem, fields: ItemFields): StoredItem
-} = dual(2, (item: StoredItem, fields: ItemFields): StoredItem => ({
-  ...item,
-  name: fields.name,
-  description: fields.description,
-  category: fields.category,
-  uom: fields.uom,
-  unitCost: fields.unitCost,
-  quantityOnHand: fields.quantityOnHand,
-  reorderPoint: fields.reorderPoint,
-  stocking: fields.stocking,
-  lotTracked: fields.lotTracked,
-  tags: fields.tags,
-  firstReceivedOn: fields.firstReceivedOn,
-  dimensions: fields.dimensions,
-  vendors: fields.vendors
-}))
+} = dual(2, (item: StoredItem, fields: ItemFields): StoredItem =>
+  StoredItem.make({ ...item, ...Struct.omit(fields, ["sku"]) })
+)
 
 // -- The confirm, as one step -----------------------------------------------------------------------------------
 

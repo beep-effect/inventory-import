@@ -46,7 +46,7 @@ import { DraftStart } from "./values/DraftStart.value.ts"
 import { DraftUploadActivity } from "./values/DraftUploadActivity.value.ts"
 import { DraftWrite, DraftWriteKind } from "./values/DraftWrite.value.ts"
 import { HistoryRow } from "./values/HistoryRow.value.ts"
-import type { InputPlace } from "./values/InputPlace.value.ts"
+import { InputPlace } from "./values/InputPlace.value.ts"
 import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
@@ -81,7 +81,7 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
         suggestions: S.Array(Suggestion)
       })
     ).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
-    marks: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
+    marks: S.HashSet(InputPlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).annotate({
     identifier: "DraftRowsState",
     description: "The draft projection's in-memory records and write marks."
@@ -110,7 +110,7 @@ export declare namespace DraftRowsState {
         readonly suggestions: ReadonlyArray<Suggestion.Encoded>
       }
     >
-    readonly marks: HashSet.HashSet<string>
+    readonly marks: HashSet.HashSet<InputPlace.Encoded>
   }
 }
 
@@ -141,9 +141,6 @@ const asStaged = DraftPlace.make({ change: 0, standing: "open" })
 
 /** The rows of an import, by their key, so a read answers them in one order. */
 const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row)
-
-/** The mark a write leaves: its event's stream and number, as the D1 marker row is keyed. */
-const markOf = (place: InputPlace): string => `${place.stream}:${place.seq}`
 
 /** The same part named twice is one. */
 const samePart: {
@@ -258,7 +255,8 @@ export const writeOnce: {
   (write: DraftWrite): (state: DraftRowsState) => DraftRowsState
   (state: DraftRowsState, write: DraftWrite): DraftRowsState
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
-  const mark = markOf(write.place)
+  // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
+  const mark = write.place
   const lined = matchedLines(state, write)
   return HashSet.has(lined.marks, mark) ? lined : { ...applied(lined, write), marks: HashSet.add(lined.marks, mark) }
 })
