@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -41,7 +41,13 @@ const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
       HttpClientError.HttpClientError
     > {
       if (request.method !== "GET") return yield* response
-      const answer = takeEarly(Str.replace(/^https?:\/\/[^/]+/, "")(request.url))
+      // Keyed by the address within the site, as it was asked for: an absolute URL is read for its path and query.
+      const answer = takeEarly(
+        O.match(S.decodeOption(S.URLFromString)(request.url), {
+          onNone: () => request.url,
+          onSome: (url) => `${url.pathname}${url.search}`
+        })
+      )
       return yield* O.match(answer, {
         onNone: () => response,
         onSome: Effect.map((native: Response) => HttpClientResponse.fromWeb(request, native))

@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as UrlParams from "effect/http/UrlParams"
 
+import { ImportStep, importInAddress, stepInAddress } from "@inventory/catalog-web/Route"
 import type { ChunkLoad } from "@inventory/client/Chunk"
 import { prefetchChunk } from "@inventory/client/Chunk"
 import { early } from "@inventory/client/Early"
@@ -21,23 +22,37 @@ import { apiPrefix } from "../api/v1/Version.data.ts"
 export const workspace: ChunkLoad<typeof import("./Workspace.component.tsx")> = () =>
   import("./Workspace.component.tsx")
 
+const importPage: ChunkLoad<unknown> = () => import("@inventory/catalog-web/ImportPage")
+
+/** The import page's code, and the code of the step the address names. */
+const importCode = (step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>> =>
+  O.match(step, {
+    onNone: () => [importPage],
+    onSome: (named) =>
+      ImportStep.matchOrElse(
+        named,
+        {
+          review: () => [importPage, () => import("@inventory/catalog-web/ReviewStep")],
+          result: () => [importPage, () => import("@inventory/catalog-web/ResultStep")]
+        },
+        () => [importPage]
+      )
+  })
+
 // The code of the page the address names, for the moment the workspace asks for it. Asked for with the workspace's
-// chunk, so the two arrive together instead of one after the other.
+// chunk, so the two arrive together instead of one after the other. A path that names no page shows the import page.
+// The page paths are the workspace's `AppPath`, which this first chunk cannot import without the workspace's code.
 const pageCode: {
-  (step: O.Option<string>): (path: string) => ReadonlyArray<ChunkLoad<unknown>>
-  (path: string, step: O.Option<string>): ReadonlyArray<ChunkLoad<unknown>>
-} = dual(2, (path: string, step: O.Option<string>): ReadonlyArray<ChunkLoad<unknown>> =>
+  (step: O.Option<ImportStep>): (path: string) => ReadonlyArray<ChunkLoad<unknown>>
+  (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>>
+} = dual(2, (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>> =>
   path === "/items"
     ? [() => import("@inventory/catalog-web/ItemsPage")]
     : path === "/activity"
       ? [() => import("@/pages/ActivityPage.screen")]
       : path === "/people"
         ? [() => import("@inventory/access-web/People")]
-        : O.contains(step, "review")
-          ? [() => import("@inventory/catalog-web/ImportPage"), () => import("@inventory/catalog-web/ReviewStep")]
-          : O.contains(step, "result")
-            ? [() => import("@inventory/catalog-web/ImportPage"), () => import("@inventory/catalog-web/ResultStep")]
-            : [() => import("@inventory/catalog-web/ImportPage")]
+        : importCode(step)
 )
 
 let preloaded = false
@@ -46,16 +61,17 @@ export const preload = () => {
   if (preloaded) return
   preloaded = true
   prefetchChunk(workspace)
-  const params = UrlParams.fromInput(new URLSearchParams(window.location.search))
-  const opened = UrlParams.getFirst(params, "import")
+  const search = new URLSearchParams(window.location.search)
+  const opened = UrlParams.getFirst(UrlParams.fromInput(search), "import")
   for (const load of pageCode(
     window.location.pathname,
-    O.flatMap(opened, () => UrlParams.getFirst(params, "step"))
+    O.flatMap(opened, () => stepInAddress(search))
   ))
     prefetchChunk(load)
   // The import page's and the breadcrumb's atoms (`importViewShown`, `importTable`) take these answers on their first
   // request (`takeEarly`): asked for now, they are on their way before the page's code has loaded. Nothing else asks.
-  const asked = O.filter(opened, (id) => id.length <= 64)
+  // Only an id the page itself would ask for: anything else there names no import (`importInAddress`).
+  const asked = importInAddress(search).id
   if (O.isSome(asked)) {
     early(`${apiPrefix}/imports/${encodeURIComponent(asked.value)}`)
     early(`${apiPrefix}/imports/${encodeURIComponent(asked.value)}/table`)

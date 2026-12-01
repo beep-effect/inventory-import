@@ -26,6 +26,8 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import * as Base64 from "effect/encoding/Base64"
@@ -150,6 +152,41 @@ export const withSecurityHeaders: {
  */
 export const unsecuredAnswer = (): Response => secure(new Response(null, { status: 500 }))
 
+/** The address a path is read against: a path that resolves anywhere else names another site. */
+const redirectBase = "https://this.invalid"
+
+/**
+ * A `return to` or `next` value read as a path on this site: it starts with one "/" (not "//" or "/\\", which a
+ * browser reads as another site), and it resolves on this site's own address, kept as its path, query and fragment.
+ */
+export const SafeRedirectPath = S.String.check(
+  S.makeFilter(
+    (target: string) => Str.startsWith("/")(target) && !Str.startsWith("//")(target) && !Str.startsWith("/\\")(target),
+    { expected: "a path that starts with one slash" }
+  )
+).pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transformEffect((target: string) =>
+      O.match(
+        O.filter(O.liftThrowable(() => new URL(target, redirectBase))(), (url) => url.origin === redirectBase),
+        {
+          onNone: () => Effect.fail(new SchemaIssue.InvalidValue({ message: "Not a path on this site" }, target)),
+          onSome: (url) => Effect.succeed(`${url.pathname}${url.search}${url.hash}`)
+        }
+      )
+    ),
+    encode: SchemaGetter.passthrough()
+  })
+)
+
+/** The path {@link SafeRedirectPath} keeps. */
+export type SafeRedirectPath = typeof SafeRedirectPath.Type
+
+/** The text it is read from. */
+export declare namespace SafeRedirectPath {
+  export type Encoded = string
+}
+
 /**
  * A place to send a person back to, if it is a path on this site; otherwise none. Use it for any `return to` or
  * `next` value before redirecting, so a link cannot send people to another site (an open redirect).
@@ -159,13 +196,4 @@ export const unsecuredAnswer = (): Response => secure(new Response(null, { statu
  * safeRedirectPath("https://elsewhere.example/") // O.none()
  * safeRedirectPath("//elsewhere.example/") // O.none(): a scheme-relative address is another site
  */
-export const safeRedirectPath = (target: string): O.Option<string> => {
-  if (!Str.startsWith("/")(target) || Str.startsWith("//")(target) || Str.startsWith("/\\")(target)) {
-    return O.none()
-  }
-  const base = "https://this.invalid"
-  return O.liftThrowable(() => new URL(target, base))().pipe(
-    O.filter((url) => url.origin === base),
-    O.map((url) => `${url.pathname}${url.search}${url.hash}`)
-  )
-}
+export const safeRedirectPath = (target: string): O.Option<string> => S.decodeOption(SafeRedirectPath)(target)

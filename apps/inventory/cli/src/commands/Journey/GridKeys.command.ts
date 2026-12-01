@@ -35,10 +35,10 @@ import {
   commitKey,
   delays,
   headerLine,
-  isNamedKey,
   lastLine,
   lateWords,
   loggedLine,
+  namedKey,
   noBrowser,
   resultLine,
   stoppedWords,
@@ -65,9 +65,10 @@ const pressed = Effect.fn("journey.gridKeys.pressed")(function* (input: {
 }): Effect.fn.Return<void, StepThrew> {
   const keyboard = input.page.keyboard
   // Letters are sent in one call, so with no pause the second follows the first inside the same frame.
-  yield* isNamedKey(input.key)
-    ? Effect.tryPromise({ try: () => keyboard.press(input.key), catch: threw })
-    : Effect.tryPromise({ try: () => keyboard.type(input.key, { delay: input.delay }), catch: threw })
+  yield* O.match(namedKey(input.key), {
+    onSome: (key) => Effect.tryPromise({ try: () => keyboard.press(key), catch: threw }),
+    onNone: () => Effect.tryPromise({ try: () => keyboard.type(input.key, { delay: input.delay }), catch: threw })
+  })
   yield* Effect.sleep(Duration.millis(input.delay))
 })
 

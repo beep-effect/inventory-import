@@ -12,7 +12,6 @@ import * as Formatter from "effect/Formatter"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -45,9 +44,9 @@ const play = Effect.fnUntraced(function* ({
   origin
 }: {
   readonly page: Page
-  readonly origin: string
+  readonly origin: URL
 }): Effect.fn.Return<void, StepThrew> {
-  yield* step(() => page.goto(`${Str.replace(/\/$/, "")(origin)}/items?search=${sku}`))
+  yield* step(() => page.goto(new URL(`/items?search=${sku}`, origin).href))
 
   const edit = page.getByRole("button", { name: `Edit ${name}`, exact: true })
   const dialog = page.getByRole("dialog")
@@ -108,7 +107,7 @@ const play = Effect.fnUntraced(function* ({
 })
 
 const launch = Effect.fnUntraced(function* (
-  origin: string
+  origin: URL
 ): Effect.fn.Return<void, StepThrew | BrowserMissing, Journey | Scope.Scope> {
   const tools = yield* Journey
   const executable = yield* tools.browser
@@ -117,7 +116,7 @@ const launch = Effect.fnUntraced(function* (
   yield* play({ page, origin })
 })
 
-const journey = (origin: string): Effect.Effect<void, CommandFailed, Journey> =>
+const journey = (origin: URL): Effect.Effect<void, CommandFailed, Journey> =>
   Effect.scoped(launch(origin)).pipe(
     Effect.catchTags({
       BrowserMissing: (error) => CommandFailed.make({ message: noBrowser(error.places) }),
@@ -126,6 +125,7 @@ const journey = (origin: string): Effect.Effect<void, CommandFailed, Journey> =>
   )
 
 const origin = Flag.String("origin").pipe(
+  Flag.withSchema(S.URLFromString),
   Flag.withDescription("The already running local app, with items_clean.csv imported in Example Works (test)")
 )
 
