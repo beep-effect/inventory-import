@@ -311,8 +311,11 @@ Emptied so far:
   in `StageUploadOverCatalog` the staging's send, in `ImportCommandsOverCatalog` the read of an import's last change
   (`lastChange`) and the sends of Confirm, Take back, Reopen and Remove. No sentence a person reads changed; the
   places a person can meet stay as they were, so the walk on `bun run dev` only checked that nothing else did.
+- `access/web`, 1 place: the slug's words read from an organization's name. Every name reads as a stem
+  ("organization" when it has no letter or digit), so the decode is named with the kernel's `Invariant` rather than
+  removed, which keeps the schema the slug is read through.
 
-What is left, 136 places in 45 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 135 places in 44 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -331,7 +334,6 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | `drivers/better-auth` | 1 | 3 | external 2, own-decode, rejection | yes | #505 |
 | `drivers/d1` | 1 | 1 | external (its test layer) | no | |
 | `drivers/openrouter` | 1 | 1 | input-decode, invariant | yes | #505 |
-| `access/web` | 1 | 1 | never | yes | schema-and-unions, lane g |
 
 In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
 person meets it; a setting, an encode or a decode of our own value, and a broken invariant are named at the place
