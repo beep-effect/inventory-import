@@ -21,6 +21,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readLine } from "../../Text.schema.ts"
 import { GitHub, SWEEP_LABEL, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
 import { stampContext, twinState } from "./Provenance.rules.ts"
@@ -45,9 +46,10 @@ const git = Effect.fn("Pr.git")(function* (call: {
   const repo = yield* Repo
   const answer = yield* repo.run("git", call.args, { stdin: "" })
   if (answer.code !== 0) {
-    return yield* RepoError.make({ path: "git", message: `${call.step}: git said ${Str.trim(answer.stderr)}` })
+    const said = yield* readLine(answer.stderr)
+    return yield* RepoError.make({ path: "git", message: `${call.step}: git said ${said}` })
   }
-  return Str.trim(answer.stdout)
+  return yield* readLine(answer.stdout)
 })
 
 /** The branch checked out; a detached head is refused. */

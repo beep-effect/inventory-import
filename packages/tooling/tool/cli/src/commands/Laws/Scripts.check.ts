@@ -44,6 +44,7 @@ import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out, render } from "../../Report.schema.ts"
+import { readLine } from "../../Text.schema.ts"
 import { committedFiles } from "./internal/listed.ts"
 import { ScriptsKind, runLinesAllowed, scriptFileKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
 
@@ -318,7 +319,8 @@ export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
 ): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const top = yield* repo.run("git", ["-C", dir, "rev-parse", "--show-toplevel"])
-  return top.code === 0 ? O.some(Str.trim(top.stdout)) : O.none()
+  if (top.code !== 0) return O.none()
+  return yield* Effect.asSome(readLine(top.stdout))
 })
 
 /**

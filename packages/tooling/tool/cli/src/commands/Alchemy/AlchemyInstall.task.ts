@@ -29,6 +29,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
 import type { Pin } from "./Alchemy.schema.ts"
 import { InstalledManifest } from "./Alchemy.schema.ts"
 import { lockEntry, registryHost } from "./AlchemyPin.rules.ts"
@@ -83,10 +84,13 @@ const copied = Effect.fn("AlchemyInstall.copied")(function* (
   const repo = yield* Repo
   const fs = yield* FileSystem.FileSystem
   const listed = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
-  if (listed.code !== 0)
-    return yield* RepoError.make({ path: "git", message: `git ls-files failed: ${Str.trim(listed.stderr)}` })
+  if (listed.code !== 0) {
+    const said = yield* readLine(listed.stderr)
+    return yield* RepoError.make({ path: "git", message: `git ls-files failed: ${said}` })
+  }
+  const entries = yield* readEntries(listed.stdout)
   yield* Effect.forEach(
-    A.filter(Str.split(listed.stdout, "\0"), Str.isNonEmpty),
+    entries,
     Effect.fnUntraced(function* (path): Effect.fn.Return<void, RepoError> {
       const source = repo.join(repo.root, path)
       const target = repo.join(tree, path)

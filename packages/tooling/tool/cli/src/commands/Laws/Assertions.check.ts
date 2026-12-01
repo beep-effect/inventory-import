@@ -28,6 +28,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { blankComments } from "../../Sync.rules.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { AtBase } from "./internal/ledger.ts"
@@ -577,15 +578,12 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   )
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
   if (git.code !== 0) {
-    return refused([
-      AssertionsFinding.cases.Unreadable.make({ why: `git could not list the files: ${Str.trim(git.stderr)}` })
-    ])
+    const said = yield* readLine(git.stderr)
+    return refused([AssertionsFinding.cases.Unreadable.make({ why: `git could not list the files: ${said}` })])
   }
+  const entries = yield* readEntries(git.stdout)
   const code = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(git.stdout),
-      (file) => isCode(file) && !A.some(leftOut, (path) => Str.startsWith(path)(file))
-    ),
+    A.filter(entries, (file) => isCode(file) && !A.some(leftOut, (path) => Str.startsWith(path)(file))),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
   )

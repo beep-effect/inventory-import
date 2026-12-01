@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -22,6 +23,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { Undecodable } from "./Cli.errors.ts"
 import { blankComments, dropTrailingCommas } from "./Sync.rules.ts"
 
 const $I = $RepoCliId.create("Text.schema")
@@ -101,6 +103,37 @@ export type ToolLines = typeof ToolLines.Type
 export declare namespace ToolLines {
   export type Encoded = string
 }
+
+/** A total codec's impossible refusal, named as the defect it would be. */
+const unread = (codec: string) => () =>
+  Effect.die(Undecodable.make({ message: `${codec} did not read a tool's answer, though it reads every text` }))
+
+/**
+ * A tool's answer written with `-z`, read through `NulEntries`: its entries, the empty ones dropped.
+ *
+ * @category readers
+ */
+export const readEntries = Effect.fn("Text.readEntries")(function* (text: string): Effect.fn.Return<NulEntries> {
+  return yield* S.decodeEffect(NulEntries)(text).pipe(Effect.catchTag("SchemaError", unread("NulEntries")))
+})
+
+/**
+ * A tool's answer read through `ToolLines`: its lines that hold something.
+ *
+ * @category readers
+ */
+export const readLines = Effect.fn("Text.readLines")(function* (text: string): Effect.fn.Return<ToolLines> {
+  return yield* S.decodeEffect(ToolLines)(text).pipe(Effect.catchTag("SchemaError", unread("ToolLines")))
+})
+
+/**
+ * One line a tool printed, or the reason it gave on standard error, read through `ToolLine`: trimmed at both ends.
+ *
+ * @category readers
+ */
+export const readLine = Effect.fn("Text.readLine")(function* (text: string): Effect.fn.Return<ToolLine> {
+  return yield* S.decodeEffect(ToolLine)(text).pipe(Effect.catchTag("SchemaError", unread("ToolLine")))
+})
 
 /**
  * A text quoted on one line: every run of white space, line breaks too, one space, and none at either end. A law

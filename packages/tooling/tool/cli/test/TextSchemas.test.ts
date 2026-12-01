@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { describe, it } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -20,7 +20,10 @@ import {
   RepoPath,
   RepoPathParts,
   ToolLine,
-  ToolLines
+  ToolLines,
+  readEntries,
+  readLine,
+  readLines
 } from "../src/Text.schema.ts"
 
 describe("a tool's answer", () => {
@@ -46,6 +49,24 @@ describe("a tool's answer", () => {
     new TestSchema.Asserts(ToolLine).arbitrary().verifyGeneration()
     new TestSchema.Asserts(CollapsedLine).arbitrary().verifyGeneration()
   })
+})
+
+describe("a tool's answer, read in a command", () => {
+  it.effect(
+    "reads the entries, the lines and one line as the hand splits and trims did",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const entries = yield* readEntries("a.ts\0b c.ts\0\0")
+      const none = yield* readEntries("")
+      const lines = yield* readLines("abc1 one\n\nabc2 two\n")
+      const line = yield* readLine("  4ccc5d54\n")
+      const blank = yield* readLine("\n")
+      expect(entries).toEqual(["a.ts", "b c.ts"])
+      expect(none).toEqual([])
+      expect(lines).toEqual(["abc1 one", "abc2 two"])
+      expect(line).toBe("4ccc5d54")
+      expect(blank).toBe("")
+    })
+  )
 })
 
 describe("a quoted line", () => {

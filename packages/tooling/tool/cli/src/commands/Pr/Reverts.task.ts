@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readLine } from "../../Text.schema.ts"
 import { revertedFiles } from "./Reverts.rules.ts"
 import type { RevertedFile } from "./Reverts.schema.ts"
 import { EarlierCopy, FileHistory } from "./Reverts.schema.ts"
@@ -28,7 +29,8 @@ const git = Effect.fn("Reverts.git")(function* (call: {
   const repo = yield* Repo
   const answer = yield* repo.run("git", call.args, { stdin: call.stdin ?? "" })
   if (answer.code !== 0) {
-    return yield* RepoError.make({ path: "git", message: `${call.step}: git said ${Str.trim(answer.stderr)}` })
+    const said = yield* readLine(answer.stderr)
+    return yield* RepoError.make({ path: "git", message: `${call.step}: git said ${said}` })
   }
   return answer.stdout
 })
@@ -82,7 +84,7 @@ export const revertedOnto = Effect.fn("Reverts.revertedOnto")(function* (
   base: string
 ): Effect.fn.Return<ReadonlyArray<RevertedFile>, RepoError, Repo> {
   const found = yield* git({ step: `Finding where HEAD left ${base}`, args: ["merge-base", "HEAD", base] })
-  const mergeBase = Str.trim(found)
+  const mergeBase = yield* readLine(found)
   const changed = yield* git({
     step: `Listing the files HEAD changes since ${base}`,
     args: ["diff", "--name-only", "--diff-filter=M", mergeBase, "HEAD"]
