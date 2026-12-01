@@ -14,23 +14,13 @@ import * as S from "effect/Schema"
 import { nullAsNone } from "@inventory/kernel/Wire"
 
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
-import type { ColumnType } from "./values/ColumnType.value.ts"
 import { ViewChange } from "./values/ViewChange.value.ts"
-import type { ViewOperator } from "./values/ViewOperator.value.ts"
 
 /** The longest request a person can type, in characters. */
 export const maxPrompt = 300
 
-/**
- * The closed set of comparisons per type of column. A catalog may allow fewer for a column, never more: a boolean is
- * only ever "is yes" or "is no", and a list column is compared only with its own values.
- */
-export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperator>>> = {
-  text: ["iLike", "notILike", "eq", "ne"],
-  number: ["eq", "ne", "lt", "lte", "gt", "gte", "isEmpty", "isNotEmpty"],
-  boolean: ["eq"],
-  select: ["inArray", "notInArray"]
-}
+/** The closed set of comparisons per type of column, kept where the column that checks against it is. */
+export { operatorsFor } from "./values/CatalogColumn.value.ts"
 
 /** A request the assistant could turn into changes, and who read it. */
 export class ViewAnswer extends S.Opaque<ViewAnswer, { readonly brand: unique symbol }>()(

@@ -4,11 +4,51 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
 import { ColumnId } from "./ColumnId.value.ts"
 import { ColumnType } from "./ColumnType.value.ts"
 import { ViewOperator } from "./ViewOperator.value.ts"
+
+/**
+ * The closed set of comparisons per type of column. A catalog may allow fewer for a column, never more: a boolean is
+ * only ever "is yes" or "is no", and a list column is compared only with its own values.
+ */
+export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperator>>> = {
+  text: ["iLike", "notILike", "eq", "ne"],
+  number: ["eq", "ne", "lt", "lte", "gt", "gte", "isEmpty", "isNotEmpty"],
+  boolean: ["eq"],
+  select: ["inArray", "notInArray"]
+}
+
+/**
+ * A column offers only the comparisons its type allows: a boolean column offering `gt` would offer the assistant a
+ * filter it always refuses (decision 2026-12-01, schemas that admit states the code never builds are tightened).
+ */
+export const offersWhatItsTypeAllows = S.makeFilter(
+  (column: { readonly type: ColumnType; readonly operators: ReadonlyArray<ViewOperator> }) =>
+    A.every(column.operators, (operator) => A.contains(operatorsFor[column.type], operator)),
+  {
+    identifier: "OffersWhatItsTypeAllows",
+    title: "Comparisons its type allows",
+    description: "A column's comparisons are among those its type allows (`operatorsFor`).",
+    expected:
+      "only comparisons the column's type allows: text iLike, notILike, eq, ne; number eq, ne, lt, lte, gt, gte, isEmpty, isNotEmpty; boolean eq; select inArray, notInArray"
+  }
+)
+
+/** Only a select column has values to choose from: any other column sends `values: []`. */
+export const valuesOnlyOnSelect = S.makeFilter(
+  (column: { readonly type: ColumnType; readonly values: ReadonlyArray<string> }) =>
+    ColumnType.is.select(column.type) || A.isReadonlyArrayEmpty(column.values),
+  {
+    identifier: "ValuesOnlyOnSelect",
+    title: "Values only on a select column",
+    description: "Only a select column lists the values it can hold; any other column's list is empty.",
+    expected: "an empty values list on a text, number or boolean column"
+  }
+)
 
 /** One column of a table as the assistant may use it: what it is called, what it holds and what it allows. */
 export class CatalogColumn extends S.Opaque<CatalogColumn, { readonly brand: unique symbol }>()(
@@ -26,7 +66,9 @@ export class CatalogColumn extends S.Opaque<CatalogColumn, { readonly brand: uni
     values: S.Array(S.String.check(S.isMaxLength(80)))
       .check(S.isMaxLength(100))
       .annotateKey({ description: "For a select column, every value it can hold; empty otherwise" })
-  }).annotate({ identifier: "CatalogColumn", description: "One column of a table as the assistant may use it" })
+  })
+    .check(offersWhatItsTypeAllows, valuesOnlyOnSelect)
+    .annotate({ identifier: "CatalogColumn", description: "One column of a table as the assistant may use it" })
 ) {}
 
 /** The encoded value of `CatalogColumn`, written out. */
