@@ -1181,7 +1181,7 @@ const kindWords: Readonly<Record<TakenBackKind, readonly [string, string]>> = {
  *
  * @example takenBackWords(takeBacks) // "; took back 2 Replaces or Keep-storeds, 1 keep of one of two"
  */
-export const takenBackWords = (takeBacks: ReadonlyArray<MatchTakeBack>): string => {
+export const takenBackWords = (takeBacks: ReadonlyArray<Pick<MatchTakeBack, "kind" | "count">>): string => {
   const counted = A.getSomes(
     A.map(kindOrder, (kind) => {
       const count = A.reduce(
