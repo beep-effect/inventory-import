@@ -56,7 +56,7 @@ const shownBy = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<"dark" | "light"> {
   browserWith(input)
   vi.resetModules()
-  const { resolvedTheme } = yield* Effect.promise(() => import("@inventory/ui/Theme"))
+  const { resolvedTheme } = yield* Effect.promise(() => import("@inventory/ui/Theme.atoms"))
   const registry = AtomRegistry.make()
   const shown = registry.get(resolvedTheme)
   registry.dispose()

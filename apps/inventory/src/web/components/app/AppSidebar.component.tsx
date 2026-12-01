@@ -35,8 +35,8 @@ import { toast } from "sonner"
 import { sessionView, signInAs, signOut, switchOrganization } from "@inventory/access-web/Session"
 import { toastCause, toastError } from "@inventory/client/SayError"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
-import type { Theme } from "@inventory/ui/Theme"
-import { theme as themeChoice } from "@inventory/ui/Theme"
+import type { Theme } from "@inventory/ui/Theme.atoms"
+import { theme as themeChoice } from "@inventory/ui/Theme.atoms"
 import { Avatar, AvatarFallback } from "@inventory/ui/components/avatar"
 import {
   DropdownMenu,

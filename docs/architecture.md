@@ -588,7 +588,7 @@ rules, data and state the same way (`exportedBy`), each only once the app reads 
 opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
 `@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
-domain's; the exact keys the UI packages keep today (`@inventory/client/Api`, `@inventory/ui/Theme`) are each
+domain's; the exact keys the UI packages keep today (`@inventory/client/Api`) are each
 package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
 driver and a foundation package keep a key for each file they export, which no law reads.
 
