@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -128,9 +129,17 @@ export declare namespace TurboPackages {
   }
 }
 
-/** Bun removes `run`'s separator; restore it for this forwarding command while retaining its own help. */
+/**
+ * Bun removes `run`'s separator; restore it for this forwarding command while retaining its own help. A leading
+ * `--base <commit>` is the command's own flag and stays before the separator.
+ */
 export const changedCheckArguments = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
   if (A.join(A.take(args, 2), " ") !== "check changed" || args.length < 3) return args
+  if (O.contains(A.get(args, 2), "--base") && args.length >= 4) {
+    const after = A.drop(args, 4)
+    const forwarded = O.contains(A.head(after), "--") ? A.drop(after, 1) : after
+    return [...A.take(args, 4), ...(A.isReadonlyArrayNonEmpty(forwarded) ? ["--", ...forwarded] : [])]
+  }
   const rest = A.drop(args, 2)
   if (
     A.some(A.take(rest, 1), (arg) =>

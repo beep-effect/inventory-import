@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -22,9 +23,10 @@ import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 
 /** Resolves changed packages against origin/main, including dirty and untracked files, before running turbo. */
-export const checkChanged = Effect.fn("Check.changed")(function* (
-  args: ReadonlyArray<string>
-): Effect.fn.Return<
+export const checkChanged = Effect.fn("Check.changed")(function* (options: {
+  readonly base: O.Option<string>
+  readonly args: ReadonlyArray<string>
+}): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed | PlatformError.PlatformError,
   Repo | ChildProcessSpawner.ChildProcessSpawner
@@ -36,11 +38,12 @@ export const checkChanged = Effect.fn("Check.changed")(function* (
       path: "origin/main",
       message: "origin/main is missing. Run `git fetch origin main`, then retry check:changed."
     })
-  const merge = yield* repo.run("git", ["merge-base", "HEAD", "origin/main"])
+  const from = O.getOrElse(options.base, () => "origin/main")
+  const merge = yield* repo.run("git", ["merge-base", "HEAD", from])
   if (merge.code !== 0)
     return yield* RepoError.make({
-      path: "origin/main",
-      message: "Cannot find a merge base with origin/main. Run `git fetch origin main`, then retry check:changed."
+      path: from,
+      message: `Cannot find a merge base with ${from}. Run \`git fetch origin main\`, then retry check:changed.`
     })
   const base = Str.trim(merge.stdout)
   const listed = yield* repo.run("turbo", ["ls", `--filter=[${base}]`, "--output=json"])
@@ -65,5 +68,5 @@ export const checkChanged = Effect.fn("Check.changed")(function* (
     })
   )
   yield* Console.log(plan.sentence)
-  yield* checkRun([...plan.words, ...args])
+  yield* checkRun([...plan.words, ...options.args])
 })

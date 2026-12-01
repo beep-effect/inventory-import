@@ -1,0 +1,136 @@
+---
+type: Plan
+title: Schema and unions, plan
+description: The order of the schema-and-unions work, from the standards and the unions law to the shared schemas and one lane a package, each step's owner and where it stands.
+from: explorations/ideal-architecture
+---
+
+# Plan
+
+[SPEC](SPEC.md) has the lenses, the counts, the objective and the acceptance. [LANE.md](LANE.md) is the brief one
+lane works from. Progress shows two ways: the `unions:check` ledger falls, and the census files lose their `open`
+lines.
+
+This packet is on branch `goals/schema-and-unions`, cut from `main` at `739d05b0`. Each later step has its own
+branch from fresh `main` and its own pull request.
+
+## Order
+
+| # | Step | Owner | Status |
+| --- | --- | --- | --- |
+| 0 | This packet: the census, the idiom sheet, the lane brief | agent | done |
+| 1 | Eight questions answered and written in the decision log (2026-11-30) | Benjamin | done |
+| 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check` | agent | todo |
+| 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as step 2 | agent | todo |
+| 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen | agent | todo |
+| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below | agent | todo |
+| 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
+| 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | todo |
+| 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | todo |
+| 9 | The lock-held bodies, one list with each body before and after, for one approval (decision 6) | Benjamin | todo |
+| 10 | The kit's 20 places go on package-quality-loop's list for beep-effect. An issue or a pull request there is on Benjamin's word | agent | todo |
+| 11 | Close: the ledger empty and deleted, the kept lines shown to Benjamin, `bun run check:full`, the walk, the closing note | agent | todo |
+
+Benjamin's throughout, and not steps: a change that a person would see, a new exception in the law, a stored shape
+that cannot keep its encoded side, and the merge of each pull request.
+
+Step 3 comes before every lane, so no count can rise while the lanes run. Step 4 comes before step 5 because the
+review region is where the first lane will learn what the brief got wrong. The brief is corrected after it.
+
+## What the law reads (step 3)
+
+`unions:check` is a `listedLaw` over `oxc-parser`'s tree, as the shape-rules laws are. It has a ledger in
+`packages/tooling/tool/cli/ledgers/`. It leaves out the vendored components and hooks and the hashed kit, as the
+other laws do. It reads the CLI itself.
+
+| It refuses | What to write |
+| --- | --- |
+| A `switch` statement | The union's `.match`, or a `LiteralKit`'s `.match` |
+| `x.kind === "a"` and `!==`, for `kind`, `type`, `status`, `state`, `mode`, `variant`, `step` and `outcome`, where the literal is a member of a union or a `LiteralKit` | `.match`, `.matchOrElse`, `.guards.a(x)` or `.isAnyOf(["a", "b"])(x)` |
+| An `S.Union([...])` with a struct or class member and no `S.toTaggedUnion` | Close it with `S.toTaggedUnion(tag)` |
+
+`tags:check` already refuses a `_tag` told by hand, with no ledger. `unions:check` does not read `_tag` again.
+
+Open in step 3, for whoever builds it: how the law knows a compared literal belongs to a union. The first form to
+try reads the property names above against any string literal. If that refuses too much plain code, the law reads
+only names that a schema in the same package declares. The choice and its count go in this plan.
+
+A hidden sum (U2) and a sentinel (U7) cannot be read by a parser. The census holds them.
+
+## Shared schemas first (step 5)
+
+Each lands in its owner package before the lanes that use it. Tiers are the workspace's dependency order.
+
+| Order | Cluster | What lands | Owner package | Before the lanes of |
+| --- | --- | --- | --- | --- |
+| 1 | C22 | An `Option` from `""` getter beside `nullAsNone` in `Wire.schema.ts`. It waits for the move of that file into `@beep/schema` (decisions of 2026-12-01) | `@beep/schema` (local file) | access-web, client, the app, the CLI |
+| 2 | C26 | `XlsxValue.match`, the OOXML attribute codecs, `CellReference` | `@beep/xlsx` | catalog-domain, catalog-web |
+| 3 | C13 | `FixGroup`, `CellMark`, `RowView` (step 4 does this one) | `@inventory/review` | catalog-web |
+| 4 | C12, C19, C21, C16 | The five outcomes as one `LiteralKit`. `RowId`, `ItemInstanceId` and `WriteMark` as `S.TemplateLiteralParser`. The `Field` registry. Each command's refusals closed | `@inventory/catalog-contract` | catalog-domain, catalog-host, catalog-web, client, the app |
+| 5 | C11, C30 | `InForce` or `Undone`, `Below`, `PlanHistory`. The stored column keeps 0 through a getter | `@inventory/catalog-domain` | catalog-host, catalog-web |
+| 6 | C17, C18 | A stored-row codec for each table. `S.fromJsonString` on each JSON column | `@inventory/catalog-host` | catalog-web, the app |
+| 7 | C25 | `HttpStatusKind` | `@inventory/client` | catalog-web, the app |
+
+The CLI's own clusters (C01 to C09, C29: `ToolAnswer`, `RepoPath`, `OxcNode`, `LawRead`, `Manifest`,
+`ModuleSpecifier`, `DependencySpec`, `OneLine`) land inside step 7. The CLI blocks no other package.
+
+C10, C15, C27 and C28 are not one schema. Each is the same idiom used on a union that exists: the lane of the
+package does it.
+
+## Lanes (step 6)
+
+Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disableChecks` ledger where it has one
+(decision 7). It sets each of its census lines to `moved` or `kept`.
+
+| Lane | Package | Places | Open | Meets |
+| --- | --- | ---: | ---: | --- |
+| a | `@beep/csv`, `@beep/vocabulary`, `@beep/observability` | 20 | 20 | |
+| b | `@beep/xlsx` | 40 | 21 | Order 2 above is its first commit |
+| c | `@inventory/ui` house files, `@inventory/form` | 15 | 15 | ui-grammar steps 7 to 14 move these files |
+| d | better-auth, openrouter | 8 | 8 | |
+| e | `@inventory/review` | 56 | 56 | Step 4. ui-grammar moves review files |
+| f | catalog-contract, client | 35 | 33 | ui-grammar's `@beep/browser` split |
+| g | access-domain, access-host, access-web | 18 | 18 | alchemy-domain-uptake's people blocks |
+| h | catalog-domain | 164 | 128 | alchemy-domain-uptake's moves. The lock-held bodies |
+| i | ontology | 18 | 18 | |
+| j | catalog-host | 38 | 38 | alchemy-domain-uptake's write side |
+| k | catalog-web | 124 | 105 | ui-grammar. alchemy-domain-uptake |
+| l | `apps/model`, infra | 15 | 15 | |
+| m | `apps/inventory` | 54 | 54 | package-quality-loop's H. ui-grammar's app web folder |
+| n | the CLI (step 7) | 430 | 430 | It holds the laws: it goes last, in parts of about 60 places |
+
+Before a lane starts, its owner fetches `main` and reads the plans of the goals in its "Meets" cell. A file another
+goal has open in a pull request is left for that goal to finish first.
+
+A lane of more than about 60 places is cut into parts by folder, one pull request a part. catalog-domain,
+catalog-web and the CLI are.
+
+## What the census left unchecked
+
+- No test file was read, and no root script or config outside a package.
+- `packages/kernel/src/Wire.schema.ts` is inside lens T, and the census found nothing in it. Nobody read it again.
+- Which places sit in a rule body that a model lock holds is not counted. Lane h counts them.
+- Which of the 128 stored-or-wire places can keep the encoded side is not checked. Each lane checks its own, with
+  the round-trip test.
+- For each hidden sum in the browser, whether it is memory only is not decided. The lane decides by decision 2.
+- The clusters were assigned by rules over the findings' words. A sample of 50 showed a few wrong. The counts are
+  within about a tenth.
+- The site counts are the readers' estimates.
+- 336 places have low confidence. A lane may close one as `kept` with the reason "not a rule on data".
+
+## Current blocker
+
+Step 3 waits for reference-grade's step 5 to land its `disableChecks` law (decision 7). Steps 2 and 4 do not wait:
+step 2 can be written, and step 4 needs no law to start.
+
+Order 1 of the shared schemas waits for the move of `Wire.schema.ts` into `@beep/schema`. That move has decisions
+and no goal yet.
+
+## What was checked for this packet
+
+- The census ran at `739d05b0`: 169 agents, every part read and then refuted. No part was lost.
+- Each example in [IDIOMS.md](IDIOMS.md) passed the type-check under `tsconfig.base.json`. The ones that run were
+  run.
+- The counts in SPEC.md come from a throwaway program over the census, run from the scratchpad and not committed.
+- Not checked: any finding against the code a second time by the author of this packet. Nothing on screen, since
+  no code changed.
