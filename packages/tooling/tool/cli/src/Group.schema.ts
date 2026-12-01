@@ -1,0 +1,73 @@
+/**
+ * The groups of `beep`, by name: the first word of a call that names one, which decides what the entry loads
+ * (`bin.main.ts`). The root lists the same groups (`Root.command.ts`); a test holds the two lists equal.
+ *
+ * @packageDocumentation
+ */
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+const $I = $RepoCliId.create("Group.schema")
+
+/**
+ * A group of `beep`, as the first word of a call names it.
+ *
+ * @category schemas
+ */
+export const Group = LiteralKit([
+  "check",
+  "ci",
+  "config-sync",
+  "conflicts",
+  "create-package",
+  "decisions",
+  "deps",
+  "docs",
+  "effect-idioms",
+  "hook",
+  "infra",
+  "laws",
+  "lint",
+  "mutants",
+  "patches",
+  "pr",
+  "quality",
+  "release",
+  "schema-idioms",
+  "scratch",
+  "vendor",
+  "version-sync"
+]).pipe(
+  $I.annoteSchema("Group", {
+    description: "A group of the repository's command line, named by the first word of a call"
+  })
+)
+/** The decoded value of `Group`. */
+export type Group = typeof Group.Type
+/** The encoded value of `Group`, written out. */
+export declare namespace Group {
+  export type Encoded =
+    | "check"
+    | "ci"
+    | "config-sync"
+    | "conflicts"
+    | "create-package"
+    | "decisions"
+    | "deps"
+    | "docs"
+    | "effect-idioms"
+    | "hook"
+    | "infra"
+    | "laws"
+    | "lint"
+    | "mutants"
+    | "patches"
+    | "pr"
+    | "quality"
+    | "release"
+    | "schema-idioms"
+    | "scratch"
+    | "vendor"
+    | "version-sync"
+}
