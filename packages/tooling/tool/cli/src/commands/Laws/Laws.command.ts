@@ -14,6 +14,7 @@ import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
+import { atomBuilds, atomBuildsSentence } from "./AtomBuilds.check.ts"
 import { atomNames, atomNamesSentence } from "./AtomNames.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
@@ -63,6 +64,7 @@ import {
 } from "./IdiomRules.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
+import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
@@ -115,6 +117,15 @@ const files = Argument.String("file").pipe(
 export const assertionsCommand = Command.make("assertions", {}, () =>
   Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence))
 ).pipe(Command.withDescription("The type-assertion ban's lists only shrink, and no comment turns its rule off"))
+
+/** `laws atom-builds`: every atom is built in an atoms or a runtime file and keyed with perKey, but where its ledger says. */
+export const atomBuildsCommand = Command.make("atom-builds", {}, () =>
+  Effect.flatMap(atomBuilds(), emit(atomBuildsSentence))
+).pipe(
+  Command.withDescription(
+    "No atom is built outside a .atoms.ts or a .runtime.ts, and Atom.family is called only in the package that holds perKey"
+  )
+)
 
 /** `laws atom-names`: every exported name of an atoms file is named for what it is, but in the files its ledger names. */
 export const atomNamesCommand = Command.make("atom-names", {}, () =>
@@ -351,6 +362,15 @@ export const metricsCommand = Command.make("metrics", { files }, (flags) =>
 export const modelInputsCommand = Command.make("model-inputs", {}, () =>
   Effect.flatMap(modelInputs(), emit(modelInputsSentence))
 ).pipe(Command.withDescription("Every file a model reaches through its relative imports is an input of verify"))
+
+/** `laws module-folders`: every file of a package with module folders sits in a listed module, but in the files its ledger names. */
+export const moduleFoldersCommand = Command.make("module-folders", {}, () =>
+  Effect.flatMap(moduleFolders(), emit(moduleFoldersSentence))
+).pipe(
+  Command.withDescription(
+    "Every file of a package with module folders sits in a listed module, every test in test/<Module>/"
+  )
+)
 
 /**
  * `laws module-headers [file...]`: every module opens with a JSDoc header, and every source module has one (I3).
@@ -594,6 +614,7 @@ export const lawsCommand = Command.make("laws").pipe(
   Command.withSubcommands([
     // In the order of their names: a new law goes where its name sorts, so laws built side by side never meet here.
     assertionsCommand,
+    atomBuildsCommand,
     atomNamesCommand,
     blockFilesCommand,
     boundariesCommand,
@@ -620,6 +641,7 @@ export const lawsCommand = Command.make("laws").pipe(
     lowerCommand,
     metricsCommand,
     modelInputsCommand,
+    moduleFoldersCommand,
     moduleHeadersCommand,
     nativeArraysCommand,
     ontologyTermsCommand,

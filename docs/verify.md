@@ -371,7 +371,16 @@ The screen had seen up to change -1, the import was at 0, and the group was reco
 - **`checked`** is a rule over every instance at once: it held in every sequence the search ran. **`reached`** is a
   rule that a command can be taken: one sequence got there, and the report prints it.
 
-### The confirm writer
+### The policies the search leaves out
+
+A policy the symbolic search cannot follow is left out only by name, in `allow.skipped` of
+`test/Catalog.verify.test.ts`. The test asserts that exact list, so a new one fails until it is named, and this section
+names each with the tests that run its route (Benjamin, 2026-11-30:
+`explorations/alchemy-domain/decisions/2026-11-30-a-policy-verify-cannot-follow-is-skipped-by-name.md`). Leaving a
+policy out changes no proof: every locked rule is still required proved. What is lost is that no searched sequence
+runs the policy's own reaction, so its tests carry that route.
+
+#### The confirm writer
 
 The symbolic search leaves out `WriteOnConfirm`. Its policy reads the import through an aggregate client, and the
 saga reads the staged plan and waits for `ItemRows`. The memory-host test in `ImportsTwin.test.ts` and the two-Worker

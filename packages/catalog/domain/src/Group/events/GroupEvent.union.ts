@@ -43,7 +43,7 @@ export declare namespace GroupEvent {
         readonly organizationId: string
         readonly change: Change.Encoded
         readonly by: string
-        readonly byName?: string | undefined
+        readonly byName?: string
         readonly step: Step.Encoded
         readonly patch: Patch.Encoded
         readonly rows: Rows.Encoded

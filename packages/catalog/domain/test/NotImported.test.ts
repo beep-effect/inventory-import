@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import { Csv } from "@beep/csv/Csv"
+import * as Csv from "@beep/csv/Csv"
 import type { CsvParseError } from "@beep/csv/CsvError"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
 

@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -458,21 +459,35 @@ class ProductionAddress extends S.Opaque<ProductionAddress, { readonly brand: un
   }).pipe($I.annoteSchema("ProductionAddress", { description: "Production's host name on its zone" }))
 ) {}
 
-type DeployVariable<Name extends string> = S.Struct<{
-  readonly from: S.tag<"environment">
-  readonly variable: S.tag<Name>
-}>
+type DeployVariable<Name extends string> = S.withConstructorDefault<
+  S.Struct<{
+    readonly from: S.tag<"environment">
+    readonly variable: S.tag<Name>
+  }>
+>
 
 /** A variable of the deploying process that a stage reads at deploy, named once here. */
 const fromVariable: {
   (description: string): <const Name extends string>(variable: Name) => DeployVariable<Name>
   <const Name extends string>(variable: Name, description: string): DeployVariable<Name>
 } = dual(2, <const Name extends string>(variable: Name, description: string): DeployVariable<Name> =>
-  S.Struct({ from: S.tag("environment"), variable: S.tag(variable) }).pipe(S.annotateKey({ description }))
+  S.Struct({ from: S.tag("environment"), variable: S.tag(variable) }).pipe(
+    (source) => source.pipe(S.withConstructorDefault(Effect.sync(() => source.make({})))),
+    S.annotateKey({ description })
+  )
 )
 
 /** What every stage but production is seeded with: the two test organizations, then the test accounts. */
-const rehearsalSeeds = S.Tuple([S.Literal("organizations"), S.Literal("accounts")]).pipe(
+const rehearsalSeedTuple = S.Tuple([
+  S.Literal("organizations").pipe(S.annotateKey({ description: "The test organizations loaded first" })),
+  S.Literal("accounts").pipe(S.annotateKey({ description: "The test accounts loaded after their organizations" }))
+])
+const rehearsalSeeds = rehearsalSeedTuple.pipe(
+  S.withConstructorDefault(
+    Effect.sync(() =>
+      rehearsalSeedTuple.make([rehearsalSeedTuple.elements[0].literal, rehearsalSeedTuple.elements[1].literal])
+    )
+  ),
   S.annotateKey({ description: "The seed files applied after the migrations, in order" })
 )
 
@@ -593,9 +608,22 @@ export declare namespace CollectorAddress {
   export type Encoded = string
 }
 
+/** OTLP endpoints Cloudflare uses for a normalized collector address. */
+export const collectorEndpoints = (address: CollectorAddress): { readonly traces: string; readonly logs: string } => ({
+  traces: `${address}/v1/traces`,
+  logs: `${address}/v1/logs`
+})
+
 /** No Access policy: the address answers anyone, and the app's own sign-in is the lock. Every stage but a preview. */
 const openToAnyone = NotGiven.pipe(
+  S.withConstructorDefault(Effect.sync(() => NotGiven.make({}))),
   S.annotateKey({ description: "No Access policy: anyone may open the address, and sign-in is the lock" })
+)
+
+/** Telemetry to the collector the deploy's environment names. Every deployed stage but a preview. */
+const toTheCollector = ToCollector.pipe(
+  S.withConstructorDefault(Effect.sync(() => ToCollector.make({}))),
+  S.annotateKey({ description: "Cloudflare's telemetry goes to the collector the deploy's environment names" })
 )
 
 /**
@@ -623,7 +651,7 @@ const AccessEmail = S.Trim.pipe(
  */
 export const AccessEmails = S.String.check(S.isMaxLength(4000)).pipe(
   S.decodeTo(
-    S.NonEmptyArray(AccessEmail),
+    S.NonEmptyArray(AccessEmail.pipe(S.annotateKey({ description: "An email allowed through the preview gate" }))),
     SchemaTransformation.transform({
       decode: (text: string): A.NonEmptyReadonlyArray<string> => Str.split(",")(text),
       encode: (emails: A.NonEmptyReadonlyArray<string>) => A.join(emails, ",")
@@ -651,12 +679,22 @@ export declare namespace AccessEmails {
 /** The fields of a stage that is a rehearsal: on workers.dev, the test accounts, no model key, sign-up closed (staging
  * alone replaces the last with the owner's list). */
 const rehearsal = {
-  address: OnWorkersDev.pipe(S.annotateKey({ description: "Where the stage answers" })),
+  address: OnWorkersDev.pipe(
+    S.withConstructorDefault(Effect.sync(() => OnWorkersDev.make({}))),
+    S.annotateKey({ description: "Where the stage answers" })
+  ),
   seeds: rehearsalSeeds,
-  modelKey: NotGiven.pipe(S.annotateKey({ description: "No model key: the rules answer" })),
-  signUp: NotGiven.pipe(S.annotateKey({ description: "Sign-up is closed to everyone" })),
+  modelKey: NotGiven.pipe(
+    S.withConstructorDefault(Effect.sync(() => NotGiven.make({}))),
+    S.annotateKey({ description: "No model key: the rules answer" })
+  ),
+  signUp: NotGiven.pipe(
+    S.withConstructorDefault(Effect.sync(() => NotGiven.make({}))),
+    S.annotateKey({ description: "Sign-up is closed to everyone" })
+  ),
   access: openToAnyone,
   telemetry: SendsNothing.pipe(
+    S.withConstructorDefault(Effect.sync(() => SendsNothing.make({}))),
     S.annotateKey({ description: "Cloudflare's telemetry of this stage is sent nowhere: it stays in the dashboard" })
   )
 }
@@ -670,14 +708,18 @@ export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: u
   S.Struct({
     kind: S.tag("production"),
     stage: S.tag("prod").pipe(S.annotateKey({ description: "The stage's name" })),
-    address: ProductionAddress.pipe(S.annotateKey({ description: "Where the stage answers" })),
-    seeds: S.Tuple([]).pipe(S.annotateKey({ description: "No seed file: production holds people's own data" })),
+    address: ProductionAddress.pipe(
+      S.withConstructorDefault(Effect.sync(() => ProductionAddress.make({}))),
+      S.annotateKey({ description: "Where the stage answers" })
+    ),
+    seeds: S.Tuple([]).pipe(
+      S.withConstructorDefault(Effect.succeed<readonly []>([])),
+      S.annotateKey({ description: "No seed file: production holds people's own data" })
+    ),
     modelKey: fromVariable("OPENROUTER_API_KEY", "The model's key, read from this variable at deploy"),
     signUp: fromVariable("SIGN_UP", "The emails that may sign up, read from this variable at deploy; unset, closed"),
     access: openToAnyone,
-    telemetry: ToCollector.pipe(
-      S.annotateKey({ description: "Cloudflare's telemetry goes to the collector the deploy's environment names" })
-    ),
+    telemetry: toTheCollector,
     deployed: S.tag(true)
   }).pipe($I.annoteSchema("ProductionPlan", { description: "What production gets" }))
 ) {}
@@ -718,9 +760,7 @@ export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique 
     stage: S.tag("staging").pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     signUp: fromVariable("SIGN_UP", "The emails that may sign up, read from this variable at deploy; unset, none"),
-    telemetry: ToCollector.pipe(
-      S.annotateKey({ description: "Cloudflare's telemetry goes to the collector the deploy's environment names" })
-    ),
+    telemetry: toTheCollector,
     deployed: S.tag(true)
   }).pipe($I.annoteSchema("StagingPlan", { description: "What staging gets" }))
 ) {}
@@ -877,3 +917,13 @@ export declare namespace StagePlan {
     | StagingPlan.Encoded
     | ProductionPlan.Encoded
 }
+
+/** Where the stage's test accounts get their password. A test deploy mints its own and rehearsals in CI share one. */
+export const testPasswordOf = (plan: StagePlan): TestPassword =>
+  StagePlan.match(plan, {
+    personal: (): TestPassword => "none",
+    test: (): TestPassword => "minted",
+    preview: (): TestPassword => "given",
+    staging: (): TestPassword => "given",
+    production: (): TestPassword => "none"
+  })

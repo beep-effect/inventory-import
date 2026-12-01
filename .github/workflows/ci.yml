@@ -157,7 +157,7 @@ jobs:
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
         if: ${{ !cancelled() && steps.base.outputs.ledger_base != '' }}
-        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#atom-names:check //#block-files:check //#component-names:check //#dual:check //#event-props:check //#readonly:check //#fast-refresh:check //#pattern-keys:check //#props-types:check //#defaults:check //#waits:check //#words:check --continue --concurrency=2
+        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#atom-builds:check //#atom-names:check //#block-files:check //#component-names:check //#dual:check //#event-props:check //#readonly:check //#fast-refresh:check //#module-folders:check //#pattern-keys:check //#props-types:check //#defaults:check //#waits:check //#words:check --continue --concurrency=2
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).
@@ -316,9 +316,8 @@ jobs:
   # a reload. It runs when the change reaches what that journey goes through, the review, where a draft is kept and
   # sign-in, or anything they depend on (Benjamin, 2026-11-29: "On relevant pull requests"); `check profile` says which,
   # from its table of jobs, and names the first file that decided it. A push is never asked, so it always runs there.
-  # `--expect former` holds today's group undo, which takes the later change with it; move 3 of
-  # goals/alchemy-domain-uptake puts the review on the model, and that change drops the flag, so the job then holds
-  # "Row 14 stays whole".
+  # `--expect chosen` holds the review on the model ("Row 14 stays whole", and Dana's screen saying so once the undo has
+  # landed), played on the local two-Worker stack (`bun run dev:alchemy`).
   two-reviewers:
     name: Two reviewers on one draft
     runs-on: ubuntu-latest
@@ -347,7 +346,7 @@ jobs:
         if: ${{ steps.profile.outputs.run != 'false' }}
         run: |
           "$CHROME_PATH" --version
-          bun run --cwd apps/inventory two-reviewers -- --expect former
+          bun run --cwd apps/inventory two-reviewers -- --expect chosen
         env:
           CHROME_PATH: /usr/bin/google-chrome
 

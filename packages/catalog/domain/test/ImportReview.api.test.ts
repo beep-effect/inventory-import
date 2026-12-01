@@ -92,7 +92,7 @@ const noFileStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
 const ana: Actor = Actor.make({
   organizationId: "org_prairie",
   memberId: "ana",
-  name: "Ana at save",
+  name: O.some("Ana at save"),
   role: "editor",
   agent: O.none()
 })

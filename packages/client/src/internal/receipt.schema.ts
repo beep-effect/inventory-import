@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 /**
@@ -20,8 +21,14 @@ export class Commit extends S.Opaque<Commit, { readonly brand: unique symbol }>(
   }).annotate({ description: "A write a read can be asked to include, as a command's receipt names it" })
 ) {
   /** Whether the view has applied this commit's stream through at least its version. */
-  static readonly coveredBy = (commit: Commit, position: { readonly stream: string; readonly seq: number }): boolean =>
-    position.stream === commit.stream && position.seq >= commit.version
+  static readonly coveredBy: {
+    (commit: Commit, position: { readonly stream: string; readonly seq: number }): boolean
+    (position: { readonly stream: string; readonly seq: number }): (commit: Commit) => boolean
+  } = dual(
+    2,
+    (commit: Commit, position: { readonly stream: string; readonly seq: number }): boolean =>
+      position.stream === commit.stream && position.seq >= commit.version
+  )
 }
 /** `Commit` on the wire. */
 export declare namespace Commit {

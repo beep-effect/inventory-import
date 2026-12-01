@@ -8,6 +8,7 @@
 import * as Context from "effect/Context"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -119,16 +120,28 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     MemoryMembership.make({ ...row, removed: true, userId: O.none() })
 
   /** Updates the role while keeping the membership and its account link. */
-  static readonly withRole = (row: MemoryMembership, role: Role): MemoryMembership =>
+  static readonly withRole: {
+    (row: MemoryMembership, role: Role): MemoryMembership
+    (role: Role): (row: MemoryMembership) => MemoryMembership
+  } = dual(2, (row: MemoryMembership, role: Role): MemoryMembership =>
     MemoryMembership.make({ ...row, member: Member.make({ ...row.member, role }) })
+  )
 
   /** Whether the membership has a link to this account. */
-  static readonly isLinkedTo = (row: MemoryMembership, userId: UserId): boolean =>
-    O.exists(row.userId, (id) => id === userId)
+  static readonly isLinkedTo: {
+    (row: MemoryMembership, userId: UserId): boolean
+    (userId: UserId): (row: MemoryMembership) => boolean
+  } = dual(2, (row: MemoryMembership, userId: UserId): boolean => O.exists(row.userId, (id) => id === userId))
 
   /** Whether the membership is current in the given organization. */
-  static readonly isCurrentIn = (row: MemoryMembership, organization: Member["organizationId"]): boolean =>
-    !row.removed && row.member.organizationId === organization
+  static readonly isCurrentIn: {
+    (row: MemoryMembership, organization: Member["organizationId"]): boolean
+    (organization: Member["organizationId"]): (row: MemoryMembership) => boolean
+  } = dual(
+    2,
+    (row: MemoryMembership, organization: Member["organizationId"]): boolean =>
+      !row.removed && row.member.organizationId === organization
+  )
 }
 /** The encoded value of `MemoryMembership`, written out: the membership row as a seed gives it. */
 export declare namespace MemoryMembership {

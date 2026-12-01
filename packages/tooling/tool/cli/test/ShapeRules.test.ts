@@ -33,7 +33,8 @@ import {
   namedStructs,
   plainHelpersNotDual,
   schemaTypesBroken,
-  servicesUnshaped
+  servicesUnshaped,
+  staticsNotDual
 } from "../src/commands/Laws/internal/shapesCode.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
@@ -216,6 +217,48 @@ const withThis = function (this: unknown, a: number): number { return a }
     const source = `const refusal = (method: string, cause: unknown): string => method
 `
     expect(lines(source, plainHelpersNotDual)).toEqual([])
+  })
+})
+
+describe("laws dual, a class's statics (dual covers class statics)", () => {
+  it("refuses a static method and an untyped static function field of two values, on a class at module scope", () => {
+    const source = `import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+export class Csv {
+  static parseResult(text: string, options: number): string { return text }
+  static readonly parse = Effect.fn("Csv.parse")((text: string, options: number) => Effect.succeed(text))
+  static readonly sniff = (sample: string, options: number): string => sample
+  private static hidden(a: number, b: number): number { return a + b }
+}
+export const Boxed = class {
+  static join(a: string, b: string): string { return a + b }
+}
+`
+    expect(lines(source, staticsNotDual)).toEqual([4, 5, 6, 7, 10])
+  })
+
+  it("passes a dual static, a typed static, an instance method, a one-value static, a hook and an inner class", () => {
+    const source = `import { dual } from "effect/Function"
+export class Csv {
+  private constructor() {}
+  static readonly parseResult: {
+    (text: string, options: number): string
+    (options: number): (text: string) => string
+  } = dual(2, (text: string, options: number): string => text)
+  static readonly typed: (a: number, b: number) => number = (a, b) => a + b
+  static one(a: number): number { return a }
+  static readonly none = 1
+  static get both(): number { return 1 }
+  join(a: string, b: string): string { return a + b }
+  static useThing(a: number, b: number): number { return a + b }
+  static withThis(this: unknown, a: number): number { return a }
+}
+const outer = (a: number): number => {
+  class Inner { static add(x: number, y: number): number { return x + y } }
+  return Inner.add(a, a)
+}
+`
+    expect(lines(source, staticsNotDual)).toEqual([])
   })
 })
 
