@@ -12,7 +12,6 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Types from "effect/Types"
 import * as Headers from "effect/http/Headers"
@@ -50,16 +49,9 @@ export const requestSourceOf = ({
     )
   })
 
-/** Logs a refused cross-site request with where the browser said it came from. */
+/** Logs a refused cross-site request with where the browser said it came from (`RequestSource.said`). */
 export const logRefused = (source: RequestSource) =>
-  Effect.logWarning("Refused a write from another site").pipe(
-    Effect.annotateLogs(
-      R.getSomes({
-        "http.origin": source.origin,
-        "http.sec_fetch_site": source.fetchSite
-      })
-    )
-  )
+  Effect.logWarning("Refused a write from another site").pipe(Effect.annotateLogs(RequestSource.said(source)))
 
 /** The `SameOrigin` middleware: refuses a cross-site write with `CrossSiteRequest` (403) before identity is read. */
 export const SameOriginLive = Layer.succeed(

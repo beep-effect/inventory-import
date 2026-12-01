@@ -45,16 +45,25 @@ import { utf8Bytes, valueBytes } from "./pieces.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
+/**
+ * A JSON text that fits one column: within the characters the browser cuts its pieces to (`maxChunkChars`), and within
+ * the bytes D1 holds in a value (`valueBytes`). A piece of "€" stays under the first and passes the second: each is
+ * three bytes. Anything longer is the person's `tooLong` sentence, said before the write; the insert binds through it
+ * too, so a statement never sends D1 a value it would refuse.
+ */
+const OneValue = S.String.check(
+  S.isMaxLength(maxChunkChars),
+  S.makeFilter((json: string) => utf8Bytes(json) <= valueBytes, {
+    identifier: "WithinValueBytes",
+    description: "No more bytes than D1 holds in one value"
+  })
+).annotate({ identifier: "OneValue", description: "A JSON text that fits one D1 value" })
+
 /** The guards a batch's writes share, and the upload's members. */
 export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadChunks">) => {
-  const { sql, batch, run, random, now, acting, RowsJson, Ids, Scope, UploadScope, findUploadChunks } = deps
+  const { sql, batch, run, random, now, RowsJson, Ids, Scope, UploadScope, findUploadChunks } = deps
 
-  /**
-   * Whether a value fits one column: within the characters the browser cuts its pieces to (`maxChunkChars`), and within
-   * the bytes D1 holds in a value (`valueBytes`). A piece of "€" stays under the first and passes the second: each is
-   * three bytes. Anything longer is the person's `tooLong` sentence, never D1's refusal.
-   */
-  const fitsOneValue = (json: string): boolean => json.length <= maxChunkChars && utf8Bytes(json) <= valueBytes
+  const fitsOneValue = S.is(OneValue)
 
   // -- Guards every write of a batch shares ----------------------------------------------------------------
 
@@ -89,7 +98,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
     execute: (r) => sql`DELETE FROM importUpload WHERE organizationId = ${r.org} AND createdAt < ${r.before}`
   })
   const insertUpload = D1.statement({
-    Request: S.Struct({ ...UploadInsert.fields, headJson: S.toEncoded(StagedHeadJson) }),
+    Request: S.Struct({ ...UploadInsert.fields, headJson: OneValue }),
     Result: NoRows,
     execute: (r) => sql`INSERT INTO importUpload (id, organizationId, actorId, actorName, requestKey, fileName,
           headJson, rowCount, chunkCount, createdAt)
@@ -219,7 +228,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
         dropAbandonedChunks(AbandonedBefore.make({ org, before }, { disableChecks: true })),
         dropAbandonedUploads(AbandonedBefore.make({ org, before }, { disableChecks: true })),
         insertUpload({
-          ...acting(actor),
+          ...Acting.ofMember(actor),
           id,
           key,
           fileName: head.fileName,
@@ -243,7 +252,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
       ...UploadScope.fields,
       seq: S.Int,
       rowCount: S.Int,
-      rows: S.toEncoded(RowsJson)
+      rows: OneValue
     }),
     Result: NoRows,
     // The first copy of a piece stays: a retry carries the same rows, and a different second copy would be a
@@ -318,7 +327,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
   })
   const uploadedLine = D1.statement({
     Request: S.Struct({
-      ...Acting,
+      ...Acting.fields,
       upload: S.String,
       activity: S.String,
       detail: S.String,
@@ -359,7 +368,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
         draftFromUpload({ ...scope, at, needsAtStart }),
         chunksFromUpload(scope),
         uploadedLine({
-          ...acting(actor),
+          ...Acting.ofMember(actor),
           upload: upload.id,
           activity,
           detail: `${upload.fileName}: ${upload.rowCount} rows staged, nothing imported yet`,

@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -15,17 +16,17 @@ import { RevertedFile } from "./Reverts.schema.ts"
 /**
  * Each file whose head copy is the copy before one of the base's recent changes to it, with the newest such change.
  *
- * @example revertedFiles([FileHistory { file: "a.md", head: "x", base: "y", earlier: [{ commit: "c", before: "x" }] }])
+ * @example revertedFiles([FileHistory { file: "a.md", head: O.some("x"), base: O.some("y"), earlier: [{ commit: "c", before: "x" }] }])
  * // [RevertedFile { file: "a.md", commit: "c" }]
  * @category rules
  */
 export const revertedFiles = (histories: ReadonlyArray<FileHistory>): ReadonlyArray<RevertedFile> =>
   A.flatMap(histories, (history) =>
-    history.head === history.base
+    Eq.equals(history.head, history.base)
       ? []
       : O.toArray(
           O.map(
-            A.findFirst(history.earlier, (copy) => copy.before === history.head),
+            A.findFirst(history.earlier, (copy) => O.exists(history.head, (head) => head === copy.before)),
             (copy) => RevertedFile.make({ file: history.file, commit: copy.commit, subject: copy.subject })
           )
         )

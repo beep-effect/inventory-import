@@ -38,7 +38,6 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Scope as ImportScope, ImportStoreKit } from "../ImportStore.adapter.ts"
-import { lineOf } from "./auditLine.ts"
 import type { ImportReads } from "./importReads.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
@@ -208,17 +207,17 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
 
   const takeBack = Effect.fn("Imports.takeBack")(
     function* (write: TakeBackWrite): Effect.fn.Return<TookBack, D1Error> {
-      const audit = lineOf(write.audit)
+      const audit = write.audit
       const confirms = write.confirms
       const scope = TakeBackScope.make(
         {
-          org: audit.org,
-          actor: audit.actor,
-          name: audit.name,
+          org: audit.organizationId,
+          actor: audit.actorId,
+          name: audit.actorName,
           id: write.draft,
           takeBack: write.takeBack,
           confirms,
-          at: audit.at
+          at: audit.createdAt
         },
         { disableChecks: true }
       )
@@ -261,15 +260,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         const events = A.flatMap(confirms, (row): ReadonlyArray<ImportEvent> => {
           const group = O.flatMap(row.takeBackId, (id) => R.get(groups, id))
           return [
-            ImportEvent.cases.Confirmed.make({
-              batchId: row.id,
-              by: row.confirmedByName,
-              at: row.confirmedAt,
-              created: row.created,
-              updated: row.updated,
-              already: row.already,
-              notImported: row.notImported
-            }),
+            row.confirmed,
             // A take-back stamps who and when in one statement: an event is said only when both are stored.
             ...(O.isNone(row.attribution) || O.isNone(group) || group.value[0].row !== row
               ? []
@@ -364,28 +355,18 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         (SELECT COUNT(*) ${changedReplaced(r, false)}) AS keptReplaced`
   })
 
-  /** An item someone changed, as `changedItems` reads it: the fields `ChangedItem` is made of. */
-  type ChangedRow = Pick<ChangedItem, "sku" | "name" | "changedBy" | "changedAt">
   /** The five reads `takeBackState` is made of, as one batch hands them back. */
   type StateRows = {
     readonly confirms: ReadonlyArray<{ readonly id: ConfirmId }>
     readonly removable: ReadonlyArray<{ readonly n: number }>
     readonly restorable: ReadonlyArray<{ readonly n: number }>
-    readonly changed: ReadonlyArray<ChangedRow>
-    readonly kept: ReadonlyArray<ChangedRow>
+    readonly changed: ReadonlyArray<ChangedItem>
+    readonly kept: ReadonlyArray<ChangedItem>
   }
   // What a take-back would do now, from the five reads of one batch: the confirms in force, the two counts, and the
   // changed and kept items, 20 of each by name.
   const stateOf = Effect.fnUntraced(function* (rows: StateRows): Effect.fn.Return<TakeBackState> {
-    const named = (found: ReadonlyArray<ChangedRow>) =>
-      A.map(A.take(found, changedItemsShown), (row) =>
-        ChangedItem.make({
-          sku: row.sku,
-          name: row.name,
-          changedBy: row.changedBy,
-          changedAt: row.changedAt
-        })
-      )
+    const named = A.take(changedItemsShown)
     return TakeBackState.make({
       confirms: A.map(rows.confirms, (row) => row.id),
       removable: yield* O.match(A.head(rows.removable), {
@@ -456,16 +437,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
           onNone: () => Effect.die(Invariant.make({ message: "take-back counts returned no row" })),
           onSome: Effect.succeed
         })
-        return TakeBackPreviewRead.make({
-          removable: state.removable,
-          restorable: state.restorable,
-          changed: state.changed,
-          changedCount: state.changedCount,
-          kept: state.kept,
-          keptCount: state.keptCount,
-          changedCreatedCount: split.kept,
-          changedReplacedCount: split.keptReplaced
-        })
+        return TakeBackPreviewRead.fromState({ state, counts: split })
       },
       storageRefused({ step: "Imports.takeBackPreview", during: "read" })
     )
