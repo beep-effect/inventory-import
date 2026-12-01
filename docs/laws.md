@@ -254,9 +254,12 @@ total. A file carried on main is a source like any other, so a file split again 
 one. Once the change merges, `from` has done its work, judged against where the branch left main on a push too: it
 may be taken off, `bun run beep laws lower` takes it off, and it must be off in the change that next changes the
 line's number (the law then says to write the number alone). A line left as main has it keeps its `from` without a
-word, so no other change turns red for it. Only the ledgers that hold a number a file follow a split: the
-unsafe-asserts ledger (a count by reason) and `defaults-baseline.json` follow a rename git sees and nothing else, so a
-split of a file either lists is Benjamin's to settle.
+word, so no other change turns red for it. The ledgers that hold a number a file follow a split, and so does
+`defaults-baseline.json` (2026-12-01, after a split met a new baseline and turned main red): its carried line is
+`{ "held": [2, 0, 0, 0], "from": ["packages/x/src/Big.tsx"] }`, and the files carried from main's lines may hold together
+no more of each kind than those lines, less what the old files, and any file git sees renamed from them, still hold.
+The unsafe-asserts ledger (a count by reason) follows a rename git sees and nothing else, so a split of a file it lists
+is Benjamin's to settle.
 
 **How a ledger rises once for a new rule** (`Laws/internal/ledger.ts`, `readsAgainst`; its tests are
 `packages/tooling/tool/cli/test/LedgerReads.test.ts`). A law of several rules counts every one in the same number a
