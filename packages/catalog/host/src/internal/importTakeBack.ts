@@ -38,7 +38,6 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Scope as ImportScope, ImportStoreKit } from "../ImportStore.adapter.ts"
-import { lineOf } from "./auditLine.ts"
 import type { ImportReads } from "./importReads.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
@@ -208,17 +207,17 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
 
   const takeBack = Effect.fn("Imports.takeBack")(
     function* (write: TakeBackWrite): Effect.fn.Return<TookBack, D1Error> {
-      const audit = lineOf(write.audit)
+      const audit = write.audit
       const confirms = write.confirms
       const scope = TakeBackScope.make(
         {
-          org: audit.org,
-          actor: audit.actor,
-          name: audit.name,
+          org: audit.organizationId,
+          actor: audit.actorId,
+          name: audit.actorName,
           id: write.draft,
           takeBack: write.takeBack,
           confirms,
-          at: audit.at
+          at: audit.createdAt
         },
         { disableChecks: true }
       )

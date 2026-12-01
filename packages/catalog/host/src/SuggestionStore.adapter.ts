@@ -40,7 +40,7 @@ import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/Suggestion
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
-import { auditLine, lineOf } from "./internal/auditLine.ts"
+import { auditLine } from "./internal/auditLine.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 // A suggestion as its table's columns hold it; `suggestionFromStored` reads it and `suggestionToStored` writes it.
@@ -145,16 +145,16 @@ export const SuggestionStoreD1 = Layer.effect(
 
     const store: SuggestionStoreShape["store"] = Effect.fn("Suggestions.store")(
       function* (write: StoreSuggestions): Effect.fn.Return<ReadonlyArray<Suggestion>, D1Error> {
-        const audit = lineOf(write.audit)
+        const audit = write.audit
         // One batch: the audit line and every suggestion land together or not at all.
         const answers = yield* batch([
           line(audit),
           ...A.map(write.suggestions, (suggestion) =>
             insert({
-              org: audit.org,
+              org: audit.organizationId,
               importId: write.draft,
-              actor: audit.actor,
-              at: audit.at,
+              actor: audit.actorId,
+              at: audit.createdAt,
               row: Stored.make(suggestionToStored(suggestion), { disableChecks: true })
             })
           )

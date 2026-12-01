@@ -56,7 +56,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
+import { ItemRow, StoredItemFromRow, itemColumns } from "./internal/itemRow.ts"
 import { ownValue } from "./internal/ownValue.ts"
 import { stockingColumns, stockingToColumns } from "./internal/stockingColumns.ts"
 import type { StorageFailure } from "./internal/storage.ts"
@@ -197,14 +197,42 @@ const PageCount = S.Array(S.Struct({ n: S.Int })).annotate({
 const Counts = S.Array(S.Struct({ value: S.String, count: S.Int })).annotate({
   description: "Each value in use and how many items have it"
 })
-const Totals = S.Array(
+class TotalsColumns extends S.Opaque<TotalsColumns, { readonly brand: unique symbol }>()(
   S.Struct({
     total: S.Int,
     quantityMin: S.OptionFromNullOr(S.Finite),
     quantityMax: S.OptionFromNullOr(S.Finite),
     costMin: S.OptionFromNullOr(S.Finite),
     costMax: S.OptionFromNullOr(S.Finite)
+  }).annotate({ description: "The totals row: how many items, and each range's lowest and highest as two columns" })
+) {}
+class Range extends S.Opaque<Range, { readonly brand: unique symbol }>()(
+  S.Struct({ min: S.Option(S.Finite), max: S.Option(S.Finite) }).annotate({
+    description: "The lowest and highest of a number the items hold, none when no item holds one"
   })
+) {}
+// The totals row read as the facets' summary: the count, and each range as its lowest and highest.
+const Totals = S.Array(
+  TotalsColumns.pipe(
+    S.decodeTo(
+      S.Struct({ total: S.Int, quantityOnHand: Range, unitCost: Range }),
+      SchemaTransformation.transform({
+        decode: ({ total, quantityMin, quantityMax, costMin, costMax }) => ({
+          total,
+          quantityOnHand: { min: quantityMin, max: quantityMax },
+          unitCost: { min: costMin, max: costMax }
+        }),
+        encode: ({ total, quantityOnHand, unitCost }) =>
+          TotalsColumns.make({
+            total,
+            quantityMin: quantityOnHand.min,
+            quantityMax: quantityOnHand.max,
+            costMin: unitCost.min,
+            costMax: unitCost.max
+          })
+      })
+    )
+  )
 ).annotate({ description: "How many items there are, and the lowest and highest quantity and price (cents)" })
 class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique symbol }>()(
   S.Struct({ org: OrganizationId, perPage: S.Int, offset: S.Int }).annotate({
@@ -314,14 +342,22 @@ export const ItemStoreD1 = Layer.effect(
       ])
     )
     const pageRows: {
-      (order: Statement.Fragment): (narrowed: Narrowed) => (request: PageRequest) => Pending<ReadonlyArray<ItemRow>>
-      (narrowed: Narrowed, order: Statement.Fragment): (request: PageRequest) => Pending<ReadonlyArray<ItemRow>>
+      (
+        order: Statement.Fragment
+      ): (narrowed: Narrowed) => (request: PageRequest) => Pending<ReadonlyArray<StoredItemFromRow>>
+      (
+        narrowed: Narrowed,
+        order: Statement.Fragment
+      ): (request: PageRequest) => Pending<ReadonlyArray<StoredItemFromRow>>
     } = dual(
       2,
-      (narrowed: Narrowed, order: Statement.Fragment): ((request: PageRequest) => Pending<ReadonlyArray<ItemRow>>) =>
+      (
+        narrowed: Narrowed,
+        order: Statement.Fragment
+      ): ((request: PageRequest) => Pending<ReadonlyArray<StoredItemFromRow>>) =>
         D1.statement({
           Request: PageRequest,
-          Result: S.Array(ItemRow),
+          Result: S.Array(StoredItemFromRow),
           execute: (r) => sql`SELECT ${itemColumns(sql)}
           FROM item WHERE ${scoped(r.org, narrowed)} ORDER BY ${order} LIMIT ${r.perPage} OFFSET ${r.offset}`
         })
@@ -707,10 +743,7 @@ export const ItemStoreD1 = Layer.effect(
           onNone: () => Effect.die(Invariant.make({ message: "item count returned no row" })),
           onSome: (row) => Effect.succeed(row.n)
         })
-        return ItemPage.make(
-          { data: A.map(data, storedItem), total, pageCount: Math.ceil(total / self.perPage) },
-          { disableChecks: true }
-        )
+        return ItemPage.make({ data, total, pageCount: Math.ceil(total / self.perPage) }, { disableChecks: true })
       }, pageSpan)
     )
 
@@ -726,23 +759,14 @@ export const ItemStoreD1 = Layer.effect(
         // An aggregate without GROUP BY always answers one row.
         const answered = A.head(summaries)
         if (O.isNone(answered)) return yield* Effect.die(Invariant.make({ message: "the totals answered no row" }))
-        const summary = answered.value
-        return {
-          total: summary.total,
-          category,
-          uom,
-          isActive,
-          lotTracked,
-          quantityOnHand: { min: summary.quantityMin, max: summary.quantityMax },
-          unitCost: { min: summary.costMin, max: summary.costMax }
-        }
+        return { ...answered.value, category, uom, isActive, lotTracked }
       },
       storageRefused({ step: "Items.facets", during: "read" })
     )
 
     const findItem = SqlSchema.findOneOption({
       Request: S.Struct({ org: OrganizationId, id: S.String }),
-      Result: ItemRow,
+      Result: StoredItemFromRow,
       execute: ({ org, id }) => sql`SELECT ${itemColumns(sql)} FROM item WHERE organizationId = ${org} AND id = ${id}`
     })
     // True while the item is at the revision the edit was made on and holds something other than the edit says.
@@ -760,7 +784,7 @@ export const ItemStoreD1 = Layer.effect(
     })
     const editItem = D1.statement({
       Request: EditRequest,
-      Result: S.Array(ItemRow),
+      Result: S.Array(StoredItemFromRow),
       execute: (r) => sql`UPDATE item SET
           ${sql.join(", ", false)(A.map(R.toEntries(r.edit.columns), ([column, value]) => sql`${sql(column)} = ${value}`))},
           revision = revision + 1, updatedById = ${r.actor}, updatedBy = ${r.name}, updatedAt = ${r.at}
@@ -786,11 +810,11 @@ export const ItemStoreD1 = Layer.effect(
           )
           const [, edited] = yield* batch([editedLine(request), editItem(request)])
           const written = A.head(edited)
-          if (O.isSome(written)) return EditOutcome.cases.Edited.make({ item: storedItem(written.value) })
+          if (O.isSome(written)) return EditOutcome.cases.Edited.make({ item: written.value })
           // Nothing was written: the item is gone, already says what the edit says, or was changed by someone else.
           const now = yield* findItem({ org: actor.organizationId, id: self })
           if (O.isNone(now)) return EditOutcome.cases.Missing.make({})
-          const stored = storedItem(now.value)
+          const stored = now.value
           return sameAsEdit(stored, change)
             ? EditOutcome.cases.Same.make({ item: stored })
             : EditOutcome.cases.Changed.make({ item: stored })
