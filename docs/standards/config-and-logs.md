@@ -72,10 +72,11 @@ status: stable
 ## Traces
 
 - **A span attribute's key comes from the one registry**, `SpanKey` of `@beep/observability/Keys`: OpenTelemetry's
-  name where one exists (`db.*`, `gen_ai.*`, `http.*`, `error.type`), and `import.`, `upload.`, `items.`, `auth.`
-  and `app.` otherwise. A key holds an id, a count, a size or a word from a fixed set, never row content, search
-  text, a name or a secret. Row counts use the five outcome words (`import.rows.ready`, `.needs_a_decision`,
-  `.cannot_import`, `.left_out`, `.already_there`). Check: `SpanAttributes` makes another key a type error (a
+  name where one exists (`db.*`, `gen_ai.*`, `http.*`, `error.type`), the domain library's own where our span says
+  what its spans say (`domain.correlation_id`), and `import.`, `upload.`, `items.`, `auth.` and `app.` otherwise. A
+  key holds an id, a count, a size or a word from a fixed set, never row content, search text, a name or a secret.
+  Row counts use the five outcome words (`import.rows.ready`, `.needs_a_decision`, `.cannot_import`, `.left_out`,
+  `.already_there`). Check: `SpanAttributes` makes another key a type error (a
   `@ts-expect-error` in `test/Keys.test.ts` of the package holds it).
 - **A metric label comes from the subset** `MetricLabel`: bounded words only, never an id. Check: the same test
   holds that every label is a span key and none ends `.id`.
@@ -83,8 +84,10 @@ status: stable
   trailing-transform position of `Effect.fn`: `Span.before` for what is known before the work, `Span.after` for
   what only the answer knows, `Span.outcome` for `app.outcome` (`ok`, `refused`, `defect`, `interrupted`) and
   `error.type` (a typed failure's name, never its message). `Span.outcome` goes after `Effect.orDie`, so it says
-  what the caller gets. `Span.note` writes from inside a body what is only known part-way, and `Span.under` writes
-  on every span beneath (who acts). Check: `test/Span.test.ts` of the package reads each from a recorded span.
+  what the caller gets. `Span.note` writes from inside a body what is only known part-way, `Span.under` writes on
+  every span beneath (who acts), and `Span.onRequest` on the request's own span as well as the current one (the flow a
+  command it sent starts, `namesFlow` in `src/server/Models.service.ts`). Check: `test/Span.test.ts` of the package
+  reads each from a recorded span.
 - **No attribute is written by hand**: never `Effect.annotateCurrentSpan`, `Effect.annotateSpans` or an
   `attributes` among a span's options, which take any key. Check: `bun run span-keys:check`.
 - **The spans of an import say ids, counts, sizes and how the work ended**: an upload its rows, pieces and
