@@ -21,6 +21,7 @@ import * as Str from "effect/String"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
 import { packageFolders } from "../Laws/internal/ledger.ts"
 import {
   baseCandidates,
@@ -84,7 +85,7 @@ const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
 /** The paths in a commit, with a failed git lookup treated as a missing tree. */
 const treeFiles = (commit: string) =>
   Repo.use((repo) => repo.run("git", ["ls-tree", "-r", "-z", "--name-only", commit])).pipe(
-    Effect.map((answer) => (answer.code === 0 ? A.filter(Str.split("\0")(answer.stdout), Str.isNonEmpty) : []))
+    Effect.flatMap((answer) => (answer.code === 0 ? readEntries(answer.stdout) : Effect.succeed(A.empty<string>())))
   )
 
 /** The defaults law's baseline, which a base must hold beside the ledgers. */
@@ -105,8 +106,10 @@ const runnerSetting = (name: string) =>
   )
 
 /** What a tool said on standard error, shown as the shell showed it. */
-const showStderr = (stderr: string) =>
-  Str.isNonEmpty(Str.trim(stderr)) ? Console.error(Str.trimEnd(stderr)) : Effect.void
+const showStderr = Effect.fn("Ci.showStderr")(function* (stderr: string): Effect.fn.Return<void> {
+  const said = yield* readLine(stderr)
+  if (Str.isNonEmpty(said)) yield* Console.error(Str.trimEnd(stderr))
+})
 
 /** Whether `git` with these arguments, run from the root, exits 0. */
 const gitSays = Effect.fn("Ci.gitSays")(function* (
@@ -139,7 +142,9 @@ const askedOf = Effect.fn("Ci.askedOf")(function* (input: {
   if (!holds) return BaseCandidate.make({ commit: input.commit, holds, ancestor: false })
   const ancestor = yield* gitSays(["merge-base", "--is-ancestor", input.commit, "HEAD"])
   const met = yield* repo.run("git", ["merge-base", input.commit, "HEAD"]).pipe(
-    Effect.map((answer) => (answer.code === 0 ? O.some(Str.trim(answer.stdout)) : O.none<string>())),
+    Effect.flatMap((answer) =>
+      answer.code === 0 ? Effect.asSome(readLine(answer.stdout)) : Effect.succeed(O.none<string>())
+    ),
     Effect.orElseSucceed(() => O.none<string>())
   )
   const joined = O.isSome(met) && (yield* holdsAll({ commit: met.value, laws: input.laws })) ? met : O.none<string>()

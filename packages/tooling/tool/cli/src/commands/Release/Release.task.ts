@@ -39,6 +39,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readLine } from "../../Text.schema.ts"
 import type { Compared } from "./ReleaseVersion.rules.ts"
 import type { Version } from "./ReleaseVersion.rules.ts"
 import {
@@ -435,9 +436,10 @@ const git: {
     const repo = yield* Repo
     const answer = yield* repo.run("git", args)
     if (answer.code !== 0) {
-      return yield* stop(ReleaseFinding.cases.GitFailed.make({ step, said: Str.trim(answer.stderr) }))
+      const said = yield* readLine(answer.stderr)
+      return yield* stop(ReleaseFinding.cases.GitFailed.make({ step, said }))
     }
-    return Str.trim(answer.stdout)
+    return yield* readLine(answer.stdout)
   })
 )
 
@@ -1053,7 +1055,9 @@ const asked = Effect.fn("Release.asked")(function* (
 > {
   const repo = yield* Repo
   const answer = yield* repo.run("git", args)
-  return { code: answer.code, printed: Str.trim(answer.stdout), raw: answer.stdout, said: Str.trim(answer.stderr) }
+  const printed = yield* readLine(answer.stdout)
+  const said = yield* readLine(answer.stderr)
+  return { code: answer.code, printed, raw: answer.stdout, said }
 })
 
 /** Whether a file is in a commit's tree. `None` when git could not say. */
