@@ -30,8 +30,9 @@ import { registryOnTestClock, registryStart } from "./support/catalog.ts"
 const browser = vi.hoisted(() => {
   const replaced: Array<string> = []
   const at = { pathname: "/items", search: "" }
-  const go = (_state: unknown, _title: string, to: string) => {
-    const url = new URL(to, "http://localhost")
+  // The browser's History sets the order: state, title, then the address.
+  const go: History["pushState"] = (_state, _title, to) => {
+    const url = new URL(String(to), "http://localhost")
     at.pathname = url.pathname
     at.search = url.search
   }

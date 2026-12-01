@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { onTestFinished, vi } from "vitest"
@@ -69,10 +70,16 @@ describe("a conversation kept as version 1", () => {
       }
     })
     // As version 1 wrote it: each request with its change, its words and what takes it back, who answered as a name.
-    const entry = (answeredBy: string, note: string) =>
-      `{"id":"ask-1","prompt":"hide cost","outcome":"applied","answeredBy":${answeredBy},"note":${note},"reason":null,` +
-      `"applied":[{"change":{"kind":"hide","column":"cost"},"label":"Hid Cost","patch":{"visibility":{"cost":true}},` +
-      `"removed":false}],"undone":false}`
+    const entry: {
+      (note: string): (answeredBy: string) => string
+      (answeredBy: string, note: string): string
+    } = dual(
+      2,
+      (answeredBy: string, note: string): string =>
+        `{"id":"ask-1","prompt":"hide cost","outcome":"applied","answeredBy":${answeredBy},"note":${note},"reason":null,` +
+        `"applied":[{"change":{"kind":"hide","column":"cost"},"label":"Hid Cost","patch":{"visibility":{"cost":true}},` +
+        `"removed":false}],"undone":false}`
+    )
     const entries = A.join(
       [
         entry(`"Rules"`, `"No AI key is set up."`),

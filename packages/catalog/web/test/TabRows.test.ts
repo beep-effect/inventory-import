@@ -74,36 +74,38 @@ const browser = vi.hoisted(() => {
 
   const closed = false
   // An erase reaches the storage every tab reads a moment later, as another tab's copy lags behind it in a browser.
-  const storage = (of: () => Record<string, string>) => ({
-    getItem: (key: string) => StorageTwin.getItem(of(), key),
-    setItem: (key: string, value: string) => {
-      of()[key] = value
-    },
-    removeItem: (key: string) => {
-      const from = of()
-      const was = from[key]
-      // The erase reaches the shared copy two microtasks later.
-      queueMicrotask(() =>
-        queueMicrotask(() => {
-          // Written again since: the later write stands.
-          if (from[key] === was) delete from[key]
-        })
-      )
-    },
-    key: (index: number) => {
-      let at = 0
-      for (const key in of()) {
-        if (at === index) return key
-        at += 1
+  // The browser's Storage sets the order of its members.
+  const storage = (of: () => Record<string, string>) =>
+    ({
+      getItem: (key: string) => StorageTwin.getItem(of(), key),
+      setItem: (key: string, value: string) => {
+        of()[key] = value
+      },
+      removeItem: (key: string) => {
+        const from = of()
+        const was = from[key]
+        // The erase reaches the shared copy two microtasks later.
+        queueMicrotask(() =>
+          queueMicrotask(() => {
+            // Written again since: the later write stands.
+            if (from[key] === was) delete from[key]
+          })
+        )
+      },
+      key: (index: number) => {
+        let at = 0
+        for (const key in of()) {
+          if (at === index) return key
+          at += 1
+        }
+        return null
+      },
+      get length() {
+        let count = 0
+        for (const key in of()) if (Str.isNonEmpty(key)) count += 1
+        return count
       }
-      return null
-    },
-    get length() {
-      let count = 0
-      for (const key in of()) if (Str.isNonEmpty(key)) count += 1
-      return count
-    }
-  })
+    }) satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
   Object.assign(globalThis, {
     window: {
       location: { pathname: "/", search: "" },
@@ -161,7 +163,10 @@ type Tab = {
   readonly registry: AtomRegistry.AtomRegistry
   readonly review: typeof ReviewDraft
   readonly open: (id: ImportId) => () => void
-  readonly decide: (id: ImportId, rowId: string, to: typeof out) => void
+  readonly decide: {
+    (rowId: string, to: typeof out): (id: ImportId) => void
+    (id: ImportId, rowId: string, to: typeof out): void
+  }
   readonly lines: (id: ImportId) => Record<
     string,
     {
@@ -290,11 +295,12 @@ const tab: {
               registry.mount(review.reviewLocal(id))
               return registry.mount(review.followDraft(id))
             },
-            decide: (id: ImportId, rowId: string, to: typeof out) =>
+            decide: dual(3, (id: ImportId, rowId: string, to: typeof out): void =>
               registry.set(
                 review.draftEvents(id),
                 machine.DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(to) } })
-              ),
+              )
+            ),
             /** The lines above the review, each row's: its sides, as decision and whether this tab's, and theirs. */
             lines: (id: ImportId) =>
               R.map(registry.get(review.reviewLines(id)), (line) => ({

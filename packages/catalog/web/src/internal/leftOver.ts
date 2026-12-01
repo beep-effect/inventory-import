@@ -170,11 +170,15 @@ export const lineWords = (input: {
         ? ` decided since by someone else or another tab: ${decisionWords(decision)}.`
         : ` saved now: ${decisionWords(decision)}.`
   })
-  const pick = (side: Side, label: string): LineAction =>
+  const pick: {
+    (label: string): (side: Side) => LineAction
+    (side: Side, label: string): LineAction
+  } = dual(2, (side: Side, label: string): LineAction =>
     LineAction.make({
       keep: Keep.cases.Side.make({ decision: side.decision }),
       label
     })
+  )
   const picks: ReadonlyArray<LineAction> = [
     ...A.flatMap(A.fromOption(here), (side) =>
       Side.isGood(side) && !canDecide

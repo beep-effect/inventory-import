@@ -496,6 +496,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const writes: Array<string> = []
     const saved = MutableHashMap.empty<string, string>()
+    // The browser's Storage sets the order of its members.
     const storage = {
       get length() {
         return MutableHashMap.size(saved)
@@ -516,7 +517,7 @@ it.effect(
       removeItem: (key: string) => {
         MutableHashMap.remove(saved, key)
       }
-    }
+    } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
     // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
     // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
     yield* Effect.acquireRelease(

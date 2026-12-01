@@ -114,11 +114,15 @@ export const answeringStray: {
     onSome: (stray) => {
       const rows = changesOf(stray.rows)
       const stored = storedOf(rows, event)
-      const also = (side: DraftState.Side, rowId: string): DraftState.Side =>
+      const also: {
+        (rowId: string): (side: DraftState.Side) => DraftState.Side
+        (side: DraftState.Side, rowId: string): DraftState.Side
+      } = dual(2, (side: DraftState.Side, rowId: string): DraftState.Side =>
         O.match(R.get(stored, rowId), {
           onNone: () => side,
           onSome: (one) => DraftState.Side.make({ ...side, seen: DraftState.eachDecision([...side.seen, one]) })
         })
+      )
       const moved: DraftState.Draft = {
         ...withoutStray(draft, event.id),
         flight: O.map(draft.flight, (flight) => ({ ...flight, rows: R.map(flight.rows, also) })),

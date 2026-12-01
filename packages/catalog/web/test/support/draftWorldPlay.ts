@@ -209,8 +209,12 @@ const enabledIn: {
   const reading = draft.onScreen && O.isSome(draft.held)
   const seen = regionShows(world)
   const pairs = A.flatMap(rows, (row) => A.map(tos, (to) => ({ row, to })))
-  const when = (condition: boolean, ...commands: ReadonlyArray<Command>): ReadonlyArray<Command> =>
+  const when: {
+    (commands: ReadonlyArray<Command>): (condition: boolean) => ReadonlyArray<Command>
+    (condition: boolean, commands: ReadonlyArray<Command>): ReadonlyArray<Command>
+  } = dual(2, (condition: boolean, commands: ReadonlyArray<Command>): ReadonlyArray<Command> =>
     condition ? commands : []
+  )
   const decides = A.filter(pairs, ({ row, to }) => reading && !Eq.equals(over(seen, change(row, to)), seen))
   const others = A.filter(
     pairs,
@@ -218,16 +222,20 @@ const enabledIn: {
       world.current.server.open &&
       !Eq.equals(over(world.current.server.decisions, change(row, to)), world.current.server.decisions)
   )
-  const each = (of: (save: Save) => boolean, make: (which: "first" | "last") => Command): ReadonlyArray<Command> =>
+  const each: {
+    (make: (which: "first" | "last") => Command): (of: (save: Save) => boolean) => ReadonlyArray<Command>
+    (of: (save: Save) => boolean, make: (which: "first" | "last") => Command): ReadonlyArray<Command>
+  } = dual(2, (of: (save: Save) => boolean, make: (which: "first" | "last") => Command): ReadonlyArray<Command> =>
     A.flatMap(world.current.saves.length > 1 ? (["first", "last"] as const) : (["last"] as const), (which) =>
       O.exists(saveOf(world, which), of) ? [make(which)] : []
     )
+  )
   const unanswered = (save: Save): boolean => O.isNone(save.answer)
   const C = Command.cases
   const kinds: ReadonlyArray<ReadonlyArray<Command>> = [
     A.map(decides, (pair): Command => C.Decide.make(pair)),
     A.map(others, (pair): Command => C.SomeoneElse.make(pair)),
-    when(world.current.server.open, C.Match.make({})),
+    when(world.current.server.open, [C.Match.make({})]),
     world.current.server.open ? each(unanswered, (which) => C.ServerTakesSave.make({ which })) : [],
     each(
       (save) => O.isSome(save.answer),
@@ -238,20 +246,20 @@ const enabledIn: {
       (which) => C.SaveFails.make({ which })
     ),
     each(unanswered, (which) => C.SaveRefused.make({ which })),
-    when(!R.isEmptyReadonlyRecord(draft.unsent), C.SaveAgain.make({})),
-    when(draft.onScreen, C.ReturnToTab.make({})),
-    when(O.exists(world.current.read, O.isNone), C.ServerTakesRead.make({})),
-    when(O.exists(world.current.read, O.isSome), C.ReadArrives.make({})),
-    when(world.current.late.length < 2, C.OtherAnswerSent.make({})),
-    when(A.isReadonlyArrayNonEmpty(world.current.late), C.OtherAnswerArrives.make({})),
-    when(draft.onScreen, C.Leave.make({})),
-    when(!draft.onScreen, C.ComeBack.make({}), C.ComeBackQuickly.make({})),
+    when(!R.isEmptyReadonlyRecord(draft.unsent), [C.SaveAgain.make({})]),
+    when(draft.onScreen, [C.ReturnToTab.make({})]),
+    when(O.exists(world.current.read, O.isNone), [C.ServerTakesRead.make({})]),
+    when(O.exists(world.current.read, O.isSome), [C.ReadArrives.make({})]),
+    when(world.current.late.length < 2, [C.OtherAnswerSent.make({})]),
+    when(A.isReadonlyArrayNonEmpty(world.current.late), [C.OtherAnswerArrives.make({})]),
+    when(draft.onScreen, [C.Leave.make({})]),
+    when(!draft.onScreen, [C.ComeBack.make({}), C.ComeBackQuickly.make({})]),
     A.flatMap(R.keys(draft.lines), (row) => {
       if (!isRow(row)) return []
       return A.map(["theirs", "first", "second"] as const, (which): Command => C.Settle.make({ row, which }))
     }),
-    when(R.keys(draft.lines).length > 1, C.SettleAll.make({ which: "theirs" }), C.SettleAll.make({ which: "first" })),
-    when(may.tabs, C.Reload.make({})),
+    when(R.keys(draft.lines).length > 1, [C.SettleAll.make({ which: "theirs" }), C.SettleAll.make({ which: "first" })]),
+    when(may.tabs, [C.Reload.make({})]),
     may.tabs ? each(unanswered, (which) => C.SaveSignedOut.make({ which })) : [],
     may.tabs && draft.onScreen
       ? A.flatMap(pairs, (pair) =>
@@ -260,19 +268,18 @@ const enabledIn: {
           )
         )
       : [],
-    when(may.tabs && O.isSome(world.current.kept) && pending(draft).length > 1, C.Removed.make({})),
-    when(may.confirms && reading && draft.confirm === "idle", C.PressConfirm.make({})),
-    when(
-      O.exists(world.current.confirm, (confirm) => O.isNone(confirm.answer)) && world.current.server.open,
+    when(may.tabs && O.isSome(world.current.kept) && pending(draft).length > 1, [C.Removed.make({})]),
+    when(may.confirms && reading && draft.confirm === "idle", [C.PressConfirm.make({})]),
+    when(O.exists(world.current.confirm, (confirm) => O.isNone(confirm.answer)) && world.current.server.open, [
       C.ServerTakesConfirm.make({})
-    ),
+    ]),
     when(
       O.exists(world.current.confirm, (confirm) => O.isSome(confirm.answer)),
-      C.ConfirmAnswers.make({})
+      [C.ConfirmAnswers.make({})]
     ),
-    when(O.isSome(world.current.confirm), C.ConfirmFails.make({})),
-    when(may.elsewhere && world.current.server.open, C.SomeoneConfirms.make({})),
-    when(may.elsewhere && !world.current.server.open, C.SomeoneReopens.make({}))
+    when(O.isSome(world.current.confirm), [C.ConfirmFails.make({})]),
+    when(may.elsewhere && world.current.server.open, [C.SomeoneConfirms.make({})]),
+    when(may.elsewhere && !world.current.server.open, [C.SomeoneReopens.make({})])
   ]
   return A.filter(kinds, A.isReadonlyArrayNonEmpty)
 })

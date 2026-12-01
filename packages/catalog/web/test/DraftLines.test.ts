@@ -480,7 +480,10 @@ describe("the confirm while a line asks", () => {
 
 describe("the lines as they are said", () => {
   const ownStart: Omit<Side, "decision"> = { ...closedStart, here: true }
-  const own = (decision: O.Option<Decision>, parts: Omit<Side, "decision">): Side => Side.make({ ...parts, decision })
+  const own: {
+    (parts: Omit<Side, "decision">): (decision: O.Option<Decision>) => Side
+    (decision: O.Option<Decision>, parts: Omit<Side, "decision">): Side
+  } = dual(2, (decision: O.Option<Decision>, parts: Omit<Side, "decision">): Side => Side.make({ ...parts, decision }))
   const since = (decision: Decision): LineShown => ({
     sides: [own(O.some(decision), { ...ownStart })],
     theirs: O.some(O.some(kept)),

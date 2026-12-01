@@ -18,6 +18,7 @@ import type * as Scope from "effect/Scope"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import type { toast } from "sonner"
 import { vi } from "vitest"
 
 import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -60,7 +61,8 @@ const page = vi.hoisted(() => {
   return { said: Array<string>() }
 })
 vi.mock("sonner", () => {
-  const say = (title: string, more?: { readonly description?: string }) =>
+  // sonner's toast sets the order: the title, then what else it shows.
+  const say: (typeof toast)["error"] = (title, more) =>
     page.said.push(
       O.match(O.fromUndefinedOr(more?.description), {
         onNone: () => `${title}: `,

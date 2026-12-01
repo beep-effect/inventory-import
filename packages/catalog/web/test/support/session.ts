@@ -7,7 +7,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -125,7 +125,12 @@ export const sessionStandIn = (first: Who) => {
      * Draws `what` while the page has a member, as the sign-in gate does: let go with nobody, and drawn anew for
      * another organization.
      */
-    drawn: (registry: AtomRegistry.AtomRegistry, what: (registry: AtomRegistry.AtomRegistry) => () => void) => {
+    drawn: dual<
+      (
+        what: (registry: AtomRegistry.AtomRegistry) => () => void
+      ) => (registry: AtomRegistry.AtomRegistry) => () => void,
+      (registry: AtomRegistry.AtomRegistry, what: (registry: AtomRegistry.AtomRegistry) => () => void) => () => void
+    >(2, (registry: AtomRegistry.AtomRegistry, what: (registry: AtomRegistry.AtomRegistry) => () => void) => {
       const on: MutableRef.MutableRef<{ readonly for: string; readonly stop: (() => void) | undefined }> =
         MutableRef.make<{ readonly for: string; readonly stop: (() => void) | undefined }>({
           for: keyOfMember(O.none()),
@@ -141,6 +146,6 @@ export const sessionStandIn = (first: Who) => {
         },
         { immediate: true }
       )
-    }
+    })
   }
 }

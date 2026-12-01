@@ -110,6 +110,7 @@ describe("a notice left for another tab", () => {
         })
       )
       const kept: Record<string, string> = {}
+      // The browser's Storage sets the order of its members.
       const storage = {
         getItem: (key: string) => StorageTwin.getItem(kept, key),
         setItem: (key: string, value: string) => {
@@ -129,7 +130,7 @@ describe("a notice left for another tab", () => {
         get length() {
           return R.keys(kept).length
         }
-      }
+      } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
       const tab: Record<string, string> = { "inventory:tab": "tab-here" }
       vi.stubGlobal("window", {
         localStorage: storage,

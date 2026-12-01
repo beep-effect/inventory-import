@@ -772,6 +772,7 @@ export function ItemsPage() {
     </DataTableToolbar>
   )
   // A card has no empty lines: a value the item does not have is left off it.
+  // The cards' `blank` sets the order: the column first, then the row.
   const blank: {
     (item: StoredItem): (columnId: string) => boolean
     (columnId: string, item: StoredItem): boolean
