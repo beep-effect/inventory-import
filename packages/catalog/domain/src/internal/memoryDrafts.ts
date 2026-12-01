@@ -42,14 +42,7 @@ import {
   withTakeBacks
 } from "../Import/Rematch.rules.ts"
 import type { ChoicesSaved } from "../Import/values/ChoicesSaved.value.ts"
-import type { Decided } from "../Import/values/Decided.value.ts"
-import {
-  decisionsClosed,
-  decisionsItemsChanged,
-  decisionsMoved,
-  decisionsRematched,
-  decisionsSaved
-} from "../Import/values/Decided.value.ts"
+import { Decided } from "../Import/values/Decided.value.ts"
 import type { Draft } from "../Import/values/Draft.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
@@ -120,9 +113,10 @@ export const memoryDrafts = ({
       return yield* Ref.modify(ref, (state): readonly [Decided, CatalogState] => {
         const org = actor.organizationId
         const found = A.findFirst(state.drafts, sameDraft(org, draft.id))
-        if (O.isNone(found) || !DraftStatus.is.open(found.value.draft.status)) return [decisionsClosed, state]
+        if (O.isNone(found) || !DraftStatus.is.open(found.value.draft.status))
+          return [Decided.cases.closed.make({}), state]
         // Checked against other choices than the draft has now: a match came between, and nothing is saved.
-        if (found.value.draft.choicesJson !== draft.choicesJson) return [decisionsRematched, state]
+        if (found.value.draft.choicesJson !== draft.choicesJson) return [Decided.cases.rematched.make({}), state]
         // Its rows that waited were compared at another revision than the draft is at, or another save has named a row
         // since (one that changed nothing moves no revision): nothing is saved.
         const now = ComparedAt.make(
@@ -130,11 +124,11 @@ export const memoryDrafts = ({
           { disableChecks: true }
         )
         if (O.exists(expected, (at) => at.revision !== now.revision || at.saves !== now.saves)) {
-          return [decisionsMoved, state]
+          return [Decided.cases.moved.make({}), state]
         }
         // Judged against stored items, created rows or suggestions that changed since (a Replace or Keep-stored across a
         // re-match): nothing is saved.
-        if (!stillAsRead(read)(readNow(state, org, draft.id))) return [decisionsItemsChanged, state]
+        if (!stillAsRead(read)(readNow(state, org, draft.id))) return [Decided.cases.itemsChanged.make({}), state]
         const stored = found.value
         const differs = A.some(
           sets,
@@ -152,7 +146,7 @@ export const memoryDrafts = ({
         })
         const named = sets.length + delta.clear.length > 0
         return [
-          decisionsSaved({ revision, changed: differs || clears }),
+          Decided.cases.saved.make({ revision, changed: differs || clears }),
           mapDraft(state, org, draft.id, (entry) => ({
             ...entry,
             decisions,

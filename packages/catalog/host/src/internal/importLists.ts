@@ -26,17 +26,11 @@ import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/De
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import type { ComparedAt } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import {
-  decisionsClosed,
-  decisionsItemsChanged,
-  decisionsMoved,
-  decisionsRematched,
-  decisionsSaved
-} from "@inventory/catalog-domain/Import/values/Decided.value"
+import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import type { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
-import type { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
@@ -223,7 +217,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       scope: { readonly org: OrganizationId; readonly id: string; readonly write: string },
       read: ItemsAsRead
     ): Effect.fn.Return<ReadonlyArray<Pending<readonly []>>, S.SchemaError> {
-      if (!read.asked) return []
+      if (ItemsAsRead.guards.skipped(read)) return []
       // What a judgement read is put whatever the draft's revision: the guard that reads it is what holds the save.
       const atAnyRevision = { expected: O.none<number>(), expectedSaves: O.none<number>() }
       const keys = yield* textPieces(read.keys)
@@ -401,9 +395,11 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         if (sets.length + cleared.length === 0) {
           const open = yield* run(openRevision(Scope.make({ org, id: draft.id }, { disableChecks: true })))
           return O.match(A.head(open), {
-            onNone: () => decisionsClosed,
+            onNone: () => Decided.cases.closed.make({}),
             onSome: (row) =>
-              movedOn(row) ? decisionsMoved : decisionsSaved({ revision: row.revision, changed: false })
+              movedOn(row)
+                ? Decided.cases.moved.make({})
+                : Decided.cases.saved.make({ revision: row.revision, changed: false })
           })
         }
         const write = yield* random.uuidV4()
@@ -438,15 +434,15 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         // Only the two reads answer rows: the open draft's, before the revision was moved and after.
         const found = A.flatten(answers)
         return O.match(O.all([A.get(found, 0), A.get(found, 1)]), {
-          onNone: () => decisionsClosed,
+          onNone: () => Decided.cases.closed.make({}),
           onSome: ([before, after]) =>
             before.choicesJson !== choices
-              ? decisionsRematched
+              ? Decided.cases.rematched.make({})
               : movedOn(before)
-                ? decisionsMoved
+                ? Decided.cases.moved.make({})
                 : !before.itemsSame
-                  ? decisionsItemsChanged
-                  : decisionsSaved({ revision: after.revision, changed: after.revision > before.revision })
+                  ? Decided.cases.itemsChanged.make({})
+                  : Decided.cases.saved.make({ revision: after.revision, changed: after.revision > before.revision })
         })
       },
       storageRefused({ step: "Imports.decide", during: "write" })
@@ -474,10 +470,9 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       function* (draft: Draft, actor: Member, options: { readonly audit: boolean }): Effect.fn.Return<void, D1Error> {
         const at = yield* now
         const activity = yield* random.uuidV4()
-        const detail =
-          draft.status === "takenBack"
-            ? `${draft.fileName}: to review again after it was taken back`
-            : `${draft.fileName}: to fix the rows that were not imported`
+        const detail = DraftStatus.is.takenBack(draft.status)
+          ? `${draft.fileName}: to review again after it was taken back`
+          : `${draft.fileName}: to fix the rows that were not imported`
         const line = reopenedLine(
           ReopenRequest.make({ ...acting(actor), id: draft.id, activity, detail, at }, { disableChecks: true })
         )
