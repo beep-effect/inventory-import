@@ -55,7 +55,14 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { exactTrueOf, redactedTextOf, refusalsAsConfig, secretOf, textOf } from "./internal/Deployment.config.ts"
+import {
+  exactTrueOf,
+  inWorkflow,
+  redactedTextOf,
+  refusalsAsConfig,
+  secretOf,
+  textOf
+} from "./internal/Deployment.config.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -206,7 +213,7 @@ export const inventory = Effect.gen(function* () {
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
   // its own, kept in state. A preview is given the one every preview shares and stops without it.
   // A workflow's log is public, so a minted password is shown only to a person deploying from their own machine.
-  const inWorkflow = yield* Config.Boolean("CI").pipe(Config.withDefault(false))
+  const workflow = yield* inWorkflow
   // The setup command hands its terminal to the deploy, and a terminal is not proof of a person: it asks for the
   // password to be left out, and its owner reads it with a deploy of his own (`goals/infra/PLAN.md`).
   const hidden = yield* exactTrueOf("HIDE_TEST_ACCOUNT_PASSWORD")
@@ -219,7 +226,7 @@ export const inventory = Effect.gen(function* () {
       Alchemy.Random("TestAccountPassword", { bytes: 12 }).pipe(
         Effect.map((minted) => ({
           secret: O.some(minted.text),
-          shown: inWorkflow
+          shown: workflow
             ? "minted for this stage; not shown in a workflow's log"
             : hidden
               ? "minted for this stage; not shown in this run. Deploy the stage again yourself to read it"

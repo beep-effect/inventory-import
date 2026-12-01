@@ -21,14 +21,13 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
 
 import * as OnePassword from "@alchemy.run/1password"
 import type * as Secrets from "alchemy/Secrets"
 import { Stage } from "alchemy/Stage"
 
 import { opEnvFile, ownEnvFile, referencesIn } from "./OpReferences.rules.ts"
+import { inWorkflow } from "./internal/Deployment.config.ts"
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("OpReferences")
@@ -106,19 +105,6 @@ export class OpEnvReferences extends Data.TaggedClass("@beep/infra/SecretProvide
   readonly layer: Layer.Layer<never, OpReferencesFailure, Secrets.SecretsServices>
 }> {}
 
-/** Whether the workflow has opted out of workstation reference lookup. */
-const ReferenceCI = S.String.pipe(
-  S.decodeTo(
-    S.Boolean,
-    SchemaTransformation.transform({
-      decode: (value) => Str.isNonEmpty(value) && value !== "false" && value !== "0",
-      encode: String
-    })
-  ),
-  $I.annoteSchema("ReferenceCI", { description: "CI suppresses vault lookup unless unset, empty, false or 0" })
-)
-const referenceCI = Config.schema(ReferenceCI, "CI").pipe(Config.withDefault(false))
-
 /**
  * The references to ask 1Password for: none in a workflow, none for a variable the process already holds, none when
  * neither file is there, else the ones `op.env` and the owner's own `op.env.local` give for these names.
@@ -132,7 +118,7 @@ export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(funct
 > {
   // Alchemy puts the process environment after its secrets entries, so read it directly here.
   const processConfig = ConfigProvider.fromEnv({ preserveEmptyStrings: true })
-  const workflow = yield* referenceCI.parse(processConfig)
+  const workflow = yield* inWorkflow.parse(processConfig)
   if (workflow) return R.empty<string, string>()
   // A variable set in the shell wins over this entry anyway, so 1Password is not asked for it: a stage run by hand
   // with its secret exported needs no 1Password in its profile. Set and empty counts as set: Alchemy keeps an empty
