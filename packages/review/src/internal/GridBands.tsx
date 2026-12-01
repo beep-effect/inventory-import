@@ -15,7 +15,7 @@ import { cn } from "cn"
 import { CircleHelpIcon, SparklesIcon } from "lucide-react"
 import type * as React from "react"
 
-import { sourceWordsFor } from "@inventory/ui/ProposalSource"
+import { sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"

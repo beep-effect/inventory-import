@@ -50,7 +50,7 @@ import {
 } from "@inventory/review/ReviewDraft"
 import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords, reviewWords } from "@inventory/review/ReviewWords"
-import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource"
+import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 
 // What the review says must be true and must be enough to act on. Each test is a sentence that was wrong on a screen
 // built from this starter: a rule's suggestion called "a guess by the model", a row with no fix that said nothing
