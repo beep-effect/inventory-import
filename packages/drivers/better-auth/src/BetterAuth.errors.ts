@@ -14,12 +14,15 @@ import { minimumSecretLength } from "./internal/signingSecret.ts"
 const $I = $BetterAuthId.create("BetterAuthError")
 
 /**
- * Which call into Better Auth failed: answering an /api/auth request, or looking a session up.
+ * Which call into Better Auth failed: starting it, answering an /api/auth request, or looking a session up.
  *
  * @category schemas
  */
-export const BetterAuthOperation = LiteralKit(["handle", "session"]).pipe(
-  $I.annoteSchema("BetterAuthOperation", { description: "Answering an /api/auth request, or looking a session up" })
+export const BetterAuthOperation = LiteralKit(["start", "handle", "session"]).pipe(
+  $I.annoteSchema("BetterAuthOperation", {
+    description:
+      "Starting Better Auth (its database adapter and plugins), answering an /api/auth request, or looking a session up"
+  })
 )
 
 /**
@@ -35,7 +38,7 @@ export type BetterAuthOperation = typeof BetterAuthOperation.Type
  * @category models
  */
 export declare namespace BetterAuthOperation {
-  export type Encoded = "handle" | "session"
+  export type Encoded = "start" | "handle" | "session"
 }
 
 /**
@@ -77,7 +80,10 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
   "BetterAuthError",
   {
     operation: BetterAuthOperation.pipe(
-      S.annotateKey({ description: "Answering an /api/auth request, or looking a session up" })
+      S.annotateKey({
+        description:
+          "Starting Better Auth (its database adapter and plugins), answering an /api/auth request, or looking a session up"
+      })
     ),
     cause: S.Defect({ includeStack: true }).pipe(
       S.annotateKey({ description: "What Better Auth threw or rejected with" })

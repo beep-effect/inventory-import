@@ -15,8 +15,8 @@ import { $BetterAuthId } from "./internal/identity.ts"
 const $I = $BetterAuthId.create("BetterAuthClient")
 
 /**
- * Text a person typed into a form, sent as it is: Better Auth checks and bounds it on the server, and its refusal is a
- * sentence for the person, which a check here could not be.
+ * Text a person typed into a form, sent as it is: Better Auth checks and bounds it on the server, and its refusal
+ * carries a code the app turns into its own sentence, which a check here could not give.
  */
 const Typed = S.String
 
@@ -112,7 +112,9 @@ export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: uniqu
           S.catchDecoding(() => Effect.succeedSome(O.none<string>()))
         ),
         message: S.UndefinedOr(S.String).pipe(
-          S.annotateKey({ description: "Better Auth's sentence for the person, when it has one" }),
+          S.annotateKey({
+            description: "Better Auth's own message, when it has one: the provider's text, not the app's words"
+          }),
           S.optionalKey,
           S.decodeTo(S.Option(S.String), SchemaTransformation.optionFromOptional<string>())
         )
@@ -138,8 +140,9 @@ export declare namespace ClientAnswer {
 
 /**
  * Better Auth did not do what the browser asked. `status` is the refusal's HTTP status, none when no answer came (the
- * network, or an answer that could not be read); `sentence` is Better Auth's own, already written for the
- * person ("Invalid email or password"), when it gave one. `code` is Better Auth's machine-readable reason, when given.
+ * network, or an answer that could not be read); `sentence` is Better Auth's own message ("Invalid email or password"),
+ * when it gave one: the provider's text, which a screen maps to the app's words by `code` rather than showing as it is
+ * (decision 2026-12-01, every failure in the app's words). `code` is Better Auth's machine-readable reason, when given.
  *
  * @category errors
  */
@@ -154,7 +157,9 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    sentence: S.Option(S.String).pipe(S.annotateKey({ description: "Better Auth's sentence for the person, if any" }))
+    sentence: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Better Auth's own message, if any: the provider's text, not the app's words" })
+    )
   },
   $I.annoteError<BetterAuthRefused>("BetterAuthRefused", {
     description: "Better Auth did not do what the browser asked"
