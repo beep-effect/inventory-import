@@ -57,7 +57,9 @@ this repo, check it in `node_modules/effect/src/` or the guides in `node_modules
   `CurrentActor` is.
 - Modules live under `effect/http/`, `effect/http-api/`, `effect/sql/`, `effect/schema/`, `effect/ai/`, each imported
   from its own path (`effect/sql/SqlClient`; `docs/standards/effect-imports.md`). Not `@effect/platform`.
-- Literal unions are `Schema.Literals([...])`. Classes are `Schema.Class`, `Model.Class`, `Schema.TaggedError`.
+- A literal domain that has a name, or that any code branches on, is a `LiteralKit` (`@beep/schema/LiteralKit`), read
+  with its `.match` or `.matchOrElse`; an inline `Schema.Literals([...])` in one field that nothing branches on may
+  stay (Benjamin, 2026-11-30; SF-6 in `docs/standards/schema-first.md`). Classes are `Schema.Class`, `Model.Class`, `Schema.TaggedError`.
 - A tagged value's case is told by what its type gives: `O.isSome` and `O.match`, `AsyncResult.isFailure`, a
   `Data.taggedEnum`'s `$is` and `$match`, a `Schema.TaggedUnion`'s `guards`, `isAnyOf` and `match`, `Match.valueTags`
   for plain data, `Schema.is` of one error class. Never `x._tag === "A"` or `switch (x._tag)`:

@@ -20,7 +20,7 @@ branch from fresh `main` and its own pull request.
 | --- | --- | --- | --- |
 | 0 | This packet: the census, the idiom sheet, the lane brief | agent | done |
 | 1 | Eight questions answered and written in the decision log (2026-11-30) | Benjamin | done |
-| 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check` | agent | todo |
+| 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name waits for step 3 | agent | doing |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as step 2 | agent | todo |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen | agent | todo |
 | 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below | agent | todo |
@@ -117,6 +117,16 @@ catalog-web and the CLI are.
   within about a tenth.
 - The site counts are the readers' estimates.
 - 336 places have low confidence. A lane may close one as `kept` with the reason "not a rule on data".
+
+## Step 2 in two parts
+
+Step 2 was written on 2026-12-01, before step 3 could start. Its two halves differ:
+
+- SF-6's split (decision 2) and the `LiteralKit` sentence of `docs/building.md` (decision 8) are true of the code
+  today and name no command. They landed on their own, in branch `schema-unions/step-2-standards`.
+- SF-6's check line, `docs/laws.md` and `docs/commands.md` name `unions:check` and `bun run beep laws unions`. Neither
+  exists until step 3, and a document that names a command nobody can run says what was not checked. They go in step
+  3's pull request, as the order above says.
 
 ## Current blocker
 
