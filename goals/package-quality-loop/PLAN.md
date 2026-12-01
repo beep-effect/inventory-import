@@ -153,7 +153,9 @@ None yet.
   12/11. He then said "just use opus": the driver's `QL_BACKEND=claude` runs every lane as headless Claude
   `claude-opus-5-5` medium with the same prompts, schemas and gates. Reviewers and the verifier may only read, the
   fixer does not commit (the driver does), and each round records its model, which the pull request's body names.
-  Infra's rounds 2 to 4 are the first to run on it.
+  Infra's rounds 2 to 4 are the first to run on it. The two answers for infra follow one another: in session C's
+  dialog Benjamin chose to close #410 on round 1 (46 found, 35 confirmed, 28 fixed, 7 held), and its rounds 2 to 4
+  run afterwards on Claude Opus 5.5, as their own pull request from `main` after #410 merged, not a wait for Codex.
 - **The driver stages before it checks.** client's first round was rolled back because the fixer deleted a file
   without staging the deletion, and `encoded:write` reads paths from the index. The round was recovered from its
   repair commit, and `check:changed` now runs after `git add -A`.
