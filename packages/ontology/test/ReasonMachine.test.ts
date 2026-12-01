@@ -41,6 +41,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
+  CacheFolderUnset,
   JarFound,
   JarNotFetched,
   JavaFound,
@@ -48,6 +49,8 @@ import {
   Machine,
   RobotRequest,
   RobotResult,
+  WorkFileNotWritten,
+  refusalSentence,
   robotPin
 } from "../src/Reason.service.ts"
 import { machineLayer } from "../src/ReasonMachine.service.ts"
@@ -276,7 +279,7 @@ const liveUnderTest = machineLayer.pipe(
 layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
   it.effect.each(["immediate", "delayed"])(
     "stops a hanging process at the deadline and releases its scope (%s spawn)",
-    Effect.fnUntraced(function* (spawn): Effect.fn.Return<void, never, Machine | Fixture> {
+    Effect.fnUntraced(function* (spawn): Effect.fn.Return<void, WorkFileNotWritten, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.process, "hang")
@@ -305,7 +308,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
 
   it.effect(
     "passes the exact ROBOT commands and returns the profile report after both streams",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.process, "succeed")
@@ -384,7 +387,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
 
   it.effect(
     "preserves nonzero exit codes and treats a failed version probe as absent",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.process, "fail")
@@ -402,7 +405,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
 
   it.effect(
     "reads and hashes the bytes at the final cache path",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.operations, [])
@@ -574,7 +577,7 @@ layer(lifecycleMachine, { buildPerTest: true })("the reasoner with the real Bun 
     "force-kills a child that ignores SIGTERM before releasing the temporary directory (attempt %i)",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Cause.TimeoutError | PlatformError.PlatformError,
+      Cause.TimeoutError | PlatformError.PlatformError | WorkFileNotWritten,
       Machine | FileSystem.FileSystem | Lifecycle
     > {
       const machine = yield* Machine
@@ -593,6 +596,72 @@ layer(lifecycleMachine, { buildPerTest: true })("the reasoner with the real Bun 
       expect(result).toStrictEqual(RobotResult.make({ code: 1, output: "stopped after 5m" }))
       expect(exit).toContain("SIGKILL")
       expect(exists).toBe(false)
+    })
+  )
+})
+
+// A run whose document cannot be written starts no ROBOT: on main the write's failure was a defect.
+const unwritable = FileSystem.makeNoop({
+  makeTempDirectoryScoped: () => Effect.succeed("/fake/work"),
+  writeFileString: () => Effect.fail(badWrite)
+})
+const unwritableMachine = machineLayer.pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      fakeHttp,
+      Layer.succeed(FileSystem.FileSystem, unwritable),
+      fakeSpawner,
+      Path.layer,
+      Digest.layerWebCrypto,
+      config
+    )
+  ),
+  Layer.provideMerge(Layer.effect(Fixture)(fixture))
+)
+
+layer(unwritableMachine)("the reasoner machine on a temporary folder it cannot write", (it) => {
+  it.effect(
+    "refuses the run, naming the step, and starts no ROBOT",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotResult, Machine | Fixture> {
+      const machine = yield* Machine
+      const state = yield* Fixture
+      yield* Ref.set(state.operations, [])
+      const refused = yield* Effect.flip(machine.robot(request))
+      expect(refused).toBeInstanceOf(WorkFileNotWritten)
+      expect([refused.step, refused.cause]).toStrictEqual(["write the document", badWrite])
+      const operations = yield* Ref.get(state.operations)
+      expect(A.filter(operations, Operation.guards.Spawn)).toStrictEqual([])
+      expect(refusalSentence(refused)).toBe(
+        `The reasoner was not started: its temporary files could not be written (write the document): ${Formatter.format(badWrite)}. Check that the temporary folder has room and may be written to, then run again.`
+      )
+    })
+  )
+})
+
+// No cache folder at all: the machine is not built, and the gate says which settings to set. On main it was a defect.
+const noCacheFolder = machineLayer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      fakeHttp,
+      fakeFs,
+      fakeSpawner,
+      Path.layer,
+      Digest.layerWebCrypto,
+      ConfigProvider.layer(ConfigProvider.fromUnknown({ JAVA_HOME: "/fake/java-home" }))
+    )
+  ),
+  Layer.provide(Layer.effect(Fixture)(fixture))
+)
+
+layer(Layer.empty)("the reasoner machine with neither XDG_CACHE_HOME nor HOME", (it) => {
+  it.effect(
+    "is not built, and refuses with the settings to set",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Context.Context<Machine>> {
+      const refused = yield* noCacheFolder.pipe(Layer.build, Effect.scoped, Effect.flip)
+      expect(refused).toBeInstanceOf(CacheFolderUnset)
+      expect(refusalSentence(refused)).toBe(
+        "The reasoner's jar is kept under the cache folder, and neither XDG_CACHE_HOME nor HOME is set. Set one of them and run again."
+      )
     })
   )
 })

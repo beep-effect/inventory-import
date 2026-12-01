@@ -355,8 +355,17 @@ Emptied so far:
   references entry reads stay `ConfigError`, and an unreadable `.dev.vars` is one, naming the file. The flag's text is
   the flag schema's encode as a plain function, as it cannot fail. Only an operator or a developer meets these, so
   nothing was looked at on screen; nothing was deployed, and the refusals are checked by tests only.
+- `ontology`, 6 places, all in `ReasonMachine.service.ts`, done with part 20's finding on the machine's failures
+  ([decision](../../explorations/ideal-architecture/decisions/2026-12-01-ontologys-defects-lane-builds-the-machines-typed-failures.md)).
+  Typed: no cache folder (`CacheFolderUnset`, the machine is not built) and a run's work folder or document not
+  written (`WorkFileNotWritten`, ROBOT not started), each a refusal of gate 9 with its sentence; the pin's decoding
+  error stays typed through the machine's layer, and the `reason` command says each as a refusal. Named with the
+  kernel's `Invariant`: a Java probe's version that does not read (both decodes are total) and the process's
+  environment not read for `JAVA_HOME`. Seen in a terminal: `bun src/bin.main.ts reason` with neither `HOME` nor
+  `XDG_CACHE_HOME` set prints the refusal's sentence and exits 1, where `main` printed "the reasoner stopped" with
+  the bare `ConfigError`.
 
-What is left, 100 places in 31 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 94 places in 30 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -368,7 +377,6 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | `catalog/domain` | 8 | 18 | invariant 9, stored-decode 7 (memory stores), encode 5, rejection 4, timeout 2 | in the background, and the dev host | #496, Alchemy move 3 |
 | `apps/inventory` | 1 | 1 | the allowance's take (external), and the six `Effect.die` of the model's Worker on the catalog's Apis | yes | the catalog lane (decisions of 2026-12-01) |
 | `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | Alchemy move 3 |
-| `ontology` | 1 | 6 | config 2, external 2, own-decode, input-decode | no | #507 |
 
 In each: a failure a person can meet becomes a typed failure the screen words through `sayError`, seen on screen where a
 person meets it; a setting, an encode or a decode of our own value, and a broken invariant are named at the place
