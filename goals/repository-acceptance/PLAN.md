@@ -67,6 +67,50 @@ Run again because its input changed: since #429 `bun run dev` starts the app's o
 - The fixed script, run again to 32b476f with `--no-full-check`: steps 1 to 9 passed, `patches:prove OK  5 patches`. Recovered the same way, to the same tree, and `alchemy:check` OK.
 - Retirement signal: a probe patch, `07-retirement-probe.patch` (one comment line added to `lib/index.js`), with a test that passes without it (`Verify.render` is a function). `patches:check` accepted 6 patches. `patches:prove` exited 1: "packages/patches/alchemy-domain/07-retirement-probe.patch: its test … passes with this patch left out and the others applied. If the library fixed the defect, drop the patch (docs/patches.md, "Dropping a patch") …" and "patches:prove failed: 1 patch not shown to be needed". The probe dropped, `patches:prove OK  5 patches`, the tree identical to `1cf3bb4d` and a frozen install OK.
 
+### Step 2 again, on the command (2026-11-30, disposable clone at `e2f5ecc2`)
+
+Run again because its inputs changed: `repin.py` became `beep vendor alchemy repin` (goals/commands-only), the pin
+moved to `449ba5c`, and the patches are now 7 to 3 packages.
+
+- Start: a clone of `kriegcloud/inventory-import` at `e2f5ecc25251e3ca6707f35b9a8a431aa9aded73`, tree
+  `1c97f2343b12eebcb09205bae1be4baf1af40f79`, pin `449ba5c`. `bun install --frozen-lockfile` (536 packages),
+  `bun run alchemy:check` ("19 files of commit 449ba5c match sources.json") and `bun run patches:check` ("7 patches
+  to 3 packages") OK.
+- **Candidate `91f30a5`, the head of the library's main (refused).** `bun run alchemy:repin -- 91f30a5`, 27 s: steps
+  1 and 2 passed; step 3 stopped on
+  `packages/patches/alchemy-domain/03-a-schemas-own-guards.patch: … does not apply to
+  vendor/alchemy/alchemy.run-domain-91f30a5.tgz (error: patch failed: lib/Prove/internal/Library.js:1004). On the old
+  pin, re-make the patch for the new code or drop it`, then "The move stopped, and the 49 file(s) it had changed are
+  back as they were." Afterwards: tree `1c97f234…`, nothing untracked, no file of 91f30a5, `rm -rf node_modules &&
+  bun install --frozen-lockfile` OK, `alchemy:check` and `patches:check` OK. The library's change to
+  `Library.js` is what a maintainer re-makes patch 03 for before that move.
+- **Candidate `8ccd5f2`, the commit after the pin (passed all ten steps).** `bun run alchemy:repin -- 8ccd5f2`,
+  655 s: step 3 carried the 5 patches of `@alchemy.run/domain`; step 8 reached only registry.npmjs.org (64) and
+  cdn.sheetjs.com (1) with an empty cache; step 9 printed "needed" for each of the 7 (domain 01: 2 tests fail without
+  it, 03: 6, 04: 3, 05: 4, 06: 1; cloudflare 01: 1; types-compression 01: 1); step 10, `check:full -- --force`,
+  178 of 178 tasks, 0 cached, 9m53s, at a load of about 45. The move left 38 tracked files changed and 19 new
+  archives.
+- **Gap fixed: no way back from a move that passed.** The command printed the way back only when step 10 failed. A
+  move that passed ended with "Nothing is committed. Read `git status` and `git diff`, then commit.", and the README
+  said the same, so leaving a rehearsal or an unwanted build meant working out the line by hand. Now a move that passes
+  ends with the same line (`wayBack` in `packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts`), and
+  [the README](../../vendor/alchemy/README.md) says so. Rerun with the fix, `bun run alchemy:repin -- 8ccd5f2
+  --no-full-check` (76 s, steps 1 to 9 passed) ended "To leave the move instead: `git checkout HEAD -- <17 files>
+  vendor/alchemy/README.md vendor/alchemy/sources.json vendor/alchemy && git clean -f -- vendor/alchemy && bun
+  install`". That line, run as printed, gave back the starting tree with nothing untracked and no file of
+  8ccd5f2; `rm -rf node_modules && bun install --frozen-lockfile`, `alchemy:check` and `patches:prove` OK.
+- **Recovery after the passing move**, before the fix, by the same line built by hand: tree `1c97f234…`, nothing
+  untracked, 19 files of 449ba5c and none of 8ccd5f2, a frozen install from no `node_modules`, `alchemy:check`,
+  `patches:check` and `patches:prove` ("7 patches: each one's test fails with that patch alone left out") OK.
+- **Retirement signal.** A probe, `alchemy-domain/07-retirement-probe.patch` (a comment line added to `lib/index.js`),
+  with a test that passes without it (`Verify.report` is a function). After `bun run beep patches build` and
+  `bun install`, `patches:check` accepted 8 patches. `patches:prove` exited 1: "…07-retirement-probe.patch: its test
+  …/Probe.test.ts passes with this patch left out and the others applied. If the library fixed the defect, drop the
+  patch (docs/patches.md, "Dropping a patch"); if not, the test does not test this patch" and "patches:prove failed:
+  1 patch not shown to be needed". Dropped by [those steps](../../docs/patches.md) (the patch and its test folder
+  deleted, `beep patches build`, `bun install`): `patches:prove OK  7 patches`, tree `1c97f234…`, a frozen install
+  OK.
+
 ### Step 4, two reviewers, one draft
 
 - `bun run two-reviewers` (`apps/inventory/scripts/two-reviewers.mjs`) starts this checkout's dev server on a free port. It runs on an empty database of its own (`INVENTORY_LOCAL_STATE`, read by `vite.config.ts` and `scripts/migrate-local.mjs`), so the developer's database is never touched. The draft is a five-row file made from the clean sample: rows 1 and 2 (Oak Foam Insert, Poly Label Roll) say "Finished Good", and row 1's first received is "04/06/2024". The shipped messy sample has no group whose rows ask a second question a person settles by hand. Dana uploads the file and presses "Use finished-goods for the 2 ticked". Marcus signs in through the account menu in a context of his own, opens the draft and presses "Use 2024-06-04 (day first) for Oak Foam Insert". Dana then presses "Undo: 2 fixes accepted". After both reload, the script reads both rows on both screens.
