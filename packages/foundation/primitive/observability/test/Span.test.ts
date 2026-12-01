@@ -207,5 +207,7 @@ describe("Span.before, Span.after and Span.outcome", () => {
     expect(Span.errorType({ name: "LastAdmin" })).toBe("LastAdmin")
     expect(Span.errorType("SHH-9574")).toBe("unknown")
     expect(Span.errorType({ name: "" })).toBe("unknown")
+    // A name read from the prototype, where an error class keeps it.
+    expect(Span.errorType(Object.create({ name: "@beep/inventory/kernel/AccessError/Forbidden" }))).toBe("Forbidden")
   })
 })

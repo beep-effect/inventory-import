@@ -19,7 +19,7 @@ import * as Command from "effect/cli/Command"
 
 import { hashPassword } from "better-auth/crypto"
 
-import { seededAccounts, testAccountPassword } from "@inventory/access-host/TestAccounts"
+import { decodedSeededAccounts, testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { accountsSql } from "./Accounts.rules.ts"
@@ -31,7 +31,7 @@ import { accountsSql } from "./Accounts.rules.ts"
  */
 export const accounts = Effect.fn("db.accounts")(function* (): Effect.fn.Return<void, CommandFailed> {
   const hashed = yield* Effect.forEach(
-    seededAccounts,
+    decodedSeededAccounts,
     (account) =>
       Effect.tryPromise({
         try: () => hashPassword(testAccountPassword),

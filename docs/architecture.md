@@ -345,7 +345,8 @@ packages/foundation/ui-system/form/  @inventory/form: the layer between TanStack
 packages/review/         @inventory/review: the review region and its saved progress.
 packages/client/         @inventory/client: the browser's seam to the API with no contract in it (the API's atoms: reads,
                         writes and optimistic writes bound to a client; who is signed in, as an atom; `sayError`; the
-                        early requests).
+                        early requests). Flat: each file one kind, read by pattern keys (`@inventory/client/Api.runtime`,
+                        `@inventory/client/SayError.rules`, `@inventory/client/Toast.browser`).
 packages/access/         The access context (who may do what), as four packages: contract/ (the session, people and
                         audit-trail schemas and their API groups), domain/ (rules, ports,
                         in-memory twins, handlers: no SQL, no HTTP), host/ (the D1 adapters, sign-in, the session
@@ -512,7 +513,7 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | web | 2 | `screen` 15, `atoms` 8, `state` 4, `form` 3, `runtime` 3, `data` 2, `rules` 2 | `browser`, `component`, `hook`, `main`, `value` |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1, `metrics` 1 | `rules` |
-| client | 1 | `atoms` 6, `browser` 2, `runtime` 2, `rules` 1 | `schema` |
+| client | 1 | `schema` 8, `browser` 7, `atoms` 6, `rules` 6, `runtime` 5 | none |
 | review kit | 1 | `atoms` 3, `schema` 3, `component` 1, `data` 1, `hook` 1, `rules` 1 | `browser`, `runtime`, `value` |
 | infrastructure | 1 | `stack` 4, `rules` 3, `schema` 1, `service` 1 | none |
 | ontology | 1 | `rules` 9, `command` 3, `data` 2, `service` 2, `main` 1, `schema` 1 | none |
@@ -593,7 +594,7 @@ rules, data and state the same way (`exportedBy`), each only once the app reads 
 opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
 `@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files.
 `bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
-domain's; the exact keys the UI packages keep today (`@inventory/client/Api`) are each
+domain's; the exact keys the UI packages keep today (`@inventory/catalog-web/Imports`) are each
 package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
 driver and a foundation package keep a key for each file they export, which no law reads.
 

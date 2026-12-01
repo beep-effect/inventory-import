@@ -15,8 +15,8 @@ import type { StagedHead } from "@inventory/catalog-contract/Staging/values/Stag
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
-import type { FileMoved } from "@inventory/client/File"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import type { FileMoved } from "@inventory/client/File.browser"
 
 // What a generated file is drawn from: its name and its text. A browser file has no schema of its own to draw one.
 class DrawnFile extends S.Opaque<DrawnFile, { readonly brand: unique symbol }>()(

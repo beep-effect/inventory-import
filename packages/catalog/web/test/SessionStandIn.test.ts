@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { memberKey } from "@inventory/client/MemberAtoms"
+import { memberKey } from "@inventory/client/Member.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
 import { registryOnTestClock, registryStart } from "./support/catalog.ts"

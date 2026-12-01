@@ -57,6 +57,39 @@ export const blankComments = (text: string): string => {
   return blanked
 }
 
+/** White space between JSON tokens. */
+const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\n" || c === "\r"
+
+/**
+ * JSON text with its trailing commas removed: a comma outside every string whose next character that is not white
+ * space closes an array or an object. A comma inside a string is the string's own and stays, so `"label,}"` keeps its
+ * comma. Comments are blanked or stripped first.
+ *
+ * @category rules
+ */
+export const dropTrailingCommas = (text: string): string => {
+  let kept = ""
+  let i = 0
+  while (i < text.length) {
+    const c = text[i]
+    if (c === '"') {
+      let j = i + 1
+      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
+      kept += Str.slice(i, j + 1)(text)
+      i = j + 1
+    } else if (c === ",") {
+      let next = i + 1
+      while (next < text.length && isJsonSpace(text[next])) next += 1
+      if (text[next] !== "}" && text[next] !== "]") kept += c
+      i += 1
+    } else {
+      kept += c
+      i += 1
+    }
+  }
+  return kept
+}
+
 /**
  * Decodes JSON, or JSON with comments and trailing commas, through a schema. What does not decode is a sentence
  * naming the file.
@@ -66,7 +99,7 @@ export const blankComments = (text: string): string => {
 export const decodeJsonc =
   <Sch extends S.Constraint>(schema: Sch) =>
   (file: string, text: string): Effect.Effect<Sch["Type"], RepoError, Sch["DecodingServices"]> =>
-    S.decodeEffect(S.fromJsonString(schema))(Str.replace(/,(\s*[}\]])/g, "$1")(blankComments(text))).pipe(
+    S.decodeEffect(S.fromJsonString(schema))(dropTrailingCommas(blankComments(text))).pipe(
       Effect.mapError((cause) =>
         RepoError.make({ path: file, message: `${file} is not what was expected: ${cause.message}` })
       )

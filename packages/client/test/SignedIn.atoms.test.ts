@@ -30,18 +30,15 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { onTestFinished } from "vitest"
 
-import { makeApiAtoms } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
+import { keptOfMember, ofMember } from "@inventory/client/Member.atoms"
+import { answeredFor, askedOfAnswer, memberOfAnswer } from "@inventory/client/Member.rules"
 import {
   NotSentElsewhere,
-  answeredFor,
-  askedOfAnswer,
-  keptOfMember,
-  memberOfAnswer,
   notSentElsewhere,
-  ofMember,
   provideMember,
   provideWhoIsSignedInAsked
-} from "@inventory/client/MemberAtoms"
+} from "@inventory/client/Member.runtime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"

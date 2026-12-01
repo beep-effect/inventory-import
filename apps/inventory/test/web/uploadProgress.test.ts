@@ -48,7 +48,7 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
       Effect.promise(() => import("@effect/atom-react")),
       Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
       Effect.promise(() => import("@inventory/ui/components/file-upload")),
-      Effect.promise(() => import("@inventory/client/MemberAtoms"))
+      Effect.promise(() => import("@inventory/client/Member.atoms"))
     ],
     { concurrency: "unbounded" }
   )

@@ -14,8 +14,8 @@ import * as O from "effect/Option"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { readerWarnings, stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
-import type { FileMoved } from "@inventory/client/File"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import type { FileMoved } from "@inventory/client/File.browser"
 
 import { built, workbookStart } from "./xlsxCorpus.ts"
 

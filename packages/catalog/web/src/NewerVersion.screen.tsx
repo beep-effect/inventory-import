@@ -6,7 +6,8 @@
  * @packageDocumentation
  */
 
-import { newerVersion, reloadAction } from "@inventory/client/SayError"
+import { newerVersion } from "@inventory/client/SayError.rules"
+import { reloadAction } from "@inventory/client/Toast.browser"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 

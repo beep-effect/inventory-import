@@ -14,23 +14,17 @@ export interface CertificatePair {
 }
 
 /**
- * The pair to use, and whether it is the person's own (`DEV_HTTPS_CERT` and `DEV_HTTPS_KEY`, both set) or the one this
- * command makes.
+ * The person's own pair, when both `DEV_HTTPS_CERT` and `DEV_HTTPS_KEY` are set; none means the command makes one.
  *
  * @example
- * chosenPair({ cert: O.some("a.pem"), key: O.none(), made }) // { pair: made, own: false }
+ * ownPair({ cert: O.some("a.pem"), key: O.none() }) // O.none()
  *
  * @category rules
  */
-export const chosenPair = (input: {
+export const ownPair = (input: {
   readonly cert: O.Option<string>
   readonly key: O.Option<string>
-  readonly made: CertificatePair
-}): { readonly pair: CertificatePair; readonly own: boolean } =>
-  O.match(O.all({ cert: input.cert, key: input.key }), {
-    onNone: () => ({ pair: input.made, own: false }),
-    onSome: (pair) => ({ pair, own: true })
-  })
+}): O.Option<CertificatePair> => O.all({ cert: input.cert, key: input.key })
 
 /**
  * What to do when there is no certificate and mkcert is not there to make one.

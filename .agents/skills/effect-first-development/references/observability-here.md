@@ -13,7 +13,8 @@ the first failure, else the first defect, else a made-up `Error("All fibers inte
 "Something went wrong" and a defect beside a failure is never logged.
 
 ```ts
-import { failureOf, sayCause, toastCause } from "@inventory/client/SayError"
+import { failureOf, sayCause } from "@inventory/client/SayError.rules"
+import { toastCause } from "@inventory/client/Toast.browser"
 
 // After a press: a toast, and nothing when the person cancelled or left.
 if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
@@ -111,15 +112,15 @@ holds a stack tells anyone with a network tab the server's paths. Keep `S.Defect
 Both are the person's situation, not a bug, so both are typed failures with words.
 
 ```ts
-import { loadChunk } from "@inventory/client/Chunk"
-import { fileBytes } from "@inventory/client/File"
+import { loadChunk } from "@inventory/client/Chunk.browser"
+import { fileBytes } from "@inventory/client/File.browser"
 
 const { readCsv } = yield* loadChunk(() => import("./csv.ts")) // fails ChunkNotLoaded
 const bytes = yield* fileBytes(file) // fails FileMoved
 ```
 
 - `sayError` gives `ChunkNotLoaded` "A newer version is out" / "Reload to carry on." and `toastError` adds the Reload
-  action (`reloadAction`) unless the screen gave its own. The page never reloads by itself.
+  action (`reloadAction`, both in `@inventory/client/Toast.browser`) unless the screen gave its own. The page never reloads by itself.
 - `FileMoved` reads "The file was moved or changed, choose it again." under "The file was not read".
 - In the reader worker both cross as their own messages (`Outdated`, `Moved`), never as `Crashed`. A worker script
   that did not load fires `worker.onerror` with no message, and the page reads that as `ChunkNotLoaded` too.
@@ -128,7 +129,7 @@ A screen that is its own chunk goes through `lazyScreen` (`@inventory/catalog-we
 `useAtomSuspense`), and a chunk fetched ahead through `prefetchChunk`:
 
 ```ts
-import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
+import { loadChunk, prefetchChunk } from "@inventory/client/Chunk.browser"
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 
 // Drawn inside a Suspense as React.lazy is; where its chunk did not load, NewerVersion stands in its place.
@@ -191,7 +192,7 @@ return yield* A.head(rows).pipe(
 ## A refusal the browser makes itself
 
 `NotSentElsewhere` (a write pressed for the organization the person has left) is a typed failure of the kit's write
-atoms (`asPressed` in `packages/client/src/Member.atoms.ts`, run by `send` and `ask`). The HTTP client cannot fail with
+atoms (`asPressed` in `packages/client/src/Member.runtime.ts`, run by `send` and `ask`). The HTTP client cannot fail with
 it (`HttpClient.transform` keeps the client's own failures), so `ofThisPage` hands the 401 on and the atom turns it
 into `NotSentElsewhere` once it knows the page is another member's. A screen that types its write's failures names it:
 `Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere`.
@@ -213,10 +214,10 @@ up, and only the "on our side" sentence carries it.
   `Effect.makeSpan("browser.defect", { root: true })`, reports the cause under it (`Effect.withParentSpan`,
   `ErrorReporter.report`) and ends it; its trace id is the reference (`failureReporting.defect` in
   `apps/inventory/src/web/lib/Failures.browser.ts`). `packages/client` cannot import the app's runtime, so the app
-  hands it in: `installFailureReporting(failureReporting)` in `web.main.tsx`.
+  hands it in: `installFailureReporting(failureReporting)` (`@inventory/client/SayError.runtime`) in `web.main.tsx`.
 
 ```ts
-import { referenceLine, sayError } from "@inventory/client/SayError"
+import { referenceLine, sayError } from "@inventory/client/SayError.rules"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 
 const said = sayError(error, { fields: {} }) // Said.reference is O.Option<TraceId>

@@ -339,15 +339,15 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
 
   // paths: a `$schema`, an `extends` and a path in a script name a file that exists.
   const repairedPath: {
-    (found: Found, what: string): (at: SyncText) => Effect.Effect<Plan>
-    (at: SyncText, found: Found, what: string): Effect.Effect<Plan>
+    (found: Found, what: string): (at: SyncText) => Effect.Effect<Plan, RepoError>
+    (at: SyncText, found: Found, what: string): Effect.Effect<Plan, RepoError>
   } = dual(
     3,
     Effect.fn("ConfigSync.repairedPath")(function* (
       at: SyncText,
       found: Found,
       what: string
-    ): Effect.fn.Return<Plan, never> {
+    ): Effect.fn.Return<Plan, RepoError> {
       if (!isLocalPath(found.value) && !Str.startsWith("../")(found.value)) return nothing
       const dir = repo.dirname(at.absolute)
       if (yield* repo.exists(repo.resolve(dir, found.value))) return agreed
@@ -496,7 +496,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       wanted: ReadonlyArray<string>,
       keepOthers: boolean,
       what: string
-    ): Effect.fn.Return<Plan, never> {
+    ): Effect.fn.Return<Plan, RepoError> {
       const block = arrayOf("references")(at.text)
       if (O.isNone(block)) return nothing
       const written = A.map(O.getOrElse(config.references, A.empty), (reference) => reference.path)

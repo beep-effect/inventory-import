@@ -53,7 +53,7 @@ and the [popover cutover](../../goals/forms/history/2026-11-29-step-5-cell-popov
 Pass the context's words to `makeForms` once in its forms module. Give the layer the words for a failed cause
 and the sentences for issues in a refused request. Keep `sayError` and `sayCause` on the context side.
 
-**Check.** `git grep -nF '@inventory/client/SayError' -- packages/foundation/ui-system/form/src`
+**Check.** `git grep -nE '@inventory/client/(SayError|Toast)' -- packages/foundation/ui-system/form/src`
 gives no hits. Follow the words from [the catalog forms module](../../packages/catalog/web/src/Forms.runtime.ts)
 into the form definition and check the sentence shown for a refused request.
 

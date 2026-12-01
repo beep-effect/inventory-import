@@ -569,12 +569,22 @@ export declare namespace NoTermReading {
   }
 }
 
+// Each key after the first comes later in `MarkKey`'s order than the one before it: the order the reader finds them in.
+const inMarkKeyOrder = (keys: ReadonlyArray<MarkKey>): boolean => {
+  const ordered = A.filter(MarkKey.literals, (literal) => A.contains(keys, literal))
+  return ordered.length === keys.length && A.every(A.zip(ordered, keys), ([wanted, found]) => wanted === found)
+}
+
 /** The position carries more than one of the three keys, which a mark never does. */
 export class SeveralMarks extends S.Opaque<SeveralMarks, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("several"),
     keys: S.Array(MarkKey.annotateKey({ description: "One annotation key found at the position" })).pipe(
-      S.check(S.isMinLength(2), S.isUnique()),
+      S.check(
+        S.isMinLength(2),
+        S.isUnique(),
+        S.makeFilter(inMarkKeyOrder, { expected: "keys in the order term, path, noTerm, each once" })
+      ),
       S.annotateKey({ description: "The keys found together, in the order term, path, noTerm" })
     )
   }).pipe($I.annoteSchema("SeveralMarks", { description: "A position with more than one mark" }))

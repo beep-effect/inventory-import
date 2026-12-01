@@ -18,7 +18,9 @@ import * as RpcClientError from "effect/rpc/RpcClientError"
 
 import { beforeEach, vi } from "vitest"
 
-import { installFailureReporting, referenceLine, sayCause, sayError, toastError } from "@inventory/client/SayError"
+import { referenceLine, sayCause, sayError } from "@inventory/client/SayError.rules"
+import { installFailureReporting } from "@inventory/client/SayError.runtime"
+import { toastError } from "@inventory/client/Toast.browser"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"

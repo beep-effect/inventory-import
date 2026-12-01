@@ -8,7 +8,7 @@
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
-import { failureOf } from "@inventory/client/SayError"
+import { failureOf } from "@inventory/client/SayError.rules"
 
 /** What a screen draws from one read. */
 export interface Drawn<A> {

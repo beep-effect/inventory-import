@@ -32,10 +32,10 @@ const VisualizerData = S.fromJsonString(
     nodeParts: S.Record(
       S.String,
       S.Struct({
-        renderedLength: S.Int.pipe(S.annotateKey({ description: "The part's bytes in its chunk" })),
-        brotliLength: S.Int.pipe(S.annotateKey({ description: "The part's bytes, brotli-compressed" }))
-      })
-    ).pipe(S.annotateKey({ description: "Every part of a module in a chunk, by its id" }))
+        rendered: S.Int.pipe(S.annotateKey({ description: "The part's bytes in its chunk" })),
+        brotli: S.Int.pipe(S.annotateKey({ description: "The part's bytes, brotli-compressed" }))
+      }).pipe(S.encodeKeys({ rendered: "renderedLength", brotli: "brotliLength" }))
+    ).pipe(S.annotateKey({ description: "Every part of a module in a chunk, by its id, read as its sizes" }))
   })
 )
 
@@ -133,9 +133,9 @@ export const reportLines = Effect.fn("build.reportLines")(function* (input: {
   const chunks = MutableHashMap.empty<string, Chunk>()
   A.forEach(R.values(data.nodeMetas), (meta) =>
     A.forEach(R.toEntries(meta.moduleParts), ([name, partUid]) => {
-      const found = O.filter(R.get(data.nodeParts, partUid), (part) => part.renderedLength > 0)
+      const found = O.filter(R.get(data.nodeParts, partUid), (part) => part.rendered > 0)
       if (O.isNone(found)) return
-      const part: Sizes = { rendered: found.value.renderedLength, brotli: found.value.brotliLength }
+      const part: Sizes = found.value
       const chunk = O.match(MutableHashMap.get(chunks, name), {
         onNone: (): Chunk => ({ ...nothing, owners: MutableHashMap.empty() }),
         onSome: (known) => known

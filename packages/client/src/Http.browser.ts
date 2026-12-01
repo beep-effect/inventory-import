@@ -20,7 +20,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { serverAnswered } from "./Connection.atoms.ts"
+import { serverAnswered } from "./Connection.browser.ts"
 
 /** The browser's fetch client, built once: what `request` sends with. */
 const fetchRuntime = ManagedRuntime.make(FetchHttpClient.layer)

@@ -44,16 +44,13 @@ import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { expectTypeOf } from "vitest"
 
-import { forgetReads, heldReadMembers, keepUnwatched, makeHolds, provideApi } from "@inventory/client/Api"
-import { modelHttpClient } from "@inventory/client/Http"
-import {
-  NotSentElsewhere,
-  keyOfMember,
-  memberKey,
-  provideMember,
-  provideWhoIsSignedInAsked
-} from "@inventory/client/MemberAtoms"
-import { Commit, makeModelAtoms } from "@inventory/client/Model"
+import { forgetReads, heldReadMembers, keepUnwatched, makeHolds, provideApi } from "@inventory/client/Api.runtime"
+import { modelHttpClient } from "@inventory/client/Http.browser"
+import { memberKey } from "@inventory/client/Member.atoms"
+import { keyOfMember } from "@inventory/client/Member.rules"
+import { NotSentElsewhere, provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
+import { makeModelAtoms } from "@inventory/client/Model.runtime"
+import { Commit } from "@inventory/client/Receipt.schema"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"

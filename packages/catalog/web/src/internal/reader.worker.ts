@@ -23,8 +23,8 @@ import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHea
 import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import { ChunkNotLoaded } from "@inventory/client/Chunk"
-import { FileMoved } from "@inventory/client/File"
+import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import { FileMoved } from "@inventory/client/File.browser"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { stringify } from "@inventory/ui/Json.rules"
 

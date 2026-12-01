@@ -20,7 +20,8 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { answerOf, makeApiAtoms } from "@inventory/client/Api"
+import { answerOf } from "@inventory/client/Api.atoms"
+import { makeApiAtoms } from "@inventory/client/Api.runtime"
 
 import { registryOnTestClock, settle } from "./TestWorld.fixture"
 
