@@ -5,6 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as Schedule from "effect/Schedule"
 
 import * as Domain from "@alchemy.run/domain"
 import type { TriggerOf } from "@alchemy.run/domain/Policy"
@@ -50,5 +51,9 @@ export const TakeBackItemsOnTakenBackLive = TakeBackItemsOnTakenBack.toLayer(
         by: event.by
       })
     })
-  })
+  }),
+  // A start that dies (the host's storage, the workflow engine not reached) is tried three times more, 200 ms, 400 ms
+  // and 800 ms apart, before the platform's redelivery. The start is keyed, so a try that did start the run and died
+  // after it starts nothing twice.
+  { retry: Schedule.max([Schedule.exponential("200 millis"), Schedule.recurs(3)]) }
 )
