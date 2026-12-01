@@ -499,6 +499,38 @@ describe("the real sources, on a temporary folder", () => {
     )
   )
 
+  it.effect("no titles setting in git config is no setting, and nothing is said", () =>
+    live(
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | LookupFailed, Repo | SessionSources> {
+        const repo = yield* Repo
+        const sources = yield* SessionSources
+        yield* repo.run("git", ["config", "--unset", "beep.provenance.titles"])
+        const setting = yield* sources.titlesSetting
+        assertNone(setting)
+      })
+    )
+  )
+
+  it.effect("a git config git cannot read is a lookup that failed, said, never a setting that is not there", () =>
+    live(
+      Effect.fnUntraced(function* (root): Effect.fn.Return<void, RepoError | O.Option<string>, Repo | SessionSources> {
+        const repo = yield* Repo
+        const sources = yield* SessionSources
+        // A section left open: git refuses the whole file, for every key in it.
+        const config = repo.join(root, ".git", "config")
+        const written = yield* repo.text(config)
+        yield* repo.write(config, `${written}[beep\n`)
+        const refused = yield* Effect.flip(sources.titlesSetting)
+        expect(refused.lookup).toBe("git config beep.provenance.titles")
+        expect(refused.reason).toMatch(/^exit \d+: fatal: bad config line \d+ in file \.git\/config$/)
+        const found = yield* detectSession.pipe(withEnv({ HOME: `${root}/home` }))
+        expect(found.notes).toContain(
+          `provenance: git config beep.provenance.titles was not read: git config beep.provenance.titles failed (${refused.reason})`
+        )
+      })
+    )
+  )
+
   it.effect(
     "reads Claude Code's index for its own session, its sidecar under any project, the transcript's last model",
     () =>

@@ -256,14 +256,22 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         }
       )
 
-      const titlesSetting: SessionSourcesShape["titlesSetting"] = repo
-        .run("git", ["config", "--get", "beep.provenance.titles"], { stdin: "" })
-        .pipe(
-          Effect.mapBoth({
-            onFailure: failed("git config beep.provenance.titles"),
-            onSuccess: (answer) => (answer.code === 0 ? O.some(Str.trim(answer.stdout)) : O.none<string>())
-          })
-        )
+      // git config exits 1, saying nothing, when the key is not set: that is no setting. Any other answer that is not 0
+      // (a config file git cannot read, a checkout git does not see) is a lookup that failed, and is said.
+      const titlesSetting: SessionSourcesShape["titlesSetting"] = Effect.gen(function* (): Effect.fn.Return<
+        O.Option<string>,
+        LookupFailed
+      > {
+        const answer = yield* repo
+          .run("git", ["config", "--get", "beep.provenance.titles"], { stdin: "" })
+          .pipe(Effect.mapError(failed("git config beep.provenance.titles")))
+        if (answer.code === 0) return O.some(Str.trim(answer.stdout))
+        if (answer.code === 1 && Str.isEmpty(Str.trim(answer.stderr))) return O.none()
+        return yield* LookupFailed.make({
+          lookup: "git config beep.provenance.titles",
+          reason: `exit ${answer.code}${Str.isEmpty(Str.trim(answer.stderr)) ? "" : `: ${firstLine(answer.stderr)}`}`
+        })
+      }).pipe(Effect.withSpan("SessionSources.titlesSetting"))
 
       return SessionSources.of({
         t3Thread,
