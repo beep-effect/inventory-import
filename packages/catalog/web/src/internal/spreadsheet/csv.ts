@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -47,8 +48,9 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   const result = Csv.parseBytesInPiecesResult(input.bytes, {
     options: CsvReadOptions.default,
     pieceChars: input.pieceChars,
-    onPiece: (rowsRead, charsRead, charsTotal) =>
+    onPiece: dual(3, (rowsRead: number, charsRead: number, charsTotal: number): void =>
       report({ rowsRead, rowsAbout: rowsAbout({ rowsRead, charsRead, charsTotal }), exact: charsRead >= charsTotal })
+    )
   })
   if (Result.isFailure(result)) {
     const first = A.headNonEmpty(result.failure.diagnostics).finding
