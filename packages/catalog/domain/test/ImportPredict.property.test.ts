@@ -18,10 +18,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { ClientOf } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -48,6 +51,7 @@ import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImp
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { ImportCommand } from "../src/Import/commands/ImportCommand.union.ts"
 import { ImportEvent } from "../src/Import/events/ImportEvent.union.ts"
@@ -274,6 +278,32 @@ const hosted: Effect.Effect<Readonly<Record<Who, Clients>>, never, Scope.Scope> 
 })
 
 /**
+ * Wait until the import's view holds the walk of its last take-back (`ItemsTakenBack`), as a screen that follows it
+ * live does once the walk is recorded.
+ *
+ * A committed take-back starts its walk (`TakeBackItemsOnTakenBack`), which records `ItemsTakenBack` in the background,
+ * under its own command id. Unwaited, it can land after the screen's snapshot and before the next act's send: that act
+ * is then predicted from a state the host no longer holds (CI run 46574806047: the step that marks the walk was
+ * predicted to record it, and the host, the walk already recorded, recorded nothing). The walk runs in memory, on no
+ * clock; one not recorded within a minute of real time is a broken walk, and dies saying so.
+ */
+const walkRecorded = Effect.fnUntraced(function* (member: Clients["member"]): Effect.fn.Return<void> {
+  yield* member.ImportStatus.watch(importId).pipe(
+    Stream.map(({ state }) => state),
+    Stream.filter((state) => P.isNotNull(state) && !ImportState.itemsBeingTakenBack(state)),
+    Stream.runHead,
+    Effect.orDie,
+    Effect.timeoutOrElse({
+      duration: "60 seconds",
+      orElse: () =>
+        Effect.die(Invariant.make({ message: "The model did not record the take-back's walk within 60 seconds" }))
+    }),
+    TestClock.withLive,
+    Effect.scoped
+  )
+})
+
+/**
  * Every act of a run, each predicted from what Ana's screen holds and then sent: what the host does is what was
  * predicted. Answers how many acts were taken.
  */
@@ -321,9 +351,12 @@ const sameAsTheHost = Effect.fnUntraced(function* (
         onFailure: (refused) => Effect.die(refused),
         onSuccess: Effect.succeed
       })
+      // An act that leaves a walk to do (a take-back) is followed until the walk is recorded, so the next act is
+      // predicted from what the host then holds.
+      if (ImportState.itemsBeingTakenBack(prediction.state)) yield* walkRecorded(ana)
       const recorded = yield* ana.ImportStatus.list(importId, { atLeast: receipt.commits, after: held.cursor })
-      // What the act itself recorded; a take-back's walk (`TakeBackItemsOnTakenBack`) records `ItemsTakenBack` after
-      // it under its own id, which no prediction of the screen's act holds: it is folded onto the prediction.
+      // What the act itself recorded; a take-back's walk records `ItemsTakenBack` after it under its own id, which no
+      // prediction of the screen's act holds: it is folded onto the prediction.
       const own = A.filter(recorded.entries, ({ envelope }) => envelope.commandId === commandId)
       const after = A.filter(recorded.entries, ({ envelope }) => envelope.commandId !== commandId)
       expect(A.map(own, ({ event }) => event)).toEqual(prediction.events)
@@ -371,7 +404,8 @@ describe("Import.predict, against the memory host", () => {
         Step.cases.MarkWritten.make({ who: 0, plan: "confirm-2" }),
         // Nothing kept, so nothing stays in force and the import can be removed.
         Step.cases.TakeBack.make({ who: 0, seen: 2, kept: 0, keptReplaced: 0 }),
-        // Its items are put back before it is opened again.
+        // Its walk is recorded by now (`TakeBackItemsOnTakenBack`), so the screen's mark of it is a repeat: taken, with
+        // nothing recorded.
         Step.cases.MarkTakenBack.make({ who: 0 }),
         Step.cases.Reopen.make({ who: 0, seen: 2 }),
         Step.cases.Remove.make({ who: 0, seen: 2 })
