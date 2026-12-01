@@ -5,7 +5,8 @@
  * reads the cookie. What it holds: a take carries the person, the cookie and the page's member header of the request
  * being answered and nothing else of it, and is taken as that member; a take with no request to carry, or for a page
  * opened for somebody else, is not taken; the forty-first take of a day is used up, with the sentence a person reads;
- * and a model Worker that cannot be reached, or answers with a fault, is a defect, as a failed count on D1 was before. What it does not hold:
+ * a model Worker that cannot be reached, or answers with a fault, answers the take uncounted, and the staging's send to it
+ * is the records not reached, for a write. What it does not hold:
  * the Durable Objects host and the service binding itself (the harness test beside the stack test).
  *
  * @packageDocumentation
@@ -32,19 +33,29 @@ import * as Domain from "@alchemy.run/domain"
 import { throwInTest } from "@beep/test-throw"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
+import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
-import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import { taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
+import {
+  ModelAllowanceGateway,
+  uncountedSentence,
+  usedUpSentence
+} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { taken, uncounted, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
 import { modelRoutePrefix } from "../../src/api/Model.contract.ts"
 import type { ModelBinding } from "../../src/server/Models.service.ts"
-import { ModelAllowanceOverUsage, Models } from "../../src/server/Models.service.ts"
+import { ModelAllowanceOverUsage, Models, StageUploadOverCatalog } from "../../src/server/Models.service.ts"
 import { CatalogTwins } from "./support/app.ts"
 import { recordingTracer } from "./support/spans.ts"
 
@@ -210,11 +221,13 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
     { said: "cannot be reached", binding: unreachable },
     { said: "answers 500", binding: answeredBy(HttpServerResponse.empty({ status: 500 }).pipe(Effect.succeed)) }
   ])(
-    "is a defect when the binding $said: the asker's request ends as a 500, as a failed count on D1 did",
+    "answers uncounted when the binding $said, with the sentence a person reads, and logs it",
     Effect.fnUntraced(function* ({ binding }): Effect.fn.Return<void, never, Scope.Scope> {
       const gateway = yield* gatewayOver(binding)
-      const exit = yield* take.pipe(answering({}), Effect.provideContext(gateway), Effect.exit)
-      expect(Exit.hasDies(exit)).toBe(true)
+      const answer = yield* take.pipe(answering({}), Effect.provideContext(gateway))
+      const lines = yield* TestConsole.logLines
+      expect(answer).toEqual(uncounted(uncountedSentence))
+      expect(A.some(lines, (line) => line === "The day's AI calls could not be counted")).toBe(true)
     }, Effect.scoped)
   )
 
@@ -237,6 +250,36 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
         "The model's Worker did not answer over the binding",
         new TypeError("Network connection lost.")
       ])
+    }, Effect.scoped)
+  )
+
+  it.effect.each([
+    { said: "cannot be reached", binding: unreachable },
+    { said: "answers 500", binding: answeredBy(HttpServerResponse.empty({ status: 500 }).pipe(Effect.succeed)) }
+  ])(
+    "refuses the staging's send as the records not reached for a write when the binding $said, and logs it",
+    Effect.fnUntraced(function* ({ binding }): Effect.fn.Return<void, never, Scope.Scope> {
+      const context = yield* Layer.build(StageUploadOverCatalog.pipe(Layer.provide(Models.overBinding(binding))))
+      const stageUpload = Context.get(context, StageUpload)
+      const importId = ImportId.make("00000000-0000-4000-8000-000000000701")
+      const exit = yield* stageUpload
+        .stage({
+          upload: Upload.make({ id: importId, fileName: "items.csv", headJson: "{}", rowCount: 0, chunkCount: 0 }),
+          table: StagedTable.make({
+            fileName: "items.csv",
+            kind: "csv",
+            sheet: O.none(),
+            headerRowNumber: 1,
+            columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })],
+            notes: [],
+            rows: []
+          }),
+          actor: ana
+        })
+        .pipe(answering({}), Effect.exit)
+      const lines = yield* TestConsole.logLines
+      expect(Exit.findErrorOption(exit)).toEqual(O.some(StorageUnavailable.make({ during: "write" })))
+      expect(A.some(lines, (line) => line === "The catalog model's Worker failed")).toBe(true)
     }, Effect.scoped)
   )
 })

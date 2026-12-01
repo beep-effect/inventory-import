@@ -16,6 +16,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { literally } from "../../Sync.rules.ts"
+import { readLine } from "../../Text.schema.ts"
 import type { PatchFile, PatchHeader, PatchSet, Patches, Refused } from "./Patches.schema.ts"
 import { patchHeader, patchInventory } from "./Patches.schema.ts"
 import { patchesFolder, readPatch } from "./Patches.schema.ts"
@@ -55,12 +56,13 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect
         files,
         Effect.fnUntraced(function* (entry): Effect.fn.Return<PatchFile, RepoError> {
           const text = yield* repo.text(entry.path)
+          const read = yield* readPatch(text)
           return patchInventory.file({
             name: entry.name,
             file: `${patchesFolder}/${folder.name}/${entry.name}`,
             absolute: entry.path,
             text,
-            read: readPatch(text)
+            read
           })
         }),
         { concurrency: 1 }
@@ -161,7 +163,7 @@ export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, 
   return yield* Effect.acquireUseRelease(
     Effect.gen(function* () {
       const made = yield* repo.run("mktemp", ["-d"])
-      const dir = Str.trim(made.stdout)
+      const dir = yield* readLine(made.stdout)
       if (made.code !== 0 || Str.isEmpty(dir)) return yield* failed("mktemp", "no temporary folder")(made.stderr)
       return dir
     }),

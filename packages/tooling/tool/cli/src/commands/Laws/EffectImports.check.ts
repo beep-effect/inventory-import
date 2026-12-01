@@ -38,6 +38,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readLines } from "../../Text.schema.ts"
 import { EffectImportsFinding } from "./EffectImports.schema.ts"
 import { judgeCode, repairCode } from "./internal/effectImportsCode.ts"
 import type { Installed } from "./internal/effectImportsJudge.ts"
@@ -72,7 +73,6 @@ export const effectImports: {
   ): Effect.fn.Return<ReadonlyArray<EffectImportsFinding>, RepoError, Repo> {
     const repo = yield* Repo
     const named = A.map(only, (file) => repo.relative(repo.resolve(file), repo.root))
-    const lines = (text: string) => A.filter(Str.split("\n")(text), Str.isNonEmpty)
     const tracked = Effect.fn("EffectImports.tracked")(function* (
       patterns: ReadonlyArray<string>
     ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
@@ -84,15 +84,17 @@ export const effectImports: {
         "--",
         ...patterns
       ])
-      return yield* Effect.filter(lines(answer.stdout), (file) => repo.exists(repo.join(repo.root, file)), {
+      const files = yield* readLines(answer.stdout)
+      return yield* Effect.filter(files, (file) => repo.exists(repo.join(repo.root, file)), {
         concurrency: 1
       })
     })
 
     // What the installed Effect packages hold: the nearest copy of each, the root's first.
     const manifests = yield* repo.run("git", ["ls-files", "*/package.json"])
+    const manifestFiles = yield* readLines(manifests.stdout)
     const holders = A.prepend(
-      A.map(lines(manifests.stdout), (file) => repo.join(repo.root, repo.dirname(file), "node_modules")),
+      A.map(manifestFiles, (file) => repo.join(repo.root, repo.dirname(file), "node_modules")),
       repo.join(repo.root, "node_modules")
     )
     const namesIn = Effect.fn("EffectImports.namesIn")(function* (

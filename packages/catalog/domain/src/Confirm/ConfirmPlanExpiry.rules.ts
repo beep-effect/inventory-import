@@ -9,6 +9,8 @@ import * as O from "effect/Option"
 
 import type { Identifier } from "@alchemy.run/domain/Aggregate"
 
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import type { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
@@ -21,7 +23,7 @@ export const sweepConfirmPlan = Effect.fn("ConfirmPlanSweep.remove")(function* (
   candidate: ExpiringConfirmPlan
 ): Effect.fn.Return<
   AuthorizeConfirmPlanExpiry.Outcome,
-  ImportNotFound | NotPermitted,
+  ImportNotFound | NotPermitted | StorageUnavailable,
   Identifier<typeof Import> | ConfirmPlanStore
 > {
   const imports = yield* Import

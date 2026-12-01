@@ -22,9 +22,11 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { GrepHit, readGrepHits } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readLine } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/ConflictMarkers.check")
 
@@ -134,18 +136,6 @@ export const conflictMarkersSentence: (finding: ConflictMarkersFinding) => Line 
   At: ({ place }) => err(place)
 })
 
-/** One place git's search named: its file and its line. */
-interface Hit {
-  readonly file: string
-  readonly line: number
-}
-
-/** A line of `git grep -n` as its file and line; none for a line it cannot read. */
-const hitOf = (said: string): O.Option<Hit> =>
-  O.flatMap(Str.match(/^(.*?):(\d+):/)(said), (match) =>
-    O.zipWith(A.get(match, 1), A.get(match, 2), (file, line): Hit => ({ file, line: Number(line) }))
-  )
-
 /**
  * Searches every file git would commit, tracked or new, and reads each Markdown file git names again for its code
  * blocks.
@@ -161,14 +151,13 @@ export const conflictMarkers = Effect.fn("ConflictMarkers.conflictMarkers")(func
   const answer = yield* repo.run("git", ["grep", "--untracked", "-I", "-n", "-E", conflictMarker])
   // git grep answers 1 when nothing matched; anything above is git failing, which is no answer.
   if (answer.code > 1) {
+    const said = yield* readLine(answer.stderr)
     return yield* RepoError.make({
       path: "git grep",
-      message: `git could not search the files: ${Str.trim(answer.stderr)}`
+      message: `git could not search the files: ${said}`
     })
   }
-  const hits = A.flatMap(A.filter(Str.split("\n")(answer.stdout), Str.isNonEmpty), (said: string) =>
-    O.match(hitOf(said), { onNone: (): ReadonlyArray<Hit> => [], onSome: (hit): ReadonlyArray<Hit> => [hit] })
-  )
+  const hits = yield* readGrepHits(answer.stdout)
   const plain = A.filter(hits, (hit) => !isMarkdown(hit.file))
   const markdown = A.dedupe(
     A.map(
@@ -180,7 +169,7 @@ export const conflictMarkers = Effect.fn("ConflictMarkers.conflictMarkers")(func
     markdown,
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (text) =>
-        A.map(markdownMarkers(Str.split("\n")(text)), (line): Hit => ({ file, line }))
+        A.map(markdownMarkers(Str.split("\n")(text)), (line) => GrepHit.make({ file, line }))
       ),
     { concurrency: 1 }
   )

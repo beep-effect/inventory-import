@@ -13,6 +13,7 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
 
@@ -30,8 +31,8 @@ export interface TakeBackPreviewStoreShape {
    * nothing confirmed: the query's handler decides who may ask before it reads.
    */
   readonly preview: {
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackPreviewRead>
-    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackPreviewRead>
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackPreviewRead, StorageUnavailable>
+    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackPreviewRead, StorageUnavailable>
   }
 }
 

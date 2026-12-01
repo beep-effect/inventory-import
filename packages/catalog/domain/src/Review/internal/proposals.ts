@@ -20,6 +20,7 @@ import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.valu
 
 import { plural } from "../../Words.rules.ts"
 import {
+  DateReadings,
   categoryStem,
   dateReadings,
   decimalComma,
@@ -39,12 +40,12 @@ import {
   discontinuedYetActive,
   inCapitals,
   isBooleanField,
-  isCountField,
   isDateField,
   isSku,
   ruleFor
 } from "../CellRules.rules.ts"
 import { keepSome } from "../Mapping.rules.ts"
+import type { DateField } from "../values/DateField.value.ts"
 import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
 import { Proposal } from "../values/Proposal.value.ts"
 import type { Context, FileRow } from "./context.ts"
@@ -139,16 +140,28 @@ const proposeByRule: {
   if (O.isSome(rule)) {
     const { to } = rule.value
     const others = plural(ctx.countOf(field, to), "row says", "rows say")
-    const basis =
-      field === "sku" || field === "name"
-        ? `${quoted(text)} has spaces around it on ${rows}; the text itself is kept.`
-        : isDateField(field)
-          ? `${quoted(trimmed)} on ${rows} is ${to} written another way; it has no other reading.`
-          : field === "tags"
-            ? `${quoted(trimmed)} on ${rows} becomes ${said(to)}: tags are lower case, each once.`
-            : field === "unitCost"
-              ? `${quoted(trimmed)} on ${rows} carries a "$"; costs are in US dollars already, and ${plural(ctx.pointCosts, "row writes", "rows write")} the digits alone.`
-              : `${quoted(trimmed)} on ${rows}; ${others} ${to}.`
+    const spaced = (): string => `${quoted(text)} has spaces around it on ${rows}; the text itself is kept.`
+    const writtenOtherwise = (): string =>
+      `${quoted(trimmed)} on ${rows} is ${to} written another way; it has no other reading.`
+    const asOthersSay = (): string => `${quoted(trimmed)} on ${rows}; ${others} ${to}.`
+    const basis = Field.match(field, {
+      sku: spaced,
+      name: spaced,
+      description: asOthersSay,
+      category: asOthersSay,
+      uom: asOthersSay,
+      unitCost: () =>
+        `${quoted(trimmed)} on ${rows} carries a "$"; costs are in US dollars already, and ${plural(ctx.pointCosts, "row writes", "rows write")} the digits alone.`,
+      quantityOnHand: asOthersSay,
+      reorderPoint: asOthersSay,
+      isActive: asOthersSay,
+      lotTracked: asOthersSay,
+      tags: () => `${quoted(trimmed)} on ${rows} becomes ${said(to)}: tags are lower case, each once.`,
+      firstReceivedOn: writtenOtherwise,
+      discontinuedOn: writtenOtherwise,
+      dimensions: asOthersSay,
+      vendors: asOthersSay
+    })
     return O.some(
       proposal({
         field,
@@ -157,12 +170,15 @@ const proposeByRule: {
         lossless: true,
         confidence: "high",
         basis,
-        group: isDateField(field) || field === "tags" || field === "unitCost" ? `${field}:form` : `${field}:${to}:form`
+        group:
+          isDateField(field) || Field.is.tags(field) || Field.is.unitCost(field)
+            ? `${field}:form`
+            : `${field}:${to}:form`
       })
     )
   }
-  if (Str.isEmpty(trimmed) && field !== "isActive") return O.none()
-  if (field === "sku") {
+  if (Str.isEmpty(trimmed) && !Field.is.isActive(field)) return O.none()
+  const skuProposal = (): O.Option<Proposal> => {
     const upper = inCapitals(trimmed)
     if (!isSku(trimmed) && isSku(upper)) {
       const also = ctx.countOf("sku", upper)
@@ -178,8 +194,10 @@ const proposeByRule: {
         })
       )
     }
+    return O.none()
   }
-  if (field === "category" && !isCategory(text)) {
+  const categoryProposal = (): O.Option<Proposal> => {
+    if (isCategory(text)) return O.none()
     const near = A.findFirst(categories, (category) => categoryStem(category) === categoryStem(text))
     if (O.isSome(near)) {
       return O.some(
@@ -194,8 +212,10 @@ const proposeByRule: {
         })
       )
     }
+    return O.none()
   }
-  if (field === "unitCost" && O.isNone(readDecimal(text))) {
+  const costProposal = (): O.Option<Proposal> => {
+    if (O.isSome(readDecimal(text))) return O.none()
     const bare = cellValue(Str.replace(/^\$/, "")(trimmed))
     if (thousandsComma.test(bare)) {
       const digits = Str.replaceAll(",", "")(bare)
@@ -245,8 +265,10 @@ const proposeByRule: {
         )
       }
     }
+    return O.none()
   }
-  if (isCountField(field) && /^\d{1,3}(?:,\d{3})+$/.test(trimmed)) {
+  const countProposal = (): O.Option<Proposal> => {
+    if (!/^\d{1,3}(?:,\d{3})+$/.test(trimmed)) return O.none()
     const digits = Str.replaceAll(",", "")(trimmed)
     return O.some(
       proposal({
@@ -260,7 +282,8 @@ const proposeByRule: {
       })
     )
   }
-  if (isBooleanField(field) && Str.isNonEmpty(trimmed) && text !== "true" && text !== "false") {
+  const booleanProposal = (): O.Option<Proposal> => {
+    if (Str.isEmpty(trimmed) || text === "true" || text === "false") return O.none()
     return O.some(
       proposal({
         field,
@@ -274,19 +297,21 @@ const proposeByRule: {
       })
     )
   }
-  if (isDateField(field) && Str.isNonEmpty(trimmed) && O.isNone(readDate(text))) {
-    const { dayFirst, monthFirst } = dateReadings(text)
+  const dateProposal = (dateField: DateField): O.Option<Proposal> => {
+    if (Str.isEmpty(trimmed) || O.isSome(readDate(text))) return O.none()
+    const readings = dateReadings(text)
     // A year written with two digits is never proposed: which century it means is the person's to say.
     if (twoDigitYear(text)) return O.none()
-    if (O.isSome(dayFirst) && O.isSome(monthFirst)) {
-      const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[field]
+    if (DateReadings.$is("both")(readings)) {
+      const { dayFirst, monthFirst } = readings
+      const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[dateField]
       // The column's own rows settle the order only when they all point one way.
       if (byDay > 0 && byMonth === 0) {
         return O.some(
           proposal({
             field,
             kind: "date",
-            to: dayFirst.value,
+            to: dayFirst,
             lossless: false,
             confidence: "medium",
             basis: `${plural(byDay, "date in this column can", "dates in this column can")} only be day first (as 13/04), and none can only be month first.`,
@@ -299,7 +324,7 @@ const proposeByRule: {
           proposal({
             field,
             kind: "date",
-            to: monthFirst.value,
+            to: monthFirst,
             lossless: false,
             confidence: "medium",
             basis: `${plural(byMonth, "date in this column can", "dates in this column can")} only be month first (as 04/13), and none can only be day first.`,
@@ -311,20 +336,22 @@ const proposeByRule: {
         proposal({
           field,
           kind: "date",
-          to: monthFirst.value,
+          to: monthFirst,
           lossless: false,
           confidence: "low",
-          basis: `${said(trimmed)} is ${monthFirst.value} with the month first or ${dayFirst.value} with the day first, and no other date in this column says which.`,
-          alternatives: [dayFirst.value],
-          labels: [`${monthFirst.value} (month first)`, `${dayFirst.value} (day first)`],
+          basis: `${said(trimmed)} is ${monthFirst} with the month first or ${dayFirst} with the day first, and no other date in this column says which.`,
+          alternatives: [dayFirst],
+          labels: [`${monthFirst} (month first)`, `${dayFirst} (day first)`],
           group: `${field}:ask:${trimmed}`
         })
       )
     }
+    return O.none()
   }
   // Discontinued and active at once: one question on the row, asked on Active, with two ways out and neither taken
   // for the person. The second reading is a value of another cell (an empty Discontinued on), so `targets` names it.
-  if (field === "isActive" && discontinuedYetActive(row.file)) {
+  const discontinuedProposal = (): O.Option<Proposal> => {
+    if (!discontinuedYetActive(row.file)) return O.none()
     const date = cellValue(row.file.discontinuedOn)
     return O.some(
       proposal({
@@ -341,7 +368,7 @@ const proposeByRule: {
       })
     )
   }
-  if (field === "vendors") {
+  const vendorsProposal = (): O.Option<Proposal> => {
     const read = readVendors(text)
     if (wasRead(read)) {
       const preferred = preferredOf(read.value)
@@ -373,6 +400,24 @@ const proposeByRule: {
         if (O.isSome(asked)) return asked
       }
     }
+    return O.none()
   }
-  return O.none()
+  const noProposal = (): O.Option<Proposal> => O.none()
+  return Field.match(field, {
+    sku: skuProposal,
+    name: noProposal,
+    description: noProposal,
+    category: categoryProposal,
+    uom: noProposal,
+    unitCost: costProposal,
+    quantityOnHand: countProposal,
+    reorderPoint: countProposal,
+    isActive: () => O.orElse(booleanProposal(), discontinuedProposal),
+    lotTracked: booleanProposal,
+    tags: noProposal,
+    firstReceivedOn: () => dateProposal("firstReceivedOn"),
+    discontinuedOn: () => dateProposal("discontinuedOn"),
+    dimensions: noProposal,
+    vendors: vendorsProposal
+  })
 })

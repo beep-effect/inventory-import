@@ -36,9 +36,11 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { RawChanges, readCherryPickedFrom, readStatusPaths } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readLine } from "../../Text.schema.ts"
 import type { Compared } from "./ReleaseVersion.rules.ts"
 import type { Version } from "./ReleaseVersion.rules.ts"
 import {
@@ -435,9 +437,10 @@ const git: {
     const repo = yield* Repo
     const answer = yield* repo.run("git", args)
     if (answer.code !== 0) {
-      return yield* stop(ReleaseFinding.cases.GitFailed.make({ step, said: Str.trim(answer.stderr) }))
+      const said = yield* readLine(answer.stderr)
+      return yield* stop(ReleaseFinding.cases.GitFailed.make({ step, said }))
     }
-    return Str.trim(answer.stdout)
+    return yield* readLine(answer.stdout)
   })
 )
 
@@ -558,12 +561,7 @@ const beyondMain: {
         const one = { sha: compared.sha, subject }
         const message = yield* git("read a commit's message", ["log", "-1", "--format=%B", one.sha])
         // The last such line is the pick that made this commit; a commit that cannot be found is not on main.
-        const named = A.last(
-          A.map(
-            A.fromIterable(Str.matchAll(/^\(cherry picked from commit ([0-9a-f]{40})\)$/gm)(message)),
-            (found) => `${found[1]}`
-          )
-        )
+        const named = yield* readCherryPickedFrom(message)
         if (O.isNone(named)) return { ...one, from: O.none<string>() }
         const onMain = yield* holds(["merge-base", "--is-ancestor", named.value, originMain])
         return { ...one, from: onMain ? named : O.none<string>() }
@@ -729,11 +727,9 @@ export const release = Effect.fn("Release.release")(function* (
   const repo = yield* Repo
   const steps = Effect.gen(function* () {
     const status = yield* git("read the tree's state", ["status", "--porcelain"])
-    const changed = linesOf(status)
+    const changed = yield* readStatusPaths(status)
     if (A.isReadonlyArrayNonEmpty(changed)) {
-      return yield* stop(
-        ReleaseFinding.cases.Dirty.make({ files: A.map(changed, (one) => Str.replace(/^\s*\S+\s+/, "")(one)) })
-      )
+      return yield* stop(ReleaseFinding.cases.Dirty.make({ files: changed }))
     }
     // Main, the release branches and every release tag as the remote holds them now. A fetch that fails stops the
     // release: without it every guard below would judge against whatever was fetched last.
@@ -1053,7 +1049,9 @@ const asked = Effect.fn("Release.asked")(function* (
 > {
   const repo = yield* Repo
   const answer = yield* repo.run("git", args)
-  return { code: answer.code, printed: Str.trim(answer.stdout), raw: answer.stdout, said: Str.trim(answer.stderr) }
+  const printed = yield* readLine(answer.stdout)
+  const said = yield* readLine(answer.stderr)
+  return { code: answer.code, printed, raw: answer.stdout, said }
 })
 
 /** Whether a file is in a commit's tree. `None` when git could not say. */
@@ -1094,17 +1092,10 @@ const tagPathProblem = Effect.fnUntraced(function* ({
   // a NUL, so no file name can be read as another. Only the three files `release` writes, each still a plain file.
   const changes = yield* asked(["diff", "--no-renames", "--raw", "--no-abbrev", "-z", under, commit])
   if (changes.code !== 0) return O.some(cannotReadTag(tag)("read what the commit changes", changes.said))
-  const records = A.chunksOf(A.filter(Str.split("\0")(changes.raw), Str.isNonEmpty), 2)
-  const read = A.map(records, ([meta, path]) =>
-    O.zipWith(
-      Str.match(/^:\d{6} (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z])$/)(meta),
-      O.fromNullishOr(path),
-      (found, name) => ({ mode: `${found[1]}`, status: `${found[2]}`, path: name })
-    )
-  )
-  if (A.some(read, O.isNone))
+  const read = yield* S.decodeEffect(RawChanges)(changes.raw).pipe(Effect.option)
+  if (O.isNone(read))
     return O.some(cannotReadTag(tag)("read what the commit changes", "a line of its answer is no change"))
-  const changed = A.getSomes(read)
+  const changed = read.value
   const others = A.filter(changed, (one) => !A.contains([versionFile, notesFile, lockFile], one.path))
   if (A.isReadonlyArrayNonEmpty(others)) {
     return O.some(

@@ -23,7 +23,7 @@ import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 import { describeDocument } from "./Document.rules.ts"
 import { apiPrefix } from "./Version.data.ts"
@@ -149,7 +149,7 @@ export class SystemApi extends HttpApiGroup.make("system")
       ),
     HttpApiEndpoint.post("checkAi", "/ai-check", {
       success: AiCheck,
-      error: [AiUnavailable, Forbidden, ModelCallsUsedUp]
+      error: [AiUnavailable, Forbidden, ModelCallsUsedUp, ModelCallsUncounted]
     })
       .annotate(OpenApi.Summary, "Ask the model for a short reply, to see the key works")
       .annotate(

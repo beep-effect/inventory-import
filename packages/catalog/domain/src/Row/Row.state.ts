@@ -134,9 +134,10 @@ export declare namespace Decided {
  * @category models
  * @since 0.0.0
  */
-export const State = S.Union([Untouched, Undecided, Decided])
-  .annotate({ description: "What one row of an import's review holds" })
-  .pipe(S.toTaggedUnion("status"))
+export const State = S.Union([Untouched, Undecided, Decided]).pipe(
+  S.annotate({ description: "What one row of an import's review holds" }),
+  S.toTaggedUnion("status")
+)
 /**
  * The decoded value of `State`: `Untouched`, `Undecided` or `Decided`, told apart by `status`.
  *

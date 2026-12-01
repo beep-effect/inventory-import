@@ -12,8 +12,10 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { MergeOfTwo, readMergeLines } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { readLine } from "../../Text.schema.ts"
 import { censusLines, targetLines } from "./Conflicts.rules.ts"
 import { ReplayedMerge } from "./Conflicts.schema.ts"
 
@@ -24,28 +26,25 @@ const commitOf = Effect.fn("Conflicts.commitOf")(function* (
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${revision}^{commit}`])
   if (answer.code !== 0) return yield* RepoError.make({ path: revision, message: `${revision} names no commit here` })
-  return Str.trim(answer.stdout)
+  return yield* readLine(answer.stdout)
 })
 
 /** One merge of the range, replayed: its two parents merged again in memory, and the files that conflicted. */
-const replay = Effect.fn("Conflicts.replay")(function* (
-  line: string
-): Effect.fn.Return<O.Option<ReplayedMerge>, RepoError, Repo> {
+const replay = Effect.fn("Conflicts.replay")(function* ({
+  commit,
+  day,
+  first,
+  second
+}: MergeOfTwo): Effect.fn.Return<O.Option<ReplayedMerge>, RepoError, Repo> {
   const repo = yield* Repo
-  const fields = Str.split("\t")(line)
-  const field = (at: number): string => O.getOrElse(A.get(fields, at), () => "")
-  const commit = field(0)
-  const day = field(1)
-  const parents = Str.split(" ")(field(2))
-  const first = O.getOrElse(A.get(parents, 0), () => "")
-  const second = O.getOrElse(A.get(parents, 1), () => "")
-  if (Str.isEmpty(commit) || Str.isEmpty(first) || Str.isEmpty(second)) return O.none()
   const merged = yield* repo.run("git", ["merge-tree", "--write-tree", "--name-only", first, second])
-  if (merged.code > 1)
+  if (merged.code > 1) {
+    const said = yield* readLine(merged.stderr)
     return yield* RepoError.make({
       path: commit,
-      message: `git merge-tree could not replay ${commit}: ${Str.trim(merged.stderr)}`
+      message: `git merge-tree could not replay ${commit}: ${said}`
     })
+  }
   // Exit 1: the tree's id, then each conflicted file, then an empty line before git's messages.
   const files =
     merged.code === 1 ? A.takeWhile(A.drop(Str.split("\n")(merged.stdout), 1), Str.isNonEmpty) : A.empty<string>()
@@ -65,12 +64,15 @@ const replayed = Effect.fn("Conflicts.replayed")(function* (input: {
     ...(input.oldestFirst ? ["--reverse"] : []),
     input.range
   ])
-  if (listed.code !== 0)
+  if (listed.code !== 0) {
+    const said = yield* readLine(listed.stderr)
     return yield* RepoError.make({
       path: input.range,
-      message: `git could not list the merges: ${Str.trim(listed.stderr)}`
+      message: `git could not list the merges: ${said}`
     })
-  const each = yield* Effect.forEach(A.filter(Str.split("\n")(listed.stdout), Str.isNonEmpty), replay, {
+  }
+  const merges = yield* readMergeLines(listed.stdout)
+  const each = yield* Effect.forEach(merges, replay, {
     concurrency: 4
   })
   return A.getSomes(each)

@@ -19,6 +19,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowPlace } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
@@ -230,8 +232,9 @@ export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
       accepted: A.filter(old.accepted, (field) => !A.contains(moved, field)),
       reverted: A.filter(old.reverted, (field) => !A.contains(moved, field)),
       edits: old.edits,
-      stored: skuMoved || A.some(parts, (part) => part.kind === "stored") ? nothingDecided.stored : old.stored,
-      place: skuMoved && old.place.kind === "kept" ? nothingDecided.place : old.place
+      stored:
+        skuMoved || A.some(parts, (part) => TakenBackKind.is.stored(part.kind)) ? nothingDecided.stored : old.stored,
+      place: skuMoved && RowPlace.guards.kept(old.place) ? nothingDecided.place : old.place
     })
     if (S.toEquivalence(FlagsText)(stripped, nothingDecided)) return drop
     const flags = yield* S.encodeEffect(FlagsText)(stripped)

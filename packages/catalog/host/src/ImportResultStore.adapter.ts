@@ -32,6 +32,7 @@ import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultS
 import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
 
 import { StoredOutcome } from "./ImportBatchStore.adapter.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
   S.Struct({ organizationId: S.String, importId: S.String }).annotate({
@@ -107,30 +108,34 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
       return A.map(rows, (row) => rowOutcomeOf(BatchOutcome.make({ ...row })))
     })
 
-    const latest: ImportResultStoreShape["latest"] = Effect.fn("ImportResultStore.latest")(function* (
-      asked
-    ): Effect.fn.Return<O.Option<StoredResult>, S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError> {
-      const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
-      const newest = yield* findNewest(at)
-      if (O.isNone(newest)) return O.none()
-      const confirm = newest.value
-      const asStored = { importedBy: confirm.confirmedByName, importedAt: confirm.confirmedAt }
-      if (O.isNone(confirm.created)) return O.some({ ...asStored, stored: O.none() })
-      const outcomes = yield* rowsOf(at)
-      const fixed = yield* findFixed(at)
-      return O.some({ ...asStored, stored: O.some({ outcomes, fixed: { rows: fixed.rows, cells: fixed.cells } }) })
-    }, Effect.orDie)
+    const latest: ImportResultStoreShape["latest"] = Effect.fn("ImportResultStore.latest")(
+      function* (
+        asked
+      ): Effect.fn.Return<O.Option<StoredResult>, S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError> {
+        const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
+        const newest = yield* findNewest(at)
+        if (O.isNone(newest)) return O.none()
+        const confirm = newest.value
+        const asStored = { importedBy: confirm.confirmedByName, importedAt: confirm.confirmedAt }
+        if (O.isNone(confirm.created)) return O.some({ ...asStored, stored: O.none() })
+        const outcomes = yield* rowsOf(at)
+        const fixed = yield* findFixed(at)
+        return O.some({ ...asStored, stored: O.some({ outcomes, fixed: { rows: fixed.rows, cells: fixed.cells } }) })
+      },
+      storageRefused({ step: "ImportResultStore.latest", during: "read" })
+    )
 
-    const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(function* (
-      asked
-    ): Effect.fn.Return<ReturnType<typeof outcomesPageOf>, S.SchemaError | SqlError.SqlError> {
-      const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
-      // Until the newest confirm's items are written there are no rows of it to page.
-      const newest = yield* findNewest(at)
-      const written = O.exists(newest, (confirm) => O.isSome(confirm.created))
-      const rows = written ? yield* rowsOf(at) : A.empty<RowOutcome>()
-      return outcomesPageOf({ rows, after: asked.after, take: asked.take })
-    }, Effect.orDie)
+    const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
+      function* (asked): Effect.fn.Return<ReturnType<typeof outcomesPageOf>, S.SchemaError | SqlError.SqlError> {
+        const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
+        // Until the newest confirm's items are written there are no rows of it to page.
+        const newest = yield* findNewest(at)
+        const written = O.exists(newest, (confirm) => O.isSome(confirm.created))
+        const rows = written ? yield* rowsOf(at) : A.empty<RowOutcome>()
+        return outcomesPageOf({ rows, after: asked.after, take: asked.take })
+      },
+      storageRefused({ step: "ImportResultStore.outcomes", during: "read" })
+    )
 
     return ImportResultStore.of({ latest, outcomes })
   })

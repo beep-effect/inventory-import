@@ -16,15 +16,16 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { readGrepHits } from "../../GitAnswer.schema.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readLine } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/PrivatePaths.rules")
 
@@ -106,14 +107,14 @@ export const privatePaths = Effect.fn("PrivatePaths.privatePaths")(function* ():
   const answer = yield* repo.run("git", ["grep", "--untracked", "-I", "-n", "-E", privatePath, "--", scratchpadFolder])
   // git grep answers 1 when nothing matched; anything above is git failing, which is no answer.
   if (answer.code > 1) {
+    const said = yield* readLine(answer.stderr)
     return yield* RepoError.make({
       path: "git grep",
-      message: `git could not search ${scratchpadFolder}/: ${Str.trim(answer.stderr)}`
+      message: `git could not search ${scratchpadFolder}/: ${said}`
     })
   }
-  const found = A.map(A.filter(Str.split("\n")(answer.stdout), Str.isNonEmpty), (line) =>
-    A.join(A.take(Str.split(":")(line), 2), ":")
-  )
+  const hits = yield* readGrepHits(answer.stdout)
+  const found = A.map(hits, ({ file, line }) => `${file}:${line}`)
   return A.isArrayNonEmpty(found)
     ? A.prepend<PrivatePathsFinding, PrivatePathsFinding>(
         A.map(found, (place) => PrivatePathsFinding.cases.At.make({ place })),

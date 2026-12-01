@@ -30,6 +30,7 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import {
   taken as callTaken,
+  uncounted as callsUncounted,
   usedUp as callsUsedUp
 } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
@@ -39,7 +40,7 @@ import { digest, guard } from "@inventory/catalog-domain/Suggestion/Suggest.rule
 import { propose } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
-import { usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { uncountedSentence, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { stage } from "./support/files.ts"
@@ -251,6 +252,16 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
         "AI calls are used"
       )
       expect(A.every(usedUp.suggestions, (s) => s.by.kind === "rule")).toBe(true)
+      // The calls could not be counted: the model is not asked, and the rules answer with the sentence that says so.
+      const unreached = yield* propose({
+        source,
+        fileName: "items_messy.csv",
+        take: Effect.succeed(callsUncounted(uncountedSentence))
+      })
+      expect(AnsweredBy.guards.Rules(unreached.answeredBy) ? unreached.answeredBy.reason : unreached.answeredBy).toBe(
+        "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
+      )
+      expect(A.every(unreached.suggestions, (s) => s.by.kind === "rule")).toBe(true)
     })
   )
 })

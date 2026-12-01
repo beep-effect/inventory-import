@@ -62,11 +62,11 @@ import {
   movesOfMatch,
   withoutStaleDecisions
 } from "@inventory/catalog-domain/Import/Rematch.rules"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import { decisionsItemsChanged } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { as, confirmPress, dana, marcus, stage, stagedTableOf } from "./support.ts"
@@ -196,7 +196,8 @@ const scenario = Effect.fn("scenario")(function* (input: {
   | ImportView
   | Cause.NoSuchElementError
   | RevisionAhead
-  | UploadNotFound,
+  | UploadNotFound
+  | StorageUnavailable,
   Effect.Services<typeof importsEndpoints>
 > {
   const { imports, saving, matching } = yield* seeded
@@ -617,7 +618,8 @@ describe("a Replace or Keep-stored across a re-match of the SKU column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const done = yield* scenario({
@@ -654,7 +656,8 @@ describe("a keep-one-of-two across a re-match of the SKU column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const done = yield* scenario({
@@ -691,7 +694,8 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const done = yield* scenario({
@@ -720,7 +724,8 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { imports, saving } = yield* seeded
@@ -770,7 +775,8 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const imports = yield* importsEndpoints
@@ -857,7 +863,8 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         yield* seeded
@@ -930,7 +937,8 @@ describe("an undone fix across a re-match of its field's column", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         // The unit is matched to "Pack unit", where row 6 says "kg": a new value, with its own fix (KG).
@@ -967,7 +975,8 @@ describe("a field moved off its column when a person gives that column to anothe
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         // Name takes the column headed "uom": the unit moves to its next heading match, none here.
@@ -1009,7 +1018,7 @@ describe("a field matched by hand to the column it already reads", () => {
       id: ImportView["id"]
     ): Effect.fn.Return<
       void,
-      AlreadyImported | ColumnNotFound | DraftBusy | Forbidden | ImportNotFound,
+      AlreadyImported | ColumnNotFound | DraftBusy | Forbidden | ImportNotFound | StorageUnavailable,
       Effect.Services<typeof importsEndpoints>
     > {
       const imports = yield* importsEndpoints
@@ -1037,7 +1046,8 @@ describe("a field matched by hand to the column it already reads", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const { imports, matching } = yield* seeded
@@ -1094,7 +1104,8 @@ describe("a field matched by hand to the column it already reads", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { imports, saving } = yield* seeded
@@ -1134,7 +1145,8 @@ describe("a field matched by hand to the column it already reads", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { imports, saving } = yield* seeded
@@ -1172,7 +1184,8 @@ describe("a field matched by hand to the column it already reads", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const { imports, saving } = yield* seeded
@@ -1215,7 +1228,8 @@ describe("a field matched to another column and back to the one it read", () => 
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const done = yield* scenario({
@@ -1252,7 +1266,8 @@ describe("a field matched to another column and back to the one it read", () => 
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const done = yield* scenario({
@@ -1320,7 +1335,8 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const { imports, saving } = yield* seeded
@@ -1376,7 +1392,8 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const { imports, matching } = yield* seeded
@@ -1433,7 +1450,8 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const { imports, matching } = yield* seeded
@@ -1486,7 +1504,8 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const { imports, matching } = yield* seeded
@@ -1552,7 +1571,7 @@ describe("a match worked out again because something changed between two tries",
         ) => {
           const perform = Effect.fn("stepped.list")(function* (
             ...args: Parameters<SuggestionStore["Service"]["list"]>
-          ): Effect.fn.Return<ReadonlyArray<Suggestion>> {
+          ): Effect.fn.Return<ReadonlyArray<Suggestion>, StorageUnavailable> {
             const suggestions = yield* inner.list(...args)
             if (MutableRef.updateAndGet(asked, (n) => n + 1) === 1) yield* between
             return suggestions
@@ -1580,7 +1599,8 @@ describe("a match worked out again because something changed between two tries",
         | DraftBusy
         | ImportNotFound
         | RevisionAhead
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const plain = yield* importsEndpoints
@@ -1658,7 +1678,8 @@ describe("a match worked out again because something changed between two tries",
           | DraftBusy
           | ImportNotFound
           | RevisionAhead
-          | Cause.NoSuchElementError,
+          | Cause.NoSuchElementError
+          | StorageUnavailable,
           SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
         > {
           const plain = yield* importsEndpoints
@@ -1745,7 +1766,8 @@ describe("a match worked out again because something changed between two tries",
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const plain = yield* importsEndpoints
@@ -1816,7 +1838,8 @@ describe("a save worked out again because something it read changed, and a colum
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const plain = yield* importsEndpoints
@@ -1857,10 +1880,10 @@ describe("a save worked out again because something it read changed, and a colum
             ) => {
               const perform = Effect.fn("stepped.decide")(function* (
                 ...args: Parameters<ImportStore["Service"]["decide"]>
-              ): Effect.fn.Return<Decided> {
+              ): Effect.fn.Return<Decided, StorageUnavailable> {
                 if (MutableRef.updateAndGet(tries, (n) => n + 1) > 1) return yield* inner.decide(...args)
                 yield* Effect.orDie(match("Net cost"))
-                return decisionsItemsChanged
+                return Decided.cases.itemsChanged.make({})
               })
               return perform(self, actor, delta, read, expected)
             }

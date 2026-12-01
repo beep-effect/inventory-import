@@ -52,6 +52,7 @@ import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { as, confirmPress, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
 
@@ -181,7 +182,7 @@ describe("a confirm or take-back that dies on our side", () => {
       "a confirm that dies leaves 'Import failed, nothing was written', stores nothing, and still dies as it did",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        FileProblem | Forbidden | UploadNotFound | ImportNotFound | Cause.NoSuchElementError,
+        FileProblem | Forbidden | UploadNotFound | ImportNotFound | Cause.NoSuchElementError | StorageUnavailable,
         | SecureRandom.SecureRandom
         | ImportStore
         | ItemStore
@@ -239,7 +240,7 @@ describe("a confirm or take-back that dies on our side", () => {
       "a confirm that dies after its write was stored leaves no failure line: its own line is there",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError,
+        FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError | StorageUnavailable,
         | SecureRandom.SecureRandom
         | ImportStore
         | ItemStore
@@ -286,7 +287,8 @@ describe("a confirm or take-back that dies on our side", () => {
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         | SecureRandom.SecureRandom
         | ImportStore
         | ItemStore
@@ -337,7 +339,7 @@ describe("a confirm or take-back that dies on our side", () => {
       "a refusal leaves no failure line: a confirm on a moved draft, a viewer's confirm and take-back",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError,
+        FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
@@ -378,7 +380,7 @@ describe("a confirm or take-back that dies on our side", () => {
       "a line that cannot be written is let go: the caller still gets the write's own failure",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError,
+        FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints

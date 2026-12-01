@@ -46,7 +46,3 @@ export type TookBack = typeof TookBack.Type
 export declare namespace TookBack {
   export type Encoded = { readonly kind: "tookBack" } | { readonly kind: "nothingInForce" }
 }
-/** At least one confirm was taken back. */
-export const tookBack: TookBack = TakenBack.make({})
-/** None of the confirms was in force any more. */
-export const nothingInForce: TookBack = NothingInForce.make({})

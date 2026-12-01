@@ -30,6 +30,7 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { changeFromStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -46,6 +47,7 @@ import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Instant } from "@inventory/kernel/Text"
 
 import { ChangeInsert, storedChange } from "./internal/changeInsert.ts"
@@ -59,8 +61,8 @@ import { Acting, ItemInsert, OutcomeInsert, optionalPart } from "./internal/impo
 import { stagedOf } from "./internal/importStaged.ts"
 import { takeBackOf } from "./internal/importTakeBack.ts"
 import { uploadsOf } from "./internal/importUploads.ts"
-import { storedItem } from "./internal/itemRow.ts"
 import { jsonPieces } from "./internal/pieces.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
 const DecisionJson = S.fromJsonString(RowDecision)
@@ -181,23 +183,35 @@ class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
       S.toType(
         S.Struct({
           ...batchColumns,
-          attribution: S.Option(S.Struct({ by: S.String, at: Instant }))
+          attribution: S.Option(S.Struct({ by: S.String, at: Instant })),
+          confirmed: ImportEvent.cases.Confirmed
         })
       ),
       {
         decode: SchemaGetter.transform(({ takenBackByName, takenBackAt, ...row }) => ({
           ...row,
-          attribution: O.all({ by: takenBackByName, at: takenBackAt })
+          attribution: O.all({ by: takenBackByName, at: takenBackAt }),
+          // The history's event of this confirm, made with its checks.
+          confirmed: ImportEvent.cases.Confirmed.make({
+            batchId: row.id,
+            by: row.confirmedByName,
+            at: row.confirmedAt,
+            created: row.created,
+            updated: row.updated,
+            already: row.already,
+            notImported: row.notImported
+          })
         })),
         encode: SchemaGetter.forbiddenEncoding
       }
     ),
-    S.annotate({ description: "One confirm of an import, and its take-back when there was one" })
+    S.annotate({
+      description: "One confirm of an import, its event in the history, and its take-back when there was one"
+    })
   )
 ) {}
 
 const now = DateTime.now
-const acting = (actor: Member) => ({ org: actor.organizationId, actor: actor.id, name: actor.name })
 
 class UploadScope extends S.Opaque<UploadScope, { readonly brand: unique symbol }>()(
   S.Struct({ org: OrganizationId, actor: MemberId, id: S.String })
@@ -233,7 +247,7 @@ class SaveWrite extends S.Opaque<SaveWrite, { readonly brand: unique symbol }>()
 
 class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Acting,
+    ...Acting.fields,
     id: S.String,
     activity: S.String,
     detail: S.String,
@@ -243,7 +257,7 @@ class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique sym
 
 class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Acting,
+    ...Acting.fields,
     id: S.String,
     activity: S.String,
     detail: S.String,
@@ -253,7 +267,7 @@ class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique sym
 
 class MatchRequest extends S.Opaque<MatchRequest, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Acting,
+    ...Acting.fields,
     id: S.String,
     revision: S.Int,
     before: S.String,
@@ -264,12 +278,12 @@ class MatchRequest extends S.Opaque<MatchRequest, { readonly brand: unique symbo
 ) {}
 
 class CommitScope extends S.Opaque<CommitScope, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Acting, id: S.String, batch: S.String, at: D1Instant })
+  S.Struct({ ...Acting.fields, id: S.String, batch: S.String, at: D1Instant })
 ) {}
 
 class TakeBackScope extends S.Opaque<TakeBackScope, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Acting,
+    ...Acting.fields,
     id: S.String,
     takeBack: S.String,
     confirms: IdList,
@@ -302,7 +316,6 @@ const shared = {
   ChangeRow,
   BatchRow,
   now,
-  acting,
   UploadScope,
   ItemsGuard,
   SaveWrite,
@@ -368,8 +381,10 @@ export const ImportStoreD1 = Layer.effect(
       Effect.fn("Imports.findUpload")(function* (
         self: string,
         actor: Member
-      ): Effect.fn.Return<O.Option<Upload>, never> {
-        return yield* findUploadRow({ org: actor.organizationId, actor: actor.id, id: self }).pipe(Effect.orDie)
+      ): Effect.fn.Return<O.Option<Upload>, StorageUnavailable> {
+        return yield* findUploadRow({ org: actor.organizationId, actor: actor.id, id: self }).pipe(
+          storageRefused({ step: "Imports.findUpload", during: "read" })
+        )
       })
     )
     const putChunk: ImportStoreShape["putChunk"] = uploads.putChunk
@@ -383,10 +398,10 @@ export const ImportStoreD1 = Layer.effect(
       Effect.fn("Imports.fixed")(function* (
         self: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }, never> {
+      ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }, StorageUnavailable> {
         return yield* columns
           .findFixed(Scope.make({ org: organizationId, id: self }, { disableChecks: true }))
-          .pipe(Effect.orDie)
+          .pipe(storageRefused({ step: "Imports.fixed", during: "read" }))
       })
     )
     const commit: ImportStoreShape["commit"] = confirming.commit
@@ -409,17 +424,17 @@ export const ImportStoreD1 = Layer.effect(
     const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
     const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
       organizationId: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<ChangeRecord>, never> {
-      return yield* findChanges(organizationId).pipe(Effect.orDie)
+    ): Effect.fn.Return<ReadonlyArray<ChangeRecord>, StorageUnavailable> {
+      return yield* findChanges(organizationId).pipe(storageRefused({ step: "Imports.changes", during: "read" }))
     })
     const find: ImportStoreShape["find"] = dual(
       2,
       Effect.fn("Imports.find")(function* (
         self: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<O.Option<Draft>, never> {
+      ): Effect.fn.Return<O.Option<Draft>, StorageUnavailable> {
         return yield* findDraft(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
-          Effect.orDie
+          storageRefused({ step: "Imports.find", during: "read" })
         )
       })
     )
@@ -428,16 +443,16 @@ export const ImportStoreD1 = Layer.effect(
       Effect.fn("Imports.outcomes")(function* (
         self: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<ReadonlyArray<RowOutcome>, never> {
+      ): Effect.fn.Return<ReadonlyArray<RowOutcome>, StorageUnavailable> {
         return yield* findOutcomes(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
-          Effect.orDie
+          storageRefused({ step: "Imports.outcomes", during: "read" })
         )
       })
     )
     const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (
       organizationId: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<StoredItem>, never> {
-      return yield* findItems(organizationId).pipe(Effect.map(A.map(storedItem)), Effect.orDie)
+    ): Effect.fn.Return<ReadonlyArray<StoredItem>, StorageUnavailable> {
+      return yield* findItems(organizationId).pipe(storageRefused({ step: "Imports.items", during: "read" }))
     })
 
     return ImportStore.of({

@@ -18,6 +18,8 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 
 import type { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
@@ -90,7 +92,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
     } = dual(3, (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>): Fixed => {
       const wrote = HashSet.fromIterable(
         A.map(
-          A.filter(rows, (row) => row.outcome === "created" || row.outcome === "updated"),
+          A.filter(rows, (row) => OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome)),
           (row) => `${row.rowNumber}.${row.part}`
         )
       )
@@ -98,7 +100,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         state.changes,
         (one) =>
           one.importId === asked.importId &&
-          one.change.how === "appliedByRule" &&
+          Change.guards.appliedByRule(one.change) &&
           HashSet.has(wrote, `${one.rowNumber}.${one.part}`)
       )
       return {

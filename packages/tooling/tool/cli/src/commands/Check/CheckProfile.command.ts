@@ -19,6 +19,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Sync.rules.ts"
+import { readLine } from "../../Text.schema.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
 import {
@@ -123,7 +124,8 @@ const profileOf = Effect.fn("Check.profile.read")(function* (options: {
         Effect.map(O.map((answer) => answer.stdout))
       )
   const merge = yield* git(["merge-base", "HEAD", base])
-  const from = O.filter(O.map(merge, Str.trim), Str.isNonEmpty)
+  const line = yield* Effect.transposeOption(O.map(merge, readLine))
+  const from = O.filter(line, Str.isNonEmpty)
   if (O.isNone(from)) return unreadableProfile({ job, why: `HEAD has no merge base with ${base}` })
   const changed = yield* changedSince(from.value).pipe(Effect.option)
   if (O.isNone(changed)) return unreadableProfile({ job, why: "git could not list the changed files" })

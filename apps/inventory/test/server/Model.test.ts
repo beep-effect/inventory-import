@@ -132,6 +132,28 @@ describe("the model, as the app sees it", () => {
     )
   })
 
+  // Turning AI off wins over a missing key: the person is told AI is off, never asked for a key.
+  layer(modelOn(200, "{}", { AI_MODEL: "test/model", AI_ENABLED: "false" }))("AI_ENABLED=false and no key", (it) => {
+    it.effect(
+      "says AI is turned off, fails with the off sentence, and the rules answer with it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AiAnswer<Greeting>, OpenRouter> {
+        const status = aiStatusOf((yield* OpenRouter).status)
+        expect([status.available, status.reason]).toEqual([
+          false,
+          "AI suggestions are off: AI_ENABLED is set to false."
+        ])
+        const error = yield* ask.pipe(Effect.flip)
+        expect([error.kind, error.retryable, error.reason]).toEqual([
+          "off",
+          false,
+          "AI is turned off, so the model was not asked. Everything else works without it."
+        ])
+        const ruled = yield* ask.pipe(answeredByRules(() => ({ greeting: "Hello (from the rules)" })))
+        expect(ruled.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: modelSentences.off }))
+      })
+    )
+  })
+
   layer(modelOn(200, fromFallback, keyed))("OpenRouter with a fallback model", (it) => {
     it.effect(
       "is sent the models list, and the answer names the fallback that answered",

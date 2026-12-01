@@ -7,7 +7,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -26,6 +29,7 @@ import {
 import { throwInTest } from "@beep/test-throw"
 
 import { makeBrowserClient } from "../src/internal/browserClient.ts"
+import { unansweredFetch } from "./support/Fetch.fixture.ts"
 import { authServer, browser, origin } from "./support/browser.ts"
 
 const clientWithFetch = (customFetchImpl: typeof fetch) =>
@@ -71,6 +75,21 @@ describe("Better Auth's browser client requests", () => {
       })
       const sent = yield* decode(body)
       expect(sent.password).toBe(credentials.password)
+    })
+  )
+})
+
+describe("an organization switch", () => {
+  it.effect(
+    "abandoned while under way, aborts its request instead of letting it complete",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const started = yield* Deferred.make<O.Option<AbortSignal>>()
+      const waiting = unansweredFetch({ sent: (signal) => Deferred.doneUnsafe(started, Exit.succeed(signal)) })
+      const fiber = yield* clientWithFetch(waiting).setActiveOrganization("org_north").pipe(Effect.forkChild)
+      const sent = yield* started.pipe(Deferred.await)
+      expect(O.map(sent, (signal) => signal.aborted)).toEqual(O.some(false))
+      yield* Fiber.interrupt(fiber)
+      expect(O.map(sent, (signal) => signal.aborted)).toEqual(O.some(true))
     })
   )
 })

@@ -22,6 +22,7 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -168,6 +169,21 @@ export const press = <Arg, A, E>(pressed: {
     AtomRegistry.getResult(pressed.registry, pressed.write, { suspendOnWaiting: true }).pipe(onceEnded(pressed.ended))
   )
 }
+
+/** How the browser is asked to send a write that must outlive the page: it keeps the request when the page is left. */
+const keptPastThePage = { keepalive: true } as const
+
+/**
+ * A pressed write that reaches the server even when the page is left before it answers. `press` keeps a write alive
+ * when the screen goes, but a page that is left whole (reloaded, an address typed, the tab closed) has its requests
+ * aborted by the browser, and a server that loses the request writes nothing: the person pressed and nothing happened,
+ * with no word. Sent with `keepalive`, the browser finishes the request after the page has gone. Such a request may
+ * carry 64 KiB at most, so this is for a press, never an upload.
+ */
+export const outlivesThePage = <A, E, R>(
+  write: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, Exclude<R, FetchHttpClient.RequestInit>> =>
+  Effect.provideService(write, FetchHttpClient.RequestInit, keptPastThePage)
 
 /**
  * One member's read: the request (`asked`), what a screen gave it (`beside`), the two as one answer (`held`, which is

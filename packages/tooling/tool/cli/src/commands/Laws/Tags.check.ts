@@ -46,7 +46,6 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
@@ -55,6 +54,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readLines } from "../../Text.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 import { readTags } from "./internal/tagsCode.ts"
@@ -212,11 +212,11 @@ export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<Readon
       TagsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  const files = yield* Effect.filter(
-    ownListedFiles(Str.split("\n")(listed.success.code), Str.split("\n")(listed.success.vendor)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const code = yield* readLines(listed.success.code)
+  const vendor = yield* readLines(listed.success.vendor)
+  const files = yield* Effect.filter(ownListedFiles(code, vendor), (file) => repo.exists(repo.join(repo.root, file)), {
+    concurrency: 1
+  })
   const found = yield* Effect.forEach(
     files,
     (file) =>

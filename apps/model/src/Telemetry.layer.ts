@@ -19,15 +19,23 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import type * as Config from "effect/Config"
+import type * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Redacted from "effect/Redacted"
+import * as References from "effect/References"
 import * as S from "effect/Schema"
+import type * as HttpClient from "effect/http/HttpClient"
 
-import { layerOtlp } from "alchemy/Telemetry"
+import { layer as eachEvent, layerOtlp } from "alchemy/Telemetry"
+import * as TelemetryRuntime from "alchemy/TelemetryRuntime"
 
 import * as Logging from "@beep/observability/Logging"
 
@@ -108,8 +116,42 @@ export const ModelTelemetry = Layer.unwrap(Effect.map(ModelWorkerCollector, expo
 export const ModelLogging = Logging.layer({ production: true })
 
 /**
- * What the model's Worker installs beside its models: its exporter and its logging.
+ * The exporter Alchemy builds into each event, for the destinations bound onto the Worker (`layerOtlp`), or nothing
+ * when none is bound. Alchemy types it with any requirement and any failure. It reads its destinations from the
+ * event's `ConfigProvider` and sends through the event's `HttpClient`, and turns a configuration it cannot read into a
+ * warning and no exporter, so it never fails; the type says it may, which is only wider.
+ */
+const boundExporter: Layer.Layer<never, Config.ConfigError, ConfigProvider.ConfigProvider | HttpClient.HttpClient> =
+  TelemetryRuntime.fromBoundConfig
+
+/** The console loggers `ModelLogging` chooses between, and the two Effect installs by default. */
+const consoleLoggers = A.appendAll(R.values(Logging.loggers), [Logger.defaultLogger, Logger.tracerLogger])
+
+/**
+ * The model Worker's logging on each event it serves: a request, a Durable Object's call, a workflow's run. Alchemy
+ * builds every event's context afresh from its telemetry, so the loggers the Worker installed while it was put
+ * together never reach a served request. This is the same logging as `ModelLogging` (`LOG_LEVEL`, `LOG_FORMAT`, the
+ * trace event logger and the error reporter), built on the event's own exporter (`fromBoundConfig`, the one Alchemy
+ * builds for the event, so it is built once) and keeping its OTLP logger: `Logger.layer` replaces the loggers, so the
+ * ones the exporter installed are listed again, past the console's.
+ */
+const ModelEventLogging = Layer.unwrap(
+  Effect.gen(function* () {
+    const settings = yield* Logging.logSettings({ format: "json" })
+    const installed = yield* Logger.CurrentLoggers
+    const exported = A.filter(A.fromIterable(installed), (logger) => !A.contains(consoleLoggers, logger))
+    return Layer.mergeAll(
+      Logger.layer([...exported, Logging.loggers[settings.format], Logger.tracerLogger]),
+      Layer.succeed(References.MinimumLogLevel, settings.level),
+      ErrorReporter.layer([Logging.logReporter])
+    )
+  })
+).pipe(Layer.provide(boundExporter))
+
+/**
+ * What the model's Worker installs beside its models: its exporter, its logging while it is put together, and the
+ * same logging registered for every event it serves (`ModelEventLogging`).
  *
  * @category layers
  */
-export const ModelObservability = Layer.merge(ModelTelemetry, ModelLogging)
+export const ModelObservability = Layer.mergeAll(ModelTelemetry, ModelLogging, eachEvent(ModelEventLogging))

@@ -22,6 +22,7 @@ import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import type { Line } from "../../../Report.schema.ts"
 import { err, out } from "../../../Report.schema.ts"
+import { readEntries, readLine } from "../../../Text.schema.ts"
 import type { Stopped } from "./budget.ts"
 import { Unread, unreadSentence, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
@@ -306,9 +307,13 @@ export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (op
 }): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
   const repo = yield* Repo
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
+  if (git.code !== 0) {
+    const said = yield* readLine(git.stderr)
+    return Result.fail(said)
+  }
+  const entries = yield* readEntries(git.stdout)
   const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(git.stdout), options.keep),
+    A.filter(entries, options.keep),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: options.concurrency }
   )
@@ -329,7 +334,10 @@ export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (
       : repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...pathspec])
   const code = yield* git(["--", ...options.code])
   const vendor = yield* git(["--", ":(glob)packages/**/vendor.json"])
-  if (code.code !== 0 || vendor.code !== 0) return Result.fail(Str.trim(code.code !== 0 ? code.stderr : vendor.stderr))
+  if (code.code !== 0 || vendor.code !== 0) {
+    const said = yield* readLine(code.code !== 0 ? code.stderr : vendor.stderr)
+    return Result.fail(said)
+  }
   return Result.succeed({ code: code.stdout, vendor: vendor.stdout })
 })
 

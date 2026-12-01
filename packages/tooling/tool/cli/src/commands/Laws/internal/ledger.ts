@@ -94,7 +94,9 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../../Cli.errors.ts"
+import { readRenames } from "../../../GitAnswer.schema.ts"
 import { Repo } from "../../../Repo.service.ts"
+import { readEntries, readLine } from "../../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/ledger")
 
@@ -588,9 +590,10 @@ export const ledgerPartsIn = Effect.fn("ledger.ledgerPartsIn")(function* (at: {
   // A tree git does not hold (a copy, a test's folder) is read from its workspaces: the root's part and each one's.
   const known = listed.code === 0 ? [] : yield* repo.workspaces
   const workspaces = A.map(known, (workspace) => `${repo.relative(workspace.dir, at.root)}/package.json`)
+  const entries = yield* readEntries(listed.stdout)
   const files =
     listed.code === 0
-      ? A.filter(Str.split("\0")(listed.stdout), Str.isNonEmpty)
+      ? entries
       : [
           at.shard,
           ...workspaces,
@@ -626,7 +629,7 @@ const ledgerPartsAt = Effect.fn("ledger.ledgerPartsAt")(function* (at: {
 }): Effect.fn.Return<ReadonlyArray<{ readonly path: string; readonly text: string }>, RepoError, Repo> {
   const repo = yield* Repo
   const tree = yield* repo.run("git", ["ls-tree", "-r", "-z", "--name-only", at.commit])
-  const files = A.filter(Str.split("\0")(tree.stdout), Str.isNonEmpty)
+  const files = yield* readEntries(tree.stdout)
   const paths = A.filter(files, isShardOf({ shard: at.shard, packages: packageFolders(files) }))
   return yield* Effect.forEach(
     paths,
@@ -818,7 +821,8 @@ const mainCommit = Effect.fn("ledger.mainCommit")(function* (): Effect.fn.Return
     (ref) => repo.run("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]),
     { concurrency: 1 }
   )
-  return A.findFirst(asked, (answer) => answer.code === 0).pipe(O.map((answer) => Str.trim(answer.stdout)))
+  const found = A.findFirst(asked, (answer) => answer.code === 0)
+  return yield* Effect.transposeOption(O.map(found, (answer) => readLine(answer.stdout)))
 })
 
 /** One commit, by what git answers for a revision; none when it names none. */
@@ -827,7 +831,8 @@ const commitOf = Effect.fn("ledger.commitOf")(function* (
 ): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${revision}^{commit}`])
-  return answer.code === 0 ? O.some(Str.trim(answer.stdout)) : O.none<string>()
+  if (answer.code !== 0) return O.none<string>()
+  return yield* Effect.asSome(readLine(answer.stdout))
 })
 
 /**
@@ -843,10 +848,12 @@ const baseCommit = Effect.fn("ledger.baseCommit")(function* (
     other: string
   ): Effect.fn.Return<O.Option<string>, RepoError> {
     const merged = yield* repo.run("git", ["merge-base", "HEAD", other])
-    return merged.code === 0 ? O.some(Str.trim(merged.stdout)) : O.none<string>()
+    if (merged.code !== 0) return O.none<string>()
+    return yield* Effect.asSome(readLine(merged.stdout))
   })
   const branch = yield* repo.run("git", ["symbolic-ref", "--quiet", "--short", "HEAD"])
-  const onMain = branch.code === 0 && Str.trim(branch.stdout) === "main"
+  const branchName = yield* readLine(branch.stdout)
+  const onMain = branch.code === 0 && branchName === "main"
   const before = yield* pushBase()
   const pushedFrom = yield* O.match(before, { onNone: () => Effect.succeedNone, onSome: commitOf })
   if (O.isSome(pushedFrom)) return yield* mergeBase(pushedFrom.value)
@@ -903,20 +910,8 @@ const renamedSince = Effect.fn("ledger.renamedSince")(function* (
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["diff", "--name-status", "-M", "-z", base])
   if (answer.code !== 0) return Result.fail(`git diff --name-status -M ${base} failed (${Str.trim(answer.stderr)})`)
-  const parts = A.filter(Str.split("\0")(answer.stdout), Str.isNonEmpty)
-  // Records, read in turn: a status, then one path, or two for a rename (R) or a copy (C), the name it had first.
-  const renames: Array<readonly [string, string]> = []
-  let at = 0
-  while (at < parts.length) {
-    const status = O.getOrElse(A.get(parts, at), () => "")
-    const two = Str.startsWith("R")(status) || Str.startsWith("C")(status)
-    if (two && Str.startsWith("R")(status)) {
-      const pair = O.zipWith(A.get(parts, at + 1), A.get(parts, at + 2), (from, to) => [to, from] as const)
-      if (O.isSome(pair)) renames.push(pair.value)
-    }
-    at += two ? 3 : 2
-  }
-  return Result.succeed(R.fromEntries(renames))
+  const renames = yield* readRenames(answer.stdout)
+  return Result.succeed(R.fromEntries(A.map(renames, ({ from, to }) => [to, from] as const)))
 })
 
 /** What a file held where this branch's base is, or why that could not be read. */
@@ -975,7 +970,8 @@ export const atBase: {
       )
     }
     const shallow = yield* repo.run("git", ["rev-parse", "--is-shallow-repository"])
-    if (Str.trim(shallow.stdout) === "true") {
+    const shallowSaid = yield* readLine(shallow.stdout)
+    if (shallowSaid === "true") {
       return problem(
         `${path} could not be compared with main: the checkout is shallow, so where this branch left main may be missing. Fetch main's history (git fetch --unshallow origin main), so a number that rose is seen`
       )
@@ -989,16 +985,21 @@ export const atBase: {
     }
     // Whether the ledger was there is git's answer about the base's tree; a read that fails is said, never taken for a
     // ledger that was not there, which would let a number rise unchecked.
-    const unread = (failed: { readonly step: string; readonly said: string }) =>
-      problem(
-        `${path} could not be compared with main: ${failed.step} failed (${Str.trim(failed.said)}). Repair the checkout (git fsck names what is missing), so a number that rose is seen`
+    const unread = Effect.fnUntraced(function* (failed: {
+      readonly step: string
+      readonly said: string
+    }): Effect.fn.Return<AtBase> {
+      const said = yield* readLine(failed.said)
+      return problem(
+        `${path} could not be compared with main: ${failed.step} failed (${said}). Repair the checkout (git fsck names what is missing), so a number that rose is seen`
       )
+    })
     const there = yield* repo.run("git", ["ls-tree", "-z", "--name-only", base.value, "--", path])
-    if (there.code !== 0) return unread({ step: `git ls-tree ${base.value} -- ${path}`, said: there.stderr })
+    if (there.code !== 0) return yield* unread({ step: `git ls-tree ${base.value} -- ${path}`, said: there.stderr })
     let text = O.none<string>()
     if (Str.isNonEmpty(there.stdout)) {
       const shown = yield* repo.run("git", ["show", `${base.value}:${path}`])
-      if (shown.code !== 0) return unread({ step: `git show ${base.value}:${path}`, said: shown.stderr })
+      if (shown.code !== 0) return yield* unread({ step: `git show ${base.value}:${path}`, said: shown.stderr })
       text = O.some(shown.stdout)
     }
     // A move lends its old name's number only while nothing is at the old name: a file there (new, or the old one kept)
@@ -1068,7 +1069,8 @@ const leftMain = Effect.fn("ledger.leftMain")(function* (): Effect.fn.Return<O.O
   const main = yield* mainCommit()
   if (O.isNone(main)) return O.none<string>()
   const merged = yield* repo.run("git", ["merge-base", "HEAD", main.value])
-  return merged.code === 0 ? O.some(Str.trim(merged.stdout)) : O.none<string>()
+  if (merged.code !== 0) return O.none<string>()
+  return yield* Effect.asSome(readLine(merged.stdout))
 })
 
 /**

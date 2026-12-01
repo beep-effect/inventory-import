@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
@@ -17,8 +18,10 @@ import * as Str from "effect/String"
 
 import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { ColumnType } from "@inventory/catalog-contract/Assistant/values/ColumnType.value"
+import type { ClearChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
-import type { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
+import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
 import { FilterVariant } from "@inventory/catalog-contract/Item/values/FilterVariant.value"
 
@@ -200,7 +203,8 @@ const valueWords: {
   (values: ReadonlyArray<string>): (column: O.Option<CatalogColumn>) => O.Option<string>
   (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string>
 } = dual(2, (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string> => {
-  if (O.exists(column, (column) => column.type === "boolean")) return O.some(values[0] === "true" ? "Yes" : "No")
+  if (O.exists(column, (column) => ColumnType.is.boolean(column.type)))
+    return O.some(values[0] === "true" ? "Yes" : "No")
   if (values.length > 1) return O.some(`${A.join(A.dropRight(values, 1), ", ")} or ${values[values.length - 1]}`)
   return A.head(values)
 })
@@ -217,7 +221,7 @@ export const describe: {
   ViewChange.match(change, {
     sort: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
-      const words = O.exists(column, (column) => column.type === "number")
+      const words = O.exists(column, (column) => ColumnType.is.number(column.type))
         ? change.direction === "desc"
           ? "high to low"
           : "low to high"
@@ -229,7 +233,7 @@ export const describe: {
     filter: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
       const leading = `Filtered: ${labelOf(columns, change.column)} ${operatorWords[change.operator]}`
-      if (change.operator === "isEmpty" || change.operator === "isNotEmpty") return leading
+      if (ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)) return leading
       return O.match(valueWords(column, change.values), {
         onNone: () => `${leading} `,
         onSome: (values) => `${leading} ${values}`
@@ -285,7 +289,7 @@ export const applyChange = (input: {
         onNone: () => initial,
         onSome: (column) => ViewFilter.make({ ...initial, variant: column.type })
       })
-      const filter = O.exists(column, (column) => column.type === "select")
+      const filter = O.exists(column, (column) => ColumnType.is.select(column.type))
         ? ViewFilter.make({ ...typed, value: change.values })
         : O.match(A.head(change.values), {
             onNone: () => typed,
@@ -377,31 +381,55 @@ export const revertAll: {
   A.reduceRight(patches, state, (view, patch) => revert(view, patch))
 )
 
-const targets: (change: ViewChange) => ReadonlyArray<string> = ViewChange.match({
-  sort: () => ["sorting"],
-  filter: (change) => [`filter:${change.column}`],
-  search: () => ["search"],
-  hide: (change) => [`column:${change.column}`],
-  show: (change) => [`column:${change.column}`],
-  clear: (change) =>
-    change.what === "everything"
-      ? ["sorting", "filter:*", "search", "column:*"]
-      : change.what === "filters"
-        ? ["filter:*"]
-        : change.what === "columns"
-          ? ["column:*"]
-          : [change.what]
+// The part of the view a change sets: the order, the search, one column's filter or visibility, or every column's
+// (a clear) when the column is none. Held in memory only, to tell whether a later change overtook an earlier one.
+type Target = Data.TaggedEnum<{
+  readonly Sorting: {}
+  readonly Search: {}
+  readonly Filter: { readonly column: O.Option<string> }
+  readonly Column: { readonly column: O.Option<string> }
+}>
+const Target = Data.taggedEnum<Target>()
+
+const clearTargets: R.ReadonlyRecord<ClearChange["what"], ReadonlyArray<Target>> = {
+  everything: [
+    Target.Sorting(),
+    Target.Filter({ column: O.none() }),
+    Target.Search(),
+    Target.Column({ column: O.none() })
+  ],
+  filters: [Target.Filter({ column: O.none() })],
+  sorting: [Target.Sorting()],
+  search: [Target.Search()],
+  columns: [Target.Column({ column: O.none() })]
+}
+
+const targets: (change: ViewChange) => ReadonlyArray<Target> = ViewChange.match({
+  sort: () => [Target.Sorting()],
+  filter: (change) => [Target.Filter({ column: O.some(change.column) })],
+  search: () => [Target.Search()],
+  hide: (change) => [Target.Column({ column: O.some(change.column) })],
+  show: (change) => [Target.Column({ column: O.some(change.column) })],
+  clear: (change) => clearTargets[change.what]
 })
 
+// Two columns overlap when they are the same, or when either is every column.
+const sameColumn: {
+  (b: O.Option<string>): (a: O.Option<string>) => boolean
+  (a: O.Option<string>, b: O.Option<string>): boolean
+} = dual(2, (a: O.Option<string>, b: O.Option<string>): boolean => O.isNone(a) || O.isNone(b) || a.value === b.value)
+
 const touches: {
-  (b: string): (a: string) => boolean
-  (a: string, b: string): boolean
-} = dual(2, (a: string, b: string): boolean => {
-  if (a === b) return true
-  const [kindA, nameA] = Str.split(a, ":")
-  const [kindB, nameB] = Str.split(b, ":")
-  return kindA === kindB && (nameA === "*" || nameB === "*")
-})
+  (b: Target): (a: Target) => boolean
+  (a: Target, b: Target): boolean
+} = dual(2, (a: Target, b: Target): boolean =>
+  Target.$match(a, {
+    Sorting: () => Target.$is("Sorting")(b),
+    Search: () => Target.$is("Search")(b),
+    Filter: ({ column }) => Target.$is("Filter")(b) && sameColumn(column, b.column),
+    Column: ({ column }) => Target.$is("Column")(b) && sameColumn(column, b.column)
+  })
+)
 
 /**
  * Whether a later change set the same part of the view (the order, one column's filter, one column's visibility):

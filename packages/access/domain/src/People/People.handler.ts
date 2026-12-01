@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -20,6 +21,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Said } from "../internal/peopleAudit.ts"
@@ -27,7 +29,7 @@ import { PeopleChange, saidOf } from "../internal/peopleAudit.ts"
 import { alreadyMember, noAccount } from "./AddPerson.rules.ts"
 import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
 import type { PeopleStoreShape } from "./PeopleStore.port.ts"
-import { AddPersonWrite, PeopleStore, RemovePersonWrite, SetRoleWrite } from "./PeopleStore.port.ts"
+import { AddPersonWrite, PeopleStore, RemovePersonWrite, RoleLine, SetRoleWrite } from "./PeopleStore.port.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
 import { RoleWrite } from "./values/RoleWrite.value.ts"
@@ -152,18 +154,18 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
   const before = yield* personNamed(store, { organization: actor.organizationId, member: change.member })
-  const audit = yield* auditLine(
-    actor,
-    saidOf(PeopleChange.cases.roleChanged.make({ name: before.name, from: before.role, to: change.command.role }))
+  const to = change.command.role
+  // The role read here may change before the write lands, so the line is ready for each role the member may hold
+  // then; the store records the one that matches, or none when nothing changes.
+  const lines = yield* Effect.all(
+    A.map(Role.literals, (from) =>
+      auditLine(actor, saidOf(PeopleChange.cases.roleChanged.make({ name: before.name, from, to }))).pipe(
+        Effect.map((audit) => RoleLine.make({ from, audit }))
+      )
+    ),
+    { concurrency: 1 }
   )
-  const write = yield* store.setRole(
-    SetRoleWrite.make({
-      member: change.member,
-      role: change.command.role,
-      before: before.role,
-      audit
-    })
-  )
+  const write = yield* store.setRole(SetRoleWrite.make({ member: change.member, role: to, lines }))
   return yield* RoleWrite.match(write, {
     changed: ({ person }): Effect.Effect<Person, PersonNotFound | LastAdmin> => Effect.succeed(person),
     lastAdmin: () =>

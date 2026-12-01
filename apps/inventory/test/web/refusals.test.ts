@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 
 import { sayError } from "@inventory/client/SayError.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
@@ -20,11 +21,19 @@ import "./support/sonner.ts"
 describe("the usage model's member Api, as the page meets it", () => {
   const fallback = sayError(undefined, { fields: {} })
 
-  it("has no command, and one view whose one refusal is AllowanceNotFound", () => {
+  it("has no command, and one view whose refusals are AllowanceNotFound and StorageUnavailable", () => {
     const ofViews = A.flatMap(UsageMemberApi.serves, (entry) =>
       entry.kind === "View" ? [entry.definition.rejects] : []
     )
-    expect([UsageMemberApi.commands, ofViews]).toEqual([[], [[AllowanceNotFound]]])
+    expect([UsageMemberApi.commands, ofViews]).toEqual([[], [[AllowanceNotFound, StorageUnavailable]]])
+  })
+
+  it("says the records not reached in words: nothing could be loaded", () => {
+    const said = sayError(StorageUnavailable.make({ during: "read" }), { fields: {} })
+    expect([said.title, said.sentence]).toEqual([
+      "The records could not be reached",
+      "Nothing could be loaded just now. Try again in a moment."
+    ])
   })
 
   it("says its session's refusal in words", () => {
