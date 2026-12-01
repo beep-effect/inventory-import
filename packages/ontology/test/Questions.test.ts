@@ -72,7 +72,13 @@ const scopeVariables = ["member", "role", "scope"]
 /** The names of the fixture, built from the vocabulary. */
 const names = Effect.map(threadContext, ({ vocabulary }) => {
   const inv = (local: string) => `${vocabulary.namespace}${local}`
-  const data = (organization: string, key: string, id: string) => `${vocabulary.base}/data/${organization}/${key}/${id}`
+  const data: {
+    (key: string, id: string): (organization: string) => string
+    (organization: string, key: string, id: string): string
+  } = dual(
+    3,
+    (organization: string, key: string, id: string): string => `${vocabulary.base}/data/${organization}/${key}/${id}`
+  )
   return {
     inv,
     data,
@@ -632,11 +638,15 @@ describe("gate 8, what CQ-P06 asks of a node's type", () => {
       const { graph } = yield* parts
       const n = yield* names
       const expected = yield* expectedMembers
-      const untyped = (subject: string, given: string) =>
+      const untyped: {
+        (given: string): (subject: string) => ReadonlyArray<Triple>
+        (subject: string, given: string): ReadonlyArray<Triple>
+      } = dual(2, (subject: string, given: string): ReadonlyArray<Triple> =>
         A.filter(
           graph,
           (triple) => !(triple.subject === subject && triple.predicate === type && iriOf(triple) === given)
         )
+      )
       const noMember = untyped(n.raviWorks, n.inv("Member"))
       const noGrant = untyped(`${n.raviSecond}/role`, n.inv("Grant"))
       expect([noMember.length, noGrant.length]).toStrictEqual([graph.length - 1, graph.length - 1])
@@ -1171,7 +1181,12 @@ const placementFaults: {
     [s.address, ["inTenant", "name"], []],
     [s.user, ["accountEmail"], []]
   ]
-  const stated = (subject: string, key: string) => A.isReadonlyArrayNonEmpty(objectsOf(graph, subject, s.inv(key)))
+  const stated: {
+    (key: string): (subject: string) => boolean
+    (subject: string, key: string): boolean
+  } = dual(2, (subject: string, key: string): boolean =>
+    A.isReadonlyArrayNonEmpty(objectsOf(graph, subject, s.inv(key)))
+  )
   const points = [
     ...objectsOf(graph, s.contact, s.inv("hasContactPoint")),
     ...objectsOf(graph, s.suttonMember, s.inv("memberContactPoint"))
@@ -1216,10 +1231,18 @@ describe("gate 8, sutton-party.ttl: each record states what the coverage table p
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const s = yield* suttonNames
       const graph = yield* fixtureGraph(suttonParty)
-      const flag = (subject: string, key: string, value: string) =>
+      const flag: {
+        (key: string, value: string): (subject: string) => Triple
+        (subject: string, key: string, value: string): Triple
+      } = dual(3, (subject: string, key: string, value: string): Triple =>
         literal(subject, s.inv(key), value, `${RdfVocab.xsd.iri}boolean`)
-      const words = (subject: string, key: string, value: string) =>
+      )
+      const words: {
+        (key: string, value: string): (subject: string) => Triple
+        (subject: string, key: string, value: string): Triple
+      } = dual(3, (subject: string, key: string, value: string): Triple =>
         literal(subject, s.inv(key), value, `${RdfVocab.xsd.iri}string`)
+      )
       const email = `${s.contact}/email`
       const grant = s.grant("test_SuttonGrant")
       const added: ReadonlyArray<readonly [Triple, string]> = [
@@ -1690,10 +1713,14 @@ const holdingFaults: {
     A.dedupe(A.map(A.filter(graph, withPredicate(predicate)), (triple) => triple.subject))
   const objectsBy = (predicate: string) =>
     A.flatMap(subjectsOf(predicate), (subject) => objectsOf(graph, subject, predicate))
-  const once = (subject: string, predicate: string) =>
+  const once: {
+    (predicate: string): (subject: string) => ReadonlyArray<string>
+    (subject: string, predicate: string): ReadonlyArray<string>
+  } = dual(2, (subject: string, predicate: string): ReadonlyArray<string> =>
     A.length(objectsOf(graph, subject, predicate)) === 1
       ? []
       : [`${subject} states ${predicate} ${String(A.length(objectsOf(graph, subject, predicate)))} times`]
+  )
   return [
     ...A.map(A.difference(subjectsOf(inv("inTenant")), held), (node) => `${node} states a tenant and holds no type`),
     ...A.flatMap(held, (node) => once(node, inv("inTenant"))),

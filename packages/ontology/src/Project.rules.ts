@@ -380,13 +380,21 @@ export const owlProjection: {
       ...A.map(entry.categoryParents, (category) => link(inv(key), term("rdfs", "subClassOf"), inv(category)))
     ])
   ])
-  const domainOf = (key: string, domain: O.Option<string>): ReadonlyArray<Triple> =>
+  const domainOf: {
+    (domain: O.Option<string>): (key: string) => ReadonlyArray<Triple>
+    (key: string, domain: O.Option<string>): ReadonlyArray<Triple>
+  } = dual(2, (key: string, domain: O.Option<string>): ReadonlyArray<Triple> =>
     O.match(domain, { onNone: () => [], onSome: (named) => [link(inv(key), term("rdfs", "domain"), inv(named))] })
-  const gistParentOf = (key: string, parent: O.Option<{ readonly name: string }>): ReadonlyArray<Triple> =>
+  )
+  const gistParentOf: {
+    (parent: O.Option<{ readonly name: string }>): (key: string) => ReadonlyArray<Triple>
+    (key: string, parent: O.Option<{ readonly name: string }>): ReadonlyArray<Triple>
+  } = dual(2, (key: string, parent: O.Option<{ readonly name: string }>): ReadonlyArray<Triple> =>
     O.match(parent, {
       onNone: () => [],
       onSome: (named) => [link(inv(key), term("rdfs", "subPropertyOf"), gist(named.name))]
     })
+  )
   // Decision 16: a gist property is declared, so the OWL file says what the sub-property link points at, and no more:
   // gist's domain and range stay in the module for rule C9. Each sits among the properties of its kind.
   const gistRelations = A.flatMap(R.toEntries(vocabulary.gist.properties), ([name, entry]) =>

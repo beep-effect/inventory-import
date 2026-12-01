@@ -15,6 +15,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -57,7 +58,10 @@ const machine = Effect.gen(function* () {
 
   /** One command run to its end: its exit code and what it printed. A command that could not start, or ran past the
    * limit, is a failed command, never a pass. */
-  const run = (command: string, args: ReadonlyArray<string>, cwd: string) =>
+  const run: {
+    (args: ReadonlyArray<string>, cwd: string): (command: string) => Effect.Effect<ProcessResult>
+    (command: string, args: ReadonlyArray<string>, cwd: string): Effect.Effect<ProcessResult>
+  } = dual(3, (command: string, args: ReadonlyArray<string>, cwd: string): Effect.Effect<ProcessResult> =>
     Effect.scoped(
       Effect.gen(function* () {
         const handle = yield* spawner.spawn(
@@ -86,6 +90,7 @@ const machine = Effect.gen(function* () {
       // /usr/lib/jvm) stops the spawn itself: that too is a command that did not start, not a stop of the gate.
       Effect.catchDefect((stopped) => Effect.succeed(ProcessResult.cases.Stopped.make({ reason: String(stopped) })))
     )
+  )
 
   /** What `java -version` says there, or none when nothing answers. It prints to the error stream. */
   const versionAt = (where: string) =>

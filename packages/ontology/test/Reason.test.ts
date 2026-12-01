@@ -91,7 +91,10 @@ const inconsistent = RobotResult.make({
 const fine = RobotResult.make({ code: 0, output: "" })
 
 const $I = $OntologyId.create("ReasonTest")
-type RobotAnswer = (command: RobotCommand, document: string) => RobotResult
+type RobotAnswer = {
+  (document: string): (command: RobotCommand) => RobotResult
+  (command: RobotCommand, document: string): RobotResult
+}
 
 const caseData = (approved: JarFound) => {
   const jarDefault = Effect.succeedSome(approved)
@@ -145,7 +148,9 @@ interface FixtureShape {
 
 class Fixture extends Context.Service<Fixture, FixtureShape>()($I`Fixture`) {}
 
-const defaultAnswer: RobotAnswer = (command, document) => honest(document, command)
+const defaultAnswer: RobotAnswer = dual(2, (command: RobotCommand, document: string): RobotResult =>
+  honest(document, command)
+)
 const defaultData = (pin: RobotLock) => caseData(JarFound.make({ sha256: pin.sha256, bytes: pin.bytes }))
 
 const fixtureLayer = Layer.effect(Fixture)(
@@ -624,7 +629,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect(
     "fails when a run that must be inconsistent is found consistent",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
-      const run = yield* refusalOf({ robot: () => fine })
+      const run = yield* refusalOf({
+        robot: dual(2, (_command: RobotCommand, _document: string): RobotResult => fine)
+      })
       expect(O.exists(run.refusal, S.is(RunRefused))).toBe(true)
       expect(run.sentence).toContain(
         "fixtures/reason/person-is-tenant.ttl: the reasoner must report an inconsistency, and it found the files consistent"
@@ -636,8 +643,9 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "refuses a zero exit even when it prints the inconsistency sentence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({
-        robot: (command, document) =>
+        robot: dual(2, (command: RobotCommand, document: string): RobotResult =>
           honest(document, command).code === 0 ? fine : RobotResult.make({ code: 0, output: inconsistent.output })
+        )
       })
       expect(O.map(O.filter(run.refusal, S.is(RunRefused)), (refused) => refused.run)).toEqual(
         O.some("fixtures/reason/person-is-tenant.ttl")
@@ -649,10 +657,11 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "fails when a run that must be inconsistent stops for another reason: a crash is no refusal",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({
-        robot: (command, document) =>
+        robot: dual(2, (command: RobotCommand, document: string): RobotResult =>
           command === "reason" && honest(document, command).code !== 0
             ? RobotResult.make({ code: 1, output: "java.lang.OutOfMemoryError" })
             : fine
+        )
       })
       expect(run.sentence).toContain("must report an inconsistency, and it stopped for another reason")
       expect(run.sentence).toContain("java.lang.OutOfMemoryError")
@@ -663,10 +672,11 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "fails when a refused file is not in the DL profile: the refusal must be the inconsistency",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const run = yield* refusalOf({
-        robot: (command, document) =>
+        robot: dual(2, (command: RobotCommand, document: string): RobotResult =>
           command === "validate-profile" && Str.includes("test_Ravi> a inv:Tenant")(document)
             ? RobotResult.make({ code: 1, output: "PROFILE VIOLATION ERROR" })
             : honest(document, command)
+        )
       })
       expect(run.sentence).toContain(
         "fixtures/reason/person-is-tenant.ttl: the joined files must be in the OWL 2 DL profile"
@@ -679,13 +689,18 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect(
     "fails when a run that must be consistent is not, and when it stops for another reason",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
-      const all = yield* refusalOf({ robot: (command) => (command === "reason" ? inconsistent : fine) })
+      const all = yield* refusalOf({
+        robot: dual(2, (command: RobotCommand, _document: string): RobotResult =>
+          command === "reason" ? inconsistent : fine
+        )
+      })
       expect(all.sentence).toContain(
         "the thread's graph: it must be consistent, and the reasoner reports an inconsistency"
       )
       const crashed = yield* refusalOf({
-        robot: (command) =>
+        robot: dual(2, (command: RobotCommand, _document: string): RobotResult =>
           command === "reason" ? RobotResult.make({ code: 2, output: "Unable to access jarfile" }) : fine
+        )
       })
       expect(crashed.sentence).toContain("it must be consistent, and the reasoner stopped for another reason")
     })
