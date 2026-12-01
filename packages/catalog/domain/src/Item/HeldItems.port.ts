@@ -1,7 +1,7 @@
 /**
  * Where the walk of a take-back reads what an import's confirms wrote and a take-back can still reach: the items they
  * created that are still stored, and the copies their replaces put aside that are not put back. Read as a namespace
- * named `HeldItems`. It reads what `ItemRows` stored (on D1 the `item` and `importReplaced` tables, by the import),
+ * named `HeldItems`. It reads what `ItemRows` stored (on D1 the `itemRow` and `itemRowCopy` tables, by the import),
  * never the confirm's plan: a plan says what a confirm meant to write, these say what it wrote, and a replace's copy
  * holds the record a take-back puts back, which no plan does.
  *

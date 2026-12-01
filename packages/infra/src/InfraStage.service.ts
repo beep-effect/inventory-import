@@ -10,14 +10,15 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
 
 import type { StagePlan } from "./Stage.schema.ts"
+import { PersonalStageName, StageName } from "./Stage.schema.ts"
 import { planFor } from "./StagePlan.rules.ts"
+import { refusedDies } from "./internal/Deployment.config.ts"
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("InfraStage")
@@ -31,7 +32,7 @@ export class StageNotDeployed extends S.TaggedError<StageNotDeployed, { readonly
   $I`StageNotDeployed`
 )(
   "StageNotDeployed",
-  { stage: S.String.pipe(S.annotateKey({ description: "The name that was given" })) },
+  { stage: PersonalStageName.pipe(S.annotateKey({ description: "The name that was given" })) },
   $I.annoteError<StageNotDeployed>("StageNotDeployed", {
     description: "A personal stage, which runs on a person's own machine and is never deployed"
   })
@@ -64,7 +65,7 @@ export class NotOnThisMachine extends S.TaggedError<NotOnThisMachine, { readonly
   $I`NotOnThisMachine`
 )(
   "NotOnThisMachine",
-  { stage: S.String.pipe(S.annotateKey({ description: "The name that was given" })) },
+  { stage: StageName.pipe(S.annotateKey({ description: "The name that was given" })) },
   $I.annoteError<NotOnThisMachine>("NotOnThisMachine", {
     description: "The personal stage's stack, started by anything but `alchemy dev` for a dev_<user> stage"
   })
@@ -99,10 +100,10 @@ export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`Infr
    */
   static readonly plan = Effect.gen(function* () {
     const stage = yield* Alchemy.Stage
-    const plan = yield* Result.match(planFor(stage), { onFailure: Effect.die, onSuccess: Effect.succeed })
-    if (!plan.deployed) return yield* Effect.die(StageNotDeployed.make({ stage }))
+    const plan = yield* refusedDies(planFor(stage))
+    if (!plan.deployed) return yield* Effect.die(StageNotDeployed.make({ stage: plan.stage }))
     return plan
-  })
+  }).pipe(Effect.withSpan("InfraStage.plan"))
 
   /**
    * The plan of a personal stage, for the trial of `alchemy dev` and nothing else: the stage is `dev_<user>` and
@@ -111,10 +112,10 @@ export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`Infr
   static readonly personal = Effect.gen(function* () {
     const stage = yield* Alchemy.Stage
     const { dev } = yield* AlchemyContext
-    const plan = yield* Result.match(planFor(stage), { onFailure: Effect.die, onSuccess: Effect.succeed })
-    if (plan.deployed || !dev) return yield* Effect.die(NotOnThisMachine.make({ stage }))
+    const plan = yield* refusedDies(planFor(stage))
+    if (plan.deployed || !dev) return yield* Effect.die(NotOnThisMachine.make({ stage: plan.stage }))
     return plan
-  })
+  }).pipe(Effect.withSpan("InfraStage.personal"))
 
   /** The plan as a layer, for a test that builds it on its own. A stack is given it with `provided`. */
   static readonly layer = Layer.effect(InfraStage, InfraStage.plan)

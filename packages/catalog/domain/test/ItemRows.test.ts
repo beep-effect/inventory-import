@@ -34,6 +34,7 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -53,7 +54,7 @@ import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
-const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
 const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const second = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
 const prairie = { organizationId: "org_prairie", sku: "BLT-0042" }
@@ -207,7 +208,7 @@ describe("ItemRows, each event handed twice to its handler", () => {
  * events, then answers what the twin holds.
  */
 const hosted = Effect.gen(function* () {
-  const rows = yield* Layer.build(itemRowsMemory)
+  const rows = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(

@@ -241,7 +241,7 @@ export const decide: {
           holds: under.change,
           by: under.by,
           actor: actor.memberId,
-          actorName: actor.name,
+          actorName: O.some(actor.name),
           flags: under.flags,
           madeOn: under.madeOn
         })

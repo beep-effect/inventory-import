@@ -95,7 +95,7 @@ export const CreateItemsLive = CreateItems.toLayer(
       }
       const { rows } = staged.value.plan
       const versions = R.fromEntries(A.map(staged.value.replacements, ({ row, version }) => [row, version] as const))
-      const actor = Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
+      const actor = Actor.make({ organizationId, memberId: by, name: "Create items", role: "editor", agent: O.none() })
       const writes = A.filter(rows, PlannedRow.isAnyOf(["ready", "update"]))
       const write = Effect.fn("CreateItems.writeRow")(
         function* (

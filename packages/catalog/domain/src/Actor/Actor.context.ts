@@ -8,7 +8,6 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -32,9 +31,9 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
     memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
+    // Required, so no command branches on a name or none (decisions/2026-11-30-every-press-carries-the-pressers-name.md).
     name: S.String.pipe(
-      absentAsNone({ description: "The display name at the press" }),
-      S.withConstructorDefault(Effect.succeedNone)
+      S.annotateKey({ description: "The display name at the press, or the name of the machinery acting" })
     ),
     role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer changes nothing" })),
     agent: AgentRun.pipe(
@@ -47,7 +46,7 @@ export declare namespace Actor {
   export interface Encoded {
     readonly organizationId: string
     readonly memberId: string
-    readonly name?: string
+    readonly name: string
     readonly role: Role.Encoded
     readonly agent?: AgentRun.Encoded
   }

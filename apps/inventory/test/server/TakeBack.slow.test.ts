@@ -51,9 +51,9 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import { digits } from "../support/cost.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { TypedApp, as } from "./support/app.ts"
+import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { itemsWritten, recorded, statusOf } from "./support/model.ts"
+import { itemsTakenBack, itemsWritten, recorded, statusOf } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
@@ -534,6 +534,126 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       expect(A.filter(trail, (entry) => entry.action === "Took back an import")).toHaveLength(1)
       const after = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(after, (event) => event.tag)).toEqual(tags)
+    })
+  )
+})
+
+layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) => {
+  it.effect(
+    "the messy sample taken back is reopened once the walk records ItemsTakenBack, never refused for ever",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports" | "items"> | Models
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const marcus = as("mem_marcus")
+      const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
+      const params = { id: staged.id }
+      const confirmed = yield* client.imports
+        .commit({
+          params,
+          payload: ConfirmRequest.make(
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(marcus)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus)
+      // The walk runs after the press, from the committed take-back: once it is recorded, nothing stands in the way.
+      const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+      const reopened = yield* client.imports.reopen({ params }).pipe(marcus)
+      expect(reopened.status).toBe("open")
+      assertTrue(O.isSome(walked), "expected the model to hold the import")
+      expect(walked.value).toMatchObject({ status: "TakenBack", removed: 155, kept: 0, inForce: 0 })
+      const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
+      expect(A.map(events, (event) => event.tag)).toEqual([
+        "ImportStaged",
+        "ImportConfirmed",
+        "ItemsWritten",
+        "ImportTakenBack",
+        "ItemsTakenBack",
+        "ImportReopened"
+      ])
+      expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
+    })
+  )
+})
+
+layer(TypedApp)("an item edited on the Items page, then a take-back walked by the model (catalog-22)", (it) => {
+  it.effect(
+    "D1 keeps the edited item, the walk removes it in the model, and the disagreement is logged once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | ItemNotFound
+      | ItemChanged
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports" | "items"> | Models
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const marcus = as("mem_marcus")
+      const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
+      const params = { id: staged.id }
+      const confirmed = yield* client.imports
+        .commit({
+          params,
+          payload: ConfirmRequest.make(
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(marcus)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const stored = yield* client.items.list().pipe(marcus)
+      const firstOption = A.head(stored)
+      assertTrue(O.isSome(firstOption), "expected the import to have written an item")
+      const first = firstOption.value
+      // An edit on the Items page reaches only D1 until EditItem (catalog-31, move 4).
+      yield* client.items
+        .edit({ params: { id: first.id }, payload: ItemEdit.make({ ...first, name: `${first.name}, edited` }) })
+        .pipe(marcus)
+      const mark = yield* logMark
+      const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus)
+      const walked = yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+      const logged = yield* loggedSince(mark)
+      // What the person reads is D1's: one item kept and named.
+      expect([back.takeBack.keptCount, A.map(back.takeBack.kept, (item) => item.sku)]).toEqual([1, [first.sku]])
+      const left = yield* client.items.list().pipe(marcus)
+      expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
+      // The model never saw the edit: its walk removed every item it held.
+      assertTrue(O.isSome(walked), "expected the model to hold the import")
+      expect(walked.value).toMatchObject({ status: "TakenBack", removed: 155, kept: 0, inForce: 0 })
+      expect(Str.split("The catalog's model and D1 disagree")(logged)).toHaveLength(2)
+      expect(logged).toContain(staged.id)
     })
   )
 })

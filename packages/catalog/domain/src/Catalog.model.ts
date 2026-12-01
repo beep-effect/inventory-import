@@ -38,9 +38,12 @@ import * as ImportState from "./Import/Import.state.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
 import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
 import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
+import type { HeldItems } from "./Item/HeldItems.port.ts"
 import { Item } from "./Item/Item.aggregate.ts"
 import type { ItemRowStore } from "./Item/ItemRowStore.port.ts"
 import { ItemRows, ItemRowsLive } from "./Item/ItemRows.projection.ts"
+import { TakeBackItems, TakeBackItemsLive } from "./Item/TakeBackItems.saga.ts"
+import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "./Item/TakeBackItemsOnTakenBack.policy.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "./Item/WriteOnConfirm.policy.ts"
 import { ItemEvent } from "./Item/events/ItemEvent.union.ts"
 import { Deciding } from "./Review/Deciding.decision.ts"
@@ -197,8 +200,8 @@ export class Catalog extends Domain.Model(
     views: [ImportStatus],
     streams: [ImportActs],
     projections: [ItemRows, DraftRows],
-    sagas: [CreateItems],
-    policies: [WriteOnConfirm],
+    sagas: [CreateItems, TakeBackItems],
+    policies: [WriteOnConfirm, TakeBackItemsOnTakenBack],
     queries: [ImportReview, MySteps, MyStepUnder],
     relations: {
       // A row that was decided belongs to the organization of its import.
@@ -296,15 +299,16 @@ export class Catalog extends Domain.Model(
 
 /**
  * The ports the model's own blocks may require when their Layers are built: the member record (`SessionLookup`, which
- * every guarded read and query asks), the draft's rows (`DraftStore`), the item rows (`ItemRowStore`) and the staged
- * confirm plans (`ConfirmPlanStore`). A host gives
+ * every guarded read and query asks), the draft's rows (`DraftStore`), the item rows (`ItemRowStore`), the staged
+ * confirm plans (`ConfirmPlanStore`) and what an import's confirms wrote that a take-back reaches (`HeldItems`). A host
+ * gives
  * these; the model gives the rest (its aggregates, views and streams) itself. The HTTP handlers that stay have their
  * own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category models
  * @since 0.0.0
  */
-export type CatalogModelPorts = SessionLookup | DraftStore | ItemRowStore | ConfirmPlanStore
+export type CatalogModelPorts = SessionLookup | DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems
 
 /**
  * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
@@ -330,8 +334,8 @@ export type CatalogHosted =
 
 /**
  * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
- * of its projections and queries, and the confirm policy and writer. A host gives the plan store beside the draft
- * and item stores, plus its workflow engine. Its type is
+ * of its projections and queries, the confirm's policy and writer, and the take-back's policy and walk. A host gives
+ * the plan store and the held items beside the draft and item stores, plus its workflow engine. Its type is
  * the check: `Catalog.layer` leaves what its handlers require free, so a handler that yields a service outside
  * `CatalogModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not type-check here.
  *
@@ -348,5 +352,7 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     MyStepsLive,
     MyStepUnderLive,
     CreateItemsLive,
-    WriteOnConfirmLive
+    WriteOnConfirmLive,
+    TakeBackItemsLive,
+    TakeBackItemsOnTakenBackLive
   )
