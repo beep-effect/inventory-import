@@ -189,8 +189,10 @@ In `explorations/module-taxonomy/decisions/`:
   [a capitalised function drawn as JSX is a component](../../explorations/module-taxonomy/decisions/2026-11-30-a-capitalised-function-drawn-as-jsx-is-a-component.md),
   [a table's cells are named components a data file names](../../explorations/module-taxonomy/decisions/2026-11-30-a-tables-cells-are-named-components-a-data-file-names.md),
   [a UI tagged error sits beside the code that fails with it](../../explorations/module-taxonomy/decisions/2026-11-30-a-ui-tagged-error-sits-beside-the-code-that-fails-with-it.md),
-  [a skeleton is held by its name, not a slot](../../explorations/module-taxonomy/decisions/2026-11-30-a-skeleton-is-held-by-its-name-not-a-slot.md)
-  and [a flat package's tests stay flat](../../explorations/module-taxonomy/decisions/2026-11-30-a-flat-packages-tests-stay-flat.md)
+  [a skeleton is held by its name, not a slot](../../explorations/module-taxonomy/decisions/2026-11-30-a-skeleton-is-held-by-its-name-not-a-slot.md),
+  [a flat package's tests stay flat](../../explorations/module-taxonomy/decisions/2026-11-30-a-flat-packages-tests-stay-flat.md),
+  [every capitalised function at the top of a UI .tsx is a component](../../explorations/module-taxonomy/decisions/2026-11-30-every-capitalised-function-at-the-top-of-a-ui-tsx-is-a-component.md)
+  and [the client holds no word tables](../../explorations/module-taxonomy/decisions/2026-11-30-the-client-holds-no-word-tables.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
 
