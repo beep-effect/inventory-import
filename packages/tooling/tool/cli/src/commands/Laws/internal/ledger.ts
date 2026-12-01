@@ -893,12 +893,16 @@ const pushBaseProblem = Effect.fn("ledger.pushBaseProblem")(function* (
       )
 })
 
-/** Each file renamed since `base`, by its name now, with the name it had there (git's own finding of a rename). */
+/**
+ * Each file renamed since `base`, by its name now, with the name it had there (git's own finding of a rename); what
+ * git said when it could not answer.
+ */
 const renamedSince = Effect.fn("ledger.renamedSince")(function* (
   base: string
-): Effect.fn.Return<Readonly<Record<string, string>>, RepoError, Repo> {
+): Effect.fn.Return<Result.Result<Readonly<Record<string, string>>, string>, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["diff", "--name-status", "-M", "-z", base])
+  if (answer.code !== 0) return Result.fail(`git diff --name-status -M ${base} failed (${Str.trim(answer.stderr)})`)
   const parts = A.filter(Str.split("\0")(answer.stdout), Str.isNonEmpty)
   // Records, read in turn: a status, then one path, or two for a rename (R) or a copy (C), the name it had first.
   const renames: Array<readonly [string, string]> = []
@@ -912,7 +916,7 @@ const renamedSince = Effect.fn("ledger.renamedSince")(function* (
     }
     at += two ? 3 : 2
   }
-  return R.fromEntries(renames)
+  return Result.succeed(R.fromEntries(renames))
 })
 
 /** What a file held where this branch's base is, or why that could not be read. */
@@ -983,17 +987,36 @@ export const atBase: {
     if (O.isNone(base)) {
       return noBase
     }
-    const shown = yield* repo.run("git", ["show", `${base.value}:${path}`])
+    // Whether the ledger was there is git's answer about the base's tree; a read that fails is said, never taken for a
+    // ledger that was not there, which would let a number rise unchecked.
+    const unread = (failed: { readonly step: string; readonly said: string }) =>
+      problem(
+        `${path} could not be compared with main: ${failed.step} failed (${Str.trim(failed.said)}). Repair the checkout (git fsck names what is missing), so a number that rose is seen`
+      )
+    const there = yield* repo.run("git", ["ls-tree", "-z", "--name-only", base.value, "--", path])
+    if (there.code !== 0) return unread({ step: `git ls-tree ${base.value} -- ${path}`, said: there.stderr })
+    let text = O.none<string>()
+    if (Str.isNonEmpty(there.stdout)) {
+      const shown = yield* repo.run("git", ["show", `${base.value}:${path}`])
+      if (shown.code !== 0) return unread({ step: `git show ${base.value}:${path}`, said: shown.stderr })
+      text = O.some(shown.stdout)
+    }
     // A move lends its old name's number only while nothing is at the old name: a file there (new, or the old one kept)
     // keeps that number, so the moved file does not borrow it too. git's answer differs by tree (a move with a new file
     // at the old name is a rename while the new file is untracked, and a change of the old file once both are
     // committed), so the rename is checked against the files the law lists, and both trees hold the moved file to
     // nothing. The law's list, not the disk: a stray file git ignores, or the old name of a move that only changed case
     // on a disk that ignores case, is no file of the law's and takes nothing.
-    const found = yield* renamedSince(base.value)
+    const renames = yield* renamedSince(base.value)
+    if (Result.isFailure(renames)) {
+      return problem(
+        `${path} could not be compared with main: ${renames.failure}, so a file renamed since is not known. Repair the checkout (git fsck names what is missing), so a number that rose is seen`
+      )
+    }
+    const found = renames.success
     const isRetaken = (was: string) => A.contains(listed, was)
     return AtBase.cases.Found.make({
-      text: shown.code === 0 ? O.some(shown.stdout) : O.none(),
+      text,
       renamed: R.filter(found, (was) => !isRetaken(was)),
       retaken: R.filter(found, isRetaken),
       commit: base.value
