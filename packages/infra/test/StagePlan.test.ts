@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertNone, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -23,7 +23,9 @@ import {
   MissingPreviewToken,
   MissingSignUpList,
   UnknownStage,
+  UnreadableCollector,
   accessEmailsFor,
+  anyPreviewStage,
   givenPreviewAccess,
   givenPreviewToken,
   givenSignUpList,
@@ -36,16 +38,12 @@ import {
   testPasswordOf
 } from "@beep/infra/StagePlan"
 
+import { planOf } from "./planOf.ts"
+
 const collector = {
   to: "collector",
   address: "TELEMETRY_COLLECTOR_URL",
   authorization: "TELEMETRY_COLLECTOR_AUTHORIZATION"
-}
-
-const plan = (stage: string) => {
-  const result = planFor(stage)
-  assertTrue(Result.isSuccess(result), "Expected result to be a success")
-  return result.success
 }
 
 const privateAddress = "private-preview-marker@example.test"
@@ -60,7 +58,7 @@ const expectPrivateDiagnostic = (message: string): void => {
 
 describe("the plan of a stage", () => {
   it("production answers at the real address, holds no seed, and reads its model key and sign-up list at deploy", () => {
-    expect(plan("prod")).toEqual({
+    expect(planOf("prod")).toEqual({
       stage: "prod",
       kind: "production",
       address: { at: "hostname", hostname: "inventory.beep-effect.com", zone: "beep-effect.com" },
@@ -75,7 +73,7 @@ describe("the plan of a stage", () => {
 
   it("only staging and production name a collector for Cloudflare's telemetry", () => {
     expect(
-      A.map(["prod", "pr-42", "staging", "test_ben", "dev_ben"], (stage) => [stage, plan(stage).telemetry])
+      A.map(["prod", "pr-42", "staging", "test_ben", "dev_ben"], (stage) => [stage, planOf(stage).telemetry])
     ).toEqual([
       ["prod", collector],
       ["pr-42", { to: "nowhere" }],
@@ -86,7 +84,7 @@ describe("the plan of a stage", () => {
   })
 
   describe("where a stage's telemetry goes", () => {
-    const staging = { stage: "staging", source: plan("staging").telemetry }
+    const staging = { stage: "staging", source: planOf("staging").telemetry }
 
     it("is the collector's two paths, with the header it was given", () => {
       expect(
@@ -129,7 +127,7 @@ describe("the plan of a stage", () => {
       expect(
         telemetryFor({
           stage: "prod",
-          source: plan("prod").telemetry,
+          source: planOf("prod").telemetry,
           address: O.none(),
           authorization: O.none<string>()
         })
@@ -141,7 +139,7 @@ describe("the plan of a stage", () => {
         A.map(["pr-42", "test_ben", "dev_ben"], (stage) =>
           telemetryFor({
             stage,
-            source: plan(stage).telemetry,
+            source: planOf(stage).telemetry,
             address: O.some("https://otel.example.test"),
             authorization: O.some("Basic abc")
           })
@@ -154,7 +152,7 @@ describe("the plan of a stage", () => {
       // somewhere must hand it the collector, and one it sends nowhere must hand it nothing.
       const handed = (stage: string, address: O.Option<string>) =>
         Result.map(
-          telemetryFor({ stage, source: plan(stage).telemetry, address, authorization: O.some("Basic abc") }),
+          telemetryFor({ stage, source: planOf(stage).telemetry, address, authorization: O.some("Basic abc") }),
           modelCollectorFor
         )
       const given = O.some("https://otel.example.test/otlp/")
@@ -184,14 +182,20 @@ describe("the plan of a stage", () => {
         `https://otel.example.test/${Str.repeat(2000)("a")}`
       ]) {
         const stopped = telemetryFor({ ...staging, address: O.some(address), authorization: O.none<string>() })
-        assertTrue(Result.isFailure(stopped), `Expected "${address}" to be refused`)
+        assertFailure(stopped, UnreadableCollector.make({ stage: "staging", variable: "TELEMETRY_COLLECTOR_URL" }))
         expect(stopped.failure.message).toContain("TELEMETRY_COLLECTOR_URL is not an https address without a query")
       }
+    })
+
+    it("names a stage of this app in its refusal, never any text", () => {
+      assertNone(S.decodeOption(UnreadableCollector.fields.stage)("live_ben"))
     })
   })
 
   it("only a preview is behind Cloudflare Access, and reads who may open it at deploy", () => {
-    expect(A.map(["prod", "pr-42", "staging", "test_ben", "dev_ben"], (stage) => [stage, plan(stage).access])).toEqual([
+    expect(
+      A.map(["prod", "pr-42", "staging", "test_ben", "dev_ben"], (stage) => [stage, planOf(stage).access])
+    ).toEqual([
       ["prod", { from: "nowhere" }],
       ["pr-42", { from: "environment", variable: "PREVIEW_ACCESS" }],
       ["staging", { from: "nowhere" }],
@@ -201,7 +205,7 @@ describe("the plan of a stage", () => {
   })
 
   describe("who may open a preview", () => {
-    const preview = { stage: "pr-42", source: plan("pr-42").access }
+    const preview = { stage: "pr-42", source: planOf("pr-42").access }
 
     it("is the emails it is given, lower case, without the spaces around them", () => {
       expect(accessEmailsFor({ ...preview, given: O.some("Ben@Example.test, qa@example.test") })).toEqual(
@@ -236,8 +240,10 @@ describe("the plan of a stage", () => {
         A.join(A.replicate("someone@example.test", 200), ",")
       ]) {
         const stopped = accessEmailsFor({ ...preview, given: O.some(given) })
-        assertTrue(Result.isFailure(stopped), `Expected "${given}" to be refused`)
-        expect(stopped.failure.message).toContain("PREVIEW_ACCESS is not a list of emails separated by commas")
+        assertFailure(
+          stopped,
+          MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "unreadable" })
+        )
         expectPrivateDiagnostic(stopped.failure.message)
       }
     })
@@ -245,7 +251,7 @@ describe("the plan of a stage", () => {
     it("a stage with no policy reads nothing, whatever the variable holds", () => {
       expect(
         A.map(["prod", "staging", "test_ben", "dev_ben"], (stage) =>
-          accessEmailsFor({ stage, source: plan(stage).access, given: O.some("ben@example.test") })
+          accessEmailsFor({ stage, source: planOf(stage).access, given: O.some("ben@example.test") })
         )
       ).toEqual([
         Result.succeed(O.none()),
@@ -263,13 +269,16 @@ describe("the plan of a stage", () => {
       assertSuccess(given.pipe(O.some, givenPreviewAccess, Result.map(Redacted.value)), text)
       for (const invalid of ["", "ben@example.test,", "everyone", privateInvalidList]) {
         const stopped = Redacted.make(invalid).pipe(O.some, givenPreviewAccess)
-        assertTrue(Result.isFailure(stopped), `Expected "${invalid}" to be refused`)
-        expect(stopped.failure.message).toContain("PREVIEW_ACCESS is not a list of emails separated by commas")
+        assertFailure(
+          stopped,
+          MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unreadable" })
+        )
         expectPrivateDiagnostic(stopped.failure.message)
       }
-      const missing = givenPreviewAccess(O.none())
-      assertTrue(Result.isFailure(missing), "Expected a missing list to stop the stack")
-      expect(missing.failure.message).toContain("PREVIEW_ACCESS is not set")
+      assertFailure(
+        givenPreviewAccess(O.none()),
+        MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unset" })
+      )
     })
 
     it("stops without production's sign-up list, so a run again never closes production", () => {
@@ -282,7 +291,7 @@ describe("the plan of a stage", () => {
   })
 
   it("a preview is on workers.dev with the test accounts, no model key, and sign-up closed to everyone", () => {
-    expect(plan("pr-42")).toMatchObject({
+    expect(planOf("pr-42")).toMatchObject({
       kind: "preview",
       address: { at: "workersDev" },
       seeds: ["organizations", "accounts"],
@@ -292,7 +301,7 @@ describe("the plan of a stage", () => {
   })
 
   it("staging, what main holds, is on workers.dev with the test accounts, no model key, and reads a sign-up list", () => {
-    expect(plan("staging")).toMatchObject({
+    expect(planOf("staging")).toMatchObject({
       kind: "staging",
       address: { at: "workersDev" },
       seeds: ["organizations", "accounts"],
@@ -303,7 +312,7 @@ describe("the plan of a stage", () => {
   })
 
   it("a test stage has the test accounts, no model key, and sign-up closed", () => {
-    expect(plan("test_ben")).toMatchObject({
+    expect(planOf("test_ben")).toMatchObject({
       kind: "test",
       address: { at: "workersDev" },
       seeds: ["organizations", "accounts"],
@@ -314,11 +323,11 @@ describe("the plan of a stage", () => {
   })
 
   it("a personal stage is not deployed", () => {
-    expect(plan("dev_ben")).toMatchObject({ kind: "personal", deployed: false })
+    expect(planOf("dev_ben")).toMatchObject({ kind: "personal", deployed: false })
   })
 
   it("only production is at a host name, holds a model key, and has no seed", () => {
-    const others = A.map(["pr-1", "pr-999", "staging", "test_a", "dev_a"], plan)
+    const others = A.map(["pr-1", "pr-999", "staging", "test_a", "dev_a"], planOf)
     expect(A.every(others, (other) => other.address.at === "workersDev")).toBe(true)
     expect(A.every(others, (other) => other.modelKey.from === "nowhere")).toBe(true)
     expect(A.every(others, (other) => A.isReadonlyArrayNonEmpty(other.seeds))).toBe(true)
@@ -360,8 +369,8 @@ describe("the plan of a stage", () => {
   })
 
   it("requires encoded seeds and telemetry even when construction supplies defaults", () => {
-    const { seeds, ...preview } = plan("pr-42")
-    const { telemetry, ...production } = plan("prod")
+    const { seeds, ...preview } = planOf("pr-42")
+    const { telemetry, ...production } = planOf("prod")
     assertNone(S.decodeUnknownOption(StagePlan)(preview))
     assertNone(S.decodeUnknownOption(StagePlan)(production))
     expect(seeds).toEqual(["organizations", "accounts"])
@@ -377,7 +386,7 @@ describe("the plan of a stage", () => {
   })
 
   it.prop("every plan a stage name gives is a valid plan", [StageName], ([name]) => {
-    expect(S.is(StagePlan)(plan(name))).toBe(true)
+    expect(S.is(StagePlan)(planOf(name))).toBe(true)
   })
 
   // A plan the schema allows is exactly the plan its own stage name gives: no kind can hold another's values, so
@@ -390,7 +399,7 @@ describe("the plan of a stage", () => {
   describe("the password a stage's test accounts take", () => {
     it("is minted for a test stage, given to a preview and to staging, and the repository's only on a developer's machine", () => {
       expect(
-        A.map(["prod", "pr-42", "staging", "test_ben", "dev_ben"], (stage) => [stage, testPasswordOf(plan(stage))])
+        A.map(["prod", "pr-42", "staging", "test_ben", "dev_ben"], (stage) => [stage, testPasswordOf(planOf(stage))])
       ).toEqual([
         ["prod", "none"],
         ["pr-42", "given"],
@@ -450,7 +459,7 @@ describe("the plan of a stage", () => {
 
   describe("the model key a stage is deployed with", () => {
     const keyFor = (stage: string, key: O.Option<string>, withoutOnPurpose: boolean) =>
-      modelKeyFor({ stage, source: plan(stage).modelKey, key, withoutOnPurpose })
+      modelKeyFor({ stage, source: planOf(stage).modelKey, key, withoutOnPurpose })
 
     it("stops a production deploy that has none, with a sentence naming the reference and the flag", () => {
       const stopped = keyFor("prod", O.none(), false)

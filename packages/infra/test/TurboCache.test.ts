@@ -6,7 +6,6 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -23,13 +22,56 @@ const partial: ReadonlyArray<{
   readonly read: O.Option<string>
   readonly write: O.Option<string>
   readonly missing: IncompleteCacheSettings.Encoded["missing"]
+  readonly clause: string
 }> = [
-  { name: "write only", api: O.none(), read: O.none(), write: O.some("write"), missing: [apiVar, readVar] },
-  { name: "read only", api: O.none(), read: O.some("read"), write: O.none(), missing: [apiVar, writeVar] },
-  { name: "read and write only", api: O.none(), read: O.some("read"), write: O.some("write"), missing: [apiVar] },
-  { name: "address only", api: O.some(api), read: O.none(), write: O.none(), missing: [readVar, writeVar] },
-  { name: "address and write only", api: O.some(api), read: O.none(), write: O.some("write"), missing: [readVar] },
-  { name: "address and read only", api: O.some(api), read: O.some("read"), write: O.none(), missing: [writeVar] }
+  {
+    name: "write only",
+    api: O.none(),
+    read: O.none(),
+    write: O.some("write"),
+    missing: [apiVar, readVar],
+    clause: "TURBO_CACHE_API, TURBO_CACHE_READ_TOKEN are not set"
+  },
+  {
+    name: "read only",
+    api: O.none(),
+    read: O.some("read"),
+    write: O.none(),
+    missing: [apiVar, writeVar],
+    clause: "TURBO_CACHE_API, TURBO_CACHE_WRITE_TOKEN are not set"
+  },
+  {
+    name: "read and write only",
+    api: O.none(),
+    read: O.some("read"),
+    write: O.some("write"),
+    missing: [apiVar],
+    clause: "TURBO_CACHE_API is not set"
+  },
+  {
+    name: "address only",
+    api: O.some(api),
+    read: O.none(),
+    write: O.none(),
+    missing: [readVar, writeVar],
+    clause: "TURBO_CACHE_READ_TOKEN, TURBO_CACHE_WRITE_TOKEN are not set"
+  },
+  {
+    name: "address and write only",
+    api: O.some(api),
+    read: O.none(),
+    write: O.some("write"),
+    missing: [readVar],
+    clause: "TURBO_CACHE_READ_TOKEN is not set"
+  },
+  {
+    name: "address and read only",
+    api: O.some(api),
+    read: O.some("read"),
+    write: O.none(),
+    missing: [writeVar],
+    clause: "TURBO_CACHE_WRITE_TOKEN is not set"
+  }
 ]
 
 describe("the shared cache's settings", () => {
@@ -44,10 +86,10 @@ describe("the shared cache's settings", () => {
     assertSuccess(cacheSettingsOf({ api: O.none(), read: O.none<string>(), write: O.none<string>() }), O.none())
   })
 
-  it.each(partial)("names the missing variables when given $name", ({ api, read, write, missing }) => {
+  it.each(partial)("names the missing variables when given $name", ({ api, read, write, missing, clause }) => {
     const stopped = cacheSettingsOf({ api, read, write })
     assertFailure(stopped, IncompleteCacheSettings.make({ missing }))
-    expect(stopped.failure.message).toContain(`${A.join(missing, ", ")} ${missing.length === 1 ? "is" : "are"} not set`)
+    expect(stopped.failure.message).toContain(clause)
     expect(stopped.failure.message).toContain("packages/infra/env/op.env.local")
   })
 

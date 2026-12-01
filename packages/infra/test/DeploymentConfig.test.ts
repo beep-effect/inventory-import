@@ -12,7 +12,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
 
-import { exactTrueOf, secretOf, textOf } from "../src/internal/Deployment.config.ts"
+import { exactTrueOf, nonBlankTextOf, secretOf, textOf } from "../src/internal/Deployment.config.ts"
 
 const provider = ConfigProvider.layer(
   ConfigProvider.fromEnv({
@@ -24,7 +24,8 @@ const provider = ConfigProvider.layer(
       ZERO: "0",
       YES: "yes",
       SPACES: " \t\u00a0 ",
-      SECRET: "  synthetic secret\u00a0 "
+      SECRET: "  synthetic secret\u00a0 ",
+      PADDED: "  https://cache.example.test "
     }
   })
 )
@@ -65,6 +66,20 @@ layer(provider)("deploy settings", (it) => {
   )
 
   it.effect(
+    "treats blank text as absent and preserves every byte of nonblank text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const unset = yield* nonBlankTextOf("UNSET")
+      const empty = yield* nonBlankTextOf("EMPTY")
+      const whitespace = yield* nonBlankTextOf("SPACES")
+      const padded = yield* nonBlankTextOf("PADDED")
+      assertNone(unset)
+      assertNone(empty)
+      assertNone(whitespace)
+      assertSome(padded, "  https://cache.example.test ")
+    })
+  )
+
+  it.effect(
     "filters blank secrets and preserves every byte of a nonblank secret",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
       const unset = yield* secretOf("UNSET")
@@ -86,6 +101,7 @@ const readers: ReadonlyArray<{
   readonly read: (variable: string) => Config.Config<unknown>
 }> = [
   { reading: "text", read: textOf },
+  { reading: "non-blank text", read: nonBlankTextOf },
   { reading: "a secret", read: secretOf },
   { reading: "a flag", read: exactTrueOf }
 ]

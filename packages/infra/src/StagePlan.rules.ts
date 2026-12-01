@@ -19,7 +19,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { PlanSource, SettingSource } from "./Stage.schema.ts"
+import type { PlanSource } from "./Stage.schema.ts"
 import {
   AccessEmails,
   CollectorAddress,
@@ -27,6 +27,7 @@ import {
   PreviewPlan,
   ProductionPlan,
   StageKind,
+  StageName,
   StagePlan,
   StagingPlan,
   TestPlan,
@@ -40,7 +41,7 @@ import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("StagePlan")
 
-export { previewAccessVariable, production, signUpVariable, testPasswordOf } from "./Stage.schema.ts"
+export { previewAccessVariable, signUpVariable, testPasswordOf } from "./Stage.schema.ts"
 
 /**
  * The stage name is none of: `prod`, `staging`, `pr-<number>`, `test_<user>`, `dev_<user>`.
@@ -107,6 +108,67 @@ export const planFor = (stage: string): Result.Result<StagePlan, UnknownStage> =
 export const previewPasswordVariable = "PREVIEW_TEST_ACCOUNT_PASSWORD"
 
 /**
+ * The stage the repository's stack names in a refusal about a setting every preview shares: it writes them for all
+ * previews at once, so no one preview is meant.
+ *
+ * @category constants
+ */
+export const anyPreviewStage = "pr-<number>"
+
+/**
+ * Every preview at once, as the repository's stack names it when it writes the settings they share.
+ *
+ * @category schemas
+ */
+export const EveryPreview = S.Literal(anyPreviewStage).pipe(
+  $I.annoteSchema("EveryPreview", {
+    description: "Every preview, as the repository's stack writes their shared settings"
+  })
+)
+
+/**
+ * Runtime type of {@link EveryPreview}.
+ *
+ * @category models
+ */
+export type EveryPreview = typeof EveryPreview.Type
+
+/**
+ * `EveryPreview` on the wire.
+ *
+ * @category models
+ */
+export declare namespace EveryPreview {
+  export type Encoded = "pr-<number>"
+}
+
+/**
+ * The stage a refusal about a preview's settings names: one stage, or every preview when the repository's stack
+ * writes their shared settings.
+ *
+ * @category schemas
+ */
+export const PreviewSettingStage = S.Union([StageName, EveryPreview]).pipe(
+  $I.annoteSchema("PreviewSettingStage", { description: "One stage, or every preview at once" })
+)
+
+/**
+ * Runtime type of {@link PreviewSettingStage}.
+ *
+ * @category models
+ */
+export type PreviewSettingStage = typeof PreviewSettingStage.Type
+
+/**
+ * `PreviewSettingStage` on the wire.
+ *
+ * @category models
+ */
+export declare namespace PreviewSettingStage {
+  export type Encoded = StageName.Encoded | EveryPreview.Encoded
+}
+
+/**
  * A preview was deployed without the password its test accounts take.
  *
  * @category errors
@@ -116,7 +178,7 @@ export class MissingPreviewPassword extends S.TaggedError<MissingPreviewPassword
 )(
   "MissingPreviewPassword",
   {
-    stage: S.String.pipe(S.annotateKey({ description: "The stage being deployed" })),
+    stage: PreviewSettingStage.pipe(S.annotateKey({ description: "The stage being deployed" })),
     variable: VariableName.pipe(S.annotateKey({ description: "The variable that should hold the password" }))
   },
   $I.annoteError<MissingPreviewPassword>("MissingPreviewPassword", {
@@ -143,7 +205,7 @@ export class MissingPreviewPassword extends S.TaggedError<MissingPreviewPassword
 export declare namespace MissingPreviewPassword {
   export interface Encoded {
     readonly _tag: "MissingPreviewPassword"
-    readonly stage: string
+    readonly stage: PreviewSettingStage.Encoded
     readonly variable: VariableName.Encoded
   }
 }
@@ -155,7 +217,7 @@ export declare namespace MissingPreviewPassword {
  * @example givenTestPassword({ stage: "pr-42", given: O.none() }) // Result.fail(MissingPreviewPassword)
  */
 export const givenTestPassword = <Password>(input: {
-  readonly stage: string
+  readonly stage: PreviewSettingStage
   readonly given: O.Option<Password>
 }): Result.Result<Password, MissingPreviewPassword> =>
   Result.fromOption(input.given, () =>
@@ -246,7 +308,7 @@ export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { 
 )(
   "MissingPreviewAccess",
   {
-    stage: S.String.pipe(S.annotateKey({ description: "The stage being deployed" })),
+    stage: PreviewSettingStage.pipe(S.annotateKey({ description: "The stage being deployed" })),
     variable: VariableName.pipe(S.annotateKey({ description: "The variable that should hold the emails" })),
     reason: AccessRefusal.pipe(
       S.annotateKey({ description: "Whether the variable was unset, or held something that is no list of emails" })
@@ -278,7 +340,7 @@ export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { 
 export declare namespace MissingPreviewAccess {
   export interface Encoded {
     readonly _tag: "MissingPreviewAccess"
-    readonly stage: string
+    readonly stage: PreviewSettingStage.Encoded
     readonly variable: VariableName.Encoded
     readonly reason: AccessRefusal.Encoded
   }
@@ -295,7 +357,7 @@ export declare namespace MissingPreviewAccess {
  * @category rules
  */
 export const accessEmailsFor = (input: {
-  readonly stage: string
+  readonly stage: PreviewSettingStage
   readonly source: StagePlan["access"]
   readonly given: O.Option<string>
 }): Result.Result<O.Option<AccessEmails>, MissingPreviewAccess> => {
@@ -323,12 +385,12 @@ export const givenPreviewAccess = (
   O.match(given, {
     onNone: () =>
       Result.fail(
-        MissingPreviewAccess.make({ stage: "pr-<number>", variable: previewAccessVariable, reason: "unset" })
+        MissingPreviewAccess.make({ stage: anyPreviewStage, variable: previewAccessVariable, reason: "unset" })
       ),
     onSome: (value) =>
       Result.map(
         accessEmailsFor({
-          stage: "pr-<number>",
+          stage: anyPreviewStage,
           source: previewAccessSource,
           given: value.pipe(Redacted.value, O.some)
         }),
@@ -347,7 +409,7 @@ export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { re
 )(
   "UnreadableCollector",
   {
-    stage: S.String.pipe(S.annotateKey({ description: "The stage being deployed" })),
+    stage: StageName.pipe(S.annotateKey({ description: "The stage being deployed" })),
     variable: VariableName.pipe(S.annotateKey({ description: "The variable that holds the address" }))
   },
   $I.annoteError<UnreadableCollector>("UnreadableCollector", {
@@ -371,7 +433,7 @@ export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { re
 export declare namespace UnreadableCollector {
   export interface Encoded {
     readonly _tag: "UnreadableCollector"
-    readonly stage: string
+    readonly stage: StageName.Encoded
     readonly variable: VariableName.Encoded
   }
 }
@@ -390,7 +452,7 @@ export declare namespace UnreadableCollector {
  * @category rules
  */
 export const telemetryFor = <Secret>(input: {
-  readonly stage: string
+  readonly stage: StageName
   readonly source: StagePlan["telemetry"]
   readonly address: O.Option<string>
   readonly authorization: O.Option<Secret>
@@ -513,7 +575,7 @@ export class MissingModelKey extends S.TaggedError<MissingModelKey, { readonly b
 )(
   "MissingModelKey",
   {
-    stage: S.String.pipe(S.annotateKey({ description: "The stage being deployed" })),
+    stage: StageName.pipe(S.annotateKey({ description: "The stage being deployed" })),
     variable: VariableName.pipe(S.annotateKey({ description: "The variable that should hold the key" }))
   },
   $I.annoteError<MissingModelKey>("MissingModelKey", {
@@ -539,7 +601,7 @@ export class MissingModelKey extends S.TaggedError<MissingModelKey, { readonly b
 export declare namespace MissingModelKey {
   export interface Encoded {
     readonly _tag: "MissingModelKey"
-    readonly stage: string
+    readonly stage: StageName.Encoded
     readonly variable: VariableName.Encoded
   }
 }
@@ -549,12 +611,12 @@ export declare namespace MissingModelKey {
  * A stage whose plan names one stops without it (decision "infra, a missing model key"): a mistyped name would
  * otherwise show only as "answered by rules". The flag deploys without one on purpose.
  *
- * @example modelKeyFor({ stage: "prod", source: FromEnvironment.make({ variable: "OPENROUTER_API_KEY" }), key: O.none(), withoutOnPurpose: false }) // Result.fail(MissingModelKey)
- * @example modelKeyFor({ stage: "pr-42", source: NotGiven.make({}), key: O.some(key), withoutOnPurpose: false }) // Result.succeed(O.none())
+ * @example modelKeyFor({ stage: "prod", source: prod.modelKey, key: O.none(), withoutOnPurpose: false }) // Result.fail(MissingModelKey), where prod is planFor("prod")'s plan
+ * @example modelKeyFor({ stage: "pr-42", source: preview.modelKey, key: O.some(key), withoutOnPurpose: false }) // Result.succeed(O.none()), where preview is planFor("pr-42")'s plan
  */
 export const modelKeyFor = <Key>(input: {
-  readonly stage: string
-  readonly source: SettingSource | PlanSource
+  readonly stage: StageName
+  readonly source: PlanSource
   readonly key: O.Option<Key>
   readonly withoutOnPurpose: boolean
 }): Result.Result<O.Option<Key>, MissingModelKey> => {

@@ -52,6 +52,7 @@ import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
 import { ProductionPlan } from "./Stage.schema.ts"
 import {
+  anyPreviewStage,
   givenPreviewAccess,
   givenPreviewToken,
   givenSignUpList,
@@ -80,6 +81,12 @@ const prod = ProductionPlan.make({})
 
 /** The repository the deploy workflow runs in. */
 const repository = { owner: "kriegcloud", repository: "inventory-import" } as const
+
+/** The secret each deploy job's environment holds its Cloudflare token in, as the deploy workflow reads it. */
+const cloudflareTokenName = "CLOUDFLARE_API_TOKEN"
+
+/** The variable each deploy job's environment holds its Cloudflare account id in, as the deploy workflow reads it. */
+const cloudflareAccountName = "CLOUDFLARE_ACCOUNT_ID"
 
 /**
  * The secrets this stack writes to GitHub, by variable: production's (its model key and sign-up list), the previews'
@@ -162,7 +169,7 @@ export const github = Effect.gen(function* () {
   // The one password every preview's test accounts take (decision "infra, a preview's password"). Without it no
   // preview could be signed in to, so this stack stops as a preview's own deploy would.
   const givenPreviewPassword = yield* secretOf(previewPasswordVariable)
-  const previewPassword = yield* refusedDies(givenTestPassword({ stage: "pr-<number>", given: givenPreviewPassword }))
+  const previewPassword = yield* refusedDies(givenTestPassword({ stage: anyPreviewStage, given: givenPreviewPassword }))
   // The emails that may open a preview (step 7). Checked here as a preview's deploy checks them, so a list that
   // is no list of emails stops this stack, on the owner's workstation, and not every preview after it.
   const givenAccess = yield* Config.Redacted(previewAccessVariable).pipe(Config.option)
@@ -196,13 +203,13 @@ export const github = Effect.gen(function* () {
   yield* GitHub.Secret("ProductionCloudflareToken", {
     ...repository,
     environment: production,
-    name: "CLOUDFLARE_API_TOKEN",
+    name: cloudflareTokenName,
     value: productionToken.value
   })
   yield* GitHub.Variable("ProductionCloudflareAccount", {
     ...repository,
     environment: production,
-    name: "CLOUDFLARE_ACCOUNT_ID",
+    name: cloudflareAccountName,
     value: productionAccount
   })
   // A secret, so no log and no page of the repository shows an email. It takes the place of the variable of the
@@ -231,7 +238,7 @@ export const github = Effect.gen(function* () {
   yield* GitHub.Secret("PreviewCloudflareToken", {
     ...repository,
     environment: preview,
-    name: "CLOUDFLARE_API_TOKEN",
+    name: cloudflareTokenName,
     value: previewToken
   })
   yield* GitHub.Secret("PreviewTestAccountPassword", {
@@ -249,7 +256,7 @@ export const github = Effect.gen(function* () {
   yield* GitHub.Variable("PreviewCloudflareAccount", {
     ...repository,
     environment: preview,
-    name: "CLOUDFLARE_ACCOUNT_ID",
+    name: cloudflareAccountName,
     value: previewAccount
   })
 
@@ -257,7 +264,7 @@ export const github = Effect.gen(function* () {
   yield* GitHub.Secret("StagingCloudflareToken", {
     ...repository,
     environment: staging,
-    name: "CLOUDFLARE_API_TOKEN",
+    name: cloudflareTokenName,
     value: previewToken
   })
   yield* GitHub.Secret("StagingTestAccountPassword", {
@@ -269,7 +276,7 @@ export const github = Effect.gen(function* () {
   yield* GitHub.Variable("StagingCloudflareAccount", {
     ...repository,
     environment: staging,
-    name: "CLOUDFLARE_ACCOUNT_ID",
+    name: cloudflareAccountName,
     value: previewAccount
   })
 

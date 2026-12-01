@@ -392,70 +392,12 @@ export declare namespace NotGiven {
   }
 }
 
-/**
- * The value is read from a variable of the deploying process, which the stack's 1Password entry or the deploy job's environment fills.
- * The plan names the variable and never holds what is in it.
- */
-export class FromEnvironment extends S.Opaque<FromEnvironment, { readonly brand: unique symbol }>()(
-  S.Struct({
-    from: S.tag("environment"),
-    variable: VariableName.pipe(S.annotateKey({ description: "The variable the deploy reads" }))
-  }).pipe($I.annoteSchema("FromEnvironment", { description: "Read from a variable of the deploying process" }))
-) {}
-
-/**
- * `FromEnvironment` on the wire.
- *
- * @category models
- */
-export declare namespace FromEnvironment {
-  export interface Encoded {
-    readonly from: "environment"
-    readonly variable: VariableName.Encoded
-  }
-}
-
-/**
- * Where a setting's value comes from at deploy time.
- *
- * @category schemas
- */
-export const SettingSource = LiteralKit(["nowhere", "environment"])
-  .mapMembers(() => Tuple.make(NotGiven, FromEnvironment))
-  .pipe(
-    S.toTaggedUnion("from"),
-    $I.annoteSchema("SettingSource", { description: "Where a setting's value comes from at deploy time" })
-  )
-
-/**
- * Runtime type of {@link SettingSource}.
- *
- * @category models
- */
-export type SettingSource = typeof SettingSource.Type
-
-/**
- * `SettingSource` on the wire.
- *
- * @category models
- */
-export declare namespace SettingSource {
-  export type Encoded = NotGiven.Encoded | FromEnvironment.Encoded
-}
-
-/**
- * The address people open production at, and the zone it is on.
- *
- * @category constants
- */
-export const production = { hostname: "inventory.beep-effect.com", zone: "beep-effect.com" } as const
-
 /** Production's own address: the real host name on its zone, and no other. */
 class ProductionAddress extends S.Opaque<ProductionAddress, { readonly brand: unique symbol }>()(
   S.Struct({
     at: S.tag("hostname"),
-    hostname: S.tag(production.hostname).pipe(S.annotateKey({ description: "The address people open" })),
-    zone: S.tag(production.zone).pipe(S.annotateKey({ description: "The zone the host name is on" }))
+    hostname: S.tag("inventory.beep-effect.com").pipe(S.annotateKey({ description: "The address people open" })),
+    zone: S.tag("beep-effect.com").pipe(S.annotateKey({ description: "The zone the host name is on" }))
   }).pipe($I.annoteSchema("ProductionAddress", { description: "Production's host name on its zone" }))
 ) {}
 

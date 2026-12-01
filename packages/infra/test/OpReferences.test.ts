@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertExitFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertExitFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -34,16 +34,13 @@ import { vi } from "vitest"
 
 import { ReferenceValue, opEnvFile, ownEnvFile, referencesIn, secretNamesOf } from "@beep/infra/OpReferences"
 import { SecretReferencesError, opEnvReferences, referencesWanted } from "@beep/infra/OpReferencesSecrets"
-import { planFor } from "@beep/infra/StagePlan"
+
+import { planOf } from "./planOf.ts"
 
 /** A value that must reach nothing. */
 const secret = "sk-live-do-not-hand-on"
 
-const names = (stage: string) => {
-  const plan = planFor(stage)
-  assertTrue(Result.isSuccess(plan), "Expected plan to be a success")
-  return secretNamesOf(plan.success)
-}
+const names = (stage: string) => secretNamesOf(planOf(stage))
 
 vi.mock("@alchemy.run/1password", { spy: true })
 

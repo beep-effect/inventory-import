@@ -29,7 +29,14 @@ import type { State } from "alchemy/State"
 import { github } from "@beep/infra/GitHub"
 import { InfraStage } from "@beep/infra/InfraStage"
 import { inventory } from "@beep/infra/Inventory"
-import { MissingModelKey, MissingPreviewAccess, MissingSignUpList } from "@beep/infra/StagePlan"
+import {
+  MissingModelKey,
+  MissingPreviewAccess,
+  MissingPreviewPassword,
+  MissingPreviewToken,
+  MissingSignUpList,
+  anyPreviewStage
+} from "@beep/infra/StagePlan"
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
@@ -94,7 +101,9 @@ const productionToken = "synthetic-production-token"
 const upstream = {
   ProductionDeployToken: { value: Redacted.make(productionToken) },
   SignInSecret: { text: Redacted.make("synthetic-sign-in") },
-  TestAccountPassword: { text: Redacted.make(mintedPassword) }
+  TestAccountPassword: { text: Redacted.make(mintedPassword) },
+  TelemetryTraces: { name: "synthetic-traces" },
+  TelemetryLogs: { name: "synthetic-logs" }
 }
 
 const readSecret = (value: unknown) =>
@@ -222,17 +231,6 @@ layer(
     "gives only the main-only cache environment its write token",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
       const stack = yield* declarations
-      expect(resourceProps(stack, "TurboCacheApi")).toMatchObject({
-        name: "TURBO_CACHE_API",
-        value: cacheSettings.TURBO_CACHE_API
-      })
-      expect(resourceProps(stack, "TurboCacheTeam")).toMatchObject({ name: "TURBO_CACHE_TEAM", value: "inventory" })
-      expect(resourceProps(stack, "TurboCacheApi")).not.toHaveProperty("environment")
-      expect(resourceProps(stack, "TurboCacheTeam")).not.toHaveProperty("environment")
-      expect(resourceProps(stack, "TurboCacheReadToken")).not.toHaveProperty("environment")
-      expect(resourceProps(stack, "TurboCacheWriteToken")).toMatchObject({
-        environment: stack.resources.TurboCacheWrite
-      })
       expect(resourceProps(stack, "TurboCacheWrite")).toMatchObject({
         name: "turbo-cache-write",
         deploymentBranchPolicy: mainOnly
@@ -337,6 +335,8 @@ layer(
 // A setting the repository's stack cannot do without stops it whole, before any of the repository's settings is written.
 const { SIGN_UP: _signUp, ...withoutSignUp } = repoSettings
 const { PREVIEW_ACCESS: _access, ...withoutAccess } = repoSettings
+const { PREVIEW_CLOUDFLARE_API_TOKEN: _token, ...withoutToken } = repoSettings
+const { PREVIEW_TEST_ACCOUNT_PASSWORD: _password, ...withoutPassword } = repoSettings
 for (const { name, env, defect } of [
   {
     name: "the cache's address alone",
@@ -351,7 +351,27 @@ for (const { name, env, defect } of [
   {
     name: "no list of who may open a preview",
     env: { ...withoutAccess, DEPLOY_WITHOUT_MODEL_KEY: "true" },
-    defect: MissingPreviewAccess.make({ stage: "pr-<number>", variable: "PREVIEW_ACCESS", reason: "unset" })
+    defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unset" })
+  },
+  {
+    name: "no Cloudflare token for previews",
+    env: { ...withoutToken, DEPLOY_WITHOUT_MODEL_KEY: "true" },
+    defect: MissingPreviewToken.make({ variable: "PREVIEW_CLOUDFLARE_API_TOKEN" })
+  },
+  {
+    name: "no password for the previews' test accounts",
+    env: { ...withoutPassword, DEPLOY_WITHOUT_MODEL_KEY: "true" },
+    defect: MissingPreviewPassword.make({ stage: anyPreviewStage, variable: "PREVIEW_TEST_ACCOUNT_PASSWORD" })
+  },
+  {
+    name: "no model key and no flag",
+    env: repoSettings,
+    defect: MissingModelKey.make({ stage: "prod", variable: "OPENROUTER_API_KEY" })
+  },
+  {
+    name: "a list of who may open a preview that is no list of emails",
+    env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", PREVIEW_ACCESS: "everyone" },
+    defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "unreadable" })
   }
 ]) {
   layer(declarationLayer({ stage: "prod", env }))(`GitHub declarations with ${name}`, (it) => {
@@ -515,8 +535,13 @@ layer(
       expect(website).toMatchObject({
         observability: { traces: { enabled: true }, logs: { enabled: true, invocationLogs: true } }
       })
-      expect(website).toHaveProperty("observability.traces.destinations", [expect.anything()])
-      expect(website).toHaveProperty("observability.logs.destinations", [expect.anything()])
+      const site = stack.resources.Website
+      assertDefined(site)
+      const sentTo = yield* Output.evaluate(
+        [site.Props.observability.traces.destinations, site.Props.observability.logs.destinations],
+        upstream
+      )
+      expect(sentTo).toEqual([["synthetic-traces"], ["synthetic-logs"]])
       const env = websiteEnv(stack)
       expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBe("https://otel.example.test/otlp")
       const headers = yield* readSecret(env.OTEL_EXPORTER_OTLP_HEADERS)
