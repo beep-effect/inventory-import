@@ -24,7 +24,17 @@ import { closest, data, query } from "@beep/browser/Dom.browser"
 import { stringify } from "@inventory/ui/Json"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-import { Action, act, actsOf, entries as entriesOf, nextKind, sections as sectionsOf } from "../../ReviewDraft.rules.ts"
+import {
+  Action,
+  Outcome,
+  act,
+  actsOf,
+  entries as entriesOf,
+  focusOf,
+  nextKind,
+  sections as sectionsOf,
+  writtenOf
+} from "../../ReviewDraft.rules.ts"
 import type { GroupActions, Region, RegionTable, RowActions } from "../../ReviewRegion.atoms.ts"
 import type { ProblemKind, RowView } from "../../ReviewRegion.schema.ts"
 import { Entry, Step } from "../../ReviewRegion.schema.ts"
@@ -237,13 +247,13 @@ export const makeRegionTable: {
         fixable: registry.get(region.fixable),
         rejects: registry.get(region.rejects)
       })
-      if (Str.isEmpty(outcome.label)) return
+      if (Outcome.$is("Unchanged")(outcome) || Str.isEmpty(outcome.label)) return
       const narrow = registry.get(regionLayout) === "narrow"
       let unfold: O.Option<string> = O.none()
       // On a phone the queue moves focus to the card that takes the decided one's place.
       let move: O.Option<Wanted> = O.none()
       if (narrow) move = O.none()
-      else if (history) move = O.some(Wanted.Row({ rowId: outcome.focus, toGroup: false, waited: 0 }))
+      else if (history) move = O.some(Wanted.Row({ rowId: focusOf(outcome), toGroup: false, waited: 0 }))
       else {
         // The next place on screen that still needs a decision after this one, in the order the table shows them
         // (a folded kind is opened to reach its rows); failing that, the row itself when it still needs one.
@@ -283,7 +293,7 @@ export const makeRegionTable: {
           })
         )
       }
-      const actStep = A.isReadonlyArrayNonEmpty(outcome.written)
+      const actStep = A.isReadonlyArrayNonEmpty(writtenOf(outcome))
         ? O.some(Step.make(SecureRandom.uuidV4Unsafe()))
         : O.none()
       Atom.batch(() => {

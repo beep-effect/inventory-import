@@ -89,19 +89,19 @@ const storedRows: ReadonlyArray<ReviewRow> = [
     id: "stored-1",
     line: 180,
     cells: { name: "Hex bolt M8 × 30", sku: "HB-M8-30", unit: "pcs", onHand: "400" },
-    stored: true
+    standing: { kind: "stored" }
   }),
   ReviewRow.make({
     id: "stored-2",
     line: 181,
     cells: { name: "Flat bar 40 × 5", sku: "FB-40-5", unit: "m", onHand: "60" },
-    stored: true
+    standing: { kind: "stored" }
   }),
   ReviewRow.make({
     id: "stored-3",
     line: 182,
     cells: { name: "Weld wire 0.9 mm", sku: "WW-09", unit: "kg", onHand: "15" },
-    stored: true
+    standing: { kind: "stored" }
   })
 ]
 
@@ -131,12 +131,14 @@ const elsewhereRows: ReadonlyArray<ReviewRow> = A.map(elsewhereItems, ([name, sk
     id: `elsewhere-${index + 1}`,
     line: 183 + index,
     cells: { name, sku, unit: "pcs", onHand: "10", supplier },
-    problem: O.some(
-      Problem.make({
-        kind: newSupplier.id,
-        column: O.some("supplier"),
-        reason: O.some(`Supplier ${supplier} is not in your supplier list yet.`)
-      })
+    standing: ReviewRow.standingOf(
+      O.some(
+        Problem.make({
+          kind: newSupplier.id,
+          answer: { kind: "type", column: "supplier" },
+          reason: O.some(`Supplier ${supplier} is not in your supplier list yet.`)
+        })
+      )
     )
   })
 )
@@ -192,7 +194,7 @@ const belowZero: {
   O.exists(readMonthComparison(onHand), Str.startsWith("-"))
     ? Problem.makeOption({
         kind: "below",
-        column: O.some("onHand"),
+        answer: { kind: "type", column: "onHand" },
         reason: O.some(`On hand "${onHand}" for ${month} is below zero.`)
       })
     : O.none()
@@ -208,7 +210,7 @@ const monthRows: ReadonlyArray<ReviewRow> = A.flatMap(monthItems, (item, index) 
       line,
       label: O.some(`${line} · ${month}`),
       cells: { name: item.name, sku: item.sku, month, unit: item.unit, onHand },
-      problem
+      standing: ReviewRow.standingOf(problem)
     })
   })
 )

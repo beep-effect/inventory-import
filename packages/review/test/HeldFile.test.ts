@@ -36,7 +36,7 @@ const held = (row: {
     id: `row-${row.line}`,
     line: row.line,
     cells: row.cells,
-    problem: O.some(Problem.make({ kind: "unit", reason: O.some(row.reason) }))
+    standing: ReviewRow.standingOf(O.some(Problem.make({ kind: "unit", reason: O.some(row.reason) })))
   })
 const rows = [
   held({ line: 2, reason: 'Unit is "ea, each"', cells: { name: "Bracket, 40 mm", sku: "=SUM(A1)" } }),
@@ -91,7 +91,9 @@ describe("the file of rows not imported", () => {
       id: "row-2",
       line: 2,
       cells: { name: "Washre", sku: "WSH-1" },
-      problem: Problem.makeOption({ kind: "unit", fix: O.some(fix) })
+      standing: ReviewRow.standingOf(
+        Problem.makeOption({ kind: "unit", answer: { kind: "fix", column: O.none(), fix: fix } })
+      )
     })
     const csv = heldCsv({
       views: viewRows({

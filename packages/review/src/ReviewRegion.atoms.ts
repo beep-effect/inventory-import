@@ -52,7 +52,6 @@ import type { Act, Entry, HistoryBinding } from "./ReviewRegion.schema.ts"
 import type {
   Counts,
   FixGroup,
-  Problem,
   ProblemKind,
   ReviewColumn,
   ReviewRow,
@@ -61,7 +60,7 @@ import type {
   RowView
 } from "./ReviewRegion.schema.ts"
 import type { RowAction } from "./ReviewRegion.schema.ts"
-import { CellMark, FilterId } from "./ReviewRegion.schema.ts"
+import { CellMark, FilterId, Problem, openProblem } from "./ReviewRegion.schema.ts"
 import { reviewWords } from "./ReviewWords.data.ts"
 import type { UntickedRows } from "./SavedProgress.schema.ts"
 import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
@@ -70,9 +69,9 @@ import { AtomContext } from "./internal/atomContext.adapter.ts"
 import type { Stop, Wanted } from "./internal/atoms/moves.ts"
 import { makeRegionTable } from "./internal/atoms/regionTable.ts"
 import { $ReviewId } from "./internal/identity.ts"
-import type { Layout } from "./internal/parts.tsx"
 import { regionLayout } from "./internal/parts.tsx"
 import type { RuleFixMode } from "./internal/schema/vocabulary.ts"
+import { Layout, ListMode } from "./internal/schema/vocabulary.ts"
 import { ruleFixModes } from "./internal/schema/vocabulary.ts"
 
 class PhoneDrawerChunkNotLoaded extends S.TaggedError<PhoneDrawerChunkNotLoaded, { readonly brand: unique symbol }>()(
@@ -252,7 +251,7 @@ export interface Region {
   /** The columns the problems on screen are about: they stay in the table. */
   readonly subjects: Atom.Atom<HashSet.HashSet<string>>
   /** The work list beside the table on a desk, a row of chips above it on a tablet; only while deciding. */
-  readonly listMode: Atom.Atom<O.Option<"rail" | "chips">>
+  readonly listMode: Atom.Atom<O.Option<ListMode>>
   /** The table's room: the page's, less the card's margins and border, and the rail beside it. */
   readonly gridRoom: Atom.Atom<number>
   readonly nav: Atom.Writable<Nav>
@@ -430,7 +429,7 @@ const makeRegion: {
   // On a desk and a tablet "Needs you" shows one kind at a time, the one picked on the work list (at first, the
   // first with rows left). A phone goes through every decision in turn.
   const activeKind = Atom.readable((get): O.Option<string> => {
-    if (get(filter) !== "needs" || get(regionLayout) === "narrow") return O.none()
+    if (!FilterId.is.needs(get(filter)) || Layout.is.narrow(get(regionLayout))) return O.none()
     const list = get(work)
     const chosen = O.filter(get(kind), (chosen) => A.some(list, (item) => item.kind.id === chosen))
     return O.orElse(chosen, () =>
@@ -482,17 +481,19 @@ const makeRegion: {
   })
   const tableData = Atom.map(shown, (rows) => [...rows])
   const allWaiting = Atom.map(views, (now) => waitingGroups({ views: now, kind: O.none() }))
-  const groups = Atom.readable((get): ReadonlyArray<FixGroup> => {
-    const now = get(filter)
-    const kind = get(activeKind)
-    return now === "auto"
-      ? appliedGroups(get(views))
-      : now === "needs"
-        ? O.isNone(kind)
-          ? get(allWaiting)
-          : waitingGroups({ views: get(views), kind })
-        : []
-  })
+  const groups = Atom.readable((get): ReadonlyArray<FixGroup> =>
+    FilterId.matchOrElse(
+      get(filter),
+      {
+        auto: () => appliedGroups(get(views)),
+        needs: () => {
+          const kind = get(activeKind)
+          return O.isNone(kind) ? get(allWaiting) : waitingGroups({ views: get(views), kind })
+        }
+      },
+      () => []
+    )
+  )
   const keptUnticked = O.match(O.fromUndefinedOr(input.unticked), {
     onNone: () => Atom.make<UntickedRows>({}),
     onSome: identity
@@ -526,32 +527,42 @@ const makeRegion: {
     })
   }
   const subjects = Atom.readable((get) => {
-    const now = get(filter)
     const rows = get(list)
     return HashSet.fromIterable(
-      now === "needs" && O.isSome(get(activeKind))
-        ? A.getSomes(A.map(rows, (view) => O.flatMap(view.problem, (problem) => problem.column)))
-        : now === "auto"
-          ? // The fixes made for the person are what this view is about: their cells stay in the row.
+      FilterId.matchOrElse(
+        get(filter),
+        {
+          needs: (): ReadonlyArray<string> =>
+            O.isSome(get(activeKind))
+              ? A.getSomes(A.map(rows, (view) => O.flatMap(openProblem(view), Problem.columnOf)))
+              : [],
+          // The fixes made for the person are what this view is about: their cells stay in the row.
+          auto: (): ReadonlyArray<string> =>
             A.flatMap(rows, (view) => A.filter(R.keys(view.marks), (column) => isCellMarkApplied(view.marks[column])))
-          : []
+        },
+        (): ReadonlyArray<string> => []
+      )
     )
   })
-  const listMode = Atom.readable((get): O.Option<"rail" | "chips"> => {
+  const listMode = Atom.readable((get): O.Option<ListMode> => {
     const layout: Layout = get(regionLayout)
     // The phone's drawers (vaul) are their own chunk, fetched here, where the review turns out to be narrow, so the
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
     // One that does not load is logged at Debug: nothing is lost, the drawer's own React.lazy meets it when opened.
-    if (layout === "narrow") {
+    if (Layout.is.narrow(layout)) {
       pageRuntime().runFork(preloadPhoneDrawer(() => import("./internal/PhoneDrawer.tsx")))
     }
-    return layout === "narrow" || get(filter) !== "needs" || A.isReadonlyArrayEmpty(get(work))
-      ? O.none()
-      : O.some(layout === "wide" ? "rail" : "chips")
+    const shown = (mode: ListMode): O.Option<ListMode> =>
+      FilterId.is.needs(get(filter)) && A.isReadonlyArrayNonEmpty(get(work)) ? O.some(mode) : O.none()
+    return Layout.match(layout, {
+      narrow: () => O.none(),
+      medium: () => shown(ListMode.Enum.chips),
+      wide: () => shown(ListMode.Enum.rail)
+    })
   })
   const gridRoom = Atom.readable((get) => {
     const room = get(contentWidth)
-    return room - (room < 640 ? 32 : 48) - 2 - (O.contains(get(listMode), "rail") ? railWidth : 0)
+    return room - (room < 640 ? 32 : 48) - 2 - (O.exists(get(listMode), ListMode.is.rail) ? railWidth : 0)
   })
 
   const nav = Atom.make<Nav>({ wanted: O.none(), stepped: O.none() })

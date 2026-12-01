@@ -23,7 +23,9 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ReviewDecision, isLeftOut, kept, putBack } from "./ReviewDecision.schema.ts"
 import type {
+  Choice,
   Counts,
+  Fix,
   FixGroup,
   ProblemKind,
   ReviewColumn,
@@ -31,23 +33,28 @@ import type {
   ReviewWords,
   RowAction,
   RowDecision,
-  RowView,
   Step,
   UndoStep
 } from "./ReviewRegion.schema.ts"
 import {
   Act,
   ActPart,
+  AppliedHow,
   CellMark,
   ColumnMatch,
   HeldRow,
   ImportChange,
   ImportResult,
   Patch,
+  Problem,
+  ProblemAnswer,
   ReadyRow,
   ReviewRow,
+  RowView,
   completeCounts,
+  isTypedMark,
   notImported,
+  openProblem,
   proposedMark
 } from "./ReviewRegion.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
@@ -55,7 +62,7 @@ import type { Gathered } from "./internal/draft/groups.ts"
 import { fixGroupOf, gathered, waitingGroups } from "./internal/draft/groups.ts"
 import type { Fixable, Recheck } from "./internal/draft/standing.ts"
 import { leaveOut, viewRows } from "./internal/draft/standing.ts"
-import { columnFor, kindsOf, reasonOf } from "./internal/draft/words.ts"
+import { choicesOf, columnFor, kindsOf, reasonOf, weakGuess } from "./internal/draft/words.ts"
 import { $ReviewId } from "./internal/identity.ts"
 
 // Handed on under this path from the package's own parts (`internal/draft/` and `internal/schema/`), so every caller
@@ -94,6 +101,13 @@ const $I = $ReviewId.create("ReviewDraft")
 // Counts, filters, groups
 // ---------------------------------------------------------------------------------------------------------------
 
+/** A value a rule put in force by itself, which the person neither typed nor accepted. */
+const byRule = (mark: CellMark): boolean => CellMark.guards.applied(mark) && AppliedHow.guards.ruled(mark.how)
+
+/** A value in force that came from a fix: a rule's own, or one the person accepted. */
+const fromFix = (mark: CellMark): boolean =>
+  CellMark.guards.applied(mark) && AppliedHow.isAnyOf(["accepted", "ruled"])(mark.how)
+
 /** Needs + cannot + ready + out + stored = total, and the kinds add up to needs. */
 export function count(views: ReadonlyArray<RowView>): Counts {
   const kinds = MutableHashMap.empty<string, number>()
@@ -104,25 +118,32 @@ export function count(views: ReadonlyArray<RowView>): Counts {
   let stored = 0
   let applied = 0
   for (const view of views) {
-    if (view.status === "out") out += 1
-    else if (view.status === "stored") stored += 1
-    else if (view.status === "ready") ready += 1
-    else if (view.status === "cannot") unfixable += 1
-    else if (view.blocked === true) blocked += 1
-    else {
-      const kind = O.match(view.problem, { onNone: () => "", onSome: (problem) => problem.kind })
-      const seen = MutableHashMap.get(kinds, kind)
-      if (O.isSome(seen)) MutableHashMap.set(kinds, kind, seen.value + 1)
-      else MutableHashMap.set(kinds, kind, 1)
-    }
+    RowView.match(view, {
+      out: () => {
+        out += 1
+      },
+      stored: () => {
+        stored += 1
+      },
+      ready: () => {
+        ready += 1
+      },
+      cannot: () => {
+        unfixable += 1
+      },
+      needs: (view) => {
+        if (view.blocked) {
+          blocked += 1
+          return
+        }
+        const kind = view.problem.kind
+        const seen = MutableHashMap.get(kinds, kind)
+        if (O.isSome(seen)) MutableHashMap.set(kinds, kind, seen.value + 1)
+        else MutableHashMap.set(kinds, kind, 1)
+      }
+    })
     for (const fix of view.row.applied) {
-      if (
-        O.exists(
-          O.fromUndefinedOr(view.marks[fix.column]),
-          (mark) => CellMark.guards.applied(mark) && mark.by !== "you" && !mark.accepted
-        )
-      )
-        applied += 1
+      if (O.exists(O.fromUndefinedOr(view.marks[fix.column]), byRule)) applied += 1
     }
   }
   return completeCounts({ unfixable, blocked, ready, out, stored, kinds: HashMap.fromIterable(kinds), applied })
@@ -133,10 +154,7 @@ export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixG
   const found = MutableHashMap.empty<string, Gathered>()
   for (const view of views) {
     for (const fix of view.row.applied) {
-      const applied = O.filter(
-        R.get(view.marks, fix.column),
-        (mark) => CellMark.guards.applied(mark) && mark.by !== "you"
-      )
+      const applied = O.filter(R.get(view.marks, fix.column), fromFix)
       if (O.isNone(applied)) continue
       const mark = applied.value
       const id = O.match(fix.group, { onNone: () => `${fix.column}:${fix.to}`, onSome: (group) => group })
@@ -151,6 +169,55 @@ export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixG
 // ---------------------------------------------------------------------------------------------------------------
 // The person's actions. Each is one undo step.
 // ---------------------------------------------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------------------------------------------
+// A row's own answer: the one button (or set of buttons) that settles the problem the person can answer here, worked
+// out once from the problem and the proposal in its cell. The table, the phone's card and the width of the actions
+// column all draw from it, so the three can never disagree on which answer a row offers.
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * A row's own answer. `Pick`: a pick with no default, equal buttons for the caller's choices. `Guess`: a model's guess
+ * its guard rated low, so the row asks for a typed value and offers the guess beside the box. `Choose`: a proposal
+ * with alternatives, one button per value. `Accept`: a proposal taken in one press. `Type`: a value to type. `None`:
+ * nothing on this screen. Made and read in memory only, so a `Data.TaggedEnum` (SF-6); branch with `RowAnswer.$match`.
+ */
+export type RowAnswer = Data.TaggedEnum<{
+  readonly Pick: { readonly column: string; readonly choices: ReadonlyArray<Choice> }
+  readonly Guess: { readonly column: string; readonly fix: Fix }
+  readonly Choose: { readonly fix: Fix; readonly choices: ReadonlyArray<string> }
+  readonly Accept: { readonly fix: Fix }
+  readonly Type: { readonly column: string }
+  readonly None: {}
+}>
+/** Builds and tells apart a row's own answers. */
+export const RowAnswer = Data.taggedEnum<RowAnswer>()
+
+/**
+ * The answer a row offers for `problem`: the caller's pick first, then a weak guess (typed, with the guess beside the
+ * box), a proposal with alternatives, a proposal alone, and a value to type into the problem's cell.
+ */
+export const answerOf: {
+  (view: RowView): (problem: Problem) => RowAnswer
+  (problem: Problem, view: RowView): RowAnswer
+} = dual(2, (problem: Problem, view: RowView): RowAnswer => {
+  if (ProblemAnswer.guards.pick(problem.answer))
+    return RowAnswer.Pick({ column: problem.answer.column, choices: problem.answer.choices })
+  const subject = Problem.columnOf(problem)
+  // The proposal in the problem's own cell: a row whose problem names no cell has none to offer.
+  const proposed = O.map(proposedMark(view, subject), (mark) => mark.fix)
+  if (O.isSome(subject) && O.isSome(proposed) && weakGuess(proposed.value))
+    return RowAnswer.Guess({ column: subject.value, fix: proposed.value })
+  if (O.isSome(proposed))
+    return O.match(choicesOf(proposed.value), {
+      onNone: () => RowAnswer.Accept({ fix: proposed.value }),
+      onSome: (choices) => RowAnswer.Choose({ fix: proposed.value, choices })
+    })
+  return O.match(subject, {
+    onNone: () => RowAnswer.None(),
+    onSome: (column) => RowAnswer.Type({ column })
+  })
+})
 
 /** Whether a fix taken out of force was one made for the person (`undo`) or a proposal they turned down (`reject`). */
 export const RevertHow = LiteralKit(["undo", "reject"]).pipe(
@@ -333,26 +400,71 @@ export declare namespace Action {
   }
 }
 
-export type Outcome = {
-  readonly state: ReviewState
-  /** What to announce ("12 fixes accepted"). Empty when nothing changed. */
-  readonly label: string
-  /** The rows whose decision changed. */
-  readonly changed: ReadonlyArray<string>
-  /** After an undo or a redo: the row to return focus to; none otherwise. */
-  readonly focus: O.Option<string>
-  /**
-   * What the press wrote, in the order it wrote it: each row, what the press did to it and the row's whole decision
-   * after it. Empty after an undo or a redo, which hand on no act. `actsOf` makes the acts to hand on from it.
-   */
-  readonly written: ReadonlyArray<Written>
-}
+/**
+ * What one press came to. `Unchanged`: nothing changed, nothing to announce. `Travelled`: an undo or a redo, with the
+ * row to return focus to. `Acted`: a decision, with what it wrote. Made and read in memory only, so a
+ * `Data.TaggedEnum` (SF-6); branch with `Outcome.$match`.
+ */
+export type Outcome = Data.TaggedEnum<{
+  readonly Unchanged: { readonly state: ReviewState }
+  readonly Travelled: {
+    readonly state: ReviewState
+    /** What to announce ("Undone: 12 fixes accepted"). */
+    readonly label: string
+    /** The rows whose decision changed. */
+    readonly changed: ReadonlyArray<string>
+    /** The row to return focus to. */
+    readonly focus: O.Option<string>
+  }
+  readonly Acted: {
+    readonly state: ReviewState
+    /** What to announce ("12 fixes accepted"). */
+    readonly label: string
+    /** The rows whose decision changed. */
+    readonly changed: ReadonlyArray<string>
+    /**
+     * What the press wrote, in the order it wrote it: each row, what the press did to it and the row's whole decision
+     * after it. `actsOf` makes the acts to hand on from it.
+     */
+    readonly written: ReadonlyArray<Written>
+  }
+}>
+/** Builds and tells apart what a press came to. */
+export const Outcome = Data.taggedEnum<Outcome>()
 
 /** One row a press wrote: what the press did to it, and its whole decision after the press. */
 export type Written = { readonly row: string; readonly patch: Patch; readonly decision: RowDecision }
 
+/** What a press wrote: nothing after an undo, a redo or a press that changed nothing. */
+export const writtenOf: (outcome: Outcome) => ReadonlyArray<Written> = Outcome.$match({
+  Unchanged: () => A.empty(),
+  Travelled: () => A.empty(),
+  Acted: ({ written }) => written
+})
+
+/** What a press announces: empty when nothing changed. */
+export const labelOf: (outcome: Outcome) => string = Outcome.$match({
+  Unchanged: () => "",
+  Travelled: ({ label }) => label,
+  Acted: ({ label }) => label
+})
+
+/** The rows whose decision a press changed: none when nothing changed. */
+export const changedOf: (outcome: Outcome) => ReadonlyArray<string> = Outcome.$match({
+  Unchanged: () => A.empty(),
+  Travelled: ({ changed }) => changed,
+  Acted: ({ changed }) => changed
+})
+
+/** The row to return focus to after an undo or a redo; none after any other press. */
+export const focusOf: (outcome: Outcome) => O.Option<string> = Outcome.$match({
+  Unchanged: () => O.none(),
+  Travelled: ({ focus }) => focus,
+  Acted: () => O.none()
+})
+
 /** Nothing changed: the state as it was, nothing to announce. */
-const unchanged = (state: ReviewState): Outcome => ({ state, label: "", changed: [], focus: O.none(), written: [] })
+const unchanged = (state: ReviewState): Outcome => Outcome.Unchanged({ state })
 
 type SwapResult = { readonly decisions: HashMap.HashMap<string, RowDecision>; readonly mirror: UndoStep }
 
@@ -378,26 +490,31 @@ const swap: {
   return { decisions: next, mirror }
 })
 
+/** Which way a step of history goes: back (undo) or forward again (redo). */
+const TravelWay = LiteralKit(["undo", "redo"]).pipe(
+  $I.annoteSchema("TravelWay", { description: "Which way a step of history goes: undo or redo" })
+)
+type TravelWay = typeof TravelWay.Type
+
 /** An undo or a redo: the last step of one stack taken off and its mirror put on the other. */
 const travel: {
-  (way: "undo" | "redo"): (state: ReviewState) => Outcome
-  (state: ReviewState, way: "undo" | "redo"): Outcome
-} = dual(2, (state: ReviewState, way: "undo" | "redo"): Outcome => {
-  const from = way === "undo" ? state.undo : state.redo
+  (way: TravelWay): (state: ReviewState) => Outcome
+  (state: ReviewState, way: TravelWay): Outcome
+} = dual(2, (state: ReviewState, way: TravelWay): Outcome => {
+  const from = TravelWay.match(way, { undo: () => state.undo, redo: () => state.redo })
   return O.match(A.last(from), {
     onNone: () => unchanged(state),
     onSome: (step) => {
       const { decisions, mirror } = swap(state.decisions, step)
-      return {
-        state:
-          way === "undo"
-            ? { decisions, undo: A.dropRight(state.undo, 1), redo: [...state.redo, mirror] }
-            : { decisions, undo: [...state.undo, mirror], redo: A.dropRight(state.redo, 1) },
-        label: `${way === "undo" ? "Undone" : "Redone"}: ${step.label}`,
+      return Outcome.Travelled({
+        state: TravelWay.match(way, {
+          undo: (): ReviewState => ({ decisions, undo: A.dropRight(state.undo, 1), redo: [...state.redo, mirror] }),
+          redo: (): ReviewState => ({ decisions, undo: [...state.undo, mirror], redo: A.dropRight(state.redo, 1) })
+        }),
+        label: `${TravelWay.match(way, { undo: () => "Undone", redo: () => "Redone" })}: ${step.label}`,
         changed: [...HashMap.keys(step.before)],
-        focus: step.focus,
-        written: []
-      }
+        focus: step.focus
+      })
     }
   })
 })
@@ -428,7 +545,7 @@ const rivalsLeftOut: {
       rivals,
       (rival) =>
         !ReviewDecision.protectsRival(d.decisionOf(rival)) &&
-        O.exists(d.viewOf(rival), (view) => view.status !== "out" && view.status !== "stored")
+        O.exists(d.viewOf(rival), (view) => !RowView.isAnyOf(["out", "stored"])(view))
     ).length
 )
 
@@ -478,13 +595,14 @@ const decide: {
   const byId = MutableHashMap.fromIterable(A.map(views, (view) => [view.row.id, view] as const))
   const decisionOf = (rowId: string): O.Option<RowDecision> => HashMap.get(state.decisions, rowId)
   // What the press did to each row it wrote, and the rows in the order it first wrote them.
-  const next = MutableHashMap.empty<string, Outcome["written"][number]>()
+  const next = MutableHashMap.empty<string, Written>()
   const set: Deciding["set"] = dual(3, (rowId: string, decision: RowDecision, patch: Patch): void => {
     MutableHashMap.set(next, rowId, { row: rowId, decision, patch })
   })
   const accept = (view: RowView): void => {
-    const proposed = O.flatMap(view.problem, (problem) => problem.fix)
-    if (view.status !== "needs" || O.isNone(proposed)) return
+    if (!RowView.guards.needs(view)) return
+    const proposed = Problem.fixOf(view.problem)
+    if (O.isNone(proposed)) return
     const fix = proposed.value
     const decision = decisionOf(view.row.id)
     const wasApplied = A.some(view.row.applied, (applied) => applied.column === fix.column)
@@ -522,13 +640,12 @@ const decide: {
   const before = HashMap.fromIterable(A.map(changes, ({ row }) => [row, decisionOf(row)] as const))
   const step: UndoStep = { label, before, focus: O.orElse(focus, () => O.map(A.head(changes), (change) => change.row)) }
   // A new decision starts a new future: what was taken back can no longer be redone.
-  return {
+  return Outcome.Acted({
     state: { decisions, undo: [...state.undo, step], redo: [] },
     label,
     changed: A.map(changes, (change) => change.row),
-    focus: O.none(),
     written: changes
-  }
+  })
 })
 
 /** A fix's column taken out of force on one decision: no longer accepted, and undone. */
@@ -554,8 +671,8 @@ const keeping = (): Patch => Patch.cases.keep.make({ kind: "keep" })
 export function act(input: ActInput): Outcome {
   const { state } = input
   return Action.match(input.action, {
-    undo: () => travel(state, "undo"),
-    redo: () => travel(state, "redo"),
+    undo: () => travel(state, TravelWay.Enum.undo),
+    redo: () => travel(state, TravelWay.Enum.redo),
     accept: ({ rowIds }) =>
       decide(input, O.none(), (d) => {
         for (const rowId of rowIds) {
@@ -578,10 +695,10 @@ export function act(input: ActInput): Outcome {
       }),
     keep: ({ rowId }) =>
       decide(input, O.some(rowId), (d) => {
-        const foundView = d.viewOf(rowId)
-        if (O.isNone(foundView) || foundView.value.status !== "needs") return ""
+        const foundView = O.filter(d.viewOf(rowId), RowView.guards.needs)
+        if (O.isNone(foundView)) return ""
         const view = foundView.value
-        const rivals = O.flatMap(view.problem, (problem) => problem.rivals)
+        const rivals = view.problem.rivals
         if (O.isNone(rivals)) return ""
         d.set(
           rowId,
@@ -609,19 +726,11 @@ export function act(input: ActInput): Outcome {
           if (O.isNone(foundView)) continue
           const view = foundView.value
           // Each row's own proposal: under a `label` the rows of one group end in different values.
-          if (
-            O.exists(
-              O.flatMap(view.problem, (problem) => problem.fix),
-              (fix) => value === fix.to
-            )
-          )
-            d.accept(view)
+          const proposed = O.flatMap(openProblem(view), Problem.fixOf)
+          if (O.exists(proposed, (fix) => value === fix.to)) d.accept(view)
           else {
             const decision = d.decisionOf(rowId)
-            const column = O.match(
-              O.flatMap(view.problem, (problem) => problem.fix),
-              { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) }
-            )
+            const column = O.match(proposed, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
             d.set(
               rowId,
               O.match(decision, {
@@ -643,7 +752,7 @@ export function act(input: ActInput): Outcome {
           const view = foundView.value
           // A row already in the system, or one nothing here can fix, is not imported whatever the person does:
           // there is nothing to leave out.
-          if (view.status === "out" || view.status === "stored" || view.status === "cannot") continue
+          if (RowView.isAnyOf(["out", "stored", "cannot"])(view)) continue
           d.set(rowId, leaveOut(d.decisionOf(rowId)), leaving())
         }
         return `${plural(d.written(), "row", "rows")} left out`
@@ -662,7 +771,7 @@ export function act(input: ActInput): Outcome {
     edit: ({ rowId, column, value }) =>
       decide(input, O.some(rowId), (d) => {
         const foundView = d.viewOf(rowId)
-        if (O.isNone(foundView) || foundView.value.status === "stored" || foundView.value.status === "cannot") return ""
+        if (O.isNone(foundView) || RowView.isAnyOf(["stored", "cannot"])(foundView.value)) return ""
         const decision = d.decisionOf(rowId)
         d.set(
           rowId,
@@ -679,7 +788,7 @@ export function act(input: ActInput): Outcome {
         const view = d.viewOf(rowId)
         const mark = O.flatMap(view, (view) => R.get(view.marks, column))
         // Only a fix that is in force or waiting, and not a value the person typed themselves.
-        if (O.isNone(view) || O.isNone(mark) || mark.value.by === "you" || view.value.status === "stored") return ""
+        if (O.isNone(view) || O.isNone(mark) || isTypedMark(mark.value) || RowView.guards.stored(view.value)) return ""
         d.set(rowId, reverting(d.decisionOf(rowId), column), Patch.cases.revert.make({ kind: "revert", column }))
         return RevertHow.match(how, { undo: () => "Fix undone", reject: () => "Proposal rejected" })
       }),
@@ -766,10 +875,11 @@ export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>):
  */
 export const actsOf = (input: {
   readonly action: Action
-  readonly outcome: Pick<Outcome, "written" | "label">
+  readonly outcome: Outcome
   readonly step: Step
 }): ReadonlyArray<Act> => {
-  const { written, label } = input.outcome
+  const written = writtenOf(input.outcome)
+  const label = labelOf(input.outcome)
   if (isGroupAct(input.action, written.length))
     return A.isReadonlyArrayNonEmpty(written) ? [Act.group({ step: input.step, parts: partsOf(written), label })] : []
   return A.map(written, (one) =>
@@ -933,9 +1043,9 @@ export function otherAnswers(input: {
   readonly extra: O.Option<RowAction>
 }): O.Option<ReadonlyArray<OtherAnswer>> {
   const { view, extra } = input
-  const problem = view.status === "needs" ? view.problem : O.none()
-  if (O.isNone(problem) || O.isNone(extra)) return O.none()
-  const typing = O.isNone(problem.value.choices) && O.isSome(proposedMark(view, problem.value.column))
+  if (!RowView.guards.needs(view) || O.isNone(extra)) return O.none()
+  const typing =
+    !ProblemAnswer.guards.pick(view.problem.answer) && O.isSome(proposedMark(view, Problem.columnOf(view.problem)))
   return O.some([
     ...(typing ? [OtherAnswer.Type()] : []),
     OtherAnswer.LeaveOut({ label: `Leave row ${rowName(view.row)} out` }),

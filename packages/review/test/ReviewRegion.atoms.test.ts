@@ -48,7 +48,9 @@ import {
   ReviewHistory,
   ReviewRow,
   Step,
-  Why
+  Why,
+  openProblem,
+  rivalOf
 } from "@inventory/review/ReviewTypes"
 import type { UntickedRows } from "@inventory/review/SavedProgress"
 import { progressOf, progressUnticked, progressWith } from "@inventory/review/SavedProgressHook"
@@ -552,7 +554,7 @@ describe("the review region's atoms", () => {
     at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
     const toast = A.last(page.toasts)
     assertTrue(O.isSome(toast))
-    const row = A.findFirst(at.rows, (row) => O.isNone(row.problem) && !A.contains(group.rowIds, row.id))
+    const row = A.findFirst(at.rows, (row) => O.isNone(ReviewRow.problemOf(row)) && !A.contains(group.rowIds, row.id))
     assertTrue(O.isSome(row))
     at.regionTable.run(Action.cases.edit.make({ rowId: row.value.id, column: "name", value: "New name" }), O.none())
     const before = at.registry.get(at.held)
@@ -573,7 +575,12 @@ describe("the review region's atoms", () => {
   it("steps to the next problem and back, and enters a folded kind at its last row when stepping backward", () => {
     const kind = ProblemKind.make({ id: "ask", label: "Ask", tone: "decision", fixable: true })
     const rows = A.map(["first", "second", "last"], (id, index) =>
-      ReviewRow.make({ id, line: index + 2, cells: { name: id }, problem: Problem.makeOption({ kind: kind.id }) })
+      ReviewRow.make({
+        id,
+        line: index + 2,
+        cells: { name: id },
+        standing: ReviewRow.standingOf(Problem.makeOption({ kind: kind.id }))
+      })
     )
     const at = onPage({ kinds: [kind], rows })
     const revealed = () => O.map(at.registry.get(at.region.reveal), (reveal) => reveal.rowId)
@@ -604,7 +611,9 @@ describe("the review region's atoms", () => {
       id: "blocker",
       line: 2,
       cells: { name: "Before", unit: "pcs", cost: "1" },
-      problem: Problem.makeOption({ kind: kind.id, column: O.some("name"), tone: O.some("blocker") })
+      standing: ReviewRow.standingOf(
+        Problem.makeOption({ kind: kind.id, answer: { kind: "type", column: "name" }, tone: O.some("blocker") })
+      )
     })
     at.registry.set(at.rowSource, [blocker])
     expect(at.registry.get(at.region.filter)).toBe("cannot")
@@ -624,7 +633,9 @@ describe("the review region's atoms", () => {
   it("counts two opening decisions and three live decisions after a proposal group is split", () => {
     const groupRows = A.take(
       A.filter(startWorld.rows, (row) =>
-        O.exists(row.problem, (problem) => O.exists(problem.fix, (fix) => O.contains(fix.group, "unit:each")))
+        O.exists(ReviewRow.problemOf(row), (problem) =>
+          O.exists(Problem.fixOf(problem), (fix) => O.contains(fix.group, "unit:each"))
+        )
       ),
       2
     )
@@ -632,7 +643,7 @@ describe("the review region's atoms", () => {
       id: "standalone",
       line: 200,
       cells: {},
-      problem: Problem.makeOption({ kind: "unit" })
+      standing: ReviewRow.standingOf(Problem.makeOption({ kind: "unit" }))
     })
     const at = onPage({ kinds: startWorld.kinds, rows: [...groupRows, standalone] })
     const opening = at.registry.get(at.region.opened)
@@ -789,7 +800,7 @@ describe("the review region's atoms", () => {
       (view) =>
         !A.contains(group.rowIds, view.row.id) &&
         !HashMap.has(decided, view.row.id) &&
-        !O.exists(view.row.problem, (problem) => O.isSome(problem.rivals))
+        !O.exists(ReviewRow.problemOf(view.row), (problem) => O.isSome(problem.rivals))
     )
     expect(untouched.length).toBeGreaterThan(100)
     const kept = A.filter(untouched, (view) => A.some(after, (present) => present === view))
@@ -1049,7 +1060,9 @@ describe("a press handed on as one act", () => {
         line,
         cells: { name: id, unit: "before", cost: "before" },
         applied: confidence === "high" ? [fix] : [],
-        problem: Problem.makeOption({ kind: kind.id, column: O.some(column), fix: O.some(fix) })
+        standing: ReviewRow.standingOf(
+          Problem.makeOption({ kind: kind.id, answer: { kind: "fix", column: O.some(column), fix: fix } })
+        )
       })
     })
     const at = onPage({
@@ -1290,12 +1303,12 @@ describe("the review grid's atoms", () => {
     const quiet = at.registry.get(at.grid.actionsWidth)
     // A row left out for a kept row: its two answers ("see row N", the question's own typing button) take more.
     const asks = A.findFirst(at.registry.get(at.region.views), (view) =>
-      O.exists(view.problem, (problem) => O.isSome(problem.rivals))
+      O.exists(openProblem(view), (problem) => O.isSome(problem.rivals))
     )
     assertTrue(O.isSome(asks), "expected a present test value")
     at.regionTable.actions.keep(asks.value.row.id)
     expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["out", "out"])
-    expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(view.rival)).length).toBe(1)
+    expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(rivalOf(view))).length).toBe(1)
     expect(shown()).toContain(reasonColumn.id)
     expect(at.registry.get(at.grid.actionsWidth)).toBeGreaterThan(quiet)
   })

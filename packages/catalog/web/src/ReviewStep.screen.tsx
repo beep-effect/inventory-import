@@ -216,7 +216,7 @@ const recheckOf = perKey((id: ImportId) =>
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
         // is what the review of every decision says (the row's own problem).
         const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
-        if (O.exists(problem, (open) => open.kind === "changed") && answered) return asked.row.problem
+        if (O.exists(problem, (open) => open.kind === "changed") && answered) return ReviewRow.problemOf(asked.row)
         return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
       }
     })

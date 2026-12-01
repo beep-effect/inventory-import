@@ -25,8 +25,8 @@ import { StickyTableBand } from "@inventory/ui/components/sticky-table"
 import { TotalCells } from "../ReviewDraft.rules.ts"
 import { choicesOf, groupUse, inSentence, rowsWord, shownWith, valueWords } from "../ReviewDraft.rules.ts"
 import type { GroupActions } from "../ReviewRegion.atoms.ts"
-import type { FixGroup, RowView } from "../ReviewRegion.schema.ts"
-import { Entry } from "../ReviewRegion.schema.ts"
+import type { FixGroup } from "../ReviewRegion.schema.ts"
+import { Entry, GroupHeading, RowView, decidedOf } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { actionsChrome, cellText, xsButton } from "./GridWidths.rules.ts"
 import { CellValue, EditForm, GroupChange, Overlay, Reason, codeFace } from "./parts.tsx"
@@ -61,8 +61,8 @@ export function Detail(props: { readonly view: RowView; readonly columns: Readon
             <CellValue
               value={cellText(view.cells, column.id)}
               display={(text) => shownWith(column, text, view.cells)}
-              mark={view.status === "out" ? O.none() : R.get(view.marks, column.id)}
-              accepted={O.contains(view.decided, "accepted")}
+              mark={RowView.guards.out(view) ? O.none() : R.get(view.marks, column.id)}
+              accepted={O.contains(decidedOf(view), "accepted")}
               empty={O.match(column.byDefault, {
                 onNone: () => <span className="text-muted-foreground">Not set</span>,
                 onSome: (present) => <DefaultValue column={column} value={present} cells={view.cells} />
@@ -292,9 +292,11 @@ export function GroupRow(props: {
                 <Overlay
                   title={O.match(choices, {
                     onNone: () =>
-                      group.mixed === true
-                        ? "Why this change?"
-                        : `Why ${O.match(group.label, { onNone: () => valueWords(group, group.to), onSome: (label) => label })}?`,
+                      GroupHeading.match(group.heading, {
+                        mixed: () => "Why this change?",
+                        labelled: ({ label }) => `Why ${label}?`,
+                        value: () => `Why ${valueWords(group, group.to)}?`
+                      }),
                     onSome: (present) =>
                       `Why ${A.join(
                         A.map(present, (choice) => valueWords(group, choice)),

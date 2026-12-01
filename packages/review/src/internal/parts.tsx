@@ -31,7 +31,6 @@ import { Slot } from "radix-ui"
 import * as React from "react"
 
 import { refCallback } from "@beep/browser/Dom.browser"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
 import { sourceAndConfidence } from "@inventory/ui/ProposalSource"
@@ -52,20 +51,12 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
 import { choicesOf, pickedChoice, spellingOf, valueWords, variantsText } from "../ReviewDraft.rules.ts"
-import type {
-  Fix,
-  FixGroup,
-  MarkSource,
-  ProblemKind,
-  ReviewColumn,
-  ReviewWords,
-  RowView
-} from "../ReviewRegion.schema.ts"
-import { CellMark } from "../ReviewRegion.schema.ts"
+import type { Fix, FixGroup, MarkSource, ProblemKind, ReviewColumn, ReviewWords } from "../ReviewRegion.schema.ts"
+import { CellMark, Decided, RowView, headingValue, isTypedMark, markSourceOf } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
-import { $ReviewId } from "./identity.ts"
 import { editText } from "./schema/EditText.schema.ts"
+import { Layout } from "./schema/vocabulary.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -74,13 +65,6 @@ const isCellMarkProposed = CellMark.guards.proposed
 // ---------------------------------------------------------------------------------------------------------------
 // Layout: a table when the page has 1101px, a shorter table on a tablet, one decision at a time on a phone
 // ---------------------------------------------------------------------------------------------------------------
-
-const Layout = LiteralKit(["wide", "medium", "narrow"]).pipe(
-  $ReviewId.create("parts").annoteSchema("Layout", { description: "The review layout for the available page width" })
-)
-
-/** Which review layout the available width selects. */
-export type Layout = typeof Layout.Type
 
 // Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth`.
 const narrowUnder = narrowBelow
@@ -345,33 +329,36 @@ export function ReasonTag(props: {
  */
 export function DecisionTag(props: { readonly view: RowView; readonly words?: ReviewWords }) {
   const { words = defaultReviewWords } = props
-  if (props.view.status === "stored") {
-    return (
+  const ready = <span className="text-muted-foreground">{words.ready}</span>
+  return RowView.match(props.view, {
+    stored: () => (
       <StatusPill tone="neutral" className="flex-none">
         {words.stored}
       </StatusPill>
-    )
-  }
-  if (props.view.status === "out") {
-    return (
+    ),
+    out: () => (
       <StatusPill tone="neutral" className="flex-none">
         {words.out}
       </StatusPill>
-    )
-  }
-  return O.match(props.view.decided, {
-    onNone: () => <span className="text-muted-foreground">{words.ready}</span>,
-    onSome: (decided) =>
-      decided === "auto" ? (
-        <StatusPill tone="neutral" icon={<WandSparklesIcon aria-hidden />} className="flex-none">
-          {words.auto}
-        </StatusPill>
-      ) : (
-        <StatusPill tone="outline" icon={<UserCheckIcon aria-hidden />} className="flex-none">
-          {/* A value picked from the row's choices was chosen, not edited. */}
-          {decided === "edited" && O.isSome(pickedChoice(props.view)) ? words.chosen : words[decided]}
-        </StatusPill>
-      )
+    ),
+    ready: (view) =>
+      O.match(view.decided, {
+        onNone: () => ready,
+        onSome: (decided) =>
+          Decided.is.auto(decided) ? (
+            <StatusPill tone="neutral" icon={<WandSparklesIcon aria-hidden />} className="flex-none">
+              {words.auto}
+            </StatusPill>
+          ) : (
+            <StatusPill tone="outline" icon={<UserCheckIcon aria-hidden />} className="flex-none">
+              {/* A value picked from the row's choices was chosen, not edited. */}
+              {Decided.is.edited(decided) && O.isSome(pickedChoice(view)) ? words.chosen : words[decided]}
+            </StatusPill>
+          )
+      }),
+    // A row that still needs the person carries its problem's tag, not this one.
+    needs: () => ready,
+    cannot: () => ready
   })
 }
 
@@ -446,11 +433,11 @@ export function CellValue(props: {
         )
       }
       const state = isCellMarkApplied(mark)
-        ? props.accepted === true && mark.by !== "you"
+        ? props.accepted === true && !isTypedMark(raw)
           ? "accepted"
           : "applied"
         : "proposed"
-      const source = mark.by === "you" ? null : <FixMark by={mark.by} />
+      const source = O.match(markSourceOf(raw), { onNone: () => null, onSome: (by) => <FixMark by={by} /> })
       // The file's value struck through and the value that would be imported beside it, as real `<del>` and `<ins>` with
       // hidden "was" and "now". Short of room the old value is the part that is cut; its whole spelling is then one hover
       // or tap away in a hover card, never in a native title.
@@ -588,37 +575,37 @@ export function GroupChange(props: {
       {props.oneLine === true ? <CutText text={variants} className="min-w-0" /> : <span>{variants}</span>}
       <ArrowRightIcon aria-hidden className="size-3.5 flex-none text-muted-foreground" />
       <span className="sr-only">becomes</span>
-      {group.mixed === true ? (
+      {O.match(headingValue(group), {
         // The rows end in different values: none is named here, each row shows its own.
-        <span className="flex-none font-normal text-muted-foreground">each row its own value, shown below</span>
-      ) : (
-        O.match(choices, {
-          onNone: () =>
-            props.applied === true ? (
-              <span className="inline-flex items-center gap-1 font-medium">
-                {O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}
-                <CheckIcon aria-hidden className="size-3 text-muted-foreground" />
+        onNone: () => (
+          <span className="flex-none font-normal text-muted-foreground">each row its own value, shown below</span>
+        ),
+        onSome: (value) =>
+          O.match(choices, {
+            onNone: () =>
+              props.applied === true ? (
+                <span className="inline-flex items-center gap-1 font-medium">
+                  {value}
+                  <CheckIcon aria-hidden className="size-3 text-muted-foreground" />
+                </span>
+              ) : props.oneLine === true ? (
+                <span className="flex-none">
+                  <ProposedChip>{value}</ProposedChip>
+                </span>
+              ) : (
+                <ProposedChip>{value}</ProposedChip>
+              ),
+            onSome: (present) => (
+              <span>
+                {A.join(
+                  A.map(present, (choice) => valueWords(group, choice)),
+                  " or "
+                )}
+                ?
               </span>
-            ) : props.oneLine === true ? (
-              <span className="flex-none">
-                <ProposedChip>
-                  {O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}
-                </ProposedChip>
-              </span>
-            ) : (
-              <ProposedChip>{O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}</ProposedChip>
-            ),
-          onSome: (present) => (
-            <span>
-              {A.join(
-                A.map(present, (choice) => valueWords(group, choice)),
-                " or "
-              )}
-              ?
-            </span>
-          )
-        })
-      )}
+            )
+          })
+      })}
     </span>
   )
 }

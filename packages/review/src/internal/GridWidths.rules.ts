@@ -14,10 +14,31 @@ import * as Str from "effect/String"
 import { textWidth } from "@inventory/ui/TextWidth"
 
 import { TotalCells } from "../ReviewDraft.rules.ts"
-import { askFor, choicesOf, rowName, shownWith, spellingOf, valueWords } from "../ReviewDraft.rules.ts"
+import {
+  RowAnswer,
+  answerOf,
+  askFor,
+  choicesOf,
+  rowName,
+  shownWith,
+  spellingOf,
+  valueWords
+} from "../ReviewDraft.rules.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
-import type { ProblemKind, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
-import { CellMark, Choice, Entry, Problem, proposedMark } from "../ReviewRegion.schema.ts"
+import type { Fix, ProblemKind, ReviewWords } from "../ReviewRegion.schema.ts"
+import {
+  CellMark,
+  Choice,
+  ColumnSize,
+  Decided,
+  Entry,
+  MarkSource,
+  Problem,
+  RowView,
+  appliedFix,
+  markSourceOf,
+  rivalOf
+} from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import { longValue } from "./parts.tsx"
@@ -25,6 +46,8 @@ import { longValue } from "./parts.tsx"
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkProposed = CellMark.guards.proposed
 const isEntryRow = Entry.guards.row
+const isNeeds = RowView.guards.needs
+const isOut = RowView.guards.out
 
 /** The Status column's most: it is measured from the tags in view, like a `fit` column. */
 const statusMost = 200
@@ -79,22 +102,30 @@ export const statusFit = (input: {
   )
   const { words } = input
   let widest = textWidth(words.ready, { medium: false, mono: false })
-  for (const view of input.views) {
-    if (view.status === "needs" || view.status === "cannot") {
-      const label = O.match(view.problem, {
-        onNone: () => "",
-        onSome: (problem) =>
-          O.match(HashMap.get(input.kinds, problem.kind), { onNone: () => problem.kind, onSome: (kind) => kind.label })
+  // A problem's tag: its kind's label with an icon, and beside it the link to a row it clashes with.
+  const problemTag = (view: RowView.Needs | RowView.Cannot): number =>
+    pill(
+      O.match(HashMap.get(input.kinds, view.problem.kind), {
+        onNone: () => view.problem.kind,
+        onSome: (kind) => kind.label
+      }),
+      true
+    ) + (O.isSome(view.problem.rivals) ? 6 + xsHint(`row ${rowName(view.row)}`) : 0)
+  for (const view of input.views)
+    widest = Math.max(
+      widest,
+      RowView.match(view, {
+        needs: problemTag,
+        cannot: problemTag,
+        out: () => pill(words.out, false),
+        stored: () => pill(words.stored, false),
+        ready: (view) =>
+          O.match(view.decided, {
+            onNone: () => 0,
+            onSome: (decided) => pill(Decided.is.auto(decided) ? words.auto : words[decided], true)
+          })
       })
-      const rival = O.exists(view.problem, (problem) => O.isSome(problem.rivals))
-        ? 6 + xsHint(`row ${rowName(view.row)}`)
-        : 0
-      widest = Math.max(widest, pill(label, true) + rival)
-    } else if (view.status === "out") widest = Math.max(widest, pill(words.out, false))
-    else if (view.status === "stored") widest = Math.max(widest, pill(words.stored, false))
-    else if (O.isSome(view.decided))
-      widest = Math.max(widest, pill(view.decided.value === "auto" ? words.auto : words[view.decided.value], true))
-  }
+    )
   return Math.ceil(Math.min(statusMost, widest + cellChrome))
 }
 
@@ -153,10 +184,10 @@ export const measureNeeds = (input: {
       headerChrome +
       (index === 0 ? 30 : 0)
     const least = O.match(column.width, {
-      onNone: () => (column.size === "fill" ? fillLeast : 0),
+      onNone: () => (ColumnSize.is.fill(column.size) ? fillLeast : 0),
       onSome: (width) => width
     })
-    if (column.size === "fill") return Math.max(least, index === 0 ? 0 : 0)
+    if (ColumnSize.is.fill(column.size)) return least
     let widest = 0
     for (const value of longest(
       A.map(views, (view) =>
@@ -171,11 +202,11 @@ export const measureNeeds = (input: {
       const foundMark = O.fromUndefinedOr(view.marks[column.id])
       if (O.isNone(foundMark)) continue
       const mark = foundMark.value
-      if (mark.from === mark.to || view.status === "out") continue
+      if (mark.from === mark.to || isOut(view)) continue
       const from = textWidth(spellingOf(shownWith(column, mark.from, view.cells)), { mono, medium: false })
       const guess = isCellMarkProposed(mark) && O.isSome(choicesOf(mark.fix))
       // A mark that draws an icon: a model's sparkle, or the question mark of a suggestion nobody was named for.
-      const icon = mark.by === "model" || mark.by === "unknown" ? sparkle : 0
+      const icon = O.exists(markSourceOf(mark), (by) => !MarkSource.is.rule(by)) ? sparkle : 0
       const to = shownWith(column, mark.to, view.cells)
       const chip = textWidth(to, { mono, medium: true }) + chipChrome + icon
       const value = guess
@@ -185,10 +216,9 @@ export const measureNeeds = (input: {
           : from + arrowGap + chip
       // A proposal carries its "Why?" in the cell, except under a group heading, which says why for all its rows.
       // A question's rows (a `low` fix) keep their own "Why?" under its heading, as the row draws them.
-      const banded =
-        input.banding && isCellMarkProposed(mark) && O.isSome(mark.fix.group) && !guess && view.status === "needs"
+      const banded = input.banding && isCellMarkProposed(mark) && O.isSome(mark.fix.group) && !guess && isNeeds(view)
       // A fix in force carries its "Why?" too, with the way to undo it.
-      const asks = isCellMarkProposed(mark) ? !banded : mark.by !== "you" && O.isSome(mark.fix)
+      const asks = isCellMarkProposed(mark) ? !banded : O.isSome(appliedFix(mark.how))
       widest = Math.max(widest, value + (asks ? whyButton : 0))
     }
     const cell = index === 0 ? widest + firstChrome + (input.expandable ? expander : 0) : widest + cellChrome
@@ -221,62 +251,43 @@ export const actionsFit = (input: {
 }): number => {
   if (input.readOnly) return actionsQuiet
   // A row left out for a kept row offers that row and a new value: two answers, in the least width.
-  if (
-    !A.some(input.entries, (entry) => !isEntryRow(entry) || entry.view.status === "needs" || O.isSome(entry.view.rival))
-  )
+  if (!A.some(input.entries, (entry) => !isEntryRow(entry) || isNeeds(entry.view) || O.isSome(rivalOf(entry.view))))
     return actionsQuiet
   let widest = 0
   for (const entry of input.entries) {
-    if (!isEntryRow(entry) || entry.view.status !== "needs") continue
-    const pending = entry.view.problem
-    if (O.isNone(pending)) continue
-    const problem = pending.value
-    const subject = problem.column
-    const fix = O.map(proposedMark(entry.view, subject), (mark) => mark.fix)
-    const choices = O.flatMap(fix, choicesOf)
-    const label = O.match(subject, {
-      onNone: () => "",
-      onSome: (subject) =>
-        O.match(
-          A.findFirst(input.columns, (column) => column.id === subject),
-          {
-            onNone: () => subject,
-            onSome: (column) => column.label
-          }
-        )
+    if (!isEntryRow(entry) || !isNeeds(entry.view)) continue
+    const view = entry.view
+    const problem = view.problem
+    // A column's header words, for a button that asks for its value.
+    const label = (subject: string): string =>
+      O.match(
+        A.findFirst(input.columns, (column) => column.id === subject),
+        { onNone: () => subject, onSome: (column) => column.label }
+      )
+    // A proposal's own buttons, one "Use …" each for its alternatives, or the 128 px the one-press answer takes.
+    const proposal = (fix: Fix): number =>
+      O.match(choicesOf(fix), {
+        onNone: () => 128,
+        onSome: (present) =>
+          A.reduce(present, 0, (total, choice) => total + xsButton(`Use ${valueWords(fix, choice)}`, false))
+      })
+    const own = RowAnswer.$match(answerOf(problem, view), {
+      Pick: () =>
+        xsButton(
+          O.match(Problem.singleChoice(problem), {
+            onNone: () => Problem.pickPrompt(problem),
+            onSome: Choice.buttonText
+          }),
+          true
+        ),
+      // The row draws a box to type in, but the column keeps the room its proposal would take, as it always has.
+      Guess: ({ fix }) => proposal(fix),
+      Choose: ({ fix }) => proposal(fix),
+      Accept: ({ fix }) => proposal(fix),
+      Type: ({ column }) =>
+        xsButton(O.match(problem.ask, { onNone: () => askFor(label(column)), onSome: (ask) => ask }), false),
+      None: () => 0
     })
-    const own =
-      O.isSome(problem.choices) && O.isSome(subject)
-        ? xsButton(
-            O.match(Problem.singleChoice(problem), {
-              onNone: () => Problem.pickPrompt(problem),
-              onSome: Choice.buttonText
-            }),
-            true
-          )
-        : O.match(choices, {
-            onNone: () =>
-              O.match(fix, {
-                onNone: () =>
-                  O.match(subject, {
-                    onNone: () => 0,
-                    onSome: () =>
-                      xsButton(O.match(problem.ask, { onNone: () => askFor(label), onSome: (ask) => ask }), false)
-                  }),
-                onSome: () => 128
-              }),
-            onSome: (present) =>
-              A.reduce(
-                present,
-                0,
-                (total, choice) =>
-                  total +
-                  xsButton(
-                    `Use ${O.match(fix, { onNone: () => choice, onSome: (present) => valueWords(present, choice) })}`,
-                    false
-                  )
-              )
-          })
     const after = xsButton(
       O.isNone(O.flatMap(input.rowAction, (action) => action(entry.view.row))) ? "Leave out" : "Other answers",
       false

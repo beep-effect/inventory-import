@@ -40,6 +40,8 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 import { TotalCells } from "../ReviewDraft.rules.ts"
 import { OtherAnswer } from "../ReviewDraft.rules.ts"
 import {
+  RowAnswer,
+  answerOf,
   askFor,
   choiceText,
   choicesOf,
@@ -50,21 +52,23 @@ import {
   rowName,
   rowsWord,
   shownWith,
-  valueWords,
-  weakGuess
+  valueWords
 } from "../ReviewDraft.rules.ts"
 import type { Region } from "../ReviewRegion.atoms.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import { RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
-import type {
-  FixGroup,
-  ProblemKind,
-  QueueEntry,
-  ReviewColumn,
-  ReviewRegionProps,
-  RowView
+import type { Fix, FixGroup, ProblemKind, QueueEntry, ReviewColumn, ReviewRegionProps } from "../ReviewRegion.schema.ts"
+import {
+  Entry,
+  GroupHeading,
+  Problem,
+  ReviewRow,
+  RowView,
+  firstCellName,
+  leftOutReasonOf,
+  openProblem,
+  proposedMark
 } from "../ReviewRegion.schema.ts"
-import { Entry, ReviewRow, firstCellName, proposedMark } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
 import { decided } from "./draft/lines.ts"
@@ -281,12 +285,11 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
           {O.match(choices, {
             onNone: () => (
               <Button size="touch" {...first} disabled={n === 0} onClick={() => groupActions.accept(group.id)}>
-                {group.mixed === true
-                  ? `Accept for ${n}`
-                  : O.match(group.label, {
-                      onNone: () => `Use ${group.to} for ${n}`,
-                      onSome: (label) => `Use ${label} for ${n}`
-                    })}
+                {GroupHeading.match(group.heading, {
+                  mixed: () => `Accept for ${n}`,
+                  labelled: ({ label }) => `Use ${label} for ${n}`,
+                  value: () => `Use ${group.to} for ${n}`
+                })}
               </Button>
             ),
             onSome: (present) => (
@@ -342,10 +345,10 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
                           {/* Each row's own new value: under a `label` the rows of one group end in different values. */}
                           {O.match(choices, {
                             onNone: () =>
-                              O.match(
-                                O.flatMap(view.problem, (problem) => problem.fix),
-                                { onNone: () => group.to, onSome: (fix) => fix.to }
-                              ),
+                              O.match(O.flatMap(openProblem(view), Problem.fixOf), {
+                                onNone: () => group.to,
+                                onSome: (fix) => fix.to
+                              }),
                             onSome: () => "?"
                           })}
                         </span>
@@ -366,8 +369,8 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   const { view, actions, labels } = props
   const nameColumn = props.columns[0]
   const name = nameOf(view, A.head(props.columns))
-  const problem = view.problem
-  const subject = O.flatMap(problem, (problem) => problem.column)
+  const problem = openProblem(view)
+  const subject = O.flatMap(problem, Problem.columnOf)
   const column = O.match(
     O.flatMap(subject, (id) => A.findFirst(props.columns, (column) => column.id === id)),
     {
@@ -377,7 +380,6 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   )
   const mark = O.flatMap(subject, (column) => R.get(view.marks, column))
   const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
-  const choices = O.flatMap(fix, choicesOf)
   const rival = O.flatMap(
     O.flatMap(
       O.flatMap(problem, (problem) => problem.rivals),
@@ -394,57 +396,18 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
     onSome: () => O.flatMap(props.rowAction, (action) => action(view.row))
   })
   const others = otherAnswers({ view, extra })
-  const picks = O.flatMap(problem, (problem) => problem.choices)
-
-  let main: O.Option<React.ReactNode> = O.none()
-  if (O.isSome(picks) && O.isSome(subject)) {
-    // A pick with no default: every choice is the same outline button; a suggestion says so in words.
-    main = O.some(
-      A.map(picks.value, (pick, at) => (
-        <Button
-          key={pick.value}
-          variant="outline"
-          size="touch"
-          className="h-auto min-h-11"
-          {...(at === 0 ? first : {})}
-          onClick={() => actions.edit(view.row.id, subject.value, pick.value)}
-        >
-          <span className="py-2.5 whitespace-normal">{choiceText(pick)}</span>
-        </Button>
-      ))
-    )
-  } else if (O.isSome(fix) && O.isSome(choices) && !weakGuess(fix.value)) {
-    main = O.some(
-      <ButtonGroup aria-label={`${label} for ${name}`} className="w-full">
-        {A.map(choices.value, (choice, at) => (
-          <Button
-            key={choice}
-            variant="outline"
-            size="touch"
-            className="flex-1"
-            {...(at === 0 ? first : {})}
-            onClick={() =>
-              choice === fix.value.to
-                ? actions.accept(view.row.id)
-                : actions.edit(view.row.id, columnFor(fix.value, choice), choice)
-            }
-          >
-            Use {valueWords(fix.value, choice)}
-          </Button>
-        ))}
-      </ButtonGroup>
-    )
-  } else if (O.isSome(fix) && !weakGuess(fix.value)) {
-    main = O.some(
-      <Button size="touch" {...first} onClick={() => actions.accept(view.row.id)}>
-        Use {valueWords(fix.value, fix.value.to)}
-      </Button>
-    )
-  } else if (O.isSome(subject)) {
+  // A value to type, in a sheet: a weak guess is offered beside the box with its evidence.
+  const typeIt = ({
+    column,
+    guess
+  }: {
+    readonly column: string
+    readonly guess: O.Option<Fix>
+  }): O.Option<React.ReactNode> => {
     const own = O.flatMap(props.cellEditor, (editor) =>
-      editor({ row: view.row, column: subject.value, value: cellText(view.cells, subject.value) })
+      editor({ row: view.row, column: column, value: cellText(view.cells, column) })
     )
-    main = O.some(
+    return O.some(
       <Overlay
         title={O.match(own, { onNone: () => `${label} for ${name}`, onSome: (own) => own.title })}
         about={`Type the ${label} so ${name} can be imported`}
@@ -466,7 +429,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
             onNone: () => (
               <span className="flex flex-col gap-3">
                 {/* A weak guess is offered beside the box with its evidence, never as the row's own answer. */}
-                {O.match(fix, {
+                {O.match(guess, {
                   onNone: () => null,
                   onSome: (present) => (
                     <span className="flex flex-col gap-1.5">
@@ -490,10 +453,10 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
                 <EditForm
                   label={label}
                   size="touch"
-                  value={cellText(view.cells, subject.value)}
+                  value={cellText(view.cells, column)}
                   onSave={(next) => {
                     close()
-                    actions.edit(view.row.id, subject.value, next)
+                    actions.edit(view.row.id, column, next)
                   }}
                 />
               </span>
@@ -501,13 +464,66 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
             onSome: (present) =>
               present.render((next) => {
                 close()
-                actions.edit(view.row.id, subject.value, next)
+                actions.edit(view.row.id, column, next)
               })
           })
         }
       </Overlay>
     )
   }
+
+  const main: O.Option<React.ReactNode> = O.match(problem, {
+    onNone: () => O.none(),
+    onSome: (problem) =>
+      RowAnswer.$match(answerOf(problem, view), {
+        // A pick with no default: every choice is the same outline button; a suggestion says so in words.
+        Pick: ({ column, choices }) =>
+          O.some(
+            A.map(choices, (pick, at) => (
+              <Button
+                key={pick.value}
+                variant="outline"
+                size="touch"
+                className="h-auto min-h-11"
+                {...(at === 0 ? first : {})}
+                onClick={() => actions.edit(view.row.id, column, pick.value)}
+              >
+                <span className="py-2.5 whitespace-normal">{choiceText(pick)}</span>
+              </Button>
+            ))
+          ),
+        Guess: ({ column, fix }) => typeIt({ column, guess: O.some(fix) }),
+        Choose: ({ fix, choices }) =>
+          O.some(
+            <ButtonGroup aria-label={`${label} for ${name}`} className="w-full">
+              {A.map(choices, (choice, at) => (
+                <Button
+                  key={choice}
+                  variant="outline"
+                  size="touch"
+                  className="flex-1"
+                  {...(at === 0 ? first : {})}
+                  onClick={() =>
+                    choice === fix.to
+                      ? actions.accept(view.row.id)
+                      : actions.edit(view.row.id, columnFor(fix, choice), choice)
+                  }
+                >
+                  Use {valueWords(fix, choice)}
+                </Button>
+              ))}
+            </ButtonGroup>
+          ),
+        Accept: ({ fix }) =>
+          O.some(
+            <Button size="touch" {...first} onClick={() => actions.accept(view.row.id)}>
+              Use {valueWords(fix, fix.to)}
+            </Button>
+          ),
+        Type: ({ column }) => typeIt({ column, guess: O.none() }),
+        None: () => O.none()
+      })
+  })
 
   return (
     <Item variant="outline" className="w-full min-w-0">
@@ -724,34 +740,29 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
                 <ItemContent className="min-w-0">
                   <ItemTitle>{nameOf(view, A.head(columns))}</ItemTitle>
                   <ItemDescription>
-                    {view.status === "needs" || view.status === "cannot" || O.isSome(view.leftOut)
+                    {RowView.isAnyOf(["needs", "cannot"])(view) || O.isSome(leftOutReasonOf(view))
                       ? reasonOf({ view, kinds: kinds, words: words })
                       : contextOf(view, columns, undefined)}
                   </ItemDescription>
                 </ItemContent>
-                {view.status === "needs" || view.status === "cannot" ? (
-                  <ReasonTag
-                    kind={O.flatMap(view.problem, (problem) => HashMap.get(kinds, problem.kind))}
-                    tone={O.flatMap(view.problem, (problem) => problem.tone)}
-                    fallback={O.match(view.problem, { onNone: () => "", onSome: (problem) => problem.kind })}
-                  />
-                ) : (
-                  <DecisionTag view={view} words={words} />
-                )}
+                {O.match(RowView.isAnyOf(["needs", "cannot"])(view) ? openProblem(view) : O.none(), {
+                  onNone: () => <DecisionTag view={view} words={words} />,
+                  onSome: (problem) => (
+                    <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
+                  )
+                })}
                 {readOnly ||
-                view.status === "needs" ||
-                view.status === "stored" ||
-                view.status === "cannot" ||
-                O.isSome(view.leftOut) ? null : (
+                RowView.isAnyOf(["needs", "stored", "cannot"])(view) ||
+                O.isSome(leftOutReasonOf(view)) ? null : (
                   <Button
                     variant="quiet"
                     size="touch"
                     data-first-action=""
                     onClick={() =>
-                      view.status === "out" ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id)
+                      RowView.guards.out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id)
                     }
                   >
-                    {view.status === "out" ? "Put back" : "Leave out"}
+                    {RowView.guards.out(view) ? "Put back" : "Leave out"}
                     <span className="sr-only"> {nameOf(view, A.head(columns))}</span>
                   </Button>
                 )}
