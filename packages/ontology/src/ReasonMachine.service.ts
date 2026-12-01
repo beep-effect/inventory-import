@@ -39,6 +39,7 @@ import {
   JavaFound,
   JavaVersionFromProbe,
   Machine,
+  MachineNotRead,
   RobotCommand,
   RobotResult,
   WorkFileNotWritten,
@@ -129,7 +130,11 @@ const machine = Effect.gen(function* () {
         Effect.die(Invariant.make({ message: "the process's environment could not be read for JAVA_HOME" }))
       )
     )
-    const installed = yield* Effect.orElseSucceed(fs.readDirectory(vendorFolder), (): ReadonlyArray<string> => [])
+    // A machine with no such folder has no Java installed there; one whose folder cannot be listed is refused.
+    const installed = yield* fs.readDirectory(vendorFolder).pipe(
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed<ReadonlyArray<string>>([])),
+      Effect.mapError((cause) => MachineNotRead.make({ step: "list the Java installations", cause }))
+    )
     const places = [
       ...A.fromOption(O.map(home, (where) => path.join(where, "bin", "java"))),
       "java",
@@ -138,7 +143,13 @@ const machine = Effect.gen(function* () {
     return yield* Effect.forEach(A.dedupe(places), versionAt, { concurrency: 1 })
   })
 
-  const jar: MachineShape["jar"] = Effect.flatMap(Effect.option(fs.readFile(jarFile)), (read) =>
+  // Only a jar that is not there is a miss, and is fetched; one that is there and cannot be read is refused.
+  const kept = fs.readFile(jarFile).pipe(
+    Effect.asSome,
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+    Effect.mapError((cause) => MachineNotRead.make({ step: "read the jar", cause }))
+  )
+  const jar: MachineShape["jar"] = Effect.flatMap(kept, (read) =>
     O.match(read, {
       onNone: () => Effect.succeedNone,
       onSome: (bytes) =>

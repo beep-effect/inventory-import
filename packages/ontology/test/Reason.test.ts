@@ -48,6 +48,7 @@ import {
   JavaNotPinned,
   JavaVersion,
   Machine,
+  MachineNotRead,
   RobotLock,
   RobotResult,
   Run,
@@ -221,7 +222,7 @@ const gate = Effect.fn("gate")(function* (asked: Case): Effect.fn.Return<
   {
     readonly result: Result.Result<
       ReadonlyArray<string>,
-      S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused | WorkFileNotWritten
+      S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | MachineNotRead | RunRefused | WorkFileNotWritten
     >
     readonly calls: ReadonlyArray<string>
     readonly fetches: ReadonlyArray<string>
