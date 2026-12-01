@@ -12,8 +12,11 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
+/** The most bytes of UTF-8 D1 holds in one value (its limit on a string), as `utf8Bytes` counts them. */
+export const valueBytes = 2_000_000
+
 /** The most bytes a piece of several values has: half of what D1 takes in one. A value longer on its own goes alone. */
-export const pieceBytes = 1_000_000
+export const pieceBytes = valueBytes / 2
 
 const encoder = new TextEncoder()
 

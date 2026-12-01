@@ -8,8 +8,6 @@
 import * as S from "effect/Schema"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -131,12 +129,6 @@ export const readsOf = (kit: ImportStoreKit) => {
       sql`SELECT id, fileName, headJson, rowCount, chunkCount FROM importUpload
           WHERE organizationId = ${org} AND id = ${id} AND actorId = ${actor}`
   })
-  const findUploadByKey = SqlSchema.findOne({
-    Request: S.Struct({ org: OrganizationId, actor: MemberId, key: UploadKey }),
-    Result: S.Struct({ id: ImportId }),
-    execute: ({ org, actor, key }) =>
-      sql`SELECT id FROM importUpload WHERE organizationId = ${org} AND actorId = ${actor} AND requestKey = ${key}`
-  })
   const findUploadChunks = SqlSchema.findAll({
     Request: Scope,
     Result: S.Struct({ seq: S.Int, rows: RowsJson }),
@@ -159,7 +151,6 @@ export const readsOf = (kit: ImportStoreKit) => {
     findStored,
     findBatches,
     findUploadRow,
-    findUploadByKey,
     findUploadChunks
   }
 }
