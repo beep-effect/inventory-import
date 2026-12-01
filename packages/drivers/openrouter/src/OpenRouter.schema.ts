@@ -89,12 +89,14 @@ export const isFallbackOf: {
 )
 
 /**
- * Why AI is off: no key is set, or it was turned off with a key set.
+ * Why AI is off: it was turned off (with a key set or not: turning it off wins), or no key is set.
  *
  * @category schemas
  */
 export const OffReason = LiteralKit(["noKey", "disabled"]).pipe(
-  $I.annoteSchema("OffReason", { description: "noKey: no key is set. disabled: turned off with a key set" })
+  $I.annoteSchema("OffReason", {
+    description: "noKey: no key is set, and AI is not turned off. disabled: AI is turned off, with or without a key"
+  })
 )
 
 /**
@@ -280,13 +282,13 @@ export const modelStatusOf = (access: ModelAccess): ModelStatus =>
   })
 
 /**
- * The five ways a model call can fail that a product can word: no key (or AI off), refused (the key or its credit),
+ * The six ways a model call can fail that a product can word: no key, AI turned off, refused (the key or its credit),
  * busy (rate-limited), a bad answer (one that did not fit), and down (anything else).
  *
  * @category schemas
  */
-export const ModelTrouble = LiteralKit(["noKey", "refused", "busy", "badAnswer", "down"]).pipe(
-  $I.annoteSchema("ModelTrouble", { description: "noKey, refused, busy, badAnswer or down" })
+export const ModelTrouble = LiteralKit(["noKey", "off", "refused", "busy", "badAnswer", "down"]).pipe(
+  $I.annoteSchema("ModelTrouble", { description: "noKey, off, refused, busy, badAnswer or down" })
 )
 
 /**
@@ -302,7 +304,7 @@ export type ModelTrouble = typeof ModelTrouble.Type
  * @category models
  */
 export declare namespace ModelTrouble {
-  export type Encoded = "noKey" | "refused" | "busy" | "badAnswer" | "down"
+  export type Encoded = "noKey" | "off" | "refused" | "busy" | "badAnswer" | "down"
 }
 
 /**
@@ -312,7 +314,7 @@ export declare namespace ModelTrouble {
  */
 export class Trouble extends S.Opaque<Trouble, { readonly brand: unique symbol }>()(
   S.Struct({
-    trouble: ModelTrouble.pipe(S.annotateKey({ description: "Which of the five troubles it is" })),
+    trouble: ModelTrouble.pipe(S.annotateKey({ description: "Which of the six troubles it is" })),
     retryable: S.Boolean.pipe(
       S.annotateKey({ description: "True when trying again later may work (busy, down, too slow)" })
     )
