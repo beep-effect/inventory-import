@@ -8,7 +8,9 @@ from: explorations/ideal-architecture
 # Places for beep-effect
 
 Read at `739d05b0`. These files are hashed by a `vendor.json` and are not edited here. Step 10 of
-[PLAN.md](../PLAN.md) offers each line to beep-effect.
+[PLAN.md](../PLAN.md) offers each line to beep-effect: all 20 are in package-quality-loop's
+[list for beep-effect](../../package-quality-loop/beep-effect.md), "The kit's unions and hand-written transformations",
+each with its fix written out. An issue or a pull request in beep-effect is on Benjamin's word.
 
 | # | Family | Place | In | What it does today | Form proposed |
 | --- | --- | --- | --- | --- | --- |

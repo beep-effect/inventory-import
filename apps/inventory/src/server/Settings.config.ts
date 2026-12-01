@@ -67,7 +67,7 @@ const FallbackModels = S.String.pipe(
  * The model settings. AI is on only when a key is set and `AI_ENABLED` is not false; otherwise every feature uses
  * its non-AI path and `/api/v1/system/status` says why.
  *
- * - `AI_ENABLED`: `true` or `false` (also yes/no, on/off, 1/0). Default `true`. `false` turns AI off with a key set.
+ * - `AI_ENABLED`: `true` or `false` (also yes/no, on/off, 1/0). Default `true`. `false` turns AI off, with a key set or not.
  * - `AI_MODEL`: the vendor/model id asked first (wrangler.jsonc `vars`). Required.
  * - `AI_FALLBACK_MODELS`: comma-separated vendor/model ids OpenRouter tries, in order, when the first fails
  *   (OpenRouter's `models` list). Default: none.

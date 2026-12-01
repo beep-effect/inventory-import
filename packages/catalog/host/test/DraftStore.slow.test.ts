@@ -38,6 +38,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { MemberId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { databaseServices, editor } from "./support/database.ts"
 import { head } from "./support/imports.ts"
@@ -46,7 +47,7 @@ const fixture = DraftStoreD1.pipe(Layer.merge(ImportStoreD1), Layer.provideMerge
 layer(fixture)("D1 draft comparison", (it) => {
   it.effect(
     "returns ordered upload pieces and the full pending file only to its owner",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, DraftStore | ImportStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, DraftStore | ImportStore> {
       const drafts = yield* DraftStore
       const imports = yield* ImportStore
       const heading = StagedHead.make({
@@ -96,7 +97,7 @@ layer(fixture)("D1 draft comparison", (it) => {
     "binds the same UTC timestamp and journal JSON across draft, decision and activity writes",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | S.SchemaError,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
       DraftStore | ImportStore | SqlClient.SqlClient
     > {
       const drafts = yield* DraftStore

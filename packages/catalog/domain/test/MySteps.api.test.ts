@@ -152,6 +152,12 @@ describe("MySteps on the memory host", () => {
         const oldest = yield* a.MySteps({ importId }, { after: latest.cursor })
         expect(A.map(oldest.entries, (step) => step.change)).toEqual([1])
         expect(oldest.cursor).toBeNull()
+        // A cursor never handed out reads as past the end, never as the first page again.
+        for (const after of ["page two", "-1", "1.5"]) {
+          const lost = yield* a.MySteps({ importId }, { after })
+          expect(lost.entries).toEqual([])
+          expect(lost.cursor).toBeNull()
+        }
 
         const forged = yield* Effect.flip(a.UndoRowStep(undo({ undo: 3 })))
         expect(S.is(NotWhatWasUnder)(forged)).toBe(true)

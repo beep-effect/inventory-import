@@ -25,7 +25,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
-import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -38,6 +37,7 @@ import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
@@ -64,6 +64,7 @@ import { GroupRows } from "../Review/values/GroupRows.value.ts"
 import { Part } from "../Review/values/Part.value.ts"
 import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import { memberNow } from "../internal/memberNow.ts"
+import { storageInBackground } from "../internal/storageInBackground.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
@@ -119,7 +120,8 @@ export class DraftRows extends Domain.Projection(
   }
 ) {}
 
-const eventGuards = S.Union(DraftRows.definition.on).pipe(S.toTaggedUnion("_tag")).guards
+const DraftRowsEvent = S.Union(DraftRows.definition.on).pipe(S.toTaggedUnion("_tag"))
+const eventGuards = DraftRowsEvent.guards
 
 /**
  * One input of `DraftRows`: an import's event or a group's rows, the import it is of, and its place.
@@ -342,71 +344,69 @@ const factsOf: {
     (standing: DraftStanding): (change: number) => DraftFact
     (change: number, standing: DraftStanding): DraftFact
   } = dual(2, (change: number, standing: DraftStanding): DraftFact => DraftFact.cases.Stood.make({ change, standing }))
-  return Match.type<DraftRowsInput["event"]>().pipe(
-    Match.tagsExhaustive({
-      ImportStaged: (event): ReadonlyArray<DraftFact> => [
-        DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: event.columns }),
-        stood(0, "open")
-      ],
-      ColumnMatched: (event) => [
-        DraftFact.cases.Matched.make({
-          matching: event.matching,
-          change: event.change,
-          columns: event.columns,
-          by: O.some(event.by),
-          byName: event.byName
-        }),
-        counted(event.change)
-      ],
-      ActCounted: (event) => [
-        DraftFact.cases.Own.make({
-          row: event.row,
-          act: event.change,
-          step: event.step,
-          label: event.label,
-          actor: event.actor,
-          actorName: event.actorName,
-          redoes: O.fromUndefinedOr(event.redoes),
-          holds: event.holds,
-          by: event.by,
-          madeOn: event.madeOn,
-          flags: event.flags
-        }),
-        counted(event.change)
-      ],
-      // An act on a group names itself the last in force; its undo names the one under it.
-      GroupCounted: (event) =>
-        event.top === event.change
-          ? [
-              DraftFact.cases.Counted.make({
-                change: event.change,
-                group: true,
-                redoes: O.fromUndefinedOr(event.redoes)
-              })
-            ]
-          : [DraftFact.cases.Undone.make({ step: event.step, change: event.change }), counted(event.change)],
-      GroupDecided: (event) => [
-        DraftFact.cases.Group.make({
-          step: event.step,
-          change: event.change,
-          by: event.by,
-          byName: event.byName,
-          madeOn: event.madeOn,
-          label: event.label,
-          patch: event.patch,
-          rows: event.rows
-        })
-      ],
-      ImportConfirmed: (event) => [counted(event.change), stood(event.change, "imported")],
-      // A take-back of a reopened import leaves it open.
-      ImportTakenBack: (event) => [
-        counted(event.change),
-        stood(event.change, standingAt(before, event.change - 1) === "imported" ? "takenBack" : "open")
-      ],
-      ImportReopened: (event) => [counted(event.change), stood(event.change, "open")],
-      ImportRemoved: (event) => [counted(event.change), stood(event.change, "removed")]
-    })
-  )(input.event)
+  return DraftRowsEvent.match(input.event, {
+    ImportStaged: (event): ReadonlyArray<DraftFact> => [
+      DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: event.columns }),
+      stood(0, "open")
+    ],
+    ColumnMatched: (event) => [
+      DraftFact.cases.Matched.make({
+        matching: event.matching,
+        change: event.change,
+        columns: event.columns,
+        by: O.some(event.by),
+        byName: event.byName
+      }),
+      counted(event.change)
+    ],
+    ActCounted: (event) => [
+      DraftFact.cases.Own.make({
+        row: event.row,
+        act: event.change,
+        step: event.step,
+        label: event.label,
+        actor: event.actor,
+        actorName: event.actorName,
+        redoes: O.fromUndefinedOr(event.redoes),
+        holds: event.holds,
+        by: event.by,
+        madeOn: event.madeOn,
+        flags: event.flags
+      }),
+      counted(event.change)
+    ],
+    // An act on a group names itself the last in force; its undo names the one under it.
+    GroupCounted: (event) =>
+      event.top === event.change
+        ? [
+            DraftFact.cases.Counted.make({
+              change: event.change,
+              group: true,
+              redoes: O.fromUndefinedOr(event.redoes)
+            })
+          ]
+        : [DraftFact.cases.Undone.make({ step: event.step, change: event.change }), counted(event.change)],
+    GroupDecided: (event) => [
+      DraftFact.cases.Group.make({
+        step: event.step,
+        change: event.change,
+        by: event.by,
+        byName: event.byName,
+        madeOn: event.madeOn,
+        label: event.label,
+        patch: event.patch,
+        rows: event.rows
+      })
+    ],
+    ImportConfirmed: (event) => [counted(event.change), stood(event.change, "imported")],
+    // A take-back of a reopened import leaves it open.
+    ImportTakenBack: (event) => [
+      counted(event.change),
+      stood(event.change, standingAt(before, event.change - 1) === "imported" ? "takenBack" : "open")
+    ],
+    ImportReopened: (event) => [counted(event.change), stood(event.change, "open")],
+    ImportRemoved: (event): ReadonlyArray<DraftFact> => [counted(event.change), stood(event.change, "removed")]
+  })
 })
 
 /** Every row a group names. */
@@ -676,7 +676,9 @@ export const DraftRowsLive = DraftRows.toLayer(
       )
       return R.fromEntries(A.getSomes(found))
     })
-    return Effect.fn("DraftRows.write")(function* (batch: ReadonlyArray<DraftRowsInput>): Effect.fn.Return<void> {
+    return Effect.fn("DraftRows.write")(function* (
+      batch: ReadonlyArray<DraftRowsInput>
+    ): Effect.fn.Return<void, StorageUnavailable> {
       const first = A.head(batch)
       if (O.isNone(first)) return
       const importId = first.value.key.id
@@ -697,7 +699,7 @@ export const DraftRowsLive = DraftRows.toLayer(
       for (const input of batch) {
         if (!eventGuards.ImportStaged(input.event)) yield* acts.append(input, input.event)
       }
-    })
+    }, storageInBackground)
   }),
   { version: 1 }
 )

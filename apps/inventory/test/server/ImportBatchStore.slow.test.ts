@@ -63,6 +63,7 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { ImportBatchStoreD1, StoredOutcome } from "@inventory/catalog-host/ImportBatchStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { TestDatabase } from "./support/app.ts"
@@ -79,7 +80,7 @@ const walkedAt = DateTime.makeUnsafe("2026-11-30T12:06:00.000Z")
 type Imported = { readonly organizationId: string; readonly importId: ImportId; readonly plan: ConfirmId }
 
 /** One write handed to a store. */
-type Write = (store: ImportBatchStoreShape) => Effect.Effect<void>
+type Write = (store: ImportBatchStoreShape) => Effect.Effect<void, StorageUnavailable>
 
 /** What one organization holds of the case's imports, on either store, in one order. */
 type Held = {
@@ -527,7 +528,7 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
       testCase.name,
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        SqlError.SqlError | S.SchemaError,
+        SqlError.SqlError | S.SchemaError | StorageUnavailable,
         Layer.Success<typeof storeDatabase> | Scope.Scope
       > {
         const d1 = yield* ImportBatchStore
@@ -586,7 +587,11 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
         const heldBy = Effect.fnUntraced(function* ({
           organizationId,
           importId
-        }: Imported): Effect.fn.Return<Held, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+        }: Imported): Effect.fn.Return<
+          Held,
+          SqlError.SqlError | S.SchemaError | StorageUnavailable,
+          SqlClient.SqlClient
+        > {
           const actual = yield* heldOnD1({ organizationId, imports: [importId], lines: [importId, ...lineIds] })
           expect(actual).toEqual(heldInMemory({ state, organizationId, imports: [importId] }))
           return actual

@@ -32,6 +32,7 @@ import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import { MemDraft, MemUpload } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { line } from "./memoryState.ts"
+import { ownValue } from "./ownValue.ts"
 
 export const memoryUploads = ({
   ref,
@@ -119,7 +120,7 @@ export const memoryUploads = ({
       })
       const answer: Result.Result<ImportId, FileProblem> = Result.succeed(id)
       return answer
-    }, Effect.orDie)
+    }, ownValue("ImportStore.beginUpload: the staged head did not encode"))
   )
 
   const putChunkBy: {

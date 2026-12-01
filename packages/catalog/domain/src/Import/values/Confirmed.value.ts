@@ -74,11 +74,3 @@ export declare namespace Confirmed {
     | { readonly kind: "moved"; readonly revision: number }
     | { readonly kind: "itemsChanged" }
 }
-/** This write confirmed the import. */
-export const confirmWritten: Confirmed = ConfirmWritten.make({})
-/** The import was no longer open: nothing was written. */
-export const confirmClosed: Confirmed = ConfirmClosed.make({})
-/** The draft had moved on to `revision`: nothing was written. */
-export const confirmMoved = (revision: number): Confirmed => ConfirmMoved.make({ revision })
-/** A stored item, created row or suggestion the confirm's judgement read changed since: nothing was written. */
-export const confirmItemsChanged: Confirmed = ConfirmItemsChanged.make({})

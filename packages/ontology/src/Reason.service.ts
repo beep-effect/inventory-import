@@ -51,6 +51,19 @@ import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Reason")
 
+const decodeUrl = S.decodeUnknownOption(S.URLFromString)
+
+/**
+ * An address the fetch asks for as it is written: one that URL parsing reads back unchanged. A `.` or `..` step, or a
+ * raw backslash, is rewritten before the request, so the jar fetched would not be the one the pin names. The pin's
+ * pattern holds the asset's shape; this holds what the pattern cannot (decision of 2026-12-01, "the repo-cli and
+ * ontology gate findings are fixed one PR each").
+ */
+const parsesAsWritten = S.makeFilter(
+  (address: string) => O.exists(decodeUrl(address), (parsed) => parsed.href === address),
+  { expected: "an address URL parsing reads back as it is written" }
+)
+
 const Sha256 = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
   $I.annoteSchema("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
 )
@@ -59,6 +72,20 @@ const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(
   $I.annoteSchema("ObservedJarBytes", { description: "The byte count of a jar on the machine" })
 )
 
+const decodeSemVer = S.decodeUnknownOption(S.SemVerFromString)
+
+/**
+ * A release as its tag is written: `v` and a semantic version in its one spelling, with no leading zero. The same text
+ * names the jar's cache folder and is printed in the report, so `v01.9.11` would look for the jar of `v1.9.11` in
+ * another folder and print a release that is not the tag (decision of 2026-12-01, "canonical pins only").
+ */
+const Release = S.String.check(
+  S.isPattern(/^v\d+\.\d+\.\d+$/),
+  S.makeFilter((tag: string) => O.isSome(decodeSemVer(Str.slice(1)(tag))), {
+    expected: "v and a semantic version with no leading zero, as v1.9.11"
+  })
+).pipe($I.annoteSchema("Release", { description: "A ROBOT release as its tag is written" }))
+
 /**
  * The pin Benjamin approved (decisions 112 and 113): one release of ROBOT by the address, size and sha256 of its
  * jar, and Java by its major version. `robot.lock.json` is its one copy.
@@ -66,15 +93,14 @@ const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(
 export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbol }>($I`RobotLock`)(
   {
     tool: S.tag("ROBOT").pipe(S.annotateKey({ description: "The tool the pin is of" })),
-    release: S.String.check(S.isPattern(/^v\d+\.\d+\.\d+$/)).pipe(
-      S.annotateKey({ description: "The release, as its tag is written" })
-    ),
+    release: Release.pipe(S.annotateKey({ description: "The release, as its tag is written" })),
     file: S.String.check(S.isPattern(/^[A-Za-z0-9._-]{1,64}$/)).pipe(
       S.annotateKey({ description: "The jar's file name" })
     ),
-    url: S.String.check(S.isPattern(/^https:\/\/github\.com\/ontodev\/robot\/releases\/download\/[^\s]+$/)).pipe(
-      S.annotateKey({ description: "Where the jar is fetched from: the release's own asset" })
-    ),
+    url: S.String.check(
+      S.isPattern(/^https:\/\/github\.com\/ontodev\/robot\/releases\/download\/v\d+\.\d+\.\d+\/[A-Za-z0-9._-]{1,64}$/),
+      parsesAsWritten
+    ).pipe(S.annotateKey({ description: "Where the jar is fetched from: the release's own asset" })),
     bytes: S.Int.check(S.isGreaterThan(0)).pipe(
       S.annotateKey({ description: "The jar's size in bytes" }),
       S.decodeTo(

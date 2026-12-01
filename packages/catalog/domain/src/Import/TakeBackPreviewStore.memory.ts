@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CatalogMemoryRef } from "../Catalog.memory.ts"
 import { memoryConfirms } from "../internal/memoryConfirms.ts"
@@ -37,7 +38,7 @@ export const TakeBackPreviewStoreMemory: Layer.Layer<TakeBackPreviewStore, never
       Effect.fnUntraced(function* (
         self: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<TakeBackPreviewRead> {
+      ): Effect.fn.Return<TakeBackPreviewRead, StorageUnavailable> {
         const state = yield* confirms.takeBackState(self, organizationId)
         const counts = yield* confirms.takeBackCounts(self, organizationId)
         return TakeBackPreviewRead.make({

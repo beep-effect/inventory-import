@@ -48,6 +48,33 @@ export const child: {
 } = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
 /** The `name` of a node (an identifier's), or "" when it has none. */
 export const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
+/** A node that holds a text `value`: a string literal, an import's source. */
+class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbol }>()(
+  S.Struct({ value: S.String }).pipe(
+    $RepoCliId
+      .create("commands/Laws/internal/tryCode")
+      .annoteSchema("StringValued", { description: "A node of the syntax tree whose value is a text" })
+  )
+) {}
+
+const decodeStringValued = S.decodeUnknownOption(StringValued)
+
+/**
+ * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
+ * step 7: the one reader of a node's value, so no law writes its own typeof wall).
+ */
+export const stringValueOf = (node: Node): O.Option<string> => O.map(decodeStringValued(node), ({ value }) => value)
+
+/** A module specifier's text, or "" when the node holds none. */
+export const sourceOf = (statement: Node): string =>
+  O.getOrElse(O.flatMap(child(statement, "source"), stringValueOf), () => "")
+
+/** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
+export const specifierName = (node: O.Option<Node>): string =>
+  O.match(node, {
+    onNone: () => "",
+    onSome: (named) => (named.type === "Literal" ? O.getOrElse(stringValueOf(named), () => "") : nameOf(named))
+  })
 /** Whether a node is of one of these types. */
 export const typeIs: {
   (types: ReadonlyArray<string>): (node: Node) => boolean

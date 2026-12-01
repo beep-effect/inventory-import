@@ -23,6 +23,7 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { abandonedAfterMinutes } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
 import { dana } from "./support/members.ts"
@@ -60,7 +61,7 @@ layer(Store, { timeout: "60 seconds" })("abandoned uploads on D1", (it) => {
   it.effect.prop(
     "a second begin deletes the first upload exactly when it began over an hour before",
     [twoBegins],
-    Effect.fnUntraced(function* ([drawn]): Effect.fn.Return<void, FileProblem, ImportStore> {
+    Effect.fnUntraced(function* ([drawn]): Effect.fn.Return<void, FileProblem | StorageUnavailable, ImportStore> {
       const store = yield* ImportStore
       yield* drawn.first.pipe(DateTime.toEpochMillis, TestClock.setTime)
       const begun = yield* Effect.flatMap(

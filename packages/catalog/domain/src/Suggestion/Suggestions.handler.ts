@@ -28,12 +28,14 @@ import { asAgent } from "@inventory/kernel/Agent"
 /** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor } from "../Actor/Actor.context.ts"
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer, taken } from "../Answer/values/AllowanceAnswer.value.ts"
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
+import { ownValue } from "../internal/ownValue.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { SuggestSource } from "./Suggest.rules.ts"
 import {
@@ -125,7 +127,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     })
   }
   if (AllowanceAnswer.guards.usedUp(call)) return byRules(usedUpSentence(call.reason))
-  const sent = yield* toJson(asked).pipe(Effect.orDie)
+  const sent = yield* toJson(asked).pipe(ownValue("Suggestions.propose: the question to the model did not encode"))
   const answer = yield* answerer
     .ask(
       ModelQuestion.make({
@@ -174,7 +176,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   readonly source: SuggestSource
 }): Effect.fn.Return<
   Suggested,
-  never,
+  StorageUnavailable,
   Answerer | CurrentActor | ModelAllowance | SecureRandom.SecureRandom | SuggestionStore
 > {
   const actor = yield* CurrentActor

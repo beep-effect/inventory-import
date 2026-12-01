@@ -23,6 +23,7 @@ import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
@@ -31,6 +32,8 @@ import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.command.ts"
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
+import { stepDefect } from "../internal/stepDefect.ts"
+import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -138,7 +141,10 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       const prefix = itemKeyOf({ organizationId, sku: "" })
       const skuOf = (item: string): string => Str.slice(prefix.length)(item)
 
-      const read = Effect.fn("TakeBackItems.read")(function* (): Effect.fn.Return<ReadonlyArray<Step>> {
+      const read = Effect.fn("TakeBackItems.read")(function* (): Effect.fn.Return<
+        ReadonlyArray<Step>,
+        StorageUnavailable
+      > {
         const state = yield* imports.get(Import.ref(importId))
         if (
           ImportState.guards.Unstaged(state) ||
@@ -261,7 +267,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             receipt: answered
           }
         },
-        Effect.orDie,
+        stepDefect({ step: "TakeBackItems.sendStep", why: "the Item refused a step of the recorded walk" }),
         Effect.provideService(CurrentActor, actor)
       )
       // A piece: its items sent side by side, the steps of one item one after another in the walk's order (a removal
@@ -288,11 +294,17 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           A.getSomes(A.map(sent, ([, one]) => one.receipt)),
           (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
           { concurrency: sendsAtOnce, discard: true }
-        ).pipe(Effect.orDie)
+        ).pipe(
+          stepDefect({ step: "TakeBackItems.walkPiece", why: "ItemRows had not written the piece's rows in time" })
+        )
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
       })
 
-      const toWalk = yield* Activity.make({ name: "TakeBackItems.read", success: steps, execute: read() })
+      const toWalk = yield* Activity.make({
+        name: "TakeBackItems.read",
+        success: steps,
+        execute: read().pipe(storageInBackground)
+      })
       const pieces = yield* Effect.forEach(
         A.chunksOf(toWalk, pieceSize),
         (piece, index) =>
@@ -337,7 +349,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             })
           ),
           Effect.provideService(CurrentActor, actor),
-          Effect.orDie,
+          stepDefect({ step: "TakeBackItems.finished", why: "the import refused being marked taken back" }),
           Effect.asVoid
         )
       })
