@@ -22,7 +22,7 @@ branch from fresh `main` and its own pull request.
 | 1 | Eight questions answered and written in the decision log (2026-11-30) | Benjamin | done |
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name waits for step 3 | agent | doing |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law | agent | todo |
-| 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen | agent | todo |
+| 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review` | agent | doing |
 | 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below | agent | todo |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | todo |
@@ -127,6 +127,43 @@ Step 2 was written on 2026-12-01, before step 3 could start. Its two halves diff
 - SF-6's check line, `docs/laws.md` and `docs/commands.md` name `unions:check` and `bun run beep laws unions`. Neither
   exists until step 3, and a document that names a command nobody can run says what was not checked. They go in step
   3's pull request, as the order above says.
+
+## Step 4: what the worked example found
+
+Written on 2026-12-01 in branch `schema-unions/step-4-review`. All 56 lines of `census/review.md` are closed:
+48 `moved`, 8 `kept` with their reasons. Benjamin chose to turn the region's input into unions in this step
+(`explorations/ideal-architecture/decisions/2026-12-01-the-review-regions-input-unions-go-in-step-4.md`).
+
+What moved:
+
+- The region's input: `ReviewRow.standing` (`open`, `problem`, `leftOut`, `stored`), `Problem.answer` (`fix`, `pick`,
+  `type`, `none`), an applied mark's `how` (`typed`, `accepted`, `ruled`; `MarkAuthor` is gone) and
+  `FixGroup.heading` (`value`, `labelled`, `mixed`). Each is a `LiteralKit(...).toTaggedUnion("kind")` with unnamed
+  members, so the opaque-structs exception of `ReviewRegion.schema.ts` fell from 12 places to 11.
+- `RowView` is a union by status, each member with only its own fields.
+- In memory only, as `Data.TaggedEnum` (decision 2): `RowAnswer` (worked out once by `answerOf`, read by the table
+  row, the phone's card and the actions column's width), `Outcome`, and, because they hold functions, the props
+  `LoadState` (`load`), `RegionMode` (`mode`) and `WhyActions`.
+- The comparisons by hand of a status, a filter, a layout or a column size read the kits' own `.is`, `.match` and
+  the unions' `.guards`.
+
+What the brief did not say, for the lanes after this one (LANE.md is corrected from this list):
+
+- `S.decodeSync` and `S.encodeSync` are refused by the type-check (`schemaSync`). A codec proposed for a pure
+  function that needs its value at once (lines 1, 21, 22, 44) cannot be called there. Such a line is `kept` with that
+  reason, as `SkuKey.rules.ts` was (Benjamin, 2026-11-23).
+- `defaults:check` counts a `getOrElse`, an `onNone` that returns `""` or `[]`, and `O.getOrNull` in a file with no
+  ledger. A union read in a component keeps its `Option` and matches it where it is used.
+- A `LiteralKit` has `.is` and `.match` but no `.isAnyOf` and no `.guards`. A union made with `toTaggedUnion` has both.
+- A new file under a UI package's `internal/` is refused by `block-files:check`: an in-memory union goes in its
+  module's file (`RowAnswer` is in `ReviewDraft.rules.ts`).
+- A `LiteralKit` exported from a screen file breaks `fast-refresh:check`: `Layout` and `ListMode` moved to
+  `internal/schema/vocabulary.ts`.
+- `GridWidths.actionsFit` sizes a row with a weak guess by its proposal's buttons, while the row draws a box to type
+  in. The worked example keeps that width (the `Guess` case) so no column moves. Whether the column should shrink to
+  the box is a question for whoever next changes that column.
+
+Left: the screen check (one walk of the messy sample on ports 1341 and 1342), then the pull request.
 
 ## Current blocker
 
