@@ -26,6 +26,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
@@ -40,13 +41,17 @@ import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
-import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DraftRowsMemory, draftRowsMemory, writeOnce } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActivity.value"
+import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
+import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
+import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
@@ -77,7 +82,7 @@ import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
-import { columnsByHeading, unitCostListPrice } from "./columnTexts.ts"
+import { columnsByHeading, tagsNone, unitCostListPrice } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 import { stagedTableOf } from "./support.ts"
@@ -582,6 +587,127 @@ describe("DraftRows, through the handler its Layer builds", () => {
         expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 4, standing: "open" })))
       })
     )
+
+    describe("its Matched a column line", () => {
+      const isMatchLine = S.is(DraftMatchActivity)
+      const linesOf = (state: DraftRowsState) =>
+        O.map(HashMap.get(state.activity, id), (lines) => A.filter(lines, isMatchLine))
+      const recorded = ofImport(
+        ColumnMatched.Event.make({
+          change: 4,
+          matching: 1,
+          columns: unitCostListPrice,
+          by: "ana",
+          byName: "Ana Lindqvist"
+        }),
+        5
+      )
+      const line = (fields: Pick<DraftMatchActivity, "byName" | "detail">) =>
+        DraftMatchActivity.make({
+          id: matchedLineId({ importId: id, matching: 1 }),
+          by: "ana",
+          action: "Matched a column",
+          ...fields
+        })
+
+      it.effect(
+        "is written once, in the legacy batch's words, with the name the match recorded and what it took back",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const state = yield* handedFile([...before, group], [recorded])
+          expect(linesOf(state)).toEqual(
+            O.some([
+              line({
+                byName: O.some("Ana Lindqvist"),
+                detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
+              })
+            ])
+          )
+        })
+      )
+
+      it.effect(
+        "waits for the group's rows, then counts what the match took back of them",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const early = yield* handedFile(before, [recorded])
+          expect(linesOf(early)).toEqual(O.some([]))
+          const state = yield* handedFile(before, [recorded], [group])
+          expect(
+            O.map(
+              linesOf(state),
+              A.map((one) => one.detail)
+            )
+          ).toEqual(O.some(['Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals']))
+        })
+      )
+
+      it.effect(
+        "given the same events twice, whole or in parts, writes one line",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const all = [...before, group, recorded]
+          const twice = yield* handedFile(all, all)
+          expect(
+            O.map(
+              linesOf(twice),
+              A.map((one) => one.id)
+            )
+          ).toEqual(O.some([matchedLineId({ importId: id, matching: 1 })]))
+          const inParts = yield* handedFile(before, [recorded], [group], [recorded], [group])
+          expect(O.map(linesOf(inParts), (lines) => lines.length)).toEqual(O.some(1))
+        })
+      )
+
+      it.effect(
+        "handed to the store twice, the line is kept once by its key",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const once = yield* handedFile([...before, group], [recorded])
+          const lines = O.getOrElse(linesOf(once), A.empty)
+          const again = DraftWrite.make({
+            importId: id,
+            place: InputPlace.make({ stream: importStream, seq: 99 }),
+            at: DraftPlace.make({ change: 4, standing: "open" }),
+            start: O.none(),
+            matched: lines,
+            facts: [],
+            decisions: [],
+            cleared: [],
+            history: [],
+            decisionHistory: [],
+            takenBack: []
+          })
+          const state = A.reduce([again, again], once, writeOnce)
+          expect(O.map(linesOf(state), (kept) => kept.length)).toEqual(O.some(1))
+        })
+      )
+
+      it.effect(
+        "a match with no recorded name says what happened to the field without naming anyone",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+          const nameless = yield* handedFile([...before, group], [match])
+          expect(linesOf(nameless)).toEqual(
+            O.some([line({ byName: O.none(), detail: "Unit cost was matched again; took back 3 accepted proposals" })])
+          )
+          const clear = ofImport(ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana" }), 2)
+          const cleared = yield* handedFile([ofImport(staged, 1), clear])
+          expect(
+            O.map(
+              linesOf(cleared),
+              A.map((one) => one.detail)
+            )
+          ).toEqual(O.some(["The column of Tags was cleared"]))
+          const named = ofImport(
+            ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana", byName: "Ana Lindqvist" }),
+            2
+          )
+          const said = yield* handedFile([ofImport(staged, 1), named])
+          expect(
+            O.map(
+              linesOf(said),
+              A.map((one) => one.detail)
+            )
+          ).toEqual(O.some(["Tags: no column, in items.csv"]))
+        })
+      )
+    })
 
     it.effect(
       "reads the match against what stood before it, though a row was decided again before the group's rows came",

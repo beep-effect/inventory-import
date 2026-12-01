@@ -43,6 +43,7 @@ export const DraftFact = S.TaggedUnion({
       S.annotateKey({ description: "The import's matching: 0 as staged, one more at each match" })
     ),
     change: Change.pipe(S.annotateKey({ description: "The change that recorded the match; 0 for the staging" })),
+    by: S.optional(S.String).annotateKey({ description: "The member who matched; none for the staging" }),
     byName: S.optional(S.String).annotateKey({ description: "The matcher’s display name at the press" }),
     columns: Columns.pipe(S.annotateKey({ description: "Which column fills each field, as the event says it" }))
   },
@@ -108,6 +109,7 @@ export declare namespace DraftFact {
       readonly matching: number
       readonly change: number
       readonly columns: string
+      readonly by?: string | undefined
       readonly byName?: string | undefined
     }
   }

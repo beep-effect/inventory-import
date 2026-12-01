@@ -13,7 +13,9 @@
  * when the place passes it, from the facts made before it, so neither depends on which event came first.
  *
  * What a match took back is read by `outOfForce` (catalog-08), never by a second review: the rows read through it, and
- * the parts it names are its own. A projection never sends a command, so running it again over the history (a new
+ * the parts it names are its own. Once its place passes a match, its "Matched a column" Activity line is written, in the legacy
+ * batch's words, with the name the match recorded at the press and what it took back counted; the line is keyed by the
+ * match, so a store handed it twice writes it once. A projection never sends a command, so running it again over the history (a new
  * `version`) acts on nothing but the store.
  *
  * @packageDocumentation
@@ -64,11 +66,12 @@ import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
 import type { DraftCompared } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
-import { removedLine, reopenedLine } from "./ImportActivity.rules.ts"
+import { matchedLine, matchedLineId, removedLine, reopenedLine } from "./ImportActivity.rules.ts"
 import { ImportActs } from "./ImportActs.stream.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
 import { DraftActivity } from "./values/DraftActivity.value.ts"
 import { DraftFact, changeOf } from "./values/DraftFact.value.ts"
+import { DraftMatchActivity } from "./values/DraftMatchActivity.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import type { DraftStanding } from "./values/DraftStanding.value.ts"
 import { DraftStart } from "./values/DraftStart.value.ts"
@@ -343,6 +346,7 @@ const factsOf: {
           matching: event.matching,
           change: event.change,
           columns: event.columns,
+          by: event.by,
           ...R.getSomes({ byName: O.fromUndefinedOr(event.byName) })
         }),
         counted(event.change)
@@ -452,6 +456,50 @@ const namedAt = (input: {
   )
 
 /**
+ * The "Matched a column" line of a match whose place has passed, with the name it recorded at the press and what it
+ * took back. None for a match recorded before its fact kept who made it, or whose columns, or those before it, do not
+ * read: no field can be named.
+ */
+const matchedLineOf = (input: {
+  readonly importId: string
+  readonly facts: ReadonlyArray<DraftFact>
+  readonly compared: DraftCompared
+  readonly match: DraftFact.Matched
+  readonly takenBack: ReadonlyArray<TakenBack>
+}): O.Option<DraftMatchActivity> => {
+  const { match } = input
+  const earlier = A.last(
+    A.sort(
+      A.filter(matchedOf(input.facts), (fact) => fact.matching < match.matching),
+      byMatching
+    )
+  )
+  const before = O.flatMap(earlier, (fact) => readColumns(fact.columns))
+  return O.flatMap(
+    O.all({ by: O.fromUndefinedOr(match.by), before, after: readColumns(match.columns) }),
+    ({ by, before, after }) => {
+      const byName = O.fromUndefinedOr(match.byName)
+      const line = matchedLine({
+        fileName: input.compared.table.fileName,
+        columns: input.compared.table.columns,
+        before,
+        after,
+        takenBack: input.takenBack,
+        named: O.isSome(byName)
+      })
+      return O.some(
+        DraftMatchActivity.make({
+          id: matchedLineId({ importId: input.importId, matching: match.matching }),
+          by,
+          byName,
+          ...line
+        })
+      )
+    }
+  )
+}
+
+/**
  * What one import's batch writes: for each input in order, the facts it adds, the touched rows as they read from every
  * fact so far, its act on a row, what the matches whose place it passed took back, Activity, and the place after it.
  *
@@ -485,6 +533,11 @@ export const writesOf = (input: {
         (match) => match.matching >= 1 && match.change > before && match.change <= after
       )
       const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
+      const matched = A.getSomes(
+        A.zipWith(passed, named, (match, takenBack) =>
+          matchedLineOf({ importId: one.key.id, facts, compared: input.compared, match, takenBack })
+        )
+      )
       const event = one.event
       const { table } = input.compared
       const removes = eventGuards.ImportRemoved(event)
@@ -527,6 +580,7 @@ export const writesOf = (input: {
             )
           : O.none(),
         activity,
+        matched,
         fromUpload: eventGuards.ImportStaged(event) && one.envelope.commandId === one.key.id,
         removes,
         decisionHistory: O.match(organizationId, {
