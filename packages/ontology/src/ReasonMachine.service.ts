@@ -69,6 +69,8 @@ const isLaunchRefused = S.is(LaunchRefused)
 
 /** A run takes under a second. One that hangs is stopped and counted failed, as a Java that did not start is. */
 const runLimit = Duration.minutes(5)
+/** The jar is 83 MB: a download that has not ended in five minutes is stopped and refused, never waited on. */
+const downloadLimit = Duration.minutes(5)
 /** A command stopped at the limit is asked to end, then killed: one that ignores the request would hold the gate open. */
 const killAfter = Duration.seconds(5)
 
@@ -200,13 +202,22 @@ const machine = Effect.gen(function* () {
     url: string
   ): Effect.fn.Return<void, JarNotFetched> {
     const refused = (cause: unknown) => JarNotFetched.make({ url, reason: Formatter.format(cause) })
+    // The request and its whole body within the deadline: a server that answers and then holds the body open stops
+    // here, before anything is staged, rather than holding gate 9 open.
     const bytes = yield* HttpClient.withScope(client)
       .get(url)
       .pipe(
         Effect.flatMap(HttpClientResponse.filterStatusOk),
         Effect.flatMap((response) => response.arrayBuffer),
         Effect.scoped,
-        Effect.mapError(refused)
+        Effect.mapError(refused),
+        Effect.timeoutOrElse({
+          duration: downloadLimit,
+          orElse: () =>
+            Effect.fail(
+              JarNotFetched.make({ url, reason: `no whole jar arrived within ${Duration.format(downloadLimit)}` })
+            )
+        })
       )
     // Written beside its place and moved there whole, so a fetch that stops halfway leaves no jar.
     yield* Effect.mapError(

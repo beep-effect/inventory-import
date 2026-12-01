@@ -29,7 +29,6 @@ import { HookRefused, hook } from "@beep/better-auth/Hooks"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import type { Role } from "@inventory/kernel/Role"
 
 import { $AccessHostId } from "./identity.ts"
@@ -65,7 +64,100 @@ declare namespace EarliestMembership {
   }
 }
 
-const earliestMembership = S.decodeUnknownEffect(S.Array(EarliestMembership))
+/** The id of a stored member row, read only to name the row in the log; any text. */
+class StoredRowId extends S.Opaque<StoredRowId, { readonly brand: unique symbol }>()(
+  S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The member row's id as stored" })) }).pipe(
+    $I.annoteSchema("StoredRowId", { description: "The id of a stored member row" })
+  )
+) {}
+
+/** A stored row's id at the schema boundary. */
+declare namespace StoredRowId {
+  export interface Encoded {
+    readonly id: string
+  }
+}
+
+/**
+ * A person's earliest membership did not decode, so their new session opens in no organization (the picker, or the
+ * screen for someone in none) instead of failing sign-in: one bad stored row never locks a person out. Names the row
+ * and the column, never the person or the stored value (decision
+ * `goals/quality-shortlist-build/decisions/2026-12-01-a-malformed-earliest-membership-signs-in-with-no-organization.md`).
+ */
+export class StoredMembershipUnreadable extends S.TaggedError<
+  StoredMembershipUnreadable,
+  { readonly brand: unique symbol }
+>()(
+  "StoredMembershipUnreadable",
+  {
+    member: S.Option(S.String).pipe(S.annotateKey({ description: "The member row's id, when it is text" })),
+    column: S.Literal("organizationId").pipe(S.annotateKey({ description: "The column that did not decode" }))
+  },
+  $I.annoteError<StoredMembershipUnreadable>("StoredMembershipUnreadable", {
+    description: "A stored membership's organization did not decode; the session opens in no organization"
+  })
+) {}
+
+/** The unreadable-membership defect at the schema boundary. */
+export declare namespace StoredMembershipUnreadable {
+  export interface Encoded {
+    readonly _tag: "StoredMembershipUnreadable"
+    readonly member: O.Option<string>
+    readonly column: "organizationId"
+  }
+}
+
+/**
+ * A call a sign-in hook makes to Better Auth rejected. Names the call, and carries neither the rejection nor what was
+ * sent, which can hold a password or a person's id; the hook turns it into a defect.
+ */
+export class AuthCallRejected extends S.TaggedError<AuthCallRejected, { readonly brand: unique symbol }>()(
+  "AuthCallRejected",
+  {
+    call: S.String.pipe(
+      S.annotateKey({ description: "The call that rejected, by its span name (`BetterAuth.verifyPassword`)" })
+    )
+  },
+  $I.annoteError<AuthCallRejected>("AuthCallRejected", {
+    description: "A Better Auth call made by a sign-in hook rejected"
+  })
+) {}
+
+/** The rejected-call error at the schema boundary. */
+export declare namespace AuthCallRejected {
+  export interface Encoded {
+    readonly _tag: "AuthCallRejected"
+    readonly call: string
+  }
+}
+
+/** Runs one of Better Auth's calls as `call`; a rejection is a defect that names it. */
+const authCall = <A>({
+  call,
+  run
+}: {
+  readonly call: string
+  readonly run: Parameters<typeof Effect.promise<A>>[0]
+}): Effect.Effect<A> =>
+  Effect.tryPromise({ try: run, catch: () => AuthCallRejected.make({ call }) }).pipe(
+    Effect.catchTag("AuthCallRejected", (rejected) => Effect.die(rejected))
+  )
+
+/** The earliest membership's organization, or none when its row does not decode (logged, naming row and column). */
+const earliestOrganization = Effect.fnUntraced(function* (
+  rows: ReadonlyArray<unknown>
+): Effect.fn.Return<O.Option<OrganizationId>> {
+  const first = A.head(rows)
+  if (O.isNone(first)) return O.none()
+  const decoded = S.decodeUnknownOption(EarliestMembership)(first.value)
+  if (O.isSome(decoded)) return O.some(decoded.value.organizationId)
+  const member = O.map(S.decodeUnknownOption(StoredRowId)(first.value), ({ id }) => id)
+  yield* Effect.logError(
+    "A stored membership's organization did not decode; the session opens in no organization",
+    StoredMembershipUnreadable.make({ member, column: "organizationId" })
+  )
+  return O.none()
+})
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so
@@ -139,7 +231,8 @@ export const authRules = (input: AuthRulesInput) => {
         hook(
           O.match(select(password), {
             onNone: () => Effect.succeed(false),
-            onSome: (held) => Effect.promise(() => verifyPassword({ hash, password: held }))
+            onSome: (held) =>
+              authCall({ call: "BetterAuth.verifyPassword", run: () => verifyPassword({ hash, password: held }) })
           })
         )
     }))
@@ -241,26 +334,24 @@ export const authRules = (input: AuthRulesInput) => {
                 // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
                 onNone: () => Effect.undefined,
                 onSome: ({ context: { adapter } }) =>
-                  Effect.promise(() =>
-                    adapter.findMany<unknown>({
-                      model: "member",
-                      where: [{ field: "userId", value: session.userId }],
-                      sortBy: { field: "createdAt", direction: "asc" },
-                      limit: 1
-                    })
-                  ).pipe(
-                    // A stored row the app's ids do not read is a fault of the database, as it is for the session.
-                    Effect.flatMap(earliestMembership),
-                    Effect.catchTag("SchemaError", () =>
-                      Effect.die(Invariant.make({ message: "a stored membership's organization id did not decode" }))
-                    ),
-                    // Nobody's member yet: Better Auth wants undefined back when there is nothing to change.
-                    Effect.map(
-                      A.matchLeft({
-                        onEmpty: () => undefined,
-                        onNonEmpty: ({ organizationId }) => ({
-                          data: { ...session, activeOrganizationId: organizationId }
-                        })
+                  authCall({
+                    call: "BetterAuth.earliestMembership",
+                    run: () =>
+                      adapter.findMany<unknown>({
+                        model: "member",
+                        where: [{ field: "userId", value: session.userId }],
+                        sortBy: { field: "createdAt", direction: "asc" },
+                        limit: 1
+                      })
+                  }).pipe(
+                    Effect.flatMap(earliestOrganization),
+                    // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined
+                    // back when there is nothing to change, and the session opens in no organization.
+                    Effect.flatMap(
+                      O.match({
+                        onNone: () => Effect.undefined,
+                        onSome: (organizationId) =>
+                          Effect.succeed({ data: { ...session, activeOrganizationId: organizationId } })
                       })
                     )
                   )

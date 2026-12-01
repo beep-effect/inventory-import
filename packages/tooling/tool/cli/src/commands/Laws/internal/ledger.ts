@@ -94,6 +94,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../../Cli.errors.ts"
+import { readRenames } from "../../../GitAnswer.schema.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { readEntries, readLine } from "../../../Text.schema.ts"
 
@@ -909,20 +910,8 @@ const renamedSince = Effect.fn("ledger.renamedSince")(function* (
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["diff", "--name-status", "-M", "-z", base])
   if (answer.code !== 0) return Result.fail(`git diff --name-status -M ${base} failed (${Str.trim(answer.stderr)})`)
-  const parts = A.filter(Str.split("\0")(answer.stdout), Str.isNonEmpty)
-  // Records, read in turn: a status, then one path, or two for a rename (R) or a copy (C), the name it had first.
-  const renames: Array<readonly [string, string]> = []
-  let at = 0
-  while (at < parts.length) {
-    const status = O.getOrElse(A.get(parts, at), () => "")
-    const two = Str.startsWith("R")(status) || Str.startsWith("C")(status)
-    if (two && Str.startsWith("R")(status)) {
-      const pair = O.zipWith(A.get(parts, at + 1), A.get(parts, at + 2), (from, to) => [to, from] as const)
-      if (O.isSome(pair)) renames.push(pair.value)
-    }
-    at += two ? 3 : 2
-  }
-  return Result.succeed(R.fromEntries(renames))
+  const renames = yield* readRenames(answer.stdout)
+  return Result.succeed(R.fromEntries(A.map(renames, ({ from, to }) => [to, from] as const)))
 })
 
 /** What a file held where this branch's base is, or why that could not be read. */

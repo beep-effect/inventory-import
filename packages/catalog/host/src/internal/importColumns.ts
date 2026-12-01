@@ -46,7 +46,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import type { ImportLists } from "./importLists.ts"
 import type { ImportReads } from "./importReads.ts"
-import { storedItem } from "./itemRow.ts"
+import { Acting } from "./importRows.ts"
 import { ownValue } from "./ownValue.ts"
 import { piece } from "./pieces.ts"
 import { storageRefused } from "./storage.ts"
@@ -69,7 +69,6 @@ export const columnsOf = (
     batch,
     random,
     now,
-    acting,
     Scope,
     Ids,
     DecisionEntry,
@@ -206,7 +205,7 @@ export const columnsOf = (
           const at = yield* now
           const activity = yield* random.uuidV4()
           const request = {
-            ...acting(actor),
+            ...Acting.ofMember(actor),
             id: draft.id,
             revision: current.revision,
             before: current.choicesJson,
@@ -271,7 +270,7 @@ export const columnsOf = (
         const found = yield* Effect.forEach(pieces, (some) => findStored({ org: organizationId, keys: some }), {
           concurrency: 1
         })
-        return A.map(A.flatten(found), storedItem)
+        return A.flatten(found)
       },
       storageRefused({ step: "Imports.storedAmong", during: "read" })
     )

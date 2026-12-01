@@ -7,11 +7,14 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
+import { readerOf } from "../../Text.schema.ts"
 
 const scratchpad = scratchpadFolder
 
@@ -28,17 +31,35 @@ export const bunTypes: Install = Effect.gen(function* () {
 /** The files the type-check reads, each absolute. A test gives its own. */
 export type Listing = Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
 
+// An absolute path to a TypeScript file, as the compiler lists it.
+const AbsoluteTsPath = S.String.check(S.isPattern(/^(?:\/|[A-Za-z]:[\\/]).*\.[cm]?tsx?$/))
+const isAbsoluteTsPath = S.is(AbsoluteTsPath)
+
+// What the compiler prints for `--listFilesOnly`, read as its TypeScript files; encoded, one a line.
+const ProgramFiles = S.String.pipe(
+  S.decodeTo(S.Array(AbsoluteTsPath), {
+    decode: SchemaGetter.transform((output: string) =>
+      A.filter(A.map(Str.split("\n")(output), Str.trim), isAbsoluteTsPath)
+    ),
+    encode: SchemaGetter.transform((files: ReadonlyArray<string>) =>
+      A.join(
+        A.map(files, (file) => `${file}\n`),
+        ""
+      )
+    )
+  })
+)
+
 /**
  * The TypeScript files in what the compiler prints for `--listFilesOnly`: one absolute path a line, other lines (a
  * runner's own, an error's) left out.
  *
  * @example
- * programFiles("$ tsrs -p tsconfig.json\n/repo/scratchpad/vite.config.ts\n") // ["/repo/scratchpad/vite.config.ts"]
+ * yield* programFiles("$ tsrs -p tsconfig.json\n/repo/scratchpad/vite.config.ts\n") // ["/repo/scratchpad/vite.config.ts"]
  *
  * @category rules
  */
-export const programFiles = (output: string): ReadonlyArray<string> =>
-  A.filter(A.map(Str.split("\n")(output), Str.trim), (line) => /^(?:\/|[A-Za-z]:[\\/]).*\.[cm]?tsx?$/.test(line))
+export const programFiles = readerOf({ codec: ProgramFiles, name: "ProgramFiles" })
 
 /**
  * Every file the scratchpad's type-check reads, asked of the compiler itself (`tsrs -p tsconfig.json
@@ -54,7 +75,7 @@ export const programFiles = (output: string): ReadonlyArray<string> =>
 export const bunFiles: Listing = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["run", "types", "--listFilesOnly"], { cwd: repo.join(repo.root, scratchpad) })
-  return programFiles(answer.stdout)
+  return yield* programFiles(answer.stdout)
 })
 
 /** The test runner over the scratchpad, given the folder to run: every experiment's, or one's. */

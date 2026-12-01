@@ -127,7 +127,7 @@ export const SignInRoute = BetterAuth.route({
       const source = read.value
       if (RequestSource.allows(source)) return O.none()
       yield* Effect.logWarning("Refused a sign-in request from another site").pipe(
-        Effect.annotateLogs(R.getSomes({ "http.origin": source.origin, "http.sec_fetch_site": source.fetchSite }))
+        Effect.annotateLogs(RequestSource.said(source))
       )
       const answer = yield* refused
       return O.some(answer)

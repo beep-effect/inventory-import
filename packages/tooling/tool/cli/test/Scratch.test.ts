@@ -536,11 +536,15 @@ describe("scratch", () => {
     })
   )
 
-  it("the compiler's list is its absolute TypeScript paths, a runner's own lines left out", () => {
-    expect(
-      programFiles("$ tsrs -p tsconfig.json --listFilesOnly\n/repo/scratchpad/vite.config.ts\r\n/repo/a/B.tsx\n\n")
-    ).toEqual(["/repo/scratchpad/vite.config.ts", "/repo/a/B.tsx"])
-  })
+  it.effect(
+    "the compiler's list is its absolute TypeScript paths, a runner's own lines left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const files = yield* programFiles(
+        "$ tsrs -p tsconfig.json --listFilesOnly\n/repo/scratchpad/vite.config.ts\r\n/repo/a/B.tsx\n\n"
+      )
+      expect(files).toEqual(["/repo/scratchpad/vite.config.ts", "/repo/a/B.tsx"])
+    })
+  )
 
   it.effect(
     "check says so when the compiler's list is not whole, and passes nothing on an empty one",
