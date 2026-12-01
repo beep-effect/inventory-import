@@ -63,6 +63,9 @@ const $I = $OntologyId.create("ReasonMachineTest")
 const bytes = new Uint8Array([23, 42, 255])
 const cacheFolder = "/fake/cache/inventory-import/robot/v1.9.11"
 const cacheJar = `${cacheFolder}/robot.jar`
+/** The folder the fake gives one fetch to stage the jar in, and the jar staged there. */
+const stagingFolder = `${cacheFolder}/.fetch-1`
+const stagedJar = `${stagingFolder}/robot.jar`
 const reportPath = "/fake/work/profile.txt"
 const profileReport = "the profile report"
 const config = ConfigProvider.layer(
@@ -111,6 +114,8 @@ const Operation = S.TaggedUnion({
   Document: { path: S.String, text: S.String },
   Write: { path: S.String, bytes: S.Uint8Array },
   Rename: { from: S.String, to: S.String },
+  Staged: { path: S.String },
+  Unstaged: { path: S.String },
   Spawn: { command: S.String, args: S.Array(S.Union([S.String, S.Redacted(S.String)])), cwd: S.UndefinedOr(S.String) }
 }).pipe($I.annoteSchema("Operation", { description: "An operation recorded by the fake filesystem or subprocess" }))
 type Operation = typeof Operation.Type
@@ -242,19 +247,27 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
                 : real.readFileString(`${nowhere}${path}`)
           )
         ),
-      makeTempDirectoryScoped: () => Effect.succeed("/fake/work"),
+      makeTempDirectoryScoped: (options) =>
+        options?.directory === cacheFolder
+          ? Effect.acquireRelease(
+              Ref.update(state.operations, A.append(Operation.cases.Staged.make({ path: stagingFolder }))).pipe(
+                Effect.as(stagingFolder)
+              ),
+              () => Ref.update(state.operations, A.append(Operation.cases.Unstaged.make({ path: stagingFolder })))
+            )
+          : Effect.succeed("/fake/work"),
       writeFileString: (path, document) =>
         Ref.update(state.operations, A.append(Operation.cases.Document.make({ path, text: document }))),
       writeFile: (path, contents) =>
         Ref.update(state.operations, A.append(Operation.cases.Write.make({ path, bytes: contents }))).pipe(
           Effect.andThen(Effect.zip(Ref.get(state.cacheReady), Ref.get(state.failWrite))),
           Effect.flatMap(([ready, fail]) =>
-            ready && !fail && path === `${cacheJar}.part` ? Effect.void : Effect.fail(badWrite)
+            ready && !fail && path === stagedJar ? Effect.void : Effect.fail(badWrite)
           )
         ),
       rename: (from, to) =>
         Ref.update(state.operations, A.append(Operation.cases.Rename.make({ from, to }))).pipe(
-          Effect.andThen(Ref.set(state.jarPublished, from === `${cacheJar}.part` && to === cacheJar))
+          Effect.andThen(Ref.set(state.jarPublished, from === stagedJar && to === cacheJar))
         )
     })
   })
@@ -605,13 +618,12 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
   )
 
   it.effect(
-    "publishes the downloaded bytes only after the staging write succeeds",
+    "publishes the downloaded bytes only after the staging write succeeds, and removes the staging folder either way",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | JarNotFetched, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
       const pin = yield* robotPin
       const final = `/fake/cache/inventory-import/robot/${pin.release}/${pin.file}`
-      const staged = `${final}.part`
       yield* Ref.set(state.status, 200)
       yield* Ref.set(state.operations, [])
       yield* Ref.set(state.failWrite, true)
@@ -620,7 +632,9 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       expect(refused).toEqual(JarNotFetched.make({ url: pin.url, reason: Formatter.format(badWrite) }))
       expect(failed).toEqual([
         Operation.cases.Mkdir.make({ path: cacheFolder, options: { recursive: true } }),
-        Operation.cases.Write.make({ path: staged, bytes })
+        Operation.cases.Staged.make({ path: stagingFolder }),
+        Operation.cases.Write.make({ path: stagedJar, bytes }),
+        Operation.cases.Unstaged.make({ path: stagingFolder })
       ])
 
       yield* Ref.set(state.operations, [])
@@ -629,8 +643,10 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       const published = yield* Ref.get(state.operations)
       expect(published).toEqual([
         Operation.cases.Mkdir.make({ path: cacheFolder, options: { recursive: true } }),
-        Operation.cases.Write.make({ path: staged, bytes }),
-        Operation.cases.Rename.make({ from: staged, to: final })
+        Operation.cases.Staged.make({ path: stagingFolder }),
+        Operation.cases.Write.make({ path: stagedJar, bytes }),
+        Operation.cases.Rename.make({ from: stagedJar, to: final }),
+        Operation.cases.Unstaged.make({ path: stagingFolder })
       ])
     })
   )
@@ -652,8 +668,10 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       expect(operations).toStrictEqual([
         Operation.cases.Read.make({ path: cacheJar }),
         Operation.cases.Mkdir.make({ path: cacheFolder, options: { recursive: true } }),
-        Operation.cases.Write.make({ path: `${cacheJar}.part`, bytes }),
-        Operation.cases.Rename.make({ from: `${cacheJar}.part`, to: cacheJar })
+        Operation.cases.Staged.make({ path: stagingFolder }),
+        Operation.cases.Write.make({ path: stagedJar, bytes }),
+        Operation.cases.Rename.make({ from: stagedJar, to: cacheJar }),
+        Operation.cases.Unstaged.make({ path: stagingFolder })
       ])
     })
   )
