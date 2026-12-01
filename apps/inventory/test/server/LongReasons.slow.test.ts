@@ -32,6 +32,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type { SqlError } from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import * as Aggregate from "@alchemy.run/domain/Aggregate"
 import type { AtLeast } from "@alchemy.run/domain/Query"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
@@ -53,6 +54,7 @@ import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCel
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -188,7 +190,13 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   const history = yield* member.ImportStatus.list(uploaded.id, { headers }).pipe(Effect.orDie)
   const written = A.findLast(history.entries, ({ event }) => event._tag === "ItemsWritten")
   assertTrue(O.isSome(written), "expected the model to record ItemsWritten")
-  const receipt: AtLeast = { stream: written.value.envelope.stream, version: written.value.envelope.seq }
+  // The receipt names the import's own stream (`Import/<id>`), not the view's (`ImportStatus/<id>`, which the view's
+  // envelope carries: given that, nothing is waited for). `ImportStatus` keeps every event of the import in order, so
+  // the place it numbers `ItemsWritten` is the import's version after it.
+  const receipt: AtLeast = {
+    stream: Aggregate.streamOf(Import.ref(uploaded.id)),
+    version: written.value.envelope.seq
+  }
   const counts = yield* member
     .ImportResultCounts({ importId: uploaded.id }, { headers, atLeast: receipt })
     .pipe(Effect.orDie)
@@ -234,13 +242,10 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
         outcomeReasonOf
       )
       assertTrue(O.isSome(reason), "expected row 2 to be left out with a reason")
-      // Both problems of the row read: the long category's sentence to its end, and the unit after it.
-      expect([
-        Str.startsWith('Category "xxxx')(reason.value),
-        Str.includes("is not one of the")(reason.value),
-        Str.includes('Unit of measure "XX" is not one of')(reason.value),
-        reason.value.length <= maxReason
-      ]).toEqual([true, true, true, true])
+      // The whole reason, both problems: the long category said back cut with its length, and the unit after it.
+      expect(reason.value).toBe(
+        `Category "${Str.repeat(80)("x")}…" (4,000 characters) is not one of the 5 categories. Unit of measure "XX" is not one of EA, BX, KG, M, L.`
+      )
       // What the query read is what ImportBatches stored, and what today's confirm stored for the same row.
       const asked = Asked.make({ importId: read.importId })
       const stored = yield* storedRow2(asked)
