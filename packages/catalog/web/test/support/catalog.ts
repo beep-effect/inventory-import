@@ -6,7 +6,7 @@
  * registry with the test's time, and every runtime the catalog's screens use keeps that time: the atoms' API runtime
  * (`provideApi`, held for the test's life), the runtime of the calls `configureCatalog` binds (`call`, `callWrite`
  * with its retries, `fork`) and `catalogRuntime()` (the take-up's claim, the draft's saver, the upload). So does every
- * time our code stamps through `apiNow` (`@inventory/client/Api`): a write's `lastAnswered`, a notice's `at` and the
+ * time our code stamps through `apiNow` (`@inventory/client/Api.runtime`): a write's `lastAnswered`, a notice's `at` and the
  * 30 days it is kept from, the assistant's entry ids, the review's `savedAt`. On a clock nobody moved each of these is
  * 0: two entries the assistant adds then share an id, and a read that leaves after a write's answer leaves at the same
  * time unless the test adjusts between them. Then nothing waits for real:
@@ -58,7 +58,7 @@
  * Benjamin. These helpers, `testTime`, `onTestClock`, `settle` and `answersAfter` are the client's
  * (`@inventory/client/TestWorld`, `packages/client/test/TestWorld.fixture.ts`): import them from there.
  *
- * The repository's `sayError` logger and `request` (`@inventory/client/Http`) run on separate runtimes.
+ * The repository's `sayError` logger and `request` (`@inventory/client/Http.browser`) run on separate runtimes.
  * The catalog fixture supplies its clock only to the runtimes it builds.
  *
  * @packageDocumentation
@@ -82,9 +82,9 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogApiClient, CatalogClientShape } from "@inventory/catalog-web/Catalog"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
-import { apiRuntime, forgetReads, provideApi } from "@inventory/client/Api"
-import { makeApi } from "@inventory/client/ApiRuntime"
-import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/MemberAtoms"
+import { apiRuntime, forgetReads, provideApi } from "@inventory/client/Api.runtime"
+import { makeApi } from "@inventory/client/Call.runtime"
+import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { Invariant } from "@inventory/kernel/Invariant"
 

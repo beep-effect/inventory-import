@@ -325,6 +325,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/browser": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "effect": "catalog:",
         "sonner": "catalog:",

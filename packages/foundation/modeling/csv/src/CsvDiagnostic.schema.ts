@@ -7,14 +7,14 @@
  * @packageDocumentation
  */
 
-import type * as ByteSize from "effect/ByteSize"
+import * as ByteSize from "effect/ByteSize"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { CsvByteOffset, CsvIndex, CsvRecordEnd, CsvTextSpan } from "./CsvPosition.schema.ts"
-import { CsvCell } from "./CsvTable.schema.ts"
+import { CsvCell, MAX_FIELDS } from "./CsvTable.schema.ts"
 import { $CsvId } from "./internal/identity.ts"
 
 const $I = $CsvId.create("CsvDiagnostic")
@@ -90,6 +90,9 @@ export declare namespace TextAfterClosingQuote {
   }
 }
 
+// A record the reader measures has at least one cell (an empty record is skipped) and no more than a record may hold.
+const recordWidth = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_FIELDS }))
+
 /**
  * A record with more or fewer cells than the first record.
  *
@@ -100,9 +103,15 @@ export class RaggedRecord extends S.Opaque<RaggedRecord, { readonly brand: uniqu
     kind: S.tag("RaggedRecord"),
     at,
     record,
-    expected: CsvIndex.pipe(S.annotateKey({ description: "Cells in the first record" })),
-    actual: CsvIndex.pipe(S.annotateKey({ description: "Cells in this record" }))
-  }).pipe($I.annoteSchema("RaggedRecord", { description: "A record wider or narrower than the first" }))
+    expected: recordWidth.pipe(S.annotateKey({ description: "Cells in the first record" })),
+    actual: recordWidth.pipe(S.annotateKey({ description: "Cells in this record" }))
+  })
+    .check(
+      S.makeFilter((ragged) => ragged.expected !== ragged.actual, {
+        expected: "a record whose width differs from the first record's"
+      })
+    )
+    .pipe($I.annoteSchema("RaggedRecord", { description: "A record wider or narrower than the first" }))
 ) {}
 
 /** `RaggedRecord` on the wire. */
@@ -116,6 +125,9 @@ export declare namespace RaggedRecord {
   }
 }
 
+// The end of the input is no line break: only two different physical breaks make the endings mixed.
+const lineBreak = CsvRecordEnd.omit(["EndOfInput"])
+
 /**
  * The file ends its records in more than one way (say CRLF, then a lone LF). Reported once, at the first change.
  *
@@ -125,9 +137,11 @@ export class MixedTerminators extends S.Opaque<MixedTerminators, { readonly bran
   S.Struct({
     kind: S.tag("MixedTerminators"),
     at,
-    first: CsvRecordEnd.pipe(S.annotateKey({ description: "How the first record ended" })),
-    other: CsvRecordEnd.pipe(S.annotateKey({ description: "The first different ending" }))
-  }).pipe($I.annoteSchema("MixedTerminators", { description: "Records end in more than one way" }))
+    first: lineBreak.pipe(S.annotateKey({ description: "How the first record ended" })),
+    other: lineBreak.pipe(S.annotateKey({ description: "The first different ending" }))
+  })
+    .check(S.makeFilter((mixed) => mixed.first !== mixed.other, { expected: "two different line breaks" }))
+    .pipe($I.annoteSchema("MixedTerminators", { description: "Records end in more than one way" }))
 ) {}
 
 /** `MixedTerminators` on the wire. */
@@ -135,8 +149,8 @@ export declare namespace MixedTerminators {
   export interface Encoded {
     readonly kind: "MixedTerminators"
     readonly at: CsvTextSpan.Encoded
-    readonly first: CsvRecordEnd.Encoded
-    readonly other: CsvRecordEnd.Encoded
+    readonly first: Exclude<CsvRecordEnd.Encoded, "EndOfInput">
+    readonly other: Exclude<CsvRecordEnd.Encoded, "EndOfInput">
   }
 }
 
@@ -189,8 +203,14 @@ export class DuplicateHeader extends S.Opaque<DuplicateHeader, { readonly brand:
     kind: S.tag("DuplicateHeader"),
     field,
     firstField: CsvIndex.pipe(S.annotateKey({ description: "Where the heading first appeared" })),
-    name: CsvCell.pipe(S.annotateKey({ description: "The heading" }))
-  }).pipe($I.annoteSchema("DuplicateHeader", { description: "A heading used twice" }))
+    name: CsvCell.check(S.isNonEmpty()).pipe(S.annotateKey({ description: "The heading, never empty" }))
+  })
+    .check(
+      S.makeFilter((duplicate) => duplicate.firstField < duplicate.field, {
+        expected: "a heading whose first use is to the left of this one"
+      })
+    )
+    .pipe($I.annoteSchema("DuplicateHeader", { description: "A heading used twice" }))
 ) {}
 
 /** `DuplicateHeader` on the wire. */
@@ -258,7 +278,13 @@ export class TooManyBytes extends S.Opaque<TooManyBytes, { readonly brand: uniqu
     kind: S.tag("TooManyBytes"),
     maximum: S.ByteSize.pipe(S.annotateKey({ description: "The cap" })),
     actual: S.ByteSize.pipe(S.annotateKey({ description: "The input's size" }))
-  }).pipe($I.annoteSchema("TooManyBytes", { description: "The input had more bytes than its cap" }))
+  })
+    .check(
+      S.makeFilter((tooMany) => ByteSize.isGreaterThan(tooMany.actual, tooMany.maximum), {
+        expected: "an input larger than its cap"
+      })
+    )
+    .pipe($I.annoteSchema("TooManyBytes", { description: "The input had more bytes than its cap" }))
 ) {}
 
 /** `TooManyBytes` on the wire. */

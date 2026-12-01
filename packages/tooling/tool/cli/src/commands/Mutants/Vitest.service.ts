@@ -60,7 +60,7 @@ export type { VitestRun, VitestAnswer }
 /** What vitest, started in a copy, does. */
 export interface VitestShape {
   /** Whether vitest is there to be started; its path from the root when it is not. */
-  readonly missing: Effect.Effect<O.Option<string>>
+  readonly missing: Effect.Effect<O.Option<string>, RepoError>
   /** Runs vitest in a copy and reads its report. */
   readonly run: (request: VitestRun) => Effect.Effect<VitestAnswer, RepoError>
 }

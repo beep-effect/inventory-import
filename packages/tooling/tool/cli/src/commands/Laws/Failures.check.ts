@@ -4,8 +4,8 @@
  * left no place, so every place is refused. The one thing a reader must not break: each reads syntax only, and a test
  * is not read, since an assertion may squash a cause to compare it.
  *
- * - `squash:check`: a cause reaches words whole, through `failureOf`, `sayCause` or `toastCause` of
- *   `@inventory/client/SayError`, never through `Cause.squash`, which turns an interrupt into an error the person then
+ * - `squash:check`: a cause reaches words whole, through `failureOf` or `sayCause` of
+ *   `@inventory/client/SayError.rules` or `toastCause` of `@inventory/client/Toast.browser`, never through `Cause.squash`, which turns an interrupt into an error the person then
  *   reads as "Something went wrong" and drops a defect that stands beside a failure.
  * - `cause-string:check`: a cause is made text by `Formatter.format` (`effect/Formatter`), never by `String(cause)` or
  *   `${cause}`, which read "[object Object]" for an object and lose a nested cause.
@@ -48,7 +48,7 @@ export const squashSpec: ListedSpec = {
   check: "squash:check",
   rule: "a cause reaches words whole, never through Cause.squash",
   instead:
-    "a Cause.squash outside a test: it turns an interrupt into an error and drops a defect beside a failure. On a screen write failureOf(cause) for what there is to say (none for an interrupt), sayCause(cause, { fields }) for its words or toastCause(cause, { lead }) for a toast, each from @inventory/client/SayError; to read a typed failure write Cause.findErrorOption(cause); to record a cause write Effect.logError(message, cause) or Cause.pretty(cause)",
+    "a Cause.squash outside a test: it turns an interrupt into an error and drops a defect beside a failure. On a screen write failureOf(cause) for what there is to say (none for an interrupt), sayCause(cause, { fields }) for its words, both from @inventory/client/SayError.rules, or toastCause(cause, { lead }) for a toast, from @inventory/client/Toast.browser; to read a typed failure write Cause.findErrorOption(cause); to record a cause write Effect.logError(message, cause) or Cause.pretty(cause)",
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,

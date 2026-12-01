@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -22,6 +21,7 @@ import type { RowData, Table } from "@tanstack/react-table"
 import { closest } from "@beep/browser/Dom.browser"
 
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
+import { searchTextOf } from "./values/SearchText.value.ts"
 
 const readSearch = S.decodeOption(S.Trim)
 
@@ -128,10 +128,7 @@ export const makeBox: {
   2,
   (input: { readonly fieldId: string; readonly table: Searched }, registry: AtomRegistry.AtomRegistry): BoxScoped => {
     const { fieldId, table } = input
-    const heldNow = (): string => {
-      const search: unknown = table.atoms.globalFilter.get()
-      return P.isString(search) ? search : ""
-    }
+    const heldNow = (): string => searchTextOf(table.atoms.globalFilter.get())
     // The search the table holds now (the page address, where the table keeps it there): the table's own state, which
     // the box listens to as an atom listens to anything outside. The assistant, Reset or a link changes what it says.
     const held = Atom.readable((get) => {

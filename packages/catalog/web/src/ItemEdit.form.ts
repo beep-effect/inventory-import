@@ -28,7 +28,7 @@ import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
-import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
+import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { across, fieldCodec } from "@inventory/form/Form.rules"
 
 import type { Client } from "./Catalog.runtime.ts"

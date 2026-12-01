@@ -19,7 +19,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
-import { loadChunk } from "@inventory/client/Chunk"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 
 import { OtlpStatus, otlpStatusPath } from "../../api/Otlp.contract.ts"
 import { browserReporter, quietConsole } from "./Failures.layer.ts"

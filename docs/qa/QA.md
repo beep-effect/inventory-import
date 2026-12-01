@@ -871,7 +871,7 @@ after the look; no stored row was changed by hand.
 
 | # | Finding | Steps | Expected | Happened |
 | --- | --- | --- | --- | --- |
-| 1 | A write that answers 500 is sent three times, each with its own trace id | the handler look above | One reference to quote | The toast shows the last send's reference; the two before it are in the log under their own ids. The retry is `writeRetry` (`Api.atoms.ts`), older than this step |
+| 1 | A write that answers 500 is sent three times, each with its own trace id | the handler look above | One reference to quote | The toast shows the last send's reference; the two before it are in the log under their own ids. The retry is `writeRetry` (`Call.runtime.ts`), older than this step |
 | 2 | The dialog's alert keeps its own title, "Not added", so "Something went wrong on our side" is not read there | Add a person with the handler dying | The title a toast shows | "Not added", then the sentence and the reference |
 | 3 | Each defect is in the server log twice: the reporter's ERROR line with the reference, and an INFO line from the HTTP layer with the same stack and no reference | any dying handler | One record | Two |
 

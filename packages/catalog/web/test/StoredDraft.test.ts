@@ -21,7 +21,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { beforeEach, vi } from "vitest"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { thisTab } from "@inventory/client/TabAtoms"
+import { thisTab } from "@inventory/client/Tab.atoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 

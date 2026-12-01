@@ -32,21 +32,12 @@ import * as Socket from "effect/socket/Socket"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { onTestFinished, vi } from "vitest"
 
-import { ChunkNotLoaded, loadChunk } from "@inventory/client/Chunk"
-import { FileMoved, fileBytes } from "@inventory/client/File"
-import { modelHttpClient } from "@inventory/client/Http"
-import {
-  failureOf,
-  installRejectionSentences,
-  installTroubleSentences,
-  isTransient,
-  newerVersion,
-  reloadAction,
-  sayCause,
-  sayError,
-  toastCause,
-  toastError
-} from "@inventory/client/SayError"
+import { ChunkNotLoaded, loadChunk } from "@inventory/client/Chunk.browser"
+import { FileMoved, fileBytes } from "@inventory/client/File.browser"
+import { modelHttpClient } from "@inventory/client/Http.browser"
+import { failureOf, isTransient, newerVersion, sayCause, sayError } from "@inventory/client/SayError.rules"
+import { installRejectionSentences, installTroubleSentences } from "@inventory/client/SayError.runtime"
+import { reloadAction, toastCause, toastError } from "@inventory/client/Toast.browser"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -392,7 +383,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
         )
       )
       expect(S.is(ChunkNotLoaded)(missing)).toBe(true)
-      const loaded = yield* loadChunk(() => import("@inventory/client/File"))
+      const loaded = yield* loadChunk(() => import("@inventory/client/File.browser"))
       expect(loaded.fileBytes).toBe(fileBytes)
       const gone = Object.assign(new File(["SKU\n"], "items.csv"), {
         arrayBuffer: () =>

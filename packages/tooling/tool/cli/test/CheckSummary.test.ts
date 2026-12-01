@@ -345,7 +345,9 @@ describe("check summary", () => {
         ])
         const repo = yield* Repo
         const received = yield* repo.text(repo.join(repo.root, "received.txt"))
-        expect(received).toBe("same\nsame\n--continue\n--summarize\n--log-file=.turbo/check-output.json\n")
+        expect(received).toMatch(
+          /^same\nsame\n--continue\n--summarize\n--log-file=\.turbo\/check-output\.[0-9a-z]+\.json\n$/
+        )
       })
     )
   )
@@ -542,6 +544,69 @@ layer(TestConsole.layer)("failing checks report their own run", (it) => {
       })
     )
   )
+  // The run's own log is the argument after `--summarize`; the script writes turbo's structured lines there, as turbo
+  // would, and the given number of new run records.
+  const writesLogAndRecords = (records: number) =>
+    `log="\${4#--log-file=}"; printf "%s" "$1" > "$log"; for n in $(seq 1 ${records}); do printf "%s" "$0" > .turbo/runs/00$((n + 1)).json; done; exit 7`
+  const fresh = record(
+    [
+      TurboTask.make({
+        taskId: "//#fresh",
+        directory: "",
+        logFile: O.none(),
+        execution: TurboExecution.makeOption({ exitCode: O.some(7), error: O.none() })
+      })
+    ],
+    1,
+    1
+  )
+  const ownLines = companion([TurboLogLine.make({ source: "//#fresh", text: "Error: own diagnostic" })])
+
+  it.effect("takes the one new record as this run's, saves its own log beside it and removes the log", () =>
+    inTree(
+      oldRun,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const mark = yield* consoleMark
+        const result = yield* Effect.result(checkRun(["sh", "-c", writesLogAndRecords(1), fresh, ownLines]))
+        assertFailure(result, CheckRunFailed.make({ code: 7 }))
+        const [, errors] = yield* linesSince(mark)
+        const said = A.join(A.map(errors, String), "\n")
+        expect(said).toContain("//#fresh")
+        expect(said).toContain("Error: own diagnostic")
+        expect(said).not.toContain("Another check ran")
+        const saved = yield* repo.text(repo.join(repo.root, ".turbo/runs/002.log"))
+        expect(saved).toBe(ownLines)
+        const turboFiles = yield* repo.entries(repo.join(repo.root, ".turbo"))
+        const leftLogs = A.filter(turboFiles, (entry) => Str.startsWith("check-output.")(entry.name))
+        expect(leftLogs).toEqual([])
+      })
+    )
+  )
+
+  it.effect("takes neither of two new records as this run's, says another check ran, and keeps its own log", () =>
+    inTree(
+      oldRun,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const mark = yield* consoleMark
+        const result = yield* Effect.result(checkRun(["sh", "-c", writesLogAndRecords(2), fresh, ownLines]))
+        assertFailure(result, CheckRunFailed.make({ code: 7 }))
+        const [logs, errors] = yield* linesSince(mark)
+        expect(logs).toEqual([])
+        expect(A.map(errors, String)).toEqual([
+          "\nCheck failures",
+          expect.stringMatching(
+            /^Another check ran in this worktree at the same time: 2 new run records appeared, and none can be told to be this run's, so no failure summary is printed\. This run's log is \.turbo\/check-output\.[0-9a-z]+\.json\.$/
+          )
+        ])
+        const turboFiles = yield* repo.entries(repo.join(repo.root, ".turbo"))
+        const kept = A.filter(turboFiles, (entry) => Str.startsWith("check-output.")(entry.name))
+        expect(kept).toHaveLength(1)
+      })
+    )
+  )
+
   it.effect("reports the missing fresh record instead of attributing an old failure", () =>
     inTree(
       oldRun,

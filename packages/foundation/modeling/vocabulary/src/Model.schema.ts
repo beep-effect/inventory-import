@@ -12,6 +12,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -724,7 +725,11 @@ export declare namespace Concept {
   }
 }
 
-/** One code list: its concepts keyed by notation, in the order a screen lists them. */
+/**
+ * One code list: its concepts keyed by notation. A record keeps the order its keys were written in, except that a
+ * notation that is a whole number with no leading zero ("1", "12") comes first, in numeric order; an order of display
+ * for such codes is not held here.
+ */
 export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: unique symbol }>()(
   S.Struct({
     ...termFields,
@@ -733,7 +738,12 @@ export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: uni
     concepts: S.Record(
       Notation.annotateKey({ description: "A concept's notation" }),
       Concept.annotateKey({ description: "One concept in the scheme" }).pipe(S.Opaque<Concept>())
-    ).pipe(S.annotateKey({ description: "Its codes, keyed by notation, in the order a screen lists them" }))
+    ).pipe(
+      S.annotateKey({
+        description:
+          "Its codes, keyed by notation, in the order written, but whole-number notations first, in numeric order"
+      })
+    )
   }).pipe($I.annoteSchema("ConceptScheme", { description: "One code list" }))
 ) {}
 
@@ -754,6 +764,13 @@ export declare namespace ConceptScheme {
 // The gist projection and the vocabulary
 // ---------------------------------------------------------------------------------------------------------------
 
+// The spelling patterns below admit a host no URL has (https://999.999.999.999/): each IRI must also parse as an https
+// URL. The string is kept as written, for RDF's identity and rendering.
+const decodeUrl = S.decodeUnknownOption(S.URLFromString)
+const parsesAsHttpsUrl = S.makeFilter((iri: string) => O.exists(decodeUrl(iri), (url) => url.protocol === "https:"), {
+  expected: "an https IRI that parses as a URL, its host among the rest"
+})
+
 /**
  * An absolute https IRI ending in `/`, with no query, every local key is appended to. It does not know any one
  * project's host.
@@ -762,7 +779,8 @@ export declare namespace ConceptScheme {
  */
 export const Namespace = S.String.check(
   S.isPattern(/^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9-]+)+\/$/),
-  S.isMaxLength(200)
+  S.isMaxLength(200),
+  parsesAsHttpsUrl
 ).pipe($I.annoteSchema("Namespace", { description: "The IRI every local key is appended to" }))
 /** Runtime type of {@link Namespace}. */
 export type Namespace = typeof Namespace.Type
@@ -777,9 +795,11 @@ export declare namespace Namespace {
  *
  * @example "https://example.org/library"
  */
-export const BaseIri = S.String.check(S.isPattern(/^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9-]+)*$/), S.isMaxLength(200)).pipe(
-  $I.annoteSchema("BaseIri", { description: "The one IRI every other IRI of the vocabulary is derived from" })
-)
+export const BaseIri = S.String.check(
+  S.isPattern(/^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9-]+)*$/),
+  S.isMaxLength(200),
+  parsesAsHttpsUrl
+).pipe($I.annoteSchema("BaseIri", { description: "The one IRI every other IRI of the vocabulary is derived from" }))
 /** Runtime type of {@link BaseIri}. */
 export type BaseIri = typeof BaseIri.Type
 
@@ -888,7 +908,8 @@ export class GistProjection extends S.Opaque<GistProjection, { readonly brand: u
     namespace: Namespace.pipe(S.annotateKey({ description: "The gist namespace IRI" })),
     versionIri: S.String.check(
       S.isPattern(/^https:\/\/[A-Za-z0-9.-]+(?:\/[A-Za-z0-9._-]+)+$/),
-      S.isMaxLength(200)
+      S.isMaxLength(200),
+      parsesAsHttpsUrl
     ).pipe(
       S.annotateKey({ description: "The IRI of the pinned gist release, written as the generated ontology's source" })
     ),

@@ -29,7 +29,7 @@ import { vi } from "vitest"
 
 import { formStateOf } from "@inventory/form/Form.atoms"
 import type { ErrorsHolder, FieldProblem } from "@inventory/form/Form.rules"
-import { across, boxPath, plainSentence, problemsOf } from "@inventory/form/Form.rules"
+import { across, boxPath, formSentence, plainSentence, problemsOf } from "@inventory/form/Form.rules"
 import type { FormDefinition } from "@inventory/form/Form.runtime"
 import { Unreadable, makeForms } from "@inventory/form/Form.runtime"
 import { FormSentence } from "@inventory/form/values/FormSentence.value"
@@ -379,7 +379,7 @@ describe("TanStack Form with the definition as its validator", () => {
 
       const { form: refused } = yield* opened({ values: supplierForm.blank({ ...base, name: "Taken" }), onDone })
       yield* Effect.promise(() => refused.handleSubmit())
-      expect(refused.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
+      expect(refused.getFieldMeta("name")?.errorMap.onServer).toBe("Taken is another supplier's name.")
       expect(done).toEqual(["Acme Foam: 14 days, active, at revision 3"])
     })
   )
@@ -422,8 +422,8 @@ describe("a refusal put back on the form", () => {
     "puts a failure the definition mapped on the box it named",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Taken")
-      expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
-      expect(form.state.errorMap.onSubmit).toBeUndefined()
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBe("Taken is another supplier's name.")
+      expect(form.state.errorMap.onServer).toBeUndefined()
       expect(form.state.isSubmitting).toBe(false)
     })
   )
@@ -432,8 +432,8 @@ describe("a refusal put back on the form", () => {
     "says the server's issue of the form when its box is not on screen, never dropping it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Long")
-      expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe("Write the supplier name again.")
-      expect(form.state.errorMap.onSubmit).toEqual(
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBe("Write the supplier name again.")
+      expect(form.state.errorMap.onServer).toEqual(
         plainSentence("Write the closed date again. Choose the country again.")
       )
     })
@@ -460,7 +460,7 @@ describe("a refusal put back on the form", () => {
     "says any other failure of the form, in the app's words",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Offline")
-      expect(form.state.errorMap.onSubmit).toEqual(plainSentence("You are offline. Nothing was saved."))
+      expect(form.state.errorMap.onServer).toEqual(plainSentence("You are offline. Nothing was saved."))
     })
   )
 
@@ -468,7 +468,7 @@ describe("a refusal put back on the form", () => {
     "says a failure on our side of the form with its reference, which a refusal never has",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Down")
-      expect(form.state.errorMap.onSubmit).toEqual(
+      expect(form.state.errorMap.onServer).toEqual(
         FormSentence.make({ sentence: downSaid, reference: O.some(downReference) })
       )
       expect(supplierForm.refusal(Cause.fail(Down.make({ reference: downReference })))).toEqual(
@@ -484,7 +484,23 @@ describe("a refusal put back on the form", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form } = yield* named("Taken")
       form.setFieldValue("name", "Acme Foam")
-      expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBeUndefined()
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBeUndefined()
+    })
+  )
+
+  it.effect(
+    "keeps a submit's refusal through both blurs and clears it on correction",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { form, name, leadDays } = yield* named("Taken")
+      const errors = () => form.getFieldMeta("name")?.errors
+      const message = "Taken is another supplier's name."
+      expect(errors()).toStrictEqual([message])
+      name.handleBlur()
+      expect(errors()).toStrictEqual([message])
+      leadDays.handleBlur()
+      expect(errors()).toStrictEqual([message])
+      name.handleChange("Acme Foam")
+      expect(errors()).toStrictEqual([])
     })
   )
 
@@ -576,10 +592,10 @@ describe("the atoms' side", () => {
           problems: Problems.make({ fields: { name: badSaid.name, leadDays: badSaid.leadDays } })
         })
       )
-      expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe(badSaid.name)
-      expect(form.getFieldMeta("leadDays")?.errorMap.onSubmit).toBe(badSaid.leadDays)
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBe(badSaid.name)
+      expect(form.getFieldMeta("leadDays")?.errorMap.onServer).toBe(badSaid.leadDays)
       expect(put.mock.calls).toStrictEqual([
-        [{ onSubmit: { fields: { name: badSaid.name, leadDays: badSaid.leadDays } } }]
+        [{ onServer: { fields: { name: badSaid.name, leadDays: badSaid.leadDays } } }]
       ])
       expect(submit).not.toHaveBeenCalled()
       expect(onDone).not.toHaveBeenCalled()
@@ -764,5 +780,16 @@ describe("form schemas", () => {
   it("keeps the fixture Encoded types equal to the schemas", () => {
     expectTypeOf<SupplierForm.Encoded>().toEqualTypeOf<typeof SupplierForm.Encoded>()
     expectTypeOf<Supplier.Encoded>().toEqualTypeOf<typeof Supplier.Encoded>()
+  })
+})
+
+describe("what a raw error says of the whole form", () => {
+  it("keeps a FormSentence, reads text or an error's message as a plain sentence, and says nothing of anything else", () => {
+    const said = FormSentence.make({ sentence: "That did not go through.", reference: O.some("ref-1") })
+    assertSome(formSentence(said), said)
+    assertSome(formSentence("Check the name."), plainSentence("Check the name."))
+    assertSome(formSentence(new Error("The server refused it.")), plainSentence("The server refused it."))
+    assertNone(formSentence(42))
+    assertNone(formSentence(undefined))
   })
 })

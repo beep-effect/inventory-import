@@ -33,7 +33,7 @@ import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/va
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
 import { followMatchReviewOf, importMatching, sendColumnMatchOf } from "@inventory/catalog-web/Imports"
-import { makeApi } from "@inventory/client/ApiRuntime"
+import { makeApi } from "@inventory/client/Call.runtime"
 import { settle } from "@inventory/client/TestWorld"
 
 import { modelColumnMapping, modelColumnPick } from "../src/ColumnMatch.rules.ts"

@@ -13,7 +13,7 @@
  * - `handedOn`: a value re-exported from another module (`export { a } from`, `export * from`, `export * as n from`, or
  *   an imported name exported again), judged by the ending its specifier names (`./Draft.atoms.ts`, or with no
  *   extension, `./Draft.atoms`): from a file of another kind it is refused, from one of the same kind, or from a
- *   specifier whose kind is not written (a package's key, `@inventory/client/Api`), it passes. One from a `.state.ts`
+ *   specifier whose kind is not written (a package's key, `@inventory/catalog-web/Imports`), it passes. One from a `.state.ts`
  *   is rule `state`'s (a hand-on of a web state file counts as a named pick) and is not read here.
  * - `component`: in a `.tsx`, a component the one finder finds at the top of the module (`uiComponentsCode.ts`).
  * - `hook`: a name that starts `use` and a capital (`useContentWidth`), whatever makes it.

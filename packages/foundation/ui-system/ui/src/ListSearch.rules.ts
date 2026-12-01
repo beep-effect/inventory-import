@@ -8,7 +8,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -17,6 +16,7 @@ import * as Str from "effect/String"
 import type { RowData, Row as TableRow } from "@tanstack/react-table"
 
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
+import { searchTextOf } from "./values/SearchText.value.ts"
 
 const SearchKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
   description: "Case-insensitive list search comparison key."
@@ -55,10 +55,7 @@ const matchTokens: {
       A.join(
         A.map(
           A.filter(row.table.getVisibleLeafColumns(), (column) => column.getCanGlobalFilter()),
-          (column) => {
-            const value = row.getValue(column.id)
-            return P.isString(value) || P.isNumber(value) ? String(value) : ""
-          }
+          (column) => searchTextOf(row.getValue(column.id))
         ),
         " "
       )

@@ -10,7 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 
-import { sayError } from "@inventory/client/SayError"
+import { sayError } from "@inventory/client/SayError.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"

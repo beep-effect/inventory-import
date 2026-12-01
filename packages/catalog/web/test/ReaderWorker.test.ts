@@ -29,8 +29,8 @@ import { throwInTest } from "@beep/test-throw"
 
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { ChunkNotLoaded } from "@inventory/client/Chunk"
-import { FileMoved } from "@inventory/client/File"
+import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import { FileMoved } from "@inventory/client/File.browser"
 
 import type { ReadRequest } from "../src/internal/protocol.ts"
 import { ReadMessage, ReaderCause, StagedRows, isLast } from "../src/internal/protocol.ts"

@@ -30,7 +30,7 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { catalogModel } from "@inventory/catalog-web/Catalog"
-import { forgetReads } from "@inventory/client/Api"
+import { forgetReads } from "@inventory/client/Api.runtime"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { ReviewDecision } from "@inventory/review/ReviewDecision"

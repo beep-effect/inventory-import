@@ -1,0 +1,42 @@
+/**
+ * A value read as search text: text as it is, a number as its digits, anything else as no text. The held list's
+ * cells and the table's search are read the same way.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+
+/** Text as it is, a finite number as its digits, and anything else as no text. */
+export const SearchText = S.Union([
+  S.String,
+  S.Finite.pipe(
+    S.decodeTo(
+      S.String,
+      SchemaTransformation.transform({ decode: (value: number): string => String(value), encode: Number })
+    )
+  )
+]).pipe(
+  S.catchDecoding(() => Effect.succeedSome("")),
+  S.annotate({ identifier: "SearchText", description: "A cell or search value read as search text, none as no text." })
+)
+
+/** The decoded value of `SearchText`. */
+export type SearchText = typeof SearchText.Type
+
+export declare namespace SearchText {
+  /** Text, or a number before it is read as its digits. */
+  export type Encoded = string | number
+}
+
+/**
+ * Any value as search text: a value that is neither text nor a finite number is no text.
+ *
+ * @example searchTextOf(12) // "12"
+ */
+export const searchTextOf = (value: unknown): string =>
+  Result.getOrThrowWith(S.decodeUnknownResult(SearchText)(value), identity)

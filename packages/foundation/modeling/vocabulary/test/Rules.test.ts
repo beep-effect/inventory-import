@@ -20,6 +20,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { expectTypeOf } from "vitest"
@@ -218,6 +219,14 @@ describe("decisionHeadings", () => {
 
   it("reads positive decision numbers without leading zeros", () => {
     const text = "### 0. Zero\n### 03. Padded\n### 12. Accepted"
+    expect(A.fromIterable(decisionHeadings(text))).toEqual([12])
+  })
+
+  it("reads no number past what a ratification can name: past a safe integer, or too long to be finite", () => {
+    const text = A.join(
+      ["### 9007199254740993. Too big", `### ${Str.repeat(400)("9")}. Infinite`, "### 12. Accepted"],
+      "\n"
+    )
     expect(A.fromIterable(decisionHeadings(text))).toEqual([12])
   })
 
@@ -1716,4 +1725,61 @@ describe("every rule schema generates only valid values", () => {
       { arbitrary: { runs: 30 } }
     )
   }
+
+  it.effect(
+    "C15: a retirement version with a long build identifier is said whole, and the gate still returns its findings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const since = `0.2.0+${Str.repeat(401)("b")}`
+      const { findings } = yield* findingsWith({
+        vocabulary: withStatuses({ lent: { ...concept("lent"), deprecation: replaced("on-loan", since) } }),
+        list: exceptions
+      })
+      expect(A.map(findings, ({ rule, key }) => [rule, key])).toEqual([["C15", "LoanStatusScheme-lent"]])
+      expect(A.map(findings, ({ detail }) => detail)).toEqual([
+        `It is retired from ${since}, after the vocabulary's 0.1.0.`
+      ])
+    })
+  )
+})
+
+// Chains deeper than a call stack: on Node, 6,000 levels ran the recursive walks out of stack (a RangeError, and no
+// findings). The gate walks them with loops. Each chain is acyclic but for the two-class cycle the gist chain ends in.
+describe("coherenceFindings on deep chains", () => {
+  const depth = 6_000
+  const level = (n: number) => `Level${n}`
+
+  it.effect(
+    "a chain of 6,000 local parents is walked to its end",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const chain = R.fromEntries(
+        A.map(A.range(1, depth), (n) => [
+          level(n),
+          {
+            ...branch,
+            prefLabel: `Branch level ${n}`,
+            parent: { kind: "local", key: n === 1 ? "Library" : level(n - 1) }
+          }
+        ])
+      )
+      const { findings } = yield* findingsWith({ vocabulary: withClasses(chain), list: exceptions })
+      expect(A.filter(findings, ({ rule }) => rule === "C3")).toEqual([])
+    }),
+    60_000
+  )
+
+  it.effect(
+    "a chain of 6,000 gist parents is walked once, and only the two classes of the cycle it ends in are reported",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const chain = R.fromEntries(
+        A.map(A.range(1, depth), (n) => [level(n), { parent: n === 1 ? "Content" : level(n - 1) }])
+      )
+      const classes = { ...gist.classes, ...chain, Content: { parent: "Loop" }, Loop: { parent: "Content" } }
+      const { keys } = yield* findingsWith({ vocabulary: { ...valid, gist: { ...gist, classes } }, list: exceptions })
+      expect(A.filter(keys, ([rule]) => rule === "C5")).toEqual([
+        ["C5", "gist", "Content"],
+        ["C5", "gist", "Loop"]
+      ])
+    }),
+    60_000
+  )
 })
