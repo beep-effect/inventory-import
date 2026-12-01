@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -141,6 +142,7 @@ const stoodOf = (facts: ReadonlyArray<DraftFact>) => A.filter(facts, DraftFact.g
 
 const byMatching = Order.mapInput(Order.Number, (fact: DraftFact.Matched) => fact.matching)
 const byChange = Order.mapInput(Order.Number, (group: GroupKnown) => group.change)
+const byAct = Order.mapInput(Order.Number, (fact: DraftFact.Own) => fact.act)
 
 /** One fact of each key: a row's latest act, a group's one record, a matching's one set of columns. */
 const latestOwn = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, DraftFact.Own>> =>
@@ -213,22 +215,63 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
   return { columnsAt, own: R.fromEntries(own), groups }
 }
 
+/** Read the last undone decision on every row at the same place as the other inputs. */
+const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, number>> => {
+  const previous = MutableHashMap.empty<string, DraftFact.Own>()
+  const undone = MutableHashMap.empty<string, number>()
+  for (const fact of A.sort(ownOf(facts), byAct)) {
+    const before = MutableHashMap.get(previous, fact.row)
+    if (O.exists(before, (one) => one.act === fact.act)) continue
+    // A decision holds its own change. An undo holds the earlier decision, or none.
+    if (fact.holds < fact.act && O.isSome(before) && before.value.holds > 0) {
+      MutableHashMap.set(undone, fact.row, before.value.holds)
+    }
+    MutableHashMap.set(previous, fact.row, fact)
+  }
+  return R.fromEntries(undone)
+}
+
 /** The inputs to the review fold at the place a reader will resume the stream from. */
 export const reviewFoldAt: {
   (change: number): (facts: ReadonlyArray<DraftFact>) => ReturnType<typeof foldAt>
   (facts: ReadonlyArray<DraftFact>, change: number): ReturnType<typeof foldAt>
-} = dual(2, (facts: ReadonlyArray<DraftFact>, change: number) => foldAt(knownOf(factsThrough(facts, change))))
+} = dual(2, (facts: ReadonlyArray<DraftFact>, change: number) => foldAt(factsThrough(facts, change)))
 
-const foldAt = (known: Known) => ({
-  own: R.map(known.own, ({ made, by }) => ({ ...made, by })),
-  groups: A.map(
-    A.sort(
-      A.filter(known.groups, (group) => group.undoneAt === 0),
-      byChange
+const foldAt = (facts: ReadonlyArray<DraftFact>) => {
+  const known = knownOf(facts)
+  return {
+    own: R.map(known.own, ({ made, by }) => ({ ...made, by })),
+    undone: ownUndone(facts),
+    namesByChange: R.fromEntries(
+      A.getSomes(
+        A.map(facts, (fact) => {
+          const name = DraftFact.guards.Own(fact)
+            ? fact.actorName
+            : DraftFact.guards.Group(fact) || DraftFact.guards.Matched(fact)
+              ? fact.byName
+              : undefined
+          return O.map(O.fromUndefinedOr(name), (name) => [String(changeOf(fact)), name] as const)
+        })
+      )
     ),
-    ({ step, by, change, madeOn, parts }) => ({ step, by, change, madeOn, parts })
-  )
-})
+    lastGroup: A.reduce([...groupOf(facts), ...undoneOf(facts)], 0, (last, fact) => Math.max(last, fact.change)),
+    opening: HashSet.size(
+      HashSet.fromIterable(
+        A.map(
+          A.filter(stoodOf(facts), (fact) => fact.standing === "imported"),
+          (fact) => fact.change
+        )
+      )
+    ),
+    groups: A.map(
+      A.sort(
+        A.filter(known.groups, (group) => group.undoneAt === 0),
+        byChange
+      ),
+      ({ step, by, change, madeOn, parts }) => ({ step, by, change, madeOn, parts })
+    )
+  }
+}
 
 /** What the matches of the import put out of force, and what each row then reads as, by `outOfForce`. */
 const foundOf: {
@@ -296,7 +339,12 @@ const factsOf: {
         stood(0, "open")
       ],
       ColumnMatched: (event) => [
-        DraftFact.cases.Matched.make({ matching: event.matching, change: event.change, columns: event.columns }),
+        DraftFact.cases.Matched.make({
+          matching: event.matching,
+          change: event.change,
+          columns: event.columns,
+          ...R.getSomes({ byName: O.fromUndefinedOr(event.byName) })
+        }),
         counted(event.change)
       ],
       ActCounted: (event) => [
@@ -306,6 +354,7 @@ const factsOf: {
           step: event.step,
           label: event.label,
           actor: event.actor,
+          ...R.getSomes({ actorName: O.fromUndefinedOr(event.actorName) }),
           redoes: O.fromUndefinedOr(event.redoes),
           holds: event.holds,
           by: event.by,
@@ -330,6 +379,7 @@ const factsOf: {
           step: event.step,
           change: event.change,
           by: event.by,
+          ...R.getSomes({ byName: O.fromUndefinedOr(event.byName) }),
           madeOn: event.madeOn,
           label: event.label,
           patch: event.patch,

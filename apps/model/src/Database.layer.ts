@@ -6,10 +6,9 @@
  *
  * The client is opened once per execution (a Worker event, a Durable Object call, a Workflow run) and a statement run
  * outside one is a defect (`@alchemy.run/sql/src/DeferredClient.ts`), so nothing may query while a Layer is built.
- * The source is read in each execution with only the runtime's own services, whatever its type says, so it is the
- * bound database's client or an Effect of a binding already in hand (an Effect that reads a service of the Layer
- * failed "Service not found" when this was built; no test holds it). `D1Binding` is not provided: only the test
- * database's seed reads it. The stack declares the D1 database and binds it to both Workers (Benjamin, 2026-11-27,
+ * Each execution reads the bound database client or a closed Effect of the raw binding. The source type excludes
+ * services available only during Layer construction. Only the database test's seed reads `D1Binding`.
+ * The stack declares the D1 database and binds it to both Workers (Benjamin, 2026-11-27,
  * "Stay in packages/infra"); on this Worker the member directory of the session lookup reads it, over the binding as
  * `Bindings.rules.ts` hands it (`boundDatabase`).
  *
@@ -19,6 +18,7 @@
 import * as Layer from "effect/Layer"
 
 import * as SQL from "@alchemy.run/cloudflare/D1/SQL"
+import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { D1 } from "@beep/d1/D1"
 
@@ -33,5 +33,5 @@ import { D1 } from "@beep/d1/D1"
  * const ports = MemberDirectoryD1.pipe(Layer.provide(modelD1(database)))
  * ```
  */
-export const modelD1 = <E, R>(database: SQL.D1DatabaseSource<E, R>) =>
+export const modelD1 = <E>(database: SQL.D1DatabaseSource<E, RuntimeContext>) =>
   D1.layerFromClient.pipe(Layer.provideMerge(SQL.D1Layer(database)))

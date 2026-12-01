@@ -562,7 +562,7 @@ it.live(
       Effect.gen(function* () {
         const registry = yield* registryFor({
           ...registryStart,
-          writesRetried: true,
+          retryWrites: true,
           signedIn: O.some(sessionStandIn(dana).signedIn),
           endpoints: {
             imports: {

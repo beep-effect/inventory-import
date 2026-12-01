@@ -7,14 +7,15 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { answerOf } from "@inventory/client/Api"
-import type { Activity } from "@inventory/kernel/Activity"
+import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
 import { when, whenShort } from "@inventory/ui/Dates"
 import type { ListColumn } from "@inventory/ui/ListTable"
 import { ListTable } from "@inventory/ui/ListTable"
@@ -22,7 +23,12 @@ import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 
 import { accessApi, accessKeys } from "./Access.runtime.ts"
 
-type AuditEvent = (typeof Activity.json)["Type"]
+type AuditEvent = AuditTrail[number]
+
+function EventDate({ at }: { readonly at: DateTime.Utc }) {
+  const registry = useAtomValue(registryOf)
+  return whenShort(at, apiNow(registry))
+}
 
 /** The columns of the audit trail's list: what was done, who did it, the sentence, and when. */
 export const auditEventColumns: ReadonlyArray<ListColumn<AuditEvent>> = [
@@ -71,7 +77,7 @@ export const auditEventColumns: ReadonlyArray<ListColumn<AuditEvent>> = [
     id: "when",
     label: "When",
     width: O.some(150),
-    cell: O.some((event) => whenShort(event.createdAt)),
+    cell: O.some((event) => <EventDate at={event.createdAt} />),
     title: O.some((event) => when(event.createdAt)),
     value: O.some((event) => DateTime.formatIso(event.createdAt)),
     searchable: false

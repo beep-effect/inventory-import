@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -16,14 +17,33 @@ import * as ImportState from "../Import.state.ts"
 /**
  * The import was taken back. Of the items its confirms created: how many were removed, and kept because someone
  * changed them. Of the replacements they made (a count of replacements, as the confirms said them, not of items):
- * how many were put back, and kept for the same reason.
+ * how many were put back, and kept for the same reason. These are the counts read at the press: what the take-back's
+ * walk of the items then did is `ItemsTakenBack` (Benjamin, 2026-11-30, "the take-back's numbers are what its walk did").
+ *
+ * **Details**
+ *
+ * `since` is the change of the take-back before this one, 0 when there was none: the confirms this take-back reverses
+ * are the ones made after it, and its walk reads only their replacements. It is an optional key on the wire (decision
+ * 35), read as 0 on an event stored before it.
  *
  * @category events
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportTakenBack",
-  { change: Change, removed: S.Natural, kept: S.Natural, restored: S.Natural, keptReplaced: S.Natural, by: S.String },
+  {
+    change: Change,
+    removed: S.Natural,
+    kept: S.Natural,
+    restored: S.Natural,
+    keptReplaced: S.Natural,
+    by: S.String,
+    since: Change.pipe(
+      S.annotateKey({ description: "The change of the take-back before this one; 0 when there was none" }),
+      S.withConstructorDefault(Effect.succeed(0)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(0))
+    )
+  },
   { description: "The import was taken back: what was removed, put back and kept" }
 ) {}
 
@@ -78,6 +98,7 @@ export const evolve: {
         confirmedAt: 0,
         confirmedPlan: O.none(),
         writtenAt: 0,
+        tookBackAt: e.change,
         pendingCreates: 0,
         pendingUpdates: 0,
         inForce: e.kept,
@@ -87,6 +108,7 @@ export const evolve: {
     : ImportState.guards.Imported(s)
       ? ImportState.TakenBack.make({
           organizationId: s.organizationId,
+          planHistory: s.planHistory,
           rows: s.rows,
           confirms: s.confirms,
           matching: s.matching,
@@ -95,6 +117,8 @@ export const evolve: {
           confirmedAt: 0,
           confirmedPlan: O.none(),
           writtenAt: 0,
+          tookBackAt: e.change,
+          walkedAt: s.walkedAt,
           inForce: e.kept,
           replaced: 0,
           standing: 0,

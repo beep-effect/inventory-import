@@ -32,6 +32,16 @@ export const fastRefreshProfileSource = ".oxlintrc.fast-refresh.jsonc"
 export const promisesProfileSource = ".oxlintrc.promises.jsonc"
 export const sortImportsProfileSource = ".oxlintrc.sort-imports.jsonc"
 
+/** Real files the finder of a `.tsx` file's components is held to: the pilot's compound and a screen with helpers. */
+export const pageHeaderSource = "packages/foundation/ui-system/ui/src/PageHeader.component.tsx"
+export const peopleScreenSource = "packages/access/web/src/People.screen.tsx"
+
+/** Real files the law of event props is held to: the review region's props, and the pilot, which passes it. */
+export const reviewPropsSource = "packages/review/src/internal/schema/props.ts"
+export const viewsSource = "packages/foundation/ui-system/ui/src/Views.component.tsx"
+export const noticesFolder = "packages/catalog/web/src/Notices"
+export const keptNoticesSource = "packages/catalog/web/src/Notices/KeptNotices.component.tsx"
+
 /** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */
 export const workspaceManifestGlobs = ["apps/**/package.json", "packages/**/package.json"] as const
 
@@ -43,6 +53,11 @@ export const rootSources = [
   { path: stackSource, folder: false },
   { path: modelWorkerSource, folder: false },
   { path: backfillWaitSource, folder: false },
+  { path: pageHeaderSource, folder: false },
+  { path: peopleScreenSource, folder: false },
+  { path: reviewPropsSource, folder: false },
+  { path: viewsSource, folder: false },
+  { path: noticesFolder, folder: true },
   { path: workflowsFolder, folder: true },
   { path: claudeSettingsSource, folder: false },
   { path: SCHEMA_INDEX_DIRECTORY, folder: true }

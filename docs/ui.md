@@ -41,7 +41,11 @@ only where it means something.
   `warning`, Cannot import `danger`, Imported `success`, Already there `neutral`, Draft `outline`. The words are each set once: the review region's defaults (Needs you, Can't fix
   here, Ready, Left out, All, Already there, …) in `defaultReviewWords` (`packages/review/src/ReviewWords.data.ts`), passed as
   `words` on the region, and the import's (Created, Already there, Not imported, Taken back, All) in `importWords`
-  (`packages/catalog/web/src/internal/format.tsx`): change them there, and nowhere else.
+  (`packages/catalog/web/src/internal/format.tsx`): change them there, and nowhere else. A value named `...Words` is
+  such a table of constants and sits in a `.data.ts` file; a function that builds a sentence is named `...Sentence`
+  and sits in a `.rules.ts` file; a type or a schema class named `...Words` is a table's shape and sits anywhere
+  (`words:check`, `bun run beep laws words`; its ledger lists today's places, `importWords` among them until
+  catalog-web's step moves it).
 - **An import reads as steps**, and the app's already does (`packages/catalog/web/src/ImportPage.screen.tsx`): Upload, Match (our field
   on the left, the file's column on the right, required fields marked; headers are matched by name, ignoring case,
   spaces and punctuation, and the step opens by itself only when a required field found no column; Review waits
@@ -51,7 +55,9 @@ only where it means something.
 - **AI output is a proposal.** It lands as Draft or Needs a decision, shows its reason, and the person confirms it.
   Show what the model did as past-tense lines ("Mapped 12 columns", "Flagged 3 rows").
 - Every async view has four states: loading (skeleton), empty (what to do next), error (what happened and what to
-  try), and data. Skeletons in the real boxes are in `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`).
+  try), and data. Skeletons in the real boxes are in `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`),
+  but for the page header's (`PageHeaderSkeleton`, beside its parts in `@inventory/ui/PageHeader`) and the saved views'
+  (`ViewsSkeleton`, beside `Views` in `@inventory/ui/Views`).
 - **Codes in `font-mono`**: a record's code, a SKU, a part number, a barcode, a lot or serial, a document number,
   anything a person compares character by character, wherever a table or card shows it. In `ReviewRegion` that is
   `code: true` on the column; elsewhere wrap the value in `Code`. Names, descriptions, quantities and money stay in the text face.
@@ -62,8 +68,9 @@ only where it means something.
 - **The shell names the job**: `AppShell` `title` (in `App.component.tsx` and `Workspace.component.tsx`) and `<title>` in `index.html`.
   **The `h1` is the job** ("Review records"); the file name, row count and duplicate
   rule go in the grey line under it.
-- **Title row**: `PageHeader` (`flex flex-wrap justify-between gap-4`, title block `min-w-0 flex-1 basis-60`, actions
-  `flex flex-wrap gap-2`).
+- **Title row**: `PageHeader`, a flat compound (`flex flex-wrap justify-between gap-4`): `PageHeaderContent` (the
+  title block, `min-w-0 flex-1 basis-60`) holds `PageHeaderTitle` and `PageHeaderLine` (`loading` keeps its height),
+  then `PageHeaderActions` (`flex flex-wrap gap-2`).
 - **Decide a layout from the room the page has**, not the window: the atoms `isNarrow` and `contentBelow(px)` from
   `@inventory/ui/ContentWidth` (read with `useAtomValue`) already subtract the sidebar. A `md:` class or
   `useIsMobile()` in a page is wrong on a tablet with the sidebar open.
@@ -75,6 +82,14 @@ only where it means something.
   `useContext` and every effect hook in our own code, with no exception for effects, and refuses a `ref` that is not
   a DOM ref or a callback that stays the same across draws (`refs:check`). `useRef` is for a DOM node only. The
   vendored kit (`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`) keeps its own.
+- **An atom is named for what it is**, never for being one (explorations/module-taxonomy, decisions of 2026-11-29 on
+  how an atom is named and on `perKey`): no `...Atom` suffix, since the file's ending says it; a read is a noun
+  (`notices`), a write an imperative verb (`dismissNotice`); a keyed atom, made with `perKey`, ends in `Of`
+  (`noticesOf(key)`), and a scoped one, made with `ScopedAtom.make`, in `Scope` (`RegionScope`). Check: `bun run
+  atom-names:check` (`bun run beep laws atom-names`) reads the exported names of every `.atoms.ts` file of the UI
+  packages and refuses a name ending in `Atom`, a `perKey` or `Atom.family` export not ending in `Of` and a
+  `ScopedAtom.make` export not ending in `Scope`; review holds what it cannot read: noun against verb, and a name
+  ending in `Of` that is a plain function (`lockOf`).
 - **Saved views** ("All 30", "Needs attention 7") are ghost `Button size="sm"` with `aria-pressed`; the button draws the
   selected one (`bg-muted`), so pass no class for it.
 - **Columns**: name, Status, Reason, then the file's columns, then Line. Reason text is ink; grey is for "Not set".

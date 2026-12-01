@@ -2,11 +2,26 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { blockFiles, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
-import { inTree, json, printed } from "./support/tree.ts"
+import {
+  BlockFilesFinding,
+  blockFiles,
+  blockFilesLedger,
+  blockFilesSentence,
+  heldToLedger
+} from "../src/commands/Laws/BlockFiles.check.ts"
+import type { Tree } from "./support/tree.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
+
+/**
+ * The law's report, in a repository whose main holds the tree: its ledger is compared with main's, so the tree is a
+ * git repository first.
+ */
+const judged = Effect.andThen(onMain(), Effect.map(blockFiles(), render(blockFilesSentence)))
 
 const domain = 'import * as Domain from "@alchemy.run/domain"\n'
 
@@ -50,7 +65,7 @@ describe("laws block-files", () => {
   it.effect(
     "passes when every block is in the file its ending names",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(placed, Effect.map(blockFiles(), render(blockFilesSentence)))
+      const report = yield* inTree(placed, judged)
       expect(printed(report)).toEqual([
         "out: block-files:check OK  19 files in 2 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
@@ -71,7 +86,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Store.aggregate.ts": `${domain}export class Store extends Domain.Aggregate("Store", {}) {}\nexport class Mall extends Domain.Model("Mall", {}) {}\n`,
           "packages/shop/domain/src/Who.rules.ts": `${domain}export class Who extends Domain.RequestContext<Who>()("Who", {}) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(report.failed).toBe(true)
       expect(A.drop(printed(report), 1)).toEqual([
@@ -92,7 +107,7 @@ describe("laws block-files", () => {
           ...placed,
           "packages/shop/domain/src/Basket/commands/Add.command.ts": `${domain}${context}export class Command extends Domain.Command("Add", {}) {}\nexport const decide = () => []\nexport class Shop extends Domain.Model("Shop", {}) {}\nexport class Prices extends Context.Service<Prices, {}>()("Prices") {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Basket/commands/Add.command.ts:5 declares Shop with Domain.Model: move it to ../Shop.model.ts",
@@ -111,7 +126,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Basket/Lost.rules.ts": `${domain}export class Lost extends Domain.Event("Lost", {}) {}\nexport class Gone extends Domain.Rejection("Gone", {}) {}\n`,
           "packages/shop/domain/src/Basket/Links.aggregate.ts": `${domain}export class Links extends Domain.Aggregate("Links", {}) {}\nexport const owns = Domain.Relation({})\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Basket/Links.aggregate.ts:3 declares owns with Domain.Relation: move it into the relations of the model in packages/shop/domain/src/Shop.model.ts",
@@ -133,7 +148,7 @@ describe("laws block-files", () => {
           "packages/shop/contract/src/Basket/Add.payload.ts": `${domain}export class Add extends Domain.Command("Add", {}) {}\n`,
           "packages/shop/contract/src/Basket/Edit.payload.ts": `${domain}${schema}export const EditInput = S.Struct({})\nexport class Edit extends Domain.Command("Edit", { input: EditInput }) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/contract/src/Basket/Add.payload.ts:2 declares Add with Domain.Command: rename the file to Add.command.ts",
@@ -151,7 +166,7 @@ describe("laws block-files", () => {
           "packages/shop/contract/src/Watch.view.ts": `${domain}export class Watch extends Domain.Policy("Watch", {}) {}\n`,
           "packages/shop/contract/src/Basket/Basket.read.ts": `${domain}export class Basket extends Domain.Aggregate("Basket", {}) {}\nexport class Opened extends Domain.Event("Opened", {}) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/contract/src/Basket/Basket.read.ts:2 declares Basket with Domain.Aggregate: a contract declares no Domain.Aggregate: move it to packages/shop/domain/src/Basket/Basket.aggregate.ts",
@@ -170,11 +185,11 @@ describe("laws block-files", () => {
           ...placed,
           "packages/shop/domain/src/Basket/Thing.view.ts": `${domain}\nexport class Thing extends Domain.Policy("Thing", {}) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
-        "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a block of a model is not in the file its ending names, or an ending is taken by something else. Write what each line says:",
+        "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:",
         "err:   packages/shop/domain/src/Basket/Thing.view.ts:3 declares Thing with Domain.Policy: rename the file to Thing.policy.ts"
       ])
     })
@@ -189,10 +204,10 @@ describe("laws block-files", () => {
           "packages/shop/contract/src/Basket/commands/Add.command.ts":
             'import * as S from "effect/Schema"\nexport const Add = S.Struct({})\n'
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(printed(report)).toEqual([
-        "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a block of a model is not in the file its ending names, or an ending is taken by something else. Write what each line says:",
+        "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:",
         "err:   packages/shop/contract/src/Basket/commands/Add.command.ts ends .command.ts, which is kept for Domain.Command, and declares none: rename it to Add.payload.ts (a payload schema), or Add.port.ts if it is a hand-written Context.Service port"
       ])
     })
@@ -208,7 +223,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Pricing.external.ts":
             'import * as Context from "effect/Context"\nexport class Pricing extends Context.Service<Pricing, {}>()("Pricing") {}\n'
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Pricing.external.ts:2 declares Pricing with Context.Service: rename the file to Pricing.port.ts",
@@ -229,7 +244,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/B.policy.ts": `${domain}${port}export class B extends Domain.Policy("B", {}) {}\nexport class Prices extends Context.Service<Prices, {}>()("Prices") {}\n`,
           "packages/shop/domain/src/Ext.external.ts": `${domain}${port}export class Ext extends Domain.ExternalSystem("Ext", {}) {}\nexport class Client extends Context.Service<Client, {}>()("Client") {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/B.policy.ts:4 declares Prices with Context.Service: move it to Prices.port.ts, beside this file",
@@ -248,7 +263,7 @@ describe("laws block-files", () => {
           ...placed,
           "packages/shop/domain/src/Ledger.port.ts": `${domain}import * as Context from "effect/Context"\nexport class Ledger extends Context.Service<Ledger, {}>()("Ledger") {}\nexport class Lines extends Domain.View("Lines", {}) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Ledger.port.ts:4 declares Lines with Domain.View: move it to Lines.view.ts, beside this file"
@@ -265,7 +280,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Computed.rules.ts": `${domain}export class V extends Domain["View"]("V", {}) {}\n`,
           "packages/shop/domain/src/Fixture.test-layer.ts": `${domain}export class F extends Domain.View("F", {}) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Computed.rules.ts:2 declares V with Domain.View: rename the file to Computed.view.ts",
@@ -285,7 +300,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Empty.view.tsx": "export const nothing = 1\n",
           "packages/shop/domain/src/Shop.model.ts": `${domain}export class Shop extends Domain.Model("Shop", { views: [Domain.View("Inline", {})] }) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Empty.view.tsx ends .view.tsx, which is kept for Domain.View, and declares none: declare its Domain.View here, or give the file the ending of what it holds",
@@ -314,7 +329,7 @@ describe("laws block-files", () => {
           ...policy("Satisfies", "(Domain satisfies object).Policy"),
           ...policy("Seq", "(0, Domain.Policy)")
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/As.rules.ts:2 declares As with Domain.Policy: rename the file to As.policy.ts",
@@ -340,7 +355,7 @@ describe("laws block-files", () => {
             'import * as Saga from "@alchemy.run/domain/Saga/index"\nexport class Module extends Saga.make("Module", {}) {}\n',
           "packages/shop/domain/src/Template.rules.ts": `${domain}export class Template extends Domain[\`View\`]("Template", {}) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Index.rules.ts:2 declares Index with Domain.View: rename the file to Index.view.ts",
@@ -362,7 +377,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Trial.test.mts": `${domain}export class Trial extends Domain.Saga("Trial", {}) {}\n`,
           "packages/shop/domain/src/Shapes.d.mts": `${domain}export class Shape extends Domain.Saga("Shape", {}) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Empty.policy.cts ends .policy.cts, which is kept for Domain.Policy, and declares none: declare its Domain.Policy here, or give the file the ending of what it holds",
@@ -385,7 +400,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Basket/Paid.decision.ts": `${domain}export class Paid extends Domain.Event("Paid", {}) {}\nexport class Late extends Domain.Rejection("Late", {}) {}\n`,
           "packages/shop/domain/src/Owns.model.ts": `${domain}export const owns = Domain.Relation({})\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Basket/Paid.decision.ts:2 declares Paid with Domain.Event: move it to events/Paid.event.ts",
@@ -407,7 +422,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Basket/Till.aggregate.ts": `${domain}export class Ring extends Domain.Command("Ring", {}) {}\nexport class Rung extends Domain.Event("Rung", {}) {}\nexport class Jammed extends Domain.Rejection("Jammed", {}) {}\nexport class Till extends Domain.Aggregate("Till", {}) {}\n`,
           "packages/shop/domain/src/Basket/Refund.decision.ts": `${domain}export class Return extends Domain.Command("Return", {}) {}\nexport class Returned extends Domain.Event("Returned", {}) {}\nexport class TooLate extends Domain.Rejection("TooLate", {}) {}\nexport class Refund extends Domain.Decision(Return, {}) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Basket/Refund.decision.ts:2 declares Return with Domain.Command: move it to commands/Return.command.ts",
@@ -428,7 +443,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Account/Statement.view.ts": `${domain}export class StatementLine extends Domain.Event("StatementLine", {}) {}\nexport class Statement extends Domain.View("Statement", { events: [StatementLine] }) {}\n`,
           "packages/shop/domain/src/Transfer/ExecuteTransfer.saga.ts": `${domain}export class DestinationClosed extends Domain.Rejection("DestinationClosed") {}\nexport class ExecuteTransfer extends Domain.Saga("ExecuteTransfer", { rejects: [DestinationClosed] }) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(printed(report)).toEqual([
         "out: block-files:check OK  22 files in 2 packages, each ending a kind its layer holds and each block in the file its ending names"
@@ -445,7 +460,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Account/Card.stream.ts": `${domain}export class CardChanged extends Domain.Event("CardChanged", {}) {}\n`,
           "packages/shop/domain/src/Account/Summary.view.ts": `${domain}export class NotOwner extends Domain.Rejection("NotOwner", {}) {}\nexport class Summary extends Domain.View("Summary", { rejects: [NotOwner] }) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Account/Card.stream.ts:2 declares CardChanged with Domain.Event: rename the file to CardChanged.event.ts",
@@ -464,7 +479,7 @@ describe("laws block-files", () => {
           "packages/shop/contract/src/Basket/commands/Remove.command.ts": `${domain}import * as RpcMiddleware from "effect/rpc/RpcMiddleware"\nexport class Command extends Domain.Command("Remove", {}) {}\nexport class Guard extends RpcMiddleware.Service<Guard>()("Guard", {}) {}\n`,
           "packages/shop/contract/src/Only.external.ts": `${context}export class Only extends Context.Service<Only, {}>()("Only") {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/contract/src/Basket/commands/Remove.command.ts:4 declares Guard with RpcMiddleware.Service: move it to ../Guard.middleware.ts",
@@ -483,7 +498,7 @@ describe("laws block-files", () => {
           "packages/shop/contract/src/Basket/commands/Add.command.ts": `${domain}export class Added extends Domain.Event("Added", {}) {}\nexport class Full extends Domain.Rejection("Full", {}) {}\nexport class Command extends Domain.Command("Add", { events: [Added], rejects: [Full] }) {}\n`,
           "packages/shop/contract/src/Basket/Edit.payload.ts": `${domain}export class Edited extends Domain.Event("Edited", {}) {}\nexport class Edit extends Domain.Command("Edit", { events: [Edited] }) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/contract/src/Basket/Edit.payload.ts:2 declares Edited with Domain.Event: move it to commands/Edit.command.ts, with the command that records it",
@@ -504,7 +519,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Typed.rules.ts":
             'import type Domain = require("@alchemy.run/domain")\nexport class Typed extends Domain.View("Typed", {}) {}\n'
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Chain.rules.ts:2 declares Chain with Domain.Aggregate: rename the file to Chain.aggregate.ts",
@@ -521,7 +536,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/package.json": json({ name: "@x/shop-model", beep: { layer: "domain" } }),
           "packages/shop/domain/src/Watch.policy.ts": `${domain}export class Watch extends Domain.Policy("Watch", {}) {}\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(printed(report)).toEqual([
         "out: block-files:check OK  1 file in 1 package, each ending a kind its layer holds and each block in the file its ending names"
@@ -542,7 +557,7 @@ describe("laws block-files", () => {
           "packages/shop/contract/src/Rates.gateway.tsx": `${context}export class Rates extends Context.Service<Rates, {}>()("Rates") {}\n`,
           "packages/shop/domain/src/internal/anything.ts": "export const own = 1\n"
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(report.failed).toBe(true)
       expect(A.drop(printed(report), 1)).toEqual([
@@ -566,7 +581,7 @@ describe("laws block-files", () => {
         "packages/shop/web/src/Basket.screen.tsx": "export const Basket = () => null\n",
         "packages/shop/web/src/Basket.atoms.ts": "export const basket = 1\n"
       }
-      const report = yield* inTree(held, Effect.map(blockFiles(), render(blockFilesSentence)))
+      const report = yield* inTree(held, judged)
       expect(printed(report)).toEqual([
         "out: block-files:check OK  23 files in 4 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
@@ -577,7 +592,7 @@ describe("laws block-files", () => {
           "packages/shop/host/src/Basket.screen.tsx": "export const Basket = () => null\n",
           "packages/shop/host/src/Basket.rules.ts": "export const rule = 1\n"
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(refused.failed).toBe(true)
       expect(A.drop(printed(refused), 1)).toEqual([
@@ -603,7 +618,7 @@ describe("laws block-files", () => {
         "packages/shop/domain/src/Basket/events/Opened.event.ts": event("Opened"),
         "packages/shop/domain/src/Basket/commands/Open.command.ts": `import * as Opened from "./events/Opened.event.ts"\n${command("Open")}export const made = Opened.Event\n`
       }
-      const held = yield* inTree(shaped, Effect.map(blockFiles(), render(blockFilesSentence)))
+      const held = yield* inTree(shaped, judged)
       expect(printed(held)).toEqual([
         "out: block-files:check OK  19 files in 2 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
@@ -617,7 +632,7 @@ describe("laws block-files", () => {
           "packages/shop/web/package.json": json({ name: "@x/shop-web", beep: { layer: "web" } }),
           "packages/shop/web/src/Basket.atoms.ts": `import { Command, decide } from "@x/shop-model/Basket/commands/Open.command.ts"\nexport const open = [Command, decide]\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(refused.failed).toBe(true)
       expect(A.drop(printed(refused), 1)).toEqual([
@@ -641,7 +656,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/test/Basket.story.test.ts": `import * as Opened from "../src/Basket/events/Opened.event.ts"\nexport const seen = Opened.Event\n`,
           "packages/shop/contract/test/Basket.test.ts": `import { Command } from "../src/Basket/commands/Open.command.ts"\nexport const seen = Command\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(held.failed).toBe(false)
       const refused = yield* inTree(
@@ -650,7 +665,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/test/Basket.story.test.ts": `import { Event, evolve } from "../src/Basket/events/Opened.event.ts"\nexport const seen = [Event, evolve]\n`,
           "packages/shop/domain/test/support/world.ts": `import type { Command } from "../../src/Basket/commands/Open.command.ts"\nimport { decide } from "../../src/Basket/commands/Open.command.ts"\nexport const run = (asked: Command) => decide\n`
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(refused.failed).toBe(true)
       expect(A.drop(printed(refused), 1)).toEqual([
@@ -673,7 +688,7 @@ describe("laws block-files", () => {
             "export const BasketId = 1\nexport type BasketId = number\n",
           "packages/shop/contract/src/values/Size.value.ts": "export const Size = 1\nexport const Small = 2\n"
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(held.failed).toBe(false)
       const refused = yield* inTree(
@@ -684,7 +699,7 @@ describe("laws block-files", () => {
           "packages/shop/contract/src/values/Ids.id.ts": "export const BasketId = 1\nexport const idPattern = /a/\n",
           "packages/shop/contract/src/values/LineId.id.ts": "export const LineId = 1\nexport const CartId = 2\n"
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(refused.failed).toBe(true)
       expect(A.drop(printed(refused), 1)).toEqual([
@@ -712,7 +727,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Cart/commands/CartCommand.union.ts": "export const CartCommand = 1\n",
           "packages/shop/domain/src/Till/events/Opened.event.ts": event("Opened")
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(held.failed).toBe(false)
       const refused = yield* inTree(
@@ -721,7 +736,7 @@ describe("laws block-files", () => {
           ...flat,
           "packages/shop/domain/src/Till/Opened.event.ts": event("Opened")
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(refused.failed).toBe(true)
       expect(A.drop(printed(refused), 1)).toEqual([
@@ -753,7 +768,7 @@ describe("laws block-files", () => {
         "packages/shop/web/package.json": json({ name: "@x/shop-web", beep: { layer: "web" } }),
         "packages/shop/web/src/Editor.state.ts": "export const EditorState = 1\n"
       }
-      const held = yield* inTree(kinds, Effect.map(blockFiles(), render(blockFilesSentence)))
+      const held = yield* inTree(kinds, judged)
       expect(held.failed).toBe(false)
       const refused = yield* inTree(
         {
@@ -762,7 +777,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Shop.host.ts": "export const live = 1\n",
           "packages/shop/web/src/Auth.config.ts": "export const settings = 1\n"
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(refused), 1)).toEqual([
         "err:   packages/shop/domain/src/Basket/Watch.live.ts ends .live.ts, which is no kind in the registry: give it the ending of a kind a domain holds, or add the kind to the registry (Kinds.schema.ts)",
@@ -796,7 +811,7 @@ describe("laws block-files", () => {
   it.effect(
     "holds the files of a driver, an app, a tool and a library, a library's with no ending among them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(everywhere, Effect.map(blockFiles(), render(blockFilesSentence)))
+      const report = yield* inTree(everywhere, judged)
       expect(printed(report)).toEqual([
         "out: block-files:check OK  12 files in 5 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
@@ -817,7 +832,7 @@ describe("laws block-files", () => {
           "packages/widgets/src/Clipboard.service.ts": "export const copy = 1\n",
           "packages/tooling/tool/lint/src/Lint.rules.thing.ts": "export const thing = 1\n"
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(report.failed).toBe(true)
       expect(A.drop(printed(report), 1)).toEqual([
@@ -859,7 +874,7 @@ describe("laws block-files", () => {
   it.effect(
     "holds each kind of the UI layers' batch in the web, the review kit, an app and a library",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(batch, Effect.map(blockFiles(), render(blockFilesSentence)))
+      const report = yield* inTree(batch, judged)
       expect(printed(report)).toEqual([
         "out: block-files:check OK  15 files in 4 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
@@ -877,7 +892,7 @@ describe("laws block-files", () => {
           "packages/shop/web/src/Items/Level.value.ts": "export const Size = 1\n",
           "packages/widgets/src/Loose.value.ts": "export const Other = 1\n"
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(report.failed).toBe(false)
     })
@@ -896,7 +911,7 @@ describe("laws block-files", () => {
           "packages/shop/domain/src/Basket/BasketTable.component.tsx": "export const BasketTable = () => null\n",
           "packages/review/src/Review.main.ts": "export const run = 1\n"
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(report.failed).toBe(true)
       expect(A.drop(printed(report), 1)).toEqual([
@@ -921,10 +936,226 @@ describe("laws block-files", () => {
           // The same first line outside a library is no reason to skip a file.
           "packages/drivers/sql/src/Copied.types.ts": "// Vendored from beep-effect abc:x.ts\nexport type T = string\n"
         },
-        Effect.map(blockFiles(), render(blockFilesSentence))
+        judged
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/drivers/sql/src/Copied.types.ts ends .types.ts, which is no kind in the registry: give it the ending of a kind a driver holds, or add the kind to the registry (Kinds.schema.ts)"
+      ])
+    })
+  )
+})
+
+// In a UI package internal/ is no exemption, and src/internal/ holds identity.ts and nothing else (explorations/
+// ideal-architecture, decisions of 2026-11-29). Each refusal below passed before the law read it.
+describe("laws block-files: internal/ in a UI package", () => {
+  /** The law's report once main holds the tree and the branch has run each of `commands` and written `after`. */
+  const onBranch = Effect.fn("onBranch")(function* ({
+    after = {},
+    commands = []
+  }: {
+    readonly after?: Tree
+    readonly commands?: ReadonlyArray<readonly [string, ...ReadonlyArray<string>]>
+  }): Effect.fn.Return<ReturnType<ReturnType<typeof render>>, RepoError, Repo> {
+    const repo = yield* Repo
+    yield* onMain()
+    yield* Effect.forEach(commands, ([command, ...args]) => repo.run(command, args), { concurrency: 1, discard: true })
+    yield* Effect.forEach(R.toEntries(after), ([file, text]) => repo.write(repo.join(repo.root, file), text), {
+      concurrency: 1,
+      discard: true
+    })
+    const found = yield* blockFiles()
+    return render(blockFilesSentence)(found)
+  })
+
+  const identity = 'export const $I = "identity"\n'
+
+  // A slice's web package, the review kit, the client, the form package, the kit and an app, each with its identity,
+  // and the packages that keep the exemption, each with a file under internal/.
+  const ui = {
+    "packages/shop/web/package.json": json({ name: "@x/shop-web", beep: { family: "context", layer: "web" } }),
+    "packages/shop/web/src/internal/identity.ts": identity,
+    "packages/shop/web/src/Items/Items.rules.ts": "export const rule = 1\n",
+    // Tests and declarations are not read, under internal/ or anywhere.
+    "packages/shop/web/src/internal/Items.test.ts": "export const tested = 1\n",
+    "packages/shop/web/src/internal/env.d.ts": "export type Env = string\n",
+    "packages/review/package.json": json({ name: "@x/review", beep: { family: "ui-system", layer: "review" } }),
+    "packages/review/src/internal/identity.ts": identity,
+    "packages/client/package.json": json({ name: "@x/client", beep: { family: "web-kit" } }),
+    "packages/client/src/internal/identity.ts": identity,
+    "packages/foundation/ui-system/form/package.json": json({
+      name: "@x/form",
+      beep: { family: "ui-system", layer: "library" }
+    }),
+    "packages/foundation/ui-system/form/src/internal/identity.ts": identity,
+    "packages/foundation/ui-system/ui/package.json": json({
+      name: "@x/ui",
+      beep: { family: "ui-system", layer: "library" }
+    }),
+    // The kit's vendored folders are not UI files (internal/uiPackages.ts): what the registry put there stays.
+    "packages/foundation/ui-system/ui/src/components/internal/slot.tsx": "export const Slot = () => null\n",
+    "apps/shop/package.json": json({ name: "@x/shop-app" }),
+    "apps/shop/src/web/Shell.component.tsx": "export const Shell = () => null\n",
+    // An app's UI is src/web/ alone: its server and its own identity keep the exemption.
+    "apps/shop/src/server/internal/rows.ts": "export const rows = 1\n",
+    "apps/shop/src/internal/identity.ts": identity,
+    "packages/shop/domain/package.json": json({ name: "@x/shop-model", beep: { layer: "domain" } }),
+    "packages/shop/domain/src/internal/rows.ts": "export const rows = 1\n",
+    "packages/shop/contract/package.json": json({ name: "@x/shop-contract", beep: { layer: "contract" } }),
+    "packages/shop/contract/src/internal/rows.ts": "export const rows = 1\n",
+    "packages/shop/host/package.json": json({ name: "@x/shop-host", beep: { layer: "host" } }),
+    "packages/shop/host/src/internal/rows.ts": "export const rows = 1\n",
+    "packages/foundation/modeling/text/package.json": json({ name: "@x/text", beep: { family: "foundation" } }),
+    "packages/foundation/modeling/text/src/internal/trim.ts": "export const trim = 1\n"
+  }
+
+  /** The refusal of a file under internal/ in a UI package, for a layer as the law names it. */
+  const refusal = (file: string, stem: string, extension: string, layer: string) =>
+    `err:   ${file} sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else: move it to the folder of its module and give it the ending of its kind, ${stem}.<kind>.${extension} with a kind the registry holds for ${layer} (Kinds.schema.ts); private means left out of the package's exports`
+
+  /** The refusal of a file under internal/ whose name already holds at the path it moves to: it moves, keeping its name. */
+  const kept = (file: string) =>
+    `err:   ${file} sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else: move it to the folder of its module, keeping its name ${A.lastNonEmpty(Str.split("/")(file))}; private means left out of the package's exports`
+
+  it.effect(
+    "holds src/internal/identity.ts in every UI package, and keeps internal/ unasked outside UI",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(ui, judged)
+      expect(printed(report)).toEqual([
+        "out: block-files:check OK  13 files in 10 packages, each ending a kind its layer holds and each block in the file its ending names"
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses any other file under internal/ in a web, the review kit, the client, the form package, the kit and an app's src/web",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...ui,
+          "packages/shop/web/src/internal/Items.rules.ts": "export const rule = 1\n",
+          "packages/review/src/internal/draft/words.ts": "export const words = 1\n",
+          "packages/client/src/internal/receipt.schema.ts": "export const receipt = 1\n",
+          "packages/foundation/ui-system/form/src/internal/errorMessage.ts": "export const message = 1\n",
+          "packages/foundation/ui-system/ui/src/internal/browser.ts": "export const browser = 1\n",
+          "apps/shop/src/web/internal/Shell.rules.ts": "export const rule = 1\n",
+          // Only src/internal/identity.ts is held: a module's own internal/ holds nothing, its identity.ts included.
+          "packages/shop/web/src/Items/internal/identity.ts": identity
+        },
+        judged
+      )
+      expect(report.failed).toBe(true)
+      expect(A.drop(printed(report), 1)).toEqual([
+        kept("apps/shop/src/web/internal/Shell.rules.ts"),
+        kept("packages/client/src/internal/receipt.schema.ts"),
+        kept("packages/foundation/ui-system/form/src/internal/errorMessage.ts"),
+        kept("packages/foundation/ui-system/ui/src/internal/browser.ts"),
+        refusal("packages/review/src/internal/draft/words.ts", "words", "ts", "the review kit"),
+        refusal("packages/shop/web/src/Items/internal/identity.ts", "identity", "ts", "a web"),
+        kept("packages/shop/web/src/internal/Items.rules.ts")
+      ])
+    })
+  )
+
+  const listed = "packages/review/src/internal/parts.tsx"
+  const reviewLedger = `packages/review/${blockFilesLedger}`
+  const held = { ...ui, [listed]: "export const Part = () => null\n", [reviewLedger]: json({ [listed]: 1 }) }
+
+  it.effect(
+    "holds a listed file at its number and refuses an unlisted one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const kept = yield* inTree(held, onBranch({}))
+      expect(printed(kept)).toEqual([
+        `out: block-files:check OK  14 files in 10 packages, each ending a kind its layer holds and each block in the file its ending names, but the 1 file ${blockFilesLedger} lists, each at its number`
+      ])
+      const added = yield* inTree(
+        held,
+        onBranch({ after: { "packages/review/src/internal/sizing.ts": "export const size = 1\n" } })
+      )
+      expect(A.drop(printed(added), 1)).toEqual([
+        refusal("packages/review/src/internal/sizing.ts", "sizing", "ts", "the review kit")
+      ])
+    })
+  )
+
+  it.effect(
+    "takes a file's line off once it leaves internal/, and moves it with a rename git sees",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const gone = yield* inTree(held, onBranch({ commands: [["git", "rm", "-q", listed]] }))
+      expect(A.drop(printed(gone), 1)).toEqual([
+        `err:   ${listed}  is in ${reviewLedger} but the law reads no file at that path (deleted, ignored or out of its reach): take its line off, so a new file at its path inherits nothing`
+      ])
+      const to = "packages/review/src/Grid/Parts.component.tsx"
+      const moved = yield* inTree(
+        held,
+        onBranch({
+          commands: [
+            ["mkdir", "-p", "packages/review/src/Grid"],
+            ["git", "mv", listed, to]
+          ]
+        })
+      )
+      expect(A.drop(printed(moved), 1)).toEqual([
+        `err:   ${listed}  is in ${reviewLedger} but was moved to ${to}: move its line to ${to}, or take it off if ${to} breaks the rule no more`
+      ])
+    })
+  )
+
+  // A rule added later counts in the same number: here a web file under internal/ that also picks an event's class by
+  // name, which `pickedByName` refuses in every package of a context.
+  it.effect(
+    "adds every line that names a file to its number, whatever rule said it, and names the new ones when it grew",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const file = "packages/shop/web/src/internal/draft.ts"
+      const webLedger = `packages/shop/web/${blockFilesLedger}`
+      const one = { ...ui, [file]: "export const draft = 1\n", [webLedger]: json({ [file]: 1 }) }
+      const grew = yield* inTree(
+        one,
+        onBranch({ after: { [file]: 'import { Event } from "./Opened.event.ts"\nexport const draft = Event\n' } })
+      )
+      expect(A.drop(printed(grew), 1)).toEqual([
+        refusal(file, "draft", "ts", "a web"),
+        `err:   ${file}:1 imports Event by name from ./Opened.event.ts: import the file whole, \`import * as Opened from "./Opened.event.ts"\`, and write Opened.Event`,
+        `err:   ${file}  breaks the rule in 2 places, more than the 1 ${blockFilesLedger} holds it to: a listed file may only lose places. Fix the new ones`
+      ])
+    })
+  )
+
+  it("says a listed file that breaks the law no more is to come off, and one that lost a line is to be lowered", () => {
+    const file = "packages/review/src/internal/parts.tsx"
+    const line = BlockFilesFinding.cases.Unkind.make({ file, says: "sits in an internal/ folder", write: "move it" })
+    expect(heldToLedger([], { ledger: { [file]: 1 }, read: [file] })).toEqual([
+      BlockFilesFinding.cases.Standing.make({
+        file,
+        grew: false,
+        words: `is listed in ${blockFilesLedger} but breaks the rule no more: take its line off`
+      })
+    ])
+    expect(heldToLedger([line], { ledger: { [file]: 2 }, read: [file] })).toEqual([
+      BlockFilesFinding.cases.Standing.make({
+        file,
+        grew: false,
+        words: `breaks the rule in 1 places, fewer than the 2 ${blockFilesLedger} holds it to: lower its number to 1`
+      })
+    ])
+    // A file the law did not read is left to ledgerAgainst, which says so once.
+    expect(heldToLedger([line], { ledger: { [file]: 1, "gone.ts": 1 }, read: [file] })).toEqual([])
+  })
+
+  it.effect(
+    "refuses a ledger that rose above main's, or lists a file main does not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const raised = yield* inTree(held, onBranch({ after: { [reviewLedger]: json({ [listed]: 2 }) } }))
+      expect(A.drop(printed(raised), 1)).toEqual([
+        `err:   ${listed}  breaks the rule in 1 places, fewer than the 2 ${blockFilesLedger} holds it to: lower its number to 1`,
+        `err:   ${listed}  is held at 2 in ${reviewLedger}, above the 1 main holds it to: a number only falls`
+      ])
+      const sizing = "packages/review/src/internal/sizing.ts"
+      const added = yield* inTree(
+        held,
+        onBranch({ after: { [sizing]: "export const size = 1\n", [reviewLedger]: json({ [listed]: 1, [sizing]: 1 }) } })
+      )
+      expect(A.drop(printed(added), 1)).toEqual([
+        `err:   ${sizing}  is in ${reviewLedger} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       ])
     })
   )

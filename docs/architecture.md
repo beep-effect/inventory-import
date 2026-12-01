@@ -410,7 +410,8 @@ packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as comman
                         a layer may load, and that a domain and a contract export by one pattern key for each kind they
                         open, `"./*.event": "./src/*.event.ts"`, never a key for one file; screens: every package with
                         screens in both stylesheet lists; block-files: every file of every package outside
-                        `internal/` ending in a kind its layer holds, from the registry of kinds
+                        `internal/` (in a UI package, outside `src/internal/identity.ts`) ending in a kind its layer
+                        holds, from the registry of kinds
                         (`commands/Laws/Kinds.schema.ts`, "The kind of a file" below), every block of a model in the
                         file its ending names (an event beside its view or stream, a rejection beside its saga or the
                         aggregate or decision that returns it, never a command or an event in an aggregate's or a
@@ -455,8 +456,10 @@ which layers may hold each, and names no file by its path. Every package has a l
 `beep.layer` of its `package.json`, an app by its folder, and the rest by that field or their family (the kernel, a
 driver, the client, the review kit, the infrastructure, the ontology, a tool, a library). `bun run beep laws block-files` refuses
 a file whose ending its layer does not hold, an ending that is no kind, and a file with no ending outside a library.
-Three kinds of file are not asked: one under `internal/`, which is its package's own; a library's file named for its module,
-as Effect's are (`Csv.ts`); and one vendored from beep-effect. The endings in use, counted from `git ls-files` under
+Three kinds of file are not asked: one under `internal/`, which is its package's own, but in a UI package (a slice's web
+package, the client, the review kit, the kit, the form package, an app's `src/web/`), where `src/internal/` holds
+`identity.ts` and nothing else and every other file under an `internal/` folder in it is refused against `ledgers/block-files.json`; a library's file
+named for its module, as Effect's are (`Csv.ts`); and one vendored from beep-effect. The endings in use, counted from `git ls-files` under
 each package's `src`, tests, `internal/` and vendored files left out:
 
 | Layer | Packages | Endings its files have today, with their count | Held, no file yet |
@@ -506,8 +509,11 @@ written or by the pattern, to its file, and the file's ending is its kind: a por
 policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,
 rules, data and state the same way (`exportedBy`), each only once the app reads a file of it; `packages/catalog/web`
 opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
-`@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files; no law reads a web
-package's keys against the registry yet (`goals/ui-grammar`, step 6). Every other package keeps a key for each file it exports (`@inventory/client/Api`, `@inventory/ui/Theme`).
+`@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files.
+`bun run beep laws pattern-keys` reads every UI package's keys against the registry as `laws boundaries` reads a
+domain's; the exact keys the UI packages keep today (`@inventory/client/Api`, `@inventory/ui/Theme`) are each
+package's `ledgers/pattern-keys.json`, which shrinks package by package (`goals/ui-grammar`, steps 8 to 13). A host, a
+driver and a foundation package keep a key for each file they export, which no law reads.
 
 A package with screens is named in two lists, or its classes are missing from the stylesheet and only the look is
 wrong: an `@source` line in `src/web/index.css` (development) and `screenPackages` in `vite.config.ts` (the build).

@@ -22,15 +22,18 @@ import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { ConfirmPlanExpired } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
@@ -78,6 +81,7 @@ const staged = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
+      Layer.provide(ConfirmPlanStoreMemory),
       Layer.provide(itemRowsMemory),
       Layer.provide(Layer.succeedContext(drafts))
     )
@@ -164,15 +168,25 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
         }
       | NotOpen
       | ReviewMovedOn
+      | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotClosed
+      | ItemsStillBeingWritten
       | RpcClientError.RpcClientError,
       Scope.Scope
     > {
       const { member, server, applied, commitCount } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
+      yield* server.MarkItemsWritten({
+        importId,
+        plan: plan.planId,
+        created: plan.created,
+        updated: plan.updated,
+        skipped: []
+      })
       yield* member.ReopenImport({ importId, seen: 1 }).pipe(Effect.flatMap(applied))
       const before = commitCount()
       const refused = yield* Effect.flip(server.RemoveImport({ importId, seen: 2 }))
@@ -220,8 +234,10 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ConsistencyTimeout
       | NotOpen
       | ReviewMovedOn
+      | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotImported
       | ItemsStillBeingWritten
@@ -241,6 +257,16 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
         skipped: []
       })
       yield* server.TakeBackImport({ importId, seen: 1, kept: 0, keptReplaced: 0 }).pipe(Effect.flatMap(applied))
+      // A reopen waits for the take-back's walk to be recorded.
+      yield* server.MarkItemsTakenBack({
+        importId,
+        takeBack: 2,
+        removed: plan.created,
+        restored: 0,
+        kept: 0,
+        keptReplaced: 0,
+        keptRows: []
+      })
       yield* member.ReopenImport({ importId, seen: 2 }).pipe(Effect.flatMap(applied))
       const reopened = yield* activity
       expect(reopened).toEqual(
@@ -284,15 +310,25 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ConsistencyTimeout
       | NotOpen
       | ReviewMovedOn
+      | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotClosed
+      | ItemsStillBeingWritten
       | RpcClientError.RpcClientError,
       Scope.Scope
     > {
       const { member, server, applied, activity } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
+      yield* server.MarkItemsWritten({
+        importId,
+        plan: plan.planId,
+        created: plan.created,
+        updated: plan.updated,
+        skipped: []
+      })
       yield* member.ReopenImport({ importId, seen: 1 }).pipe(Effect.flatMap(applied))
       const lines = yield* activity
       expect(lines).toEqual(

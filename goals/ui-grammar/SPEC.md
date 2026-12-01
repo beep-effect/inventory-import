@@ -58,7 +58,7 @@ Private means absent from the package's `exports`. A test sits in `test/<Module>
 | `.screen.tsx` | one component, the screen; no other component, no atom built | `<Stem>` |
 | `.component.tsx` | components only, a flat compound | `<Stem>` and names that start with it (`PageHeader`, `PageHeaderTitle`); props as `<Component>Props` |
 | `.atoms.ts` | atoms, write atoms and functions that answer an atom | no suffix; a noun to read, a verb to write, `...Of` for a keyed one (made with `perKey`), `...Scope` for a scoped one |
-| `.runtime.ts` | the atom runtime, a factory of a kit of atoms, an Effect that works through the registry | in a slice `<Context>Client` and `<context>Api` |
+| `.runtime.ts` | the atom runtime, a factory of a kit of atoms, a function or an Effect that works through the registry | in a slice's root file `<Context>Client` and `<context>Api`; in a module's, free names |
 | `.state.ts` (web) | one machine | `State`, `Message`, `Intent`, `initial`, `update`, with the state's own cases; read whole as `<Stem>State` |
 | `.value.ts` | one exported shape, with its helpers and the lists only it uses | the stem |
 | `.rules.ts` | functions that ask for no service; a sentence builder is `...Sentence` | free |
@@ -110,25 +110,29 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
 
 - [ ] A test pins every stored key and stored shape the moves touch, and it passes unchanged on the last pull
   request (`bun run test`).
-- [ ] The pilot's notices: `packages/catalog/web/src/Notices/` holds the values, the rules, the atoms and
+- [x] The pilot's notices: `packages/catalog/web/src/Notices/` holds the values, the rules, the atoms and
   `KeptNotices.component.tsx`, read by the app through pattern keys with a `.tsx` target; the type-check, the Vite
   build and the tests pass (`bun run check`). Seen in the headless browser: a notice after another tab takes up
   rows, then dismissed.
-- [ ] The pilot's `PageHeader`: a flat compound with its skeleton in the same file. Seen in the headless browser on
+- [x] The pilot's `PageHeader`: a flat compound with its skeleton in the same file. Seen in the headless browser on
   the People and the Items pages, at desk and at phone width: the title, the line while loading and loaded, the
   actions under the title on a phone.
 - [ ] Each UI kind's row of `Kinds.schema.ts` states what its file holds, and `bun run beep laws block-files`
   refuses a file that holds something else. Its ledger is empty.
-- [ ] `git ls-files 'packages/*/web/src/internal' packages/client/src/internal packages/review/src/internal
-  'packages/foundation/ui-system/*/src/internal'` lists `identity.ts` files only.
+- [ ] `git ls-files 'packages/*/web/src/internal/**' packages/client/src/internal packages/review/src/internal
+  'packages/foundation/ui-system/*/src/internal/**'` lists `identity.ts` files only, and `bun run beep laws
+  block-files` holds it with an empty ledger. (The command as first written listed nothing for its two patterns,
+  which match no file below a folder.)
 - [ ] No `.screen.tsx` declares a second component, and every component a `.component.tsx` exports is named for its
   stem; the law's ledger is empty.
 - [ ] No atom is built outside a `.atoms.ts` or a `.runtime.ts` file, and `Atom.family` is called only in the
   foundation package that holds `perKey`; the law's ledger is empty.
-- [ ] Every web `.state.ts` exports `State`, `Message`, `initial` and `update`; the upload's and the item editor's
-  transitions are in `update`, their tests passing.
+- [ ] Every web `.state.ts` exports `State`, `Message`, `Intent`, `initial` and `update` and is read whole as
+  `<Stem>State`, [as the decision says](../../explorations/module-taxonomy/decisions/2026-11-29-a-web-state-file-has-one-shape.md);
+  the upload's and the item editor's transitions are in `update`, their tests passing.
 - [ ] Every UI package's `exports` are pattern keys, but for the exceptions the law names (the vendored files, the
-  stylesheets, the test helper, the test fixtures); `bun run beep laws exports` passes.
+  stylesheets, the test helper, the test fixtures); `bun run beep laws pattern-keys` passes with an empty ledger,
+  and `bun run beep laws exports` passes.
 - [ ] The shared browser package exists, made by `create-package --family foundation --kind browser`; the app
   installs one page runtime; no `browser.ts` is written twice.
 - [ ] The four conventions hold by law: `<Component>Props`, `on<X>` a function, `test/<Module>/`, `...Words` a table.
@@ -143,19 +147,8 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
 Found by the dry run and not asked yet. Each is asked by dialog at the step that meets it, not before, since the
 pilot tells more than a guess would.
 
-- Which kinds the review region, the client, the kit and the app's web folder open. A slice's web package
-  [opens seven](../../explorations/ideal-architecture/decisions/2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads.md).
-- What a module's runtime file may hold: the pilot's `Notices/Notices.runtime.ts` holds two plain functions that
-  work through the registry, under their own names, where the kinds table names `<Context>Client` and `<context>Api`.
-- When a function that answers a title and a text (`noticeWords`) takes the name the words convention gives, since
-  three tests call it by its name.
-- Which files may sit at the root of a package that has module folders: only those whose stem is the context's
-  name, as in the domain, or others too.
-- A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named
-  components that a `.data.ts` names, or a `.tsx` form of `data` and `atoms`.
-- Where a tagged error of a UI package lives when what fails with it is no rule.
 - What `update` answers: a record `{ state, intents }`, which keeps the draft a rename, or a tuple.
-- The name of the shared browser package.
+- Whether the unsafe-asserts ledger (a count by reason) carries a split, when a step splits a file it lists.
 
 Each has its reading and its options in research
 [05](../../explorations/module-taxonomy/research/05-catalog-web-placed.md),
@@ -183,6 +176,21 @@ In `explorations/module-taxonomy/decisions/`:
 - [a UI shape is a file for each exported shape](../../explorations/module-taxonomy/decisions/2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape.md)
 - [four smaller conventions join](../../explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md)
 - [the UI grammar is a goal, built pilot first](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-grammar-is-a-goal-built-pilot-first.md)
+- [the UI grammar stands as the pilot shows it](../../explorations/module-taxonomy/decisions/2026-11-30-the-ui-grammar-stands-as-the-pilot-shows-it.md),
+  with [a module's runtime file holds free-named registry functions](../../explorations/module-taxonomy/decisions/2026-11-30-a-modules-runtime-file-holds-free-named-registry-functions.md),
+  [the page header keeps its content part](../../explorations/module-taxonomy/decisions/2026-11-30-the-page-header-keeps-its-content-part.md)
+  and [noticeWords is renamed with catalog-web](../../explorations/module-taxonomy/decisions/2026-11-30-noticewords-is-renamed-with-catalog-web.md)
+- for step 6's laws: [only the context's own files sit at a module package's root](../../explorations/module-taxonomy/decisions/2026-11-30-only-the-contexts-own-files-sit-at-a-module-packages-root.md),
+  [every test sits in a module's folder](../../explorations/module-taxonomy/decisions/2026-11-30-every-test-of-a-module-package-sits-in-a-modules-folder.md),
+  [the atoms law reads source, not tests](../../explorations/module-taxonomy/decisions/2026-11-30-the-atoms-law-reads-source-not-tests.md),
+  [the words law reads values only](../../explorations/module-taxonomy/decisions/2026-11-30-the-words-law-reads-values-only.md),
+  [the web state shape is a law from step 6](../../explorations/module-taxonomy/decisions/2026-11-30-the-web-state-shape-is-a-law-from-step-6.md),
+  [a lazy screen constant is a second component](../../explorations/module-taxonomy/decisions/2026-11-30-a-lazy-screen-constant-is-a-second-component.md)
+  [a capitalised function drawn as JSX is a component](../../explorations/module-taxonomy/decisions/2026-11-30-a-capitalised-function-drawn-as-jsx-is-a-component.md),
+  [a table's cells are named components a data file names](../../explorations/module-taxonomy/decisions/2026-11-30-a-tables-cells-are-named-components-a-data-file-names.md),
+  [a UI tagged error sits beside the code that fails with it](../../explorations/module-taxonomy/decisions/2026-11-30-a-ui-tagged-error-sits-beside-the-code-that-fails-with-it.md),
+  [a skeleton is held by its name, not a slot](../../explorations/module-taxonomy/decisions/2026-11-30-a-skeleton-is-held-by-its-name-not-a-slot.md)
+  and [a flat package's tests stay flat](../../explorations/module-taxonomy/decisions/2026-11-30-a-flat-packages-tests-stay-flat.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
 
@@ -194,3 +202,9 @@ In `explorations/ideal-architecture/decisions/`, since each changes a rule of th
 - [shared browser code lives in one foundation package](../../explorations/ideal-architecture/decisions/2026-11-29-shared-browser-code-lives-in-one-foundation-package.md)
   and [create-package offers a foundation kind, browser](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-offers-a-foundation-kind-browser.md)
 - [a moved file's ledger entries follow it and never grow](../../explorations/ideal-architecture/decisions/2026-11-29-a-moved-files-ledger-entries-follow-it-and-never-grow.md)
+  with [a carried line's reach is held by review](../../explorations/ideal-architecture/decisions/2026-11-30-a-carried-ledger-lines-reach-is-held-by-review.md)
+  and [a carried line names sources of its own law](../../explorations/ideal-architecture/decisions/2026-11-30-a-carried-ledger-line-names-sources-of-its-own-law.md)
+- [a ledger may rise once, in the pull request that adds a rule to its law](../../explorations/ideal-architecture/decisions/2026-11-30-a-ledger-may-rise-once-when-its-law-reads-a-new-rule.md)
+- [each UI package opens the kinds others read of it](../../explorations/ideal-architecture/decisions/2026-11-30-each-ui-package-opens-the-kinds-others-read-of-it.md)
+  and [the client's TestWorld is a named exception](../../explorations/ideal-architecture/decisions/2026-11-30-the-clients-testworld-is-a-named-exception.md)
+- [the shared browser package is @beep/browser](../../explorations/ideal-architecture/decisions/2026-11-30-the-shared-browser-package-is-beep-browser.md)

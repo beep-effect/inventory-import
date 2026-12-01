@@ -112,7 +112,6 @@ const copied = [
   "tsconfig.base.json",
   "tsconfig.config.json",
   "vitest.shared.ts",
-  "vitest.retries.ts",
   ".oxfmtrc.json",
   ".oxlintrc.assertions.jsonc",
   ".oxlintrc.atoms.jsonc",
@@ -217,6 +216,12 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
     concurrency: 1,
     discard: true
   })
+  const domainTurbo = yield* repo.text(repo.join(repo.root, "packages/pricing/domain/turbo.json"))
+  const rootVitestInputs = A.filter(Str.split("\n")(domainTurbo), Str.includes('"$TURBO_ROOT$/vitest.'))
+  expect(A.map(rootVitestInputs, Str.trim)).toStrictEqual([
+    '"$TURBO_ROOT$/vitest.shared.ts"',
+    '"$TURBO_ROOT$/vitest.shared.ts"'
+  ])
   const made = yield* Effect.forEach(
     requests,
     (request) => targetOf(requestOf(request)).pipe(Effect.fromResult, Effect.orDie, Effect.map(folderOf)),

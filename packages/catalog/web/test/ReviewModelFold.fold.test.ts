@@ -23,6 +23,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
@@ -379,7 +380,12 @@ const NobodyAsked = Layer.sync(SessionLookup, () => {
   return SessionLookup.of({ verdictOf, memberNow })
 })
 const story = Story.make(Catalog, {
-  layer: CatalogHandlers.pipe(Layer.provide(NobodyAsked), Layer.provide(itemRowsMemory), Layer.provide(draftRowsMemory))
+  layer: CatalogHandlers.pipe(
+    Layer.provide(NobodyAsked),
+    Layer.provide(ConfirmPlanStoreMemory),
+    Layer.provide(itemRowsMemory),
+    Layer.provide(draftRowsMemory)
+  )
 })
 type Step = Parameters<typeof story>[number]
 const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "mem_dana", role: "editor", agent: O.none() })

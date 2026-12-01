@@ -54,7 +54,7 @@ import type { Forbidden } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 
-import { as, dana, marcus, runsOf, stage, stagedTableOf } from "./support.ts"
+import { as, confirmPress, dana, marcus, runsOf, stage, stagedTableOf, takeBackPress } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
@@ -246,7 +246,7 @@ const played = Effect.fnUntraced(function* (
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make(
-            { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { ...confirmPress(), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -258,10 +258,11 @@ const played = Effect.fnUntraced(function* (
     const kept = yield* Ref.get(stocks)
     yield* O.match(A.last(kept), {
       onNone: () => Effect.void,
-      onSome: Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<void, ImportNotFound | Forbidden> {
+      onSome: Effect.fnUntraced(function* (
+        id: ImportId
+      ): Effect.fn.Return<void, DraftBusy | DraftMoved | ImportNotFound | Forbidden> {
         yield* Ref.set(stocks, A.dropRight(kept, 1))
-        const done = yield* imports.get({ params: { id } }).pipe(as(marcus))
-        yield* imports.takeBack({ params: { id }, payload: { confirms: done.takeBack.confirms } }).pipe(as(marcus))
+        yield* imports.takeBack({ params: { id }, payload: takeBackPress() }).pipe(as(marcus))
       })
     })
   })
@@ -271,7 +272,7 @@ const played = Effect.fnUntraced(function* (
       .commit({
         params,
         payload: ConfirmRequest.make(
-          { revision: now.revision, madeOn: {}, set: {}, clear: [] },
+          { ...confirmPress(), revision: now.revision, madeOn: {}, set: {}, clear: [] },
           { disableChecks: true }
         )
       })

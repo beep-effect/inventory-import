@@ -99,7 +99,7 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
   }> = []
   return registryOnTime({
     ...registryStart,
-    writesRetried: true,
+    retryWrites: true,
     time,
     endpoints: {
       imports: {

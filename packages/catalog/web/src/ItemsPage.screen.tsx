@@ -28,7 +28,7 @@ import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/valu
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
-import { answerOf, perKey } from "@inventory/client/Api"
+import { answerOf, apiNow, perKey, registryOf } from "@inventory/client/Api"
 import { loadChunk } from "@inventory/client/Chunk"
 import { member } from "@inventory/client/MemberAtoms"
 import { sayError } from "@inventory/client/SayError"
@@ -36,7 +36,13 @@ import { hasRole } from "@inventory/kernel/Role"
 import { Code } from "@inventory/ui/Code"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 import { NotSet } from "@inventory/ui/NotSet"
-import { PageHeader } from "@inventory/ui/PageHeader"
+import {
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderContent,
+  PageHeaderLine,
+  PageHeaderTitle
+} from "@inventory/ui/PageHeader"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { navigate } from "@inventory/ui/Route"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
@@ -391,11 +397,14 @@ const VendorsCell = ({ row }: CellProps) => {
     </span>
   )
 }
-const AddedCell = ({ row }: CellProps) => (
-  <span title={`${when(row.original.createdAt)} · ${row.original.createdBy}`}>
-    {day(row.original.createdAt)} · {row.original.createdBy}
-  </span>
-)
+const AddedCell = ({ row }: CellProps) => {
+  const registry = useAtomValue(registryOf)
+  return (
+    <span title={`${when(row.original.createdAt)} · ${row.original.createdBy}`}>
+      {day(row.original.createdAt, apiNow(registry))} · {row.original.createdBy}
+    </span>
+  )
+}
 
 /**
  * The columns of the Items table for an editor or a viewer, made once when the page's code loads. What the Filter
@@ -696,8 +705,9 @@ export function ItemsPage() {
   const leftOut = wordsLeftOut(searched)
   // While searching with no order chosen, the line says how the rows are ordered: no heading shows it.
   const order = searching && A.isReadonlyArrayEmpty(query.sorting) ? ", best matches first" : ""
+  // The header's line: a bar of its own height while the count is on its way, nothing once the page failed.
   const line = O.match(total, {
-    onNone: () => O.match(page.error, { onNone: () => O.some<"loading">("loading"), onSome: () => O.none() }),
+    onNone: () => (O.isNone(page.error) ? <PageHeaderLine loading /> : null),
     onSome: (total) => {
       const counted = O.match(all, {
         onNone: () => `${whole.format(total)} ${total === 1 ? "item" : "items"}`,
@@ -706,8 +716,10 @@ export function ItemsPage() {
             ? `${whole.format(total)} of ${whole.format(all)} items`
             : `${whole.format(total)} ${total === 1 ? "item" : "items"}`
       })
-      return O.some(
-        `${counted}${total > 0 ? order : ""}${leftOut > 0 ? `; searched by the first ${maxSearchWords} words` : ""}`
+      return (
+        <PageHeaderLine>
+          {`${counted}${total > 0 ? order : ""}${leftOut > 0 ? `; searched by the first ${maxSearchWords} words` : ""}`}
+        </PageHeaderLine>
       )
     }
   })
@@ -768,14 +780,18 @@ export function ItemsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader
-        title="Items"
-        {...O.match(line, { onNone: () => ({}), onSome: (line) => ({ line }) })}
-        // A viewer cannot import: the button would lead to a screen that says so.
-        {...(canImport
-          ? { actions: <Button onClick={() => navigate("/", { replace: false })}>Import a file</Button> }
-          : {})}
-      />
+      <PageHeader>
+        <PageHeaderContent>
+          <PageHeaderTitle>Items</PageHeaderTitle>
+          {line}
+        </PageHeaderContent>
+        {/* A viewer cannot import: the button would lead to a screen that says so. */}
+        {canImport ? (
+          <PageHeaderActions>
+            <Button onClick={() => navigate("/", { replace: false })}>Import a file</Button>
+          </PageHeaderActions>
+        ) : null}
+      </PageHeader>
       {O.isSome(page.error) ? (
         <div className="px-4 sm:px-9">
           <Alert variant="destructive">

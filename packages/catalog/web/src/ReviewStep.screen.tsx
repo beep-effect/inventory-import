@@ -9,6 +9,8 @@ import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-re
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { TriangleAlertIcon } from "lucide-react"
@@ -17,11 +19,9 @@ import { toast } from "sonner"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
@@ -33,7 +33,8 @@ import { toastCause } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
 import { rowName } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import type { Problem, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import type { Problem, ReviewColumn } from "@inventory/review/ReviewTypes"
+import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { Activity } from "@inventory/review/ReviewTypes"
 import { isNarrow } from "@inventory/ui/ContentWidth"
 import { navigate } from "@inventory/ui/Route"
@@ -43,10 +44,27 @@ import { Button } from "@inventory/ui/components/button"
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { catalogRuntime } from "./Catalog.runtime.ts"
+import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import type { HeldBack } from "./Draft.state.ts"
 import { DraftEvent, LinePick } from "./Draft.state.ts"
 import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
-import { matchColumn, suggestFixes } from "./Imports.atoms.ts"
+import { followMatchReviewOf, importView, suggestFixes } from "./Imports.atoms.ts"
+import {
+  dismissLiveReviewRefusal,
+  followLiveReview,
+  liveReview,
+  liveReviewDecisions,
+  liveReviewHistory,
+  liveReviewLines,
+  liveReviewPress,
+  liveReviewReady,
+  liveReviewRefusals,
+  liveReviewState,
+  liveReviewWaiting,
+  retryLiveReview,
+  settleLiveReview
+} from "./LiveReview.atoms.ts"
+import { dismissModelMatchNoticeOf, modelMatchNoticesOf } from "./MatchNotices.atoms.ts"
 import {
   ReviewLocal,
   confirmHeldBack,
@@ -54,6 +72,7 @@ import {
   dismissTakeBack,
   draftEvents,
   followDraft,
+  followModelDraft,
   importStopped,
   regionEpoch,
   reviewInput,
@@ -95,19 +114,44 @@ const cellEditor = (input: { readonly row: ReviewRow; readonly column: string; r
       : O.none()
 
 /** The review of every row with the decisions shown: the same pure review the server runs at the confirm. */
-const currentReview = perKey((id: ImportId) =>
+const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly modeled: boolean }) =>
   Atom.readable((get) => {
-    const input = get(reviewInput(id))
-    const decisions = get(shownDecisions(id))
+    const source = get(reviewInput(id))
+    const saved = modeled ? AsyncResult.value(get(liveReview(id))) : O.none()
+    const input = modeled
+      ? O.map(O.all({ input: source, at: saved }), ({ input, at }) => ({
+          ...input,
+          choices: at.choices,
+          storedItems: at.storedItems,
+          createdIds: at.createdIds,
+          suggestions: at.suggestions
+        }))
+      : source
+    const decisions = get(modeled ? liveReviewDecisions(id) : shownDecisions(id))
     if (O.isNone(input) || O.isNone(decisions)) return O.none()
     const current = review({ ...input.value, decisions: decisions.value })
+    const rows = toRegionRows(current, decisions.value)
     return O.some({
       current,
-      rows: toRegionRows(current, decisions.value),
+      rows: O.match(saved, {
+        onNone: () => rows,
+        onSome: ({ decisions, namesByChange }) => {
+          const names: Readonly<Record<string, string>> = R.fromEntries(
+            A.getSomes(
+              A.map(decisions, ({ row, holds }) =>
+                O.map(R.get(namesByChange, String(holds)), (name) => [row, name] as const)
+              )
+            )
+          )
+          return A.map(rows, (row) => ReviewRow.make({ ...row, decidedBy: R.get(names, row.id) }))
+        }
+      }),
       columns: regionColumns(current.mapping, current.unusedColumns, input.value.table)
     })
   })
-)
+
+const currentReview = perKey((id: ImportId) => reviewFor({ id, modeled: false }))
+const currentLiveReview = perKey((id: ImportId) => reviewFor({ id, modeled: true }))
 
 // What the region is given that never changes, each as the atom it takes.
 const kindsAtom = Atom.make(regionKinds)
@@ -127,7 +171,27 @@ const columnsOf = perKey((id: ImportId) =>
   Atom.map(currentReview(id), (worked) => O.match(worked, { onNone: () => noColumns, onSome: (now) => now.columns }))
 )
 
+const liveRowsOf = perKey((id: ImportId) =>
+  Atom.map(currentLiveReview(id), (worked) => O.match(worked, { onNone: () => noRows, onSome: (now) => now.rows }))
+)
+const liveColumnsOf = perKey((id: ImportId) =>
+  Atom.map(currentLiveReview(id), (worked) =>
+    O.match(worked, { onNone: () => noColumns, onSome: (now) => now.columns })
+  )
+)
+const modelBacked = perKey((id: ImportId) =>
+  Atom.readable((get) => {
+    const view = AsyncResult.value(get(importView(id)))
+    return O.exists(get.self<boolean>(), (wasModeled) => wasModeled) || O.exists(view, (read) => O.isSome(read.press))
+  })
+)
+
+const noLiveReview = Atom.make(undefined)
+const noWaiting = Atom.make(0)
+
 /** The check the region runs on a row as the person types: the review's own, for one row. */
+const modelLookingOnly = perKey((id: ImportId) => Atom.readable((get) => get(lookingOnly) || !get(liveReviewReady(id))))
+
 const recheckOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
     O.map(get(reviewInput(id)), (input) => {
@@ -178,37 +242,35 @@ export function ReviewStep(props: {
 
 function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTable; readonly canImport: boolean }) {
   const { view, table } = props
+  const modeled = useAtomValue(modelBacked(view.id)) || O.isSome(view.press)
   const [local, setLocal] = useAtom(reviewLocal(view.id))
   const happened = useAtomSet(draftEvents(view.id))
   const epoch = useAtomValue(regionEpoch(view.id))
-  const worked = useAtomValue(currentReview(view.id))
+  const worked = useAtomValue(modeled ? currentLiveReview(view.id) : currentReview(view.id))
   const recheckRead = useAtomValue(recheckOf(view.id))
   const given = regionGiven(view.id)(epoch)
 
   // Follows the import's draft while this screen is open (`followDraft`): where it starts, and a newer draft.
-  useAtomMount(followDraft(view.id))
+  useAtomMount(modeled ? followModelDraft(view.id) : followDraft(view.id))
+  useAtomMount(modeled ? followLiveReview(view.id) : noLiveReview)
+  useAtomMount(modeled ? followMatchReviewOf(view.id) : noLiveReview)
+  const modelWaiting = useAtomValue(modeled ? liveReviewWaiting(view.id) : noWaiting)
+  const modelReady = useAtomValue(liveReviewReady(view.id))
+  const retryModel = useAtomSet(retryLiveReview(view.id))
+  const settleModel = useAtomSet(settleLiveReview(view.id))
 
-  // The person picked a file column for a field the headings left without one, from inside the review.
   const registry = useAtomValue(registryOf)
-  const matching = useAtomValue(matchColumn).waiting
-  const match = (pick: { readonly field: Field; readonly column: number }, done: () => void) => {
-    // True between a match made on this screen and the new view it returns, so the update is not announced as
-    // someone else's.
-    happened(DraftEvent.cases.MatchStarted.make({}))
-    press({
-      registry,
-      write: matchColumn,
-      value: { id: view.id, field: pick.field, column: O.some(pick.column) },
-      ended: (exit) => {
-        happened(DraftEvent.cases.MatchEnded.make({}))
-        done()
-        Exit.match(exit, {
-          onSuccess: () => undefined,
-          onFailure: (cause) => toastCause(cause, { lead: O.none() })
-        })
-      }
-    })
-  }
+  const { open, matching, match } = useColumnMatch({ id: view.id, table })
+  const reviewMatching = O.flatMap(AsyncResult.value(useAtomValue(liveReview(view.id))), (read) =>
+    A.last(read.columnsAt)
+  )
+  const canMatch =
+    props.canImport &&
+    modeled &&
+    modelReady &&
+    !matching &&
+    modelWaiting === 0 &&
+    O.exists(open, (state) => O.exists(reviewMatching, ({ matching }) => state.matching === matching))
   // Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person.
   const suggesting = useAtomValue(suggestFixes).waiting
   const suggest = () =>
@@ -229,10 +291,33 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   // written; the screen then takes the newer picture and says so above the review, until the person confirms again.
   const committing = useAtomValue(confirmingImport(view.id))
   const heldBack = useAtomValue(confirmHeldBack(view.id))
-  const notSaved = useAtomValue(rowsNotSaved(view.id))
+  const legacyNotSaved = useAtomValue(rowsNotSaved(view.id))
+  const notSaved = modeled ? modelWaiting : legacyNotSaved
   const takenBack = useAtomValue(takeBackLines(view.id))
   const dismiss = useAtomSet(dismissTakeBack(view.id))
-  const commit = () => happened(DraftEvent.cases.ConfirmPressed.make({}))
+  const notices = useAtomValue(modelMatchNoticesOf(view.id))
+  const dismissNotice = useAtomSet(dismissModelMatchNoticeOf(view.id))
+  const matchNotices = modeled
+    ? A.map(notices, ({ key, text }) => ({ key, text, dismiss: () => dismissNotice(key) }))
+    : A.map(takenBack, ({ taken, text }) => ({
+        key: `${taken.revision}:${taken.field}:${taken.kind}`,
+        text,
+        dismiss: () => dismiss(taken)
+      }))
+  const commit = () => {
+    if (modeled) {
+      if (!registry.get(liveReviewReady(view.id)) || registry.get(liveReviewWaiting(view.id)) > 0) return
+      const aligned = O.all({
+        read: liveReview(view.id).peek(registry),
+        press: O.flatMap(importView(view.id).peek(registry), (view) => view.press)
+      })
+      if (!O.exists(aligned, ({ read, press }) => read.place.change === press.seen)) {
+        importView(view.id).askAgain(registry, O.none())
+        return
+      }
+    }
+    happened(DraftEvent.cases.ConfirmPressed.make({}))
+  }
 
   if (O.isNone(worked) || O.isNone(recheckRead)) return <ReviewSkeleton title={`Review ${view.fileName}`} />
   const { current } = worked.value
@@ -277,8 +362,8 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             key={suggestion.id}
             variant="outline"
             size="xs"
-            disabled={matching}
-            onClick={() => match({ field: suggestion.field, column: suggestion.column }, () => {})}
+            disabled={!canMatch}
+            onClick={() => match({ field: suggestion.field, column: O.some(suggestion.column) })}
           >
             Use column “{suggestion.heading}” for {fieldLabels[suggestion.field]}
           </Button>
@@ -338,11 +423,16 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
           <LinesAsking
             id={view.id}
             canDecide={props.canImport}
-            onSettle={(picks) => happened(DraftEvent.cases.Settled.make({ picks }))}
+            modeled={modeled}
+            onSettle={(picks) => (modeled ? settleModel(picks) : happened(DraftEvent.cases.Settled.make({ picks })))}
           />
+          {modeled ? <ReviewRefusals id={view.id} /> : null}
           <NotImportedYet why={heldBack} />
-          <NotSavedYet rows={notSaved} onSaveAgain={() => happened(DraftEvent.cases.SaveAgain.make({}))} />
-          <MatchTakeBacks taken={takenBack} onDismiss={dismiss} />
+          <NotSavedYet
+            rows={notSaved}
+            onSaveAgain={() => (modeled ? retryModel() : happened(DraftEvent.cases.SaveAgain.make({})))}
+          />
+          <MatchTakeBacks taken={matchNotices} />
           <ReaderWarnings table={table} />
         </>
       }
@@ -351,12 +441,13 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         key={`${view.id}:${epoch}`}
         title={`Review ${view.fileName}`}
         noun={["item", "items"]}
-        columns={given.columns}
-        rows={given.rows}
+        columns={modeled ? liveColumnsOf(view.id) : given.columns}
+        rows={modeled ? liveRowsOf(view.id) : given.rows}
         // The decisions with their undo are this import's own atom: the region hands it the state after every press,
         // and the write saves them.
-        decisions={given.decisions}
-        onState={given.decisions}
+        decisions={modeled ? liveReviewState(view.id) : given.decisions}
+        onState={modeled ? liveReviewState(view.id) : given.decisions}
+        {...(modeled ? { onAct: liveReviewPress(view.id), history: liveReviewHistory(view.id) } : {})}
         unticked={given.unticked}
         problemKinds={kindsAtom}
         words={wordsAtom}
@@ -374,25 +465,28 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         cellEditor={cellEditor}
         explain={(flagged) => <WhyFlagged rows={flagged} current={current} />}
         ruleFixes={ruleFixesAtom}
-        readOnly={lookingOnly}
+        readOnly={modeled ? modelLookingOnly(view.id) : lookingOnly}
         readOnlyNote="View only. An editor can import."
         importNote="Each row becomes a new item. A SKU already there is skipped; if its values differ, you choose to keep or replace it."
         // Reopened after it created its items: with nothing more to add, the person can still close it again.
         {...(A.isReadonlyArrayNonEmpty(view.createdRows) ? { closingLabel: "Close this import" } : {})}
         importing={committing}
-        onMatchColumn={(columnId, source) => {
-          O.map(
-            O.all({
-              column: A.findFirst(table.columns, (candidate) => candidate.label === source),
-              field: A.findFirst(fields, (candidate) => candidate === columnId)
-            }),
-            ({ column, field }) => {
-              // The server decides what this new match takes back and the review follows its answer.
-              const working = toast.loading(`Matching ${column.label}`)
-              match({ field, column: column.index }, () => toast.dismiss(working))
+        {...(canMatch
+          ? {
+              onMatchColumn: (columnId: string, source: string) => {
+                O.map(
+                  O.all({
+                    column: A.findFirst(table.columns, (candidate) => candidate.label === source),
+                    field: A.findFirst(fields, (candidate) => candidate === columnId)
+                  }),
+                  ({ column, field }) => {
+                    const working = toast.loading(`Matching ${column.label}`)
+                    match({ field, column: O.some(column.index), done: () => toast.dismiss(working) })
+                  }
+                )
+              }
             }
-          )
-        }}
+          : {})}
         onShowMatching={() => navigate(importAddress(view.id, "match"), { replace: false })}
         emptyAction={
           <Button
@@ -448,6 +542,33 @@ function NotSavedYet(props: { readonly rows: number; readonly onSaveAgain: () =>
   )
 }
 
+/** A group or history press that is waiting on a refusal leaves its sentence at the review. */
+function ReviewRefusals(props: { readonly id: ImportId }) {
+  const narrow = useAtomValue(isNarrow)
+  const refusals = useAtomValue(liveReviewRefusals(props.id))
+  const dismiss = useAtomSet(dismissLiveReviewRefusal(props.id))
+  if (A.isReadonlyArrayEmpty(refusals)) return null
+  return (
+    <Alert role="status" className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}>
+      <TriangleAlertIcon aria-hidden />
+      <AlertDescription>
+        <ul className="flex flex-col gap-2">
+          {A.map(refusals, ({ commandId, sentence, dismiss: dismissible }) => (
+            <li key={commandId} className="flex flex-wrap items-center gap-2">
+              <span>{sentence}</span>
+              {dismissible ? (
+                <Button variant="outline" size="xs" onClick={() => dismiss(commandId)}>
+                  Dismiss
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 /** How many lines of one kind are shown on one import's review, until it is left. */
 const linesShownOf = Atom.family((_key: string) => Atom.make(linesAtOnce))
 
@@ -476,10 +597,11 @@ const goToLine = refCallback(goThere)
 function LinesAsking(props: {
   readonly id: ImportId
   readonly canDecide: boolean
+  readonly modeled: boolean
   readonly onSettle: (picks: ReadonlyArray<LinePick>) => void
 }) {
   const narrow = useAtomValue(isNarrow)
-  const lines = useAtomValue(reviewLines(props.id))
+  const lines = useAtomValue(props.modeled ? liveReviewLines(props.id) : reviewLines(props.id))
   const stopped = useAtomValue(importStopped(props.id))
   const groups = lineGroups({ lines, canDecide: props.canDecide })
   if (!A.isReadonlyArrayNonEmpty(groups)) return null
@@ -576,8 +698,7 @@ function LinesOf(props: {
  * line stays until the person dismisses it, or every row of it was decided again.
  */
 function MatchTakeBacks(props: {
-  readonly taken: ReadonlyArray<{ readonly taken: MatchTakeBack; readonly text: string }>
-  readonly onDismiss: (taken: MatchTakeBack) => void
+  readonly taken: ReadonlyArray<{ readonly key: string; readonly text: string; readonly dismiss: () => void }>
 }) {
   const narrow = useAtomValue(isNarrow)
   if (!A.isReadonlyArrayNonEmpty(props.taken)) return null
@@ -594,13 +715,10 @@ function MatchTakeBacks(props: {
       </AlertTitle>
       <AlertDescription>
         <ul className="flex flex-col gap-2">
-          {A.map(props.taken, ({ taken, text }) => (
-            <li
-              key={`${taken.revision}:${taken.field}:${taken.kind}`}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1"
-            >
+          {A.map(props.taken, ({ key, text, dismiss }) => (
+            <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="min-w-0">{text}</span>
-              <Button variant="outline" size="xs" onClick={() => props.onDismiss(taken)}>
+              <Button variant="outline" size="xs" onClick={dismiss}>
                 Dismiss
               </Button>
             </li>

@@ -42,6 +42,7 @@ import * as ImportRemoved from "./events/ImportRemoved.event.ts"
 import * as ImportReopened from "./events/ImportReopened.event.ts"
 import * as ImportStaged from "./events/ImportStaged.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
+import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
@@ -54,8 +55,10 @@ import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
  * case holds, and `changes`, the number of its last change. It declares no events of its own, so it emits each event
  * it applies unchanged, and a screen settles its own act by the `commandId` on the event's envelope.
  *
- * `ImportStatus.computed` holds its two readers of that state: `confirmStands`, whether a confirm was made and not
- * taken back since, and `hasGroupInForce`, whether an act on a group of rows is still in force.
+ * `ImportStatus.computed` holds its three readers of that state: `confirmStands`, whether a confirm was made and not
+ * taken back since; `hasGroupInForce`, whether an act on a group of rows is still in force; and
+ * `itemsBeingTakenBack`, whether the last take-back's walk of the items is still running, so the Result step says the
+ * import is being taken back until its numbers are there (Benjamin, 2026-11-30).
  *
  * **Gotchas**
  *
@@ -83,6 +86,7 @@ export class ImportStatus extends Domain.View(
       ImportConfirmed: ImportConfirmed.evolve,
       ItemsWritten: ItemsWritten.evolve,
       ImportTakenBack: ImportTakenBack.evolve,
+      ItemsTakenBack: ItemsTakenBack.evolve,
       ImportReopened: ImportReopened.evolve,
       ImportRemoved: ImportRemoved.evolve
     },
@@ -92,7 +96,8 @@ export class ImportStatus extends Domain.View(
     // so a change to one needs no new `version`.
     computed: {
       confirmStands: ImportState.confirmStands,
-      hasGroupInForce: ImportState.hasGroupInForce
+      hasGroupInForce: ImportState.hasGroupInForce,
+      itemsBeingTakenBack: ImportState.itemsBeingTakenBack
     },
     // The library's count of changes to what the view computes, 0 by default (`@alchemy.run/domain/src/View.ts:260`).
     // The view has never been deployed, so nothing is rebuilt from an earlier version. Once a deploy is kept, raise

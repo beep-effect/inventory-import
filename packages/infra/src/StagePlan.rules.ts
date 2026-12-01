@@ -17,30 +17,24 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import type { SettingSource, StagePlan, TestPassword } from "./Stage.schema.ts"
+import type { SettingSource } from "./Stage.schema.ts"
 import {
   AccessEmails,
   CollectorAddress,
-  NotGiven,
-  OnWorkersDev,
   PersonalPlan,
-  PersonalStageName,
   PreviewPlan,
-  PreviewStageName,
   ProductionPlan,
-  ProductionStageName,
   StageKind,
+  StagePlan,
   StagingPlan,
-  StagingStageName,
   TestPlan,
-  TestStageName,
-  production
+  collectorEndpoints
 } from "./Stage.schema.ts"
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("StagePlan")
 
-export { production } from "./Stage.schema.ts"
+export { production, testPasswordOf } from "./Stage.schema.ts"
 
 /**
  * The stage name is none of: `prod`, `staging`, `pr-<number>`, `test_<user>`, `dev_<user>`.
@@ -70,34 +64,17 @@ export declare namespace UnknownStage {
   }
 }
 
-// Each kind's names, as its case of the plan holds them: the schema is the one place a name pattern is written.
-const kinds: ReadonlyArray<readonly [(stage: string) => boolean, StageKind]> = [
-  [S.is(ProductionStageName), "production"],
-  [S.is(StagingStageName), "staging"],
-  [S.is(PreviewStageName), "preview"],
-  [S.is(TestStageName), "test"],
-  [S.is(PersonalStageName), "personal"]
-]
-
 /**
  * What kind of stage a name is, when it is one.
  *
  * @example kindOf("pr-42") // Result.succeed("preview")
  * @example kindOf("live_ben") // Result.fail(UnknownStage)
  */
-export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> => {
-  for (const [isOf, kind] of kinds) if (isOf(stage)) return Result.succeed(kind)
-  return Result.fail(UnknownStage.make({ stage }))
-}
-
-const nowhere = NotGiven.make({})
-
-// Decision of 2026-11-26: staging and production read a collector from their environment; unset, nothing is sent.
-const collector = {
-  to: "collector",
-  address: "TELEMETRY_COLLECTOR_URL",
-  authorization: "TELEMETRY_COLLECTOR_AUTHORIZATION"
-} as const
+export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
+  Result.fromOption(
+    A.findFirst(StageKind.literals, (kind) => S.is(StagePlan.cases[kind].fields.stage)(stage)),
+    () => UnknownStage.make({ stage })
+  )
 
 /**
  * The plan of a stage.
@@ -106,41 +83,15 @@ const collector = {
  * @example planFor("pr-42") // preview: workers.dev, the test organizations and accounts, sign-up closed, no model key
  */
 export const planFor = (stage: string): Result.Result<StagePlan, UnknownStage> =>
-  Result.map(kindOf(stage), (kind): StagePlan => {
-    // A stage that is not production: the test organizations and accounts, sign-up closed, no model key.
-    const rehearsal = {
-      stage,
-      address: OnWorkersDev.make({}),
-      seeds: ["organizations", "accounts"] as const,
-      modelKey: nowhere,
-      signUp: nowhere,
-      access: nowhere,
-      telemetry: { to: "nowhere" } as const
-    }
-    return StageKind.match(kind, {
-      production: () =>
-        ProductionPlan.make({
-          address: { at: "hostname", ...production },
-          seeds: [],
-          modelKey: { from: "environment", variable: "OPENROUTER_API_KEY" },
-          signUp: { from: "environment", variable: "SIGN_UP" },
-          access: nowhere,
-          telemetry: collector
-        }),
-      // Decision of 2026-11-26: a preview answers only the emails its environment names, behind Cloudflare Access.
-      preview: () =>
-        PreviewPlan.make({ ...rehearsal, access: { from: "environment", variable: previewAccessVariable } }),
-      staging: () =>
-        StagingPlan.make({
-          ...rehearsal,
-          stage: "staging",
-          signUp: { from: "environment", variable: "SIGN_UP" },
-          telemetry: collector
-        }),
-      test: () => TestPlan.make(rehearsal),
-      personal: () => PersonalPlan.make(rehearsal)
+  Result.map(kindOf(stage), (kind): StagePlan =>
+    StageKind.match(kind, {
+      production: () => ProductionPlan.make({}),
+      preview: () => PreviewPlan.make({ stage }),
+      staging: () => StagingPlan.make({}),
+      test: () => TestPlan.make({ stage }),
+      personal: () => PersonalPlan.make({ stage })
     })
-  })
+  )
 
 /**
  * The variable a preview's deploy reads the previews' one test-account password from.
@@ -148,23 +99,6 @@ export const planFor = (stage: string): Result.Result<StagePlan, UnknownStage> =
  * @category constants
  */
 export const previewPasswordVariable = "PREVIEW_TEST_ACCOUNT_PASSWORD"
-
-/**
- * Where a stage's test accounts get their password. The password written in the repository opens them only on a
- * developer's own machine (decision "infra, the test accounts' password"). A test stage, deployed by hand, mints
- * its own. A preview, deployed by a workflow whose log is public, is given the one password every preview shares,
- * which its reviewer already holds (decision "infra, a preview's password"); staging, deployed the same way, takes
- * that same password.
- *
- * @example testPasswordOf(planOfPreview) // "given"
- * @example testPasswordOf(planOfStaging) // "given"
- * @example testPasswordOf(planOfTestStage) // "minted"
- * @example testPasswordOf(planOfProduction) // "none": it has no test account
- */
-export const testPasswordOf = (plan: StagePlan): TestPassword => {
-  if (!plan.deployed || !A.contains(plan.seeds, "accounts")) return "none"
-  return plan.kind === "preview" || plan.kind === "staging" ? "given" : "minted"
-}
 
 /**
  * A preview was deployed without the password its test accounts take.
@@ -218,10 +152,9 @@ export const givenTestPassword = <Password>(input: {
   readonly stage: string
   readonly given: O.Option<Password>
 }): Result.Result<Password, MissingPreviewPassword> =>
-  O.match(input.given, {
-    onNone: () => Result.fail(MissingPreviewPassword.make({ stage: input.stage, variable: previewPasswordVariable })),
-    onSome: Result.succeed
-  })
+  Result.fromOption(input.given, () =>
+    MissingPreviewPassword.make({ stage: input.stage, variable: previewPasswordVariable })
+  )
 
 /**
  * The variable a preview's deploy reads the emails that may open it from: the `preview` environment's secret, which
@@ -288,10 +221,7 @@ export declare namespace MissingSignUpList {
  * @category rules
  */
 export const givenSignUpList = <List>(given: O.Option<List>): Result.Result<List, MissingSignUpList> =>
-  O.match(given, {
-    onNone: () => Result.fail(MissingSignUpList.make({ variable: signUpVariable })),
-    onSome: Result.succeed
-  })
+  Result.fromOption(given, () => MissingSignUpList.make({ variable: signUpVariable }))
 
 /**
  * A preview deployed with no list of who may open it, or with one that is no list of emails. Stopped: a preview
@@ -463,8 +393,7 @@ export const telemetryFor = <Secret>(input: {
       Result.succeed(
         O.some({
           collector: address,
-          traces: `${address}/v1/traces`,
-          logs: `${address}/v1/logs`,
+          ...collectorEndpoints(address),
           authorization: input.authorization
         })
       )
@@ -552,10 +481,7 @@ export declare namespace MissingPreviewToken {
  * @example givenPreviewToken(O.none()) // Result.fail(MissingPreviewToken)
  */
 export const givenPreviewToken = <Token>(given: O.Option<Token>): Result.Result<Token, MissingPreviewToken> =>
-  O.match(given, {
-    onNone: () => Result.fail(MissingPreviewToken.make({ variable: previewTokenVariable })),
-    onSome: Result.succeed
-  })
+  Result.fromOption(given, () => MissingPreviewToken.make({ variable: previewTokenVariable }))
 
 /**
  * The variable that deploys a stage without its model key on purpose, when set to `true`.

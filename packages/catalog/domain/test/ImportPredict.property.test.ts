@@ -38,6 +38,7 @@ import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rej
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
@@ -94,6 +95,7 @@ const Step = S.TaggedUnion({
   },
   MarkWritten: { who: Sender, plan: S.String },
   TakeBack: { who: Sender, seen: Off, kept: Small, keptReplaced: Small },
+  MarkTakenBack: { who: Sender },
   Reopen: { who: Sender, seen: Off },
   Remove: { who: Sender, seen: Off }
 })
@@ -115,6 +117,7 @@ type Refused =
   | Effect.Error<ReturnType<Clients["server"]["ConfirmImport"]>>
   | Effect.Error<ReturnType<Clients["server"]["MarkItemsWritten"]>>
   | Effect.Error<ReturnType<Clients["server"]["TakeBackImport"]>>
+  | Effect.Error<ReturnType<Clients["server"]["MarkItemsTakenBack"]>>
   | Effect.Error<ReturnType<Clients["member"]["ReopenImport"]>>
   | Effect.Error<ReturnType<Clients["server"]["RemoveImport"]>>
 
@@ -206,6 +209,23 @@ const actOf: {
     TakeBack: ({ kept, keptReplaced, seen }): Act => {
       const input = { importId, seen: last(seen), kept, keptReplaced }
       return { command: TakeBackImport.Command.make(input), send: (c, o) => c.server.TakeBackImport(input, o) }
+    },
+    MarkTakenBack: (): Act => {
+      // The walk of the import's last take-back, saying it removed and kept what the take-back did.
+      const taken = ImportState.guards.TakenBack(state)
+      const input = {
+        importId,
+        takeBack: ImportState.guards.Unstaged(state) || ImportState.guards.Removed(state) ? 0 : state.tookBackAt,
+        removed: taken ? state.removed : 0,
+        restored: 0,
+        kept: taken ? state.kept : 0,
+        keptReplaced: 0,
+        keptRows: []
+      }
+      return {
+        command: MarkItemsTakenBack.Command.make(input),
+        send: (c, o) => c.server.MarkItemsTakenBack(input, o)
+      }
     },
     Reopen: ({ seen }): Act => {
       const input = { importId, seen: last(seen) }
@@ -326,10 +346,12 @@ describe("Import.predict, against the memory host", () => {
         Step.cases.MarkWritten.make({ who: 0, plan: "confirm-2" }),
         // Nothing kept, so nothing stays in force and the import can be removed.
         Step.cases.TakeBack.make({ who: 0, seen: 2, kept: 0, keptReplaced: 0 }),
+        // Its items are put back before it is opened again.
+        Step.cases.MarkTakenBack.make({ who: 0 }),
         Step.cases.Reopen.make({ who: 0, seen: 2 }),
         Step.cases.Remove.make({ who: 0, seen: 2 })
       ])
-      expect(accepted).toBe(8)
+      expect(accepted).toBe(9)
     }, Effect.scoped)
   )
 

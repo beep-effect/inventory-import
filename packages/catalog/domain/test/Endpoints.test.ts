@@ -56,7 +56,7 @@ import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllow
 import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
-import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import type { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.port"
 import { CatalogMemoryRef, catalogMemory, catalogMemoryWith } from "@inventory/catalog-domain/Catalog.memory"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -75,7 +75,19 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
-import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
+import {
+  as,
+  confirmPress,
+  dana,
+  elena,
+  fiveLines,
+  marcus,
+  priya,
+  removePress,
+  stage,
+  tableOf,
+  takeBackPress
+} from "./support.ts"
 
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogMemory)
@@ -147,7 +159,7 @@ describe("an import, over the twins", () => {
         const confirmed = yield* imports
           .commit({
             params: { id },
-            payload: ConfirmRequest.make({ ...none, revision, madeOn: {} }, { disableChecks: true })
+            payload: ConfirmRequest.make({ ...confirmPress(), ...none, revision, madeOn: {} }, { disableChecks: true })
           })
           .pipe(as(marcus))
         const result = O.getOrThrow(confirmed.result)
@@ -180,7 +192,10 @@ describe("an import, over the twins", () => {
           imports
             .commit({
               params: { id },
-              payload: ConfirmRequest.make({ ...none, revision, madeOn: {} }, { disableChecks: true })
+              payload: ConfirmRequest.make(
+                { ...confirmPress(), ...none, revision, madeOn: {} },
+                { disableChecks: true }
+              )
             })
             .pipe(as(marcus)),
           AlreadyImported
@@ -235,7 +250,7 @@ describe("an import, over the twins", () => {
       "a take-back removes the untouched items, keeps and names the edited one, and a second press writes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | ImportNotFound,
+        DraftBusy | DraftMoved | Forbidden | ImportNotFound,
         | SecureRandom.SecureRandom
         | ImportStore
         | ItemStore
@@ -251,7 +266,7 @@ describe("an import, over the twins", () => {
         const before = yield* imports.get({ params: { id } }).pipe(as(marcus))
         expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([2, 1])
         expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["AAA-0001"])
-        const payload = { confirms: before.takeBack.confirms }
+        const payload = takeBackPress()
         const back = yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
         expect([back.status, O.map(back.result, (result) => result.takenBack), back.takeBack.keptCount]).toEqual([
           "takenBack",
@@ -299,7 +314,10 @@ describe("an import, over the twins", () => {
         yield* imports
           .commit({
             params: { id: first.id },
-            payload: ConfirmRequest.make({ ...none, revision: first.revision, madeOn: {} }, { disableChecks: true })
+            payload: ConfirmRequest.make(
+              { ...confirmPress(), ...none, revision: first.revision, madeOn: {} },
+              { disableChecks: true }
+            )
           })
           .pipe(as(marcus))
         const second = yield* stage(
@@ -316,6 +334,7 @@ describe("an import, over the twins", () => {
             params: { id: second.id },
             payload: ConfirmRequest.make(
               {
+                ...confirmPress(),
                 revision: second.revision,
                 madeOn: { "row-2": second.revision },
                 set: { "row-2": decisionFromFlags({ stored: "replace" }) },
@@ -366,6 +385,7 @@ describe("an import, over the twins", () => {
         | ImportView
         | AlreadyImported
         | DraftBusy
+        | DraftMoved
         | ImportNotFound
         | RevisionAhead
         | ImportKept
@@ -408,7 +428,7 @@ describe("an import, over the twins", () => {
         expect(cleared.revision).toBe(first.revision + 1)
         expect(cleared.changed).toBe(true)
         // Nothing of it is in the system, so it may be removed, once.
-        yield* imports.remove({ params }).pipe(as(marcus))
+        yield* imports.remove({ params, payload: removePress() }).pipe(as(marcus))
         yield* refusedAs(imports.get({ params }).pipe(as(marcus)), ImportNotFound)
         const got4 = yield* said("Removed an import")
         expect(got4).toEqual(["Marcus Oyelaran: Removed an import: five.csv: 5 rows, nothing had been imported"])
@@ -464,6 +484,7 @@ describe("an import, over the twins", () => {
               params,
               payload: ConfirmRequest.make(
                 {
+                  ...confirmPress(),
                   revision: view.revision,
                   madeOn: R.map(mine, () => view.revision),
                   set: mine,
@@ -489,6 +510,7 @@ describe("an import, over the twins", () => {
             params,
             payload: ConfirmRequest.make(
               {
+                ...confirmPress(),
                 revision: still.revision,
                 madeOn: R.map(mine, () => still.revision),
                 set: mine,
@@ -661,6 +683,25 @@ const request = (prompt: string) => ({
   payload: ViewRequest.make({ prompt, table: "Items", columns, searchable: false })
 })
 
+// A table at the catalog's limits: 40 columns, each select with 100 long values, too long a prompt for the model.
+const wideColumns: ColumnCatalog = [
+  ...columns,
+  ...A.makeBy(40 - columns.length, (i) =>
+    CatalogColumn.make({
+      id: `extra${i}`,
+      label: `Extra ${i}`,
+      type: "select",
+      sortable: false,
+      hideable: true,
+      operators: ["inArray"],
+      values: A.makeBy(100, (j) => `${Str.repeat(70)("v")} ${i}-${j}`)
+    })
+  )
+]
+const wideRequest = (prompt: string) => ({
+  payload: ViewRequest.make({ prompt, table: "Items", columns: wideColumns, searchable: false })
+})
+
 // A model that counts how often it is asked, and answers one sort.
 const sortChanges = [{ kind: "sort", column: "name", direction: "desc" }]
 const sortByName: unknown = { changes: sortChanges, cannot: "" }
@@ -704,7 +745,10 @@ layer(App)("stock-only edits", (it) => {
       yield* imports
         .commit({
           params: { id: ready.id },
-          payload: ConfirmRequest.make({ ...none, revision: ready.revision, madeOn: {} }, { disableChecks: true })
+          payload: ConfirmRequest.make(
+            { ...confirmPress(), ...none, revision: ready.revision, madeOn: {} },
+            { disableChecks: true }
+          )
         })
         .pipe(as(marcus))
       const items = yield* itemsEndpoints
@@ -752,7 +796,10 @@ layer(withCrypto(catalogMemory))("items pages", (it) => {
         yield* imports
           .commit({
             params: { id: view.id },
-            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+            payload: ConfirmRequest.make(
+              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
+              { disableChecks: true }
+            )
           })
           .pipe(as(actor))
       }
@@ -848,7 +895,10 @@ layer(Layer.fresh(App))("item facets", (it) => {
         yield* imports
           .commit({
             params: { id: view.id },
-            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+            payload: ConfirmRequest.make(
+              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
+              { disableChecks: true }
+            )
           })
           .pipe(as(actor))
       }
@@ -890,11 +940,12 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       const items = yield* itemsEndpoints
       const view = yield* stage(tableOf({ fileName: "two.csv", lines: A.take(fiveLines, 2) })).pipe(as(marcus))
       const params = { id: view.id }
-      const confirmed = yield* imports
+      yield* imports
         .commit({
           params,
           payload: ConfirmRequest.make(
             {
+              ...confirmPress(),
               revision: view.revision,
               madeOn: { "row-2": view.revision, "row-3": view.revision },
               set: {
@@ -920,7 +971,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
           payload: ItemEdit.make({ ...kept, name: "Oak Crate, edited" })
         })
         .pipe(as(marcus))
-      yield* imports.takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } }).pipe(as(marcus))
+      yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))
       const after = yield* takenBackBySku
       expect(after).toEqual({ "AAA-0001": false, "AAA-0002": true })
     })
@@ -1028,6 +1079,27 @@ describe("the table assistant, over the twins", () => {
       })
     )
   })
+
+  layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("a table too large for the model", (it) => {
+    it.effect(
+      "the rules answer at once and the day's one call is still there for the next request",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof assistantEndpoints>> {
+        const assistant = yield* assistantEndpoints
+        const before = yield* Ref.get(asked)
+        const wide = yield* assistant.view(wideRequest("sort by name descending")).pipe(as(priya))
+        assertTrue(Result.isSuccess(wide), "expected the rules to answer")
+        expect(wide.success.answeredBy).toEqual(AnsweredBy.cases.Rules.make({ reason: tooLarge }))
+        expect(wide.success.changes).toEqual(sortChanges)
+        const after = yield* Ref.get(asked)
+        expect(after).toBe(before)
+        const next = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
+        assertTrue(Result.isSuccess(next), "expected the model to answer")
+        assertTrue(AnsweredBy.guards.Model(next.success.answeredBy))
+        const afterNext = yield* Ref.get(asked)
+        expect(afterNext).toBe(before + 1)
+      })
+    )
+  })
 })
 
 // The handler checks the confirm's revision before it plans the write; another person's save can still land between
@@ -1078,7 +1150,10 @@ describe("a confirm another save overtakes after the handler checked its revisio
           imports
             .commit({
               params,
-              payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+              payload: ConfirmRequest.make(
+                { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
+                { disableChecks: true }
+              )
             })
             .pipe(as(marcus))
         )
@@ -1139,7 +1214,7 @@ describe("a revision the draft has not reached", () => {
             .commit({
               params,
               payload: ConfirmRequest.make(
-                { revision: view.revision + 1, madeOn: {}, set: {}, clear: [] },
+                { ...confirmPress(), revision: view.revision + 1, madeOn: {}, set: {}, clear: [] },
                 { disableChecks: true }
               )
             })
@@ -1200,6 +1275,7 @@ describe("an accept made before its column was matched again, over the twins", (
               params,
               payload: ConfirmRequest.make(
                 {
+                  ...confirmPress(),
                   revision: after.revision,
                   madeOn: { "row-2": view.revision },
                   set: accept,

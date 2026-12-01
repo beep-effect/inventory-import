@@ -85,6 +85,8 @@ export {
 } from "./internal/schema/vocabulary.ts"
 export { Activity, ActivitySource, ActivityStep, Fact } from "./internal/schema/activity.ts"
 export { ReviewWords } from "./internal/schema/words.ts"
+export type { HistoryBinding, HistoryPress } from "./internal/schema/history.ts"
+export { HistoryStep, ReviewHistory } from "./internal/schema/history.ts"
 export type { CellEditor, ReviewRegionProps, RowAction, Total } from "./internal/schema/props.ts"
 
 const $I = $ReviewId.create("ReviewRegion")
@@ -613,6 +615,11 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    decidedBy: S.String.pipe(
+      S.annotateKey({ description: "The recorded display name of the person whose decision the row holds" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     cells: Cells.pipe(
       S.annotateKey({ description: "The file's text by column id, formatted the way it should read." })
     ),
@@ -672,6 +679,7 @@ export declare namespace ReviewRow {
     readonly id: RowKey.Encoded
     readonly line: number
     readonly label?: string
+    readonly decidedBy?: string
     readonly cells: { readonly [column: string]: string }
     readonly applied?: ReadonlyArray<Fix.Encoded>
     readonly problem?: Problem.Encoded

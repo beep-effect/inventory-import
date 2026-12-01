@@ -12,6 +12,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -20,20 +21,23 @@ import * as S from "effect/Schema"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+import * as TestClock from "effect/testing/TestClock"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
-  DraftBusy,
   ImportNotFound,
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { AlreadyImported, DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
@@ -45,9 +49,12 @@ import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { itemsWritten, recorded } from "./support/model.ts"
+import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 const acceptComma = { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) }
@@ -105,6 +112,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
             params,
             payload: ConfirmRequest.make(
               {
+                ...pressed(staged),
                 revision: staged.revision,
                 madeOn: R.map(undoUnit, () => staged.revision),
                 set: undoUnit,
@@ -129,6 +137,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
           params,
           payload: ConfirmRequest.make(
             {
+              ...pressed(still),
               revision: still.revision,
               madeOn: R.map(undoUnit, () => still.revision),
               set: undoUnit,
@@ -252,7 +261,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
           .commit({
             params: { id: staged.id },
             payload: ConfirmRequest.make(
-              { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+              { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
               { disableChecks: true }
             )
           })
@@ -270,6 +279,143 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const made = madeOption.value
       expect(made.created).toBe(25)
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before + 25)
+    })
+  )
+})
+
+layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
+  it.effect(
+    "sent again with the same press after its answer was lost, it is answered as the first and writes once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports" | "items"> | Models
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const marcus = as("mem_marcus")
+      const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
+      const params = { id: staged.id }
+      const payload = ConfirmRequest.make(
+        { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
+      const first = yield* client.imports.commit({ params, payload }).pipe(marcus)
+      // The same press again, as a page sends it when the first answer never reached it.
+      const again = yield* client.imports.commit({ params, payload }).pipe(marcus)
+      expect([again.status, again.history]).toEqual([first.status, first.history])
+      expect(A.map(A.getSomes([again.result]), (result) => result.created)).toEqual([25])
+      expect((yield* client.items.list().pipe(marcus)).length).toBe(25)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
+      expect(A.map(events, (event) => [event.tag, event.commandId])).toEqual([
+        ["ImportStaged", staged.id],
+        ["ImportConfirmed", payload.commandId],
+        ["ItemsWritten", `items-written/${payload.commandId}`]
+      ])
+      expect(A.map(events, (event) => event.by)).toEqual([O.some("mem_marcus"), O.some("mem_marcus"), O.none()])
+    })
+  )
+
+  it.effect(
+    "pressed while the import's rows are one change behind, it is answered once they catch up; never, and it writes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | SqlError.SqlError
+      | ImportView
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const sql = yield* SqlClient.SqlClient
+      const marcus = as("mem_marcus")
+      // The import's rows held one change behind the model, as while `DraftRows` is still writing an act.
+      const behind = (id: string) => sql`UPDATE importDraft SET draftChange = draftChange - 1 WHERE id = ${id}`
+      const caughtUp = (id: string) => sql`UPDATE importDraft SET draftChange = draftChange + 1 WHERE id = ${id}`
+      const confirmOf = (view: ImportView) =>
+        client.imports
+          .commit({
+            params: { id: view.id },
+            payload: ConfirmRequest.make(
+              { ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(marcus)
+
+      // Confirmed and opened again: the model is past its first change, so the rows can be one behind it.
+      const reopened = Effect.fnUntraced(function* (
+        fileName: string
+      ): Effect.fn.Return<
+        ImportView,
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<typeof upload>>
+        | Effect.Error<ReturnType<typeof confirmOf>>,
+        TestApiNeeds<"imports" | "items"> | Models
+      > {
+        const staged = yield* upload({ client, table: yield* stage(new File([clean], fileName)) }).pipe(marcus)
+        yield* confirmOf(staged)
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+        return yield* client.imports.reopen({ params: { id: staged.id } }).pipe(marcus)
+      })
+      const confirms = (id: ImportId) =>
+        Effect.map(
+          recorded({ importId: id, memberId: "mem_marcus" }),
+          (events) => A.filter(events, (event) => event.tag === "ImportConfirmed").length
+        )
+      // The press's answer, with the test's clock moved on by the server's poll of the rows (25 ms) after each read of
+      // the database, so the server's reads land between the steps.
+      const answered = <A, E>(press: Fiber.Fiber<A, E>) =>
+        Effect.raceFirst(
+          Fiber.join(press),
+          Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), sql`SELECT 1`))
+        )
+
+      // Caught up within the bound: the confirm waits, then writes. The clock does not move until the rows catch up.
+      const waited = yield* reopened("items_clean.csv")
+      yield* behind(waited.id)
+      const pressedWhileBehind = yield* Effect.forkChild(confirmOf(waited))
+      const meanwhile = yield* client.imports.get({ params: { id: waited.id } }).pipe(marcus)
+      expect([meanwhile.status, yield* confirms(waited.id)]).toEqual(["open", 1])
+      yield* caughtUp(waited.id)
+      const confirmed = yield* answered(pressedWhileBehind)
+      expect([confirmed.status, yield* confirms(waited.id)]).toEqual(["imported", 2])
+
+      // Never caught up: after the server's 10 seconds it is refused as still saving, and nothing is written or recorded.
+      const stuck = yield* reopened("items_clean_2.csv")
+      yield* behind(stuck.id)
+      const pressedWhileStuck = yield* confirmOf(stuck).pipe(Effect.flip, Effect.forkChild)
+      const refused = yield* answered(pressedWhileStuck)
+      expect(S.is(DraftBusy)(refused)).toBe(true)
+      const still = yield* client.imports.get({ params: { id: stuck.id } }).pipe(marcus)
+      expect([still.status, yield* confirms(stuck.id)]).toEqual(["open", 1])
     })
   )
 })

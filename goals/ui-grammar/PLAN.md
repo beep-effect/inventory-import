@@ -21,12 +21,12 @@ A step's own census corrects them.
 | 0. Benjamin reads the goal | This pull request: the SPEC, the twenty-two decisions, the four reports | His word that the SPEC is what he decided. Nothing is built before it | done [his answer](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-grammar-spec-is-what-he-decided.md) |
 | 1. What is stored is pinned | A test for each stored key and stored shape the moves touch: the 14 literals of research 08, the notices' `_tag` values, the theme's bare word | The tests pass on `main` as it is, before any move | done [what is pinned](history/2026-11-30-step-1-what-is-stored.md) |
 | 2. The registry's batch | The holders of the batch decision in `Kinds.schema.ts`, each UI row's sentence of what its file holds; `internal/` of a UI package still unasked until its package's step | `bun run check`; no file renamed | done |
-| 3. Pilot: the notices | `packages/catalog/web/src/Notices/`: the values, the rules, the atoms, `KeptNotices.component.tsx`; the first pattern keys with a `.tsx` target, proven in the type-check, the Vite build and the tests | Seen on screen: a notice after another tab takes up rows, then dismissed. What the pattern key needed is written here | doing [the pilot](history/2026-11-30-step-3-the-notices-pilot.md) |
-| 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | todo |
-| 5. Benjamin reads the pilot | The two pilot pull requests; the open rulings the pilot met | The grammar stands or is corrected. His | todo |
+| 3. Pilot: the notices | `packages/catalog/web/src/Notices/`: the values, the rules, the atoms, `KeptNotices.component.tsx`; the first pattern keys with a `.tsx` target, proven in the type-check, the Vite build and the tests | Seen on screen: a notice after another tab takes up rows, then dismissed. What the pattern key needed is written here | done [the pilot](history/2026-11-30-step-3-the-notices-pilot.md) |
+| 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | done [the pilot](history/2026-11-30-step-4-the-page-header-pilot.md) |
+| 5. Benjamin reads the pilot | The two pilot pull requests; the open rulings the pilot met | The grammar stands or is corrected. His | done [his answer](../../explorations/module-taxonomy/decisions/2026-11-30-the-ui-grammar-stands-as-the-pilot-shows-it.md) |
 | 6. The laws | One law a pull request, each with a ledger of today's failures: what a UI file holds, `internal/` holds `identity.ts`, a screen's one component and a component's names, where an atom is built and `Atom.family`, an atom's names, pattern keys, the module folders a package lists, the four conventions | Each law refuses a new failure in a test; each ledger's count is written here | todo |
-| 7. The shared browser package | `create-package` learns the foundation kind `browser`; the package is made; the DOM and storage helpers, the page runtime and `perKey` move in; the three `browser.ts` copies and the kit's `PageRuntime.ts` go | The app installs one page runtime. Seen on screen: the app loads, a table sorts, a theme change is kept after a reload | todo |
-| 8. The kit's house files | 24 files: 7 move, 7 split, the endings of the batch; `Skeletons` splits, the review's and the upload's skeletons leave the kit; 4 hooks nothing calls are deleted; pattern keys | Seen on screen: the loading page of each screen, with the network held | todo |
+| 7. The shared browser package | `create-package` learns the foundation kind `browser`; the package is made, `@beep/browser`; the DOM and storage helpers, the page runtime and `perKey` move in; the three `browser.ts` copies and the kit's `PageRuntime.ts` go | The app installs one page runtime. Seen on screen: the app loads, a table sorts, a theme change is kept after a reload | todo |
+| 8. The kit's house files, and the form package | 24 files: 7 move, 7 split, the endings of the batch; `Skeletons` splits, the review's and the upload's skeletons leave the kit; 4 hooks nothing calls are deleted; pattern keys | Seen on screen: the loading page of each screen, with the network held | todo |
 | 9. The client | 18 files, flat: 7 split, the factories to `.runtime.ts`, `SayError` in three files; about 152 import lines elsewhere change | The tests; seen on screen: a refused save says its words | todo |
 | 10. The review region | 45 files into seven module folders; the two re-export files become values and rules files; `parts.tsx` splits; `onState` and `onAct` renamed | The tests; seen on screen: the review at desk and phone width, a decision, undo | todo |
 | 11. `packages/access/web` | Five module folders; People and Session split. After step 4 of the forms goal | Seen on screen: sign in, the People page, add a person | todo |
@@ -34,15 +34,46 @@ A step's own census corrects them.
 | 13. The app's web folder | `Shell/`, `Activity/`, `Gallery/` and the rest; `lib/`, `components/` and `pages/` go | Seen on screen: every page reached from the sidebar | todo |
 | 14. Close | The ledgers are empty; the documents say the grammar; the closing note | `bun run check:full` | todo |
 
+## Step 6, the laws in order
+
+The design of 2026-11-30 read the code and took a census for each law (four readers and a critic, nothing built).
+Each rule has one owner and each law its own check file and ledger. The laws meet in a handful of shared files
+(`docs/laws.md`, `docs/commands.md`, CI's ledger step, the commands' list), so the pull requests are stacked, each
+built on the one before and saying so in its body. A count is the law's own first run, with what `main` added before
+it merged; where a law is not built yet it is the design's.
+
+| Pull request | What it holds | Ledger today | Waits for | Status |
+| --- | --- | --- | --- | --- |
+| `ui-groundwork` | No law (#390): one list of which files are UI and which are vendored, one finder of a `.tsx` file's components, the law commands in name order | none | | done |
+| `ledger-carry` | No law (#395): a ledger line follows a split, held against the sum of its sources on `main`. Before step 8 | none | | done |
+| `block-files-internal` | In a UI package `src/internal/` holds `identity.ts` only; block-files gets its first ledger (#404) | 96 files | | done |
+| `event-props` | A prop named `on<X>` is a function, never an atom (#409) | 2 places in 1 file | `atom-names` | doing |
+| `atom-names` | No `...Atom` suffix; a keyed atom ends `Of`, a scoped one `Scope` (#408) | 49 names in 8 files | | doing |
+| `props-types` | An exported component takes `<Component>Props`, declared in its file; every capitalised function at the top of a UI `.tsx` is a component (#412) | 59 in 36 files | `event-props` | doing |
+| `component-names` | A screen declares one component, named for its stem, a lazy screen constant and a capitalised function counted; a component file's exports start with its stem | 53, and 10 more by his rulings | `props-types`, which changes the finder | todo |
+| `pattern-keys` | One pattern key for each kind a UI package opens; the key's maker gives `.tsx` for a screen and a component (#406) | 82 exact keys | | done |
+| `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts`; the client holds no word tables (#414) | 48 places in 27 files | `props-types` | doing |
+| `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` | about 70 files, 88 tests | | doing |
+| `block-files-state` | A web `.state.ts` exports the five names and is read whole; the ledger may rise once for a rule its law newly reads | 15 names, 75 picks | | todo |
+| `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives | about 158 places in 35 files | | doing |
+| `block-files-holds` | Each UI file's exports are what its kind's row says | not counted | `block-files-state` | todo |
+
+Three share `BlockFiles.check.ts` and one ledger a package, so they are built one after another. The rest are built
+side by side: each adds its script, its turbo task and its command where its name sorts.
+
 ## Current blocker
 
-None for step 4. Step 3's pull request waits for him to read it; step 5 (he reads the pilot) and each ruling under "Open, Benjamin's" in the SPEC are his.
+`main` has been red since 2026-11-30 (pull request 407, not this goal's: a property test of the catalog's host, the
+model against the review region, and the two-reviewers journey), so the four open step-6 pull requests (408, 409,
+412, 414) wait in the queue behind it: 408 fails the jobs `main` fails and no other. Every ruling step 6 and step 7 needed is answered
+(twenty-three by dialog on 2026-11-30, each a decision file the SPEC links). What `update` answers is asked at step
+12.
 
 ## How the steps merge
 
 Benjamin, by dialog on 2026-11-30: each step's pull request is queued to merge itself when its checks pass
 (`gh pr merge <n> --merge --auto --match-head-commit <sha>`), but the pilot's two (steps 3 and 4), which wait for
-him to read them (step 5).
+him to read them (step 5). He read them the same day and said both merge.
 
 ## What the dry run found that a step must not miss
 
@@ -82,3 +113,18 @@ him to read them (step 5).
 - Step 3, for step 6: the pattern key's maker writes a `.ts` target and its check compares the target exactly. Before
   the check reads a web package's keys, a kind whose file is `.tsx` (`screen`, `component`) gets a `.tsx` target from
   the maker, with a test; otherwise the law refuses the pilot's own key.
+- Step 4 (2026-11-30): the title and the line share their block through a part, `PageHeaderContent`, as shadcn's
+  `ItemContent` does; the root does not sort its children. `Views` has a file of its own, as Benjamin was shown, not
+  `PageHeaderViews` as the dry run proposed. Both are asked of him with the pilot.
+- Step 4: the house parts take children only, no `className`, so no screen restyles the header.
+- Step 4: the skeleton is drawn from the header's parts, which gave its title block `basis-60`. The shell then holds
+  a place for a page's action only for the person who gets one (an editor on Items, an admin on People), so the
+  skeleton matches each person's header on a phone.
+- Step 5 (2026-11-30): he said the grammar stands, with three rulings: a module's runtime file may hold free-named
+  functions and Effects that work through the registry; `PageHeaderContent` stays and `Views` is a file of its own;
+  `noticeWords` is renamed in step 12, and step 6's words law lists it in its ledger.
+- Step 6 (2026-11-30): `<Component>Props` is owned by `props-types`, `test/<Module>/` and `values/` by
+  `module-folders`, the web state names by `block-files-state`; no rule is read by two laws. The form package has no
+  step of its own in the dry run; it goes with the kit in step 8.
+- Step 6: the commits a lane's agent writes carry the trailer of the model that wrote them (Opus 5.5); the
+  orchestrator's carry Fable 5.2.

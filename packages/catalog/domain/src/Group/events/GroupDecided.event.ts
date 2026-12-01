@@ -5,6 +5,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -23,7 +24,11 @@ import * as GroupState from "../Group.state.ts"
  */
 export class Event extends Domain.Event(
   "GroupDecided",
-  { ...GroupState.act, under: Change },
+  {
+    ...GroupState.act,
+    under: Change,
+    byName: S.optional(S.String).annotateKey({ description: "The group author’s display name at the press" })
+  },
   { description: "One act on a group of rows was recorded: its rows, what it does to each, and whose it is" }
 ) {}
 

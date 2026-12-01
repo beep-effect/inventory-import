@@ -5,11 +5,17 @@
  */
 
 import * as A from "effect/Array"
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { RowDecision, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
@@ -89,3 +95,50 @@ export const queueReviewPress = (input: {
       return QueuedReviewAct.make({ commandId: input.commandId, command })
     })
   })
+
+type ReviewRead = Effect.Success<ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>>
+
+const sameDecision = S.toEquivalence(RowDecision)
+
+/** Capture what the Review snapshot showed when the member pressed. */
+export const queuePressOnReview = (input: {
+  readonly importId: ImportId
+  readonly commandId: RequestId
+  readonly read: ReviewRead
+  readonly press: Act
+}): Effect.Effect<QueuedReviewAct, S.SchemaError> => {
+  const { read, press } = input
+  const at = {
+    ...input,
+    opening: read.opening,
+    madeOn: O.match(A.last(read.columnsAt), { onNone: () => 0, onSome: ({ matching }) => matching }),
+    sawGroup: read.lastGroup,
+    seen: read.place.change,
+    saw: 0,
+    sawUndone: 0,
+    covered: false,
+    asItReads: false
+  }
+  return Act.match(press, {
+    group: () => queueReviewPress(at),
+    row: ({ row, decision }) => {
+      const own = R.get(read.own, row)
+      const instances = ReviewFold.Instances.make({
+        own: R.getSomes({ [row]: O.map(own, ({ change, decision }) => ReviewFold.Own.make({ change, decision })) }),
+        groups: A.map(read.groups, ({ change, parts }) => ReviewFold.GroupUnit.make({ change, parts, undoneAt: 0 }))
+      })
+      const covered = ReviewFold.coveredIn(instances, row)
+      const shown = O.match(ReviewFold.foldRow(instances, row), {
+        onNone: () => nothingDecided,
+        onSome: (value) => value
+      })
+      return queueReviewPress({
+        ...at,
+        saw: O.match(own, { onNone: () => 0, onSome: ({ change }) => change }),
+        sawUndone: O.match(R.get(read.undone, row), { onNone: () => 0, onSome: (change) => change }),
+        covered,
+        asItReads: covered && sameDecision(shown, toServerDecision(decision))
+      })
+    }
+  })
+}

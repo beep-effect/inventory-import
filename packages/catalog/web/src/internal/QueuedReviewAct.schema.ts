@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -13,6 +14,8 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { RequestId } from "@inventory/kernel/Ids"
+
+import { QueuedActRefused } from "./sendQueuedReviewAct.ts"
 
 const Command = S.Union([DecideRow.Command, UndoRowStep.Command, DecideGroup.Command, UndoGroup.Command]).pipe(
   S.toTaggedUnion("_tag"),
@@ -51,6 +54,11 @@ export declare namespace ReviewActState {
 export class ReviewActEntry extends S.Opaque<ReviewActEntry, { readonly brand: unique symbol }>()(
   S.Struct({
     act: QueuedReviewAct,
+    refusal: QueuedActRefused.pipe(
+      S.annotateKey({ description: "Why the model is holding this act" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     state: ReviewActState.annotateKey({
       description: "Whether the act waits to send, is sent, is held for a choice, or could not be saved"
     })
@@ -60,6 +68,7 @@ export class ReviewActEntry extends S.Opaque<ReviewActEntry, { readonly brand: u
 export declare namespace ReviewActEntry {
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
+    readonly refusal?: QueuedActRefused.Encoded
     readonly state: ReviewActState.Encoded
   }
 }

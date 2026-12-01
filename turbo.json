@@ -15,9 +15,8 @@
     // a result stored on one may be replayed on the other (goals/ci-speed).
     "envMode": "strict",
     // Let through and not hashed, because none of them changes whether a task passes:
-    // - `CI` and `GITHUB_ACTIONS`: Vitest refuses to write a new snapshot under CI, and a retried test is reported as
-    //   an annotation on GitHub's runner (vitest.retries.ts). The one task whose answer depends on `CI` is the
-    //   model's `verify`, which names it in its own `env`.
+    // - `CI` and `GITHUB_ACTIONS`: Vitest refuses new snapshots under CI and enables its GitHub Actions reporter on
+    //   GitHub's runner. The model's `verify` names `CI` in its own `env` because it affects the result.
     // - `VITEST_MAX_WORKERS`: how many workers a test run may start; CI gives one (docs/standards/engineering.md).
     // - `LEDGER_BASE`: the commit CI names for the laws with a ledger, which are never replayed.
     // - `JAVA_HOME` and `XDG_CACHE_HOME`: where the reasoner finds Java and keeps its jar; `reason` is never replayed.
@@ -56,13 +55,33 @@
       ],
       "outputs": []
     },
-    // Every block of a model is in the file its ending names, a file with a block's ending holds only that block, and
-    // `.command.ts` and `.external.ts` are kept for their block (`beep laws block-files`).
-    "//#block-files:check": {
+    // No exported name of a UI package's `.atoms.ts` ends in Atom, a keyed atom's ends in Of and a scoped one's in Scope
+    // (`beep laws atom-names`). Which packages are UI is read from their package.json, so those are inputs too.
+    "//#atom-names:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
       "inputs": [
-        "packages/**/package.json",
-        "packages/**/src/**/*.{ts,tsx}",
+        ".gitignore",
+        "{apps,packages}/**/*.atoms.{ts,tsx}",
+        "{apps,packages}/**/package.json",
         "!**/node_modules/**",
+        "**/ledgers/atom-names.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every block of a model is in the file its ending names, a file with a block's ending holds only that block,
+    // `.command.ts` and `.external.ts` are kept for their block, and in a UI package src/internal/ holds identity.ts
+    // and nothing else, but in the files its ledger names (`beep laws block-files`). It reads the app too.
+    "//#block-files:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "{apps,packages}/**/package.json",
+        "{apps,packages}/**/src/**/*.{ts,tsx,mts,cts}",
+        "packages/**/test/**/*.{ts,tsx,mts,cts}",
+        "!**/node_modules/**",
+        "**/ledgers/block-files.json",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
@@ -325,6 +344,23 @@
       ],
       "outputs": ["{apps,packages}/**/test/Encoded.types.test.ts", "!**/node_modules/**"]
     },
+    // Every prop named on<X> is a function, never an atom (`beep laws event-props`), but in the files its ledger names:
+    // every code file under apps/ and packages/ is an input, with its ledger and the law's own source.
+    "//#event-props:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "**/package.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/event-props.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every tsconfig that compiles files is named for fallow's type-aware pass, and nothing else is (goals/fallow).
     "//#fallow-projects:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
@@ -546,6 +582,19 @@
       ],
       "outputs": []
     },
+    // A UI package exports one pattern key for each kind it opens (`beep laws pattern-keys`), but the exact keys its
+    // ledger lists: every package.json is an input, with its ledger and the law's own source.
+    "//#pattern-keys:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "**/ledgers/pattern-keys.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // No home path or private folder is named in the scratchpad (`beep laws private-paths`): every file in it.
     "//#private-paths:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
@@ -571,6 +620,24 @@
         "!packages/**/{dist,.turbo}/**",
         "!.claude/worktrees/**",
         "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every exported component takes <Component>Props declared in its file (`beep laws props-types`), but in the files
+    // its ledger names: every .tsx of a UI package's src/ and an app's src/web/, which packages are UI read from each
+    // package.json, with its ledger and the law's own source.
+    "//#props-types:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.tsx",
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/props-types.json",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
@@ -918,6 +985,12 @@
       ],
       "outputs": []
     },
+    // Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts
+    // (`beep laws words`), but in the files its ledger names.
+    "//#words:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false
+    },
     // Its tests run that law with the root's own profile and the installed packages, whose deprecation notes they
     // expect word for word: the same installed manifests are inputs here. One of its tests reads the workflows GitHub
     // runs (test/DeployWorkflow.test.ts), so a change to a workflow alone runs the tests again and is never replayed.
@@ -938,7 +1011,6 @@
         "$TURBO_ROOT$/apps/*/turbo.json",
         "$TURBO_ROOT$/packages/**/turbo.json",
         "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vitest.retries.ts",
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
@@ -979,7 +1051,7 @@
     // it is replayed until one of them changes; it is in `bun run check:full`, not in `bun run check`.
     "fold": {
       "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
     // oxlint, and the design-system lint in packages with screens. A package's own lint profile is in its files; the
@@ -998,14 +1070,14 @@
     // machine, and part of `bun run check`. No `transit` edge: a proof reads the model's own files and the library, so
     // a package that has proofs names exactly those in its own turbo.json, and a proof is replayed until one changes.
     "prove": { "dependsOn": ["//#patches:installed"], "outputs": [] },
-    // The fast tests. Their limits and retries are the root's (vitest.shared.ts, vitest.retries.ts), which every
+    // The fast tests. Their limits are the root's (vitest.shared.ts), which every
     // package's vitest.config.ts imports. `PROPERTY_RUNS` gives the longest properties fewer runs on a pull request
     // (vitest.shared.ts), so it is in the hash: a result made at one count is never replayed at the other.
     // It too waits for `//#encoded:write`, so Vitest never collects a drift test while it is written.
     "test": {
       "dependsOn": ["transit", "//#encoded:write"],
       "env": ["PROPERTY_RUNS"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
     // A test that calls a real service on the network (`*.live.test.ts`: the breach check against Have I Been
@@ -1015,7 +1087,7 @@
     // imports, so like the fast tests they are replayed until one of those changes.
     "test:slow": {
       "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
     // A task with no script anywhere: depending on `^transit` folds every workspace dependency's source into a

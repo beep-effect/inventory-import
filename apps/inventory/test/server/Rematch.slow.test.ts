@@ -52,6 +52,7 @@ import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
+import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 const headings = [
@@ -166,7 +167,7 @@ const seeded = Effect.gen(function* () {
     .commit({
       params: { id: first.id },
       payload: ConfirmRequest.make(
-        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -232,7 +233,10 @@ const scenario = Effect.fn("scenario")(function* (input: {
     client.imports
       .commit({
         params: { id: saving.id },
-        payload: ConfirmRequest.make({ revision: afterSave.revision, madeOn, set, clear: [] }, { disableChecks: true })
+        payload: ConfirmRequest.make(
+          { ...pressed(afterSave), revision: afterSave.revision, madeOn, set, clear: [] },
+          { disableChecks: true }
+        )
       })
       .pipe(marcus)
   )
@@ -675,7 +679,7 @@ layer(TypedApp)("what a match took back from the stored decisions", (it) => {
         .commit({
           params,
           payload: ConfirmRequest.make(
-            { revision: matched.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(matched), revision: matched.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -936,7 +940,10 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make({ revision: after.revision, madeOn, set, clear: [] }, { disableChecks: true })
+          payload: ConfirmRequest.make(
+            { ...pressed(after), revision: after.revision, madeOn, set, clear: [] },
+            { disableChecks: true }
+          )
         })
         .pipe(marcus)
       expect(confirmed.status).toBe("imported")
@@ -1056,7 +1063,10 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
         client.imports
           .commit({
             params,
-            payload: ConfirmRequest.make({ revision: saved.revision, madeOn, set, clear: [] }, { disableChecks: true })
+            payload: ConfirmRequest.make(
+              { ...pressed(saving), revision: saved.revision, madeOn, set, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(marcus)
       )
@@ -1176,7 +1186,7 @@ layer(TypedApp)("a Replace made after a match before moves were kept, and stored
         .commit({
           params,
           payload: ConfirmRequest.make(
-            { revision: other.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(other), revision: other.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })

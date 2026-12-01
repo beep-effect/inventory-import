@@ -130,7 +130,8 @@ describe("the Items table's address", () => {
   it.effect(
     "a typed filter waits for a pause of 300 ms, showing what was typed meanwhile",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The data table library uses one-timer for its filter debounce.
+      // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
+      // (@inventory/ui's components/data-table/data-table-state.ts).
       yield* libraryClockFaked
       const { store, leave } = table(true)
       store.onColumnFiltersChange([typed("was")])
@@ -149,7 +150,8 @@ describe("the Items table's address", () => {
   it.effect(
     "a change of page writes a waiting filter first, then the page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The data table library uses one-timer for its filter debounce.
+      // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
+      // (@inventory/ui's components/data-table/data-table-state.ts).
       yield* libraryClockFaked
       const { store, leave } = table(true)
       store.onColumnFiltersChange([typed("wash")])
@@ -164,7 +166,8 @@ describe("the Items table's address", () => {
   it.effect(
     "a filter waiting when the table leaves the screen is never written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The data table library uses one-timer for its filter debounce.
+      // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
+      // (@inventory/ui's components/data-table/data-table-state.ts).
       yield* libraryClockFaked
       const { store, leave } = table(true)
       store.onColumnFiltersChange([typed("wash")])

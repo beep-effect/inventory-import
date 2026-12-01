@@ -521,6 +521,10 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
       </ItemHeader>
       <ItemContent className="min-w-0">
         <ItemTitle>{name}</ItemTitle>
+        {O.match(view.row.decidedBy, {
+          onNone: () => null,
+          onSome: (name) => <span className="text-xs text-muted-foreground">Changed by {name}</span>
+        })}
         <ItemDescription>
           {O.match(subject, {
             onNone: () => contextOf(view, props.columns, undefined),

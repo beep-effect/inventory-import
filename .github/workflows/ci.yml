@@ -152,12 +152,12 @@ jobs:
       # A push to main runs every law again with `--force`, as `rest` does its tasks.
       - name: The root laws
         run: bun run beep check laws -- ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
-      # The eight laws with a ledger, again, against the base the step above named: in the check above they compared
+      # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
         if: ${{ !cancelled() && steps.base.outputs.ledger_base != '' }}
-        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#defaults:check //#waits:check --continue --concurrency=2
+        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#atom-names:check //#block-files:check //#dual:check //#event-props:check //#readonly:check //#fast-refresh:check //#pattern-keys:check //#props-types:check //#defaults:check //#waits:check //#words:check --continue --concurrency=2
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).
