@@ -25,7 +25,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { Layer, endingOf, kinds, patternKey } from "../Kinds.schema.ts"
+import { KindKey, Layer, endingOf, kinds, patternKey } from "../Kinds.schema.ts"
 import { isVendoredUi, kitFolder, libraryOpens } from "./uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/patternKeysCode")
@@ -79,8 +79,7 @@ export declare namespace PatternReading {
 }
 
 /** The kind a key of the form `./*.<kind>` names; none for any other form. */
-const kindOfKey = (key: string): O.Option<string> =>
-  O.flatMap(Str.match(/^\.\/\*\.([a-z-]+)$/)(key), (found) => A.get(found, 1))
+const kindOfKey = (key: string): O.Option<string> => S.decodeOption(KindKey)(key)
 
 /**
  * What a pattern key of a package of layer `layer` is to the registry: `Opened` only when the key is `./*.<kind>`,

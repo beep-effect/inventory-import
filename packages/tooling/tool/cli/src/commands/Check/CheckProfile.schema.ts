@@ -153,6 +153,13 @@ export const alwaysRunLabel: (entry: AlwaysRunPath) => string = AlwaysRunPath.ma
   Named: (entry) => `a ${entry.name}`
 })
 
+/** Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip. */
+export const alwaysRunWhy = (entry: AlwaysRunPath): string =>
+  AlwaysRunKind.match(entry.kind, {
+    install: () => `every install reads ${alwaysRunLabel(entry)}`,
+    rules: () => `a skip is decided by ${alwaysRunLabel(entry)}`
+  })
+
 /** The first entry of the always-run list that holds a path. */
 export const alwaysRunMatch = (path: string): O.Option<AlwaysRunPath> => A.findFirst(alwaysRun, holds(path))
 
@@ -595,9 +602,7 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
     return answer(
       ChangeKind.cases.Rules.make({ file: path, entry: label, kind: entry.kind }),
       true,
-      AlwaysRunKind.is.install(entry.kind)
-        ? `runs: ${path} changed ${since}, and every install reads ${label}.`
-        : `runs: ${path} changed ${since}, and a skip is decided by ${label}.`
+      `runs: ${path} changed ${since}, and ${alwaysRunWhy(entry)}.`
     )
   }
   const placed = A.map(input.changedFiles, place(input))

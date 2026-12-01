@@ -13,6 +13,7 @@
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -308,6 +309,54 @@ export declare namespace Packet {
     readonly root: PacketRoot.Encoded
     readonly slug: string
   }
+}
+
+/** The first two folders of a path, as a packet is named by them: `goals` and `x` of `goals/x/PLAN.md`. */
+class PathHead extends S.Opaque<PathHead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    root: S.String.pipe(S.annotateKey({ description: "The path's first folder" })),
+    slug: S.String.pipe(S.annotateKey({ description: "The folder under it" }))
+  }).pipe($I.annoteSchema("PathHead", { description: "The first two folders of a path inside a folder" }))
+) {}
+
+/** The encoded value of `PathHead`, written out. */
+declare namespace PathHead {
+  export interface Encoded {
+    readonly root: string
+    readonly slug: string
+  }
+}
+
+/**
+ * A changed path read for the packet it is in: `goals/<slug>/…` or `explorations/<slug>/…`, with something under the
+ * packet's folder. Read one way: a packet is not written back as a path.
+ *
+ * @example S.decodeOption(PacketFromPath)("goals/x/PLAN.md") // Some(Packet { root: "goals", slug: "x" })
+ * @category schemas
+ */
+export const PacketFromPath = S.String.check(
+  S.isPattern(/^[^/]+\/[^/]+\/./, { expected: "a path inside a folder's folder" })
+).pipe(
+  S.decodeTo(PathHead, {
+    decode: SchemaGetter.transform((path: string) => {
+      const [root = "", slug = ""] = Str.split("/")(path)
+      return { root, slug }
+    }),
+    encode: SchemaGetter.forbidden(() => "a packet is not written back as a path")
+  }),
+  S.decodeTo(Packet, {
+    decode: SchemaGetter.passthrough({ strict: false }),
+    encode: SchemaGetter.passthrough({ strict: false })
+  }),
+  $I.annoteSchema("PacketFromPath", { description: "A changed path, read for the goal or exploration it is in" })
+)
+
+/** The decoded value of `PacketFromPath`. */
+export type PacketFromPath = typeof PacketFromPath.Type
+
+/** The encoded value of `PacketFromPath`, written out. */
+export declare namespace PacketFromPath {
+  export type Encoded = string
 }
 
 const sessionFacts = {

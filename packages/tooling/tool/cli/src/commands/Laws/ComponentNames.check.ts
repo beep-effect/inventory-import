@@ -52,7 +52,7 @@ import {
 } from "./internal/ledger.ts"
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
+import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/ComponentNames.rules")
 
@@ -74,7 +74,7 @@ export const componentNamesRead =
     O.isSome(namedFileOf(file)) &&
     isUiFile(file, packages) &&
     !isTest(file) &&
-    A.some(packages, (ui) => Str.startsWith(ui.layer === "app" ? ui.folder : `${ui.dir}src/`)(file))
+    A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
  * What `laws component-names` finds: nothing; a refusal and each place, with its component and fault; a listed file

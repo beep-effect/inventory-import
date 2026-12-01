@@ -8,8 +8,10 @@
  */
 
 import type * as A from "effect/Array"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -212,3 +214,25 @@ const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/))
  * @category guards
  */
 export const isSeenDigest = S.is(Sha256Hex)
+
+/**
+ * The state file's path, as the hook's environment names it: none when the variable is empty, as when it is missing.
+ * Read one way, from the environment.
+ *
+ * @category schemas
+ */
+export const StatePath = S.String.pipe(
+  S.decodeTo(S.Option(S.NonEmptyString), {
+    decode: SchemaGetter.transform((value: string) => O.liftPredicate(value, Str.isNonEmpty)),
+    encode: SchemaGetter.forbidden(() => "the state file's path is read from the environment, never written to it")
+  }),
+  $I.annoteSchema("StatePath", { description: "The state file's path from the environment; none when it is empty" })
+)
+
+/** The decoded value of `StatePath`. */
+export type StatePath = typeof StatePath.Type
+
+/** The encoded value of `StatePath`, written out. */
+export declare namespace StatePath {
+  export type Encoded = string
+}

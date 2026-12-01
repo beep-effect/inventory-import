@@ -26,10 +26,13 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { RepoPath } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Kinds.schema")
 
@@ -755,6 +758,64 @@ export const patternKey = (kind: string): readonly [key: string, target: string]
 ]
 
 /**
+ * A package's pattern key read for the kind it names: `component` of `./*.component`. Encoded, the key `patternKey`
+ * writes for the kind. Any other form is refused.
+ *
+ * @example S.decodeOption(KindKey)("./*.component") // Some("component")
+ * @category schemas
+ */
+export const KindKey = S.String.check(
+  S.isPattern(/^\.\/\*\.[a-z-]+$/, { expected: "a key of the form ./*.<kind>" })
+).pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform(Str.slice(4)),
+    encode: SchemaGetter.transform((kind: string) => `./*.${kind}`)
+  }),
+  $I.annoteSchema("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" })
+)
+
+/** The decoded value of `KindKey`. */
+export type KindKey = typeof KindKey.Type
+
+/** The encoded value of `KindKey`, written out. */
+export declare namespace KindKey {
+  export type Encoded = string
+}
+
+/** The word an import specifier ends in before any extension: `view` of `./X.view.ts`, `./X.view.js` and `./X.view`. */
+const specifierEnding = (written: string): O.Option<string> => {
+  const specifier = Str.replace(/\.jsx?$/, "")(written)
+  return O.orElse(endingOf(specifier), () =>
+    O.flatMap(Str.match(/\.([a-z-]+)$/)(specifier), (found) => A.get(found, 1))
+  )
+}
+
+/**
+ * The kind an import specifier names by its ending, when the registry knows it: `view` of `./X.view.ts`, `./X.view.js`
+ * and `./X.view`; none for a specifier whose ending names no kind. Read one way: a specifier is not written from its
+ * kind.
+ *
+ * @category schemas
+ */
+export const SpecifierKind = S.String.pipe(
+  S.decodeTo(S.Option(S.String), {
+    decode: SchemaGetter.transform((written: string) =>
+      O.filter(specifierEnding(written), (ending) => R.has(kinds, ending))
+    ),
+    encode: SchemaGetter.forbidden(() => "an import specifier is not written from the kind it names")
+  }),
+  $I.annoteSchema("SpecifierKind", { description: "The registered kind an import specifier names by its ending" })
+)
+
+/** The decoded value of `SpecifierKind`. */
+export type SpecifierKind = typeof SpecifierKind.Type
+
+/** The encoded value of `SpecifierKind`, written out. */
+export declare namespace SpecifierKind {
+  export type Encoded = string
+}
+
+/**
  * Endings that say what a kind above says, each with that kind's ending: a file with one is renamed.
  *
  * @category constants
@@ -883,12 +944,13 @@ export declare namespace Placement {
 }
 
 /**
- * The word before a file's extension, when its name has one: `view` of `Thing.view.ts`, and of `Thing.view.mts`.
+ * The word before a file's extension, when its name has one: `view` of `Thing.view.ts`, and of `Thing.view.mts`, read
+ * through `RepoPath`.
  *
  * @category rules
  */
 export const endingOf = (file: string): O.Option<string> =>
-  O.flatMap(Str.match(/\.([a-z-]+)\.(m|c)?tsx?$/)(A.lastNonEmpty(Str.split("/")(file))), (found) => A.get(found, 1))
+  O.flatMap(S.decodeOption(RepoPath)(file), (parts) => parts.ending)
 
 /**
  * The one file `internal/` holds in a UI package: the package's identity strings, which `beep create-package` writes

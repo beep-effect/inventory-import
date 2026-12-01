@@ -33,7 +33,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { readEntries, readLine } from "../../Text.schema.ts"
+import { CodeFile, readEntries, readLine } from "../../Text.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
@@ -47,7 +47,7 @@ export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 /** The ledger's file, from the root. */
 export const fastRefreshLedger = ledgerShard("fast-refresh")
 
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
+const isCode = S.is(CodeFile)
 
 const isRead = (file: string): boolean =>
   isCode(file) &&

@@ -46,8 +46,7 @@ import {
 } from "./internal/ledger.ts"
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { PropsFault, propsNameOf, readPropsTypes } from "./internal/propsTypesCode.ts"
-import type { UiPackage } from "./internal/uiPackages.ts"
-import { isVendoredUi, uiPackages } from "./internal/uiPackages.ts"
+import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/PropsTypes.rules")
 
@@ -56,13 +55,6 @@ export const propsTypesLedger = ledgerShard("props-types")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/building-screens.md"
-
-/**
- * Where a UI package's source is, from the root: an app's `src/web/` (its UI folder already), a package's `src/`.
- *
- * @example sourceOf(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // "packages/review/src/"
- */
-export const sourceOf = (ui: UiPackage): string => (ui.layer === "app" ? ui.folder : `${ui.folder}src/`)
 
 /**
  * Whether the law reads a file, from the root: a `.tsx` in one of `sources`, not a test, not vendored.
@@ -284,7 +276,7 @@ export const propsTypes = Effect.fn("PropsTypes.propsTypes")(function* (): Effec
     )
   }
   const ui = yield* uiPackages()
-  const sources = A.map(ui, sourceOf)
+  const sources = A.map(ui, sourceRootOf)
   const listed = yield* codeFiles(isPropsTypesFile(sources))
   if (Result.isFailure(listed)) {
     return A.make(

@@ -67,6 +67,24 @@ export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"
 
 const $I = $RepoCliId.create("commands/Release/Release.rules")
 
+/**
+ * A commit's full hash, as the deploy workflow hands it: forty lowercase hexadecimal digits.
+ *
+ * @example S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // true
+ * @category schemas
+ */
+export const CommitSha = S.String.check(
+  S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit's full hash: forty lowercase hexadecimal digits" })
+).pipe($I.annoteSchema("CommitSha", { description: "A commit's full hash" }))
+
+/** The decoded value of `CommitSha`. */
+export type CommitSha = typeof CommitSha.Type
+
+/** The encoded value of `CommitSha`, written out. */
+export declare namespace CommitSha {
+  export type Encoded = string
+}
+
 /** `main` as the remote holds it: the only main a release is judged against. */
 const originMain = "refs/remotes/origin/main"
 
@@ -1334,7 +1352,7 @@ export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
   } = dual(2, (step: string, said: string) =>
     A.of<TagFinding>(TagFinding.cases.CannotTell.make({ tag: commit, said: `git could not ${step}: ${said}` }))
   )
-  if (O.isNone(Str.match(/^[0-9a-f]{40}$/)(input.commit))) {
+  if (!S.is(CommitSha)(input.commit)) {
     return cannotTell("read the commit", `"${input.commit}" is not a commit's full hash`)
   }
   const head = yield* asked(["rev-parse", "--verify", `refs/remotes/origin/${branch}^{commit}`])

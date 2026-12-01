@@ -59,7 +59,7 @@ import {
 } from "./internal/ledger.ts"
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
+import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/AtomBuilds.rules")
 
@@ -81,7 +81,7 @@ export const atomBuildsRead =
     isUiFile(file, packages) &&
     !isTest(file) &&
     !Str.endsWith(".d.ts")(file) &&
-    A.some(packages, (ui) => Str.startsWith(ui.layer === "app" ? ui.folder : `${ui.dir}src/`)(file))
+    A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
  * What `laws atom-builds` finds: nothing; a refusal and each build, with what is wrong; a listed file whose number

@@ -76,7 +76,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -85,7 +84,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { UiHolds } from "../Kinds.schema.ts"
-import { endingOf, kinds } from "../Kinds.schema.ts"
+import { SpecifierKind } from "../Kinds.schema.ts"
 import { boundBy } from "./atomNamesCode.ts"
 import type { Stopped } from "./budget.ts"
 import { unreadable } from "./budget.ts"
@@ -597,13 +596,7 @@ export const uiExportsOf = ({
  * The kind a specifier names by its ending, written with its extension, without one (`./Draft.atoms`) or with the
  * `.js` a compiled path takes (`./Draft.atoms.js`).
  */
-const kindOfSpecifier = (written: string): O.Option<string> => {
-  const specifier = Str.replace(/\.jsx?$/, "")(written)
-  return O.filter(
-    O.orElse(endingOf(specifier), () => O.flatMap(Str.match(/\.([a-z-]+)$/)(specifier), (found) => A.get(found, 1))),
-    (ending) => R.has(kinds, ending)
-  )
-}
+const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(S.decodeOption(SpecifierKind)(written))
 
 /** What each row refuses by form, beside a hand-on from another kind, which every row refuses. */
 const refusedForms: Readonly<Record<UiHolds, ReadonlyArray<ExportForm>>> = {

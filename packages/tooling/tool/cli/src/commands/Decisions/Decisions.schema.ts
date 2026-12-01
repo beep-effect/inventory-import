@@ -6,6 +6,8 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -13,6 +15,45 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const $I = $RepoCliId.create("commands/Decisions/Decisions.schema")
 
 const fileKey = S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" }))
+
+/**
+ * The file name of a log: a packet's decisions, and a goal's field verdicts.
+ *
+ * @category schemas
+ */
+export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
+  $I.annoteSchema("LogName", { description: "The file name of a frozen log: decisions or field verdicts" })
+)
+
+/** The decoded value of `LogName`. */
+export type LogName = typeof LogName.Type
+
+/** The encoded value of `LogName`, written out. */
+export declare namespace LogName {
+  export type Encoded = "DECISIONS.md" | "VERDICTS.md"
+}
+
+/**
+ * A packet's folder as a person names it on the command line, its closing slashes dropped:
+ * `explorations/merge-conflicts/` reads as `explorations/merge-conflicts`.
+ *
+ * @category schemas
+ */
+export const PacketFolder = S.String.pipe(
+  S.decodeTo(S.String, {
+    decode: SchemaGetter.transform(Str.replace(/\/+$/, "")),
+    encode: SchemaGetter.passthrough()
+  }),
+  $I.annoteSchema("PacketFolder", { description: "A packet's folder, without a closing slash" })
+)
+
+/** The decoded value of `PacketFolder`. */
+export type PacketFolder = typeof PacketFolder.Type
+
+/** The encoded value of `PacketFolder`, written out. */
+export declare namespace PacketFolder {
+  export type Encoded = string
+}
 
 /**
  * Where a decision stands: asked and not answered, answered, or replaced by a later one.
