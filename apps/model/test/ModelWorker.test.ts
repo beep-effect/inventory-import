@@ -21,6 +21,7 @@ import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
+import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import type { HttpEffect } from "alchemy/Http"
@@ -267,8 +268,10 @@ describe("the model's Worker", () => {
         const read = yield* member.ImportStatus.get(anasImport, { ...as(ana), atLeast: [staged] })
         expect(read).toMatchObject({ status: "Open", organizationId: ana.organizationId, rows: 3, changes: 0 })
         // A member of another organization reads it as not there, as an import never staged reads.
+        // Refused after one second: the domain judges a read again once the writes it waits for arrive. Live clock.
         const elsewhere = yield* member.ImportStatus.get(anasImport, { ...as(hal), atLeast: [staged] }).pipe(
-          Effect.result
+          Effect.result,
+          TestClock.withLive
         )
         assertTrue(Result.isFailure(elsewhere))
         expect(elsewhere.failure).toBeInstanceOf(ImportNotFound)

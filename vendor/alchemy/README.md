@@ -12,7 +12,7 @@
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `449ba5c` of the library's `main`, pinned on 2026-11-30: 19 packages, 40.4 MB as files.
+The commit is `bfe4b64` of the library's `main`, pinned on 2026-11-30: 19 packages, 40.4 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -25,7 +25,7 @@ The commit is `449ba5c` of the library's `main`, pinned on 2026-11-30: 19 packag
 | `@alchemy.run/domain` | 2.0.0-beta.87 | Apache-2.0 | 1.8 MB | 7 |
 | `@alchemy.run/github` | 2.0.0-beta.87 | Apache-2.0 | 204.9 kB | 3 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.87 | Apache-2.0 | 83.1 kB | 0 |
-| `@alchemy.run/sql` | 2.0.0-beta.87 | Apache-2.0 | 121.3 kB | 1 |
+| `@alchemy.run/sql` | 2.0.0-beta.87 | Apache-2.0 | 121.4 kB | 1 |
 | `@distilled.cloud/acme` | 1.0.0-rc.20 | Apache-2.0 | 55.3 kB | 1 |
 | `@distilled.cloud/aws` | 1.0.0-rc.20 | Apache-2.0 | 20.2 MB | 2 |
 | `@distilled.cloud/aws4signer` | 1.0.0-rc.20 | Apache-2.0 | 44.1 kB | 1 |

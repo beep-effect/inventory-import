@@ -13,8 +13,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
-    "alchemy": "2.0.0-beta.87-449ba5c",
+    "@alchemy.run/domain": "2.0.0-beta.87-bfe4b64",
+    "alchemy": "2.0.0-beta.87-bfe4b64",
     "cloudflare": "5.2.0",
     "effect": "catalog:"
   },

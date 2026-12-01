@@ -33,7 +33,7 @@
     "typecheck:tsc": "effect-tsgo tsc -b"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+    "@alchemy.run/domain": "2.0.0-beta.87-bfe4b64",
     "@base-ui/react": "catalog:",
     "@beep/better-auth": "workspace:*",
     "@beep/csv": "workspace:*",
@@ -68,7 +68,7 @@
     "@shadcn/react": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@tanstack/react-virtual": "catalog:",
-    "alchemy": "2.0.0-beta.87-449ba5c",
+    "alchemy": "2.0.0-beta.87-bfe4b64",
     "better-auth": "catalog:",
     "class-variance-authority": "catalog:",
     "cmdk": "catalog:",
@@ -89,7 +89,7 @@
     "vaul": "catalog:"
   },
   "devDependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
+    "@alchemy.run/cloudflare": "2.0.0-beta.87-bfe4b64",
     "@alchemy.run/test": "2.0.0-beta.87",
     "@beep/infra": "workspace:*",
     "@beep/test-throw": "workspace:*",

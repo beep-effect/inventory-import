@@ -111,7 +111,11 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
         .TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(hal))
         .pipe(Effect.result)
       assertFailure(take, AllowanceNotFound.make({}))
-      const read = yield* member.AllowanceToday.get("org_prairie", { ...as(hal), atLeast: [taken] }).pipe(Effect.result)
+      // A refused read that waits for receipts is refused after one second (the domain judges it again once its writes arrive), so it runs on the live clock.
+      const read = yield* member.AllowanceToday.get("org_prairie", { ...as(hal), atLeast: [taken] }).pipe(
+        Effect.result,
+        TestClock.withLive
+      )
       assertFailure(read, AllowanceNotFound.make({}))
       const watched = yield* member.AllowanceToday.watch("org_prairie", as(hal)).pipe(Stream.runHead, Effect.result)
       assertFailure(watched, AllowanceNotFound.make({}))

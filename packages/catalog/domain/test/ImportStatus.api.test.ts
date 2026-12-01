@@ -25,6 +25,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type { ClientOf, QueryError, Servable } from "@alchemy.run/domain/Api"
@@ -549,7 +550,9 @@ describe("ImportStatus, read in process through Session", () => {
       const { member } = yield* clientsAs(sessionAs(elena))
       const asked = yield* Effect.all(
         [
-          answer(member.ImportStatus.get(importId, { atLeast: receipts })),
+          // A refused read that waits for receipts is refused after one second (the domain judges it again once its
+          // writes arrive), so it runs on the live clock.
+          answer(member.ImportStatus.get(importId, { atLeast: receipts })).pipe(TestClock.withLive),
           answer(member.ImportStatus.snapshot(importId, { atLeast: [] })),
           answer(member.ImportStatus.list(importId, { atLeast: [] }))
         ],
