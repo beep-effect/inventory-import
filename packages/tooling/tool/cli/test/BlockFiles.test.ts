@@ -1250,14 +1250,14 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
     ...whole,
     [bag]: "export type BagState = number\nexport type Message = never\nexport const initial = 0\n",
     [bagAtoms]:
-      'import { initial } from "./Bag.state.ts"\nimport type { BagState } from "./Bag.state.ts"\nimport * as Bag from "./Bag.state.ts"\nexport type { Message } from "./Bag.state.ts"\nexport const bag = [initial, Bag]\n',
+      'import { initial } from "./Bag.state.ts"\nimport type { BagState } from "./Bag.state.ts"\nimport * as Bag from "./Bag.state.ts"\nexport type { Message } from "./Bag.state.ts"\nexport * from "./Bag.state.ts"\nexport const bag = [initial, Bag]\n',
     "packages/shop/web/src/Bag.test.ts": 'import { initial } from "./Bag.state.ts"\nexport const t = initial\n',
     "packages/shop/web/test/Bag.test.ts": 'import { initial } from "@x/shop-web/Bag.state"\nexport const t = initial\n',
     "packages/shop/web/test/Broken.test.ts": "import {\n"
   }
 
   it.effect(
-    "refuses each missing name, and a pick, a type's pick, a namespace of another name and a name handed on, in source and tests",
+    "refuses each missing name, and a pick, a type's pick, a namespace of another name, a name handed on and every name handed on flat, in source and tests",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(shapeless, judged)
       expect(report.failed).toBe(true)
@@ -1268,6 +1268,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
         `err:   ${bagAtoms}:2 imports BagState by name from ./Bag.state.ts: a web state file is read whole: \`import type * as BagState from "./Bag.state.ts"\`, and write BagState.BagState`,
         `err:   ${bagAtoms}:3 reads ./Bag.state.ts whole as Bag: a web state file is read under its stem and State: \`import * as BagState from "./Bag.state.ts"\`, and write BagState.State`,
         `err:   ${bagAtoms}:4 hands Message on by name from ./Bag.state.ts: a web state file is read whole: hand it on whole, \`export type * as BagState from "./Bag.state.ts"\`, or let its readers import it whole`,
+        `err:   ${bagAtoms}:5 hands every name of ./Bag.state.ts on flat: a web state file is read whole: hand it on whole, \`export * as BagState from "./Bag.state.ts"\`, or let its readers import it whole`,
         missing("State"),
         missing("Intent"),
         missing("update"),
@@ -1278,10 +1279,10 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
     })
   )
 
-  // The ledger, as main holds it with the marker: the bag's four picks and its three names, and its test's pick.
+  // The ledger, as main holds it with the marker: the bag's five picks and its three names, and its test's pick.
   const lines = {
     [bag]: 3,
-    [bagAtoms]: 4,
+    [bagAtoms]: 5,
     "packages/shop/web/src/Bag.test.ts": 1,
     "packages/shop/web/test/Bag.test.ts": 1
   }
@@ -1313,7 +1314,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
         onBranch({ [bagAtoms]: `${'import { initial as again } from "./Bag.state.ts"\n'}${listed[bagAtoms]}` })
       )
       expect(A.drop(printed(grew), 1)).toContainEqual(
-        `err:   ${bagAtoms}  breaks the rule in 5 places, more than the 4 ${blockFilesLedger} holds it to: a listed file may only lose places. Fix the new ones`
+        `err:   ${bagAtoms}  breaks the rule in 6 places, more than the 5 ${blockFilesLedger} holds it to: a listed file may only lose places. Fix the new ones`
       )
       // A web file under internal/ that picks from a state file: its internal/ line and its pick are one number.
       const draft = "packages/shop/web/src/internal/draft.ts"

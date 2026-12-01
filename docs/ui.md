@@ -95,9 +95,9 @@ only where it means something.
   `Intent`, `initial` and `update`, the state's own cases and guards beside them, and every file reads it whole,
   tests too: `import * as DraftState from "./Draft.state.ts"`, then `DraftState.State`, `DraftState.update`, never
   `import { Draft } from "./Draft.state.ts"`. Check: `bun run block-files:check` (`bun run beep laws block-files`, its
-  rule `state`) refuses a missing name, a name picked out of the file, a namespace of another name and a name handed
-  on by `export { … } from`; its ledger (`ledgers/block-files.json`) lists today's 15 missing names in three files of
-  `packages/catalog/web` and 76 imports in 45 files, and only falls.
+  rule `state`) refuses a missing name, a name picked out of the file, a namespace of another name, a name handed on
+  by `export { … } from` and every name handed on flat by `export * from`; its ledger (`ledgers/block-files.json`, in
+  each package) lists today's places, and only falls.
 - **Saved views** ("All 30", "Needs attention 7") are ghost `Button size="sm"` with `aria-pressed`; the button draws the
   selected one (`bg-muted`), so pass no class for it.
 - **Columns**: name, Status, Reason, then the file's columns, then Line. Reason text is ink; grey is for "Not set".

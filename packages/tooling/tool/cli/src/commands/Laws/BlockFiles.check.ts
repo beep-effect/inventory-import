@@ -737,7 +737,7 @@ const machined: {
 /**
  * What the same decision asks of every file of a web package, its tests included, that reads a web state file
  * (`stateOf` says which one a specifier opens): it is read whole, under `<Stem>State`, never by its names, nor handed
- * on by them. One line a statement.
+ * on by them or flat (`export * from`). One line a statement.
  *
  * @category rules
  */
@@ -783,6 +783,11 @@ export const readWhole: {
             HandedOn: ({ names }) =>
               refused(
                 `hands ${A.join(names, ", ")} on by name from ${one.from}`,
+                `a web state file is read whole: hand it on whole, \`${one.typeOnly ? "export type" : "export"} * as ${whole} from "${one.from}"\`, or let its readers import it whole`
+              ),
+            Spread: () =>
+              refused(
+                `hands every name of ${one.from} on flat`,
                 `a web state file is read whole: hand it on whole, \`${one.typeOnly ? "export type" : "export"} * as ${whole} from "${one.from}"\`, or let its readers import it whole`
               )
           })

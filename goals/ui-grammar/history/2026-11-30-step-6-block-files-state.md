@@ -30,7 +30,9 @@ This change builds it in two commits. The first lets a ledger rise once. The sec
 - **Not read:**
   - the app, the client, the review region, the kit and `@inventory/form`, because none is a web layer;
   - a dynamic `import()` and a type's `import("…")`;
-  - `export * from` and a side-effect import, because they name nothing;
+  - a side-effect import, because it names nothing. (`export * from` a state file was left out by the build and is
+    read since the review: it hands every name on flat, so a reader of the barrel could pick them by name; it is one
+    line, its write `export * as <Stem>State from`. None is in the tree, so the ledger did not move.)
   - the generated, git-ignored `test/Encoded.types.test.ts`.
 
 The review region's machine stays in `ReviewDraft.rules.ts`. The review region is not a web layer, so the rule never
@@ -52,8 +54,8 @@ How it works (`internal/ledger.ts`, `readsAgainst`):
   marker is missing, the marker is not a list, or it is a different list.
 - **A ledger with no marker reads as the law's first rule alone.** Every ledger written before today therefore needs
   no file. A law that hands no rules is compared exactly as before.
-- **The ledger may rise while some base's marker lacks a rule.** The bases are the merge base, main's tip and CI's
-  `LEDGER_BASE`. While it rises:
+- **The ledger may rise while some base's marker lacks a rule.** The bases are the one the ledger is compared with
+  (CI's `LEDGER_BASE`, else the law's default) and where HEAD left main (their merge base). While it rises:
   - numbers above main and newly listed files are allowed;
   - a line for a file that is not there is still refused, and so is a `from` that main does not list.
 - **Once main holds the marker, the ledger only falls again.** A test runs this over a series of pushes: the change,
@@ -132,6 +134,9 @@ Each guard was broken once, the test was seen to fail, and the code was restored
 - reading `test/`;
 - reading a test beside its source.
 
+**After the review (2 breaks):** with `export * from` read as nothing again, the shapeless tree's test fails; with
+`ledgerNames` reading `.reads.json` again, the new `ci ledger-base` test fails. Each passes once restored.
+
 **The pilot.** With the `Notices.rules.ts` import changed back to `import { … }`, the real-tree test fails. It passes
 again once the fix is restored.
 
@@ -144,9 +149,17 @@ again once the fix is restored.
 ## Not checked
 
 - **CI's push step with a real `LEDGER_BASE`.** It was exercised only in a test repository with `vi.stubEnv`.
-- **`Ci.task.ts` `ledgerNames`.** It reads `ledgers/block-files.reads.json` as a ledger named
-  `block-files.reads.json`. A base candidate without that file is then passed over, and CI falls back to its own
-  base. This was judged harmless from reading the code, and was not run.
+- **`Ci.task.ts` `ledgerNames`** read `ledgers/block-files.reads.json` as a ledger named `block-files.reads.json`, so
+  every base candidate from before the marker was passed over for every law. Since the review it reads no
+  `.reads.json` as a ledger part, and `test/Ci.test.ts` holds it (a base without the marker is still chosen).
+- **The rise is ledger-wide and reaches stacked branches.** While it rises, any rule's number in any part may go up,
+  not only `state`'s; a recount over both web packages found each file's number equal to its `internal` line plus its
+  `state` lines. A branch cut from this one before it merges also rises, since where it left main has no marker.
+  Both are said in `docs/laws.md` and held by review.
+- **`Conversation.state.ts`'s five lines.** The sentence tells it to export the machine's names, but the decision of
+  2026-11-29 makes it a value and a `.browser.ts`, since it holds no machine; its lines leave with that rename.
+- **The pilot's real-tree test** asserts that `Notices` reads a state file at all, so a reshaping that moves `Notices`
+  off `Draft.state.ts` (step 12) fails it while the rule still holds; such a change drops that assertion.
 - **The 3-line difference from the critic's census.** It was not traced line by line.
 - **The screens.** Nothing on screen changed. The pilot's change is to imports only. The package's type-check and the
   `Notices` tests pass.

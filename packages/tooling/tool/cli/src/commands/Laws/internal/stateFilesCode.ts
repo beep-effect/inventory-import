@@ -7,9 +7,10 @@
  *
  * From one file's syntax tree alone, every module it reads at its top and how: whole under one name
  * (`import * as X`, `import type * as X`, `export * as X from`), by its names (`import { A }`, `import type { A }`, a
- * default import, read as the name `default`), or handed on by its names (`export { A } from`, `export type { A }
- * from`). A side-effect import (`import "x"`) and `export * from "x"` name nothing and are not read, nor are a dynamic
- * `import("x")` and a type's `import("x")`. Which file a specifier opens is resolved without the disk: a relative one
+ * default import, read as the name `default`), handed on by its names (`export { A } from`, `export type { A }
+ * from`), or handed on flat (`export * from "x"`, every name, so a reader of the barrel picks them by name). A
+ * side-effect import (`import "x"`) names nothing and is not read, nor are a dynamic `import("x")` and a type's
+ * `import("x")`. Which file a specifier opens is resolved without the disk: a relative one
  * from the importer's folder, a package's name through that package's `exports` as node reads it (`resolveExport`,
  * `@inventory/catalog-web/UploadMachine` opens `src/Upload.state.ts`).
  *
@@ -42,7 +43,8 @@ const $I = $RepoCliId.create("commands/Laws/internal/stateFilesCode")
 export const machineNames: A.NonEmptyReadonlyArray<string> = ["State", "Message", "Intent", "initial", "update"]
 
 /**
- * How one statement reads a module: whole under one name, by its names, or handing its names on.
+ * How one statement reads a module: whole under one name, by its names, handing its names on, or handing every name
+ * on flat (`export * from`), which lets a reader of the barrel pick them by name.
  *
  * @category schemas
  */
@@ -53,7 +55,8 @@ export const ModuleRead = S.TaggedUnion({
   },
   HandedOn: {
     names: S.NonEmptyArray(S.String).pipe(S.annotateKey({ description: "The names re-exported from it, as exported" }))
-  }
+  },
+  Spread: {}
 }).pipe($I.annoteSchema("ModuleRead", { description: "How one import or re-export reads a module" }))
 
 /**
@@ -86,7 +89,13 @@ export declare namespace ModuleRead {
       readonly names: A.NonEmptyReadonlyArray<string>
     }
   }
-  export type Encoded = Whole.Encoded | Picked.Encoded | HandedOn.Encoded
+  export type Spread = Extract<ModuleRead, { readonly _tag: "Spread" }>
+  export namespace Spread {
+    export interface Encoded {
+      readonly _tag: "Spread"
+    }
+  }
+  export type Encoded = Whole.Encoded | Picked.Encoded | HandedOn.Encoded | Spread.Encoded
 }
 
 /**
@@ -153,11 +162,14 @@ const readOf = (
     }
     const typeOnly = statement["exportKind"] === "type"
     if (statement.type === "ExportAllDeclaration") {
-      return O.map(writtenAt(statement, "exported"), (name) => ({
+      return O.some({
         from,
         typeOnly,
-        read: ModuleRead.cases.Whole.make({ name })
-      }))
+        read: O.match(writtenAt(statement, "exported"), {
+          onNone: () => ModuleRead.cases.Spread.make({}),
+          onSome: (name) => ModuleRead.cases.Whole.make({ name })
+        })
+      })
     }
     const handed = A.flatMap(specifiers, (one) => O.toArray(writtenAt(one, "local")))
     return statement.type === "ExportNamedDeclaration" && A.isReadonlyArrayNonEmpty(handed)

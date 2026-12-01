@@ -237,7 +237,11 @@ main, and for no change after it, once main holds the file. A line for a file th
 file main does not list, a spent `from`, and a file breaking the rule in more places than its number are refused while
 it rises too. One file a law, not a line in each package's part: the rules are the law's, so a package whose first
 line comes with the rule needs no marker of its own, and the parts keep their form. `bun run beep laws lower` never
-reads or writes it, and a law that hands no rules is compared as before.
+reads or writes it, and a law that hands no rules is compared as before. Two things review holds while a ledger
+rises: the rise is ledger-wide, so any rule's number in any part may go up in that change, not only the new rule's
+(a renamed rule reads as a new one); and a branch cut from the change before it merges leaves main where main has no
+marker, so it rises with it until the change is on main. CI's `ci ledger-base` reads no `.reads.json` as a ledger part,
+so a base from before the marker is still a base.
 
 **How a UI file is written**, the laws of the UI grammar (goals/ui-grammar, step 6), in name order. Each asks
 `Laws/internal/uiPackages.ts` which files are UI and which are vendored:
@@ -317,11 +321,11 @@ reads or writes it, and a law that hands no rules is compared as before.
   `State`, `Message`, `Intent`, `initial` and `update`, its own cases and guards beside them, and each missing name is
   one line; and every file of that package, its tests included (`test/`, and a test beside its source), reads a web
   state file whole as `<Stem>State` (`import * as DraftState from "./Draft.state.ts"`, `import type * as` for types),
-  so an import that picks names out of it, one of another name, and an `export { … } from` that hands names on are
-  each one line, with the import to write (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30). A
+  so an import that picks names out of it, one of another name, an `export { … } from` that hands names on and an
+  `export * from` that hands every name on flat are each one line, with the import to write (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30). A
   specifier is resolved as node does, through the package's `exports` for its name
   (`@inventory/catalog-web/UploadMachine` opens `Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
-  dynamic `import()`, `export * from` and every other package are not read for it: the app, the client, the review
+  dynamic `import()` and every other package are not read for it: the app, the client, the review
   region and the kit hold no `.state.ts`, and the review region's machine stays in `ReviewDraft.rules.ts`. A domain's
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
   package, each with the number of the law's lines that name it, whatever rule said them; the number only falls, against

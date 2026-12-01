@@ -55,7 +55,11 @@ import { Runner } from "./Runner.service.ts"
 /** A committed ledger part, either at the root or under a folder to check against the workspaces. */
 const ledgerPart = /^(?:(.+)\/)?ledgers\/([^/]+\.json)$/
 
-/** The law names with at least one ledger part in a committed tree. */
+/**
+ * The law names with at least one ledger part in a committed tree. A law's marker, `ledgers/<law>.reads.json` (which
+ * rules its ledger was written for, `ledger.ts`), is no part and names no law: a base from before the marker holds the
+ * ledgers as well as one after it, and the law itself judges the marker against that base.
+ */
 const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
   const packages = packageFolders(files)
   return A.dedupe(
@@ -63,7 +67,11 @@ const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
       const match = ledgerPart.exec(file)
       const folder = match?.[1]
       const name = match?.[2]
-      return name !== undefined && (folder === undefined || A.contains(packages, folder)) ? [name] : []
+      return name !== undefined &&
+        !Str.endsWith(".reads.json")(name) &&
+        (folder === undefined || A.contains(packages, folder))
+        ? [name]
+        : []
     })
   )
 }
