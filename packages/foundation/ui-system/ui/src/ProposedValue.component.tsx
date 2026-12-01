@@ -14,7 +14,8 @@ import type * as React from "react"
 
 import { sourceWordsFor } from "./ProposalSource.rules.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx"
-import type { ProposalSource } from "./values/ProposalSource.value.ts"
+import { ChangeState } from "./values/ChangeState.value.ts"
+import { ProposalSource } from "./values/ProposalSource.value.ts"
 
 /** What `ProposedValueSource` takes: the source the caller names, or none. */
 export type ProposedValueSourceProps = { readonly source: ProposalSource | undefined }
@@ -25,27 +26,35 @@ export type ProposedValueSourceProps = { readonly source: ProposalSource | undef
  * fixed rule (its words are still read out). The words come from the source the caller passes, never assumed.
  */
 export function ProposedValueSource(props: ProposedValueSourceProps) {
-  const words = sourceWordsFor(O.fromUndefinedOr(props.source))
-  if (props.source === "rule" || props.source === "person") return <span className="sr-only"> ({words.hidden})</span>
-  return (
+  const source = O.fromUndefinedOr(props.source)
+  const words = sourceWordsFor(source)
+  const hidden = <span className="sr-only"> ({words.hidden})</span>
+  const shown = (icon: React.ReactNode) => (
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="inline-flex shrink-0 items-center">
-          {props.source === "model" ? (
-            <SparklesIcon aria-hidden className="size-3" />
-          ) : (
-            <CircleHelpIcon aria-hidden className="size-3" />
-          )}
-          <span className="sr-only"> ({words.hidden})</span>
+          {icon}
+          {hidden}
         </span>
       </TooltipTrigger>
       <TooltipContent>{words.tip}</TooltipContent>
     </Tooltip>
   )
+  return O.match(source, {
+    onNone: () => shown(<CircleHelpIcon aria-hidden className="size-3" />),
+    onSome: ProposalSource.match({
+      rule: () => hidden,
+      person: () => hidden,
+      model: () => shown(<SparklesIcon aria-hidden className="size-3" />)
+    })
+  })
 }
 
 /** What `ProposedValueChip` takes: the new value, and whether it waits for the person or was taken. */
-export type ProposedValueChipProps = { readonly children: React.ReactNode; readonly state?: "proposed" | "accepted" }
+export type ProposedValueChipProps = {
+  readonly children: React.ReactNode
+  readonly state?: Exclude<ChangeState, "applied">
+}
 
 /**
  * The new value of a change, in one of its states. `proposed` is not applied yet: an outlined chip, no colour.
@@ -53,7 +62,7 @@ export type ProposedValueChipProps = { readonly children: React.ReactNode; reado
  * word differ too.
  */
 export function ProposedValueChip(props: ProposedValueChipProps) {
-  return props.state === "accepted" ? (
+  return O.exists(O.fromUndefinedOr(props.state), ChangeState.is.accepted) ? (
     <span className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-chip bg-success px-1.5 font-medium text-success-foreground">
       <span className="truncate">{props.children}</span>
       <CheckIcon aria-hidden className="size-3 shrink-0" />
@@ -76,7 +85,7 @@ export type ProposedValueProps = {
    */
   readonly source?: ProposalSource
   /** `proposed` waits for the person, `accepted` is what they took, `applied` is what a rule did by itself. */
-  readonly state?: "proposed" | "applied" | "accepted"
+  readonly state?: ChangeState
   readonly className?: string
 }
 
@@ -91,6 +100,18 @@ export type ProposedValueProps = {
  */
 export function ProposedValue(props: ProposedValueProps) {
   const mark = props.source === undefined ? null : <ProposedValueSource source={props.source} />
+  const chip = (state: Exclude<ChangeState, "applied">) => (
+    <>
+      <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+      <ins className="shrink-0 no-underline">
+        <span className="sr-only">{state} </span>
+        <ProposedValueChip state={state}>
+          {props.to}
+          {mark}
+        </ProposedValueChip>
+      </ins>
+    </>
+  )
   return (
     <span className={cn("inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5", props.className)}>
       {/* Short of room, the old value is the part that is cut; the new one stays whole. */}
@@ -102,30 +123,26 @@ export function ProposedValue(props: ProposedValueProps) {
         <span className="sr-only">was </span>
         {props.from}
       </del>
-      {props.state === undefined ? (
-        <ins className="underline decoration-foreground/40 underline-offset-2">
-          <span className="sr-only">now </span>
-          {props.to}
-        </ins>
-      ) : props.state === "applied" ? (
-        <ins className="inline-flex items-center gap-1 no-underline">
-          <span className="sr-only">now </span>
-          {props.to}
-          <CheckIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-          {mark}
-        </ins>
-      ) : (
-        <>
-          <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-          <ins className="shrink-0 no-underline">
-            <span className="sr-only">{props.state === "accepted" ? "accepted " : "proposed "}</span>
-            <ProposedValueChip state={props.state}>
-              {props.to}
-              {mark}
-            </ProposedValueChip>
+      {O.match(O.fromUndefinedOr(props.state), {
+        onNone: () => (
+          <ins className="underline decoration-foreground/40 underline-offset-2">
+            <span className="sr-only">now </span>
+            {props.to}
           </ins>
-        </>
-      )}
+        ),
+        onSome: ChangeState.match({
+          applied: () => (
+            <ins className="inline-flex items-center gap-1 no-underline">
+              <span className="sr-only">now </span>
+              {props.to}
+              <CheckIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+              {mark}
+            </ins>
+          ),
+          proposed: () => chip("proposed"),
+          accepted: () => chip("accepted")
+        })
+      })}
       {props.source === undefined || props.state !== undefined ? null : (
         <span className="text-xs text-muted-foreground">{sourceWordsFor(O.fromUndefinedOr(props.source)).tag}</span>
       )}

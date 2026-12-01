@@ -29,7 +29,7 @@ import { vi } from "vitest"
 
 import { formStateOf } from "@inventory/form/Form.atoms"
 import type { ErrorsHolder, FieldProblem } from "@inventory/form/Form.rules"
-import { across, boxPath, plainSentence, problemsOf } from "@inventory/form/Form.rules"
+import { across, boxPath, formSentence, plainSentence, problemsOf } from "@inventory/form/Form.rules"
 import type { FormDefinition } from "@inventory/form/Form.runtime"
 import { Unreadable, makeForms } from "@inventory/form/Form.runtime"
 import { FormSentence } from "@inventory/form/values/FormSentence.value"
@@ -780,5 +780,16 @@ describe("form schemas", () => {
   it("keeps the fixture Encoded types equal to the schemas", () => {
     expectTypeOf<SupplierForm.Encoded>().toEqualTypeOf<typeof SupplierForm.Encoded>()
     expectTypeOf<Supplier.Encoded>().toEqualTypeOf<typeof Supplier.Encoded>()
+  })
+})
+
+describe("what a raw error says of the whole form", () => {
+  it("keeps a FormSentence, reads text or an error's message as a plain sentence, and says nothing of anything else", () => {
+    const said = FormSentence.make({ sentence: "That did not go through.", reference: O.some("ref-1") })
+    assertSome(formSentence(said), said)
+    assertSome(formSentence("Check the name."), plainSentence("Check the name."))
+    assertSome(formSentence(new Error("The server refused it.")), plainSentence("The server refused it."))
+    assertNone(formSentence(42))
+    assertNone(formSentence(undefined))
   })
 })
