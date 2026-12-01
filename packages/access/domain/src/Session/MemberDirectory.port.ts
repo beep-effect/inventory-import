@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
@@ -106,8 +107,19 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
         organization: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<Member>> {
         const state = yield* Ref.get(ref)
+        // By name, as D1 reads them (`ORDER BY name`, the account's name where one is linked); a tie keeps seed order.
+        const nameOf = (row: MemoryMembership): string =>
+          O.match(
+            O.flatMap(MemoryMembership.userOf(row), (userId) =>
+              A.findFirst(state.accounts, (account) => account.userId === userId)
+            ),
+            { onNone: () => row.member.name, onSome: (account) => account.name }
+          )
         return A.map(
-          A.filter(state.memberships, (row) => row.member.organizationId === organization),
+          A.sort(
+            A.filter(state.memberships, (row) => row.member.organizationId === organization),
+            Order.mapInput(Order.String, nameOf)
+          ),
           (row) => row.member
         )
       })
