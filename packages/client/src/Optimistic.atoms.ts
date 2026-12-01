@@ -76,9 +76,15 @@ export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Sho
 /** What one write does to one shown read before the server answers. */
 export interface OptimisticChange<Input> {
   /** Puts this press's change on its read. */
-  readonly put: (registry: AtomRegistry.AtomRegistry, press: number, input: Input) => void
+  readonly put: {
+    (press: number, input: Input): (registry: AtomRegistry.AtomRegistry) => void
+    (registry: AtomRegistry.AtomRegistry, press: number, input: Input): void
+  }
   /** Takes the changes of these presses off its read. */
-  readonly takeOff: (registry: AtomRegistry.AtomRegistry, presses: ReadonlyArray<number>) => void
+  readonly takeOff: {
+    (presses: ReadonlyArray<number>): (registry: AtomRegistry.AtomRegistry) => void
+    (registry: AtomRegistry.AtomRegistry, presses: ReadonlyArray<number>): void
+  }
   /** The read underneath, read again once the last write has answered. */
   readonly source: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>
 }
@@ -88,13 +94,15 @@ export const optimisticChange: {
   <S, Input>(apply: (value: S, input: Input) => S): <E>(target: Shown<S, E>) => OptimisticChange<Input>
   <S, E, Input>(target: Shown<S, E>, apply: (value: S, input: Input) => S): OptimisticChange<Input>
 } = dual(2, <S, E, Input>(target: Shown<S, E>, apply: (value: S, input: Input) => S): OptimisticChange<Input> => ({
-  put: (registry, press, input) =>
-    registry.update(target.pending, A.append({ press, apply: (value: S) => apply(value, input) })),
-  takeOff: (registry, presses) =>
+  put: dual(3, (registry: AtomRegistry.AtomRegistry, press: number, input: Input): void =>
+    registry.update(target.pending, A.append({ press, apply: (value: S) => apply(value, input) }))
+  ),
+  takeOff: dual(2, (registry: AtomRegistry.AtomRegistry, presses: ReadonlyArray<number>): void =>
     registry.update(
       target.pending,
       A.filter((change) => !A.contains(presses, change.press))
-    ),
+    )
+  ),
   source: target.source
 }))
 
@@ -112,14 +120,26 @@ export interface OptimisticWrite<Input, A, E, R> {
   readonly send: (input: Input) => Effect.Effect<A, E, R>
   readonly changes: ReadonlyArray<OptimisticChange<Input>>
   readonly failed: (input: Input) => string
-  readonly retry?: (
-    input: Input,
-    registry: AtomRegistry.AtomRegistry,
-    cause: Cause.Cause<E>
-  ) => { readonly label: string; readonly onClick: () => void } | undefined
+  readonly retry?: {
+    (
+      registry: AtomRegistry.AtomRegistry,
+      cause: Cause.Cause<E>
+    ): (input: Input) => { readonly label: string; readonly onClick: () => void } | undefined
+    (
+      input: Input,
+      registry: AtomRegistry.AtomRegistry,
+      cause: Cause.Cause<E>
+    ): { readonly label: string; readonly onClick: () => void } | undefined
+  }
   readonly settled: O.Option<Reactivity.KeysInput>
-  readonly onAnswer?: (answer: A, input: Input, registry: AtomRegistry.AtomRegistry) => void
-  readonly onRefused?: (error: E, input: Input, registry: AtomRegistry.AtomRegistry) => boolean
+  readonly onAnswer?: {
+    (input: Input, registry: AtomRegistry.AtomRegistry): (answer: A) => void
+    (answer: A, input: Input, registry: AtomRegistry.AtomRegistry): void
+  }
+  readonly onRefused?: {
+    (input: Input, registry: AtomRegistry.AtomRegistry): (error: E) => boolean
+    (error: E, input: Input, registry: AtomRegistry.AtomRegistry): boolean
+  }
   /**
    * True when a refusal can mean the screen is behind the server (a remove refused because it is already gone): the
    * reads it changes are then read again after a refusal too, once the last write has answered.

@@ -85,8 +85,12 @@ export const firstDifference: {
   const ours = Str.split("\n")(projected)
   const theirs = Str.split("\n")(committed)
   // A file that ends before the other has no line there: it reads as empty text in the difference.
-  const lineAt = (lines: ReadonlyArray<string>, index: number): string =>
+  const lineAt: {
+    (index: number): (lines: ReadonlyArray<string>) => string
+    (lines: ReadonlyArray<string>, index: number): string
+  } = dual(2, (lines: ReadonlyArray<string>, index: number): string =>
     O.match(A.get(lines, index), { onNone: () => "", onSome: identity })
+  )
   return O.map(
     A.findFirstIndex(
       A.makeBy(Math.max(ours.length, theirs.length), (at) => at),
@@ -321,9 +325,18 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
     skos: () => O.some(taxonomyIri(vocabulary)),
     graph: () => O.none<Iri>()
   })
-  const isType = (statement: ParsedTriple, object: Iri): boolean =>
-    statement.predicate === type && ParsedNode.guards.iri(statement.object) && statement.object.iri === object
-  const subjectFindings = (statement: ParsedTriple, subject: Iri): ReadonlyArray<ConstructFinding> => {
+  const isType: {
+    (object: Iri): (statement: ParsedTriple) => boolean
+    (statement: ParsedTriple, object: Iri): boolean
+  } = dual(
+    2,
+    (statement: ParsedTriple, object: Iri): boolean =>
+      statement.predicate === type && ParsedNode.guards.iri(statement.object) && statement.object.iri === object
+  )
+  const subjectFindings: {
+    (subject: Iri): (statement: ParsedTriple) => ReadonlyArray<ConstructFinding>
+    (statement: ParsedTriple, subject: Iri): ReadonlyArray<ConstructFinding>
+  } = dual(2, (statement: ParsedTriple, subject: Iri): ReadonlyArray<ConstructFinding> => {
     if (under(vocabulary.namespace)(subject)) {
       return A.contains(terms, Str.slice(vocabulary.namespace.length)(subject))
         ? []
@@ -366,7 +379,7 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
       (kind === "graph" &&
         (under(`${vocabulary.base}/data/`)(subject) || under(`${vocabulary.base}/fixture/`)(subject)))
     return placed ? [] : [found(subject, "namespace", "the subject is no term, no document and no node of the graph")]
-  }
+  })
   return A.flatMap(statements, (statement) => {
     const subject = statement.subject
     const object = statement.object

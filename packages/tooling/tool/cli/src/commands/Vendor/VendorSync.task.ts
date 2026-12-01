@@ -223,7 +223,10 @@ const vendorClosure = Effect.fnUntraced(function* ({
   let queue: ReadonlyArray<Chosen> = A.getSomes(first)
   let chosen: ReadonlyArray<Chosen> = []
   let outside: ReadonlyArray<string> = []
-  const isChosen = (pkg: string, file: string) => A.some(chosen, (one) => one.pkg === pkg && one.file === file)
+  const isChosen: {
+    (file: string): (pkg: string) => boolean
+    (pkg: string, file: string): boolean
+  } = dual(2, (pkg: string, file: string) => A.some(chosen, (one) => one.pkg === pkg && one.file === file))
   while (A.isReadonlyArrayNonEmpty(queue)) {
     const next = A.lastNonEmpty(queue)
     queue = A.initNonEmpty(queue)
@@ -275,12 +278,21 @@ export const vendorSync: {
     const show = (file: string) => Effect.map(git("show", `${commit}:${file}`), (answer) => answer.bytes)
     const posixDir = (file: string) => repo.dirname(file)
 
-    const relativeTo = (testFile: string, target: string): string => {
+    const relativeTo: {
+      (target: string): (testFile: string) => string
+      (testFile: string, target: string): string
+    } = dual(2, (testFile: string, target: string): string => {
       const relative = repo.relative(target, posixDir(testFile))
       return Str.startsWith(".")(relative) ? relative : `./${relative}`
-    }
-    const header = (pkgDir: string, file: string, patched: boolean): string =>
-      `// Vendored from beep-effect ${short}:${pkgDir}/${file} (MIT, see LICENSE). ${patched ? "Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). " : ""}Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.\n`
+    })
+    const header: {
+      (file: string, patched: boolean): (pkgDir: string) => string
+      (pkgDir: string, file: string, patched: boolean): string
+    } = dual(
+      3,
+      (pkgDir: string, file: string, patched: boolean): string =>
+        `// Vendored from beep-effect ${short}:${pkgDir}/${file} (MIT, see LICENSE). ${patched ? "Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). " : ""}Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.\n`
+    )
 
     // ── Resolution against the upstream export maps ───────────────────────────────────────────────────────────────
     const manifests = yield* upstreamManifests({ show, commit })
@@ -288,7 +300,10 @@ export const vendorSync: {
     const exportsOf = (pkgName: string): Record<string, unknown> => record(field(manifests[pkgName], "exports"))
 
     /** The package-relative file an export subpath names, or none (null entries and misses). */
-    const resolveSubpath = (pkgName: string, subpath: string): O.Option<string> => {
+    const resolveSubpath: {
+      (subpath: string): (pkgName: string) => O.Option<string>
+      (pkgName: string, subpath: string): O.Option<string>
+    } = dual(2, (pkgName: string, subpath: string): O.Option<string> => {
       const exportsMap = exportsOf(pkgName)
       if (R.has(exportsMap, subpath)) {
         const target = exportsMap[subpath]
@@ -319,7 +334,7 @@ export const vendorSync: {
         }
       )
       return O.flatMap(best, (found) => found.target)
-    }
+    })
 
     /** The file a `@beep/...` specifier names: none for a package that is not the kit's, a failure for a miss. */
     const resolveSpecifier = (specifier: string): Effect.Effect<O.Option<Chosen>, RepoError> => {
@@ -333,7 +348,10 @@ export const vendorSync: {
     }
 
     const chosen = yield* vendorClosure({ show, byName, resolveSpecifier })
-    const isChosen = (pkg: string, file: string) => A.some(chosen, (one) => one.pkg === pkg && one.file === file)
+    const isChosen: {
+      (file: string): (pkg: string) => boolean
+      (pkg: string, file: string): boolean
+    } = dual(2, (pkg: string, file: string) => A.some(chosen, (one) => one.pkg === pkg && one.file === file))
     const sourcesOf = (pkgName: string): ReadonlyArray<string> =>
       A.sort(
         A.map(

@@ -32,6 +32,7 @@ export interface IdiomScanner<H = unknown> {
   /** Whether the scanner reads this file at all. */
   accepts(file: string): boolean
   /** The hints of one file, from its source and its one parse. */
+  hints(parsed: ParseResult): (source: IdiomScanSource) => ReadonlyArray<H>
   hints(source: IdiomScanSource, parsed: ParseResult): ReadonlyArray<H>
   /** What a hint is remembered by within its session and file. */
   keyParts(hint: H): A.NonEmptyReadonlyArray<string>

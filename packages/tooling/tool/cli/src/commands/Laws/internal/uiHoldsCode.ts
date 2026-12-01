@@ -438,7 +438,10 @@ export const uiExportsOf = ({
    * What a local is by its own name, whatever name it leaves under (`export { Row as RowLine }`, `export { useItems as
    * default }`, `export default function useItems`): a component the finder found, a hook by its name, or `form`.
    */
-  const ownForm = (local: string, form: ExportForm): ExportForm =>
+  const ownForm: {
+    (form: ExportForm): (local: string) => ExportForm
+    (local: string, form: ExportForm): ExportForm
+  } = dual(2, (local: string, form: ExportForm): ExportForm =>
     form === "error" || form === "handedOn" || form === "component"
       ? form
       : A.contains(componentNames, local)
@@ -446,9 +449,13 @@ export const uiExportsOf = ({
         : /^use[A-Z]/.test(local)
           ? "hook"
           : form
+  )
 
   /** What a name of this module is when it is exported: a hand-on of an import, a local, or a value it cannot tell. */
-  const resolved = (local: string, start: number, name: string): ReadonlyArray<Found> =>
+  const resolved: {
+    (start: number, name: string): (local: string) => ReadonlyArray<Found>
+    (local: string, start: number, name: string): ReadonlyArray<Found>
+  } = dual(3, (local: string, start: number, name: string): ReadonlyArray<Found> =>
     O.match(
       A.findFirst(imported, (one) => one.local === local),
       {
@@ -464,6 +471,7 @@ export const uiExportsOf = ({
           )
       }
     )
+  )
 
   const exportsOf = (statement: Node): ReadonlyArray<Found> => {
     const typeOnly = statement["exportKind"] === "type"

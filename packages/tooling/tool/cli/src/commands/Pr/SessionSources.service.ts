@@ -15,6 +15,7 @@ import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -135,7 +136,10 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
       const failed = (lookup: string) => (cause: { readonly message: string }) =>
         LookupFailed.make({ lookup, reason: firstLine(cause.message) })
       const home = Config.String("HOME").pipe(Effect.mapError(failed("HOME")))
-      const readText = (lookup: string, file: string) => fs.readFileString(file).pipe(Effect.mapError(failed(lookup)))
+      const readText: {
+        (file: string): (lookup: string) => Effect.Effect<string, LookupFailed>
+        (lookup: string, file: string): Effect.Effect<string, LookupFailed>
+      } = dual(2, (lookup: string, file: string) => fs.readFileString(file).pipe(Effect.mapError(failed(lookup))))
       const exists = (file: string) => fs.exists(file).pipe(Effect.orElseSucceed(() => false))
 
       /** The first project folder holding `name`, under `~/.claude/projects`. */

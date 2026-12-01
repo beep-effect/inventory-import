@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -145,8 +146,12 @@ describe("the registry of kinds", () => {
 
   // A word that means another thing in a UI layer says so there (`elsewhere`), and keeps its first meaning.
   it("says what a UI layer's file of the batch holds where the ending first meant another thing", () => {
-    const said = (ending: string, layer: Layer) =>
+    const said: {
+      (layer: Layer): (ending: string) => O.Option<string>
+      (ending: string, layer: Layer): O.Option<string>
+    } = dual(2, (ending: string, layer: Layer) =>
       O.flatMap(R.get(kinds, ending), (kind) => R.get(kind.elsewhere, layer))
+    )
     for (const layer of ["web", "review", "app", "library"] as const) {
       expect(said("value", layer)).toEqual(
         O.some("one exported UI shape, the file named for it, with its helpers and the lists only it uses")

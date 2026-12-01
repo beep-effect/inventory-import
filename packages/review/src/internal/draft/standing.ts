@@ -107,7 +107,10 @@ type Standing = typeof Standing.Type
 
 /** The rivals of a row as `build` reads them: where each stands, and how a sentence names it. */
 type Rivals = {
-  readonly standing: (rowId: string, column: O.Option<string>) => Standing
+  readonly standing: {
+    (column: O.Option<string>): (rowId: string) => Standing
+    (rowId: string, column: O.Option<string>): Standing
+  }
   readonly name: (rowId: string) => string
   /**
    * The kept row that names this row among its rivals, for a row whose own displayed problem names no rival (it
@@ -124,7 +127,7 @@ type Rivals = {
 
 /** No rival has a decision: every one is undecided, and none is ever named. */
 const undecidedRivals: Rivals = {
-  standing: () => Standing.Enum.undecided,
+  standing: dual(2, (_rowId: string, _column: O.Option<string>): Standing => Standing.Enum.undecided),
   name: identity,
   keeperOf: () => O.none(),
   keeps: () => false
@@ -408,7 +411,7 @@ export function viewRows(input: {
   }
   // Each rival a kept row names, with the row kept over it: read from the kept rows' own problems, so a rival whose
   // displayed problem names nobody is still found. Empty, and no row indexed, while nothing is kept.
-  const standing: Rivals["standing"] = (rowId, column) => {
+  const standing: Rivals["standing"] = dual(2, (rowId: string, column: O.Option<string>): Standing => {
     const decision = decisionOf(rowId)
     if (O.isNone(decision)) return Standing.Enum.undecided
     if (isLeftOut(decision.value.place)) return Standing.Enum.gone
@@ -418,7 +421,7 @@ export function viewRows(input: {
       : ReviewDecision.protectsRival(decision)
         ? Standing.Enum.decided
         : Standing.Enum.undecided
-  }
+  })
   const keptOver = MutableHashMap.empty<string, string>()
   // The kept rows a row is left out for now: by this rule, or by the caller's (it names the kept row first).
   const keeping = MutableHashSet.empty<string>()

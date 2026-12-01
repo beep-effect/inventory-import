@@ -1613,8 +1613,12 @@ describe("a save's answer that comes after its draft closed", () => {
       return { draft: next.draft, effects: [...before.effects, ...next.effects] }
     })
   const sends = (effects: ReadonlyArray<DraftEffect>) => A.filter(effects, DraftEffect.guards.Send)
-  const answer = (id: number, revision: number, decidedSince: ReadonlyArray<DecidedSince>) =>
+  const answer: {
+    (revision: number, decidedSince: ReadonlyArray<DecidedSince>): (id: number) => DraftEvent.SaveAnswered
+    (id: number, revision: number, decidedSince: ReadonlyArray<DecidedSince>): DraftEvent.SaveAnswered
+  } = dual(3, (id: number, revision: number, decidedSince: ReadonlyArray<DecidedSince>): DraftEvent.SaveAnswered =>
     DraftEvent.cases.SaveAnswered.make({ id, revision, changed: false, notApplied: [], decidedSince })
+  )
   it("keeps both decoded disputed decisions in a save answer", () => {
     const disputes = [
       DecidedSince.make({ rowId: "row-1", theirs: O.some(kept) }),

@@ -204,8 +204,12 @@ const played = Effect.fnUntraced(function* (
   // The step the run is at: a screen read at step n read after every press of the steps before it.
   const clock = yield* Ref.make(0)
   const pressed = yield* Ref.make<Readonly<Record<string, Press>>>({})
-  const press = (who: Member, row: string) =>
+  const press: {
+    (row: string): (who: Member) => Effect.Effect<void>
+    (who: Member, row: string): Effect.Effect<void>
+  } = dual(2, (who: Member, row: string): Effect.Effect<void> =>
     Effect.flatMap(Ref.get(clock), (at) => Ref.update(pressed, (all) => ({ ...all, [row]: { who: who.id, at } })))
+  )
   const readScreen = Effect.fnUntraced(function* (who: Member): Effect.fn.Return<Screen, ImportNotFound> {
     const now = yield* imports.get({ params }).pipe(as(who))
     const readAt = yield* Ref.get(clock)
@@ -237,8 +241,16 @@ const played = Effect.fnUntraced(function* (
       }
     )
   )
-  const match = (field: Field, heading: (typeof headings)[number]) =>
+  type Matched = Effect.Effect<
+    Effect.Success<ReturnType<typeof imports.match>>,
+    Effect.Error<ReturnType<typeof imports.match>>
+  >
+  const match: {
+    (heading: (typeof headings)[number]): (field: Field) => Matched
+    (field: Field, heading: (typeof headings)[number]): Matched
+  } = dual(2, (field: Field, heading: (typeof headings)[number]): Matched =>
     imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(as(marcus))
+  )
   const stock = Effect.gen(function* () {
     const staged = yield* stage(stockTable).pipe(as(marcus))
     const done = yield* Effect.result(

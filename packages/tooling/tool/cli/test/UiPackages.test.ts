@@ -11,6 +11,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -42,22 +43,26 @@ const folders = Effect.map(
 
 describe("ui packages, from what the workspaces declare", () => {
   it("names a slice's web layer, the client, the review kit and the ui-system family, and nothing else", () => {
-    const of = (dir: string, family: string, layer?: string) =>
+    const of: {
+      (family: string, options: { readonly layer?: string }): (dir: string) => O.Option<string>
+      (dir: string, family: string, options: { readonly layer?: string }): O.Option<string>
+    } = dual(3, (dir: string, family: string, { layer }: { readonly layer?: string }) =>
       O.map(uiPackageOf({ dir, family: O.some(family), layer: O.fromUndefinedOr(layer) }), (ui) => ui.folder)
-    expect(of("packages/stock/web", "context", "web")).toEqual(O.some("packages/stock/web/"))
-    expect(of("packages/client", "web-kit")).toEqual(O.some("packages/client/"))
-    expect(of("packages/review", "ui-system", "review")).toEqual(O.some("packages/review/"))
-    expect(of("packages/foundation/ui-system/form", "ui-system", "library")).toEqual(
+    )
+    expect(of("packages/stock/web", "context", { layer: "web" })).toEqual(O.some("packages/stock/web/"))
+    expect(of("packages/client", "web-kit", {})).toEqual(O.some("packages/client/"))
+    expect(of("packages/review", "ui-system", { layer: "review" })).toEqual(O.some("packages/review/"))
+    expect(of("packages/foundation/ui-system/form", "ui-system", { layer: "library" })).toEqual(
       O.some("packages/foundation/ui-system/form/")
     )
     // The same layer as the kit's, `library`, but of the foundation's modeling: not UI.
-    expect(of("packages/foundation/modeling/csv", "foundation")).toEqual(O.none())
-    expect(of("packages/stock/host", "context", "host")).toEqual(O.none())
-    expect(of("packages/stock/domain", "context", "domain")).toEqual(O.none())
-    expect(of("packages/drivers/d1", "drivers")).toEqual(O.none())
-    expect(of("packages/kernel", "kernel")).toEqual(O.none())
+    expect(of("packages/foundation/modeling/csv", "foundation", {})).toEqual(O.none())
+    expect(of("packages/stock/host", "context", { layer: "host" })).toEqual(O.none())
+    expect(of("packages/stock/domain", "context", { layer: "domain" })).toEqual(O.none())
+    expect(of("packages/drivers/d1", "drivers", {})).toEqual(O.none())
+    expect(of("packages/kernel", "kernel", {})).toEqual(O.none())
     // An app by its folder: its src/web/ alone.
-    expect(of("apps/shop", "app")).toEqual(O.some("apps/shop/src/web/"))
+    expect(of("apps/shop", "app", {})).toEqual(O.some("apps/shop/src/web/"))
   })
 
   it.effect(

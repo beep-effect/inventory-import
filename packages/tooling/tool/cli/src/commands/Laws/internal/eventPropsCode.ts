@@ -45,6 +45,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -327,15 +328,22 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
   }
 
   /** What a declared alias or interface is, as a type. */
-  const ofDeclared = (node: Node, steps: number): Verdict =>
+  const ofDeclared: {
+    (steps: number): (node: Node) => Verdict
+    (node: Node, steps: number): Verdict
+  } = dual(2, (node: Node, steps: number): Verdict =>
     node.type === "TSInterfaceDeclaration"
       ? isCallable(node)
         ? "function"
         : "not-function"
       : O.match(child(node, "typeAnnotation"), { onNone: () => "unread", onSome: (type) => judge(type, steps) })
+  )
 
   /** The member a declared type holds under a name: in its own literal, or in the literals it is made of. */
-  const memberIn = (node: Node, name: string, steps: number): O.Option<Node> => {
+  const memberIn: {
+    (name: string, steps: number): (node: Node) => O.Option<Node>
+    (node: Node, name: string, steps: number): O.Option<Node>
+  } = dual(3, (node: Node, name: string, steps: number): O.Option<Node> => {
     if (steps <= 0) return O.none()
     if (node.type === "TSInterfaceDeclaration" || node.type === "TSTypeLiteral")
       return A.findFirst(membersOf(node), (member) => memberName(member) === name)
@@ -345,10 +353,13 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
       return A.findFirst(nodes(node["types"]), (part) => memberIn(part, name, steps - 1))
     if (node.type === "TSTypeReference") return O.flatMap(declaredBy(node), (next) => memberIn(next, name, steps - 1))
     return O.none()
-  }
+  })
 
   /** What a type node is, following the file's own aliases for at most `steps` more. */
-  const judge = (type: Node, steps: number): Verdict => {
+  const judge: {
+    (steps: number): (type: Node) => Verdict
+    (type: Node, steps: number): Verdict
+  } = dual(2, (type: Node, steps: number): Verdict => {
     if (steps <= 0) return "unread"
     if (type.type === "TSFunctionType") return "function"
     if (type.type === "TSParenthesizedType")
@@ -396,13 +407,16 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
     }
     if (type.type === "TSTypeOperator") return "not-function"
     return A.contains(plainly, type.type) ? "not-function" : "unread"
-  }
+  })
 
   /**
    * The members of a props shape: a type literal's, an interface's, and the literals an intersection or a union is
    * made of, following the file's own aliases.
    */
-  const propsMembers = (node: Node, steps: number): ReadonlyArray<Node> => {
+  const propsMembers: {
+    (steps: number): (node: Node) => ReadonlyArray<Node>
+    (node: Node, steps: number): ReadonlyArray<Node>
+  } = dual(2, (node: Node, steps: number): ReadonlyArray<Node> => {
     if (steps <= 0) return []
     if (node.type === "TSInterfaceDeclaration" || node.type === "TSTypeLiteral") return membersOf(node)
     if (node.type === "TSTypeAliasDeclaration")
@@ -425,7 +439,7 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
         : []
     }
     return []
-  }
+  })
 
   return { judge, propsMembers }
 }

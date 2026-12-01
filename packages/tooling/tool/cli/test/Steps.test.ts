@@ -24,6 +24,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -329,8 +330,12 @@ describe("a law refuses what it cannot read within its depths, and never throws"
 
   it("counts every read inside another, and a judgement that follows a name in both", () => {
     const budget = budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter })
-    const down = (n: number, follows: boolean): number =>
+    const down: {
+      (follows: boolean): (n: number) => number
+      (n: number, follows: boolean): number
+    } = dual(2, (n: number, follows: boolean): number =>
       n === 0 ? 0 : (follows ? budget.following : budget.within)(n, -1, () => down(n - 1, follows) + 1)
+    )
     expect(down(maxNesting, false)).toBe(maxNesting)
     expect([budget.nestedMost(), budget.deepest(), budget.stopped()]).toEqual([maxNesting, 0, undefined])
     expect(down(maxDepth, true)).toBe(maxDepth)
@@ -425,9 +430,16 @@ describe("the tags law tells a tag through what holds it", () => {
 })
 
 describe("the refs law gives the verdicts it gave before it had a budget", () => {
-  const verdicts = (code: string, ref: string) =>
+  const verdicts: {
+    (ref: string): (code: string) => ReadonlyArray<"steady" | "prop" | "refused">
+    (code: string, ref: string): ReadonlyArray<"steady" | "prop" | "refused">
+  } = dual(2, (code: string, ref: string) =>
     A.map(readScreen({ file: "a.tsx", source: screen(code, ref) }).refs, ({ verdict }) => verdict.kind)
-  const eight = (name: string, from: number) => pieces(8 - from, (index) => `${name} = ${name}.k${index}\n`)
+  )
+  const eight: {
+    (from: number): (name: string) => string
+    (name: string, from: number): string
+  } = dual(2, (name: string, from: number) => pieces(8 - from, (index) => `${name} = ${name}.k${index}\n`))
 
   it("refuses a record written into after a name was given eight parts of itself", () => {
     expect(verdicts(`let node = {}\n${eight("node", 0)}function g() { node.a = f }`, "node.k7.a")).toEqual(["refused"])

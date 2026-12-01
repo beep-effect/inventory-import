@@ -20,12 +20,14 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { emptinessTests, headersBroken, nativeArrayCalls } from "./internal/idiomsCode.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
+import type { Node } from "./internal/tryCode.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
 
 /** What the emptiness-test law is (I2). */
@@ -37,7 +39,7 @@ export const emptyChecksSpec: ListedSpec = {
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: emptinessTests,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => emptinessTests(program)),
   // Each a `.length` on a value that is neither a list nor a text, which the law reads by syntax only (Benjamin,
   // "idiom rules, round three").
   exceptions: [

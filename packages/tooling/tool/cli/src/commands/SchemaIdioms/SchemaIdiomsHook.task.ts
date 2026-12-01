@@ -20,7 +20,10 @@ import type * as O from "effect/Option"
 import type * as Stdio from "effect/Stdio"
 import type * as Digest from "effect/crypto/Digest"
 
+import type { ParseResult } from "oxc-parser"
+
 import type { IdiomScanner } from "../IdiomHook/IdiomHook.rules.ts"
+import type { IdiomScanSource } from "../IdiomHook/IdiomHook.schema.ts"
 import { idiomHookMain, idiomHookOutput } from "../IdiomHook/IdiomHook.task.ts"
 import { isSchemaIdiomHintPath, schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
@@ -44,11 +47,12 @@ export const SCHEMA_IDIOM_STATE_ENV = "BEEP_SCHEMA_IDIOM_STATE"
 export const schemaIdiomScanner: IdiomScanner<SchemaIdiomHint> = {
   id: "schema-idiom",
   accepts: isSchemaIdiomHintPath,
-  hints: (source, parsed) =>
+  hints: dual(2, (source: IdiomScanSource, parsed: ParseResult): ReadonlyArray<SchemaIdiomHint> =>
     schemaIdiomHintsOfParse(
       SchemaIdiomHintInput.make({ file: source.file, text: source.text, written: source.written }),
       parsed
-    ),
+    )
+  ),
   keyParts: (hint) => [hint.field, hint.kind],
   render: renderSchemaIdiomHintMessage
 }

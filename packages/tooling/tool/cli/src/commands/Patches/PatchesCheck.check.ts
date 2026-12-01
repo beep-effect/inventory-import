@@ -434,7 +434,10 @@ class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>(
 export const waits =
   (root: Readonly<Record<string, ReadonlyArray<string>>>) =>
   (dependsOn: ReadonlyArray<string>): boolean => {
-    const reach = (names: ReadonlyArray<string>, seen: ReadonlyArray<string>): boolean =>
+    const reach: {
+      (seen: ReadonlyArray<string>): (names: ReadonlyArray<string>) => boolean
+      (names: ReadonlyArray<string>, seen: ReadonlyArray<string>): boolean
+    } = dual(2, (names: ReadonlyArray<string>, seen: ReadonlyArray<string>): boolean =>
       A.some(names, (written) => {
         const name = Str.replace(/^\^/, "")(written)
         if (name === installedTask) return true
@@ -444,6 +447,7 @@ export const waits =
           A.append(seen, name)
         )
       })
+    )
     return reach(dependsOn, A.empty())
   }
 

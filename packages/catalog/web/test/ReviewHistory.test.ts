@@ -116,7 +116,10 @@ type VisitOptions = typeof visitStart & { readonly time: Layer.Layer<never> }
 type Visit = {
   readonly registry: AtomRegistry.AtomRegistry
   readonly sent: ReadonlyArray<SaveRequest>
-  readonly open: (revision: number, decisions: SavedDecisions) => void
+  readonly open: {
+    (decisions: SavedDecisions): (revision: number) => void
+    (revision: number, decisions: SavedDecisions): void
+  }
   readonly state: () => ReviewState
   readonly run: (action: Action) => ReviewState
 }
@@ -161,7 +164,7 @@ const visit: {
       registry,
       sent,
       /** The server's view is in the tab and the step is drawn. */
-      open: (revision: number, decisions: SavedDecisions) => {
+      open: dual(2, (revision: number, decisions: SavedDecisions): void => {
         server.current = { ...server.current, revision: revision }
         server.current = { ...server.current, decisions: decisions }
         registry.set(importView(id), viewAt({ id, revision, decisions }))
@@ -169,7 +172,7 @@ const visit: {
         registry.mount(reviewLocal(id))
         registry.mount(followDraft(id))
         registry.mount(reviewState(id))
-      },
+      }),
       state: () => registry.get(reviewState(id)),
       /** The person takes a step on the region. */
       run: (action: Action) => {

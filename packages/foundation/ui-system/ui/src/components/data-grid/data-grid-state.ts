@@ -25,12 +25,15 @@ import type * as React from "react"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 
 /** One kept value: `make` runs again only when one of `deps` is not the same (`Object.is`) as last time. */
-export type Keep<T> = (deps: ReadonlyArray<unknown>, make: () => T) => T
+export type Keep<T> = {
+  (make: () => T): (deps: ReadonlyArray<unknown>) => T
+  (deps: ReadonlyArray<unknown>, make: () => T): T
+}
 
 /** A slot that keeps one value for one component on screen, as `useMemo` did, made once with what it belongs to. */
 export function keepOne<T>(): Keep<T> {
   let last: { readonly deps: ReadonlyArray<unknown>; readonly value: T } | null = null
-  return (deps, make) => {
+  return dual(2, (deps: ReadonlyArray<unknown>, make: () => T): T => {
     if (
       last !== null &&
       last.deps.length === deps.length &&
@@ -41,7 +44,7 @@ export function keepOne<T>(): Keep<T> {
     const value = make()
     last = { deps, value }
     return value
-  }
+  })
 }
 
 /**

@@ -611,8 +611,12 @@ const unkind: {
   2,
   ({ layer, ui }: { readonly layer: Layer; readonly ui: boolean }, file: string): O.Option<BlockFilesFinding> => {
     const extension = extensionOf(file)
-    const refused = (says: string, write: string): O.Option<BlockFilesFinding> =>
+    const refused: {
+      (write: string): (says: string) => O.Option<BlockFilesFinding>
+      (says: string, write: string): O.Option<BlockFilesFinding>
+    } = dual(2, (says: string, write: string): O.Option<BlockFilesFinding> =>
       O.some(BlockFilesFinding.cases.Unkind.make({ file, says, write }))
+    )
     return Placement.match(place({ file, layer, ui }), {
       Held: () => O.none(),
       // A file whose name already holds at the path it moves to (its internal/ folders taken out) keeps its name.
@@ -668,8 +672,12 @@ const shaped: {
       onNone: () => A.empty<BlockFilesFinding>(),
       onSome: ({ ending, role }) => {
         const own = A.filter(read.found, (block) => block.kind === ending)
-        const refused = (line: number, says: string, write: string): BlockFilesFinding =>
+        const refused: {
+          (says: string, write: string): (line: number) => BlockFilesFinding
+          (line: number, says: string, write: string): BlockFilesFinding
+        } = dual(3, (line: number, says: string, write: string): BlockFilesFinding =>
           BlockFilesFinding.cases.Unshaped.make({ file, line, says, write })
+        )
         const perBlock = A.flatMap(own, (block) => {
           const tag = O.getOrElse(block.tag, () => "")
           const name = O.getOrElse(block.name, () => "")
@@ -796,9 +804,12 @@ export const readWhole: {
         onSome: (state) => {
           const whole = wholeNameOf(state)
           const importing = one.typeOnly ? "import type" : "import"
-          const refused = (says: string, write: string): ReadonlyArray<BlockFilesFinding> => [
+          const refused: {
+            (write: string): (says: string) => ReadonlyArray<BlockFilesFinding>
+            (says: string, write: string): ReadonlyArray<BlockFilesFinding>
+          } = dual(2, (says: string, write: string): ReadonlyArray<BlockFilesFinding> => [
             BlockFilesFinding.cases.Unshaped.make({ file, line: one.line, says, write })
-          ]
+          ])
           return ModuleRead.match(one.read, {
             Whole: ({ name }) =>
               name === whole
@@ -1448,11 +1459,15 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
     (specifier: string): O.Option<string> =>
       stateFileOf({ importer, specifier, packages: webPackages, states })
   // What one file of a web package says of the state files it reads; one the parser could not read is said so.
-  const statesRead = (file: string, imports: O.Option<ReadonlyArray<ModuleImport>>): ReadonlyArray<BlockFilesFinding> =>
+  const statesRead: {
+    (imports: O.Option<ReadonlyArray<ModuleImport>>): (file: string) => ReadonlyArray<BlockFilesFinding>
+    (file: string, imports: O.Option<ReadonlyArray<ModuleImport>>): ReadonlyArray<BlockFilesFinding>
+  } = dual(2, (file: string, imports: O.Option<ReadonlyArray<ModuleImport>>): ReadonlyArray<BlockFilesFinding> =>
     O.match(imports, {
       onNone: () => [BlockFilesFinding.cases.Unread.make({ file, why: "the parser could not read its imports" })],
       onSome: (found) => readWhole(file, found, stateOf(file))
     })
+  )
   const perPackage = yield* Effect.forEach(
     layered,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<
@@ -1483,10 +1498,14 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       const isBrowserKindFile = (file: string): boolean =>
         /^packages\/foundation\/browser\/[^/]+\/src\/.*\.(browser|runtime)\.ts$/.test(file)
       // Rule `holds`' lines of one file: what a UI file outside internal/ exports against its kind's row.
-      const heldIn = (file: string, source: string): ReadonlyArray<BlockFilesFinding> =>
+      const heldIn: {
+        (source: string): (file: string) => ReadonlyArray<BlockFilesFinding>
+        (file: string, source: string): ReadonlyArray<BlockFilesFinding>
+      } = dual(2, (file: string, source: string): ReadonlyArray<BlockFilesFinding> =>
         (isUi(file) || isBrowserKindFile(file)) && !Str.includes("/internal/")(file) && !isVendored(source)
           ? holdsIn({ file, source, layer: workspace.layer, root })
           : []
+      )
       const everything = yield* repo.files(src)
       // In the order of their paths, so the refusals come out the same on every machine.
       const files = A.sort(A.filter(everything, isCode), Order.String)

@@ -14,6 +14,7 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Logger from "effect/Logger"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -493,7 +494,7 @@ const indexedFiles = (refused: boolean) => {
       storeExists = true
     },
     close: () => undefined,
-    transaction: (name: string, mode: IDBTransactionMode) => {
+    transaction: dual(2, (name: string, mode: IDBTransactionMode) => {
       modes.push(mode)
       expect(name).toBe("files")
       expect(storeExists).toBe(true)
@@ -533,7 +534,7 @@ const indexedFiles = (refused: boolean) => {
         }
       })
       return tx
-    }
+    })
   }
   const factory = {
     open: () => {

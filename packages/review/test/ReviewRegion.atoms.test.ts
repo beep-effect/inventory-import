@@ -1032,7 +1032,10 @@ describe("a press handed on as one act", () => {
 
   it("hands on one group act for the safe rows of a kind and leaves its guess undecided", () => {
     const kind = ProblemKind.make({ id: "unit", label: "Unit", tone: "decision", fixable: true })
-    const proposal = (id: string, line: number, column: string, confidence: "high" | "low") => {
+    const proposal: {
+      (line: number, column: string, confidence: "high" | "low"): (id: string) => ReviewRow
+      (id: string, line: number, column: string, confidence: "high" | "low"): ReviewRow
+    } = dual(4, (id: string, line: number, column: string, confidence: "high" | "low"): ReviewRow => {
       const fix = Fix.make({
         kind: kind.id,
         column,
@@ -1048,7 +1051,7 @@ describe("a press handed on as one act", () => {
         applied: confidence === "high" ? [fix] : [],
         problem: Problem.makeOption({ kind: kind.id, column: O.some(column), fix: O.some(fix) })
       })
-    }
+    })
     const at = onPage({
       kinds: [kind],
       rows: [
@@ -1115,7 +1118,7 @@ describe("a press handed on as one act", () => {
 describe("the review grid's atoms", () => {
   /** A frame 400 px tall, scrolled where the test says, that tells the list when it is scrolled. */
   const framed = () => {
-    const heard: Array<() => void> = []
+    const heard: Array<EventListener> = []
     const frame = {
       offsetWidth: 1000,
       offsetHeight: 400,
@@ -1124,17 +1127,28 @@ describe("the review grid's atoms", () => {
       scrollHeight: 100000,
       clientHeight: 400,
       ownerDocument: { defaultView: { setTimeout: () => 0, clearTimeout: () => undefined } },
-      addEventListener: (type: string, listener: () => void) => {
-        if (type === "scroll") heard.push(listener)
+      addEventListener: (type: string, listener: EventListenerOrEventListenerObject) => {
+        if (type === "scroll" && typeof listener === "function") heard.push(listener)
       },
       removeEventListener: () => undefined,
       scrollTo: () => undefined
-    }
+    } satisfies Pick<
+      HTMLDivElement,
+      | "offsetWidth"
+      | "offsetHeight"
+      | "scrollTop"
+      | "scrollLeft"
+      | "scrollHeight"
+      | "clientHeight"
+      | "addEventListener"
+      | "removeEventListener"
+      | "scrollTo"
+    > & { readonly ownerDocument: { readonly defaultView: Pick<Window, "setTimeout" | "clearTimeout"> } }
     return {
       frame,
       scrollTo: (top: number) => {
         frame.scrollTop = top
-        for (const listener of heard) listener()
+        for (const listener of heard) listener(new Event("scroll"))
       }
     }
   }
@@ -1287,7 +1301,10 @@ describe("the review grid's atoms", () => {
   })
 
   it("remeasures changed line signatures and resets scroll only for a changed first key and a larger length change", () => {
-    const row = (id: string, line: number, name: string) => ReviewRow.make({ id, line, cells: { name } })
+    const row: {
+      (line: number, name: string): (id: string) => ReviewRow
+      (id: string, line: number, name: string): ReviewRow
+    } = dual(3, (id: string, line: number, name: string): ReviewRow => ReviewRow.make({ id, line, cells: { name } }))
     const first = row("first", 2, "first")
     const second = row("second", 3, "second")
     const third = row("third", 4, "third")

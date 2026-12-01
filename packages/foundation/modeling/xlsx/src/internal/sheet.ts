@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -278,11 +279,14 @@ export class SheetReader {
     return none
   }
 
-  private opened(name: string, attributes: Readonly<Record<string, string>>): ReadonlyArray<ReadRow> {
+  private readonly opened: {
+    (attributes: Readonly<Record<string, string>>): (name: string) => ReadonlyArray<ReadRow>
+    (name: string, attributes: Readonly<Record<string, string>>): ReadonlyArray<ReadRow>
+  } = dual(2, (name: string, attributes: Readonly<Record<string, string>>): ReadonlyArray<ReadRow> => {
     this.depth.current += 1
     this.start(localName(name), attributes)
     return none
-  }
+  })
 
   private closed(): ReadonlyArray<ReadRow> {
     const depth = this.depth.current
@@ -348,7 +352,10 @@ export class SheetReader {
     this.failedRef.current = O.some(stop(LimitExceeded.make({ limit, path: Str.slice(0, 1024)(this.path) })))
   }
 
-  private start(name: string, attributes: Readonly<Record<string, string>>): void {
+  private readonly start: {
+    (attributes: Readonly<Record<string, string>>): (name: string) => void
+    (name: string, attributes: Readonly<Record<string, string>>): void
+  } = dual(2, (name: string, attributes: Readonly<Record<string, string>>): void => {
     const depth = this.depth.current
     if (this.skipDepth.current !== -1) return
     if (depth === 2) {
@@ -396,7 +403,7 @@ export class SheetReader {
         this.targetDepth.current = depth
       }
     }
-  }
+  })
 
   private startRow(attributes: Readonly<Record<string, string>>): void {
     const written = attributes["r"]

@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -150,11 +151,36 @@ describe("the plan of a stage", () => {
     it("hands the model's Worker the same collector, base address and header, where the site's telemetry goes, and none elsewhere", () => {
       // Benjamin, 2026-11-26, "Same rule, same collector": the Worker's own default is none, so a stage the rule sends
       // somewhere must hand it the collector, and one it sends nowhere must hand it nothing.
-      const handed = (stage: string, address: O.Option<string>) =>
-        Result.map(
-          telemetryFor({ stage, source: planOf(stage).telemetry, address, authorization: O.some("Basic abc") }),
-          modelCollectorFor
-        )
+      const handed: {
+        (
+          address: O.Option<string>
+        ): (
+          stage: string
+        ) => Result.Result<
+          O.Option<{ readonly url: string; readonly authorization: O.Option<string> }>,
+          UnreadableCollector
+        >
+        (
+          stage: string,
+          address: O.Option<string>
+        ): Result.Result<
+          O.Option<{ readonly url: string; readonly authorization: O.Option<string> }>,
+          UnreadableCollector
+        >
+      } = dual(
+        2,
+        (
+          stage: string,
+          address: O.Option<string>
+        ): Result.Result<
+          O.Option<{ readonly url: string; readonly authorization: O.Option<string> }>,
+          UnreadableCollector
+        > =>
+          Result.map(
+            telemetryFor({ stage, source: planOf(stage).telemetry, address, authorization: O.some("Basic abc") }),
+            modelCollectorFor
+          )
+      )
       const given = O.some("https://otel.example.test/otlp/")
       const toCollector = O.some({ url: "https://otel.example.test/otlp", authorization: O.some("Basic abc") })
       expect(
@@ -458,8 +484,25 @@ describe("the plan of a stage", () => {
   })
 
   describe("the model key a stage is deployed with", () => {
-    const keyFor = (stage: string, key: O.Option<string>, withoutOnPurpose: boolean) =>
-      modelKeyFor({ stage, source: planOf(stage).modelKey, key, withoutOnPurpose })
+    const keyFor: {
+      (
+        key: O.Option<string>,
+        withoutOnPurpose: boolean
+      ): (stage: string) => Result.Result<O.Option<string>, MissingModelKey>
+      (
+        stage: string,
+        key: O.Option<string>,
+        withoutOnPurpose: boolean
+      ): Result.Result<O.Option<string>, MissingModelKey>
+    } = dual(
+      3,
+      (
+        stage: string,
+        key: O.Option<string>,
+        withoutOnPurpose: boolean
+      ): Result.Result<O.Option<string>, MissingModelKey> =>
+        modelKeyFor({ stage, source: planOf(stage).modelKey, key, withoutOnPurpose })
+    )
 
     it("stops a production deploy that has none, with a sentence naming the reference and the flag", () => {
       const stopped = keyFor("prod", O.none(), false)

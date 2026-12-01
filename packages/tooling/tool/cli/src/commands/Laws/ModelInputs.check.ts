@@ -597,8 +597,12 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
       const everything = A.sort(listed, Order.String)
       const ownFiles = yield* codeUnder(workspace.dir)
       const code = A.sort(ownFiles, Order.String)
-      const readingFor = (globs: ReadonlyArray<string>, file: string): Reading =>
+      const readingFor: {
+        (file: string): (globs: ReadonlyArray<string>) => Reading
+        (globs: ReadonlyArray<string>, file: string): Reading
+      } = dual(2, (globs: ReadonlyArray<string>, file: string): Reading =>
         readingOf(globs, repo.relative(file, workspace.dir), repo.relative(file, repo.root))
+      )
       // Each task's starts: the blocks of its side first, then every code file of the package its inputs read. A task
       // with no inputs reads what turbo reads then: every file of its package.
       const planned = A.map(held, ({ task, side, runsMutants: mutantsTask, declared }) => {
@@ -626,7 +630,10 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
       )
       // Every file a task's starts reach, each once, with the first start that reaches it. For the mutants' tasks, a
       // file the mutants file names is reached from it.
-      const reachedFrom = (starts: ReadonlyArray<string>, mutantsTask: boolean): ReadonlyArray<Reached> => {
+      const reachedFrom: {
+        (mutantsTask: boolean): (starts: ReadonlyArray<string>) => ReadonlyArray<Reached>
+        (starts: ReadonlyArray<string>, mutantsTask: boolean): ReadonlyArray<Reached>
+      } = dual(2, (starts: ReadonlyArray<string>, mutantsTask: boolean): ReadonlyArray<Reached> => {
         const files: ReadonlyArray<Reached> = A.flatMap(starts, (start) =>
           A.flatMap(
             A.filter(walks, (walk: Walk) => walk.start === start),
@@ -639,7 +646,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
           )
         )
         return A.dedupeWith(files, (a, b) => a.file === b.file)
-      }
+      })
       const unmatched = A.flatMap(planned, ({ task, inputs, written, starts, mutantsTask }) =>
         A.flatMap(reachedFrom(starts, mutantsTask), ({ file, from, by }) => {
           const reading = readingFor(inputs, file)

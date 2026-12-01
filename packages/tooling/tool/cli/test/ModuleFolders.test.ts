@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
@@ -27,7 +28,7 @@ import {
   readsSource,
   readsTest
 } from "../src/commands/Laws/internal/moduleFoldersCode.ts"
-import type { Tree } from "./support/tree.ts"
+import type { Tree, TreeResult } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** The catalog's web package as the law reads it, listing `Notices`. */
@@ -368,7 +369,10 @@ describe("laws module-folders, over a repository", () => {
     "takes a line off when its file moves into its module, and lets it follow a move to another wrong place",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = { ...workspaces, [ledgerPart]: json({ [file]: 1 }), [file]: "export {}\n" }
-      const moveTo = (to: string, ledger: Readonly<Record<string, number>>) =>
+      const moveTo: {
+        (ledger: Readonly<Record<string, number>>): (to: string) => TreeResult<ReadonlyArray<string>, RepoError, Repo>
+        (to: string, ledger: Readonly<Record<string, number>>): TreeResult<ReadonlyArray<string>, RepoError, Repo>
+      } = dual(2, (to: string, ledger: Readonly<Record<string, number>>) =>
         inTree(
           held,
           Effect.gen(function* () {
@@ -381,6 +385,7 @@ describe("laws module-folders, over a repository", () => {
             return printed(render(moduleFoldersSentence)(found))
           })
         )
+      )
       const home = "packages/catalog/web/src/Notices/Upload.atoms.ts"
       const intoModule = yield* moveTo(home, { [home]: 1 })
       expect(intoModule).toContain(

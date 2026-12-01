@@ -123,11 +123,17 @@ export const decisionHistoryOf = ({
   }
   type Replay = typeof initial
 
-  const tookBack = (replay: Replay, act: Act, undo: number): Replay => {
+  const tookBack: {
+    (act: Act, undo: number): (replay: Replay) => Replay
+    (replay: Replay, act: Act, undo: number): Replay
+  } = dual(3, (replay: Replay, act: Act, undo: number): Replay => {
     const change = changeOf(act)
     return { ...replay, undone: HashMap.set(replay.undone, change, undo), redo: HashMap.set(replay.redo, change, act) }
-  }
-  const touched = (replay: Replay, act: Act): Replay => {
+  })
+  const touched: {
+    (act: Act): (replay: Replay) => Replay
+    (replay: Replay, act: Act): Replay
+  } = dual(2, (replay: Replay, act: Act): Replay => {
     const addressed = HashSet.fromIterable(addressedBy(act))
     const redo = HashMap.filter(
       replay.redo,
@@ -135,8 +141,11 @@ export const decisionHistoryOf = ({
         actorOf(earlier) === actorOf(act) || !A.some(addressedBy(earlier), (row) => HashSet.has(addressed, row))
     )
     return { ...replay, redo }
-  }
-  const decided = (replay: Replay, act: Act): Replay => {
+  })
+  const decided: {
+    (act: Act): (replay: Replay) => Replay
+    (replay: Replay, act: Act): Replay
+  } = dual(2, (replay: Replay, act: Act): Replay => {
     const actor = actorOf(act)
     const named = O.filter(
       O.flatMap(act.redoes, (change) => HashMap.get(replay.redo, change)),
@@ -147,7 +156,7 @@ export const decisionHistoryOf = ({
       ? HashMap.remove(replay.redo, changeOf(named.value))
       : HashMap.filter(replay.redo, (earlier) => actorOf(earlier) !== actor)
     return { ...touched({ ...replay, redo }, act), decisions: HashMap.set(replay.decisions, changeOf(act), act) }
-  }
+  })
 
   const { rows, undone, redo, decisions } = A.reduce(inputsOf(facts, through), initial, (replay, act): Replay => {
     if (DraftFact.guards.Stood(act)) {

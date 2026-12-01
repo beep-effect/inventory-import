@@ -15,6 +15,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -440,10 +441,13 @@ describe("gate 4, what a criterion rests on (CQ-I08, V18)", () => {
 // fault it draws is the one kind `coverageFaults` names for it.
 describe("gate 4, Sutton's coverage table against the module (report 18 section 9)", () => {
   /** The report's text with one passage replaced, the passage first checked to be there. */
-  const edited = (from: string, to: string) => {
+  const edited: {
+    (to: string): (from: string) => string
+    (from: string, to: string): string
+  } = dual(2, (from: string, to: string): string => {
     expect(Str.includes(from)(coverageReport)).toBe(true)
     return Str.replace(from, to)(coverageReport)
-  }
+  })
 
   it("skips table rows with two or four cells", () => {
     const table = [

@@ -16,6 +16,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
@@ -523,7 +524,10 @@ describe("an open editor and the server's answers to the item saves", () => {
   it.effect(
     "are one member's: in another organization nothing typed or answered is there, and nothing of it can be sent",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const member = (id: string, organizationId: string) =>
+      const member: {
+        (organizationId: string): (id: string) => O.Option<Member>
+        (id: string, organizationId: string): O.Option<Member>
+      } = dual(2, (id: string, organizationId: string): O.Option<Member> =>
         O.some(
           Member.make({
             id: MemberId.make(id),
@@ -533,6 +537,7 @@ describe("an open editor and the server's answers to the item saves", () => {
             organizationName: DisplayName.make(organizationId)
           })
         )
+      )
       const who = Atom.make(member("mem_dana", "org_prairie"))
       const registry = yield* registryOnTestClock({
         ...registryStart,
@@ -586,7 +591,10 @@ describe("an open editor and the server's answers to the item saves", () => {
   it.effect(
     "'Edit again' of a save that was not kept opens no editor in another organization, and says why",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const member = (id: string, organizationId: string) =>
+      const member: {
+        (organizationId: string): (id: string) => O.Option<Member>
+        (id: string, organizationId: string): O.Option<Member>
+      } = dual(2, (id: string, organizationId: string): O.Option<Member> =>
         O.some(
           Member.make({
             id: MemberId.make(id),
@@ -596,6 +604,7 @@ describe("an open editor and the server's answers to the item saves", () => {
             organizationName: DisplayName.make(organizationId)
           })
         )
+      )
       const who = Atom.make(member("mem_dana", "org_prairie"))
       const registry = yield* registryOnTestClock({
         ...registryStart,
@@ -635,7 +644,10 @@ describe("the answer of an item's last save", () => {
     "is let go the moment the person is in another organization, though no editor reads it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       yield* libraryClockFaked
-      const member = (id: string, organizationId: string) =>
+      const member: {
+        (organizationId: string): (id: string) => O.Option<Member>
+        (id: string, organizationId: string): O.Option<Member>
+      } = dual(2, (id: string, organizationId: string): O.Option<Member> =>
         O.some(
           Member.make({
             id: MemberId.make(id),
@@ -645,6 +657,7 @@ describe("the answer of an item's last save", () => {
             organizationName: DisplayName.make(organizationId)
           })
         )
+      )
       const who = Atom.make(member("mem_dana", "org_prairie"))
       const registry = yield* registryOnTestClock({
         ...registryStart,

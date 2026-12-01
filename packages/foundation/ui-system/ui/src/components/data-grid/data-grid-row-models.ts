@@ -121,7 +121,15 @@ interface SortCache {
   rows: SortedRow[]
   sorting: { id: string; desc: boolean }[]
   order: number[]
-  getIsTie: (a: number, b: number) => boolean
+  getIsTie: {
+    (b: number): (a: number) => boolean
+    (a: number, b: number): boolean
+  }
+}
+
+/** What sorting one level of rows gives: the rows in their order, and whether that order is another. */
+interface SortedRows extends Pick<SortCache, "rows"> {
+  readonly changed: boolean
 }
 
 interface SortCaches {
@@ -266,45 +274,60 @@ const getCoreRowModel: {
       rowsById: makeObjectMap<CoreRow>()
     }
 
-    function accessRows(
-      originalRows: readonly RowData[],
-      depth: number,
-      previousRows: readonly CoreRow[],
-      parentRow?: CoreRow
-    ) {
-      const rows: CoreRow[] = []
-      for (let i = 0; i < originalRows.length; i++) {
-        const originalRow = originalRows[i]
-        if (originalRow === undefined) continue
-        const previousRow = previousRows[i]
-        const row =
-          !getSubRows && previousRow && getIsReusableRow(previousRow, originalRow)
-            ? previousRow
-            : constructRow(
-                table,
-                table.getRowId(originalRow, i, parentRow),
-                originalRow,
-                i,
-                depth,
-                undefined,
-                parentRow?.id
-              )
-        rowModel.flatRows.push(row)
-        rowModel.rowsById[row.id] = row
-        rows.push(row)
+    const accessRows: {
+      (
+        depth: number,
+        previousRows: readonly CoreRow[],
+        parentRow: CoreRow | undefined
+      ): (originalRows: readonly RowData[]) => CoreRow[]
+      (
+        originalRows: readonly RowData[],
+        depth: number,
+        previousRows: readonly CoreRow[],
+        parentRow: CoreRow | undefined
+      ): CoreRow[]
+    } = dual(
+      4,
+      (
+        originalRows: readonly RowData[],
+        depth: number,
+        previousRows: readonly CoreRow[],
+        parentRow: CoreRow | undefined
+      ): CoreRow[] => {
+        const rows: CoreRow[] = []
+        for (let i = 0; i < originalRows.length; i++) {
+          const originalRow = originalRows[i]
+          if (originalRow === undefined) continue
+          const previousRow = previousRows[i]
+          const row =
+            !getSubRows && previousRow && getIsReusableRow(previousRow, originalRow)
+              ? previousRow
+              : constructRow(
+                  table,
+                  table.getRowId(originalRow, i, parentRow),
+                  originalRow,
+                  i,
+                  depth,
+                  undefined,
+                  parentRow?.id
+                )
+          rowModel.flatRows.push(row)
+          rowModel.rowsById[row.id] = row
+          rows.push(row)
 
-        if (getSubRows) {
-          const originalSubRows = getSubRows(originalRow, i)
-          if (originalSubRows) row.originalSubRows = originalSubRows
-          if (row.originalSubRows != null && A.isReadonlyArrayNonEmpty(row.originalSubRows)) {
-            row.subRows = accessRows(row.originalSubRows, depth + 1, [], row)
+          if (getSubRows) {
+            const originalSubRows = getSubRows(originalRow, i)
+            if (originalSubRows) row.originalSubRows = originalSubRows
+            if (row.originalSubRows != null && A.isReadonlyArrayNonEmpty(row.originalSubRows)) {
+              row.subRows = accessRows(row.originalSubRows, depth + 1, [], row)
+            }
           }
         }
+        return rows
       }
-      return rows
-    }
+    )
 
-    rowModel.rows = accessRows(data, 0, previous?.rows ?? [])
+    rowModel.rows = accessRows(data, 0, previous?.rows ?? [], undefined)
     return rowModel
   }
 )
@@ -475,9 +498,12 @@ const getSortedRowModel: {
     }
   }
 
-  function sortRows(rows: SortedRow[], isTopLevel = false) {
+  const sortRows: {
+    (isTopLevel: boolean): (rows: SortedRow[]) => SortedRows
+    (rows: SortedRow[], isTopLevel: boolean): SortedRows
+  } = dual(2, (rows: SortedRow[], isTopLevel: boolean): SortedRows => {
     let order: number[]
-    let getIsTie: (a: number, b: number) => boolean
+    let getIsTie: SortCache["getIsTie"]
 
     if (isTopLevel && previous && previous.rows === rows && getIsFlippedSorting(previous.sorting, resolvedSorting)) {
       order = getFlippedOrder(previous.order, previous.getIsTie)
@@ -486,7 +512,7 @@ const getSortedRowModel: {
       const compare = getRowsComparator(rows)
       order = rows.map((_, index) => index)
       order.sort((a, b) => compare(a, b) || (rows[a]?.index ?? 0) - (rows[b]?.index ?? 0))
-      getIsTie = (a, b) => compare(a, b) === 0
+      getIsTie = dual(2, (a: number, b: number): boolean => compare(a, b) === 0)
     }
 
     if (isTopLevel) {
@@ -511,7 +537,7 @@ const getSortedRowModel: {
       sortedRows.push(row)
 
       if (A.isReadonlyArrayNonEmpty(row.subRows)) {
-        const sortedSubRows = sortRows(row.subRows)
+        const sortedSubRows = sortRows(row.subRows, false)
         if (sortedSubRows.changed) {
           const cloned = Object.create(Object.getPrototypeOf(row))
           copyInstancePropertiesWithoutMemos(cloned, row)
@@ -523,7 +549,7 @@ const getSortedRowModel: {
       }
     }
     return { rows: sortedRows, changed }
-  }
+  })
 
   return {
     rows: sortRows(preSortedRowModel.rows, true).rows,
@@ -589,7 +615,10 @@ const getUpdatedUnfilteredCache: {
       desc: cache.sorting[index]?.desc ?? sort.desc
     }))
     const compare = getLazyRowsComparator(rows, cachedSorting, readValues)
-    const compareWithTie = (a: number, b: number) => compare(a, b) || (rows[a]?.index ?? 0) - (rows[b]?.index ?? 0)
+    const compareWithTie: {
+      (b: number): (a: number) => number
+      (a: number, b: number): number
+    } = dual(2, (a: number, b: number): number => compare(a, b) || (rows[a]?.index ?? 0) - (rows[b]?.index ?? 0))
 
     const changedSet = MutableHashSet.fromIterable(changed)
     const remaining = cache.order.filter((index) => !MutableHashSet.has(changedSet, index))
@@ -617,7 +646,7 @@ const getUpdatedUnfilteredCache: {
       rows,
       sorting: cache.sorting,
       order,
-      getIsTie: (a, b) => compare(a, b) === 0
+      getIsTie: dual(2, (a: number, b: number): boolean => compare(a, b) === 0)
     }
   }
 )

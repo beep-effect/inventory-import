@@ -179,6 +179,17 @@ export const matchedAfter =
     || A.some(input.moves, (move) => move.field === field && move.at > made)
 
 /**
+ * The column a field read at a revision: none when it is not known, as `columnAt` reads it.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type ColumnThen = {
+  (made: number): (field: Field) => O.Option<O.Option<number>>
+  (field: Field, made: number): O.Option<O.Option<number>>
+}
+
+/**
  * The column a field read at revision `made`: the `was` of the field's first move after it, or the column it reads
  * now when it has not moved since. None when a match after `made` kept no move for it (a draft matched before moves
  * were kept: its choice stands alone, or the first move after it says its `was` is known only from a later revision):
@@ -188,13 +199,12 @@ export const matchedAfter =
  * // Unit cost read 5, was matched to 7 at revision 12 and to 9 at 15: on revision 11 it read 5, on 13 it read 7.
  * columnAt({ choices, moves, now })("unitCost", 11) // O.some(5)
  */
-export const columnAt =
-  (input: {
-    readonly choices: ReadonlyArray<MappingChoice>
-    readonly moves: ReadonlyArray<ColumnMove>
-    readonly now: (field: Field) => O.Option<number>
-  }) =>
-  (field: Field, made: number): O.Option<O.Option<number>> => {
+export const columnAt = (input: {
+  readonly choices: ReadonlyArray<MappingChoice>
+  readonly moves: ReadonlyArray<ColumnMove>
+  readonly now: (field: Field) => O.Option<number>
+}): ColumnThen =>
+  dual(2, (field: Field, made: number): O.Option<O.Option<number>> => {
     const later = A.filter(input.moves, (move) => move.field === field && move.at > made)
     const first = A.reduce(later, O.none<ColumnMove>(), (found, move) =>
       O.isSome(found) && found.value.at <= move.at ? found : O.some(move)
@@ -205,7 +215,7 @@ export const columnAt =
     return A.some(input.choices, (choice) => choice.field === field && choice.at > made)
       ? O.none()
       : O.some(input.now(field))
-  }
+  })
 
 /**
  * A Replace or a Keep-stored on a row whose comparison with its stored item may have changed because other fields than
@@ -371,6 +381,9 @@ export const withoutStaleDecisions = (input: {
 // differs. A row that does not read is not compared, so "no difference" alone cannot tell it from a row that agrees.
 type RowComparison = { readonly reads: boolean; readonly stored: ReadonlyArray<StoredDifference> }
 
+/** A row's comparison with its stored item, by its id: none when the review has no such row. */
+type Compare = (rowId: string) => O.Option<RowComparison>
+
 const sameDifferences: {
   (a: ReadonlyArray<StoredDifference>, b: ReadonlyArray<StoredDifference>): boolean
   (b: ReadonlyArray<StoredDifference>): (a: ReadonlyArray<StoredDifference>) => boolean
@@ -456,7 +469,7 @@ const changedComparisons = (
   input: ComparedWith & {
     readonly choices: ReadonlyArray<MappingChoice>
     readonly now: (field: Field) => O.Option<number>
-    readonly then: (field: Field, made: number) => O.Option<O.Option<number>>
+    readonly then: ColumnThen
     readonly questions: ReadonlyArray<ComparisonQuestion>
   }
 ): ReadonlyArray<ComparisonChanged> => {
@@ -486,7 +499,10 @@ const changedComparisons = (
   )
   const asked = A.filter(known, ({ pins }) => A.isReadonlyArrayNonEmpty(pins))
   if (A.isReadonlyArrayEmpty(asked)) return unknown
-  const comparisonOf = (choices: ReadonlyArray<MappingChoice>, decisions: SavedDecisions) => {
+  const comparisonOf: {
+    (decisions: SavedDecisions): (choices: ReadonlyArray<MappingChoice>) => Compare
+    (choices: ReadonlyArray<MappingChoice>, decisions: SavedDecisions): Compare
+  } = dual(2, (choices: ReadonlyArray<MappingChoice>, decisions: SavedDecisions): Compare => {
     const reviewed = review({
       table: input.table,
       choices,
@@ -502,7 +518,7 @@ const changedComparisons = (
     )
     return (rowId: string): O.Option<RowComparison> =>
       O.map(R.get(byId, rowId), (row) => ({ reads: readsAsItem(row.values), stored: row.stored }))
-  }
+  })
   // Every field on the column it reads now, but those pinned to the column they read then.
   const pinned = (pins: ReadonlyArray<Pin>): ReadonlyArray<MappingChoice> =>
     A.map(fields, (field): MappingChoice =>
@@ -522,7 +538,10 @@ const changedComparisons = (
   )
   type Judged = { readonly question: ComparisonQuestion; readonly pins: ReadonlyArray<Pin> }
   // Of these rows, the ones that compare otherwise under their pins than now: one review for the rows pinned alike.
-  const otherwise = (rows: ReadonlyArray<Judged>, decisionOfRow: (row: Judged) => RowDecision): ReadonlyArray<Judged> =>
+  const otherwise: {
+    (decisionOfRow: (row: Judged) => RowDecision): (rows: ReadonlyArray<Judged>) => ReadonlyArray<Judged>
+    (rows: ReadonlyArray<Judged>, decisionOfRow: (row: Judged) => RowDecision): ReadonlyArray<Judged>
+  } = dual(2, (rows: ReadonlyArray<Judged>, decisionOfRow: (row: Judged) => RowDecision): ReadonlyArray<Judged> =>
     A.flatMap(R.values(A.groupBy(rows, ({ pins }) => pinsKey(pins))), (group) => {
       const thenComparison = comparisonOf(
         pinned(A.headNonEmpty(group).pins),
@@ -533,6 +552,7 @@ const changedComparisons = (
         ({ question }) => !sameComparison(thenComparison(question.rowId), nowComparison(question.rowId))
       )
     })
+  )
   const changed = otherwise(asked, ({ question }) => question.then)
   // Only to name a row two or more fields moved under: which of them changes the comparison alone.
   const alone = otherwise(
@@ -685,8 +705,12 @@ const atMatch = (
     group.madeOn < after.matching
     && group.change < after.change
     && (group.undoneAt === 0 || group.undoneAt > after.change)
-  const taken = (rowId: string, field: Field, kind: TakenBackKind, group: O.Option<number>): TakenBack =>
+  const taken: {
+    (field: Field, kind: TakenBackKind, group: O.Option<number>): (rowId: string) => TakenBack
+    (rowId: string, field: Field, kind: TakenBackKind, group: O.Option<number>): TakenBack
+  } = dual(4, (rowId: string, field: Field, kind: TakenBackKind, group: O.Option<number>): TakenBack =>
     TakenBack.make({ rowId, field, kind, matching: after.matching, group })
+  )
 
   // First what the moved columns take alone, from the row's own decision and from each group part.
   const byColumns = R.map(input.rows, (row, rowId) => {
@@ -767,7 +791,7 @@ const atMatch = (
             ...input,
             choices: choicesOf(now),
             now,
-            then: (field) => O.some(was(field)),
+            then: dual(2, (field: Field, _made: number): O.Option<O.Option<number>> => O.some(was(field))),
             questions
           }),
           (row) => [row.rowId, row.field] as const

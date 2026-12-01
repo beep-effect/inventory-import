@@ -8,11 +8,13 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 
+import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -93,7 +95,11 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
           WHERE organizationId = ${organizationId} AND commandId = ${commandId} AND kind = ${kind}
           ORDER BY position`
       })
-      const write = (key: PlanKey, values: ReadonlyArray<A.NonEmptyReadonlyArray<PieceSchemas[K]["Type"]>>) =>
+      type Values = ReadonlyArray<A.NonEmptyReadonlyArray<PieceSchemas[K]["Type"]>>
+      const write: {
+        (values: Values): (key: PlanKey) => ReadonlyArray<Pending<NoRows>>
+        (key: PlanKey, values: Values): ReadonlyArray<Pending<NoRows>>
+      } = dual(2, (key: PlanKey, values: Values): ReadonlyArray<Pending<NoRows>> =>
         A.map(values, (value, position) =>
           D1.statement({
             Request: payload,
@@ -105,6 +111,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
                 AND commandId = ${key.commandId})`
           })(value)
         )
+      )
       return { read, cut: jsonPieces({ of, most: 500 }), write }
     }
     const rowPieces = piecesFor(PieceKind.Enum.rows)

@@ -53,7 +53,10 @@ export type Gathered = {
   readonly rowIds: ReadonlyArray<string>
   readonly froms: ReadonlyArray<string>
   readonly mixed: boolean
-  readonly add: (rowId: string, from: string, fix: Fix) => void
+  readonly add: {
+    (from: string, fix: Fix): (rowId: string) => void
+    (rowId: string, from: string, fix: Fix): void
+  }
 }
 
 /** Collects a group's rows locally, without copying the accumulated rows for each fix. */
@@ -69,11 +72,11 @@ export const gathered = (input: { readonly fix: Fix; readonly rowId: string; rea
     get mixed() {
       return mixed
     },
-    add: (rowId, from, next) => {
+    add: dual(3, (rowId: string, from: string, next: Fix): void => {
       rowIds.push(rowId)
       froms.push(from)
       if (next.to !== fix.to) mixed = true
-    }
+    })
   }
 }
 

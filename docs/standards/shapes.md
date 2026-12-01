@@ -103,7 +103,7 @@ Check: `bun run beep laws fn-return` (`fn-return:check`) refuses a generator han
 `Effect.fnUntraced` whose return type is not `Effect.fn.Return<…>`, and a function that is not a generator but returns
 `Effect.gen(…)`, including chained calls. Both halves of the check apply without a ledger.
 
-## SH-3. Every named generator, and every named function at module scope, of two values or more is dual
+## SH-3. Every function, and every function type we declare, of two values or more is dual, but a React hook
 
 A generator given a name (a `const`, or a service member through SH-1's `const`) that takes two values or more is
 `dual`, whatever its values are called, so it can be piped. The first value is the one it acts on (`self` in a
@@ -156,9 +156,34 @@ export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>(
 }
 ```
 
+The rule's last widening (2026-11-30, [dual covers every function but a
+hook](../../explorations/ideal-architecture/decisions/2026-11-30-dual-covers-every-function-but-a-hook.md)) leaves out
+only a React hook and a function whose order is not ours to set. It adds four places. A function type we declare with
+one signature (an interface's or a type literal's member, a React prop, an options object's callback, a type alias, a
+`const` or a field typed by one) is written as its two signatures, so what implements it is `dual(…)`, which the
+type-check then holds. A function declared inside another function's body, a component's and a hook's included, is
+dual like one at module scope. So is an object's member where the object is a declaration of its own (a `const`'s with
+no type, or what a function with no stated return type returns), and a class's instance method or field. Left free: a
+callback handed to a call (`A.reduce(xs, 0, (acc, x) => …)`, a JSX attribute), which takes the call's order, and an
+object whose order a library sets, which names that library's type (`satisfies Pick<Storage, "setItem">`, `const go:
+History["pushState"] = …`). A function type a parameter takes is a callback's, and is not read either.
+
+```ts
+export interface Holds {
+  readonly left: {
+    (member: string, held: Atom.Atom<unknown>): (registry: AtomRegistry.AtomRegistry) => void
+    (registry: AtomRegistry.AtomRegistry, member: string, held: Atom.Atom<unknown>): void
+  }
+}
+
+return {
+  left: dual(3, (registry: AtomRegistry.AtomRegistry, member: string, held: Atom.Atom<unknown>): void => …)
+}
+```
+
 Check: `bun run beep laws dual` (`dual:check`) holds this with three readers: the older rule on helpers that name
-their subject `self`, `cause`, `error` or `input`, R3's named generators, and the widened rule's plain functions and
-class statics. The
+their subject `self`, `cause`, `error` or `input`, R3's named generators, and the widened rule's functions (at module
+scope, a class's statics, declared types, functions inside another, own objects' members, instance members). The
 first two keep no ledger: goals/shape-rules emptied and deleted them. The widened rule keeps none either:
 goals/dual-everywhere emptied and deleted its ledger on 2026-11-29.
 

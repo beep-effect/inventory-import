@@ -542,8 +542,25 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     "a W3C construct named as an object, not stated, is refused: a property under sameness, a class under a restriction",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | TurtleRefused> {
       const { vocabulary } = yield* threadContext
-      const refusedObject = (subject: string, predicate: string, object: string) =>
-        refusedIn("owl", `<${subject}> <${predicate}> <${object}> .\n`, vocabulary)
+      const refusedObject: {
+        (
+          predicate: string,
+          object: string
+        ): (subject: string) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+        (
+          subject: string,
+          predicate: string,
+          object: string
+        ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+      } = dual(
+        3,
+        (
+          subject: string,
+          predicate: string,
+          object: string
+        ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> =>
+          refusedIn("owl", `<${subject}> <${predicate}> <${object}> .\n`, vocabulary)
+      )
       const sameness = `${RdfVocab.owl.iri}${"sameAs"}`
       const restricted = `${RdfVocab.owl.iri}${"Restriction"}`
       const underSameness = yield* refusedObject(
@@ -1265,8 +1282,13 @@ describe("gate 3, for the party slice's constructs", () => {
       const { vocabulary: copy } = yield* constructsContext
       const { vocabulary: kernel } = yield* threadContext
       const { gist } = copy
-      const typed = (name: string, kind: string) =>
-        `<${gist.namespace}${name}> ${at("rdf", "type")} ${at("owl", kind)} .\n`
+      const typed: {
+        (kind: string): (name: string) => string
+        (name: string, kind: string): string
+      } = dual(
+        2,
+        (name: string, kind: string): string => `<${gist.namespace}${name}> ${at("rdf", "type")} ${at("owl", kind)} .\n`
+      )
       const relation = `${gist.namespace}isCategorizedBy`
       const attribute = `${gist.namespace}plantedAttribute`
       // The kernel's list holds `isCategorizedBy` and `isAbout` (decision 176), not the copy's planted attribute.

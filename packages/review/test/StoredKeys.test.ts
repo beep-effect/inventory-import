@@ -13,6 +13,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -260,7 +261,7 @@ const namedFiles = () => {
     }
   }
   const factory = {
-    open: (name: string, version: number) => {
+    open: dual(2, (name: string, version: number) => {
       opened.push([name, version])
       const request = { result: db, onupgradeneeded: () => undefined, onsuccess: () => undefined }
       pending.push(() => {
@@ -268,7 +269,7 @@ const namedFiles = () => {
         request.onsuccess()
       })
       return request
-    }
+    })
   }
   const run = Effect.fnUntraced(function* <A, E>(work: Effect.Effect<A, E>): Effect.fn.Return<A, E> {
     const fiber = yield* Effect.forkChild(work, { startImmediately: true })

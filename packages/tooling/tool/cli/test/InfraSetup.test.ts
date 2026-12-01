@@ -185,7 +185,10 @@ const answer: {
 
 /** The stand-in workstation: tools that read and change `w`, and a log of everything in order. */
 const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
-  const line = (command: string, args: ReadonlyArray<string>) => A.join([command, ...args], " ")
+  const line: {
+    (args: ReadonlyArray<string>): (command: string) => string
+    (command: string, args: ReadonlyArray<string>): string
+  } = dual(2, (command: string, args: ReadonlyArray<string>) => A.join([command, ...args], " "))
   const say: WorkstationShape["say"] = (text) =>
     Effect.sync(() => {
       w.current = { ...w.current, log: [...w.current.log, `say: ${Str.trim(text)}`] }

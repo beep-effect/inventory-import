@@ -11,6 +11,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -350,12 +351,16 @@ export default ItemsTable
   )
 
   it("says what to write for each fault", () => {
-    const sentence = (component: string, fault: NameFault, stem: string) =>
+    const sentence: {
+      (fault: NameFault, stem: string): (component: string) => ReadonlyArray<string>
+      (component: string, fault: NameFault, stem: string): ReadonlyArray<string>
+    } = dual(3, (component: string, fault: NameFault, stem: string) =>
       printed(
         render(componentNamesSentence)([
           ComponentNamesFinding.cases.At.make({ place: "packages/stock/web/src/a.tsx:3", stem, component, fault })
         ])
       )
+    )
     expect(sentence("MatchStep", "constant", "ImportPage")).toEqual([
       `err: packages/stock/web/src/a.tsx:3  MatchStep is a constant the screen draws as JSX, so it is a second component: a .screen.tsx declares ImportPage alone, so draw a component by the name it is imported under, and one loaded lazily through a component that takes it as a prop (LazyScreen, goals/ui-grammar step 12), never through a constant of the screen's; ${see}`
     ])

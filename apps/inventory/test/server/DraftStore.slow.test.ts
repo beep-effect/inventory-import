@@ -8,6 +8,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -114,7 +115,10 @@ const undoneStep = DecisionHistory.make({
 const part = TakenBack.make({ rowId: rowThree, field: "uom", kind: "accept", matching: 1, group: O.some(2) })
 
 const scenario = (importId: ImportId) => {
-  const draft = (seq: number, change: number, fields: Partial<DraftWrite>) =>
+  const draft: {
+    (change: number, fields: Partial<DraftWrite>): (seq: number) => DraftWrite
+    (seq: number, change: number, fields: Partial<DraftWrite>): DraftWrite
+  } = dual(3, (seq: number, change: number, fields: Partial<DraftWrite>): DraftWrite =>
     DraftWrite.make({
       importId,
       place: InputPlace.make({ stream: `Import/${importId}`, seq }),
@@ -128,6 +132,7 @@ const scenario = (importId: ImportId) => {
       takenBack: [],
       ...fields
     })
+  )
   return {
     start: draft(1, 0, {
       start: O.some(

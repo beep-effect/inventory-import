@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 
@@ -40,9 +41,13 @@ export const makeWebLocks = () => {
     }
   })
 
+  // The app's Web Locks edge (`holdLock`) always asks with all three values, so the data-first form is what runs.
   const locks = {
-    request(name: string, options: LockOptions, callback: (lock: Lock | null) => Promise<unknown>): Promise<unknown> {
-      return Effect.runPromise(
+    request: dual<
+      (options: LockOptions, callback: (lock: Lock | null) => Promise<unknown>) => (name: string) => Promise<unknown>,
+      (name: string, options: LockOptions, callback: (lock: Lock | null) => Promise<unknown>) => Promise<unknown>
+    >(3, (name: string, options: LockOptions, callback: (lock: Lock | null) => Promise<unknown>): Promise<unknown> =>
+      Effect.runPromise(
         Effect.andThen(
           nextMicrotask,
           Effect.gen(function* () {
@@ -59,7 +64,7 @@ export const makeWebLocks = () => {
           })
         )
       )
-    },
+    ),
     query(): Promise<LockManagerSnapshot> {
       const snapshot = { held: A.map(held, ({ name }) => ({ name })) }
       return Effect.runPromise(

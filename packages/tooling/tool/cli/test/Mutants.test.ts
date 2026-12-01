@@ -1028,7 +1028,10 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
     "a report's file is matched by its whole path: another file whose path ends the same is no proof",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
       // vitest runs every file whose path holds the filter, so test/alternate/test/Shop.prove.test.ts runs too.
-      const alternate = (name: string, copy: string) => `${copy}/test/alternate/${Str.slice(copy.length + 1)(name)}`
+      const alternate: {
+        (copy: string): (name: string) => string
+        (name: string, copy: string): string
+      } = dual(2, (name: string, copy: string) => `${copy}/test/alternate/${Str.slice(copy.length + 1)(name)}`)
       const onlyOther = yield* run(
         { only: O.some("sell-negative"), baseline: false },
         {

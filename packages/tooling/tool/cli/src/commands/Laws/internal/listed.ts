@@ -78,7 +78,10 @@ export interface ListedSpec {
   /** Whether the files beep-effect's kit holds by their hashes are not read either (`kit.ts`). */
   readonly leavesHashedKit: boolean
   /** The offsets in a file's tree that break the rule, given the file's path, text and comments beside it. */
-  readonly offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
+  readonly offsets: {
+    (read: ListedSource): (program: Node) => ReadonlyArray<number>
+    (program: Node, read: ListedSource): ReadonlyArray<number>
+  }
   /** The files that may hold places for good, each with its number and reason. */
   readonly exceptions: ReadonlyArray<ListedException>
 }
@@ -226,30 +229,41 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
  * @example readListed({ file: "a.ts", source: "export const a = 1" }, () => []).found // []
  */
 export const readListed: {
-  (offsets: ListedSpec["offsets"]): (input: { readonly file: string; readonly source: string }) => ListedRead
-  (input: { readonly file: string; readonly source: string }, offsets: ListedSpec["offsets"]): ListedRead
-} = dual(2, (input: { readonly file: string; readonly source: string }, offsets: ListedSpec["offsets"]) => {
-  const lineAt = linesOf(input.source)
-  const unreadAt = (stopped: Stopped): ListedRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(input.source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs(input)
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  return O.match(whole.program, {
-    onNone: () => unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }),
-    onSome: (program): ListedRead => ({
-      found: A.sort(
-        A.map(offsets(program, { file: input.file, source: input.source, comments: whole.comments }), lineAt),
-        Order.Number
-      ),
-      unread: O.none()
+  (
+    offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
+  ): (input: { readonly file: string; readonly source: string }) => ListedRead
+  (
+    input: { readonly file: string; readonly source: string },
+    offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
+  ): ListedRead
+} = dual(
+  2,
+  (
+    input: { readonly file: string; readonly source: string },
+    offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
+  ) => {
+    const lineAt = linesOf(input.source)
+    const unreadAt = (stopped: Stopped): ListedRead => ({
+      found: [],
+      unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
     })
-  })
-})
+    // The scan before parsing answers at its own edge: a place it stopped, or nothing.
+    const refused = O.fromUndefinedOr(unreadable(input.source))
+    if (O.isSome(refused)) return unreadAt(refused.value)
+    const whole = parsedAs(input)
+    if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
+    return O.match(whole.program, {
+      onNone: () => unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }),
+      onSome: (program): ListedRead => ({
+        found: A.sort(
+          A.map(offsets(program, { file: input.file, source: input.source, comments: whole.comments }), lineAt),
+          Order.Number
+        ),
+        unread: O.none()
+      })
+    })
+  }
+)
 
 /**
  * The line each finding of `spec`'s law prints.

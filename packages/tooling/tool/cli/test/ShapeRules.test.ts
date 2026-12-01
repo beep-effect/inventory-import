@@ -30,11 +30,13 @@ import {
   generatorsNotDual,
   generatorsUntyped,
   generatorsWrapped,
+  innerNotDual,
   namedStructs,
   plainHelpersNotDual,
   schemaTypesBroken,
   servicesUnshaped,
-  staticsNotDual
+  staticsNotDual,
+  typesNotDual
 } from "../src/commands/Laws/internal/shapesCode.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
@@ -259,6 +261,97 @@ const outer = (a: number): number => {
 }
 `
     expect(lines(source, staticsNotDual)).toEqual([])
+  })
+})
+
+describe("laws dual, every function but a hook (dual covers every function but a hook)", () => {
+  it("refuses a declared function type of two values with one signature, a member, an alias or a typed const", () => {
+    const source = `export interface Holds {
+  readonly left: (registry: string, member: string, held: number) => void
+  readonly looked: (member: string) => void
+  write(key: string, value: string): void
+  (a: number, b: number): number
+}
+export type Compare = (a: number, b: number) => number
+export interface Props { readonly onFilterUpdate?: (filterId: string, updates: number) => void }
+const typed: (a: number, b: number) => number = (a, b) => a + b
+export const read = (options: { readonly onPiece: (piece: string, at: number) => void }): number => 1
+export class Kept { readonly step: (text: string, i: number) => number = (text, i) => i }
+`
+    expect(lines(source, typesNotDual)).toEqual([2, 4, 5, 7, 8, 9, 10, 11])
+  })
+
+  it("passes a dual type, overloaded methods, a hook, one value, a callback's type and another library's types", () => {
+    const source = `export interface Holds {
+  readonly left: { (member: string, held: number): (registry: string) => void; (registry: string, member: string, held: number): void }
+  write(value: string): (key: string) => void
+  write(key: string, value: string): void
+  readonly useThing: (a: number, b: number) => number
+  readonly one: (a: number) => number
+  readonly withThis: (this: unknown, a: number) => number
+}
+export type Compare = { (b: number): (a: number) => number; (a: number, b: number): number }
+export const sorted = (rows: ReadonlyArray<number>, by: (a: number, b: number) => number): ReadonlyArray<number> => rows
+const go: History["pushState"] = (state, title, to) => undefined
+declare global { interface Window { readonly answer: (a: number, b: number) => number } }
+declare module "x" { export type Fold = (a: number, b: number) => number }
+`
+    expect(lines(source, typesNotDual)).toEqual([])
+  })
+
+  it("refuses a function declared inside another, an own object's member and a class's instance member", () => {
+    const source = `import * as Effect from "effect/Effect"
+export const outer = (a: number): number => {
+  const inner = (x: number, y: number): number => x + y
+  function declared(x: number, y: number): number { return x + y }
+  return inner(a, declared(a, a))
+}
+export const Screen = (): number => {
+  const onDraftChange = (index: number, value: string): number => index
+  return onDraftChange(1, "")
+}
+export const store = {
+  put: (key: string, value: string): string => key,
+  nested: { take(key: string, at: number): string { return key } }
+}
+export const makeStore = () => ({ write: (key: string, value: string): string => key })
+export class Machine {
+  span(from: number, to: number): number { return to - from }
+  readonly step = (text: string, i: number): number => i
+}
+export const later = (): number => {
+  class Inner { static add(x: number, y: number): number { return x + y } }
+  return Inner.add(1, 2)
+}
+`
+    expect(lines(source, innerNotDual)).toEqual([3, 4, 8, 12, 13, 15, 17, 18, 21])
+  })
+
+  it("passes a callback handed to a call, a typed or library-typed object, a hook's name, a dual and one value", () => {
+    const source = `import * as A from "effect/Array"
+import { dual } from "effect/Function"
+export const total = (rows: ReadonlyArray<number>): number => {
+  const sum = A.reduce(rows, 0, (acc: number, n: number) => acc + n)
+  const both: { (b: number): (self: number) => number; (self: number, b: number): number } = dual(2, (self: number, b: number): number => self + b)
+  const go: History["pushState"] = (state, title, to) => undefined
+  const one = (n: number): number => n
+  const useThing = (a: number, b: number): number => a + b
+  return both(sum, one(useThing(1, 2)))
+}
+export const storage = { setItem: (key: string, value: string): void => undefined } satisfies Pick<Storage, "setItem">
+export const typedStore: Pick<Storage, "setItem"> = { setItem: (key, value) => undefined }
+export const made = (): Pick<Storage, "setItem"> => ({ setItem: (key, value) => undefined })
+export const handed = A.map([1], (n) => ({ fold: (a: number, b: number): number => a + b }))
+export const withGetter = { get size(): number { return 1 } }
+export class Machine {
+  constructor(a: number, b: number) {}
+  static readonly both = 1
+  one(n: number): number { return n }
+  readonly typed: Pick<Storage, "setItem">["setItem"] = (key, value) => undefined
+}
+const refusal = (method: string, cause: unknown): string => method
+`
+    expect(lines(source, innerNotDual)).toEqual([])
   })
 })
 

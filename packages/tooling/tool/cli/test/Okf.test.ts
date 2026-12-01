@@ -104,8 +104,14 @@ describe("docs check", () => {
   it.effect(
     "takes a goal's and an exploration's status from the folder's README, and refuses one it does not name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const warned = (file: string, status: string) =>
-        `\u001b[0;33mW: ${file} — unknown status value '${status}' (expected: draft|stable|deprecated)\u001b[0m\n`
+      const warned: {
+        (status: string): (file: string) => string
+        (file: string, status: string): string
+      } = dual(
+        2,
+        (file: string, status: string) =>
+          `\u001b[0;33mW: ${file} — unknown status value '${status}' (expected: draft|stable|deprecated)\u001b[0m\n`
+      )
       const scanned = (files: number) => `Files scanned: ${files}\nBundle is OKF v0.2 conformant\n`
       const goals = (answer: string) => ({
         [validatorPath]: validator,

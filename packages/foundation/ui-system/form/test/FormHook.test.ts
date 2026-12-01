@@ -89,12 +89,18 @@ const forms = makeForms({
 const supplierForm = forms.make({
   schema: SupplierForm,
   across: supplierAcross,
-  submit: (_supplier, { values }): Effect.Effect<void, NameTaken | Offline> =>
-    values.name === "Taken"
-      ? Effect.fail(NameTaken.make({ taken: values.name }))
-      : values.name === "Offline"
-        ? Effect.fail(Offline.make({}))
-        : Effect.void,
+  submit: dual(
+    2,
+    (
+      _supplier: SupplierForm,
+      { values }: { readonly values: SupplierValues }
+    ): Effect.Effect<void, NameTaken | Offline> =>
+      values.name === "Taken"
+        ? Effect.fail(NameTaken.make({ taken: values.name }))
+        : values.name === "Offline"
+          ? Effect.fail(Offline.make({}))
+          : Effect.void
+  ),
   refused: { NameTaken: (error) => [{ path: "name", message: `${error.taken} is another supplier's name.` }] }
 })
 
@@ -299,10 +305,14 @@ describe("changes made through bound controls", () => {
 
 describe("what is wrong with the whole form", () => {
   /** The form's alert, drawn in the form it reads, as `form.AppForm` draws it. */
-  const renderProblem = (form: AnyFormApi, props?: React.ComponentProps<typeof FormProblem>): string =>
+  const renderProblem: {
+    (props: React.ComponentProps<typeof FormProblem>): (form: AnyFormApi) => string
+    (form: AnyFormApi, props: React.ComponentProps<typeof FormProblem>): string
+  } = dual(2, (form: AnyFormApi, props: React.ComponentProps<typeof FormProblem>): string =>
     ReactDOMServer.renderToStaticMarkup(
       React.createElement(formContext.Provider, { value: form }, React.createElement(FormProblem, props))
     )
+  )
 
   const alerted = (problems: Problems): string => {
     const { form } = opened()
@@ -318,7 +328,7 @@ describe("what is wrong with the whole form", () => {
         onSubmit: { form: errors.first, fields: {} },
         onServer: { form: errors.second, fields: {} }
       })
-      return renderProblem(form)
+      return renderProblem(form, {})
     }
     const inherited = new Error()
     Object.setPrototypeOf(inherited, new Error("Inherited message."))
@@ -390,7 +400,7 @@ describe("what is wrong with the whole form", () => {
         form: FormSentence.makeOption({ sentence: "Invalid email or password", reference: O.some("7c6f") })
       })
     )
-    const markup = renderProblem(form)
+    const markup = renderProblem(form, {})
     expect(markup).toContain('role="alert"')
     expect(markup).toContain('data-slot="field-error"')
     expect(markup).toContain(
@@ -465,7 +475,9 @@ describe("the form's button", () => {
       const release = yield* Deferred.make<void>()
       const definition = forms.make({
         schema: SupplierForm,
-        submit: () => Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(release)))
+        submit: dual(2, (_supplier: SupplierForm, _context: { readonly values: SupplierValues }) =>
+          Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(release)))
+        )
       })
       const registry = yield* Effect.acquireRelease(
         Effect.sync(() => AtomRegistry.make()),

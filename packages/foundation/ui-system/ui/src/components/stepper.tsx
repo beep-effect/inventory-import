@@ -256,7 +256,10 @@ const attachRef: {
 /** A caller's ref, given an element while it is on screen. */
 interface HeldRef<T> {
   /** Gives `element` to `ref`, and holds both until `detach`. */
-  readonly attach: (ref: React.Ref<T> | undefined, element: T) => void
+  readonly attach: {
+    (element: T): (ref: React.Ref<T> | undefined) => void
+    (ref: React.Ref<T> | undefined, element: T): void
+  }
   /** Takes the element back from the ref it was given to. */
   readonly detach: () => void
   /** Moves the element held to `ref`, when a later draw handed another one (React did that with a new callback). */
@@ -265,9 +268,9 @@ interface HeldRef<T> {
 
 function holdRef<T>(): HeldRef<T> {
   let held: { readonly ref: React.Ref<T> | undefined; readonly element: T; readonly detach: () => void } | null = null
-  const attach = (ref: React.Ref<T> | undefined, element: T) => {
+  const attach: HeldRef<T>["attach"] = dual(2, (ref: React.Ref<T> | undefined, element: T): void => {
     held = { ref, element, detach: attachRef(ref, element) }
-  }
+  })
   const detach = () => {
     if (held === null) return
     const was = held
@@ -314,7 +317,10 @@ interface Callbacks {
 interface Store {
   readonly setValue: (value: string) => void
   // Local change: callers can wait for validation before moving focus.
-  readonly setStateWithValidation: (value: string, direction: NavigationDirection) => Effect.Effect<boolean>
+  readonly setStateWithValidation: {
+    (direction: NavigationDirection): (value: string) => Effect.Effect<boolean>
+    (value: string, direction: NavigationDirection): Effect.Effect<boolean>
+  }
   readonly hasValidation: () => boolean
 }
 
@@ -354,7 +360,10 @@ interface StepperInstance {
    * The stepper's state, made at its first draw with what that draw was given (as upstream's `useRefWithInit` and
    * `useValueAsRef` started), and the same atom after.
    */
-  readonly begin: (initial: string, value: string | undefined) => Atom.Writable<StoreState>
+  readonly begin: {
+    (value: string | undefined): (initial: string) => Atom.Writable<StoreState>
+    (initial: string, value: string | undefined): Atom.Writable<StoreState>
+  }
   /**
    * Writes what this draw was handed into the box; when it is another `value` than the store took, or another ref,
    * asks for the microtask in which the store takes it (and says so to `onValueChange`, as upstream's layout effect
@@ -403,7 +412,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       callbacks().onValueChange?.(value)
     },
     // Local change: a validation failure refuses the step and leaves a Debug record.
-    setStateWithValidation: (value, direction) =>
+    setStateWithValidation: dual(2, (value: string, direction: NavigationDirection): Effect.Effect<boolean> =>
       Effect.suspend(() => {
         const { onValidate } = callbacks()
         if (!onValidate) {
@@ -424,7 +433,8 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
         return checked.pipe(
           Effect.catch((failure) => Effect.as(Effect.logDebug("Stepper validation failed", failure), false))
         )
-      }),
+      })
+    ),
     hasValidation: () => !!callbacks().onValidate
   }
 
@@ -509,12 +519,12 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
   }
 
   return {
-    begin: (initial, value) => {
+    begin: dual(2, (initial: string, value: string | undefined): Atom.Writable<StoreState> => {
       if (state === null) {
         followed = value
       }
       return stateAtom(initial)
-    },
+    }),
     draw: (next) => {
       const before = MutableRef.get(drawn)
       MutableRef.set(drawn, next)
@@ -758,11 +768,17 @@ interface StepperProps extends DivProps {
   value?: string
   defaultValue?: string
   onValueChange?: (value: string) => void
-  onValueComplete?: (value: string, completed: boolean) => void
+  onValueComplete?: {
+    (completed: boolean): (value: string) => void
+    (value: string, completed: boolean): void
+  }
   onValueAdd?: (value: string) => void
   onValueRemove?: (value: string) => void
   // Local change: a validator may answer inline or return an Effect.
-  onValidate?: (value: string, direction: NavigationDirection) => boolean | Effect.Effect<boolean, unknown>
+  onValidate?: {
+    (direction: NavigationDirection): (value: string) => boolean | Effect.Effect<boolean, unknown>
+    (value: string, direction: NavigationDirection): boolean | Effect.Effect<boolean, unknown>
+  }
   activationMode?: ActivationMode
   dir?: Direction
   orientation?: Orientation

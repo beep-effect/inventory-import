@@ -774,13 +774,20 @@ export function ItemsPage() {
     </DataTableToolbar>
   )
   // A card has no empty lines: a value the item does not have is left off it.
-  const blank = (columnId: string, item: StoredItem) =>
-    (columnId === "reorderPoint" && O.isNone(item.reorderPoint)) ||
-    (columnId === "tags" && A.isReadonlyArrayEmpty(item.tags)) ||
-    (columnId === "firstReceivedOn" && O.isNone(item.firstReceivedOn)) ||
-    (columnId === "discontinuedOn" && O.isNone(discontinuedOn(item.stocking))) ||
-    (columnId === "dimensions" && O.isNone(item.dimensions)) ||
-    (columnId === "vendors" && A.isReadonlyArrayEmpty(item.vendors))
+  // The cards' `blank` sets the order: the column first, then the row.
+  const blank: {
+    (item: StoredItem): (columnId: string) => boolean
+    (columnId: string, item: StoredItem): boolean
+  } = dual(
+    2,
+    (columnId: string, item: StoredItem): boolean =>
+      (columnId === "reorderPoint" && O.isNone(item.reorderPoint)) ||
+      (columnId === "tags" && A.isReadonlyArrayEmpty(item.tags)) ||
+      (columnId === "firstReceivedOn" && O.isNone(item.firstReceivedOn)) ||
+      (columnId === "discontinuedOn" && O.isNone(discontinuedOn(item.stocking))) ||
+      (columnId === "dimensions" && O.isNone(item.dimensions)) ||
+      (columnId === "vendors" && A.isReadonlyArrayEmpty(item.vendors))
+  )
 
   return (
     <div className="flex h-full flex-col">

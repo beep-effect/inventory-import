@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -177,7 +178,12 @@ export const coverageFaults = (input: {
   const fieldsOfTable = HashSet.fromIterable(
     A.flatMap(rows, ([names, , fields]) => A.flatMap(names, (type) => A.map(fields, (field) => `${type}.${field}`)))
   )
-  const rowsOf = (type: string, field: string) => A.filter(rows, (row) => A.contains(row[0], type) && row[1] === field)
+  const rowsOf: {
+    (field: string): (type: string) => ReadonlyArray<Row>
+    (type: string, field: string): ReadonlyArray<Row>
+  } = dual(2, (type: string, field: string): ReadonlyArray<Row> =>
+    A.filter(rows, (row) => A.contains(row[0], type) && row[1] === field)
+  )
   const classesOf = (placedAs: string) => A.filter(namesIn(placedAs), (name) => HashSet.has(classes, name))
   const recordClasses = (type: string) =>
     A.flatMap(

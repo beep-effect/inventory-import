@@ -156,7 +156,13 @@ export class OpenRouterTest {
                 policy,
                 prompt: self,
                 schema,
-                withConfig: identity,
+                withConfig: dual(
+                  2,
+                  <A, E, R>(
+                    effect: Effect.Effect<A, E, R>,
+                    _maxOutputTokens: O.Option<number>
+                  ): Effect.Effect<A, E, R> => effect
+                ),
                 providerText: O.some(identity)
               })
             })

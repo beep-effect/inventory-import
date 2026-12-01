@@ -7,8 +7,10 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Statement from "effect/sql/Statement"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
@@ -75,8 +77,14 @@ export const confirmOf = (
           AND ${itemsAsRead(r.org, r.id, r)}
         RETURNING id`
   })
-  const thisConfirm = (org: string, batchId: string) =>
-    sql`EXISTS (SELECT 1 FROM importBatch WHERE organizationId = ${org} AND id = ${batchId})`
+  const thisConfirm: {
+    (batchId: string): (org: string) => Statement.Fragment
+    (org: string, batchId: string): Statement.Fragment
+  } = dual(
+    2,
+    (org: string, batchId: string): Statement.Fragment =>
+      sql`EXISTS (SELECT 1 FROM importBatch WHERE organizationId = ${org} AND id = ${batchId})`
+  )
   const closeDraft = D1.statement({
     Request: CommitScope,
     Result: Ids,
@@ -182,9 +190,15 @@ export const confirmOf = (
   })
   // A row counts as created only if its item is really there: a ready row whose code someone else stored in the
   // meantime is reported as already there, never as created. A row an earlier confirm created is created still.
-  const landed = (org: string, id: string) => sql`EXISTS (SELECT 1 FROM item r WHERE r.organizationId = ${org}
+  const landed: {
+    (id: string): (org: string) => Statement.Fragment
+    (org: string, id: string): Statement.Fragment
+  } = dual(
+    2,
+    (org: string, id: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM item r WHERE r.organizationId = ${org}
       AND r.importId = ${id} AND r.sourceRow = json_extract(value, '$.rowNumber')
       AND r.sourcePart = json_extract(value, '$.part'))`
+  )
   const insertOutcomes = D1.statement({
     Request: S.Struct({ ...CommitScope.fields, outcomes: piece(OutcomeInsert) }),
     Result: NoRows,
@@ -260,113 +274,120 @@ export const confirmOf = (
   // What the span says: the import and the revision it was made on, the rows by what the write stores for each (they
   // add up to `import.rows`), how it ended, and `refused` for each answer that wrote nothing. Never the file's name.
   // The same is logged once, as one Info line: a Confirm that wrote nothing is then more than an HTTP status.
-  const commitSpan = <E, R>(effect: Effect.Effect<Confirmed, E, R>, write: ConfirmWrite) => {
-    const rows = write.plan.rows
-    const asked = {
-      "import.id": write.draft,
-      "import.revision": write.expected,
-      "import.rows": rows.length,
-      "import.rows.created": A.countBy(rows, PlannedRow.guards.ready),
-      "import.rows.updated": A.countBy(rows, PlannedRow.guards.update),
-      "import.rows.already_there": A.countBy(rows, PlannedRow.guards.already),
-      "import.rows.not_imported": A.countBy(rows, PlannedRow.guards.notImported)
-    } as const
-    return effect.pipe(
-      Effect.orDie,
-      Span.before(asked),
-      Span.after((done) => ({ "import.result": done.kind })),
-      Effect.tap((done) =>
-        Span.line(Confirmed.guards.confirmed(done) ? "Confirm wrote the import" : "Confirm wrote nothing", {
-          ...asked,
-          "import.result": done.kind
-        })
-      ),
-      Span.outcome((done) => !Confirmed.guards.confirmed(done))
-    )
-  }
+  const commitSpan: {
+    (write: ConfirmWrite): <E, R>(effect: Effect.Effect<Confirmed, E, R>) => Effect.Effect<Confirmed, never, R>
+    <E, R>(effect: Effect.Effect<Confirmed, E, R>, write: ConfirmWrite): Effect.Effect<Confirmed, never, R>
+  } = dual(
+    2,
+    <E, R>(effect: Effect.Effect<Confirmed, E, R>, write: ConfirmWrite): Effect.Effect<Confirmed, never, R> => {
+      const rows = write.plan.rows
+      const asked = {
+        "import.id": write.draft,
+        "import.revision": write.expected,
+        "import.rows": rows.length,
+        "import.rows.created": A.countBy(rows, PlannedRow.guards.ready),
+        "import.rows.updated": A.countBy(rows, PlannedRow.guards.update),
+        "import.rows.already_there": A.countBy(rows, PlannedRow.guards.already),
+        "import.rows.not_imported": A.countBy(rows, PlannedRow.guards.notImported)
+      } as const
+      return effect.pipe(
+        Effect.orDie,
+        Span.before(asked),
+        Span.after((done) => ({ "import.result": done.kind })),
+        Effect.tap((done) =>
+          Span.line(Confirmed.guards.confirmed(done) ? "Confirm wrote the import" : "Confirm wrote nothing", {
+            ...asked,
+            "import.result": done.kind
+          })
+        ),
+        Span.outcome((done) => !Confirmed.guards.confirmed(done))
+      )
+    }
+  )
 
-  const commit = Effect.fn("Imports.commit")(function* (
-    write: ConfirmWrite
-  ): Effect.fn.Return<Confirmed, S.SchemaError | D1Error> {
-    const audit = lineOf(write.audit)
-    const scope = CommitScope.make(
-      {
-        org: audit.org,
-        actor: audit.actor,
-        name: audit.name,
-        id: write.draft,
-        batch: write.confirm,
-        at: audit.at
-      },
-      { disableChecks: true }
-    )
-    const rows = write.plan.rows
-    const written = plannedItems(write.plan)
-    const ready = A.filter(written, PlannedRow.guards.ready)
-    const replacing = A.filter(written, PlannedRow.guards.update)
-    const entries = (list: ReadonlyArray<readonly [(typeof written)[number], string]>) =>
-      itemPieces(
-        A.map(list, ([row, id]) =>
-          ItemInsert.make(
-            {
-              ...row.item,
-              id,
-              rowNumber: row.rowNumber,
-              part: row.part
-            },
-            { disableChecks: true }
+  const commit = Effect.fn("Imports.commit")(
+    function* (write: ConfirmWrite): Effect.fn.Return<Confirmed, S.SchemaError | D1Error> {
+      const audit = lineOf(write.audit)
+      const scope = CommitScope.make(
+        {
+          org: audit.org,
+          actor: audit.actor,
+          name: audit.name,
+          id: write.draft,
+          batch: write.confirm,
+          at: audit.at
+        },
+        { disableChecks: true }
+      )
+      const rows = write.plan.rows
+      const written = plannedItems(write.plan)
+      const ready = A.filter(written, PlannedRow.guards.ready)
+      const replacing = A.filter(written, PlannedRow.guards.update)
+      const entries = (list: ReadonlyArray<readonly [(typeof written)[number], string]>) =>
+        itemPieces(
+          A.map(list, ([row, id]) =>
+            ItemInsert.make(
+              {
+                ...row.item,
+                id,
+                rowNumber: row.rowNumber,
+                part: row.part
+              },
+              { disableChecks: true }
+            )
+          )
+        )
+      const items = yield* entries(A.zip(ready, write.itemIds))
+      const replacements = yield* entries(A.map(replacing, (row) => [row, ""] as const))
+      const outcomes = yield* outcomePieces(A.map(rows, outcomeInsertOf))
+      const changes = yield* changePieces(
+        A.flatMap(written, (row) =>
+          A.map(row.changes, (entry) =>
+            ChangeInsert.make(
+              {
+                change: entry.change,
+                decidedByName: entry.decidedByName,
+                rowNumber: row.rowNumber,
+                part: row.part,
+                sku: row.sku,
+                update: PlannedRow.guards.update(row)
+              },
+              { disableChecks: true }
+            )
           )
         )
       )
-    const items = yield* entries(A.zip(ready, write.itemIds))
-    const replacements = yield* entries(A.map(replacing, (row) => [row, ""] as const))
-    const outcomes = yield* outcomePieces(A.map(rows, outcomeInsertOf))
-    const changes = yield* changePieces(
-      A.flatMap(written, (row) =>
-        A.map(row.changes, (entry) =>
-          ChangeInsert.make(
-            {
-              change: entry.change,
-              decidedByName: entry.decidedByName,
-              rowNumber: row.rowNumber,
-              part: row.part,
-              sku: row.sku,
-              update: PlannedRow.guards.update(row)
-            },
-            { disableChecks: true }
-          )
-        )
-      )
-    )
-    const lists = { org: audit.org, id: write.draft, write: write.confirm }
-    const reads = yield* putRead(lists, write.read)
-    const unsaved = yield* decisionPieces(write.unsaved.set)
-    const cleared = yield* textPieces(write.unsaved.clear)
-    const answers = yield* batch([
-      ...reads,
-      insertBatch({ ...scope, expected: write.expected, ...guardOf(write.confirm, write.read) }),
-      ...A.map(unsaved, (entries) => saveAtConfirm({ ...scope, entries })),
-      ...A.map(cleared, (rowIds) => clearAtConfirm({ ...scope, rowIds })),
-      closeDraft(scope),
-      ...A.map(items, (chunk) => insertItems({ ...scope, items: chunk })),
-      ...A.map(replacements, (chunk) => keepReplaced({ ...scope, items: chunk })),
-      ...A.map(replacements, (chunk) => replaceItems({ ...scope, items: chunk })),
-      ...A.map(outcomes, (chunk) => insertOutcomes({ ...scope, outcomes: chunk })),
-      ...A.map(changes, (chunk) => insertChanges({ ...scope, changes: chunk })),
-      countBatch(scope),
-      importedLine({ ...scope, activity: audit.id, fileName: write.fileName }),
-      dropLists(lists)
-    ])
-    // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.
-    if (A.some(answers, A.isReadonlyArrayNonEmpty)) return confirmWritten
-    // Nothing was written. Still open at another revision: the draft moved on. Still open at the revision the confirm
-    // was made on: a stored item its judgement read changed (revisions only go up, so the draft never came back).
-    const open = yield* run(openRevision(Scope.make({ org: audit.org, id: write.draft }, { disableChecks: true })))
-    return O.match(A.head(open), {
-      onNone: () => confirmClosed,
-      onSome: (row) => (row.revision === write.expected ? confirmItemsChanged : confirmMoved(row.revision))
-    })
-  }, commitSpan)
+      const lists = { org: audit.org, id: write.draft, write: write.confirm }
+      const reads = yield* putRead(lists, write.read)
+      const unsaved = yield* decisionPieces(write.unsaved.set)
+      const cleared = yield* textPieces(write.unsaved.clear)
+      const answers = yield* batch([
+        ...reads,
+        insertBatch({ ...scope, expected: write.expected, ...guardOf(write.confirm, write.read) }),
+        ...A.map(unsaved, (entries) => saveAtConfirm({ ...scope, entries })),
+        ...A.map(cleared, (rowIds) => clearAtConfirm({ ...scope, rowIds })),
+        closeDraft(scope),
+        ...A.map(items, (chunk) => insertItems({ ...scope, items: chunk })),
+        ...A.map(replacements, (chunk) => keepReplaced({ ...scope, items: chunk })),
+        ...A.map(replacements, (chunk) => replaceItems({ ...scope, items: chunk })),
+        ...A.map(outcomes, (chunk) => insertOutcomes({ ...scope, outcomes: chunk })),
+        ...A.map(changes, (chunk) => insertChanges({ ...scope, changes: chunk })),
+        countBatch(scope),
+        importedLine({ ...scope, activity: audit.id, fileName: write.fileName }),
+        dropLists(lists)
+      ])
+      // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.
+      if (A.some(answers, A.isReadonlyArrayNonEmpty)) return confirmWritten
+      // Nothing was written. Still open at another revision: the draft moved on. Still open at the revision the confirm
+      // was made on: a stored item its judgement read changed (revisions only go up, so the draft never came back).
+      const open = yield* run(openRevision(Scope.make({ org: audit.org, id: write.draft }, { disableChecks: true })))
+      return O.match(A.head(open), {
+        onNone: () => confirmClosed,
+        onSome: (row) => (row.revision === write.expected ? confirmItemsChanged : confirmMoved(row.revision))
+      })
+    },
+    commitSpan<S.SchemaError | D1Error, never>
+  )
 
   return { commit }
 }

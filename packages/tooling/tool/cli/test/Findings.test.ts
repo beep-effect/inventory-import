@@ -671,10 +671,16 @@ describe("laws module-folders, each fault in words", () => {
   it("says to make and list the module first where the package lists none", () => {
     const review = "packages/review/package.json"
     const listing = `once you make that module's folder and list it in beep.modules of ${review}, which lists none yet`
-    const said = (fault: "root" | "test", goes: string) =>
-      moduleFoldersSentence(
-        ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest: review, listsNone: true })
-      ).text
+    const said: {
+      (goes: string): (fault: "root" | "test") => string
+      (fault: "root" | "test", goes: string): string
+    } = dual(
+      2,
+      (fault: "root" | "test", goes: string) =>
+        moduleFoldersSentence(
+          ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest: review, listsNone: true })
+        ).text
+    )
     expect(said("root", "into the folder of the module that shows it")).toBe(
       `a.ts  sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it into the folder of the module that shows it, ${listing}; see ${moduleFoldersStandard}`
     )

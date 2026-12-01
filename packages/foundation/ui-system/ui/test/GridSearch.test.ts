@@ -1,4 +1,5 @@
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -7,6 +8,7 @@ import * as S from "effect/Schema"
 import { expect, it, vi } from "vitest"
 
 import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import type { DataChangeDetails } from "@inventory/ui/components/data-grid/data-grid-types"
 
 import { makeTable } from "./support/Table.twin.ts"
 
@@ -100,7 +102,7 @@ it.each([31, 32])("moves the match and highlight after a committed edit across %
     data: [EditRow.make({ first: "brass", last: "" })],
     columns,
     enableSearch: true,
-    onDataChange
+    onDataChange: dual(2, (data: EditRow[], _details: DataChangeDetails<EditRow>): void => onDataChange(data))
   })
   const highlights = () => O.map(MutableHashMap.get(table.getSearchMatchesByRowId(), "0"), A.fromIterable)
   table.openSearch()
@@ -108,7 +110,7 @@ it.each([31, 32])("moves the match and highlight after a committed edit across %
   expect(table.getSearchMatches()).toEqual([{ rowId: "0", columnId: "first" }])
   expect(highlights()).toEqual(O.some(["first"]))
 
-  table.updateCells({ rowId: "0", values: { first: "", last: "brass" } })
+  table.updateCells({ rowId: "0", values: { first: "", last: "brass" } }, {})
   expect(onDataChange).toHaveBeenCalledOnce()
   expect(table.getSearchQuery()).toBe("brass")
   expect(table.getSearchMatches()).toEqual([{ rowId: "0", columnId: "last" }])

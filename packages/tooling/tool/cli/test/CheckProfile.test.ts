@@ -303,10 +303,14 @@ layer(here)("on this repository", (it) => {
       }
     })
   )
-  const decide = (job: ProfileJob, changedFiles: ReadonlyArray<string>) =>
+  const decide: {
+    (changedFiles: ReadonlyArray<string>): (job: ProfileJob) => Effect.Effect<ChangeProfile, RepoError, Repo>
+    (job: ProfileJob, changedFiles: ReadonlyArray<string>): Effect.Effect<ChangeProfile, RepoError, Repo>
+  } = dual(2, (job: ProfileJob, changedFiles: ReadonlyArray<string>) =>
     Effect.map(profileFacts(), (facts) =>
       changeProfile(ProfileInput.make({ job, base: "1234567890abcdef", ...facts, changedFiles }))
     )
+  )
   it.effect(
     "every subject a job names is a workspace here, and every script a job runs is some workspace's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {

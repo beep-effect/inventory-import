@@ -73,12 +73,21 @@ const tenantNames = { test_ExampleWorks: "Example Works (test)", test_SecondOrg:
  */
 const names = Effect.map(threadContext, ({ vocabulary }) => {
   const inv = (local: string) => `${vocabulary.namespace}${local}`
-  const data = (organization: string, key: string, id: string) => `${vocabulary.base}/data/${organization}/${key}/${id}`
+  const data: {
+    (key: string, id: string): (organization: string) => string
+    (organization: string, key: string, id: string): string
+  } = dual(
+    3,
+    (organization: string, key: string, id: string): string => `${vocabulary.base}/data/${organization}/${key}/${id}`
+  )
   const person = `${vocabulary.base}/fixture/Person/test_Ravi`
   const account = `${vocabulary.base}/fixture/SignInAccount/test_RaviAccount`
   const tenantName = (organization: keyof typeof tenantNames) =>
     literal(data(organization, "Tenant", organization), inv("name"), tenantNames[organization], xsd("string"))
-  const lifted = (organization: keyof typeof tenantNames, id: string, role: string) => {
+  const lifted: {
+    (id: string, role: string): (organization: keyof typeof tenantNames) => ReadonlyArray<Triple>
+    (organization: keyof typeof tenantNames, id: string, role: string): ReadonlyArray<Triple>
+  } = dual(3, (organization: keyof typeof tenantNames, id: string, role: string): ReadonlyArray<Triple> => {
     const member = data(organization, "Member", id)
     const grant = `${member}/role`
     return [
@@ -90,7 +99,7 @@ const names = Effect.map(threadContext, ({ vocabulary }) => {
       link(grant, inv("grantsRole"), inv(`MemberRoleScheme-${role}`)),
       tenantName(organization)
     ]
-  }
+  })
   const works = data("test_ExampleWorks", "Member", "test_RaviWorks")
   const second = data("test_SecondOrg", "Member", "test_RaviSecond")
   const written = [

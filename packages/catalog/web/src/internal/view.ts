@@ -259,14 +259,17 @@ export const applyChange = (input: {
 }): { readonly state: ViewState; readonly patch: Patch } => {
   const { state, columns, opened } = input
   // Hiding and showing a column are one change to its visibility: the patch remembers how it stood.
-  const visible = (column: string, shown: boolean): { readonly state: ViewState; readonly patch: Patch } => ({
+  const visible: {
+    (shown: boolean): (column: string) => { readonly state: ViewState; readonly patch: Patch }
+    (column: string, shown: boolean): { readonly state: ViewState; readonly patch: Patch }
+  } = dual(2, (column: string, shown: boolean): { readonly state: ViewState; readonly patch: Patch } => ({
     state: ViewState.make({ ...state, visibility: { ...state.visibility, [column]: shown } }),
     patch: Patch.make({
       visibility: O.some({
         [column]: O.match(R.get(state.visibility, column), { onNone: () => true, onSome: (shown) => shown })
       })
     })
-  })
+  }))
   return ViewChange.match(input.change, {
     sort: (change) => ({
       state: ViewState.make({

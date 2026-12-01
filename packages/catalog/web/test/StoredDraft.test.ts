@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
@@ -48,12 +49,6 @@ const browser = vi.hoisted(() => {
   const tab: Record<string, string> = { "inventory:tab": "tab-here" }
   const asked: Array<string> = []
   const navigator: Record<string, unknown> = {}
-  const locks = {
-    request: (name: string, _options: unknown, callback: (lock: { readonly name: string } | null) => unknown) => {
-      asked.push(name)
-      return callback(Str.startsWith("inventory-kept:")(name) ? null : { name })
-    }
-  }
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: navigator })
   Object.assign(globalThis, {
     window: {
@@ -90,8 +85,20 @@ const browser = vi.hoisted(() => {
       removeEventListener: () => undefined
     }
   })
-  return { kept, asked, navigator, locks }
+  return { kept, asked, navigator }
 })
+
+// The browser's locks, made once the imports are in: `dual` is not there yet while `browser` is hoisted. The app's
+// Web Locks edge (`holdLock`) always asks with all three values, so the data-first form is what runs.
+const locks = {
+  request: dual<
+    (_options: unknown, callback: (lock: { readonly name: string } | null) => unknown) => (name: string) => unknown,
+    (name: string, _options: unknown, callback: (lock: { readonly name: string } | null) => unknown) => unknown
+  >(3, (name: string, _options: unknown, callback: (lock: { readonly name: string } | null) => unknown) => {
+    browser.asked.push(name)
+    return callback(Str.startsWith("inventory-kept:")(name) ? null : { name })
+  })
+}
 
 const out = decisionFromFlags({ out: true })
 const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
@@ -167,7 +174,7 @@ describe("rows another page kept", () => {
           delete browser.navigator["locks"]
         })
       )
-      browser.navigator["locks"] = browser.locks
+      browser.navigator["locks"] = locks
       browser.asked.length = 0
       const registry = yield* page()
       // The tab's id is its own once it holds its lock.

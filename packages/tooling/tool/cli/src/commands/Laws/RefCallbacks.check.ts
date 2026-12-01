@@ -47,6 +47,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -204,8 +205,12 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* ():
       })),
     { concurrency: 1 }
   )
-  const at = (file: string, handed: Handed, why: string): RefCallbacksFinding =>
+  const at: {
+    (handed: Handed, why: string): (file: string) => RefCallbacksFinding
+    (file: string, handed: Handed, why: string): RefCallbacksFinding
+  } = dual(3, (file: string, handed: Handed, why: string): RefCallbacksFinding =>
     RefCallbacksFinding.cases.At.make({ place: `${file}:${handed.line}`, why })
+  )
   // A screen the law did not read is refused once, where it stopped, in words that say why.
   const unread = A.flatMap(read, (screen) =>
     A.map(O.toArray(screen.unread), ({ line, unread }) =>

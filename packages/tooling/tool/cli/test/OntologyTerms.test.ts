@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -630,13 +631,18 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
 
 describe("rule 7, only the ontology package loads the vocabulary", () => {
   const web = "apps/inventory/src/web/Leak.ts"
-  const leak = (line: string, more: Tree = {}) => refusals({ ...thread, [web]: `${line}\n`, ...more })
+  const leak: {
+    (options: { readonly more?: Tree }): (line: string) => Effect.Effect<ReadonlyArray<string>, RepoError>
+    (line: string, options: { readonly more?: Tree }): Effect.Effect<ReadonlyArray<string>, RepoError>
+  } = dual(2, (line: string, { more = {} }: { readonly more?: Tree }) =>
+    refusals({ ...thread, [web]: `${line}\n`, ...more })
+  )
   const relative = "../../../../packages/kernel/src/Terms.vocab.ts"
 
   it.effect(
     "a second negative: a web source that imports the value by a relative path",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const found = yield* leak(`import { vocabulary } from "${relative}"`)
+      const found = yield* leak(`import { vocabulary } from "${relative}"`, {})
       expect(found).toStrictEqual([`${web}:1 rule 7`])
     })
   )
@@ -644,9 +650,10 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
   it.effect(
     "passes the same line as a type import, and a type re-export",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const typed = yield* leak(`import type { vocabulary } from "${relative}"`)
+      const typed = yield* leak(`import type { vocabulary } from "${relative}"`, {})
       const reexported = yield* leak(
-        `export type { Inv } from "${relative}"\nexport type * from "@inventory/kernel/Terms"`
+        `export type { Inv } from "${relative}"\nexport type * from "@inventory/kernel/Terms"`,
+        {}
       )
       expect([typed, reexported]).toStrictEqual([[], []])
     })
@@ -709,7 +716,7 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
           }
         ]
       ]
-      const found = yield* Effect.forEach(ways, ([line, more]) => leak(line, more), { concurrency: 4 })
+      const found = yield* Effect.forEach(ways, ([line, more]) => leak(line, { more }), { concurrency: 4 })
       expect(found).toStrictEqual(A.map(ways, () => [`${web}:1 rule 7`]))
     })
   )
@@ -723,7 +730,7 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
         'export const load = () => import("@inventory/kernel/" + "Terms")',
         'const vocab = "@inventory/kernel/Terms"\nconst other = "./Other.ts"\nexport const load = (flag: boolean) => import(flag ? vocab : other)'
       ]
-      const found = yield* Effect.forEach(ways, (line) => leak(line), { concurrency: 4 })
+      const found = yield* Effect.forEach(ways, (line) => leak(line, {}), { concurrency: 4 })
       expect(A.map(found, (each) => A.map(each, Str.replace(/:\d+ /, " ")))).toStrictEqual(
         A.map(ways, () => [`${web} rule 7`])
       )
@@ -734,10 +741,12 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
     "follows extends to a configuration of any name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* leak('import { vocabulary } from "@shared"', {
-        "apps/inventory/vocab.paths.json": json({
-          compilerOptions: { paths: { "@shared": ["../../packages/kernel/src/Terms.vocab.ts"] } }
-        }),
-        "apps/inventory/tsconfig.json": json({ extends: "./vocab.paths.json" })
+        more: {
+          "apps/inventory/vocab.paths.json": json({
+            compilerOptions: { paths: { "@shared": ["../../packages/kernel/src/Terms.vocab.ts"] } }
+          }),
+          "apps/inventory/tsconfig.json": json({ extends: "./vocab.paths.json" })
+        }
       })
       expect(found).toStrictEqual([`${web}:1 rule 7`])
     })
@@ -749,15 +758,19 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
       const source = 'import { vocabulary } from "@shared"'
       const parent = json({ compilerOptions: { paths: { "@shared": ["../packages/kernel/src/Terms.vocab.ts"] } } })
       const inherited = yield* leak(source, {
-        "tooling/vocab.paths.json": parent,
-        "apps/inventory/tsconfig.json": json({ extends: "../../tooling/vocab.paths.json", compilerOptions: {} })
+        more: {
+          "tooling/vocab.paths.json": parent,
+          "apps/inventory/tsconfig.json": json({ extends: "../../tooling/vocab.paths.json", compilerOptions: {} })
+        }
       })
       const cleared = yield* leak(source, {
-        "tooling/vocab.paths.json": parent,
-        "apps/inventory/tsconfig.json": json({
-          extends: ["../../tooling/vocab.paths.json"],
-          compilerOptions: { paths: {} }
-        })
+        more: {
+          "tooling/vocab.paths.json": parent,
+          "apps/inventory/tsconfig.json": json({
+            extends: ["../../tooling/vocab.paths.json"],
+            compilerOptions: { paths: {} }
+          })
+        }
       })
       expect(inherited).toStrictEqual([`${web}:1 rule 7`])
       expect(cleared).toStrictEqual([])
@@ -776,7 +789,7 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
       ]
       const findings = yield* Effect.forEach(
         manifests,
-        (manifest) => leak(source, { "packages/kernel/package.json": json(manifest) }),
+        (manifest) => leak(source, { more: { "packages/kernel/package.json": json(manifest) } }),
         { concurrency: 1 }
       )
       const unexportedMark = "packages/kernel/src/Member.schema.ts:4 rule 1"
@@ -793,14 +806,16 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
     "passes an entry whose types alone are the vocabulary's: the file loaded is another",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* leak('import { other } from "@inventory/kernel/Terms"', {
-        "packages/kernel/package.json": json({
-          name: "@inventory/kernel",
-          exports: {
-            "./Terms": { types: "./src/Terms.vocab.ts", default: "./src/Other.ts" },
-            "./TermsPointer": "./src/Terms.rules.ts"
-          }
-        }),
-        "packages/ontology/src/Thread.rules.ts": `import { vocabulary } from "../../kernel/src/Terms.vocab.ts"\nexport const base = vocabulary.base\n`
+        more: {
+          "packages/kernel/package.json": json({
+            name: "@inventory/kernel",
+            exports: {
+              "./Terms": { types: "./src/Terms.vocab.ts", default: "./src/Other.ts" },
+              "./TermsPointer": "./src/Terms.rules.ts"
+            }
+          }),
+          "packages/ontology/src/Thread.rules.ts": `import { vocabulary } from "../../kernel/src/Terms.vocab.ts"\nexport const base = vocabulary.base\n`
+        }
       })
       expect(found).toStrictEqual([])
     })

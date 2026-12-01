@@ -38,7 +38,7 @@ import * as Read from "@alchemy.run/domain/Read"
 import { vi } from "vitest"
 
 import { provideMember } from "@inventory/client/MemberAtoms"
-import type { Frame, Snapshot } from "@inventory/client/Model"
+import type { Frame, PredictAt, Snapshot } from "@inventory/client/Model"
 import { Commit, makeModelAtoms } from "@inventory/client/Model"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -62,19 +62,22 @@ import { registryOnTestClock, settle } from "./TestWorld.fixture"
 type CountingClient = Effect.Success<typeof CountingApi.clientInProcess>
 type BumpInput = Parameters<CountingClient["Bump"]>[0]
 type TakeInput = Parameters<CountingClient["Take"]>[0]
+/** The counter's total as the view and the aggregate hold it, or none yet. */
+type CounterTotalState = typeof Counter.definition.initial | null
 
 const counting = makeModelAtoms(CountingApi.Client, { liveClient: () => CountingApi.layerClientInProcess })
 
 /** The counter's total as a screen shows it, with each press still on its way on top. */
 const totals = counting.predicted({
-  watch: (api, counter: CounterId) => api.CounterTotal.watch(counter),
-  events: (api, counter: CounterId) => api.CounterTotal.events(counter),
-  fold: (counter, state, event: Bumped, envelope: Aggregate.Envelope) =>
+  watch: dual(2, (api: CountingClient, counter: CounterId) => api.CounterTotal.watch(counter)),
+  events: dual(2, (api: CountingClient, counter: CounterId) => api.CounterTotal.events(counter)),
+  fold: dual(4, (counter: CounterId, state: CounterTotalState, event: Bumped, envelope: Aggregate.Envelope) =>
     CounterTotal.evolve(state, { name: "Counter", event, source: Counter.ref(counter), envelope })
+  )
 })
 
 /** The counter as the aggregate holds it, from what the screen shows: one nothing was added to yet starts at 0. */
-const counterOf = (state: typeof Counter.definition.initial | null) =>
+const counterOf = (state: CounterTotalState) =>
   O.match(O.fromNullOr(state), { onNone: () => Counter.definition.initial, onSome: (held) => held })
 
 /** A moment on the way to the server: the press's fiber yields, so the answer never comes within the press. */
@@ -86,7 +89,9 @@ const bump = counting.command<BumpInput>()((api, input, sent) => Effect.andThen(
   shows: O.some(
     totals.predicted({
       key: (input: BumpInput) => input.counterId,
-      predict: (state, input, at) => Counter.predict(counterOf(state), Bump.make(input), at)
+      predict: dual(3, (state: CounterTotalState, input: BumpInput, at: PredictAt) =>
+        Counter.predict(counterOf(state), Bump.make(input), at)
+      )
     })
   )
 })
@@ -97,7 +102,9 @@ const take = counting.command<TakeInput>()((api, input, sent) => Effect.andThen(
   shows: O.some(
     totals.predicted({
       key: (input: TakeInput) => input.counterId,
-      predict: (state, input, at) => Counter.predict(counterOf(state), Take.make(input), at)
+      predict: dual(3, (state: CounterTotalState, input: TakeInput, at: PredictAt) =>
+        Counter.predict(counterOf(state), Take.make(input), at)
+      )
     })
   )
 })
@@ -343,17 +350,18 @@ it.effect(
     const entries = yield* Queue.unbounded<Frame>()
     const counter = CounterIds.predicted
     const view = counting.predicted({
-      watch: () => Stream.take(Stream.fromQueue(snapshots), 1),
-      events: () => Stream.fromQueue(entries),
-      fold: (_key: CounterId, state, _event, _envelope) => state
+      watch: dual(2, (_api: CountingClient, _key: CounterId) => Stream.take(Stream.fromQueue(snapshots), 1)),
+      events: dual(2, (_api: CountingClient, _key: CounterId) => Stream.fromQueue(entries)),
+      fold: dual(4, (_key: CounterId, state: number | null, _event: unknown, _envelope: unknown) => state)
     })
     const press = counting.command<number>()((_api, input) => Effect.succeed(input), {
       reactivityKeys: O.none(),
       shows: O.some(
         view.byHand({
           key: () => counter,
-          apply: (state, input) =>
+          apply: dual(2, (state: number | null, input: number) =>
             O.match(O.fromNullOr(state), { onNone: () => input, onSome: (value) => value * 10 + input })
+          )
         })
       )
     })
@@ -432,9 +440,11 @@ describe.each([false, true])("interrupting a prediction with registry disposal s
       const finished = yield* Deferred.make<Exit.Exit<unknown, unknown>>()
       const counter = CounterIds.predicted
       const view = counting.predicted({
-        watch: () => Stream.succeed({ state: 0, cursor: 0, position: null }),
-        events: () => Stream.never,
-        fold: (_key: CounterId, state, _event, _envelope) => state
+        watch: dual(2, (_api: CountingClient, _key: CounterId) =>
+          Stream.succeed<Snapshot<number>>({ state: 0, cursor: 0, position: null })
+        ),
+        events: dual(2, (_api: CountingClient, _key: CounterId): Stream.Stream<Frame> => Stream.never),
+        fold: dual(4, (_key: CounterId, state: number | null, _event: unknown, _envelope: unknown) => state)
       })
       const press = counting.command<number>()(
         () =>
@@ -442,7 +452,10 @@ describe.each([false, true])("interrupting a prediction with registry disposal s
             fiber.addObserver((exit) => Deferred.doneUnsafe(finished, Effect.succeed(exit)))
             return Effect.never
           }),
-        { reactivityKeys: O.none(), shows: O.some(view.byHand({ key: () => counter, apply: (_, input) => input })) }
+        {
+          reactivityKeys: O.none(),
+          shows: O.some(view.byHand({ key: () => counter, apply: dual(2, (_: number | null, input: number) => input) }))
+        }
       )
       const pending = view.pending(counter)
       registry.mount(view.shown(counter))

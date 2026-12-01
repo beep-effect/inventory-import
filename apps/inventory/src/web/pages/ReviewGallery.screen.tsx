@@ -364,10 +364,10 @@ export default function ReviewGallery() {
               Choose another file
             </Button>
           }
-          onMatchColumn={(columnId, source) => {
+          onMatchColumn={dual(2, (columnId: string, source: string): void => {
             toast(`${source} matched to ${columnId}`)
             choose("default")
-          }}
+          })}
           onImport={(result) => toast(`Would import ${result.ready.length} items and hold ${result.held.length}`)}
         />
       )}

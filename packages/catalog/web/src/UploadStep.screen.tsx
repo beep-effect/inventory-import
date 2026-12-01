@@ -596,7 +596,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
                 })
               }
               // The kit's own words ("File type not accepted") are not the person's: say what the file is not.
-              onFileReject={(file, why) =>
+              onFileReject={dual(2, (file: File, why: string): void =>
                 setProblem(
                   O.some(
                     why === "File type not accepted"
@@ -604,7 +604,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
                       : why
                   )
                 )
-              }
+              )}
             >
               <FileUploadDropzone className="min-h-40">
                 {/* Nobody drags a file on a phone. */}

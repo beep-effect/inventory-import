@@ -385,7 +385,10 @@ describe("displayed text", () => {
 
 describe("workbook shape", () => {
   it("assigns built-in IDs and reuses custom IDs in encounter order across sheets", () => {
-    const makeSheet = (name: string, codes: ReadonlyArray<string>) =>
+    const makeSheet: {
+      (codes: ReadonlyArray<string>): (name: string) => XlsxWorksheet
+      (name: string, codes: ReadonlyArray<string>): XlsxWorksheet
+    } = dual(2, (name: string, codes: ReadonlyArray<string>): XlsxWorksheet =>
       XlsxWorksheet.make({
         info: XlsxSheetInfo.make({ name }),
         rows: [
@@ -395,6 +398,7 @@ describe("workbook shape", () => {
           })
         ]
       })
+    )
     const workbook = XlsxWorkbook.make({
       sheets: [makeSheet("First", ["m/d/yy", "yyyy-mm-dd", "0.000"]), makeSheet("Second", ["yyyy-mm-dd"])]
     })

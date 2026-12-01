@@ -791,8 +791,12 @@ describe("what one match took back, as the view names it", () => {
 
   it("whether the field named reads a column after it: one that lost its column, and one given it back", () => {
     const columnsAt = matchings(reviewed, [[to("name", "uom")], [pick("name", O.none())]])
-    const reads = (matching: number, field: Field) =>
+    const reads: {
+      (field: Field): (matching: number) => boolean
+      (matching: number, field: Field): boolean
+    } = dual(2, (matching: number, field: Field): boolean =>
       O.isSome(readAt(columnsAt, { matching, columnCount: headings.length })(field))
+    )
     const found = read({
       columnsAt,
       own: {

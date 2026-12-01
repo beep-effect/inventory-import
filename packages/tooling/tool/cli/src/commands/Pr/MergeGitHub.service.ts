@@ -12,6 +12,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -97,6 +98,9 @@ class JobsOnWire extends S.Opaque<JobsOnWire, { readonly brand: unique symbol }>
   )
 ) {}
 
+/** What reading `gh`'s answer through a schema gives: the decoded value, or the step `gh` said it at. */
+type Decoded<Sch extends S.Decoder<unknown>> = Effect.Effect<Sch["Type"], RepoError, Sch["DecodingServices"]>
+
 /**
  * The real GitHub: `gh` started from the repository's root, with the workstation's own sign-in.
  *
@@ -108,10 +112,15 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
     const repo = yield* Repo
     const gh = ghOf(repo)
 
-    const decoded =
+    const decoded: {
+      (step: string): <Sch extends S.Decoder<unknown>>(schema: Sch) => (said: string) => Decoded<Sch>
+      <Sch extends S.Decoder<unknown>>(schema: Sch, step: string): (said: string) => Decoded<Sch>
+    } = dual(
+      2,
       <Sch extends S.Decoder<unknown>>(schema: Sch, step: string) =>
-      (said: string) =>
-        S.decodeEffect(S.fromJsonString(schema))(said).pipe(Effect.mapError(ghUndecoded(step)))
+        (said: string): Decoded<Sch> =>
+          S.decodeEffect(S.fromJsonString(schema))(said).pipe(Effect.mapError(ghUndecoded(step)))
+    )
 
     const target: MergeGitHubShape["target"] = Effect.fn("MergeGitHub.target")(function* (
       number: PrNumber

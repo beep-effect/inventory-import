@@ -149,7 +149,10 @@ type ReadFailed =
 /** What one act is: its command, as `predict` takes it, and its send through the Api that serves it. */
 interface Act {
   readonly command: ImportCommand
-  readonly send: (clients: Clients, options: SendOptions) => Effect.Effect<Sent, Refused>
+  readonly send: {
+    (options: SendOptions): (clients: Clients) => Effect.Effect<Sent, Refused>
+    (clients: Clients, options: SendOptions): Effect.Effect<Sent, Refused>
+  }
 }
 
 /**
@@ -189,7 +192,10 @@ const actOf: {
   return Step.match(step, {
     Stage: ({ rows }): Act => {
       const input = { importId, fileName: "items.csv", rows, columns: columnsByHeading }
-      return { command: StageImport.Command.make(input), send: (c, o) => c.server.StageImport(input, o) }
+      return {
+        command: StageImport.Command.make(input),
+        send: dual(2, (c: Clients, o: SendOptions) => c.server.StageImport(input, o))
+      }
     },
     Match: ({ inB, opening, saw }): Act => {
       const input = {
@@ -198,11 +204,17 @@ const actOf: {
         saw: matching + offOf(saw),
         opening: confirms + offOf(opening)
       }
-      return { command: MatchColumn.Command.make(input), send: (c, o) => c.member.MatchColumn(input, o) }
+      return {
+        command: MatchColumn.Command.make(input),
+        send: dual(2, (c: Clients, o: SendOptions) => c.member.MatchColumn(input, o))
+      }
     },
     Suggest: (): Act => {
       const input = { importId }
-      return { command: RecordSuggestion.Command.make(input), send: (c, o) => c.server.RecordSuggestion(input, o) }
+      return {
+        command: RecordSuggestion.Command.make(input),
+        send: dual(2, (c: Clients, o: SendOptions) => c.server.RecordSuggestion(input, o))
+      }
     },
     Confirm: ({ addsUp, already, asShown, created, planAt, seen, updated }): Act => {
       const rest = rows - created - updated - already
@@ -218,15 +230,24 @@ const actOf: {
         already,
         notImported: addsUp && rest >= 0 ? rest : 1
       }
-      return { command: ConfirmImport.Command.make(input), send: (c, o) => c.server.ConfirmImport(input, o) }
+      return {
+        command: ConfirmImport.Command.make(input),
+        send: dual(2, (c: Clients, o: SendOptions) => c.server.ConfirmImport(input, o))
+      }
     },
     MarkWritten: ({ plan }): Act => {
       const input = { importId, plan, created: 0, updated: 0, skipped: [] }
-      return { command: MarkItemsWritten.Command.make(input), send: (c, o) => c.server.MarkItemsWritten(input, o) }
+      return {
+        command: MarkItemsWritten.Command.make(input),
+        send: dual(2, (c: Clients, o: SendOptions) => c.server.MarkItemsWritten(input, o))
+      }
     },
     TakeBack: ({ kept, keptReplaced, seen }): Act => {
       const input = { importId, seen: last(seen), kept, keptReplaced }
-      return { command: TakeBackImport.Command.make(input), send: (c, o) => c.server.TakeBackImport(input, o) }
+      return {
+        command: TakeBackImport.Command.make(input),
+        send: dual(2, (c: Clients, o: SendOptions) => c.server.TakeBackImport(input, o))
+      }
     },
     MarkTakenBack: (): Act => {
       // The walk of the import's last take-back, saying it removed and kept what the take-back did.
@@ -242,16 +263,22 @@ const actOf: {
       }
       return {
         command: MarkItemsTakenBack.Command.make(input),
-        send: (c, o) => c.server.MarkItemsTakenBack(input, o)
+        send: dual(2, (c: Clients, o: SendOptions) => c.server.MarkItemsTakenBack(input, o))
       }
     },
     Reopen: ({ seen }): Act => {
       const input = { importId, seen: last(seen) }
-      return { command: ReopenImport.Command.make(input), send: (c, o) => c.member.ReopenImport(input, o) }
+      return {
+        command: ReopenImport.Command.make(input),
+        send: dual(2, (c: Clients, o: SendOptions) => c.member.ReopenImport(input, o))
+      }
     },
     Remove: ({ seen }): Act => {
       const input = { importId, seen: last(seen) }
-      return { command: RemoveImport.Command.make(input), send: (c, o) => c.server.RemoveImport(input, o) }
+      return {
+        command: RemoveImport.Command.make(input),
+        send: dual(2, (c: Clients, o: SendOptions) => c.server.RemoveImport(input, o))
+      }
     }
   })
 })
