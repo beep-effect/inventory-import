@@ -19,6 +19,8 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -46,8 +48,24 @@ import {
   robotPin
 } from "./Reason.service.ts"
 import { ProcessResult } from "./internal/ProcessResult.schema.ts"
+import { $OntologyId } from "./internal/identity.ts"
+
+const $I = $OntologyId.create("ReasonMachine")
 
 const vendorFolder = "/usr/lib/jvm"
+
+/**
+ * The defect a spawn dies with when its place cannot hold a command at all: a file where a folder was expected, as
+ * GitHub's runner keeps in /usr/lib/jvm, refused by the system call itself (`ENOTDIR`). It is a command that did not
+ * start, as a platform error of the spawn is; any other defect is not.
+ */
+class LaunchRefused extends S.Opaque<LaunchRefused, { readonly brand: unique symbol }>()(
+  S.Struct({
+    syscall: S.Literal("spawn").pipe(S.annotateKey({ description: "The system call that refused" })),
+    code: S.String.pipe(S.annotateKey({ description: "The system's error code, as ENOTDIR" }))
+  }).pipe($I.annoteSchema("LaunchRefused", { description: "A spawn the system refused to start" }))
+) {}
+const isLaunchRefused = S.is(LaunchRefused)
 
 /** A run takes under a second. One that hangs is stopped and counted failed, as a Java that did not start is. */
 const runLimit = Duration.minutes(5)
@@ -78,18 +96,41 @@ const machine = Effect.gen(function* () {
   } = dual(3, (command: string, args: ReadonlyArray<string>, cwd: string): Effect.Effect<ProcessResult> =>
     Effect.scoped(
       Effect.gen(function* () {
-        const handle = yield* spawner.spawn(
-          ChildProcess.make(command, args, { cwd, stdin: "ignore", forceKillAfter: killAfter })
-        )
-        const [stdout, stderr, code] = yield* Effect.all(
-          [
-            handle.stdout.pipe(Stream.decodeText, Stream.mkString),
-            handle.stderr.pipe(Stream.decodeText, Stream.mkString),
-            handle.exitCode
-          ],
-          { concurrency: "unbounded" }
-        )
-        return ProcessResult.cases.Exited.make({ code: Number(code), stdout, stderr })
+        // Only the spawn is recovered: its platform error, or the one defect a place that cannot hold a command dies
+        // with. A defect of reading the output, or of releasing the process, reaches the CLI's ending whole.
+        const spawned: Result.Result<
+          ChildProcessSpawner.ChildProcessHandle,
+          PlatformError.PlatformError | LaunchRefused
+        > = yield* spawner
+          .spawn(ChildProcess.make(command, args, { cwd, stdin: "ignore", forceKillAfter: killAfter }))
+          .pipe(
+            Effect.result,
+            Effect.catchDefect((defect) =>
+              isLaunchRefused(defect) ? Effect.succeed(Result.fail(defect)) : Effect.die(defect)
+            )
+          )
+        return yield* Result.match(spawned, {
+          onFailure: (refused) => Effect.succeed(ProcessResult.cases.Stopped.make({ reason: String(refused) })),
+          onSuccess: (handle) =>
+            Effect.all(
+              [
+                handle.stdout.pipe(Stream.decodeText, Stream.mkString),
+                handle.stderr.pipe(Stream.decodeText, Stream.mkString),
+                handle.exitCode
+              ],
+              { concurrency: "unbounded" }
+            ).pipe(
+              Effect.map(([stdout, stderr, code]) =>
+                ProcessResult.cases.Exited.make({ code: Number(code), stdout, stderr })
+              ),
+              // A run whose output or exit the platform could not read did not reach an end the gate can read.
+              Effect.catch((error) =>
+                Effect.succeed(
+                  ProcessResult.cases.Stopped.make({ reason: `its output could not be read: ${String(error)}` })
+                )
+              )
+            )
+        })
       })
     ).pipe(
       Effect.timeoutOption(runLimit),
@@ -98,11 +139,7 @@ const machine = Effect.gen(function* () {
           onNone: () => ProcessResult.cases.Stopped.make({ reason: `stopped after ${Duration.format(runLimit)}` }),
           onSome: (ran) => ran
         })
-      ),
-      Effect.catch((error) => Effect.succeed(ProcessResult.cases.Stopped.make({ reason: String(error) }))),
-      // A place that cannot hold a command at all (a file where a folder was expected, as GitHub's runner keeps in
-      // /usr/lib/jvm) stops the spawn itself: that too is a command that did not start, not a stop of the gate.
-      Effect.catchDefect((stopped) => Effect.succeed(ProcessResult.cases.Stopped.make({ reason: String(stopped) })))
+      )
     )
   )
 
