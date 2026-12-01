@@ -1,0 +1,159 @@
+/**
+ * The app on this machine, as `bun run dev` starts it (Benjamin, 2026-11-30, "dev starts Alchemy's stack"): the
+ * app's own stack on the local providers, for the personal stage `dev_<user>`, the site's Worker under Vite and the
+ * model's Worker with its Durable Objects beside it, so two tabs see each other's changes live.
+ *
+ * It keeps the person's data across restarts (Benjamin, 2026-11-30, "Keep data across restarts"): its state is in
+ * memory but for the local database's record, which Alchemy's own local store keeps on disk (`.alchemy/state`,
+ * git-ignored, files of mode 0600). That record holds the database's local id and the hashes of the migrations and
+ * seeds it was given, so a restart finds the same database where the in-memory state alone made a new, empty one each
+ * start. The two Workers have fixed names, so the Durable Objects' records (`.alchemy/local`, named after the Worker)
+ * are found again too.
+ *
+ * Must not break: no secret is written by this entry. The sign-in secret and the site's other settings (the model's
+ * key among them) are read from the app's git-ignored `.dev.vars` (`db migrate` writes the secret there the first
+ * time) and held in memory; only the database's record, which holds none, goes to Alchemy's state on disk. This entry
+ * reaches no account.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import { flow } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as R from "effect/Record"
+
+import * as Alchemy from "alchemy"
+import type { StateService, StateStoreError } from "alchemy/State"
+import { InMemoryService, State, makeLocalState } from "alchemy/State"
+
+import { InfraStage } from "./InfraStage.service.ts"
+import {
+  GivenLocalSettings,
+  GivenSignInSecret,
+  KeptAcrossRestarts,
+  inventory,
+  stackProviders
+} from "./Inventory.stack.ts"
+import { localSettingNames } from "./StagePlan.rules.ts"
+import { secretOf } from "./internal/Deployment.config.ts"
+
+/**
+ * The resource whose record is kept on disk: the local database, named so in the stack (`Inventory.stack.ts`).
+ *
+ * @category constants
+ */
+export const keptOnDisk = "Database"
+
+/** Whether a request is for the record kept on disk. */
+const onDisk = (request: { readonly fqn: string }): boolean => request.fqn === keptOnDisk
+
+/** Both stores' answers to a listing, each name once. */
+const both = <A>(answers: {
+  readonly memory: Effect.Effect<ReadonlyArray<A>, StateStoreError>
+  readonly disk: Effect.Effect<ReadonlyArray<A>, StateStoreError>
+}): Effect.Effect<ReadonlyArray<A>, StateStoreError> =>
+  Effect.map(Effect.all([answers.memory, answers.disk], { concurrency: 1 }), ([memory, disk]) =>
+    A.dedupe([...memory, ...disk])
+  )
+
+/** The two stores as one: the database's record on disk, everything else in memory. */
+const devStateOf = Effect.gen(function* () {
+  const memory = yield* InMemoryService()
+  const disk = yield* makeLocalState()
+  const id: StateService["id"] = "inventory-dev"
+  const getVersion: StateService["getVersion"] = () => memory.getVersion()
+  const listStacks: StateService["listStacks"] = () => both({ memory: memory.listStacks(), disk: disk.listStacks() })
+  const listStages: StateService["listStages"] = (stack) =>
+    both({ memory: memory.listStages(stack), disk: disk.listStages(stack) })
+  const get: StateService["get"] = (request) => (onDisk(request) ? disk.get(request) : memory.get(request))
+  const getReplacedResources: StateService["getReplacedResources"] = (request) =>
+    Effect.map(
+      Effect.all([memory.getReplacedResources(request), disk.getReplacedResources(request)], { concurrency: 1 }),
+      flow(A.flatten)
+    )
+  const set: StateService["set"] = (request) => (onDisk(request) ? disk.set(request) : memory.set(request))
+  const remove: StateService["delete"] = (request) => (onDisk(request) ? disk.delete(request) : memory.delete(request))
+  const deleteStack: StateService["deleteStack"] = (request) =>
+    Effect.andThen(memory.deleteStack(request), disk.deleteStack(request))
+  const list: StateService["list"] = (request) => both({ memory: memory.list(request), disk: disk.list(request) })
+  const getOutput: StateService["getOutput"] = (request) => memory.getOutput(request)
+  const setOutput: StateService["setOutput"] = (request) => memory.setOutput(request)
+  return {
+    id,
+    getVersion,
+    listStacks,
+    listStages,
+    get,
+    getReplacedResources,
+    set,
+    delete: remove,
+    deleteStack,
+    list,
+    getOutput,
+    setOutput
+  }
+})
+
+/**
+ * The local stack's state: in memory, with the database's record on disk. One store for the life of the process,
+ * however often its layer is built.
+ *
+ * @category layers
+ */
+export const devState = Layer.effect(
+  State,
+  Effect.gen(function* () {
+    const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
+    return yield* Effect.cached(Effect.provideContext(devStateOf, context))
+  })
+)
+
+/** The app's `.dev.vars` as settings: none at all when the file is not there. */
+const devVars = Effect.gen(function* () {
+  const path = yield* Path.Path
+  const fs = yield* FileSystem.FileSystem
+  const file = path.resolve(import.meta.dirname, "../../../apps/inventory/.dev.vars")
+  const there = yield* fs.exists(file)
+  return there ? yield* ConfigProvider.fromDotEnv({ path: file }) : ConfigProvider.fromDotEnvContents("")
+}).pipe(Effect.orDie)
+
+/**
+ * The sign-in secret `bun run dev` writes into the app's `.dev.vars`, if the file has one. None, and the stack mints
+ * one for this start.
+ */
+const devVarsSecret = Effect.flatMap(devVars, (provider) => secretOf("BETTER_AUTH_SECRET").parse(provider)).pipe(
+  Effect.orDie
+)
+
+/** The other settings of `.dev.vars` the site's Worker reads (`localSettingNames`), each one that is set. */
+const devVarsSettings = Effect.flatMap(devVars, (provider) =>
+  Effect.forEach(
+    localSettingNames,
+    (name) => Effect.map(secretOf(name).parse(provider), (value) => [name, value] as const),
+    { concurrency: 1 }
+  )
+).pipe(
+  Effect.map((settings) => R.getSomes(R.fromEntries(settings))),
+  Effect.orDie
+)
+
+/**
+ * The app on this machine: `bun run dev` from the repository root.
+ *
+ * @category stacks
+ */
+export default Alchemy.Stack(
+  "inventory",
+  { providers: stackProviders, state: devState },
+  inventory.pipe(
+    Effect.provideService(KeptAcrossRestarts, true),
+    Effect.provideServiceEffect(GivenSignInSecret, devVarsSecret),
+    Effect.provideServiceEffect(GivenLocalSettings, devVarsSettings),
+    Effect.provideServiceEffect(InfraStage, InfraStage.personal)
+  )
+)

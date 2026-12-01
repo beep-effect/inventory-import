@@ -39,7 +39,6 @@ import { memberPathOf } from "@inventory/model-app/HostedModel"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { catalogViteReads } from "./CatalogViteReads.runtime.ts"
 import { traceContextHeld } from "./TraceContext.layer.ts"
 
 /** A path under the forwarding route, as an address on the app's own origin (the library's socket needs one whole). */
@@ -132,15 +131,11 @@ export const catalogClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol
 
 const catalogMemberPath = memberPathOf("catalog")
 const catalogAt = (address: string) => catalogClientOver(Domain.protocolWebSocket(address))
-const catalogVite = Layer.effect(CatalogMemberApi.Client, Effect.map(CatalogMemberApi.Client, catalogViteReads)).pipe(
-  Layer.provide(catalogClientOver(Domain.protocolHttp(onOwnOrigin(catalogMemberPath))))
-)
 
 /** The Catalog client for commands and one-shot reads on the app's runtime. */
 export const CatalogClientLive = catalogAt(onOwnOrigin(catalogMemberPath))
 
 /** A Catalog live read opens its own client at the current member's address. */
 export const catalogLiveReads = {
-  liveClient: (member: O.Option<Member>) =>
-    import.meta.env.CATALOG_PLAIN_VITE === true ? catalogVite : member.pipe(liveAddressOn(catalogMemberPath), catalogAt)
+  liveClient: (member: O.Option<Member>) => member.pipe(liveAddressOn(catalogMemberPath), catalogAt)
 }
