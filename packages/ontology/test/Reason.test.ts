@@ -359,6 +359,21 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   )
 
   it.effect(
+    "RobotLock refuses an address URL parsing would rewrite, so the jar fetched is the one the pin names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
+      const decode = S.decodeUnknownEffect(RobotLock)
+      const release = "https://github.com/ontodev/robot/releases/download/v1.9.11"
+      // The pattern holds the asset's shape; a file named `.` or `..` fits it, and parsing still rewrites it.
+      for (const url of [`${release}\\robot.jar`, `${release}/../v1.9.10/robot.jar`, `${release}/..`, `${release}/.`]) {
+        const failure = yield* decode({ ...lock, url }).pipe(Effect.flip)
+        expect(failure, url).toBeInstanceOf(S.SchemaError)
+      }
+      const pin = yield* Effect.orDie(decode(lock))
+      expect(pin.url).toBe(`${release}/robot.jar`)
+    })
+  )
+
+  it.effect(
     "RobotLock round-trips the numeric pin and requires the pinned tool on the wire",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
       const pin = RobotLock.make({ ...lock, tool: "ROBOT", bytes: ByteSize.bytes(82708624) })

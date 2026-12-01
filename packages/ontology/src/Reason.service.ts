@@ -51,6 +51,19 @@ import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Reason")
 
+const decodeUrl = S.decodeUnknownOption(S.URLFromString)
+
+/**
+ * An address the fetch asks for as it is written: one that URL parsing reads back unchanged. A `.` or `..` step, or a
+ * raw backslash, is rewritten before the request, so the jar fetched would not be the one the pin names. The pin's
+ * pattern holds the asset's shape; this holds what the pattern cannot (decision of 2026-12-01, "the repo-cli and
+ * ontology gate findings are fixed one PR each").
+ */
+const parsesAsWritten = S.makeFilter(
+  (address: string) => O.exists(decodeUrl(address), (parsed) => parsed.href === address),
+  { expected: "an address URL parsing reads back as it is written" }
+)
+
 const Sha256 = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
   $I.annoteSchema("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
 )
@@ -72,9 +85,10 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
     file: S.String.check(S.isPattern(/^[A-Za-z0-9._-]{1,64}$/)).pipe(
       S.annotateKey({ description: "The jar's file name" })
     ),
-    url: S.String.check(S.isPattern(/^https:\/\/github\.com\/ontodev\/robot\/releases\/download\/[^\s]+$/)).pipe(
-      S.annotateKey({ description: "Where the jar is fetched from: the release's own asset" })
-    ),
+    url: S.String.check(
+      S.isPattern(/^https:\/\/github\.com\/ontodev\/robot\/releases\/download\/v\d+\.\d+\.\d+\/[A-Za-z0-9._-]{1,64}$/),
+      parsesAsWritten
+    ).pipe(S.annotateKey({ description: "Where the jar is fetched from: the release's own asset" })),
     bytes: S.Int.check(S.isGreaterThan(0)).pipe(
       S.annotateKey({ description: "The jar's size in bytes" }),
       S.decodeTo(
