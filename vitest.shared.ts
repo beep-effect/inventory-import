@@ -71,7 +71,8 @@ export const limits = {
 export const slowLimits = {
   testTimeout: 120_000,
   hookTimeout: 120_000,
-  fsModuleCachePath: "node_modules/.vitest-cache/slow"
+  fsModuleCachePath: "node_modules/.vitest-cache/slow",
+  provide: { propertyRuns }
 } as const
 
 /** The files a package's slow project runs: a real database, sign-in, workerd or 50,000 rows. */
