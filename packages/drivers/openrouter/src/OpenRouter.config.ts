@@ -91,6 +91,16 @@ const retriesDefault = Effect.succeed(2)
 const backoffDefault = Effect.succeed(Duration.millis(500))
 const deadlineDefault = Effect.succeed(Duration.seconds(40))
 
+/** A time a call is bounded by: finite, so a hung request always ends. Infinity would leave the caller waiting. */
+const Bound = S.Duration.check(
+  S.makeFilter(Duration.isFinite, {
+    identifier: "FiniteDuration",
+    title: "A finite time",
+    description: "A time that ends, so a call bounded by it always ends",
+    expected: "a finite duration, not infinity"
+  })
+)
+
 /**
  * The one retry policy for model calls: each attempt has a timeout, a transient failure (busy, provider down,
  * unreachable) is tried again up to `retries` more times with exponential, jittered backoff, and the whole call has a
@@ -100,7 +110,7 @@ const deadlineDefault = Effect.succeed(Duration.seconds(40))
  */
 export class ModelPolicy extends S.Opaque<ModelPolicy, { readonly brand: unique symbol }>()(
   S.Struct({
-    attemptTimeout: S.Duration.pipe(
+    attemptTimeout: Bound.pipe(
       S.annotateKey({ description: "How long one attempt may take" }),
       S.withConstructorDefault(attemptTimeoutDefault),
       S.withDecodingDefaultTypeKey(attemptTimeoutDefault)
@@ -115,7 +125,7 @@ export class ModelPolicy extends S.Opaque<ModelPolicy, { readonly brand: unique 
       S.withConstructorDefault(backoffDefault),
       S.withDecodingDefaultTypeKey(backoffDefault)
     ),
-    deadline: S.Duration.pipe(
+    deadline: Bound.pipe(
       S.annotateKey({ description: "How long the whole call may take, retries included" }),
       S.withConstructorDefault(deadlineDefault),
       S.withDecodingDefaultTypeKey(deadlineDefault)
