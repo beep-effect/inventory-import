@@ -7,7 +7,6 @@
 
 import { useAtomMount, useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -795,6 +794,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     />
   )
 
+  // The confirm step's one sentence, the same in the phone's drawer and the dialog: the counts, then the caller's note.
+  const confirmDescription = O.match(importNote, {
+    onNone: () => confirmLine({ counts, noun: props.noun, words }),
+    onSome: (note) => `${confirmLine({ counts, noun: props.noun, words })} ${note}`
+  })
+
   const confirmStep = narrow ? (
     <React.Suspense fallback={null}>
       <PhoneDrawer
@@ -802,10 +807,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         onOpenChange={setConfirmOpen}
         onCloseAutoFocus={backToImport}
         title={`${main.label}?`}
-        description={O.match(importNote, {
-          onNone: () => confirmLine({ counts, noun: props.noun, words }),
-          onSome: (note) => `${confirmLine({ counts, noun: props.noun, words })} ${note}`
-        })}
+        description={confirmDescription}
         footer={
           <>
             <Button size="touch" onClick={confirm}>
@@ -825,10 +827,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       <AlertDialogContent onCloseAutoFocus={backToImport}>
         <AlertDialogHeader>
           <AlertDialogTitle>{main.label}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {confirmLine({ counts, noun: props.noun, words })}{" "}
-            {O.match(importNote, { onNone: () => null, onSome: identity })}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{confirmDescription}</AlertDialogDescription>
         </AlertDialogHeader>
         {summary}
         <AlertDialogFooter>
