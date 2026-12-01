@@ -1006,6 +1006,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
             organizationId: actor.organizationId,
             change,
             by: actor.memberId,
+            byName: O.some(actor.name),
             step,
             patch,
             rows,
