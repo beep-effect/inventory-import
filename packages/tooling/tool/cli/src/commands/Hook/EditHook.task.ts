@@ -65,6 +65,7 @@ import {
 } from "../Laws/IdiomRules.check.ts"
 import { checkoutOf } from "../Laws/Scripts.check.ts"
 import { sweepFiles, sweepSentence } from "../Laws/Sweep.check.ts"
+import { unionsFiles, unionsSentence } from "../Laws/Unions.check.ts"
 import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
 import type { EditHook, LawHook } from "./Hook.schema.ts"
@@ -83,15 +84,22 @@ interface LawHookSpec {
 }
 
 /**
- * The laws of each hook that refuses, as the shell hooks ran them: `laws defaults <file>`, `laws shapes <file>`, and
- * for `idioms` the seven idiom and failure laws in the order the shell hook looped over them, now in one process.
+ * The laws of each hook that refuses, as the shell hooks ran them: `laws defaults <file>`, `laws shapes <file>` and
+ * then `unions:check` on the file (a new break only: goals/schema-and-unions, step 8), and for `idioms` the seven idiom
+ * and failure laws in the order the shell hook looped over them, now in one process.
  */
 const lawHooks: { readonly [hook in LawHook]: LawHookSpec } = {
   defaults: {
     endings: typeScriptFile,
     laws: [(file) => Effect.map(defaults([file], { write: false, exempt: exemptions }), render(defaultsSentence))]
   },
-  shapes: { endings: typeScriptFile, laws: [(file) => Effect.map(sweepFiles([file]), render(sweepSentence))] },
+  shapes: {
+    endings: typeScriptFile,
+    laws: [
+      (file) => Effect.map(sweepFiles([file]), render(sweepSentence)),
+      (file) => Effect.map(unionsFiles([file]), render(unionsSentence))
+    ]
+  },
   idioms: {
     endings: codeFile,
     laws: [
