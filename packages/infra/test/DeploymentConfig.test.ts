@@ -12,7 +12,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
 
-import { exactTrueOf, nonBlankTextOf, secretOf, textOf } from "../src/internal/Deployment.config.ts"
+import { exactTrueOf, nonBlankTextOf, redactedTextOf, secretOf, textOf } from "../src/internal/Deployment.config.ts"
 
 const provider = ConfigProvider.layer(
   ConfigProvider.fromEnv({
@@ -93,6 +93,22 @@ layer(provider)("deploy settings", (it) => {
       expect(Redacted.value(secret.value)).toBe("  synthetic secret\u00a0 ")
     })
   )
+
+  it.effect(
+    "reads text as a secret, absent only when empty, every byte kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
+      const unset = yield* redactedTextOf("UNSET")
+      const empty = yield* redactedTextOf("EMPTY")
+      const whitespace = yield* redactedTextOf("SPACES")
+      const secret = yield* redactedTextOf("SECRET")
+      assertNone(unset)
+      assertNone(empty)
+      assertSome(whitespace, Redacted.make(" \t\u00a0 "))
+      expect(Redacted.isRedacted(whitespace.value)).toBe(true)
+      assertSome(secret, Redacted.make("  synthetic secret\u00a0 "))
+      expect(Redacted.value(secret.value)).toBe("  synthetic secret\u00a0 ")
+    })
+  )
 })
 
 /** Each reader of a deploy setting, which must hand a failed source's error on. */
@@ -103,6 +119,7 @@ const readers: ReadonlyArray<{
   { reading: "text", read: textOf },
   { reading: "non-blank text", read: nonBlankTextOf },
   { reading: "a secret", read: secretOf },
+  { reading: "text as a secret", read: redactedTextOf },
   { reading: "a flag", read: exactTrueOf }
 ]
 

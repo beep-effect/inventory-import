@@ -149,6 +149,37 @@ describe("Span.before, Span.after and Span.outcome", () => {
   )
 
   it.effect(
+    "onRequest: the span it runs in and the request's server span carry the attributes, and a span between does not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const ended: Array<Tracer.NativeSpan> = []
+      const recording = Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options)
+          ended.push(span)
+          return span
+        }
+      })
+      const named = (name: string): Record<string, unknown> =>
+        O.match(
+          A.findLast(ended, (span) => span.name === name),
+          { onNone: () => ({ missing: name }), onSome: (span) => R.fromEntries(span.attributes) }
+        )
+      yield* Span.onRequest({ "domain.correlation_id": "cmd_1" }).pipe(
+        Effect.withSpan("work"),
+        Effect.withSpan("call", { kind: "client" }),
+        Effect.withSpan("POST /imports/{id}/commit", { kind: "server" }),
+        Effect.withTracer(recording)
+      )
+      expect(named("work")).toEqual({ "domain.correlation_id": "cmd_1" })
+      expect(named("call")).toEqual({})
+      expect(named("POST /imports/{id}/commit")).toEqual({ "domain.correlation_id": "cmd_1" })
+      // Served by no request: the span it runs in alone.
+      const alone = yield* attributesOf(Span.onRequest({ "domain.correlation_id": "cmd_2" }))
+      expect(alone).toEqual({ "domain.correlation_id": "cmd_2" })
+    })
+  )
+
+  it.effect(
     "a line: one Info event on the span it runs in, with the words and the attributes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const ended: Array<Tracer.NativeSpan> = []
