@@ -299,7 +299,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* TestClock.adjust("301 seconds")
       const result = yield* Fiber.join(running)
       const released = yield* Ref.get(state.released)
-      expect(result).toEqual(RobotResult.make({ code: 1, output: `${profileReport}\nstopped after 5m` }))
+      expect(result).toEqual(RobotResult.cases.Stopped.make({ output: `${profileReport}\nstopped after 5m` }))
       expect(released).toBe(1)
       const operations = yield* Ref.get(state.operations)
       expect(A.last(operations)).toEqual(Operation.cases.Report.makeOption({ path: reportPath, released: 1 }))
@@ -343,7 +343,10 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
         }),
         Operation.cases.Report.make({ path: reportPath, released: 2 })
       ])
-      const expected = RobotResult.make({ code: 0, output: 'stdout\nversion "17.0.2"\nthe profile report' })
+      const expected = RobotResult.cases.Exited.make({
+        code: 0,
+        output: 'stdout\nversion "17.0.2"\nthe profile report'
+      })
       expect(profile).toStrictEqual(expected)
       expect(reason).toStrictEqual(expected)
     })
@@ -396,9 +399,9 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
       yield* Ref.set(state.process, "missing")
       const missing = yield* machine.robot(request)
       expect(nonzero).toStrictEqual(
-        RobotResult.make({ code: 7, output: 'stdout\nversion "17.0.2"\nthe profile report' })
+        RobotResult.cases.Exited.make({ code: 7, output: 'stdout\nversion "17.0.2"\nthe profile report' })
       )
-      expect(missing).toStrictEqual(RobotResult.make({ code: 1, output: `${profileReport}\n${String(badSpawn)}` }))
+      expect(missing).toStrictEqual(RobotResult.cases.Stopped.make({ output: `${profileReport}\n${String(badSpawn)}` }))
       expect(A.map(failed, (java) => java.version)).toStrictEqual([O.none(), O.none(), O.none(), O.none()])
     })
   )
@@ -593,7 +596,7 @@ layer(lifecycleMachine, { buildPerTest: true })("the reasoner with the real Bun 
       const [directory, pid, exit] = yield* Deferred.await(releasing)
       expect(pid).toBe(child.pid)
       const exists = yield* fs.exists(directory)
-      expect(result).toStrictEqual(RobotResult.make({ code: 1, output: "stopped after 5m" }))
+      expect(result).toStrictEqual(RobotResult.cases.Stopped.make({ output: "stopped after 5m" }))
       expect(exit).toContain("SIGKILL")
       expect(exists).toBe(false)
     })
