@@ -2,7 +2,7 @@
  * The empty shell passes the laws (goals/create-package, step 3; round two, "How is the generator held?"): one package
  * of every family and layer or kind is made through the command's own task, with its root registration, and then the
  * repository's laws, `config-sync --check`, the formatter's check, and each package's own `check`, `lint` and `test`
- * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of twelve packages. The
+ * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of thirteen packages. The
  * web and review packages are made with a first module, as a package with module folders is, and their shells write
  * its data file (decisions of 2026-11-30): `laws module-folders` and the other laws of the UI grammar pass them clean.
  *
@@ -34,13 +34,14 @@ import { inTree, json, onMain } from "./support/tree.ts"
 const here = new URL("../../../../../", import.meta.url).pathname
 const cli = `${here}packages/tooling/tool/cli/src/bin.main.ts`
 
-/** One package of every family and layer or kind, each named apart so all twelve sit in one repository. */
+/** One package of every family and layer or kind, each named apart so all thirteen sit in one repository. */
 const requests: ReadonlyArray<PackageRequest.Encoded> = [
   { name: "pricing", family: "context", layer: "contract" },
   { name: "pricing", family: "context", layer: "domain" },
   { name: "pricing", family: "context", layer: "host" },
   { name: "pricing", family: "context", layer: "web", module: "Prices" },
   { name: "stripe", family: "drivers" },
+  { name: "clipboard", family: "foundation", kind: "browser" },
   { name: "shapes", family: "foundation", kind: "modeling" },
   { name: "money", family: "foundation", kind: "primitive" },
   { name: "fakes", family: "foundation", kind: "testing" },
@@ -340,7 +341,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
 })
 
 describe("create-package's empty shell", () => {
-  // Twelve packages, each type-checked twice, linted and tested, and 35 laws: about two minutes on a workstation.
+  // Thirteen packages, each type-checked twice, linted and tested, and 35 laws: about two minutes on a workstation.
   it.effect(
     "passes the laws, config-sync, the formatter and its own check, lint and test, for every family and layer",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

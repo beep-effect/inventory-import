@@ -21,7 +21,7 @@ import { parseSync } from "oxc-parser"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { filesOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
+import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import {
   beepOf,
   composerOf,
@@ -102,6 +102,14 @@ describe("create-package derives", () => {
         root: "@beep/money"
       })
     )
+    expect(derived({ name: "clipboard", family: "foundation", kind: "browser" })).toStrictEqual(
+      Result.succeed({
+        name: "@beep/clipboard",
+        folder: "packages/foundation/browser/clipboard",
+        composer: "$ClipboardId",
+        root: "@beep/clipboard"
+      })
+    )
     expect(derived({ name: "release-notes", family: "tooling" })).toStrictEqual(
       Result.succeed({
         name: "@beep/release-notes",
@@ -148,6 +156,7 @@ describe("create-package's first module", () => {
     { name: "pricing", family: "context", layer: "web", module: "Prices" },
     { name: "stripe", family: "drivers" },
     { name: "money", family: "foundation", kind: "primitive" },
+    { name: "clipboard", family: "foundation", kind: "browser" },
     { name: "release-notes", family: "tooling" },
     { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
     { name: "gauges", family: "ui-system", layer: "library" }
@@ -161,6 +170,7 @@ describe("create-package's first module", () => {
       ["context", "host", false],
       ["context", "web", true],
       ["drivers", undefined, false],
+      ["foundation", undefined, false],
       ["foundation", undefined, false],
       ["tooling", undefined, false],
       ["ui-system", "review", true],
@@ -376,6 +386,83 @@ describe("create-package's first module", () => {
   })
 })
 
+describe("create-package's browser shell", () => {
+  const made = (encoded: PackageRequest.Encoded) => Result.getOrThrow(targetOf(request(encoded)))
+  const browser = made({ name: "clipboard", family: "foundation", kind: "browser" })
+  const file = (path: string) =>
+    O.map(
+      A.findFirst(filesOf(browser), (each) => each.path === path),
+      (each) => each.text
+    )
+
+  it("has the DOM's types and no Node's in its source, Node's in its tests, and no jsx", () => {
+    expect(file("tsconfig.json")).toStrictEqual(
+      O.some(
+        lines([
+          "{",
+          '  "extends": "../../../../tsconfig.base.json",',
+          '  "include": ["src"],',
+          '  "compilerOptions": {',
+          '    "lib": ["ESNext", "DOM"],',
+          '    "module": "esnext",',
+          '    "moduleResolution": "bundler",',
+          '    "types": []',
+          "  }",
+          "}"
+        ])
+      )
+    )
+    expect(O.exists(file("tsconfig.test.json"), Str.includes('"include": ["src", "test"]'))).toBe(true)
+    expect(O.exists(file("tsconfig.test.json"), Str.includes('"types": ["node"]'))).toBe(true)
+    expect(O.exists(file("tsconfig.test.json"), Str.includes('"lib": ["ESNext", "DOM"]'))).toBe(true)
+  })
+
+  it("has the browser lint and no screen files", () => {
+    expect(
+      O.exists(
+        file(".oxlintrc.json"),
+        Str.includes('"../../../../.oxlintrc.web.jsonc", "../../../../.oxlintrc.atoms.jsonc"')
+      )
+    ).toBe(true)
+    expect(file("components.json")).toStrictEqual(O.none())
+    expect(A.map(filesOf(browser), (each) => each.path)).toStrictEqual([
+      "LICENSE",
+      "tsconfig.json",
+      "tsconfig.test.json",
+      "vitest.config.ts",
+      ".oxlintrc.json",
+      "src/internal/identity.ts",
+      "test/Identity.test.ts"
+    ])
+  })
+
+  it("has a manifest with the plain lint, a node package's test tools, no React, and the kind browser", () => {
+    const manifest = manifestOf({ target: browser, description: O.none() })
+    expect(manifest.scripts.lint).toBe("oxlint --quiet src test")
+    expect(manifest.devDependencies).toStrictEqual({
+      "@effect/vitest": "catalog:",
+      "@types/node": "catalog:",
+      vitest: "catalog:"
+    })
+    expect(manifest.peerDependencies).toStrictEqual(O.none())
+    expect(manifest.beep.kind).toStrictEqual(O.some("browser"))
+    expect(manifest.description).toBe(
+      "the clipboard library (browser): what it holds is said here once it holds something"
+    )
+  })
+
+  it("a node foundation package keeps its Node project and gets no lint file", () => {
+    const money = made({ name: "money", family: "foundation", kind: "primitive" })
+    expect(A.map(filesOf(money), (each) => each.path)).not.toContain(".oxlintrc.json")
+    expect(
+      O.exists(
+        A.findFirst(filesOf(money), (each) => each.path === "tsconfig.json"),
+        (each) => Str.includes('"types": ["node"]')(each.text)
+      )
+    ).toBe(true)
+  })
+})
+
 describe("create-package refuses", () => {
   it("a name that cannot name a package, saying what can", () => {
     for (const name of ["Pricing", "1pricing", "pricing_rules", "pricing--rules", "a-b-c-d-e", "-pricing", ""]) {
@@ -407,7 +494,7 @@ describe("create-package refuses", () => {
       "--family ui-system needs --layer: one of review or library"
     )
     expect(refusal({ name: "money", family: "foundation" })).toBe(
-      "--family foundation needs --kind: one of modeling, primitive, testing or typing"
+      "--family foundation needs --kind: one of browser, modeling, primitive, testing or typing"
     )
   })
 
@@ -461,6 +548,9 @@ describe("create-package refuses", () => {
     )
     expect(refusal({ name: "money", family: "foundation", kind: "primitive", module: "Money" })).toBe(
       "--family foundation --kind primitive takes no --module (Money): only a package with module folders does, a context's web layer and a ui-system review package. Take --module off"
+    )
+    expect(refusal({ name: "clipboard", family: "foundation", kind: "browser", module: "Clipboard" })).toBe(
+      "--family foundation --kind browser takes no --module (Clipboard): only a package with module folders does, a context's web layer and a ui-system review package. Take --module off"
     )
   })
 

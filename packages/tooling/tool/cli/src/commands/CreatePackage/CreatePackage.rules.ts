@@ -21,7 +21,7 @@ import { arrayOf, fits, renderArray, stringsIn } from "../../Sync.rules.ts"
 import { syncSentence } from "../../Sync.schema.ts"
 import { hasModuleFolders } from "../Laws/internal/moduleFoldersCode.ts"
 import { uiPackageOf } from "../Laws/internal/uiPackages.ts"
-import type { PackageRequest } from "./CreatePackage.schema.ts"
+import type { PackageRequest, PackageRuns } from "./CreatePackage.schema.ts"
 import {
   BeepMeta,
   ContextLayer,
@@ -303,6 +303,21 @@ export const hasScreens: (target: PackageTarget) => boolean = PackageTarget.matc
   foundation: () => false,
   tooling: () => false,
   "ui-system": () => true
+})
+
+/**
+ * Where a package's code runs: `screens` for a context's web layer and every ui-system package, `browser` for a
+ * foundation package of the kind `browser` (a DOM project with no Node types, the browser lint, and no screens), and
+ * `node` for everything else.
+ *
+ * @category rules
+ */
+export const runsOf: (target: PackageTarget) => PackageRuns = PackageTarget.match({
+  context: ({ layer }): PackageRuns => (layer === "web" ? "screens" : "node"),
+  drivers: (): PackageRuns => "node",
+  foundation: ({ kind }): PackageRuns => (kind === "browser" ? "browser" : "node"),
+  tooling: (): PackageRuns => "node",
+  "ui-system": (): PackageRuns => "screens"
 })
 
 /**

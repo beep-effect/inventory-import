@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: A new package is made by the command
-description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 34 laws it lists.
+description: A package of an offered family (context, drivers, foundation, tooling, ui-system) is made with `bun run beep create-package`, never by copying a sibling; a foundation package of the kind `browser` gets a DOM project with no Node types and the browser lint; a package with module folders (a context's web layer, a review package) is made with its first module (`--module`), listed in `beep.modules`, its data file `src/<Module>/<Module>.data.ts` holding the module's name and its first test in `test/<Module>/`, which reads that name. No shell needs an edit by hand, and the command's slow test holds every family to the 34 laws it lists.
 tags: [engineering]
 status: draft
 ---
@@ -24,7 +24,7 @@ and [a new module's first file is its data file](../../explorations/ideal-archit
 | A context's layer | `create-package pricing --family context --layer contract\|domain\|host` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
 | A context's web layer | `create-package pricing --family context --layer web --module Prices` | `@inventory/pricing-web` | `packages/pricing/web` |
 | A driver | `create-package stripe --family drivers` | `@beep/stripe` | `packages/drivers/stripe` |
-| A foundation library | `create-package money --family foundation --kind modeling\|primitive\|testing\|typing` | `@beep/money` | `packages/foundation/<kind>/money` |
+| A foundation library | `create-package money --family foundation --kind browser\|modeling\|primitive\|testing\|typing` | `@beep/money` | `packages/foundation/<kind>/money` |
 | A tool | `create-package release-notes --family tooling` | `@beep/release-notes` | `packages/tooling/tool/release-notes` |
 | A review package | `create-package charts --family ui-system --layer review --module Charts` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
 | A design-system library | `create-package gauges --family ui-system --layer library` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
@@ -49,7 +49,10 @@ or odd name is written as given. A refused run writes nothing.
   module's name under a name that is an identifier whatever the module is called) and puts the test at
   `test/<Module>/Identity.test.ts`, which also reads `moduleName` from the data file, so fallow's audit reaches the
   file from a test and does not count it as dead code. A package with screens (a context's web layer, every ui-system package) adds
-  `components.json` and `.oxlintrc.json`. A domain adds the three-project vitest config and a `turbo.json` naming the
+  `components.json` and `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser and has no
+  screens: its `tsconfig.json` has the DOM's types and no Node's (`"types": []`), so its source cannot reach a Node
+  global, its `tsconfig.test.json` adds Node's for the tests, its `.oxlintrc.json` is the client's (the browser lint
+  and the atoms rule), and it is in neither of the app's screen lists. A domain adds the three-project vitest config and a `turbo.json` naming the
   prove and verify inputs, and has no `prove` or `verify` script until its first proof: vitest fails a project that
   matches no file (round four).
 - **The registration:**
@@ -74,7 +77,7 @@ family the command does not offer is a design question for Benjamin, not a copy.
 ## The check
 
 - `bun run --cwd packages/tooling/tool/cli test:slow` runs `test/CreatePackage.slow.test.ts`. It makes one package of
-  every family and layer or kind in a temporary repository, through the command's own task, and runs the 35 laws it
+  every family and layer or kind (thirteen packages) in a temporary repository, through the command's own task, and runs the 35 laws it
   lists, the UI grammar's laws among them (`atom-builds`, `atom-names`, `block-files`, `component-names`,
   `event-props`, `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands later joins the
   list),
