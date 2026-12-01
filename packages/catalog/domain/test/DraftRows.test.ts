@@ -660,7 +660,13 @@ describe("DraftRows, through the handler its Layer builds", () => {
         "handed to the store twice, the line is kept once by its key",
         Effect.fnUntraced(function* (): Effect.fn.Return<void> {
           const once = yield* handedFile([...before, group], [recorded])
-          const lines = O.getOrElse(linesOf(once), A.empty)
+          const lines = [
+            line({
+              byName: O.some("Ana Lindqvist"),
+              detail: 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
+            })
+          ]
+          expect(linesOf(once)).toEqual(O.some(lines))
           const again = DraftWrite.make({
             importId: id,
             place: InputPlace.make({ stream: importStream, seq: 99 }),

@@ -420,7 +420,10 @@ export const DraftStoreD1 = Layer.effect(
           execute: (at) => sql`INSERT INTO activity
           (organizationId, id, actorId, actorName, action, detail, createdAt)
           VALUES (${organizationId}, ${line.id}, ${line.by},
-            COALESCE(${O.getOrNull(line.byName)}, ${memberName(line.by)}, ${formerMember}),
+            ${O.match(line.byName, {
+              onNone: () => sql`COALESCE(${memberName(line.by)}, ${formerMember})`,
+              onSome: (name) => sql`${name}`
+            })},
             ${line.action}, ${line.detail}, ${at})
           ON CONFLICT (organizationId, id) DO NOTHING`
         })(at)

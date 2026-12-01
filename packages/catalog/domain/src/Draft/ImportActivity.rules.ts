@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -100,19 +101,28 @@ export const namelessMatchWords = {
   matchedAgain: (field: Field) => `${fieldLabels[field]} was matched again`
 } as const
 
-const sameColumn = (a: FieldColumn, b: FieldColumn): boolean =>
-  a.kind === b.kind && (!FieldColumn.guards.column(a) || (FieldColumn.guards.column(b) && a.index === b.index))
+const sameColumn: {
+  (b: FieldColumn): (a: FieldColumn) => boolean
+  (a: FieldColumn, b: FieldColumn): boolean
+} = dual(
+  2,
+  (a: FieldColumn, b: FieldColumn): boolean =>
+    a.kind === b.kind && (!FieldColumn.guards.column(a) || (FieldColumn.guards.column(b) && a.index === b.index))
+)
 
 /**
  * The fields a match pressed, in the item's order: the ones it gave a column they did not read; when it gave none a
  * column, the ones it cleared. A field that lost its column to another is not pressed: the legacy line names only the
  * field matched.
  */
-const pressedOf = (before: FieldColumns, after: FieldColumns): ReadonlyArray<Field> => {
+const pressedOf: {
+  (after: FieldColumns): (before: FieldColumns) => ReadonlyArray<Field>
+  (before: FieldColumns, after: FieldColumns): ReadonlyArray<Field>
+} = dual(2, (before: FieldColumns, after: FieldColumns): ReadonlyArray<Field> => {
   const moved = A.filter(fields, (field) => !sameColumn(before[field], after[field]))
   const given = A.filter(moved, (field) => FieldColumn.guards.column(after[field]))
   return A.isReadonlyArrayNonEmpty(given) ? given : moved
-}
+})
 
 const isRowId = S.is(RowId)
 
