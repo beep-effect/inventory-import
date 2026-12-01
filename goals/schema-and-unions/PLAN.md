@@ -22,7 +22,7 @@ branch from fresh `main` and its own pull request.
 | 1 | Eight questions answered and written in the decision log (2026-11-30) | Benjamin | done |
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name waits for step 3 | agent | doing |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law | agent | todo |
-| 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review` | agent | doing |
+| 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
 | 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below | agent | todo |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | todo |
@@ -163,7 +163,28 @@ What the brief did not say, for the lanes after this one (LANE.md is corrected f
   in. The worked example keeps that width (the `Guess` case) so no column moves. Whether the column should shrink to
   the box is a question for whoever next changes that column.
 
-Left: the screen check (one walk of the messy sample on ports 1341 and 1342), then the pull request.
+Seen on screen on 2026-12-01 (`bun run dev`, site on 1341, model on 1342, a throwaway port change not committed),
+signed in as Dana Whitfield:
+
+- "Use items_messy.csv": "200 rows read · 20 values fixed for you", Needs a decision 24, Cannot import 21, Ready
+  155, "Import 155, skip 45", as on `main`.
+- A group heading ("awp-1853 (1) · jlk-2867 (1) becomes each row its own value") and its Why ("Rule · Medium.");
+  "Accept for the 2 ticked" took the SKU group away and "Undo: 2 fixes accepted" appeared.
+- "Other category" on row 130, typed `consumables`: the row moved to Cannot import (22) with "Changed by Dana
+  Whitfield", "was Component now consumables" and the reason 'Category "consumables" is not one of the 5
+  categories.'; Undo put it back (24 and 21).
+- An auto-fixed date's Why ("Rule · High.", "Undo this fix"): undone, the row came to Needs a decision (25) and the
+  line read "19 values fixed for you". A month-or-day guess's Why offered both readings and "Reject this proposal";
+  "Use 2024-06-04 (day first)" made the row Ready.
+- At 700 px the queue's cards: a group card ("Accept for 2", "Review 2 one by one"), a row card for each answer
+  kind ("Type another SKU", "Set first received", "Use 35.82" with "Reject this proposal", two choices). Typed
+  `JLK-2868` on row 195: the clash cleared for both rows, "Import 157, skip 43".
+- The confirm dialog: "43 items won't be imported (Needs a decision 22, Cannot import 21). Your file is not changed.
+  Each row becomes a new item. A SKU already there is skipped; if its values differ, you choose to keep or replace
+  it." with 2 typed or chosen, 16 fixed by a rule, 139 unchanged (157). "Keep reviewing"; nothing was imported.
+- The gallery: `?state=loading` (skeleton rows, no Import), `?state=error` ("The review could not be prepared",
+  "Try again"), and `?state=parent` (the region inside a job: no Import of its own; "Pick a unit" offered "m, as 13
+  of 13 lines with this SKU say (suggested)", not preselected; picked, the parent read "17 jobs ready").
 
 ## Current blocker
 
