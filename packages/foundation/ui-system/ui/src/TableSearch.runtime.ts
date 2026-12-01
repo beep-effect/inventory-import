@@ -1,6 +1,6 @@
 /**
- * State for a table search box that keeps the typed text visible and sends trimmed text after a pause.
- * When another control or a link changes the table search, discard the pending ask and show the new search.
+ * The factory of a table search box's atoms: the box keeps the typed text visible and sends trimmed text after a pause.
+ * When another control or a link changes the table search, it discards the pending ask and shows the new search.
  *
  * @packageDocumentation
  */
@@ -21,7 +21,7 @@ import type { RowData, Table } from "@tanstack/react-table"
 
 import { closest } from "@beep/browser/Dom.browser"
 
-import type { DataTableFeatures } from "../components/data-table/data-table-features.ts"
+import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 
 const readSearch = S.decodeOption(S.Trim)
 
