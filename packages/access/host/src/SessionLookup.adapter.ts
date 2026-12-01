@@ -48,9 +48,8 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
     ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
       // A Better Auth failure is no fault of the request: it ends as a 500, as before the driver typed it.
       const session = yield* auth.session(webHeadersOf(headers)).pipe(Effect.orDie)
-      const member = yield* accessHandlers
-        .actorOf(O.map(session, signedIn))
-        .pipe(Effect.provideService(MemberDirectory, directory))
+      const user = yield* signedIn(session)
+      const member = yield* accessHandlers.actorOf(user).pipe(Effect.provideService(MemberDirectory, directory))
       // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same
       // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now.
       if (O.exists(Headers.get(headers, pageMemberHeader), (page) => page !== pageKeyOf(member))) {

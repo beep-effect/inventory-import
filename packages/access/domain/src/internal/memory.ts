@@ -17,7 +17,10 @@ import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { UserId } from "@inventory/kernel/Ids"
@@ -25,6 +28,8 @@ import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { AdminCandidate } from "../People/LastAdmin.rules.ts"
+import { Account } from "../People/values/Account.value.ts"
 import { $AccessDomainId } from "./identity.ts"
 
 const $I = $AccessDomainId.create("internal/memory")
@@ -76,6 +81,10 @@ export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: uni
 ) {
   /** The fields that make up a memory account. */
   static readonly fields = memoryAccountFields
+
+  /** The account as the people store answers it: who, and their name. */
+  static readonly toAccount = (account: MemoryAccount): Account =>
+    Account.make({ userId: account.userId, name: account.name })
 }
 /** The encoded value of `MemoryAccount`, written out: the account row as a seed gives it. */
 export declare namespace MemoryAccount {
@@ -106,18 +115,70 @@ export declare namespace SeedAccount {
   export type Encoded = Pick<MemoryAccount.Encoded, "userId" | "name" | "email">
 }
 
+/**
+ * How a membership row stands to a sign-in account: linked to one, not linked to any yet (a seeded member before they
+ * sign up), or removed, its link ended and the row kept for the audit trail.
+ */
+export const MembershipLink = LiteralKit(["linked", "unlinked", "removed"])
+  .toTaggedUnion("state")({
+    linked: { userId: UserId.pipe(S.annotateKey({ description: "The account the membership signs in as" })) },
+    unlinked: {},
+    removed: {}
+  })
+  .pipe($I.annoteSchema("MembershipLink", { description: "How a membership row stands to a sign-in account" }))
+
+/** How a membership row stands to a sign-in account. */
+export type MembershipLink = typeof MembershipLink.Type
+
+/** A membership row's link, written out. */
+export declare namespace MembershipLink {
+  export type Encoded =
+    | { readonly state: "linked"; readonly userId: UserId.Encoded }
+    | { readonly state: "unlinked" }
+    | { readonly state: "removed" }
+}
+
 /** A membership row, including its account link and joining time when known. */
 export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly brand: unique symbol }>()(
   S.Struct({
     member: Member,
-    userId: S.Option(UserId),
-    joinedAt: S.Option(S.DateTimeUtc),
-    removed: S.Boolean
+    link: MembershipLink,
+    joinedAt: S.Option(S.DateTimeUtc)
   }).pipe($I.annoteSchema("MemoryMembership", { description: "A membership row in the access twin" }))
 ) {
   /** Retains the historical row while ending the account's access. */
   static readonly retire = (row: MemoryMembership): MemoryMembership =>
-    MemoryMembership.make({ ...row, removed: true, userId: O.none() })
+    MemoryMembership.make({ ...row, link: MembershipLink.cases.removed.make({}) })
+
+  /** The account the membership signs in as, if it is linked to one. */
+  static readonly userOf = (row: MemoryMembership): O.Option<UserId> =>
+    MembershipLink.match(row.link, {
+      linked: ({ userId }) => O.some(userId),
+      unlinked: () => O.none(),
+      removed: () => O.none()
+    })
+
+  /** The person the membership is, with the account's current name where it has one, its own name where not. */
+  static readonly toPerson: {
+    (row: MemoryMembership, account: O.Option<MemoryAccount>): Person
+    (account: O.Option<MemoryAccount>): (row: MemoryMembership) => Person
+  } = dual(2, (row: MemoryMembership, account: O.Option<MemoryAccount>): Person =>
+    Person.make({
+      memberId: row.member.id,
+      name: O.match(account, { onNone: () => row.member.name, onSome: (a) => a.name }),
+      email: O.map(account, (a) => a.email),
+      role: row.member.role,
+      joinedAt: row.joinedAt
+    })
+  )
+
+  /** The membership as the last-admin rule weighs it: its role, and whether anyone signs in as it. */
+  static readonly toAdminCandidate = (row: MemoryMembership): AdminCandidate =>
+    AdminCandidate.make({
+      memberId: row.member.id,
+      role: row.member.role,
+      linked: MembershipLink.guards.linked(row.link)
+    })
 
   /** Updates the role while keeping the membership and its account link. */
   static readonly withRole: {
@@ -131,7 +192,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
   static readonly isLinkedTo: {
     (row: MemoryMembership, userId: UserId): boolean
     (userId: UserId): (row: MemoryMembership) => boolean
-  } = dual(2, (row: MemoryMembership, userId: UserId): boolean => O.exists(row.userId, (id) => id === userId))
+  } = dual(2, (row: MemoryMembership, userId: UserId): boolean => O.contains(MemoryMembership.userOf(row), userId))
 
   /** Whether the membership is current in the given organization. */
   static readonly isCurrentIn: {
@@ -140,16 +201,15 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
   } = dual(
     2,
     (row: MemoryMembership, organization: Member["organizationId"]): boolean =>
-      !row.removed && row.member.organizationId === organization
+      !MembershipLink.guards.removed(row.link) && row.member.organizationId === organization
   )
 }
 /** The encoded value of `MemoryMembership`, written out: the membership row as a seed gives it. */
 export declare namespace MemoryMembership {
   export interface Encoded {
     readonly member: Member.Encoded
-    readonly userId: O.Option<UserId.Encoded>
+    readonly link: MembershipLink.Encoded
     readonly joinedAt: O.Option<DateTime.Utc>
-    readonly removed: boolean
   }
 }
 

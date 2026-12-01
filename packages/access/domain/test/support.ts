@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { AccessSeedInput } from "@inventory/access-domain/Access.memory"
-import { MemoryMembership } from "@inventory/access-domain/Access.memory"
+import { MembershipLink, MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -53,9 +53,11 @@ const membership: {
         organizationId: OrganizationId.make(organization[0]),
         organizationName: organization[1]
       }),
-      userId: O.map(user, (userId) => UserId.make(userId)),
-      joinedAt: O.some(joined),
-      removed: false
+      link: O.match(user, {
+        onNone: () => MembershipLink.cases.unlinked.make({}),
+        onSome: (userId) => MembershipLink.cases.linked.make({ userId: UserId.make(userId) })
+      }),
+      joinedAt: O.some(joined)
     })
 )
 
