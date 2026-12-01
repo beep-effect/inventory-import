@@ -304,6 +304,31 @@ layer(TestConsole.layer)("ci ledger-base", (it) => {
   )
 
   it.effect(
+    "reads a law's marker (ledgers/<law>.reads.json) as no ledger, so a base from before it still holds the ledgers",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const { c2 } = yield* ledgerHistory()
+          yield* repo.write(repo.join(repo.root, "ledgers/promises.reads.json"), '{ "reads": ["one", "two"] }\n')
+          yield* commit("c4")
+          const ran = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "main", BEFORE: "" },
+            github: passing(O.some(c2))
+          })
+          expect(ran).toMatchObject({
+            out: [`The bans' ledgers are compared with ${c2}`],
+            output: `ledger_base=${c2}\n`,
+            ended: "ok"
+          })
+        })
+      ),
+    60_000
+  )
+
+  it.effect(
     "warns when gh cannot list the runs, and goes on with the push's before",
     () =>
       inTree(

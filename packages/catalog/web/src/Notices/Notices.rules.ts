@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 
 import { progressKey } from "@inventory/review/SavedProgress"
 
-import { Named } from "../Draft.state.ts"
+import * as DraftState from "../Draft.state.ts"
 import { eachOnce } from "../internal/draftNaming.ts"
 import { namedWords, rowsWords } from "../internal/leftOver.ts"
 import { keptFor } from "./Notices.data.ts"
@@ -53,10 +53,10 @@ export const sameNotice: {
 )
 
 /** A removed import's complete naming, supplying older missing comparisons through the Named maker. */
-export const namedIn = ({ beside, rows, theirs }: Notice.Removed): Named =>
+export const namedIn = ({ beside, rows, theirs }: Notice.Removed): DraftState.Named =>
   O.match(theirs, {
-    onNone: () => Named.make({ rows, beside }),
-    onSome: (theirs) => Named.make({ rows, beside, theirs })
+    onNone: () => DraftState.Named.make({ rows, beside }),
+    onSome: (theirs) => DraftState.Named.make({ rows, beside, theirs })
   })
 
 /** Two notices of the same thing as one: the rows of both, and the file's name where either knows it. */

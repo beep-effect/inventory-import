@@ -223,6 +223,34 @@ word, so no other change turns red for it. Only the ledgers that hold a number a
 unsafe-asserts ledger (a count by reason) and `defaults-baseline.json` follow a rename git sees and nothing else, so a
 split of a file either lists is Benjamin's to settle.
 
+**How a ledger rises once for a new rule** (`Laws/internal/ledger.ts`, `readsAgainst`; its tests are
+`packages/tooling/tool/cli/test/LedgerReads.test.ts`). A law of several rules counts every one in the same number a
+file (Benjamin, 2026-11-30: explorations/ideal-architecture, "a ledger may rise once"), so a rule added later finds
+places main's ledger does not hold. The law names its rules in its own code, in the order they joined it
+(`blockFilesRules` in `BlockFiles.check.ts`), and its ledger says which it was written for in one file at the root,
+`ledgers/<law>.reads.json`, `{ "reads": ["internal", "state"] }`, as `defaults-baseline.json` says in `reads`. With
+no such file it reads as written for the first rule alone, so a ledger from before its law's second rule needs none, nor does a law whose ledger has no part. The file must say the
+law's list exactly, in its order, or the ledger is refused with what to write: a rise always comes with a change to
+the law's code, seen in review. The ledger may rise while the one base it is compared with was written for fewer
+rules, and only by the new rule's places: the law hands the ledger, beside its rules, how many places each finds in
+each file now (`blockFilesRules` and `placesIn`), so a number may go up by the new rule's places in its file, a file
+main does not list may come in at no more than them, and carried lines may hold their sources and them. The rules
+main reads stay capped: their places were each in main's number, and the law refuses a number that is not its file's
+places, so one number a file is enough. Which base: with no `LEDGER_BASE` (every check of a pull request, since CI
+names one only for a push to main or a release branch), where the branch left main, so every check of the pull
+request rises against main by the new rule's places, and so does main's own check of the merge, against the commit
+before; with one, that commit alone, so main's push of the merge rises against main's last passing push, and a base
+that holds the marker lets nothing rise whatever main holds. Once main holds the file, nothing rises. A line for
+a file that is not there, a `from` naming a file main does not list, a spent `from`, and a file breaking the rule in
+more places than its number are refused while it rises too. One file a law, not a line in each package's part: the
+rules are the law's, so a package whose first line comes with the rule needs no marker of its own, and the parts keep
+their form. `bun run beep laws lower` never reads or writes it, and a law that hands no rules is compared as before.
+What is held by review, not by code: a branch cut from the change before it merges is, to git, the change and more
+commits, so its checks against main rise with it (by the new rule's places only) until the change is on main; a
+renamed rule reads as a new one; and which rule a law
+says each line under is the law's own code, seen in its diff. CI's `ci ledger-base` reads no `.reads.json` as a
+ledger part, so a base from before the marker is still a base.
+
 **How a UI file is written**, the laws of the UI grammar (goals/ui-grammar, step 6), in name order. Each asks
 `Laws/internal/uiPackages.ts` which files are UI and which are vendored:
 
@@ -361,9 +389,21 @@ split of a file either lists is Benjamin's to settle.
   nested `identity.ts` included, is refused and told to move to its module's folder, keeping its name where its
   ending is a kind its layer holds and taking the ending of its kind where it is not (explorations/ideal-architecture,
   decisions of 2026-11-29). The registry names no other file by its path, so nothing
-  else is let off. The files that break the law today are listed in `ledgers/block-files.json`, one part a package,
-  each with the number of the law's lines that name it, whatever rule said them; the number only falls, against the
-  files there are and against main. In a domain and a
+  else is let off. In a slice's web package (the registry's `web` layer) a `.state.ts` is one machine: it exports
+  `State`, `Message`, `Intent`, `initial` and `update`, its own cases and guards beside them, and each missing name is
+  one line; and every file of that package, its tests included (`test/`, and a test beside its source), reads a web
+  state file whole as `<Stem>State` (`import * as DraftState from "./Draft.state.ts"`, `import type * as` for types),
+  so an import that picks names out of it, one of another name, an `export { … } from` that hands names on and an
+  `export * from` that hands every name on flat are each one line, with the import to write (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30; a hand-on counts as a named pick by "a hand-on of a web state file counts as a named pick"). A
+  specifier is resolved as node does, through the package's `exports` for its name
+  (`@inventory/catalog-web/UploadMachine` opens `Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
+  dynamic `import()` and every other package are not read for it: the app, the client, the review
+  region and the kit hold no `.state.ts`, and the review region's machine stays in `ReviewDraft.rules.ts`. A domain's
+  `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
+  package, each with the number of the law's lines that name it, whatever rule said them; the number only falls, against
+  the files there are and against main. The ledger was written for the rules `internal` and `state`
+  (`ledgers/block-files.reads.json`), and rose once when `state` joined, by that rule's places alone (see "How a
+  ledger rises once for a new rule"). In a domain and a
   contract it holds each block of `@alchemy.run/domain` to the file its ending names: a command and an event each in
   a file of its own, never in an aggregate's or a decision's file, in the module's `commands/` and `events/` whatever
   their count; a value or an id in `values/`, the file exporting the name it is named for and an id's file one id. An
