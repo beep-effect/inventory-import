@@ -5,10 +5,10 @@
  */
 
 import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -17,17 +17,17 @@ import { $InfraId } from "./identity.ts"
 
 const $I = $InfraId.create("Deployment")
 
+/**
+ * A deploy flag as its variable holds it: `true` exactly when it is on, as `exactTrueOf` reads it back. It is the
+ * encode of the flag's schema, so writing a flag cannot fail.
+ */
+export const exactTrueText = (on: boolean): string => String(on)
+
 /** A workflow's opt-in switch, enabled only by the exact string true. */
 const ExactTrue = S.String.pipe(
-  S.decodeTo(S.Boolean, SchemaTransformation.transform({ decode: (value) => value === "true", encode: String })),
+  S.decodeTo(S.Boolean, SchemaTransformation.transform({ decode: (value) => value === "true", encode: exactTrueText })),
   $I.annoteSchema("ExactTrue", { description: "An opt-in setting enabled only by the exact string true" })
 )
-
-/**
- * A deploy flag as its variable holds it: `true` exactly when it is on, as `exactTrueOf` reads it back. Encoding a
- * boolean to its text cannot fail, so a failure would be a defect.
- */
-export const exactTrueText = (on: boolean): Effect.Effect<string> => S.encodeEffect(ExactTrue)(on).pipe(Effect.orDie)
 
 /** Read a deploy flag that defaults to false when absent. */
 export const exactTrueOf = (variable: string): Config.Config<boolean> =>
@@ -58,9 +58,22 @@ export const redactedTextOf = (variable: string): Config.Config<O.Option<Redacte
 export const nonBlankTextOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
 
+/** A refusal a person fixes by a setting or by the command they ran: each says what to do. */
+export interface Refusal {
+  readonly _tag: string
+  readonly message: string
+}
+
 /**
- * A rule's refusal as a stack's defect: a stack has one failure a person fixes by a setting, and a refused plan is
- * not one, so the deploy stops with the refusal printed whole.
+ * A stack's refusals as the one failure Alchemy takes from a stack, a `ConfigError`, handed over where the stack is
+ * declared (`Alchemy.Stack`). Each refusal stays typed until then (an unknown stage, a missing setting, 1Password
+ * refusing), and Alchemy prints its message whole, the refusal kept as the cause. A `ConfigError` passes unchanged.
  */
-export const refusedDies = <A, E>(result: Result.Result<A, E>): Effect.Effect<A> =>
-  result.pipe(Effect.fromResult, Effect.orDie)
+export const refusalsAsConfig = <A, E extends Refusal, R>(
+  effect: Effect.Effect<A, E | Config.ConfigError, R>
+): Effect.Effect<A, Config.ConfigError, R> =>
+  Effect.mapError(effect, (refusal) =>
+    refusal instanceof Config.ConfigError
+      ? refusal
+      : new Config.ConfigError(new ConfigProvider.SourceError({ message: refusal.message, cause: refusal }))
+  )

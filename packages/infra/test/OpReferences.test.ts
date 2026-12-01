@@ -10,6 +10,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertExitFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -17,6 +18,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -33,7 +35,13 @@ import { AuthProvidersLive, ProfileStore } from "alchemy/Auth"
 import { vi } from "vitest"
 
 import { ReferenceValue, opEnvFile, ownEnvFile, referencesIn, secretNamesOf } from "@beep/infra/OpReferences"
-import { SecretReferencesError, opEnvReferences, referencesWanted } from "@beep/infra/OpReferencesSecrets"
+import type { OpReferencesFailure } from "@beep/infra/OpReferencesSecrets"
+import {
+  ReferenceFileUnreadable,
+  SecretReferencesError,
+  opEnvReferences,
+  referencesWanted
+} from "@beep/infra/OpReferencesSecrets"
 
 import { planOf } from "./planOf.ts"
 
@@ -141,12 +149,13 @@ describe("the references a stack asks 1Password for", () => {
 })
 
 type ReferenceServices = FileSystem.FileSystem | Path.Path
+type ReferenceFailure = Config.ConfigError | ReferenceFileUnreadable
 
 describe("the references a stack reads from its files", () => {
   layer(files({ [opEnvFile]: text, [ownEnvFile]: own }))((it) => {
     it.effect(
       "the owner's reference wins over a committed reference of the same name",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ReferenceServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
         const references = yield* inProcess(wanted, {})
         expect(references).toEqual({ ...committedReferences, ...localReferences })
       })
@@ -156,7 +165,7 @@ describe("the references a stack reads from its files", () => {
   layer(files({ [opEnvFile]: text }))((it) => {
     it.effect.each(["false", "0", ""])(
       "reads the committed file with CI=%j and no local file",
-      Effect.fnUntraced(function* (CI: string): Effect.fn.Return<void, never, ReferenceServices> {
+      Effect.fnUntraced(function* (CI: string): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
         const references = yield* inProcess(wanted, { CI })
         expect(references).toEqual(committedReferences)
       })
@@ -164,7 +173,7 @@ describe("the references a stack reads from its files", () => {
 
     it.effect.each(["", "synthetic shell value"])(
       "skips a name whose exported value is %j",
-      Effect.fnUntraced(function* (value: string): Effect.fn.Return<void, never, ReferenceServices> {
+      Effect.fnUntraced(function* (value: string): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
         const references = yield* inProcess(wanted, { OPENROUTER_API_KEY: value })
         expect(references).toEqual({
           PREVIEW_TEST_ACCOUNT_PASSWORD: committedReferences.PREVIEW_TEST_ACCOUNT_PASSWORD
@@ -176,7 +185,7 @@ describe("the references a stack reads from its files", () => {
   layer(fixtures(() => Effect.die(new Cause.NoSuchElementError("CI must never read the references files"))))((it) => {
     it.effect.each(["true", " ", "yes"])(
       "does not read either file with CI=%j",
-      Effect.fnUntraced(function* (CI: string): Effect.fn.Return<void, never, ReferenceServices> {
+      Effect.fnUntraced(function* (CI: string): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
         const references = yield* inProcess(wanted, { CI })
         expect(references).toEqual({})
       })
@@ -186,7 +195,7 @@ describe("the references a stack reads from its files", () => {
   layer(files({ [ownEnvFile]: own }))((it) => {
     it.effect(
       "reads a local file when the committed file is absent",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ReferenceServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
         const references = yield* inProcess(wanted, {})
         expect(references).toEqual(localReferences)
       })
@@ -196,9 +205,33 @@ describe("the references a stack reads from its files", () => {
   layer(files({}))((it) => {
     it.effect(
       "asks for nothing when both files are absent",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ReferenceServices> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
         const references = yield* inProcess(wanted, {})
         expect(references).toEqual({})
+      })
+    )
+  })
+})
+
+// The owner's file is there but cannot be read: on main it counted as absent, and the committed reference stood in.
+const unreadable = PlatformError.badArgument({
+  module: "FileSystem",
+  method: "readFileString",
+  description: "synthetic: the file is there but cannot be read"
+})
+
+describe("a references file that is there but cannot be read", () => {
+  layer(fixtures((file) => (Str.endsWith(ownEnvFile)(file) ? Effect.fail(unreadable) : Effect.succeed(text))))((it) => {
+    it.effect(
+      "stops the stack, naming the file, and no committed reference stands in for it",
+      // Flipped: the references the file would have given are the failure here.
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Record<string, string>, ReferenceServices> {
+        const refusal = yield* inProcess(Effect.flip(wanted), {})
+        expect(refusal).toBeInstanceOf(ReferenceFileUnreadable)
+        expect(refusal).toMatchObject({ file: ownEnvFile, cause: unreadable })
+        expect(refusal.message).toBe(
+          "packages/infra/env/op.env.local is there but could not be read. Fix its permissions, or move it away, then run again."
+        )
       })
     )
   })
@@ -235,7 +268,11 @@ layer(vaultServices)("the stack's vault provider", (it) => {
 
   it.effect(
     "constructs no provider when every reference is skipped",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Layer.Success<typeof vaultServices> | Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      OpReferencesFailure,
+      Layer.Success<typeof vaultServices> | Scope.Scope
+    > {
       yield* inProcess(buildReferences, { CI: "true" })
       expect(vault).not.toHaveBeenCalled()
     })
@@ -243,7 +280,11 @@ layer(vaultServices)("the stack's vault provider", (it) => {
 
   it.effect(
     "hands the vault exactly the selected references",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Layer.Success<typeof vaultServices> | Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      OpReferencesFailure,
+      Layer.Success<typeof vaultServices> | Scope.Scope
+    > {
       vault.mockReturnValue(new OnePassword.OnePasswordSecretsProvider({ layer: Layer.empty }))
       yield* inProcess(buildReferences, { OPENROUTER_API_KEY: "synthetic external value" })
       expect(vault).toHaveBeenCalledExactlyOnceWith({
@@ -253,14 +294,19 @@ layer(vaultServices)("the stack's vault provider", (it) => {
   )
 
   it.effect(
-    "dies with the original cause when the vault refuses",
+    "fails, naming the step, with the vault's refusal as the cause and no reference in its words",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Layer.Success<typeof vaultServices> | Scope.Scope> {
       const cause = "synthetic vault refusal"
       vault.mockReturnValue(
         new OnePassword.OnePasswordSecretsProvider({ layer: Layer.effectDiscard(Effect.fail(cause)) })
       )
       const exit = yield* inProcess(Effect.exit(buildReferences), {})
-      assertExitFailure(exit, Cause.die(SecretReferencesError.make({ cause })))
+      const refusal = SecretReferencesError.make({ cause })
+      assertExitFailure(exit, Cause.fail(refusal))
+      expect(refusal.message).toBe(
+        "1Password did not load the secrets this stage reads by the references in packages/infra/env/op.env and packages/infra/env/op.env.local. Unlock the 1Password app and check that each reference names an item it has, or export the variable in the shell, then run again."
+      )
+      expect(refusal.message).not.toContain("op://")
     })
   )
 })

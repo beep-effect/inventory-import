@@ -19,6 +19,7 @@ import * as Alchemy from "alchemy"
 
 import { InfraStage } from "./InfraStage.service.ts"
 import { inventory, stackProviders } from "./Inventory.stack.ts"
+import { refusalsAsConfig } from "./internal/Deployment.config.ts"
 
 /**
  * The local stack's state: in memory, one store for the life of the process however often its layer is built. The
@@ -37,5 +38,5 @@ export const localStackState = Alchemy.inMemoryState()
 export default Alchemy.Stack(
   "inventory",
   { providers: stackProviders, state: localStackState },
-  inventory.pipe(Effect.provideServiceEffect(InfraStage, InfraStage.personal))
+  inventory.pipe(Effect.provideServiceEffect(InfraStage, InfraStage.personal), refusalsAsConfig)
 )

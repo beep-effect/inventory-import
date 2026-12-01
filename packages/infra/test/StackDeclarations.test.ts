@@ -40,7 +40,8 @@ import {
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
-import { assertDiesWith } from "./assertDiesWith.ts"
+import { refusalsAsConfig } from "../src/internal/Deployment.config.ts"
+import { assertRefusedAsConfig } from "./assertRefused.ts"
 
 const collections = {
   kind: "ProviderCollection",
@@ -73,7 +74,7 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
     Alchemy.inMemoryState()
   )
 
-const githubForStage = github.pipe(InfraStage.provided)
+const githubForStage = github.pipe(InfraStage.provided, refusalsAsConfig)
 const declarations = githubForStage.pipe(Effect.andThen(Alchemy.Stack))
 
 const previewEmailList = "  Ben@Example.test, qa@example.test "
@@ -400,7 +401,7 @@ for (const { name, env, defect } of [
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof declarations>> {
         const exit = yield* Effect.exit(githubForStage)
         const stack = yield* Alchemy.Stack
-        assertDiesWith(exit, defect)
+        assertRefusedAsConfig(exit, defect)
         expect(A.filter(R.keys(stack.resources), Str.startsWith("TurboCache"))).toEqual([])
       })
     )
@@ -408,7 +409,7 @@ for (const { name, env, defect } of [
 }
 
 const sharedPassword = "synthetic-shared-password"
-const inventoryForStage = inventory.pipe(InfraStage.provided)
+const inventoryForStage = inventory.pipe(InfraStage.provided, refusalsAsConfig)
 
 layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList } }))(
   "production inventory",
@@ -637,7 +638,7 @@ for (const { stage, env, defect } of [
       > {
         const exit = yield* Effect.exit(inventoryForStage)
         const stack = yield* Alchemy.Stack
-        assertDiesWith(exit, defect)
+        assertRefusedAsConfig(exit, defect)
         expect(stack.resources.Website).toBeUndefined()
       })
     )

@@ -42,7 +42,12 @@ export class SecretReferencesError extends S.TaggedError<SecretReferencesError, 
   $I.annoteError<SecretReferencesError>("SecretReferencesError", {
     description: "The vault provider could not load the requested secret references"
   })
-) {}
+) {
+  /** The step that failed and what to do, without a reference or a value: the vault's own refusal is the cause. */
+  override get message(): string {
+    return `1Password did not load the secrets this stage reads by the references in packages/infra/${opEnvFile} and packages/infra/${ownEnvFile}. Unlock the 1Password app and check that each reference names an item it has, or export the variable in the shell, then run again.`
+  }
+}
 
 /**
  * `SecretReferencesError` on the wire.
@@ -56,9 +61,49 @@ export declare namespace SecretReferencesError {
   }
 }
 
+/**
+ * A references file that is there but could not be read. Only a file that is not there counts as absent: one that
+ * cannot be read would let a committed reference stand in for the owner's own.
+ *
+ * @category errors
+ */
+export class ReferenceFileUnreadable extends S.TaggedError<ReferenceFileUnreadable, { readonly brand: unique symbol }>(
+  $I`ReferenceFileUnreadable`
+)(
+  "ReferenceFileUnreadable",
+  {
+    file: S.String.pipe(S.annotateKey({ description: "The file, from the package's folder" })),
+    cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The file system's failure" }))
+  },
+  $I.annoteError<ReferenceFileUnreadable>("ReferenceFileUnreadable", {
+    description: "A references file that is there but could not be read"
+  })
+) {
+  /** Which file, and what to do. */
+  override get message(): string {
+    return `packages/infra/${this.file} is there but could not be read. Fix its permissions, or move it away, then run again.`
+  }
+}
+
+/**
+ * `ReferenceFileUnreadable` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace ReferenceFileUnreadable {
+  export interface Encoded {
+    readonly _tag: "ReferenceFileUnreadable"
+    readonly file: string
+    readonly cause: S.Json
+  }
+}
+
+/** What stops the references entry: a setting of the process that does not read, a file, or the vault. */
+export type OpReferencesFailure = Config.ConfigError | ReferenceFileUnreadable | SecretReferencesError
+
 /** A `secrets` entry that reads this package's `env/op.env`. */
 export class OpEnvReferences extends Data.TaggedClass("@beep/infra/SecretProvider::OpEnvReferences")<{
-  readonly layer: Layer.Layer<never, never, Secrets.SecretsServices>
+  readonly layer: Layer.Layer<never, OpReferencesFailure, Secrets.SecretsServices>
 }> {}
 
 /** Whether the workflow has opted out of workstation reference lookup. */
@@ -80,23 +125,31 @@ const referenceCI = Config.schema(ReferenceCI, "CI").pipe(Config.withDefault(fal
  */
 export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(function* (
   names: ReadonlyArray<string>
-): Effect.fn.Return<Record<string, string>, never, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<
+  Record<string, string>,
+  Config.ConfigError | ReferenceFileUnreadable,
+  FileSystem.FileSystem | Path.Path
+> {
   // Alchemy puts the process environment after its secrets entries, so read it directly here.
   const processConfig = ConfigProvider.fromEnv({ preserveEmptyStrings: true })
-  const workflow = yield* referenceCI.parse(processConfig).pipe(Effect.orDie)
+  const workflow = yield* referenceCI.parse(processConfig)
   if (workflow) return R.empty<string, string>()
   // A variable set in the shell wins over this entry anyway, so 1Password is not asked for it: a stage run by hand
   // with its secret exported needs no 1Password in its profile. Set and empty counts as set: Alchemy keeps an empty
   // variable of the process and ranks it over what 1Password answers, so asking would only be thrown away.
   const unset = yield* Effect.filter(
     names,
-    (name) => Config.Redacted(name).pipe(Config.option, Config.map(O.isNone)).parse(processConfig).pipe(Effect.orDie),
+    (name) => Config.Redacted(name).pipe(Config.option, Config.map(O.isNone)).parse(processConfig),
     { concurrency: 1 }
   )
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
+  // A file that is not there holds no reference; one that is there but cannot be read stops the stack, naming it.
   const textOf = (file: string) =>
-    fs.readFileString(path.resolve(import.meta.dirname, "..", file)).pipe(Effect.orElseSucceed(() => ""))
+    fs.readFileString(path.resolve(import.meta.dirname, "..", file)).pipe(
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("")),
+      Effect.mapError((cause) => ReferenceFileUnreadable.make({ file, cause }))
+    )
   const committed = yield* textOf(opEnvFile)
   const own = yield* textOf(ownEnvFile)
   return referencesIn({ text: `${committed}\n${own}`, names: unset })
@@ -106,20 +159,20 @@ export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(funct
 const loadReferences = Effect.fn("OpReferences.opEnvReferences")(function* (
   names: (stage: string) => ReadonlyArray<string>
 ): Effect.fn.Return<
-  Layer.Layer<never, never, Secrets.SecretsServices>,
-  never,
+  Layer.Layer<never, SecretReferencesError, Secrets.SecretsServices>,
+  Config.ConfigError | ReferenceFileUnreadable,
   Stage | FileSystem.FileSystem | Path.Path
 > {
   const stage = yield* Stage
   const references = yield* referencesWanted(names(stage))
-  // The library types a provider's failure as unknown. A stack's only typed failure is a missing setting, so
-  // 1Password refusing (not unlocked, a reference it does not know) stops the stack as a defect, printed whole.
+  // The library types a provider's failure as unknown. 1Password refusing (not unlocked, a reference it does not
+  // know) is named, its own refusal kept as the cause, and Alchemy prints it as the stack's ConfigError.
   if (R.isEmptyRecord(references)) return Layer.empty
   const loaded: Layer.Layer<never, SecretReferencesError, Secrets.SecretsServices> = Layer.catch(
     OnePassword.SecretReferences({ references }).layer,
     (cause) => SecretReferencesError.make({ cause }).pipe(Effect.fail, Layer.effectDiscard)
   )
-  return loaded.pipe(Layer.orDie)
+  return loaded
 })
 
 /**
