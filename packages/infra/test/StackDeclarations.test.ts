@@ -410,7 +410,8 @@ layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue
         const env = websiteEnv(stack)
         const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
         expect(modelKey).toBe(modelKeyValue)
-        expect(env.SIGN_UP).toBe(signUpList)
+        const signUp = yield* readSecret(env.SIGN_UP)
+        expect(signUp).toBe(signUpList)
         expect(env).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
         expect(result).toMatchObject({
           model: "a model answers",
@@ -590,7 +591,8 @@ layer(
     > {
       const result = yield* inventoryForStage
       const stack = yield* Alchemy.Stack
-      expect(websiteEnv(stack).SIGN_UP).toBe(signUpList)
+      const signUp = yield* readSecret(websiteEnv(stack).SIGN_UP)
+      expect(signUp).toBe(signUpList)
       expect(result).toMatchObject({ signUp: "the named emails" })
     })
   )

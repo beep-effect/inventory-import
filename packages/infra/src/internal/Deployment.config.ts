@@ -44,6 +44,16 @@ export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Reda
 export const textOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.flatMap(S.decodeOption(S.NonEmptyString))))
 
+/**
+ * Read a secret if the setting contains any bytes, its bytes kept as given: the rule of `textOf`, for a value no log or
+ * dashboard may show, so a Worker binds it as `secret_text` (Benjamin's decision of 2026-11-30, the invited emails).
+ */
+export const redactedTextOf = (variable: string): Config.Config<O.Option<Redacted.Redacted<string>>> =>
+  Config.Redacted(variable).pipe(
+    Config.option,
+    Config.map(O.filter((value) => value.pipe(Redacted.value, S.is(S.NonEmptyString))))
+  )
+
 /** Read text if the setting contains a non-whitespace character, its bytes kept as given. */
 export const nonBlankTextOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
