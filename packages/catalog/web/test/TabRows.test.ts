@@ -19,6 +19,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -44,6 +45,7 @@ import { noticeWords } from "../src/Notices/Notices.rules.ts"
 import { noticesFromText } from "../src/Notices/values/NoticesKept.value.ts"
 import type * as ReviewDraft from "../src/ReviewDraft.atoms.ts"
 import { TabIdentity } from "./support/TabIdentity.schema.ts"
+import { ModuleNotLoaded, notLoaded } from "./support/promised.ts"
 import { makeWebLocks } from "./support/webLocks.adapter.ts"
 
 // The browser: storage every tab shares, the storage of the tab being loaded, the locks, the leave question, and the
@@ -185,136 +187,164 @@ type Tab = {
  * notices are stamped and bounded with.
  */
 const tab: {
-  (signedIn: O.Option<Member>): (own: Record<string, string>) => Effect.Effect<Tab>
-  (own: Record<string, string>, signedIn: O.Option<Member>): Effect.Effect<Tab>
-} = dual(2, (own: Record<string, string>, signedIn: O.Option<Member>): Effect.Effect<Tab> =>
-  Effect.sync(() => {
-    vi.resetModules()
-    browser.session.current = { ...browser.session.current, now: own }
-  }).pipe(
-    Effect.andThen(
-      Effect.all(
-        [
-          Effect.promise(() => import("../src/Draft.atoms.ts")),
-          Effect.promise(() => import("../src/ReviewDraft.atoms.ts")),
-          Effect.promise(() => import("@inventory/catalog-web/Imports")),
-          Effect.promise(() => import("../src/Draft.state.ts")),
-          Effect.promise(() => import("@inventory/client/TabAtoms")),
-          Effect.promise(() => import("./support/catalog.ts")),
-          Effect.promise(() => import("../src/Notices/Notices.atoms.ts"))
-        ],
-        { concurrency: "unbounded" }
-      )
-    ),
-    Effect.zip(testTime),
-    Effect.map(([[drafts, review, imports, machine, tabs, support, noticed], time]) => {
-      const saves: Array<SaveRequest> = []
-      const registry = support.registryFor({
-        ...support.registryStart,
-        time: O.some(time),
-        endpoints: {
-          imports: {
-            // The server answers a read with what it holds.
-            get: (request: { readonly params: { readonly id: ImportId } }) =>
-              Effect.suspend((): Effect.Effect<ImportView, ImportNotFound> =>
-                browser.server.current.removed
-                  ? Effect.fail(
-                      ImportNotFound.make({
-                        reason: "It is gone.",
-                        organizationId: OrganizationId.make("org_prairie")
-                      })
-                    )
-                  : Effect.succeed(view(request.params.id))
-              ),
-            // The server never answers a save: every row this tab sends stays waiting, kept.
-            decide: (request: { readonly payload: SaveRequest }) =>
-              Effect.suspend(() => {
-                saves.push(request.payload)
-                return Deferred.await(Deferred.makeUnsafe<never>())
-              }),
-            open: () => Effect.succeed(OpenImports.make({ views: [], older: 0 })),
-            remove: () => Effect.void
-          }
-        },
-        signedIn: signedIn.pipe((who) => Atom.make(who), O.some)
-      })
-      registry.mount(tabs.thisTab)
-      const view = (id: ImportId) =>
-        support.viewAt({
-          id,
-          revision: browser.server.current.revision,
-          decisions: browser.server.current.decisions,
-          status: browser.closed ? "imported" : "open",
-          fileName: "items_messy.csv"
-        })
-      registry.mount(noticed.notices)
-      return {
-        /** This tab's id once it is its own (empty before): a copy of an open tab takes another once it finds the lock held. */
-        get id() {
-          return O.match(registry.get(tabs.thisTab), { onNone: () => TabIdentity.make({}).value, onSome: identity })
-        },
-        session: browser.session.current.now,
-        saves,
-        registry,
-        review,
-        /** The import's step is drawn over the server's view: the Review step, or the Result once it is confirmed. */
-        open: (id: ImportId) => {
-          registry.set(imports.importView(id), view(id))
-          registry.mount(imports.importViewShown(id))
-          registry.mount(review.reviewLocal(id))
-          return registry.mount(review.followDraft(id))
-        },
-        decide: (id: ImportId, rowId: string, to: typeof out) =>
-          registry.set(review.draftEvents(id), machine.DraftEvent.Decided({ changes: { [rowId]: O.some(to) } })),
-        /** The lines above the review, each row's: its sides, as decision and whether this tab's, and theirs. */
-        lines: (id: ImportId) =>
-          R.map(registry.get(review.reviewLines(id)), (line) => ({
-            sides: A.map(line.sides, (side) => [side.decision, side.here] as const),
-            going: line.going,
-            theirs: line.theirs
-          })),
-        /** What this tab says of unsaved decisions, as the person reads it; and the first of it dismissed. */
-        says: () => A.map(registry.get(noticed.notices), (one) => noticeWords(one).text),
-        dismiss: () => {
-          const requiredEntry1 = A.get(registry.get(noticed.notices), 0)
-          assertTrue(O.isSome(requiredEntry1), "expected registry.get(noticed.notices)[0]")
-          return registry.set(noticed.dismissNotice, requiredEntry1.value)
-        },
-        /** The import is read again. */
-        /** The import page is open on this import's address, with no step drawn yet. */
-        openAddress: (id: ImportId) => {
-          registry.mount(imports.importViewShown(id))
-          registry.mount(imports.followRemoval(id))
-        },
-        readsAgain: (id: ImportId) => imports.importView(id).askAgain(registry, O.none()),
-        asks: () => {
-          registry.mount(drafts.askBeforeLeaving)
-          let asked = false
-          for (const listener of O.match(R.get(browser.listeners, "beforeunload"), {
-            onNone: A.empty,
-            onSome: identity
-          })) {
-            listener({
-              preventDefault: () => {
-                asked = true
-              }
+  (signedIn: O.Option<Member>): (own: Record<string, string>) => Effect.Effect<Tab, ModuleNotLoaded, Scope.Scope>
+  (own: Record<string, string>, signedIn: O.Option<Member>): Effect.Effect<Tab, ModuleNotLoaded, Scope.Scope>
+} = dual(
+  2,
+  (own: Record<string, string>, signedIn: O.Option<Member>): Effect.Effect<Tab, ModuleNotLoaded, Scope.Scope> =>
+    Effect.sync(() => {
+      vi.resetModules()
+      browser.session.current = { ...browser.session.current, now: own }
+    }).pipe(
+      Effect.andThen(
+        Effect.all(
+          [
+            Effect.tryPromise({
+              try: () => import("../src/Draft.atoms.ts"),
+              catch: notLoaded("../src/Draft.atoms.ts")
+            }),
+            Effect.tryPromise({
+              try: () => import("../src/ReviewDraft.atoms.ts"),
+              catch: notLoaded("../src/ReviewDraft.atoms.ts")
+            }),
+            Effect.tryPromise({
+              try: () => import("@inventory/catalog-web/Imports"),
+              catch: notLoaded("@inventory/catalog-web/Imports")
+            }),
+            Effect.tryPromise({
+              try: () => import("../src/Draft.state.ts"),
+              catch: notLoaded("../src/Draft.state.ts")
+            }),
+            Effect.tryPromise({
+              try: () => import("@inventory/client/TabAtoms"),
+              catch: notLoaded("@inventory/client/TabAtoms")
+            }),
+            Effect.tryPromise({ try: () => import("./support/catalog.ts"), catch: notLoaded("./support/catalog.ts") }),
+            Effect.tryPromise({
+              try: () => import("../src/Notices/Notices.atoms.ts"),
+              catch: notLoaded("../src/Notices/Notices.atoms.ts")
             })
+          ],
+          { concurrency: "unbounded" }
+        )
+      ),
+      Effect.zip(testTime),
+      Effect.flatMap(
+        Effect.fnUntraced(function* ([
+          [drafts, review, imports, machine, tabs, support, noticed],
+          time
+        ]): Effect.fn.Return<Tab, never, Scope.Scope> {
+          const saves: Array<SaveRequest> = []
+          const registry = yield* support.registryOnTime({
+            ...support.registryStart,
+            time,
+            endpoints: {
+              imports: {
+                // The server answers a read with what it holds.
+                get: (request: { readonly params: { readonly id: ImportId } }) =>
+                  Effect.suspend((): Effect.Effect<ImportView, ImportNotFound> =>
+                    browser.server.current.removed
+                      ? Effect.fail(
+                          ImportNotFound.make({
+                            reason: "It is gone.",
+                            organizationId: OrganizationId.make("org_prairie")
+                          })
+                        )
+                      : Effect.succeed(view(request.params.id))
+                  ),
+                // The server never answers a save: every row this tab sends stays waiting, kept.
+                decide: (request: { readonly payload: SaveRequest }) =>
+                  Effect.suspend(() => {
+                    saves.push(request.payload)
+                    return Deferred.await(Deferred.makeUnsafe<never>())
+                  }),
+                open: () => Effect.succeed(OpenImports.make({ views: [], older: 0 })),
+                remove: () => Effect.void
+              }
+            },
+            signedIn: signedIn.pipe((who) => Atom.make(who), O.some)
+          })
+          registry.mount(tabs.thisTab)
+          const view = (id: ImportId) =>
+            support.viewAt({
+              id,
+              revision: browser.server.current.revision,
+              decisions: browser.server.current.decisions,
+              status: browser.closed ? "imported" : "open",
+              fileName: "items_messy.csv"
+            })
+          registry.mount(noticed.notices)
+          return {
+            /** This tab's id once it is its own (empty before): a copy of an open tab takes another once it finds the lock held. */
+            get id() {
+              return O.match(registry.get(tabs.thisTab), { onNone: () => TabIdentity.make({}).value, onSome: identity })
+            },
+            session: browser.session.current.now,
+            saves,
+            registry,
+            review,
+            /** The import's step is drawn over the server's view: the Review step, or the Result once it is confirmed. */
+            open: (id: ImportId) => {
+              registry.set(imports.importView(id), view(id))
+              registry.mount(imports.importViewShown(id))
+              registry.mount(review.reviewLocal(id))
+              return registry.mount(review.followDraft(id))
+            },
+            decide: (id: ImportId, rowId: string, to: typeof out) =>
+              registry.set(
+                review.draftEvents(id),
+                machine.DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(to) } })
+              ),
+            /** The lines above the review, each row's: its sides, as decision and whether this tab's, and theirs. */
+            lines: (id: ImportId) =>
+              R.map(registry.get(review.reviewLines(id)), (line) => ({
+                sides: A.map(line.sides, (side) => [side.decision, side.here] as const),
+                going: line.going,
+                theirs: line.theirs
+              })),
+            /** What this tab says of unsaved decisions, as the person reads it; and the first of it dismissed. */
+            says: () => A.map(registry.get(noticed.notices), (one) => noticeWords(one).text),
+            dismiss: () => {
+              const requiredEntry1 = A.get(registry.get(noticed.notices), 0)
+              assertTrue(O.isSome(requiredEntry1), "expected registry.get(noticed.notices)[0]")
+              return registry.set(noticed.dismissNotice, requiredEntry1.value)
+            },
+            /** The import is read again. */
+            /** The import page is open on this import's address, with no step drawn yet. */
+            openAddress: (id: ImportId) => {
+              registry.mount(imports.importViewShown(id))
+              registry.mount(imports.followRemoval(id))
+            },
+            readsAgain: (id: ImportId) => imports.importView(id).askAgain(registry, O.none()),
+            asks: () => {
+              registry.mount(drafts.askBeforeLeaving)
+              let asked = false
+              for (const listener of O.match(R.get(browser.listeners, "beforeunload"), {
+                onNone: A.empty,
+                onSome: identity
+              })) {
+                listener({
+                  preventDefault: () => {
+                    asked = true
+                  }
+                })
+              }
+              return asked
+            },
+            mountsAskAgain: () => registry.mount(drafts.askBeforeLeaving),
+            /** The person removes the import, from this tab. */
+            remove: (id: ImportId) => {
+              registry.mount(imports.removeImport(id))
+              registry.set(imports.removeImport(id), view(id))
+            },
+            /** The tab is closed: its lock goes with it. */
+            close: () => {
+              O.map(registry.get(tabs.thisTab), (tab) => webLocks.close(`inventory-tab:${tab}`))
+            }
           }
-          return asked
-        },
-        mountsAskAgain: () => registry.mount(drafts.askBeforeLeaving),
-        /** The person removes the import, from this tab. */
-        remove: (id: ImportId) => {
-          registry.mount(imports.removeImport(id))
-          registry.set(imports.removeImport(id), view(id))
-        },
-        /** The tab is closed: its lock goes with it. */
-        close: () => {
-          O.map(registry.get(tabs.thisTab), (tab) => webLocks.close(`inventory-tab:${tab}`))
-        }
-      }
-    })
-  )
+        })
+      )
+    )
 )
 
 /** A new import's server: nothing decided, open, at revision 4. */
@@ -328,7 +358,7 @@ const freshServer = (): void => {
 describe("two tabs of one person", () => {
   it.effect(
     "each keeps its own entry: a decision in one never writes over or erases the other's",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a1")
       const first = yield* tab({}, dana)
@@ -360,7 +390,7 @@ describe("two tabs of one person", () => {
 
   it.effect(
     "a tab opened later takes up nothing from a tab still open, and takes up the rows of one that is gone",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a2")
       const first = yield* tab({}, dana)
@@ -393,7 +423,7 @@ describe("two tabs of one person", () => {
 
   it.effect(
     "rows taken up from a tab that is gone, that the picture shows somebody decided since, are on a line with theirs and not sent while it asks",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a4")
       const gone = yield* tab({}, dana)
@@ -419,7 +449,7 @@ describe("two tabs of one person", () => {
 
   it.effect(
     "two tabs that open the import together never both take up a gone tab's entry",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a5")
       const gone = yield* tab({}, dana)
@@ -444,7 +474,7 @@ describe("two tabs of one person", () => {
 
   it.effect(
     "a row this tab decided otherwise than a tab that is gone is one line with both sides; it is never dropped unnamed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a6")
       const first = yield* tab({}, dana)
@@ -477,7 +507,7 @@ describe("two tabs of one person", () => {
 
   it.effect(
     "a gone tab's rows for an import confirmed since are named on the result, never erased unnamed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a7")
       const gone = yield* tab({}, dana)
@@ -502,7 +532,7 @@ describe("two tabs of one person", () => {
 
   it.effect(
     "a copy of an open tab (its storage copied, the id with it) takes an id of its own",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       const first = yield* tab({}, dana)
       yield* settle
       const copy = yield* tab({ ...first.session }, dana)
@@ -513,7 +543,7 @@ describe("two tabs of one person", () => {
 
   it.effect(
     "a copy of an open tab asks nothing before leaving for the rows the original keeps",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a8")
       const first = yield* tab({}, dana)
@@ -533,7 +563,7 @@ describe("two tabs of one person", () => {
 
   it.effect(
     "a tab on the sign-in page still holds its lock: nobody takes up its rows",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a9")
       const first = yield* tab({}, dana)
@@ -558,7 +588,7 @@ describe("two tabs of one person", () => {
 describe("a tab taken up from that comes back", () => {
   it.effect(
     "and is gone again is taken up again, by the page that took it up before: the claim is let go once the take-up is done",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000c1")
       const gone = yield* tab({}, dana)
@@ -612,7 +642,7 @@ const taken12And31 =
 describe("a tab the browser discarded (or had not loaded yet), taken up from, that loads again", () => {
   it.effect(
     "says so, naming the import and the rows, until dismissed; restores and sends none of them; and nobody else is told",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000d1")
       const discarded = yield* tab({}, dana)
@@ -672,7 +702,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
 
   it.effect(
     "loading while the other tab is in the middle of taking its rows up: one of the two sends them, never both",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000d2")
       const discarded = yield* tab({}, dana)
@@ -713,7 +743,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
 
   it.effect(
     "loaded before the other tab looked: it is open, nothing is taken from it, and it sends its rows itself",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000d3")
       const discarded = yield* tab({}, dana)
@@ -737,7 +767,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
 
   it.effect(
     "never coming back: the records left for such tabs are bounded, by how many and by age",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       for (const key of R.keys(browser.kept)) delete browser.kept[key]
       const record = (n: string) => `progress:v1:org_prairie:mem_dana:notices%3A${n}`
@@ -794,7 +824,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
 describe("a step drawn before this tab's id is its own", () => {
   it.effect(
     "reads the rows the tab kept before a reload once its id is, and writes nothing over them before",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000c2")
       const before = yield* tab({}, dana)
@@ -820,7 +850,7 @@ describe("a step drawn before this tab's id is its own", () => {
 
   it.effect(
     "keeps a row decided meanwhile as soon as its id is",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000c3")
       // Another tab is in the middle of taking up what this one kept for some import: its id waits for that.
@@ -851,7 +881,7 @@ describe("a step drawn before this tab's id is its own", () => {
 describe("an import removed", () => {
   it.effect(
     "takes with it the rows a tab that is gone kept for it, and leaves a tab still open its own",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b1")
       const gone = yield* tab({}, dana)
@@ -882,7 +912,7 @@ describe("an import removed", () => {
 
   it.effect(
     "found gone by a tab still open: its rows and those of her closed tabs are named there, and let go",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const now = DateTime.toEpochMillis(DateTime.makeUnsafe("2000-01-31T12:00:00Z"))
       yield* TestClock.setTime(now)
@@ -921,7 +951,7 @@ describe("an import removed", () => {
 describe("an import opened by its address and found removed", () => {
   it.effect(
     "names what the person's closed tabs kept for it, and lets it go",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b3")
       const closed = yield* tab({}, dana)
@@ -947,7 +977,7 @@ describe("an import opened by its address and found removed", () => {
 describe("one tab", () => {
   it.effect(
     "keeps one id for its life: the leave question drawn afresh asks for no lock again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       const one = yield* tab({}, dana)
       yield* settle
       const before = one.id
@@ -965,7 +995,7 @@ describe("one tab", () => {
 describe("after a reload", () => {
   it.effect(
     "the question before leaving is asked while this tab's rows wait, before their import is opened again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded, Scope.Scope> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a3")
       const before = yield* tab({}, dana)

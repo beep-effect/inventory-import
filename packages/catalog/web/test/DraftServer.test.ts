@@ -10,7 +10,6 @@
 import { describe, expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import type * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -106,20 +105,49 @@ const out = decisionFromFlags({ out: true })
 
 /** A view of the import as the screen hands it to the draft. */
 const arrived = (view: ImportView): DraftEvent =>
-  DraftEvent.ViewArrived({
-    waiting: false,
-    revision: view.revision,
-    decisions: view.decisions,
-    open: view.status === "open",
-    confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
-    matches: A.map(view.choices, (choice) => choice.at),
-    takenBack: A.map(view.takenBack, (taken) => ({ revision: taken.revision, rows: taken.rows }))
-  })
+  DraftEvent.cases.ViewArrived.make(
+    {
+      waiting: false,
+      revision: view.revision,
+      decisions: view.decisions,
+      open: view.status === "open",
+      confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
+      matches: A.map(view.choices, (choice) => choice.at),
+      takenBack: A.map(view.takenBack, (taken) => ({ revision: taken.revision, rows: taken.rows }))
+    },
+    { disableChecks: true }
+  )
 
 let uploads = 0
 
+type Imports = Effect.Success<typeof importsEndpoints>
+type SaveAnswer = Effect.Success<ReturnType<Imports["decide"]>>
+type SaveRefusal = Effect.Error<ReturnType<Imports["decide"]>>
+type MatchRefusal = Effect.Error<ReturnType<Imports["match"]>>
+type ReadRefusal = Effect.Error<ReturnType<Imports["get"]>>
+
+interface Opened {
+  readonly id: ImportId
+  readonly happen: (event: DraftEvent) => void
+  readonly taken: () => Effect.Effect<
+    { readonly answer: SaveAnswer; readonly arrives: (lost: boolean) => void },
+    SaveRefusal
+  >
+  readonly save: (lost: boolean) => Effect.Effect<SaveAnswer, SaveRefusal>
+  readonly elsewhere: (row: string, decision: SavedDecisions[string]) => Effect.Effect<SaveAnswer, SaveRefusal>
+  readonly look: Effect.Effect<void, ReadRefusal>
+  readonly match: (field: Field, heading: (typeof headings)[number]) => Effect.Effect<ImportView, MatchRefusal>
+  readonly stored: (row: string) => Effect.Effect<O.Option<SavedDecisions[string]>, ReadRefusal>
+  readonly draft: () => Draft
+  readonly reload: () => void
+}
+
 /** The file staged by Marcus, and the server's endpoints with Dana's draft driven against them. */
-const opened = Effect.gen(function* () {
+const opened = Effect.fnUntraced(function* (): Effect.fn.Return<
+  Opened,
+  FileProblem | Forbidden | UploadNotFound | ImportNotFound,
+  Effect.Services<typeof importsEndpoints>
+> {
   const imports = yield* importsEndpoints
   const { rows, ...head } = table
   uploads += 1
@@ -146,7 +174,7 @@ const opened = Effect.gen(function* () {
   const happen = (event: DraftEvent): void => {
     const stepped = step(draft, event)
     draft = stepped.draft
-    for (const effect of stepped.effects) if (DraftEffect.$is("Send")(effect)) sends.push(effect)
+    for (const effect of stepped.effects) if (DraftEffect.guards.Send(effect)) sends.push(effect)
   }
   /** The last save the draft asked for reaches the server; its answer reaches the draft when `arrives` is run. */
   const taken = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -169,7 +197,11 @@ const opened = Effect.gen(function* () {
     return {
       answer,
       arrives: (lost: boolean) =>
-        happen(lost ? DraftEvent.SaveFailed({ id: send.id }) : DraftEvent.SaveAnswered({ id: send.id, ...answer }))
+        happen(
+          lost
+            ? DraftEvent.cases.SaveFailed.make({ id: send.id })
+            : DraftEvent.cases.SaveAnswered.make({ id: send.id, ...answer })
+        )
     }
   })
   /** The last save the draft asked for reaches the server; `lost`: its answer never comes back. */
@@ -178,9 +210,6 @@ const opened = Effect.gen(function* () {
     arrives(lost)
     return answer
   })
-
-  type SaveAnswer = Effect.Success<ReturnType<typeof imports.decide>>
-  type SaveRefusal = Effect.Error<ReturnType<typeof imports.decide>>
 
   /** Marcus decides a row on what the server holds now. */
   const elsewhere: {
@@ -209,7 +238,7 @@ const opened = Effect.gen(function* () {
     imports
       .match({ params, payload: { field, column: A.findFirstIndex(headings, (one) => one === heading) } })
       .pipe(as(marcus))
-  happen(DraftEvent.Opened({ kept: O.none() }))
+  happen(DraftEvent.cases.Opened.make({ kept: O.none() }))
   yield* look
   return {
     id: ImportId.make(id),
@@ -224,16 +253,16 @@ const opened = Effect.gen(function* () {
     reload: () => {
       const kept = keptForm(waiting(draft))
       draft = emptyDraft
-      happen(DraftEvent.Opened({ kept }))
+      happen(DraftEvent.cases.Opened.make({ kept }))
     }
   }
 })
 
 const decide: {
-  (decision: SavedDecisions[string]): (rowId: string) => Data.TaggedEnum.Value<DraftEvent, "Decided">
-  (rowId: string, decision: SavedDecisions[string]): Data.TaggedEnum.Value<DraftEvent, "Decided">
-} = dual(2, (rowId: string, decision: SavedDecisions[string]): Data.TaggedEnum.Value<DraftEvent, "Decided"> =>
-  DraftEvent.Decided({ changes: { [rowId]: O.some(decision) } })
+  (decision: SavedDecisions[string]): (rowId: string) => DraftEvent.Decided
+  (rowId: string, decision: SavedDecisions[string]): DraftEvent.Decided
+} = dual(2, (rowId: string, decision: SavedDecisions[string]): DraftEvent.Decided =>
+  DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(decision) } })
 )
 
 describe("a save of hers partly written, its answer lost", () => {
@@ -252,14 +281,14 @@ describe("a save of hers partly written, its answer lost", () => {
         | RevisionAhead,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
-        const t = yield* opened
+        const t = yield* opened()
         // Marcus matches Unit cost to another column before Dana's screen has read it.
         yield* t.match("unitCost", "Net cost")
         t.happen(decide("row-2", acceptedOut))
         const first = yield* t.save(true)
         expect([first.notApplied.length, yield* t.stored("row-2")]).toEqual([1, O.some(out)])
         // Save again names what the server may hold of it from this tab: nothing, and the decision sent.
-        t.happen(DraftEvent.SaveAgain())
+        t.happen(DraftEvent.cases.SaveAgain.make({}))
         const again = yield* t.save(false)
         expect(again.decidedSince).toEqual([])
         yield* t.look
@@ -281,13 +310,13 @@ describe("a save of hers partly written, its answer lost", () => {
         | RevisionAhead,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
-        const t = yield* opened
+        const t = yield* opened()
         t.happen(decide("row-3", acceptedOut))
         yield* t.save(true)
         yield* t.match("unitCost", "Net cost")
         const taken = yield* t.stored("row-3")
         expect(taken).toEqual(O.some(out))
-        t.happen(DraftEvent.SaveAgain())
+        t.happen(DraftEvent.cases.SaveAgain.make({}))
         const again = yield* t.save(false)
         expect(again.decidedSince).toEqual([])
         yield* t.look
@@ -309,7 +338,7 @@ describe("a save of hers partly written, its answer lost", () => {
         | RevisionAhead,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
-        const t = yield* opened
+        const t = yield* opened()
         t.happen(decide("row-3", acceptedOut))
         yield* t.save(true)
         yield* t.match("unitCost", "Net cost")
@@ -336,7 +365,7 @@ describe("a save of hers partly written, its answer lost", () => {
         | RevisionAhead,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
-        const t = yield* opened
+        const t = yield* opened()
         t.happen(decide("row-2", acceptedOut))
         yield* t.save(true)
         yield* t.match("unitCost", "Net cost")
@@ -368,7 +397,7 @@ describe("a save of hers partly written, its answer lost", () => {
         | RevisionAhead,
         ImportStore | SuggestionStore | ModelAllowance | Answerer | SecureRandom.SecureRandom
       > {
-        const t = yield* opened
+        const t = yield* opened()
         t.happen(decide("row-2", acceptedOut))
         // Marcus decides the same before her save reaches the server: it changes nothing, and the decision is his.
         yield* t.elsewhere("row-2", acceptedOut)

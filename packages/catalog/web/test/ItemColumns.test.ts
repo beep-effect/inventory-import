@@ -15,17 +15,18 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 
 import { vi } from "vitest"
 
-import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { itemColumns, itemFacets, itemsTableConfig, quickFilterOptions } from "@inventory/catalog-web/ItemsPage"
 import { settle } from "@inventory/client/TestWorld"
 import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { UseDataTableProps } from "@inventory/ui/hooks/use-data-table"
 
-import { registryOnTestClock, registryStart } from "./support/catalog.ts"
+import { emptyFacets, registryOnTestClock, registryStart } from "./support/catalog.ts"
 
 // The page's module asks how wide the window is when it is first read, and its toasts want a document: a desk-wide
 // page with no sidebar cookie, and toasts that say nothing.
@@ -39,26 +40,30 @@ vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefi
 
 const listed = (values: ReadonlyArray<readonly [string, number]>) =>
   A.map(values, ([value, count]) => ({ value, count }))
-const nothing = { min: O.none<number>(), max: O.none<number>() }
 
 /** A filters' answer with these categories; the rest is what an empty organization has. */
 const facets: {
   (cost: readonly [number, number]): (categories: ReadonlyArray<readonly [string, number]>) => ItemFacets
   (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): ItemFacets
-} = dual(2, (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): ItemFacets => ({
-  total: A.reduce(categories, 0, (sum, [, count]) => sum + count),
-  category: listed(categories),
-  uom: listed([["EA", 3]]),
-  isActive: listed([["true", 3]]),
-  lotTracked: listed([]),
-  unitCost: { min: O.some(cost[0]), max: O.some(cost[1]) },
-  quantityOnHand: nothing
-}))
+} = dual(2, (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): ItemFacets => {
+  const total = A.reduce(categories, 0, (sum, [, count]) => sum + count)
+  if (total === 0) return emptyFacets
+  return ItemFacets.make({
+    ...emptyFacets,
+    total,
+    category: listed(categories),
+    uom: listed([["EA", total]]),
+    isActive: listed([["true", total]]),
+    lotTracked: listed([["false", total]]),
+    unitCost: { min: O.some(cost[0]), max: O.some(cost[1]) },
+    quantityOnHand: { min: O.some(1), max: O.some(1) }
+  })
+})
 
 describe("the Items table's columns", () => {
   it.effect(
     "keep every cell and heading when the filters' answer differs, and the filters offer the new values",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       let answer = facets([["components", 2]], [1.2, 9.6])
       const registry = yield* registryOnTestClock({
         ...registryStart,
@@ -81,7 +86,7 @@ describe("the Items table's columns", () => {
       }
       expect(registry.get(quickFilterOptions)).toEqual({
         category: [{ label: "components", value: "components", count: 2 }],
-        uom: [{ label: "EA", value: "EA", count: 3 }]
+        uom: [{ label: "EA", value: "EA", count: 2 }]
       })
       expect([column("category")(before).enableColumnFilter, column("category")(before).meta?.variant]).toEqual([
         true,
@@ -129,7 +134,7 @@ describe("the Items table's columns", () => {
 
   it.effect(
     "a viewer's have no pencil",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: { items: { facets: () => Effect.succeed(facets([], [0, 0])) } }

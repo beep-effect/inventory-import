@@ -11,7 +11,10 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { decisionFromFlags, editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -21,8 +24,8 @@ import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredCh
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 
-import type { LinePick, Named, RowDecision, Side } from "../Draft.state.ts"
-import { Keep, sameDecision } from "../Draft.state.ts"
+import type { Named, RowDecision } from "../Draft.state.ts"
+import { Keep, LinePick, Side, sameDecision } from "../Draft.state.ts"
 import { takenPartsSentence } from "../TakeBack.rules.ts"
 import type { LineShown } from "./draftHolds.ts"
 
@@ -38,11 +41,11 @@ const label = (field: string): string =>
 const decided = (decision: RowDecision): string => {
   const parts = [
     ...(isLeftOut(decision) ? ["left out"] : hasKeep(decision) ? ["kept over the other row with its SKU"] : []),
-    ...(decision.stored.kind === "keep"
-      ? ["kept the stored item"]
-      : decision.stored.kind === "replace"
-        ? ["replaced the stored item"]
-        : []),
+    ...StoredChoice.match(decision.stored, {
+      undecided: (): ReadonlyArray<string> => [],
+      keep: () => ["kept the stored item"],
+      replace: () => ["replaced the stored item"]
+    }),
     ...(A.isReadonlyArrayNonEmpty(decision.accepted)
       ? [`accepted the proposal for ${A.join(A.map(decision.accepted, label), ", ")}`]
       : []),
@@ -78,9 +81,17 @@ const mineWords = (change: O.Option<RowDecision>): string =>
 export const rowLabel = (id: string): string => `Row ${Str.replace(/^row-/, "")(id)}`
 
 /** One press a row's line offers: which answer of it stands, and the words on the button. */
-export interface LineAction {
-  readonly keep: Keep
-  readonly label: string
+export class LineAction extends S.Opaque<LineAction, { readonly brand: unique symbol }>()(
+  S.Struct({ keep: Keep, label: S.String }).annotate({
+    identifier: "LineAction",
+    description: "The choice and button label for one decision line"
+  })
+) {}
+export declare namespace LineAction {
+  export interface Encoded {
+    readonly keep: Keep.Encoded
+    readonly label: string
+  }
 }
 
 /** A decision in words, with the server's sentence in brackets where it refused it. */
@@ -89,9 +100,6 @@ const sideWords = (side: Side): string =>
     onNone: () => mineWords(side.decision),
     onSome: (reason) => `${mineWords(side.decision)} (not saved: ${Str.replace(/\.$/, "")(reason)})`
   })
-
-/** A decision the server did not refuse: it can be sent. */
-const isGood = (side: Side): boolean => O.isNone(side.refused)
 
 type RefusedSide = Side & { readonly refused: O.Some<string> }
 const isRefused = (side: Side): side is RefusedSide => O.isSome(side.refused)
@@ -117,7 +125,7 @@ const refusedWords = (sides: ReadonlyArray<RefusedSide>): string =>
  * decision needs an editor, and a decision the server refused is never offered to be sent. While this tab's decision of
  * the row is on its way, nothing is offered: its answer may change what the server holds, and the line says so.
  *
- * @example lineWords({ rowId: "row-12", line, canDecide: false }).actions // [{ keep: Keep.Theirs(), label: "Keep theirs" }]
+ * @example lineWords({ rowId: "row-12", line, canDecide: false }).actions // [{ keep: Keep.cases.Theirs.make({}), label: "Keep theirs" }]
  */
 export const lineWords = (input: {
   readonly rowId: string
@@ -132,14 +140,14 @@ export const lineWords = (input: {
   if (refused.length === sides.length) {
     return {
       text: `${row}:${refusedWords(refused)}${waits}`,
-      actions: O.isSome(going) ? [] : [{ keep: Keep.Theirs(), label: "Dismiss" }]
+      actions: O.isSome(going) ? [] : [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: "Dismiss" })]
     }
   }
   const here = A.findFirst(sides, (side) => side.here)
   // A closed tab's decision that is this tab's too (on the line, or on its way) is read once, as this tab's.
   const mine = O.orElse(
     O.map(
-      O.filter(here, (own) => isGood(own)),
+      O.filter(here, (own) => Side.isGood(own)),
       (own) => own.decision
     ),
     () => going
@@ -162,15 +170,25 @@ export const lineWords = (input: {
         ? ` decided since by someone else or another tab: ${decisionWords(decision)}.`
         : ` saved now: ${decisionWords(decision)}.`
   })
-  const pick = (side: Side, label: string): LineAction => ({ keep: Keep.Side({ decision: side.decision }), label })
+  const pick = (side: Side, label: string): LineAction =>
+    LineAction.make({
+      keep: Keep.cases.Side.make({ decision: side.decision }),
+      label
+    })
   const picks: ReadonlyArray<LineAction> = [
     ...A.flatMap(A.fromOption(here), (side) =>
-      isGood(side) && !canDecide ? [] : [pick(side, isGood(side) && O.isSome(theirs) ? "Use mine" : "Keep this tab's")]
+      Side.isGood(side) && !canDecide
+        ? []
+        : [pick(side, Side.isGood(side) && O.isSome(theirs) ? "Use mine" : "Keep this tab's")]
     ),
     ...A.flatMap(closed, (side, at) =>
-      isGood(side) && canDecide ? [pick(side, several ? `Use closed tab ${at + 1}'s` : "Use the closed tab's")] : []
+      Side.isGood(side) && canDecide
+        ? [pick(side, several ? `Use closed tab ${at + 1}'s` : "Use the closed tab's")]
+        : []
     ),
-    ...(O.isSome(theirs) ? [{ keep: Keep.Theirs(), label: since ? "Keep theirs" : "Keep what is saved" }] : [])
+    ...(O.isSome(theirs)
+      ? [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: since ? "Keep theirs" : "Keep what is saved" })]
+      : [])
   ]
   return {
     text: `${row}:${saved}${own}${A.join(others, "")}${waits}`,
@@ -179,7 +197,7 @@ export const lineWords = (input: {
       ? []
       : A.isReadonlyArrayNonEmpty(picks)
         ? picks
-        : [{ keep: Keep.Theirs(), label: "Keep what is saved" }]
+        : [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: "Keep what is saved" })]
   }
 }
 
@@ -187,26 +205,56 @@ export const lineWords = (input: {
  * What a line asks: whose decision stands where somebody decided the row since, or where what is saved is none of the
  * person's decisions alive and this tab cannot tell who saved it; which tab's; or only to let a refused one go.
  */
-type Asked = "since" | "saved" | "tabs" | "refused"
+const Asked = LiteralKit(["since", "saved", "tabs", "refused"]).annotate({
+  identifier: "Asked",
+  description: "The question a group of decision lines asks"
+})
+type Asked = typeof Asked.Type
 
 const askedBy = (line: LineShown): Asked =>
-  !A.some(line.sides, isGood) ? "refused" : O.isSome(line.theirs) ? (line.since ? "since" : "saved") : "tabs"
+  !A.some(line.sides, Side.isGood)
+    ? Asked.Enum.refused
+    : O.isSome(line.theirs)
+      ? line.since
+        ? Asked.Enum.since
+        : Asked.Enum.saved
+      : Asked.Enum.tabs
 
 /** One press that settles several lines: the words on the button, and a pick on each. */
-export interface LinesAction {
-  readonly label: string
-  readonly picks: ReadonlyArray<LinePick>
+export class LinesAction extends S.Opaque<LinesAction, { readonly brand: unique symbol }>()(
+  S.Struct({ label: S.String, picks: S.Array(LinePick) }).annotate({
+    identifier: "LinesAction",
+    description: "A button label and the picks that settle multiple decision lines"
+  })
+) {}
+export declare namespace LinesAction {
+  export interface Encoded {
+    readonly label: string
+    readonly picks: ReadonlyArray<LinePick.Encoded>
+  }
 }
 
 /** The lines that ask the same: what they ask, each as it is said, and the presses that settle many. */
-export interface LineGroup {
-  readonly asked: Asked
-  readonly lines: ReadonlyArray<{
-    readonly rowId: string
-    readonly text: string
-    readonly actions: ReadonlyArray<LineAction>
-  }>
-  readonly all: ReadonlyArray<LinesAction>
+export class LineGroup extends S.Opaque<LineGroup, { readonly brand: unique symbol }>()(
+  S.Struct({
+    asked: Asked,
+    lines: S.Array(S.Struct({ rowId: S.String, text: S.String, actions: S.Array(LineAction) })),
+    all: S.Array(LinesAction)
+  }).annotate({
+    identifier: "LineGroup",
+    description: "Decision lines that ask the same question and their bulk choices"
+  })
+) {}
+export declare namespace LineGroup {
+  export interface Encoded {
+    readonly asked: Asked
+    readonly lines: ReadonlyArray<{
+      readonly rowId: string
+      readonly text: string
+      readonly actions: ReadonlyArray<LineAction.Encoded>
+    }>
+    readonly all: ReadonlyArray<LinesAction.Encoded>
+  }
 }
 
 /** A press on every line that offers it, where more than one does. */
@@ -214,7 +262,7 @@ const onAll: {
   (words: string): (picks: ReadonlyArray<LinePick>) => ReadonlyArray<LinesAction>
   (picks: ReadonlyArray<LinePick>, words: string): ReadonlyArray<LinesAction>
 } = dual(2, (picks: ReadonlyArray<LinePick>, words: string): ReadonlyArray<LinesAction> =>
-  picks.length > 1 ? [{ label: `${words} for all ${picks.length}`, picks }] : []
+  picks.length > 1 ? [LinesAction.make({ label: `${words} for all ${picks.length}`, picks })] : []
 )
 
 /**
@@ -231,16 +279,16 @@ export const lineGroups = (input: {
 }): ReadonlyArray<LineGroup> => {
   const { canDecide } = input
   const ordered = inFileOrder(input.lines)
-  return A.flatMap(["since", "saved", "tabs", "refused"] as const, (asked): ReadonlyArray<LineGroup> => {
+  return A.flatMap(Asked.literals, (asked): ReadonlyArray<LineGroup> => {
     const of = A.filter(ordered, ([, line]) => askedBy(line) === asked)
     if (!A.isReadonlyArrayNonEmpty(of)) return []
     // A line whose row this tab is still saving offers nothing yet, alone or in one press for many.
     const ready = A.filter(of, ([, line]) => O.isNone(line.going))
-    const theirs = A.map(ready, ([rowId]): LinePick => ({ rowId, keep: Keep.Theirs() }))
+    const theirs = A.map(ready, ([rowId]): LinePick => LinePick.make({ rowId, keep: Keep.cases.Theirs.make({}) }))
     const own = A.flatMap(ready, ([rowId, line]) =>
       A.map(
-        A.filter(line.sides, (side) => canDecide && side.here && isGood(side)),
-        (side): LinePick => ({ rowId, keep: Keep.Side({ decision: side.decision }) })
+        A.filter(line.sides, (side) => canDecide && side.here && Side.isGood(side)),
+        (side): LinePick => LinePick.make({ rowId, keep: Keep.cases.Side.make({ decision: side.decision }) })
       )
     )
     const alls: Record<Asked, ReadonlyArray<LinesAction>> = {
@@ -250,7 +298,7 @@ export const lineGroups = (input: {
       refused: onAll(theirs, "Dismiss")
     }
     const lines = A.map(of, ([rowId, line]) => ({ rowId, ...lineWords({ rowId, line, canDecide }) }))
-    return [{ asked, lines, all: alls[asked] }]
+    return [LineGroup.make({ asked, lines, all: alls[asked] })]
   })
 }
 

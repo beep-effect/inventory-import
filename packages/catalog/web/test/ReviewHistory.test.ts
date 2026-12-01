@@ -42,7 +42,7 @@ import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { followDraft, reviewLocal, reviewState } from "../src/ReviewDraft.atoms.ts"
 import type { SaveAnswer } from "./support/catalog.ts"
-import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
@@ -121,63 +121,73 @@ type Visit = {
   readonly run: (action: Action) => ReviewState
 }
 const visit: {
-  (options: VisitOptions): (id: ImportId) => Visit
-  (id: ImportId, options: VisitOptions): Visit
-} = dual(2, (id: ImportId, options: VisitOptions): Visit => {
-  const server: MutableRef.MutableRef<{ readonly revision: number; readonly decisions: SavedDecisions }> =
-    MutableRef.make<{ readonly revision: number; readonly decisions: SavedDecisions }>({ revision: 0, decisions: {} })
-  const sent: Array<SaveRequest> = []
-  const registry = registryFor({
-    ...registryStart,
-    time: O.some(options.time),
-    endpoints: {
-      imports: {
-        // A read of the import never answers, unless the test says the server answers it with what it holds.
-        get: () =>
-          options.reads === "answered"
-            ? Effect.sync(() => viewAt({ id, revision: server.current.revision, decisions: server.current.decisions }))
-            : Deferred.await(Deferred.makeUnsafe<ImportView>()),
-        // The server takes every save, unless the test says the network loses them: those never answer.
-        decide: (request: { readonly payload: SaveRequest }) => {
-          sent.push(request.payload)
-          if (options.saves === "lost") return Deferred.await(Deferred.makeUnsafe<Saved>())
-          server.current = { ...server.current, revision: server.current.revision + 1 }
-          return Effect.succeed({ revision: server.current.revision, changed: true, notApplied: [], decidedSince: [] })
+  (options: VisitOptions): (id: ImportId) => Effect.Effect<Visit, never, Scope.Scope>
+  (id: ImportId, options: VisitOptions): Effect.Effect<Visit, never, Scope.Scope>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (id: ImportId, options: VisitOptions): Effect.fn.Return<Visit, never, Scope.Scope> {
+    const server: MutableRef.MutableRef<{ readonly revision: number; readonly decisions: SavedDecisions }> =
+      MutableRef.make<{ readonly revision: number; readonly decisions: SavedDecisions }>({ revision: 0, decisions: {} })
+    const sent: Array<SaveRequest> = []
+    const registry = yield* registryOnTime({
+      ...registryStart,
+      time: options.time,
+      endpoints: {
+        imports: {
+          // A read of the import never answers, unless the test says the server answers it with what it holds.
+          get: () =>
+            options.reads === "answered"
+              ? Effect.sync(() =>
+                  viewAt({ id, revision: server.current.revision, decisions: server.current.decisions })
+                )
+              : Deferred.await(Deferred.makeUnsafe<ImportView>()),
+          // The server takes every save, unless the test says the network loses them: those never answer.
+          decide: (request: { readonly payload: SaveRequest }) => {
+            sent.push(request.payload)
+            if (options.saves === "lost") return Deferred.await(Deferred.makeUnsafe<Saved>())
+            server.current = { ...server.current, revision: server.current.revision + 1 }
+            return Effect.succeed({
+              revision: server.current.revision,
+              changed: true,
+              notApplied: [],
+              decidedSince: []
+            })
+          }
         }
+      },
+      signedIn: memberOf(options.member).pipe((who) => Atom.make(who), O.some)
+    })
+    return {
+      registry,
+      sent,
+      /** The server's view is in the tab and the step is drawn. */
+      open: (revision: number, decisions: SavedDecisions) => {
+        server.current = { ...server.current, revision: revision }
+        server.current = { ...server.current, decisions: decisions }
+        registry.set(importView(id), viewAt({ id, revision, decisions }))
+        registry.mount(importViewShown(id))
+        registry.mount(reviewLocal(id))
+        registry.mount(followDraft(id))
+        registry.mount(reviewState(id))
+      },
+      state: () => registry.get(reviewState(id)),
+      /** The person takes a step on the region. */
+      run: (action: Action) => {
+        const next = act({
+          columns: reviewColumns,
+          rows: A.map(["row-2", "row-3"], (rowId, index) => ReviewRow.make({ id: rowId, line: index + 2, cells: {} })),
+          state: registry.get(reviewState(id)),
+          action,
+          recheck: O.none(),
+          fixable: () => false,
+          rejects: false
+        }).state
+        registry.set(reviewState(id), next)
+        return next
       }
-    },
-    signedIn: memberOf(options.member).pipe((who) => Atom.make(who), O.some)
-  })
-  return {
-    registry,
-    sent,
-    /** The server's view is in the tab and the step is drawn. */
-    open: (revision: number, decisions: SavedDecisions) => {
-      server.current = { ...server.current, revision: revision }
-      server.current = { ...server.current, decisions: decisions }
-      registry.set(importView(id), viewAt({ id, revision, decisions }))
-      registry.mount(importViewShown(id))
-      registry.mount(reviewLocal(id))
-      registry.mount(followDraft(id))
-      registry.mount(reviewState(id))
-    },
-    state: () => registry.get(reviewState(id)),
-    /** The person takes a step on the region. */
-    run: (action: Action) => {
-      const next = act({
-        columns: reviewColumns,
-        rows: A.map(["row-2", "row-3"], (rowId, index) => ReviewRow.make({ id: rowId, line: index + 2, cells: {} })),
-        state: registry.get(reviewState(id)),
-        action,
-        recheck: O.none(),
-        fixable: () => false,
-        rejects: false
-      }).state
-      registry.set(reviewState(id), next)
-      return next
     }
-  }
-})
+  })
+)
 
 const labels = (state: ReviewState) => A.map(state.undo, (step) => step.label)
 
@@ -188,7 +198,7 @@ describe("the undo history kept in the browser", () => {
       yield* libraryClockAtTestTime
       const time = yield* testTime
       const id = importNo(60)
-      const first = visit(id, { ...visitStart, time })
+      const first = yield* visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
       expect(labels(first.state())).toEqual([])
@@ -200,7 +210,7 @@ describe("the undo history kept in the browser", () => {
       expect(R.keys(browser.kept)).toHaveLength(1)
 
       // A refresh: another page, the same browser. The server holds the two decisions the person made.
-      const again = visit(id, { ...visitStart, time })
+      const again = yield* visit(id, { ...visitStart, time })
       again.open(12, { "row-2": out, "row-3": out })
       yield* settle
       expect(labels(again.state())).toEqual(labels(left))
@@ -216,14 +226,14 @@ describe("the undo history kept in the browser", () => {
       yield* libraryClockAtTestTime
       const time = yield* testTime
       const id = importNo(61)
-      const first = visit(id, { ...visitStart, time })
+      const first = yield* visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
       first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
       yield* settle
 
       // Somebody else has since put row 2 back and left row 3 out: the kept history ends somewhere else.
-      const again = visit(id, { ...visitStart, time })
+      const again = yield* visit(id, { ...visitStart, time })
       again.open(13, { "row-3": out })
       yield* settle
       expect(labels(again.state())).toEqual([])
@@ -238,7 +248,7 @@ describe("the undo history kept in the browser", () => {
       const time = yield* testTime
       const id = importNo(63)
       // The network loses the save: row 2 is on the screen, kept in this browser, and not on the server.
-      const first = visit(id, { ...visitStart, saves: "lost", time })
+      const first = yield* visit(id, { ...visitStart, saves: "lost", time })
       first.open(10, {})
       yield* settle
       first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
@@ -246,7 +256,7 @@ describe("the undo history kept in the browser", () => {
       expect(first.sent).toEqual([{ madeOn: { "row-2": 10 }, over: {}, set: { "row-2": out }, clear: [] }])
 
       // A refresh. Somebody else has left row 3 out meanwhile: the server holds that, and not row 2.
-      const again = visit(id, { ...visitStart, reads: "answered", time })
+      const again = yield* visit(id, { ...visitStart, reads: "answered", time })
       again.open(13, { "row-3": out })
       yield* settle
       // Both are on the screen: what the server holds, with the person's waiting row over it.
@@ -269,13 +279,13 @@ describe("the undo history kept in the browser", () => {
       yield* libraryClockAtTestTime
       const time = yield* testTime
       const id = importNo(62)
-      const first = visit(id, { ...visitStart, time })
+      const first = yield* visit(id, { ...visitStart, time })
       first.open(10, {})
       yield* settle
       first.run({ type: "leaveOut" as const, rowIds: ["row-2"] })
       yield* settle
 
-      const other = visit(id, { ...visitStart, member: "mem_lee", time })
+      const other = yield* visit(id, { ...visitStart, member: "mem_lee", time })
       other.open(11, { "row-2": out })
       yield* settle
       expect(labels(other.state())).toEqual([])

@@ -55,7 +55,7 @@ export const memberOf = (who: {
  * asked again is counted (`times`) and stays out until `answer` or `fail`.
  *
  * @example const s = sessionStandIn(memberOf({ ...memberStart, id: "mem_dana", account: "mem_dana" }))
- *          const registry = registryFor({ endpoints, signedIn: s.signedIn, asked: s.asked })
+ *          const registry = yield* registryFor({ ...registryStart, endpoints, signedIn: s.signedIn, asked: s.asked })
  */
 export const sessionStandIn = (first: Who) => {
   const out: Array<Deferred.Deferred<Who, Unread>> = []

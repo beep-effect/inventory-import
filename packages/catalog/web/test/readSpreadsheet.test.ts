@@ -6,7 +6,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { CsvFormat } from "@inventory/catalog-domain/Reading/values/CsvFormat.value"
 import type { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
@@ -110,7 +111,8 @@ describe("CSV", () => {
       })
       expect(table.format).toEqual(CsvFormat.make({ delimiter: ";", encoding: "utf-8" }))
       expect(texts(rowAt(table, 2))).toEqual(["BRK-040", "Steel bracket 40 mm", "Each", "120", "2,35"])
-      expect(O.isSome(noteOf(table, "delimiter"))).toBe(true)
+      const delimiter = noteOf(table, "delimiter")
+      assertTrue(O.isSome(delimiter))
     })
   )
 
@@ -450,7 +452,7 @@ describe("Failures a person can act on", () => {
     "wrong type: an old .xls says to save it as .xlsx or CSV",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(fixture("old-format.xls", "old-format.xls"))
-      expect(S.is(FileProblem)(error)).toBe(true)
+      assertTrue(S.is(FileProblem)(error))
       expect(error).toMatchObject({ kind: "wrongType", fileName: "old-format.xls" })
       expect(error.todo).toContain("save it as")
     })
@@ -579,7 +581,8 @@ describe("A file whose name lies about its content", () => {
         file: fixture("utf8-bom.csv", "items.xlsx")
       })
       expect(table.kind).toBe("csv")
-      expect(O.isSome(noteOf(table, "wrongExtension"))).toBe(true)
+      const wrongExtension = noteOf(table, "wrongExtension")
+      assertTrue(O.isSome(wrongExtension))
     })
   )
 })
@@ -606,3 +609,40 @@ describe("The sample files", () => {
     })
   )
 })
+
+it.effect(
+  "reads only positive byte counts at or below the CSV admission limit",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
+    for (const size of [0, 1, maxFileBytes.csv, maxFileBytes.csv + 1]) {
+      // Keep the metadata edge independent of parser load and large fixture allocations.
+      const file = textFile("SKU,Name\nB1,Bolt\n", "stock.csv")
+      const read = file.arrayBuffer.bind(file)
+      let calls = 0
+      Object.defineProperty(file, "size", { value: size })
+      file.arrayBuffer = () => {
+        calls += 1
+        return read()
+      }
+      if (size === 0) {
+        const refused = yield* problemOf({ file, sheet: O.none(), onProgress: () => {} })
+        expect(refused).toEqual(fileProblem.emptyFile({ fileName: file.name }))
+        expect(calls).toBe(0)
+      } else if (size > maxFileBytes.csv) {
+        const refused = yield* problemOf({ file, sheet: O.none(), onProgress: () => {} })
+        expect(refused).toEqual(
+          fileProblem.tooManyBytes({
+            fileName: file.name,
+            bytes: size,
+            limitBytes: maxFileBytes.csv,
+            what: "files"
+          })
+        )
+        expect(calls).toBe(0)
+      } else {
+        const table = yield* readSpreadsheet({ file, sheet: O.none(), onProgress: () => {} }).pipe(Effect.orDie)
+        expect(table.rows).toHaveLength(1)
+        expect(calls).toBe(1)
+      }
+    }
+  })
+)

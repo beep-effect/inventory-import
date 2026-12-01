@@ -12,8 +12,7 @@ import * as S from "effect/Schema"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
-import type { Waiting } from "../src/Draft.state.ts"
-import { Named, Side } from "../src/Draft.state.ts"
+import { Line, Named, Side, Waiting } from "../src/Draft.state.ts"
 import { StoredWaiting, fileNameOf, storedFromText, toStored, toWaiting } from "../src/internal/storedWaiting.ts"
 
 const out = decisionFromFlags({ out: true })
@@ -27,18 +26,21 @@ const side = (parts: Partial<Side>): Side =>
 
 // Rows that wait, a decision taken back with its parts dated and two values seen, and two lines: one refused with
 // what the import holds now, one overtaken with nothing kept of theirs.
-const waiting: Waiting = {
+const waiting = Waiting.make({
   rows: {
     "row-1": side({}),
     "row-2": side({ decision: O.none(), dates: { edits: 3 }, seen: [O.some(kept), O.none()] })
   },
   lines: {
-    "row-3": { sides: [side({ here: false, refused: O.some("Row 3 was removed") })], theirs: O.some(O.some(kept)) },
-    "row-4": { sides: [side({ overtaken: true })], theirs: O.none() }
+    "row-3": Line.make({
+      sides: [side({ here: false, refused: O.some("Row 3 was removed") })],
+      theirs: O.some(O.some(kept))
+    }),
+    "row-4": Line.make({ sides: [side({ overtaken: true })], theirs: O.none() })
   },
   confirms: O.some(2),
   leftOver: O.none()
-}
+})
 
 const waitingText =
   `{"waits":{"row-1":{"decision":{"out":true},"madeOn":4,"seen":[null],"here":true,"overtaken":false,"refused":null},` +
@@ -58,7 +60,7 @@ const waitingUnnamedText =
   `"leftOver":false,"rows":{},"madeOn":{}}`
 
 // Rows a closed import left over: only to be named, with what else was decided of them and what the import holds.
-const leftOver: Waiting = {
+const leftOver = Waiting.make({
   rows: {},
   lines: {},
   confirms: O.some(1),
@@ -69,7 +71,7 @@ const leftOver: Waiting = {
       theirs: { "row-6": O.some(kept) }
     })
   )
-}
+})
 
 const leftOverText =
   `{"confirms":1,"leftOver":true,"rows":{"row-5":{"out":true},"row-6":null},"beside":{"row-5":[{"kept":true},null]},` +

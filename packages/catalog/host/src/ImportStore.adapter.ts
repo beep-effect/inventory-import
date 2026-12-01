@@ -392,6 +392,7 @@ export const ImportStoreD1 = Layer.effect(
     const commit: ImportStoreShape["commit"] = confirming.commit
     const takeBack: ImportStoreShape["takeBack"] = takeBacks.takeBack
     const failed: ImportStoreShape["failed"] = failings.failed
+    const confirmFailed: ImportStoreShape["confirmFailed"] = failings.confirmFailed
     const history: ImportStoreShape["history"] = takeBacks.history
     const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = takeBacks.takeBackCounts
@@ -452,6 +453,7 @@ export const ImportStoreD1 = Layer.effect(
       commit,
       takeBack,
       failed,
+      confirmFailed,
       history,
       takeBackState,
       takeBackCounts,

@@ -12,9 +12,10 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-import * as Tuple from "effect/Tuple"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { stringify } from "@inventory/ui/Json"
@@ -24,7 +25,7 @@ const parsed = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
 const isObject = (value: unknown): value is Readonly<Record<string, unknown>> => P.isObject(value)
 
 /** A number or text of a parsed cell as the text a field holds; nothing for anything else. */
-const textOf = (value: unknown): string => (typeof value === "number" || typeof value === "string" ? `${value}` : "")
+const textOf = (value: unknown): string => (P.isNumber(value) || P.isString(value) ? `${value}` : "")
 
 /** A number as JSON writes it, or the typed text itself when it is no number (the reader then says what is wrong). */
 export const numberOrText = (text: string): number | string => {
@@ -82,6 +83,29 @@ const capture: {
   O.flatMap(O.fromNullOr(expression.exec(text)), (found) => O.fromUndefinedOr(found[1]))
 )
 
+const RecoveredText = S.optionalKey(S.Unknown).pipe(
+  S.decodeTo(S.String, SchemaTransformation.transform({ decode: textOf, encode: (text: string): unknown => text })),
+  S.withDecodingDefaultTypeKey(Effect.succeed(""))
+)
+const RecoveredUnit = S.optionalKey(S.Unknown).pipe(
+  S.decodeTo(
+    DimensionsDraft.fields.unit,
+    SchemaTransformation.transform({
+      decode: (unit) => (unit === "in" ? ("in" as const) : ("cm" as const)),
+      encode: (unit) => unit
+    })
+  ),
+  S.withDecodingDefaultTypeKey(Effect.succeed("cm" as const))
+)
+class RecoveredDimensions extends S.Opaque<RecoveredDimensions, { readonly brand: unique symbol }>()(
+  S.Struct({
+    length: RecoveredText,
+    width: RecoveredText,
+    height: RecoveredText,
+    unit: RecoveredUnit
+  }).annotate({ description: "Loose JSON fields recovered into dimensions form values" })
+) {}
+
 /**
  * Whatever of a dimensions cell can be read: the whole cell when it is JSON, else each measurement found in a cell
  * that was cut off.
@@ -91,30 +115,19 @@ const capture: {
 export const dimensionsDraft = (text: string): DimensionsDraft =>
   O.match(O.filter(parsed(text), isObject), {
     onSome: (value) =>
+      O.match(S.decodeOption(RecoveredDimensions)(value), {
+        onNone: () => DimensionsDraft.make({}),
+        onSome: (recovered) => DimensionsDraft.make(recovered)
+      }),
+    onNone: () =>
       DimensionsDraft.make(
-        {
-          length: textOf(value["length"]),
-          width: textOf(value["width"]),
-          height: textOf(value["height"]),
-          unit: value["unit"] === "in" ? "in" : "cm"
-        },
-        { disableChecks: true }
-      ),
-    onNone: () => {
-      let draft: DimensionsDraft = DimensionsDraft.make({})
-      for (const key of Tuple.make("length", "width", "height")) {
-        O.map(capture(text, new RegExp(`"${key}"\\s*:\\s*"?([^",}\\s]+)`)), (value) => {
-          draft = DimensionsDraft.make({ ...draft, [key]: value }, { disableChecks: true })
+        R.getSomes({
+          length: capture(text, /"length"\s*:\s*"?([^",}\s]+)/),
+          width: capture(text, /"width"\s*:\s*"?([^",}\s]+)/),
+          height: capture(text, /"height"\s*:\s*"?([^",}\s]+)/),
+          unit: O.filter(capture(text, /"unit"\s*:\s*"?([^",}\s]+)/), (unit): unit is "in" => unit === "in")
         })
-      }
-      O.map(
-        O.filter(capture(text, /"unit"\s*:\s*"?([^",}\s]+)/), (unit) => unit === "in"),
-        () => {
-          draft = DimensionsDraft.make({ ...draft, unit: "in" }, { disableChecks: true })
-        }
       )
-      return draft
-    }
   })
 
 export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique symbol }>()(
@@ -153,40 +166,47 @@ export declare namespace VendorDraft {
 
 export const emptyVendor = VendorDraft.make({})
 
+const RecoveredPreferred = S.optionalKey(S.Unknown).pipe(
+  S.decodeTo(
+    S.Boolean,
+    SchemaTransformation.transform({ decode: (value) => value === true, encode: (preferred) => preferred })
+  ),
+  S.withDecodingDefaultTypeKey(Effect.succeed(false))
+)
+class RecoveredVendor extends S.Opaque<RecoveredVendor, { readonly brand: unique symbol }>()(
+  S.Struct({
+    vendor_name: RecoveredText,
+    vendor_sku: RecoveredText,
+    unit_cost: RecoveredText,
+    lead_time_days: RecoveredText,
+    is_preferred: RecoveredPreferred
+  }).annotate({ description: "Loose JSON fields recovered into vendor form values" })
+) {}
+
 const vendorDraft = (value: Readonly<Record<string, unknown>>): VendorDraft =>
-  VendorDraft.make(
-    {
-      name: textOf(value["vendor_name"]),
-      sku: textOf(value["vendor_sku"]),
-      cost: textOf(value["unit_cost"]),
-      lead: textOf(value["lead_time_days"]),
-      preferred: value["is_preferred"] === true
-    },
-    { disableChecks: true }
-  )
+  O.match(S.decodeOption(RecoveredVendor)(value), {
+    onNone: () => emptyVendor,
+    onSome: (vendor) =>
+      VendorDraft.make({
+        name: vendor.vendor_name,
+        sku: vendor.vendor_sku,
+        cost: vendor.unit_cost,
+        lead: vendor.lead_time_days,
+        preferred: vendor.is_preferred
+      })
+  })
 
 /** Fields of one vendor recovered from a cell cut short; missing pieces keep their form's starting values. */
-const vendorFound = (piece: string): VendorDraft => {
-  let draft: VendorDraft = VendorDraft.make(
-    {
-      preferred: /"is_preferred"\s*:\s*true/.test(piece)
-    },
-    { disableChecks: true }
-  )
-  O.map(capture(piece, /"vendor_name"\s*:\s*"([^"]*)/), (name) => {
-    draft = VendorDraft.make({ ...draft, name }, { disableChecks: true })
+const vendorFound = (piece: string): VendorDraft =>
+  VendorDraft.make({
+    ...R.getSomes({
+      name: capture(piece, /"vendor_name"\s*:\s*"([^"]*)/),
+      sku: capture(piece, /"vendor_sku"\s*:\s*"([^"]*)/),
+      cost: O.map(capture(piece, /"unit_cost"\s*:\s*(-?\d+(?:\.\d+)?)/), (value) => `${Number(value)}`),
+      lead: O.map(capture(piece, /"lead_time_days"\s*:\s*(-?\d+(?:\.\d+)?)/), (value) => `${Number(value)}`)
+    }),
+    preferred: /"is_preferred"\s*:\s*true/.test(piece)
   })
-  O.map(capture(piece, /"vendor_sku"\s*:\s*"([^"]*)/), (sku) => {
-    draft = VendorDraft.make({ ...draft, sku }, { disableChecks: true })
-  })
-  O.map(capture(piece, /"unit_cost"\s*:\s*(-?\d+(?:\.\d+)?)/), (cost) => {
-    draft = VendorDraft.make({ ...draft, cost: `${Number(cost)}` }, { disableChecks: true })
-  })
-  O.map(capture(piece, /"lead_time_days"\s*:\s*(-?\d+(?:\.\d+)?)/), (lead) => {
-    draft = VendorDraft.make({ ...draft, lead: `${Number(lead)}` }, { disableChecks: true })
-  })
-  return draft
-}
 
 /**
  * Whatever of a vendors cell can be read: every vendor of a cell that is JSON, else each vendor begun in a cell that

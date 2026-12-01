@@ -120,6 +120,7 @@ const BreakingStore = Layer.effect(
       Effect.suspend(() =>
         MutableRef.get(breaks).takeBack === "before" ? died("the take-back's write failed") : inner.takeBack(write)
       )
+    const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
     const failed: ImportStoreShape["failed"] = (write) =>
       Effect.suspend(() => (MutableRef.get(breaks).line ? died("the failure's line failed") : inner.failed(write)))
     return ImportStore.of({
@@ -152,7 +153,8 @@ const BreakingStore = Layer.effect(
       items,
       commit,
       takeBack,
-      failed
+      failed,
+      confirmFailed
     })
   })
 )
