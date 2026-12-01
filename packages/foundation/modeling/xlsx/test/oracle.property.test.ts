@@ -22,7 +22,7 @@ import * as Str from "effect/String"
 import type { CellObject, WorkSheet } from "xlsx/dist/xlsx.mini.min.js"
 import { SSF, read, utils, write } from "xlsx/dist/xlsx.mini.min.js"
 
-import { Xlsx } from "@beep/xlsx/Xlsx"
+import * as Xlsx from "@beep/xlsx/Xlsx"
 import {
   XlsxBoolean,
   XlsxCell,

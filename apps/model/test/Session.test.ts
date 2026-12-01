@@ -134,6 +134,7 @@ layer(anaUntilAMinuteOn)("the catalog model's Session on the one session lookup"
         CatalogActor.Actor.make({
           organizationId: ana.organizationId,
           memberId: ana.id,
+          name: O.some(ana.name),
           role: ana.role,
           agent: O.none()
         })

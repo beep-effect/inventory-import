@@ -170,10 +170,26 @@ export interface Seen {
   readonly accepted: string
   /** The changed row on Marcus's screen before Dana undid her group. */
   readonly marcusBefore: Judged
+  /** What Dana's screen said once her undo landed, before the reload: the sentence naming the row that stays, or "". */
+  readonly told: string
   readonly after: { readonly Dana: Reloaded; readonly Marcus: Reloaded }
   /** What the pages threw. */
   readonly problems: ReadonlyArray<string>
 }
+
+/**
+ * The sentence said once a group's undo has landed, naming the row Marcus changed (Benjamin, 2026-11-30: "Row 14 was
+ * changed by Dana and stays", said after the undo only).
+ *
+ * @category constants
+ */
+export const staysSentence = /Row \d+ was changed by Marcus Oyelaran and stays/
+
+/** Whether Dana's screen, once her undo landed, said that the row Marcus changed stays. */
+const toldStays = (told: string): boolean => found(staysSentence)(told)
+
+/** What each expectation wants Dana's screen to say once her undo has landed. */
+const wantedTold: Readonly<Record<Expectation, boolean>> = { chosen: true, former: false }
 
 /** One thing an expectation wants: the row, what is said about it, and whether it holds. */
 type Wanted = readonly ["changed" | "untouched", keyof Judged, boolean]
@@ -201,6 +217,11 @@ const wanted: Readonly<Record<Expectation, ReadonlyArray<Wanted>>> = {
  */
 export const differences = (input: { readonly seen: Seen; readonly expect: Expectation }): ReadonlyArray<string> => [
   ...input.seen.problems,
+  ...(toldStays(input.seen.told) === wantedTold[input.expect]
+    ? []
+    : [
+        `Dana's screen after her undo: says the changed row stays is ${!wantedTold[input.expect]}, wanted ${wantedTold[input.expect]}`
+      ]),
   ...A.flatMap(["Dana", "Marcus"] as const, (who) =>
     A.flatMap(wanted[input.expect], ([row, key, value]) => {
       const shows = input.seen.after[who][row][key]
@@ -217,16 +238,16 @@ export const differences = (input: { readonly seen: Seen; readonly expect: Expec
 export const seenText = (seen: Seen): string => Formatter.formatJson(seen, { space: 2 })
 
 /**
- * The first line: the browser, its version, the server's port and the expectation.
+ * The first line: the browser, its version, the server's origin and the expectation.
  *
  * @category rules
  */
 export const headerLine = (input: {
   readonly executablePath: string
   readonly version: string
-  readonly port: number
+  readonly origin: string
   readonly expect: Expectation
-}): string => `two-reviewers  ${input.executablePath} ${input.version}, port ${input.port}, --expect ${input.expect}`
+}): string => `two-reviewers  ${input.executablePath} ${input.version}, ${input.origin}, --expect ${input.expect}`
 
 /**
  * The last line when both screens show what the run expects.

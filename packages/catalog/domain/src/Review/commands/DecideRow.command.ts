@@ -341,6 +341,7 @@ export const decide: {
           holds: change,
           by: actor.memberId,
           actor: actor.memberId,
+          actorName: actor.name,
           ...(O.isSome(redoes) ? { redoes: redoes.value } : {}),
           flags: cmd.flags,
           madeOn: cmd.madeOn

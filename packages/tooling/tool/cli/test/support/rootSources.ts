@@ -40,6 +40,7 @@ export const peopleScreenSource = "packages/access/web/src/People.screen.tsx"
 export const reviewPropsSource = "packages/review/src/internal/schema/props.ts"
 export const viewsSource = "packages/foundation/ui-system/ui/src/Views.component.tsx"
 export const noticesFolder = "packages/catalog/web/src/Notices"
+export const keptNoticesSource = "packages/catalog/web/src/Notices/KeptNotices.component.tsx"
 
 /** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */
 export const workspaceManifestGlobs = ["apps/**/package.json", "packages/**/package.json"] as const

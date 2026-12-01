@@ -10,6 +10,7 @@
   "apps/inventory/src/web/components/app/ThemeToggle.component.tsx": 1,
   "apps/inventory/src/web/lib/Actor.atoms.ts": 1,
   "apps/inventory/src/web/lib/Api.runtime.ts": 1,
+  "apps/inventory/src/web/lib/CatalogViteReads.runtime.ts": 1,
   "apps/inventory/src/web/lib/DevTools.layer.ts": 1,
   "apps/inventory/src/web/lib/Failures.browser.ts": 1,
   "apps/inventory/src/web/lib/Failures.layer.ts": 1,

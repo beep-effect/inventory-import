@@ -159,6 +159,7 @@ export const decide: {
           organizationId: life.state.organizationId,
           change,
           by: actor.memberId,
+          byName: actor.name,
           step: cmd.step,
           patch: cmd.patch,
           rows: cmd.rows,

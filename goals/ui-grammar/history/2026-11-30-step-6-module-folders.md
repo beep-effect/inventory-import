@@ -90,19 +90,23 @@ written no list: `Notices` is listed here, which is what lets the pilot pass.
 `<package>/ledgers/module-folders.json`, keyed by the file's path from the root, each at 1. A stray folder is a line
 a file, not one line for the folder, so each move takes its own line off and a `git mv` carries a line. Its first
 run on this branch found 163 files; the review took off one, `packages/access/web/test/Encoded.types.test.ts`, a
-generated drift test the law no longer reads, so the ledger holds 162:
+generated drift test the law no longer reads, which left 162. `main` moved before the merge (pull requests 411, 413
+and 417, and a runtime file in the app's `lib/`) and added eight: seven in catalog-web (`ColumnMatch.hook.ts`,
+`ColumnMatch.rules.ts`, `MatchNotices.atoms.ts`, `TakeBack.rules.ts`, `UndoStays.rules.ts` and the tests
+`ModelColumnMatch.test.ts` and `UndoStays.test.ts`) and one in the app (`src/web/lib/CatalogViteReads.runtime.ts`).
+The first ledger takes them, so it holds 170:
 
 | Package | Source | Tests | Examples |
 | --- | --- | --- | --- |
-| packages/catalog/web | 28 | 58 | `src/LazyScreen.atoms.ts` (root, no context stem), `test/reviewParity.test.ts` (a test at the test root) |
-| apps/inventory | 27 | 14 | `src/web/lib/Api.runtime.ts` (stray `lib/`), `src/web/components/app/AppSidebar.component.tsx` (stray `components/`) |
+| packages/catalog/web | 33 | 60 | `src/LazyScreen.atoms.ts` (root, no context stem), `test/reviewParity.test.ts` (a test at the test root) |
+| apps/inventory | 28 | 14 | `src/web/lib/Api.runtime.ts` (stray `lib/`), `src/web/components/app/AppSidebar.component.tsx` (stray `components/`) |
 | packages/review | 10 | 13 | `src/ReviewRegion.component.tsx` (root, the review has no context), `test/CountStart.property.test.ts` (a flat test) |
 | packages/access/web | 6 | 6 | `src/People.screen.tsx` (root), `test/AddPerson.form.test.ts` (a flat test) |
 
 Against the decisions' census (about 70 source files, catalog 27, access 6, review 10, app 27; 88 tests, catalog 57,
-app 14, review 13, access 4): the source is 71, one more in catalog-web, where `src/` now holds 30 files beside
-`Notices/` (28 out of place, `Catalog.runtime.ts` and `Catalog.data.ts` allowed); the tests are 91, catalog-web 58
-and access-web 6, because main gained tests in those two since the count. The pilot passes: its seven files under
+app 14, review 13, access 4): the source is 77, six more in catalog-web and one in the app, where catalog-web's
+`src/` now holds 35 files beside `Notices/` (33 out of place, `Catalog.runtime.ts` and `Catalog.data.ts` allowed);
+the tests are 93, catalog-web 60 and access-web 6, because main gained tests in those two since the count. The pilot passes: its seven files under
 `src/Notices/` and its one test, `test/Notices/StoredNotices.test.ts`, are in place; no pilot test is flat.
 
 ## What was proven

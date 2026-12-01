@@ -4,10 +4,13 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
+
+import { absentAsNone } from "@inventory/kernel/Wire"
 
 import { Change } from "../../values/Change.value.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -33,6 +36,10 @@ export class Event extends Domain.Event(
     holds: Change,
     by: S.String,
     actor: S.String,
+    actorName: S.String.pipe(
+      absentAsNone({ description: "The actor’s display name at the press" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     flags: S.String,
     redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" }),
     madeOn: S.Int
@@ -51,6 +58,7 @@ export declare namespace Event {
     readonly holds: number
     readonly by: string
     readonly actor: string
+    readonly actorName?: string
     readonly flags: string
     readonly madeOn: number
     readonly redoes?: number | undefined

@@ -11,7 +11,7 @@ import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import { Csv } from "@beep/csv/Csv"
+import * as Csv from "@beep/csv/Csv"
 import type { CsvFatalFinding } from "@beep/csv/CsvDiagnostic"
 import { CsvFatal, LimitExceeded, TooManyBytes, UnterminatedQuote } from "@beep/csv/CsvDiagnostic"
 import { CsvFixedDelimiter, CsvFixedEncoding, CsvLimits, CsvReadOptions } from "@beep/csv/CsvOptions"

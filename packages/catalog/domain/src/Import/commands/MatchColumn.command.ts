@@ -83,6 +83,7 @@ export const decide: {
         change: s.changes + 1,
         matching: s.matching + 1,
         columns: cmd.columns,
+        byName: actor.name,
         by: actor.memberId
       })
     ]
