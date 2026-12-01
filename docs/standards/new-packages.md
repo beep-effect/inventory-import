@@ -74,9 +74,10 @@ family the command does not offer is a design question for Benjamin, not a copy.
 ## The check
 
 - `bun run --cwd packages/tooling/tool/cli test:slow` runs `test/CreatePackage.slow.test.ts`. It makes one package of
-  every family and layer or kind in a temporary repository, through the command's own task, and runs the 34 laws it
-  lists, the UI grammar's laws in this branch among them (`atom-builds`, `atom-names`, `block-files`, `event-props`,
-  `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands later joins the list),
+  every family and layer or kind in a temporary repository, through the command's own task, and runs the 35 laws it
+  lists, the UI grammar's laws among them (`atom-builds`, `atom-names`, `block-files`, `component-names`,
+  `event-props`, `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands later joins the
+  list),
   `config-sync --check`, the formatter's check, and each package's `check`, `lint` and `test` over them. It does not
   run every task of `bun run check`, nor fallow.
 - A fast test (`test/CreatePackageParity.test.ts`) holds each family's file list and manifest keys (the top-level

@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Step 6, create-package-module: create-package names the first module of a new web or review package"
-description: How bun run beep create-package takes --module for a package with module folders, asking the code laws module-folders asks; what the shell writes and why, the module's data file among it (Benjamin's answer of 2026-11-30); the slow test's 34 laws with nothing set aside; what was proven by breaking it, and what was not checked.
+description: How bun run beep create-package takes --module for a package with module folders, asking the code laws module-folders asks; what the shell writes and why, the module's data file among it (Benjamin's answer of 2026-11-30); the slow test's 35 laws with nothing set aside; what was proven by breaking it, and what was not checked.
 from: goals/ui-grammar
 ---
 
@@ -118,10 +118,10 @@ the 28 laws the slow test ran then; this run's slow test passes 34.
 
 ## The slow test
 
-`test/CreatePackage.slow.test.ts` runs 34 laws: the 27 it ran before this lane, `module-folders`, which the lane's
-first build added, and the six other laws of the UI grammar in this branch that it did not run (`atom-builds`,
-`atom-names`, `event-props`, `pattern-keys`, `props-types`, `words`; `block-files` was there already), a reviewer's
-finding. The web and review packages are made with `--module Prices` and `--module Charts`, and the temporary
+`test/CreatePackage.slow.test.ts` runs 35 laws: the 27 it ran before this lane, `module-folders`, which the lane's
+first build added, the six other laws of the UI grammar it did not run (`atom-builds`, `atom-names`, `event-props`,
+`pattern-keys`, `props-types`, `words`; `block-files` was there already), a reviewer's finding, and
+`component-names`, added when the lane was stacked on its pull request (430). The web and review packages are made with `--module Prices` and `--module Charts`, and the temporary
 repository's app lists `"modules": []`, as the real app does. Nothing is set aside for the two shells any more: the
 lines that held the "holds no file" sentence and failed a clean pass are gone, and `module-folders` passes them clean.
 

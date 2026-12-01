@@ -68,6 +68,7 @@ const laws = [
   "boundaries",
   "cause-string",
   "collections",
+  "component-names",
   "defaults",
   "deprecated-apis",
   "dual",
@@ -339,7 +340,7 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
 })
 
 describe("create-package's empty shell", () => {
-  // Twelve packages, each type-checked twice, linted and tested, and 34 laws: about two minutes on a workstation.
+  // Twelve packages, each type-checked twice, linted and tested, and 35 laws: about two minutes on a workstation.
   it.effect(
     "passes the laws, config-sync, the formatter and its own check, lint and test, for every family and layer",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
