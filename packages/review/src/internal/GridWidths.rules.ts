@@ -69,8 +69,14 @@ export const statusFit = (input: {
   readonly words: ReviewWords
 }): number => {
   // 12 px medium text in a pill: its padding and icon; "Auto-fixed" and the person's tags carry an icon too.
-  const pill = (words: string, icon: boolean) =>
-    (textWidth(words, { medium: true, mono: false }) * 12) / 13 + 12 + (icon ? 16 : 0)
+  const pill: {
+    (icon: boolean): (words: string) => number
+    (words: string, icon: boolean): number
+  } = dual(
+    2,
+    (words: string, icon: boolean): number =>
+      (textWidth(words, { medium: true, mono: false }) * 12) / 13 + 12 + (icon ? 16 : 0)
+  )
   const { words } = input
   let widest = textWidth(words.ready, { medium: false, mono: false })
   for (const view of input.views) {

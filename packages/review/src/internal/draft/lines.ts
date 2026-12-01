@@ -79,7 +79,10 @@ export function sections(input: {
   readonly list: ReadonlyArray<RowView>
   readonly groups: ReadonlyArray<FixGroup>
   readonly problemKinds: ReadonlyArray<ProblemKind>
-  readonly collapsed: (kind: ProblemKind, hasGroups: boolean) => boolean
+  readonly collapsed: {
+    (hasGroups: boolean): (kind: ProblemKind) => boolean
+    (kind: ProblemKind, hasGroups: boolean): boolean
+  }
 }): ReadonlyArray<Entry> {
   return A.flatMap(input.problemKinds, (kind): ReadonlyArray<Entry> => {
     const rows = A.filter(input.list, (view) => O.exists(view.problem, (problem) => problem.kind === kind.id))

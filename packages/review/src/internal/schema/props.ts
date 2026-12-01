@@ -78,7 +78,10 @@ export type ReviewRegionProps = {
   >
   readonly onImport: (result: ImportResult) => void
   /** The person picked a file column for a field. Re-run the review and pass new `columns` and `rows`. */
-  readonly onMatchColumn?: (columnId: string, source: string) => void
+  readonly onMatchColumn?: {
+    (source: string): (columnId: string) => void
+    (columnId: string, source: string): void
+  }
   /**
    * Opens the caller's own screen that says which file column fills each field (and takes a new match). With it the
    * toolbar has a button there, amber while a field has no column.
