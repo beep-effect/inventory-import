@@ -47,6 +47,7 @@ import {
   JavaFound,
   JavaVersion,
   Machine,
+  MachineNotRead,
   RobotRequest,
   RobotResult,
   WorkFileNotWritten,
@@ -73,6 +74,13 @@ const badWrite = PlatformError.badArgument({
   module: "FileSystem",
   method: "writeFile",
   description: "cannot stage the JAR"
+})
+/** What the fake says of a path that is there and may not be read: any failure but a missing path. */
+const unreadableFile = PlatformError.badArgument({ module: "FileSystem", method: "readFile", description: "denied" })
+const unreadableFolder = PlatformError.badArgument({
+  module: "FileSystem",
+  method: "readDirectory",
+  description: "denied"
 })
 const badSpawn = PlatformError.badArgument({
   module: "ChildProcess",
@@ -113,6 +121,10 @@ interface FixtureShape {
   readonly started: Deferred.Deferred<void>
   readonly released: Ref.Ref<number>
   readonly process: Ref.Ref<ProcessMode>
+  /** The paths the fake refuses to read, as a permission error. */
+  readonly unreadable: Ref.Ref<ReadonlyArray<string>>
+  /** Whether the folder of installed Javas is there. */
+  readonly vendorThere: Ref.Ref<boolean>
 }
 
 class Fixture extends Context.Service<Fixture, FixtureShape>()($I`Fixture`) {}
@@ -129,6 +141,8 @@ const fixture = Effect.gen(function* () {
   const started: FixtureShape["started"] = yield* Deferred.make<void>()
   const released: FixtureShape["released"] = yield* Ref.make(0)
   const process: FixtureShape["process"] = yield* Ref.make<ProcessMode>("hang")
+  const unreadable: FixtureShape["unreadable"] = yield* Ref.make<ReadonlyArray<string>>([])
+  const vendorThere: FixtureShape["vendorThere"] = yield* Ref.make(true)
   return Fixture.of({
     operations,
     status,
@@ -140,7 +154,9 @@ const fixture = Effect.gen(function* () {
     allowSpawn,
     started,
     released,
-    process
+    process,
+    unreadable,
+    vendorThere
   })
 })
 
@@ -162,9 +178,14 @@ const fakeHttp = Layer.effect(HttpClient.HttpClient)(
   })
 )
 
+// A path the fake does not hold is asked of the real file system under a folder no machine has, so it is missing as
+// the real one says it: the one read failure that is a miss.
+const nowhere = "/reason-machine-test-nowhere"
+
 const fakeFs = Layer.effect(FileSystem.FileSystem)(
   Effect.gen(function* () {
     const state = yield* Fixture
+    const real = yield* FileSystem.FileSystem
     return FileSystem.makeNoop({
       makeDirectory: (path, options) =>
         Ref.update(state.operations, A.append(Operation.cases.Mkdir.make({ path, options }))).pipe(
@@ -172,13 +193,24 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
         ),
       readDirectory: (directory) =>
         Ref.update(state.operations, A.append(Operation.cases.Directory.make({ path: directory }))).pipe(
-          Effect.as(["zulu-17", "adoptium-21"])
+          Effect.andThen(Effect.zip(Ref.get(state.unreadable), Ref.get(state.vendorThere))),
+          Effect.flatMap(([refused, there]) =>
+            A.contains(refused, directory)
+              ? Effect.fail(unreadableFolder)
+              : there
+                ? Effect.succeed(["zulu-17", "adoptium-21"])
+                : real.readDirectory(`${nowhere}${directory}`)
+          )
         ),
       readFile: (path) =>
         Ref.update(state.operations, A.append(Operation.cases.Read.make({ path }))).pipe(
-          Effect.andThen(Ref.get(state.jarPublished)),
-          Effect.flatMap((published) =>
-            path === cacheJar && published ? Effect.succeed(bytes) : Effect.fail(badWrite)
+          Effect.andThen(Effect.zip(Ref.get(state.jarPublished), Ref.get(state.unreadable))),
+          Effect.flatMap(([published, refused]) =>
+            A.contains(refused, path)
+              ? Effect.fail(unreadableFile)
+              : path === cacheJar && published
+                ? Effect.succeed(bytes)
+                : real.readFile(`${nowhere}${path}`)
           )
         ),
       readFileString: (path) =>
@@ -204,7 +236,7 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
         )
     })
   })
-)
+).pipe(Layer.provide(BunFileSystem.layer))
 
 const probeVersion = Match.type<string>().pipe(
   Match.when("java", () => "21.0.1"),
@@ -354,7 +386,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
 
   it.effect(
     "probes JAVA_HOME, PATH and the sorted vendor installations in order",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture | Path.Path> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, MachineNotRead, Machine | Fixture | Path.Path> {
       const machine = yield* Machine
       const state = yield* Fixture
       const path = yield* Path.Path
@@ -390,7 +422,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
 
   it.effect(
     "preserves nonzero exit codes and treats a failed version probe as absent",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten, Machine | Fixture> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten | MachineNotRead, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.process, "fail")
@@ -408,7 +440,7 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
 
   it.effect(
     "reads and hashes the bytes at the final cache path",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten, Machine | Fixture> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkFileNotWritten | MachineNotRead, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.operations, [])
@@ -423,6 +455,45 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
             bytes: ByteSize.bytes(3)
           })
         )
+      )
+    })
+  )
+
+  it.effect(
+    "refuses a jar that is there and cannot be read, naming the read, where a missing one is a miss",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, MachineNotRead | O.Option<JarFound>, Machine | Fixture> {
+      const machine = yield* Machine
+      const state = yield* Fixture
+      const missing = yield* machine.jar
+      yield* Ref.set(state.jarPublished, true)
+      yield* Ref.set(state.unreadable, [cacheJar])
+      const refused = yield* Effect.flip(machine.jar)
+      expect(missing).toStrictEqual(O.none())
+      expect(refused).toStrictEqual(MachineNotRead.make({ step: "read the jar", cause: unreadableFile }))
+      expect(refusalSentence(refused)).toBe(
+        `The reasoner did not start: the machine could not read the jar: ${Formatter.format(unreadableFile)}. Check that it may be read, then run again.`
+      )
+    })
+  )
+
+  it.effect(
+    "probes no installed Java where their folder is not there, and refuses one that cannot be listed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      MachineNotRead | ReadonlyArray<JavaFound>,
+      Machine | Fixture
+    > {
+      const machine = yield* Machine
+      const state = yield* Fixture
+      yield* Ref.set(state.process, "succeed")
+      yield* Ref.set(state.vendorThere, false)
+      const without = yield* machine.javas
+      yield* Ref.set(state.vendorThere, true)
+      yield* Ref.set(state.unreadable, ["/usr/lib/jvm"])
+      const refused = yield* Effect.flip(machine.javas)
+      expect(A.map(without, (java) => java.where)).toStrictEqual(["/fake/java-home/bin/java", "java"])
+      expect(refused).toStrictEqual(
+        MachineNotRead.make({ step: "list the Java installations", cause: unreadableFolder })
       )
     })
   )
@@ -479,7 +550,11 @@ layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
 
   it.effect(
     "creates the fresh cache recursively before staging and publishing the jar",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | JarNotFetched, Machine | Fixture> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | JarNotFetched | MachineNotRead,
+      Machine | Fixture
+    > {
       const machine = yield* Machine
       const state = yield* Fixture
       const pin = yield* robotPin

@@ -23,7 +23,7 @@ branch from fresh `main` and its own pull request.
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name came with step 3 | agent | done |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law. Branch `schema-unions/step-3-law`: 229 places in 88 files (see "What the law reads") | agent | done |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
-| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 4, 5 and 6 are next | agent | doing |
+| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3, 4, 5 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 6 waits for reference-grade step 6 PR 2 (#601) and lane j (#604) | agent | doing |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | todo |
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
@@ -123,6 +123,21 @@ Field registry holds each field's label, word and whether it is required.
   read the same as on `main`. catalog-web's `reviewActOutcome.ts` and catalog-domain's `refusedConfirm` read them in
   lanes k and h.
 
+Order 5 landed in branch `schema-unions/step-5-domain` (#603). Each schema reads the stored shape it replaces and
+writes the same text back, so no stored column and no lock-held body changed.
+
+- `ActStandingFromUndoneAt` (`values/ActStanding.value.ts`) reads a group act's `undoneAt` as `InForce` (0) or
+  `Undone` with its change. `inForce` and the `undoneAt` field are lock-held, so census lines 43 and 61 wait for step 9.
+- `BelowStateFromText` (`values/Below.value.ts`) reads a row's `below` as `NothingBelow`, `CutBelow` or `SealedBelow`.
+  `CUT` and `below` are read by the lock's bodies and the prover, so lines 16 and 160 wait for step 9.
+- `PlanHistoryFromStored` and `PlanIdsFromText` (`Import/values/ConfirmPlanHistory.value.ts`) read the two plan texts
+  as `RecordedPlans` (accepted and fenced as sets of `PlanId`) or `UnrecordedPlans`. `PlanId` refuses the boundary.
+  The import state keeps its two texts until lane j reads the host's import row through the codec (lines 52 to 58).
+- `ItemInstanceId` (`Item/values/ItemInstance.value.ts`) and `WriteMark` (`Item/values/WritePlace.value.ts`) are
+  `S.TemplateLiteralParser`s: an organization and a SKU, a stream and a sequence. `HeldItems.memory.ts` reads the
+  organization through `ItemInstanceId` (line 68 moved). The take-back saga's `skuOf` (line 73) moves once #601, which
+  changes the lines beside it, is in. The makers (lines 69 and 71) stay for order 6.
+
 ## Lanes (step 6)
 
 Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disableChecks` ledger where it has one
@@ -139,7 +154,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | g | access-domain, access-host, access-web | 18 | 0 | Done: lane g moved 13 and kept 5, three of them for lanes that own the other side (client's member key, better-auth's resolved address and its refusal). alchemy-domain-uptake's people blocks meet the reshaped `MembershipLink` row |
 | h | catalog-domain | 164 | 0 | alchemy-domain-uptake's moves. The lock-held bodies. Done: the lane moved 26 and kept 102, and the unions ledger is empty and gone. Part 1 (Answer, Assistant, `Catalog.memory`, Reading, Review, Row, Staging, Suggestion, `values/`; #579): 11 moved, 39 kept. 16 of the kept wait for step 9's one round: 15 are rule bodies `Catalog.lock.json` holds, or the fields and the `seal` those bodies read, and one is the reply's 0 that goes with them. 10 wait for their readers in catalog-web (lane k), 1 for catalog-host (lane j), and 12 keep their place with a reason in the census. Part 2 (Confirm, Draft, Group, Import, Item, `internal/`; branch `schema-unions/lane-h-import`): 15 moved, 63 kept. 9 of the kept wait for step 9 (lock-held bodies and the fields they read), 7 for the contract's key parsers (shared schemas order 4), and 43 for catalog-host (lane j): the stored rows' codecs and keys (order 6), the confirm plan's history (order 5), the in-memory twins of the host's stores, and the makers the host still calls. 3 wait on a replace case beside the five outcomes, which are Benjamin's, and 1 on `schemaSync` |
 | i | ontology | 18 | 0 | Done in branch `schema-unions/lane-i-ontology`: 12 moved, 6 kept. It adds `Direction`, `LiftRoute` and `LiftRouteFromPath` to `@beep/vocabulary`'s `Pointer.ts` (lane a did not touch that file) |
-| j | catalog-host | 38 | 38 | alchemy-domain-uptake's write side |
+| j | catalog-host | 38 | 0 | alchemy-domain-uptake's write side. PR #604: 7 moved, 31 kept. Moved: the filter operand's and operator's own guards and one `matchOrElse` for a number filter, `WordMatch.match`, the sort kinds as a `Data.taggedEnum`, `ItemsAsRead.guards.skipped` and `DraftStatus.is.*`; the unions ledger is gone. Of the kept, 27 wait for the shared schemas (order 4, #591 open: the outcomes kit and the `Field` registry; order 5; order 6: the host's own stored-row and JSON-column codecs), 2 are storage-port shapes whose union comes with the order-6 codecs (reference-grade step 6, #601, gave those ports only a storage refusal), and 2 are a stored event's field and a guard bind that go with the order-6 codecs. The lane also removed catalog-domain's `Confirmed`, `Decided` and `TookBack` makers (domain census 59, 60 and 66, moved), and restated the 41 domain lines and 1 catalog-web line that said "lane j" with the order or the step that owns them |
 | k | catalog-web | 124 | 53 | ui-grammar. alchemy-domain-uptake. Part 1 (the package's top-level files; branch `schema-unions/lane-k-web`): 18 moved, 34 kept. Of the kept, 10 wait for the shared schemas (order 4: `RowId`'s parser and the refusals closed in the contract; order 6: the stored codecs) and 1 for catalog-host's facet query (lane j). 19 go with their other side: this browser's storage keys, the draft's confirm phase, the import and Items addresses, and `openedOf`'s reads in part 2; `SavedProgress` in `@inventory/review`; the contract's `ColumnCatalog`; and the stored conversation. 4 keep their place with a reason in the census. Part 2 is `internal/` |
 | l | `apps/model`, infra | 15 | 0 | Done in branch `schema-unions/lane-l-model-infra`: 9 moved, 6 kept. infra's `unions` ledger line is off |
 | m | `apps/inventory` | 54 | 0 | Done in branch `schema-unions/lane-m-inventory`: 34 moved (13 of them already on `main` when the lane began) and 20 kept, two for lane f (the client's member key), one for lane c (the theme's schema) and one for ui-grammar step 13 (the preload's page paths) |

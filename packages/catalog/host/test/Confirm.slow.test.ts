@@ -29,7 +29,7 @@ import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.val
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
-import { tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
@@ -236,7 +236,7 @@ layer(stores)("D1 confirm", (it) => {
           audit: line
         })
       )
-      expect(outcome).toEqual(tookBack)
+      expect(outcome).toEqual(TookBack.cases.tookBack.make({}))
       const after = yield* imports.changes(organizationId)
       expect(after).toEqual(A.map(before, (row) => ({ ...row, takenBack: true })))
     })
@@ -410,7 +410,7 @@ layer(stores)("D1 confirm", (it) => {
           audit: auditLine
         })
       )
-      expect(reversed).toEqual(tookBack)
+      expect(reversed).toEqual(TookBack.cases.tookBack.make({}))
       const changes = yield* imports.changes(org)
       expect(
         A.map(

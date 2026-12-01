@@ -10,11 +10,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -45,7 +45,7 @@ import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
-import type { WordMatch } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+import { WordMatch } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { phrase, plan, searchWords, wordsToCheck } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
@@ -77,18 +77,28 @@ const filterColumns: { readonly [K in ItemFilterColumn]: keyof ItemRow } = {
 }
 
 // `text` columns sort ignoring case, so "anchor" sits with "Anchor" and not after every capital letter.
+// How a column is ordered: as text whatever its case, as the number its exact text says (the cost), with the items
+// that have no value after the others whichever way it runs, or as it is stored.
+type SortKind = Data.TaggedEnum<{
+  readonly Text: {}
+  readonly Cost: {}
+  readonly EmptyLast: {}
+  readonly Stored: {}
+}>
+const SortKind = Data.taggedEnum<SortKind>()
+
 const sortColumns: {
-  readonly [K in ItemSortColumn]: { readonly column: keyof ItemRow; readonly text: boolean }
+  readonly [K in ItemSortColumn]: { readonly column: keyof ItemRow; readonly kind: SortKind }
 } = {
-  name: { column: "name", text: true },
-  sku: { column: "sku", text: true },
-  category: { column: "category", text: true },
-  uom: { column: "uom", text: true },
-  unitCost: { column: "unitCost", text: false },
-  quantityOnHand: { column: "quantityOnHand", text: false },
-  reorderPoint: { column: "reorderPoint", text: false },
-  firstReceivedOn: { column: "firstReceivedOn", text: false },
-  createdAt: { column: "createdAt", text: false }
+  name: { column: "name", kind: SortKind.Text() },
+  sku: { column: "sku", kind: SortKind.Text() },
+  category: { column: "category", kind: SortKind.Text() },
+  uom: { column: "uom", kind: SortKind.Text() },
+  unitCost: { column: "unitCost", kind: SortKind.Cost() },
+  quantityOnHand: { column: "quantityOnHand", kind: SortKind.Stored() },
+  reorderPoint: { column: "reorderPoint", kind: SortKind.EmptyLast() },
+  firstReceivedOn: { column: "firstReceivedOn", kind: SortKind.EmptyLast() },
+  createdAt: { column: "createdAt", kind: SortKind.Stored() }
 }
 
 // With no order chosen the page is by code, as the full list is.
@@ -164,9 +174,7 @@ const FilterOperand = S.Union([
   listOperand(operators.inArray),
   listOperand(operators.notInArray),
   rangeOperand(operators.isBetween)
-])
-  .annotate({ description: "An operator paired with the operand shape it needs" })
-  .pipe(S.toTaggedUnion("operator"))
+]).pipe(S.annotate({ description: "An operator paired with the operand shape it needs" }), S.toTaggedUnion("operator"))
 type FilterOperand = typeof FilterOperand.Type
 const readOperand = S.decodeUnknownOption(FilterOperand)
 const emptyOperand = FilterOperand.isAnyOf(["isEmpty", "isNotEmpty"])
@@ -381,13 +389,13 @@ export const ItemStoreD1 = Layer.effect(
       ): Effect.fn.Return<O.Option<Statement.Fragment>, never> {
         const indexed = A.flatMap(
           words,
-          Match.valueTags({ Indexed: (word) => [word.phrase], Contains: () => [], Close: () => [] })
+          WordMatch.match({ Indexed: (word) => [word.phrase], Contains: () => [], Close: () => [] })
         )
         const asText = (word: { readonly patterns: ReadonlyArray<string> }) =>
           Effect.asSome(anyLike(word.patterns, everywhere))
         const texts = yield* Effect.forEach(
           words,
-          Match.valueTags({ Indexed: () => Effect.succeedNone, Contains: asText, Close: asText }),
+          WordMatch.match({ Indexed: () => Effect.succeedNone, Contains: asText, Close: asText }),
           { concurrency: 1 }
         )
         const all = [
@@ -418,7 +426,7 @@ export const ItemStoreD1 = Layer.effect(
         const asText = (word: { readonly patterns: ReadonlyArray<string> }) => anyLike(word.patterns, [column])
         const hits = yield* Effect.forEach(
           words,
-          Match.valueTags({
+          WordMatch.match({
             Indexed: (word) => Effect.succeed(inIndex(org, `${column} : ${word.phrase}`)),
             Contains: asText,
             Close: asText
@@ -456,7 +464,7 @@ export const ItemStoreD1 = Layer.effect(
       (operator: FilterOperator): (column: Statement.Fragment) => O.Option<Statement.Fragment>
       (column: Statement.Fragment, operator: FilterOperator): O.Option<Statement.Fragment>
     } = dual(2, (column: Statement.Fragment, operator: FilterOperator): O.Option<Statement.Fragment> =>
-      operator === "isEmpty"
+      FilterOperator.is.isEmpty(operator)
         ? O.some(sql`(${column} IS NULL OR ${column} = '')`)
         : O.some(sql`(${column} IS NOT NULL AND ${column} <> '')`)
     )
@@ -493,14 +501,16 @@ export const ItemStoreD1 = Layer.effect(
       const { operator } = operand
       if (emptyOperand(operand)) return emptyCondition(column, operator)
       if (equalOperand(operand)) {
-        return O.some(operator === "eq" ? sql`(${column} = ${operand.value})` : sql`(${column} <> ${operand.value})`)
+        return O.some(
+          FilterOperator.is.eq(operator) ? sql`(${column} = ${operand.value})` : sql`(${column} <> ${operand.value})`
+        )
       }
       if (!arrayOperand(operand)) return O.none()
       const json = yield* S.encodeEffect(StringList)(operand.value).pipe(
         ownValue("Items.page: a filter's list of values did not encode as a JSON list")
       )
       return O.some(
-        operator === "inArray"
+        FilterOperator.is.inArray(operator)
           ? sql`(${column} IN (SELECT value FROM json_each(${json})))`
           : sql`(${column} NOT IN (SELECT value FROM json_each(${json})))`
       )
@@ -514,14 +524,16 @@ export const ItemStoreD1 = Layer.effect(
       const { operator } = operand
       if (equalOperand(operand)) {
         return O.map(readFlag(operand.value), (flag) =>
-          operator === "eq" ? sql`(${column} = ${flag})` : sql`(${column} <> ${flag})`
+          FilterOperator.is.eq(operator) ? sql`(${column} = ${flag})` : sql`(${column} <> ${flag})`
         )
       }
       if (!arrayOperand(operand)) return O.none()
       const flags = A.dedupe(A.getSomes(A.map(operand.value, (value) => readFlag(value))))
       if (!A.isReadonlyArrayNonEmpty(flags)) return O.none()
       return O.some(
-        operator === "inArray" ? sql`(${column} IN ${sql.in(flags)})` : sql`(${column} NOT IN ${sql.in(flags)})`
+        FilterOperator.is.inArray(operator)
+          ? sql`(${column} IN ${sql.in(flags)})`
+          : sql`(${column} NOT IN ${sql.in(flags)})`
       )
     })
 
@@ -532,36 +544,30 @@ export const ItemStoreD1 = Layer.effect(
       (column: Statement.Fragment, operand: FilterOperand, read: typeof costFilter): O.Option<Statement.Fragment>
     } = dual(
       3,
-      (column: Statement.Fragment, operand: FilterOperand, read: typeof costFilter): O.Option<Statement.Fragment> => {
-        const { operator } = operand
-        if (FilterOperand.guards.isEmpty(operand)) return O.some(sql`(${column} IS NULL)`)
-        if (FilterOperand.guards.isNotEmpty(operand)) return O.some(sql`(${column} IS NOT NULL)`)
-        if (FilterOperand.guards.isBetween(operand)) {
-          const ends = read.range(operand.value)
-          return O.flatMap(ends, ([from, to]) => {
-            const clauses = [
-              ...O.match(from, { onNone: A.empty, onSome: (cents) => [sql`${column} >= ${cents}`] }),
-              ...O.match(to, { onNone: A.empty, onSome: (cents) => [sql`${column} <= ${cents}`] })
-            ]
-            return A.isReadonlyArrayNonEmpty(clauses) ? O.some(sql`(${sql.and(clauses)})`) : O.none()
-          })
-        }
-        if (arrayOperand(operand)) return O.none()
-        return O.flatMap(read.amount(operand.value), (cents) =>
-          FilterOperator.matchOrElse(
-            operator,
-            {
-              eq: () => O.some(sql`(${column} = ${cents})`),
-              ne: () => O.some(sql`(${column} IS NOT ${cents})`),
-              lt: () => O.some(sql`(${column} < ${cents})`),
-              lte: () => O.some(sql`(${column} <= ${cents})`),
-              gt: () => O.some(sql`(${column} > ${cents})`),
-              gte: () => O.some(sql`(${column} >= ${cents})`)
-            },
-            () => O.none<Statement.Fragment>()
-          )
+      // A list of numbers and a text match are no number filter.
+      (column: Statement.Fragment, operand: FilterOperand, read: typeof costFilter): O.Option<Statement.Fragment> =>
+        FilterOperand.matchOrElse(
+          operand,
+          {
+            isEmpty: () => O.some(sql`(${column} IS NULL)`),
+            isNotEmpty: () => O.some(sql`(${column} IS NOT NULL)`),
+            isBetween: ({ value }) =>
+              O.flatMap(read.range(value), ([from, to]) => {
+                const clauses = [
+                  ...O.match(from, { onNone: A.empty, onSome: (cents) => [sql`${column} >= ${cents}`] }),
+                  ...O.match(to, { onNone: A.empty, onSome: (cents) => [sql`${column} <= ${cents}`] })
+                ]
+                return A.isReadonlyArrayNonEmpty(clauses) ? O.some(sql`(${sql.and(clauses)})`) : O.none()
+              }),
+            eq: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} = ${cents})`),
+            ne: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} IS NOT ${cents})`),
+            lt: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} < ${cents})`),
+            lte: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} <= ${cents})`),
+            gt: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} > ${cents})`),
+            gte: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} >= ${cents})`)
+          },
+          () => O.none<Statement.Fragment>()
         )
-      }
     )
 
     // A filter is read by its column's variant, never by the variant the request claims for it.
@@ -584,17 +590,17 @@ export const ItemStoreD1 = Layer.effect(
       })
     })
 
-    const orderBy = (entry: ItemSort) => {
-      const { column, text } = sortColumns[entry.id]
-      const collate = sql.literal(text ? " COLLATE NOCASE" : "")
+    const orderBy = (entry: ItemSort): Statement.Fragment => {
+      const { column, kind } = sortColumns[entry.id]
       const direction = sql.literal(entry.desc ? "DESC" : "ASC")
       // An item with no reorder point or date has nothing to be ordered by, so it goes after the ones that have
       // one whichever way they run. The cost is exact text, ordered as the number it says.
-      return entry.id === "unitCost"
-        ? sql`CAST(${sql(column)} AS REAL) ${direction}`
-        : entry.id === "reorderPoint" || entry.id === "firstReceivedOn"
-          ? sql`(${sql(column)} IS NULL) ASC, ${sql(column)} ${direction}`
-          : sql`${sql(column)}${collate} ${direction}`
+      return SortKind.$match(kind, {
+        Text: (): Statement.Fragment => sql`${sql(column)} COLLATE NOCASE ${direction}`,
+        Cost: (): Statement.Fragment => sql`CAST(${sql(column)} AS REAL) ${direction}`,
+        EmptyLast: (): Statement.Fragment => sql`(${sql(column)} IS NULL) ASC, ${sql(column)} ${direction}`,
+        Stored: (): Statement.Fragment => sql`${sql(column)} ${direction}`
+      })
     }
 
     // How each search word is compared: a word long enough to be a typo is first looked up as typed, and read
