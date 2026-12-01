@@ -3,8 +3,8 @@
  * first (Benjamin, 2026-11-26: "A second app, apps/model"), and the catalog's (host-14). The stack declares it and binds it to the site's Worker
  * (`packages/infra/src/Inventory.stack.ts`), which is the only way in: it has no `workers.dev` address and no
  * domain (`Address.data.ts`), so neither of its Apis answers on a public address, past the site's cross-site check.
- * `bun run dev` does not run it ("Keep Vite; dev:alchemy beside it"): `bun run dev:alchemy` does, beside the site's
- * Worker, on a port of its own (`Address.data.ts`).
+ * `bun run dev` and `bun run dev:alchemy` run it beside the site's Worker, on a port of its own (`Address.data.ts`);
+ * plain Vite (`bun run --cwd apps/inventory dev`) does not.
  *
  * Who a call acts as is read here (`Session.layer.ts`, on the one session lookup over Better Auth on Alchemy's package,
  * `SignIn.layer.ts`, and the member directory, both on the site's D1 database, which the stack binds: `Bindings.rules.ts`). What
@@ -37,7 +37,7 @@ import { modelRetention } from "./Retention.data.ts"
  * The bindings the stack gives this Worker beyond its own Durable Objects (`Bindings.rules.ts`), from the one entry the stack
  * may import (the boundaries law's row for the model's Worker).
  */
-export { ModelWorkerEnv, modelWorkerEnv } from "./Bindings.rules.ts"
+export { ModelWorkerEnv, ModelWorkerName, modelWorkerEnv } from "./Bindings.rules.ts"
 
 /** The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry. */
 export { Collector, ModelWorkerCollector } from "./Telemetry.layer.ts"

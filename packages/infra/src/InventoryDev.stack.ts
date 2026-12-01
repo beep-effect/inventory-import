@@ -1,7 +1,8 @@
 /**
- * The trial of `alchemy dev` (`bun run dev:alchemy`, goals/alchemy-uptake step 5): the app's own stack on this
- * machine's local providers, for the personal stage `dev_<user>`, the model's Worker and its Durable Objects with it.
- * Beside `bun run dev`, never in place of it (Benjamin, 2026-11-26: "Keep Vite; dev:alchemy beside it").
+ * The app's own stack on this machine's local providers, empty on every start (`bun run dev:alchemy`, first the trial
+ * of goals/alchemy-uptake step 5): for the personal stage `dev_<user>`, the model's Worker and its Durable Objects with
+ * it. The two-reviewers journey starts it, for an empty database each run. `bun run dev` starts the same stack keeping
+ * its data (`InventoryLocal.stack.ts`).
  *
  * Must not break: this entry reaches no account and writes no secret to a file. Its state is in memory, because
  * Alchemy's local state file holds the sign-in secret in plain text, and still does in the Worker's binding record
