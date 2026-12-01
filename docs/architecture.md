@@ -537,7 +537,7 @@ and an app's `src/web/`) each kind's file exports only what its row says it hold
 | `.value.ts` | the one shape it is named for, with its helpers; no component or hook |
 | `.data.ts` | tables of constants, which may name a component but draw no JSX |
 | `.browser.ts` | functions that reach the browser; no constant, schema, hook or component |
-| `.hook.ts` | `use<X>` functions alone |
+| `.hook.ts` | `use<X>` functions, and the React contexts they read (a `createContext` call, or names taken apart from one call beside a `use<X>` name) |
 | `.form.ts` | one form; no component or hook |
 | `.main.ts` | nothing: an entry |
 

@@ -3,8 +3,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest"
 
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { makeBox } from "@inventory/ui/internal/TableSearch.atoms"
 
-import { makeBox } from "../src/internal/TableSearch.atoms.ts"
 import { makeTable } from "./support/Table.twin.ts"
 
 // Atom.debounce schedules the typing pause with setTimeout in effect/reactivity/Atom.ts:2336.

@@ -235,6 +235,50 @@ describe("laws pattern-keys", () => {
     })
   )
 
+  // goals/ui-grammar, step 8: a library opens the kinds others read of the kit and the form package.
+  it.effect(
+    "passes the kit's and the form package's pattern keys, and refuses a kind no library opens",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const kitKeys = {
+        "./package.json": "./package.json",
+        "./*.component": "./src/*.component.tsx",
+        "./*.atoms": "./src/*.atoms.ts",
+        "./*.rules": "./src/*.rules.ts",
+        "./*.browser": "./src/*.browser.ts",
+        "./*.data": "./src/*.data.ts",
+        "./*.hook": "./src/*.hook.ts"
+      }
+      const formKeys = {
+        "./package.json": "./package.json",
+        "./*.rules": "./src/*.rules.ts",
+        "./*.value": "./src/*.value.ts",
+        "./*.runtime": "./src/*.runtime.ts",
+        "./*.atoms": "./src/*.atoms.ts",
+        "./*.browser": "./src/*.browser.ts"
+      }
+      const tree = (kitExports: Readonly<Record<string, string>>): Tree => ({
+        "package.json": root,
+        [`${kit}/package.json`]: manifest({
+          name: "@x/ui",
+          beep: { family: "ui-system", layer: "library" },
+          exports: kitExports
+        }),
+        "packages/foundation/ui-system/form/package.json": manifest({
+          name: "@x/form",
+          beep: { family: "ui-system", layer: "library" },
+          exports: formKeys
+        })
+      })
+      const kept = yield* inTree(tree(kitKeys), inRepository())
+      expect(kept).toEqual([clean({ packages: 2, listed: 0 })])
+      const screen = yield* inTree(tree({ ...kitKeys, "./*.screen": "./src/*.screen.tsx" }), inRepository())
+      expect(screen).toEqual([
+        broken,
+        `err: ${kit}/package.json:15  "./*.screen" is not the pattern key of a kind a library package opens (value, rules, atoms, runtime, data, component, hook, browser; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`
+      ])
+    })
+  )
+
   describe("its ledger", () => {
     const listed = `${web}/src/Upload.state.ts`
     const held: Tree = {

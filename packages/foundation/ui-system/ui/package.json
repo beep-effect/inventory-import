@@ -10,6 +10,12 @@
   ],
   "exports": {
     "./package.json": "./package.json",
+    "./*.component": "./src/*.component.tsx",
+    "./*.atoms": "./src/*.atoms.ts",
+    "./*.rules": "./src/*.rules.ts",
+    "./*.browser": "./src/*.browser.ts",
+    "./*.data": "./src/*.data.ts",
+    "./*.hook": "./src/*.hook.ts",
     "./StorageTwin": "./test/support/Storage.twin.ts",
     "./components/accordion": "./src/components/accordion.tsx",
     "./components/action-bar": "./src/components/action-bar.tsx",

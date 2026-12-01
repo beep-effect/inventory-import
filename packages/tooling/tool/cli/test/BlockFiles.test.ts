@@ -1708,6 +1708,43 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
     ).toEqual([])
   })
 
+  // Benjamin, 2026-11-30: "a hook file also holds the React contexts its hooks read". The syntax tells a context by a
+  // call of createContext, or by a name destructured from a call beside a use<X> name; beside no hook it is a value.
+  it("passes the React contexts a hook file's hooks read, and refuses them in a hook file with no hook", () => {
+    const hook = "packages/shop/web/src/Form.hook.ts"
+    expect(
+      said(
+        hook,
+        "export const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()\n",
+        {}
+      )
+    ).toEqual([])
+    expect(
+      said(
+        hook,
+        'import { createContext } from "react"\nexport const FormContext = createContext(null)\nexport const useForm = () => 1\n',
+        {}
+      )
+    ).toEqual([])
+    expect(refused(hook, "export const { fieldContext, formContext } = createFormHookContexts()\n", {})).toEqual([
+      "fieldContext",
+      "formContext"
+    ])
+    expect(
+      refused(hook, 'import { createContext } from "react"\nexport const FormContext = createContext(null)\n', {})
+    ).toEqual(["FormContext"])
+    expect(refused(hook, "export const useForm = () => 1\nexport const limit = 3\n", {})).toEqual(["limit"])
+  })
+
+  it("sends a lowercase context a component file exports beside a hook to the hook file", () => {
+    expect(
+      said("packages/shop/web/src/Row.component.tsx", "export const { rowContext, useRow } = createRowContexts()\n", {})
+    ).toEqual([
+      "  packages/shop/web/src/Row.component.tsx:1 exports rowContext, a React context, which its kind's file does not hold (it holds React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props): move it to Row.hook.ts, beside this file, which holds use<X> functions, each a React hook, and the React contexts they read",
+      "  packages/shop/web/src/Row.component.tsx:1 exports useRow, a hook, which its kind's file does not hold (it holds React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props): move it to Row.hook.ts, beside this file, which holds use<X> functions, each a React hook, and the React contexts they read"
+    ])
+  })
+
   it("says a .data.ts that holds JSX could not be read, since a .ts is parsed without JSX", () => {
     expect(
       A.map(

@@ -17,6 +17,10 @@
  *   is rule `state`'s (a hand-on of a web state file counts as a named pick) and is not read here.
  * - `component`: in a `.tsx`, a component the one finder finds at the top of the module (`uiComponentsCode.ts`).
  * - `hook`: a name that starts `use` and a capital (`useContentWidth`), whatever makes it.
+ * - `context`: a React context, as far as the syntax tells one in a file that also exports a hook: a call of
+ *   `createContext` (`React.createContext(…)` too), or a name that is no hook destructured from a call beside a hook
+ *   (`const { fieldContext, useFieldContext } = createFormHookContexts()`). In a file that exports no hook it is a
+ *   `value`.
  * - `function`: a function declaration, an arrow or a function expression, or a call of `dual`, `flow`, `Effect.fn` or
  *   `Effect.fnUntraced` (`Effect.fn("x")(…)` too). One whose body draws JSX is `jsx`.
  * - `schema`: a call or a member of a namespace imported from `effect/Schema` whose name is a schema's (a capital, or
@@ -53,7 +57,10 @@
  *   accessor) is not read.
  * - `browser`: a constant, a schema, a hook, JSX. Whether a function answers an Option or an Effect needs the
  *   type-checker.
- * - `hooks` (`.hook.ts`): every export that is not a hook (`use<X>` by its own name, a default export too).
+ * - `hooks` (`.hook.ts`): every export that is neither a hook (`use<X>` by its own name, a default export too) nor a
+ *   React context its hooks read (explorations/module-taxonomy, 2026-11-30, "a hook file also holds the React contexts
+ *   its hooks read"). What passes as a context is what the syntax tells (`context` above): whether its hooks read it
+ *   needs the type-checker, and passes. Every other row reads a `context` as the `value` it is to them.
  * - `form`: a hook, JSX, a component. "One form" is decision 37's parity test's, not this rule's.
  * - `entry` (`.main.ts`): every export.
  * - `machine` (a web `.state.ts`): nothing here; rule `state` reads it.
@@ -101,6 +108,7 @@ export const ExportForm = LiteralKit([
   "handedOn",
   "component",
   "hook",
+  "context",
   "function",
   "schema",
   "jsx",
@@ -122,6 +130,7 @@ export declare namespace ExportForm {
     | "handedOn"
     | "component"
     | "hook"
+    | "context"
     | "function"
     | "schema"
     | "jsx"
@@ -284,6 +293,12 @@ const makesFunction = (call: Node): boolean => {
   return isNode(callee) && callee.type === "CallExpression" && makesFunction(callee)
 }
 
+/** Whether a call makes a React context: `createContext(…)`, or `React.createContext(…)`. */
+const makesContext = (call: Node): boolean => {
+  const callee = unwrapped(call["callee"])
+  return identifierOf(callee) === "createContext" || O.contains(propertyOf(callee), "createContext")
+}
+
 /** Whether a node draws JSX anywhere in it. */
 const drawsJsx = (node: Node): boolean =>
   A.some(nodesOf(node), (one) => one.type === "JSXElement" || one.type === "JSXFragment")
@@ -335,6 +350,7 @@ const formOfValue: {
   if (value.type === "ClassDeclaration" || value.type === "ClassExpression")
     return isTaggedError(value["superClass"]) ? "error" : isSchema(value["superClass"], names) ? "schema" : "value"
   if (value.type === "CallExpression" && makesFunction(value)) return "function"
+  if (value.type === "CallExpression" && makesContext(value)) return "context"
   if (isSchema(value, names)) return "schema"
   if (drawsJsx(value)) return "jsx"
   return isConstant(value) ? "constant" : "value"
@@ -365,14 +381,23 @@ const localsOf: {
     return A.flatMap(nodes(declaration["declarations"]), (declarator) =>
       O.match(child(declarator, "id"), {
         onNone: () => [],
-        onSome: (id) =>
-          A.map(boundBy(id), (bound) => ({
-            name: nameOf(bound),
-            start: bound.start,
-            // A destructuring's names are parts of a value, which the syntax cannot tell.
-            form: id.type === "Identifier" ? formOfValue(declarator["init"], names) : "value",
+        onSome: (id) => {
+          const bound = boundBy(id)
+          // A destructuring's names are parts of a value, which the syntax cannot tell; but one destructured from a
+          // call beside a hook is a context those hooks read (`createFormHookContexts()`).
+          const init = unwrapped(declarator["init"])
+          const besideHook =
+            id.type !== "Identifier" &&
+            isNode(init) &&
+            init.type === "CallExpression" &&
+            A.some(bound, (one) => /^use[A-Z]/.test(nameOf(one)))
+          return A.map(bound, (one) => ({
+            name: nameOf(one),
+            start: one.start,
+            form: id.type === "Identifier" ? formOfValue(declarator["init"], names) : besideHook ? "context" : "value",
             type
           }))
+        }
       })
     )
   return O.match(child(declaration, "id"), {
@@ -552,9 +577,17 @@ export const uiExportsOf = ({
           ? "hook"
           : found.form
 
+  const found = A.map(A.flatMap(body, exportsOf), (one) => ({ ...one, form: named(one) }))
+  // A context is one only beside the hooks that read it: in a file that exports no hook it is a value.
+  const besideHooks = A.some(found, (one) => one.form === "hook")
   return A.sort(
-    A.map(A.flatMap(body, exportsOf), (found) =>
-      UiExport.make({ name: found.name, line: lineAt(found.start), form: named(found), from: found.from })
+    A.map(found, (one) =>
+      UiExport.make({
+        name: one.name,
+        line: lineAt(one.start),
+        form: one.form === "context" && !besideHooks ? unknownValue : one.form,
+        from: one.from
+      })
     ),
     byLine
   )
@@ -603,12 +636,14 @@ export const refusedIn: {
   if (holds === "entry") return true
   if (exported.form === "handedOn")
     return O.exists(O.flatMap(exported.from, kindOfSpecifier), (kind) => kind !== ending && kind !== "state")
-  if (holds === "hooks") return exported.form !== "hook"
+  if (holds === "hooks") return exported.form !== "hook" && exported.form !== "context"
+  // Outside a hook file a context is the value the syntax cannot tell.
+  const form = exported.form === "context" ? unknownValue : exported.form
   // A capitalised value a screen or a component file exports may be a component the syntax does not show: an opaque
   // call, or a value that draws JSX the finder does not name (a flat compound, `Object.assign(() => <tr />, { Cell })`).
-  if (holds === "components" && (exported.form === "value" || exported.form === "jsx"))
+  if (holds === "components" && (form === "value" || form === "jsx"))
     return !/^[A-Z]/.test(exported.name) && exported.name !== "default"
-  return A.contains(refusedForms[holds], exported.form)
+  return A.contains(refusedForms[holds], form)
 })
 
 /**

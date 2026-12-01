@@ -8,6 +8,11 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./*.rules": "./src/*.rules.ts",
+    "./*.value": "./src/*.value.ts",
+    "./*.runtime": "./src/*.runtime.ts",
+    "./*.atoms": "./src/*.atoms.ts",
+    "./*.browser": "./src/*.browser.ts",
     "./Form": "./src/Form.ts",
     "./FormHook": "./src/FormHook.component.tsx"
   },

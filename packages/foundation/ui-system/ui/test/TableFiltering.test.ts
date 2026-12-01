@@ -5,8 +5,8 @@ import { filterFn_includesString } from "@tanstack/react-table"
 import { expect, it } from "vitest"
 
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { everyWord } from "@inventory/ui/internal/ListSearch.rules"
 
-import { everyWord } from "../src/internal/ListSearch.rules.ts"
 import { filterFixture } from "./support/Filter.fixture.ts"
 import { makeTable } from "./support/Table.twin.ts"
 
