@@ -23,7 +23,7 @@ branch from fresh `main` and its own pull request.
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name came with step 3 | agent | done |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law. Branch `schema-unions/step-3-law`: 229 places in 88 files (see "What the law reads") | agent | done |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
-| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3, 4, 5 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 6 is moving in parts (see "Order 6 in parts") | agent | doing |
+| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3, 4, 5, 6 and 7 landed (6 in parts, see "Order 6 in parts"); order 1 waits for the move of `Wire.schema.ts` into `@beep/schema`, which has decisions and no goal yet | agent | doing [history](history/2026-12-01-step-5.md) |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | doing [history](history/2026-12-01-step-7-cli.md) |
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
@@ -141,6 +141,27 @@ catalog-host, 41 in catalog-domain and 6 in catalog-web.
     stream and number as the D1 marker row is keyed, so no `stream:seq` text is made (catalog-domain 23, 69).
   - `withFields` spreads `ItemFields` without its SKU over the stored item (catalog-domain 156).
   - `itemKeyOf` (71) is kept: the aggregate's `keyOf` needs the text at once, and `ItemInstanceId` reads it back.
+- **Part 6e** (#633) gives the version a create stamps on an item one schema: `CreateVersion` reads
+  `confirm/row/part` into a `CreatedRow`, and `CreateItems` and `TakeBackItems` encode it instead of joining text
+  (catalog-domain 67, 75).
+- **Part 6f** (#635) makes the memory twin's paired options one each: an item's `updated` (who and when) and a
+  confirm's `takeBack` (who, when and the three counts) (catalog-domain 153, 154).
+- **Part 6g** (#636) tells a draft's activity lines apart by `kind` (`upload`, `import`, `match`) with
+  `DraftActivityLine`, a tagged union on a `LiteralKit` (catalog-domain 22).
+- **Part 6h** (#638) makes a draft's confirm stamp one option: `confirmed` is a `DraftStamp` (who and when) read
+  with `S.fromJsonString` from one column the host builds (catalog-domain 47, 157). Lines 62 and 63 stay kept: the
+  draft's status does not govern the stamp, and `takenBackFrom` is a revision, not a sentinel.
+- **Part 6i** (the closing pull request) makes the upload twin's `Upload`, `MemUpload`, `Draft` and `MemDraft` with
+  their checks on (catalog-domain 159), and gives every line order 6 kept its reason:
+  - The model lock holds the `DraftFact` event fields the draft readers decode at use (catalog-domain 15, 18, 19)
+    and `ImportConfirmed.plan` (77); step 9 is Benjamin's.
+  - The model prover reads the plan history only as text with `Str` predicates, and cannot read `Schema.is` of a
+    pattern: a decoded history makes its proofs "short lists only" (catalog-domain 52 to 58).
+  - The host's draft store compares the decision as JSON text in SQL, so the twin compares the same text (150).
+  - Storage ports and their twins stay as the host stores them (37, 42, 74, 148, 155). Two premises were wrong:
+    `decidedByName` is none for a person's change too (36), and a batch's counts and take-back are independent (42).
+  - catalog-web's eight (2, 16, 18, 19, 25, 28, 91, 114) run in pure, synchronous code where `schemaSync` refuses
+    a sync codec, keep a shape stored in the browser, or are written once with no second reader.
 - **The last part** (branch `schema-unions/step-5-order-6-host-last`, built on 6b, after #612) moves lines 12, 32, 36
   and 37:
   - `Acting.ofMember` names who acts.
@@ -302,8 +323,8 @@ signed in as Dana Whitfield:
 None for step 3 since 2026-12-01: reference-grade's `disableChecks` law (decision 7) is on `main` (#489), and step 3
 landed `unions:check` with its ledger. A lane takes its package's lines off that ledger.
 
-Order 1 of the shared schemas waits for the move of `Wire.schema.ts` into `@beep/schema`. That move has decisions
-and no goal yet.
+Step 5 waits only for order 1, and order 1 waits for the move of `Wire.schema.ts` into `@beep/schema`. That move
+has decisions and no goal yet. Order 6 is finished (parts 6a to 6i).
 
 ## What was checked for this packet
 
