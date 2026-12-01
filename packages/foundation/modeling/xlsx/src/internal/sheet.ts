@@ -49,6 +49,7 @@ import {
   FormatNotShown,
   FormulaWithoutResult,
   LimitExceeded,
+  MalformedPart,
   RowOutOfOrder,
   UnknownStyle,
   UnreadableCell,
@@ -56,13 +57,13 @@ import {
 } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxReadOptions } from "../XlsxOptions.schema.ts"
 import { XlsxSheetOutline } from "../XlsxRead.schema.ts"
-import { MAX_SERIAL, XlsxSerial } from "../XlsxSerial.schema.ts"
+import { XlsxSerial, maxSerialOf } from "../XlsxSerial.schema.ts"
 import { XlsxRow, XlsxSheetCount, XlsxSheetInfo } from "../XlsxWorkbook.schema.ts"
 import { stop } from "./container.ts"
 import { shifted } from "./formula.ts"
 import { $XlsxId } from "./identity.ts"
 import type { XmlEvent } from "./ooxml.ts"
-import { isTrue, localName, unescaped } from "./ooxml.ts"
+import { isTrue, localName, unescaped, writtenCellChars } from "./ooxml.ts"
 import { serialOf } from "./serial.ts"
 import { detached } from "./trusted.ts"
 import type { StyleFormat } from "./workbookPart.ts"
@@ -132,7 +133,10 @@ const XmlBoolean = S.Trim.pipe(
 )
 const decodeNumber = S.decodeOption(XmlNumber)
 const decodeBoolean = S.decodeOption(XmlBoolean)
-const isoDate = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?Z?)?$/
+const isoDate = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?Z?)?$/
+/** A shared-text index as a cell writes it: whole decimal digits, nothing else (a blank is no index, not 0). */
+const sharedIndex = /^\d+$/
+
 const shortDate: StyleFormat = styleOf(XlsxNumberFormat.shortDate)
 const blank = XlsxBlank.make({})
 const yes = XlsxBoolean.make({ value: true })
@@ -207,7 +211,7 @@ export class SheetReader {
   private readonly inCell = MutableRef.make(false)
   private readonly cellColumn = MutableRef.make(0)
   private readonly cellType = MutableRef.make<CellType>("n")
-  private readonly cellStyle = MutableRef.make(-1)
+  private readonly cellStyle = MutableRef.make<O.Option<number>>(O.none())
   private readonly cellReference = MutableRef.make("")
   private readonly target = MutableRef.make<"" | "v" | "f" | "t">("")
   private readonly targetDepth = MutableRef.make(-1)
@@ -352,11 +356,22 @@ export class SheetReader {
     this.failedRef.current = O.some(stop(LimitExceeded.make({ limit, path: Str.slice(0, 1024)(this.path) })))
   }
 
+  /** The part is not what the workbook says it is: the read stops with the part named. */
+  private refuse(problem: MalformedPart["problem"]): void {
+    this.failedRef.current = O.some(stop(MalformedPart.make({ path: Str.slice(0, 1024)(this.path), problem })))
+  }
+
   private readonly start: {
     (attributes: Readonly<Record<string, string>>): (name: string) => void
     (name: string, attributes: Readonly<Record<string, string>>): void
   } = dual(2, (name: string, attributes: Readonly<Record<string, string>>): void => {
     const depth = this.depth.current
+    // The part a workbook names as a sheet opens with <worksheet>, in any prefix; anything else is not a sheet, and
+    // reading it as an empty one would show a sheet the file does not have. Every reader of a sheet comes here.
+    if (depth === 1) {
+      if (name !== "worksheet") this.refuse("notAWorksheet")
+      return
+    }
     if (this.skipDepth.current !== -1) return
     if (depth === 2) {
       this.section.current = name
@@ -478,7 +493,7 @@ export class SheetReader {
     this.cellReference.current = written ?? ""
     this.cellType.current = O.getOrElse(R.get(cellTypeByName, attributes["t"] ?? "n"), (): CellType => "n")
     const style = attributes["s"]
-    this.cellStyle.current = style === undefined ? -1 : Number(style)
+    this.cellStyle.current = style === undefined ? O.none() : O.some(Number(style))
     this.hasValue.current = false
     this.valueText.current = ""
     this.hasInline.current = false
@@ -489,17 +504,15 @@ export class SheetReader {
   }
 
   private styleFormat(address: () => XlsxAddress): StyleFormat {
-    if (this.cellStyle.current === -1) return this.styles[0] ?? generalStyle
-    const style = this.styles[this.cellStyle.current]
+    // No `s` is style 0; a written `s` is the style it names, and one the workbook lacks (-1, a fraction, past the
+    // last style) is read as General with a warning. The warning names a whole index it can hold, else 0.
+    if (O.isNone(this.cellStyle.current)) return this.styles[0] ?? generalStyle
+    const index = this.cellStyle.current.value
+    const whole = Number.isSafeInteger(index) && index >= 0
+    const style = whole ? this.styles[index] : undefined
     if (style !== undefined) return style
-    if (A.isReadonlyArrayNonEmpty(this.styles) || this.cellStyle.current !== 0) {
-      this.warn(
-        UnknownStyle.make({
-          sheet: this.sheet,
-          address: address(),
-          style: Number.isInteger(this.cellStyle.current) && this.cellStyle.current >= 0 ? this.cellStyle.current : 0
-        })
-      )
+    if (A.isReadonlyArrayNonEmpty(this.styles) || index !== 0) {
+      this.warn(UnknownStyle.make({ sheet: this.sheet, address: address(), style: whole ? index : 0 }))
     }
     return generalStyle
   }
@@ -535,7 +548,7 @@ export class SheetReader {
     let style = this.styleFormat(address)
     let value: XlsxValue = blank
     const raw = this.hasInline.current ? this.inlineText.current : this.valueText.current
-    if (raw.length > this.limits.maxCellChars) {
+    if (raw.length > writtenCellChars(this.limits.maxCellChars) || unescaped(raw).length > this.limits.maxCellChars) {
       this.fail("cellChars")
       return
     }
@@ -558,8 +571,8 @@ export class SheetReader {
         this.cellType.current,
         {
           s: () => {
-            const index = Number(Str.trim(raw))
-            const text = Number.isInteger(index) && index >= 0 ? this.strings[index] : undefined
+            const written = Str.trim(raw)
+            const text = sharedIndex.test(written) ? this.strings[Number(written)] : undefined
             return text === undefined
               ? unreadable("sharedString")
               : XlsxText.make({ kind: "Text", text }, { disableChecks: true })
@@ -571,20 +584,29 @@ export class SheetReader {
           },
           e: (): XlsxValue => (S.is(XlsxErrorCode)(raw) ? XlsxError.make({ code: raw }) : unreadable("errorCode")),
           d: () => {
-            const serial = O.flatMap(Str.match(isoDate)(Str.trim(raw)), (found) =>
-              serialOf({
-                parts: {
-                  year: Number(found[1]),
-                  month: Number(found[2]),
-                  day: Number(found[3]),
-                  hour: Number(found[4] ?? "0"),
-                  minute: Number(found[5] ?? "0"),
-                  second: Number(found[6] ?? "0")
-                },
-                date1904: this.date1904
-              })
+            // A clock past 23:59:59 is no time of day: it would roll into another valid-looking date, so it is
+            // unreadable. The fraction of a second is kept: rounding it is the format's to do, when it renders.
+            const serial = O.flatMap(
+              O.filter(
+                Str.match(isoDate)(Str.trim(raw)),
+                (found) =>
+                  Number(found[4] ?? "0") <= 23 && Number(found[5] ?? "0") <= 59 && Number(found[6] ?? "0") <= 59
+              ),
+              (found) =>
+                serialOf({
+                  parts: {
+                    year: Number(found[1]),
+                    month: Number(found[2]),
+                    day: Number(found[3]),
+                    hour: Number(found[4] ?? "0"),
+                    minute: Number(found[5] ?? "0"),
+                    second: Number(found[6] ?? "0") + Number(`0${found[7] ?? ""}`)
+                  },
+                  date1904: this.date1904
+                })
             )
-            if (O.isNone(serial) || serial.value > MAX_SERIAL) return unreadable("date")
+            if (O.isNone(serial) || serial.value > maxSerialOf(this.date1904 ? "1904" : "1900"))
+              return unreadable("date")
             if (!style.dated) style = shortDate
             return XlsxDate.make({ kind: "Date", serial: serial.value }, { disableChecks: true })
           }
@@ -596,7 +618,7 @@ export class SheetReader {
           const decoded = decodeNumber(raw)
           if (O.isNone(decoded)) return unreadable("number")
           const number = decoded.value
-          return style.dated && S.is(XlsxSerial)(number)
+          return style.dated && S.is(XlsxSerial)(number) && number <= maxSerialOf(this.date1904 ? "1904" : "1900")
             ? XlsxDate.make({ kind: "Date", serial: number }, { disableChecks: true })
             : XlsxNumber.make({ kind: "Number", value: number }, { disableChecks: true })
         }
