@@ -2,7 +2,10 @@
  * A confirm names the revision of the draft its screen showed, and the server writes it only while the draft is
  * still at that revision (DECISIONS.md: "Refuse, show, confirm again"). What must not break: a confirm made on an
  * older picture writes nothing at all, not an item and not the confirming person's own unsent rows, so nothing is
- * imported that was not on screen and nobody's decision is overwritten. On the real handlers and SQL, a fresh D1.
+ * imported that was not on screen and nobody's decision is overwritten. Of two presses on one picture, the confirm
+ * batch's condition keeps D1 to one confirm's rows and the model's refusal (`NotOpen`) keeps its record to one; the
+ * model's half alone is the story "two presses of Confirm on the same picture" in `Review.story.test.ts`. On the real
+ * handlers and SQL, a fresh D1.
  *
  * @packageDocumentation
  */
@@ -238,10 +241,11 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
   )
 
   it.effect(
-    "of two confirms of the same picture sent at once, one writes and the other is told so",
+    "two presses of Confirm on the same picture, sent at once: the model records one confirm, one press is answered and the other told it is already imported, and D1 holds one confirm's rows",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | S.SchemaError
+      | SqlError.SqlError
       | FileProblem
       | Forbidden
       | NotSignedIn
@@ -250,34 +254,47 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
-      TestApiNeeds<"imports" | "items">
+      TestApiNeeds<"imports" | "items"> | Models | SqlClient.SqlClient
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_twice.csv")) }).pipe(marcus)
       const before = (yield* client.items.list().pipe(marcus)).length
-      const confirm = Effect.result(
-        client.imports
-          .commit({
-            params: { id: staged.id },
-            payload: ConfirmRequest.make(
-              { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(marcus)
+      // Two tabs on the same picture, each its own press: two command ids, two plans staged for the same change.
+      const presses = A.map([0, 1], () =>
+        ConfirmRequest.make(
+          { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+          { disableChecks: true }
+        )
       )
-      const answers = yield* Effect.all([confirm, confirm], { concurrency: 2 })
+      const answers = yield* Effect.forEach(
+        presses,
+        (payload) => Effect.result(client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus)),
+        { concurrency: 2 }
+      )
       const passed = A.filter(answers, Result.isSuccess)
       const failed = A.filter(answers, Result.isFailure)
       expect([passed.length, A.map(failed, (answer) => S.is(AlreadyImported)(answer.failure))]).toEqual([1, [true]])
       const passedAnswerOption = A.head(passed)
       assertTrue(O.isSome(passedAnswerOption), "expected passedAnswer to be present")
-      const passedAnswer = passedAnswerOption.value
-      const madeOption = passedAnswer.success.result
+      const madeOption = passedAnswerOption.value.success.result
       assertTrue(O.isSome(madeOption), "expected made to be present")
-      const made = madeOption.value
-      expect(made.created).toBe(25)
+      expect(madeOption.value.created).toBe(25)
+
+      // The model recorded one confirm, of one of the two presses, and wrote its items once: it refused the other.
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
+      expect(A.map(events, (event) => event.tag)).toEqual(["ImportStaged", "ImportConfirmed", "ItemsWritten"])
+      const ids = A.map(presses, (press) => press.commandId)
+      expect(
+        A.filter(events, (event) => event.tag === "ImportConfirmed" && A.contains(ids, event.commandId))
+      ).toHaveLength(1)
+      // D1 holds one confirm's rows: one batch for the import, and its 25 items.
+      const batches = yield* sql<{
+        readonly n: number
+      }>`SELECT COUNT(*) AS n FROM importBatch WHERE importId = ${staged.id}`
+      expect(A.map(batches, (row) => row.n)).toEqual([1])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before + 25)
     })
   )
