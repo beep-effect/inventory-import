@@ -44,7 +44,7 @@ import { DraftPlace } from "./values/DraftPlace.value.ts"
 import { DraftRead } from "./values/DraftRead.value.ts"
 import { DraftStart } from "./values/DraftStart.value.ts"
 import { DraftUploadActivity } from "./values/DraftUploadActivity.value.ts"
-import type { DraftWrite } from "./values/DraftWrite.value.ts"
+import { DraftWrite, DraftWriteKind } from "./values/DraftWrite.value.ts"
 import { HistoryRow } from "./values/HistoryRow.value.ts"
 import type { InputPlace } from "./values/InputPlace.value.ts"
 import type { UndoLevel } from "./values/UndoLevel.value.ts"
@@ -201,10 +201,10 @@ const applied: {
   const named = A.reduce(write.takenBack, namedWas, (list, part) =>
     A.some(list, (one) => samePart(one, part)) ? list : A.append(list, part)
   )
-  const activity = A.getSomes([O.map(write.start, (start) => start.activity), write.activity])
+  const activity = DraftWrite.linesOf(write)
   const next: DraftRowsState = {
     ...state,
-    starts: O.match(write.start, {
+    starts: O.match(DraftWrite.startOf(write), {
       onNone: () => state.starts,
       onSome: (start) => HashMap.set(state.starts, key, start)
     }),
@@ -216,7 +216,7 @@ const applied: {
     takenBack: HashMap.set(state.takenBack, key, named),
     places: HashMap.set(state.places, key, write.at)
   }
-  if (!write.removes) return next
+  if (!DraftWriteKind.guards.removed(write.kind)) return next
   return {
     ...next,
     starts: HashMap.remove(next.starts, key),

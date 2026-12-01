@@ -31,7 +31,7 @@ import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.valu
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
-import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import { ActedWrite, DraftWrite, StagedWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -124,7 +124,7 @@ layer(fixture)("D1 draft comparison", (it) => {
         madeOn: 0
       })
       const activity = DraftUploadActivity.make({ by: editor.id, action: "Uploaded a file", detail })
-      const start = DraftStart.makeOption({ organizationId, fileName: head.fileName, needsAtStart: 1, activity })
+      const start = DraftStart.make({ organizationId, fileName: head.fileName, needsAtStart: 1, activity })
       const decision = DecisionRow.make({
         row,
         decision: decisionFromFlags({ accepted: ["uom"] }),
@@ -140,14 +140,14 @@ layer(fixture)("D1 draft comparison", (it) => {
           importId,
           place: InputPlace.make({ stream, seq: 1 }),
           at: DraftPlace.make({ change: 0, standing: "open" }),
-          start,
+          kind: StagedWrite.make({ start, fromUpload: false }),
           facts: [first]
         }),
         DraftWrite.make({
           ...emptyLists,
           importId,
           place: InputPlace.make({ stream, seq: 2 }),
-          start: O.none(),
+          kind: ActedWrite.make({}),
           at: DraftPlace.make({ change: 1, standing: "open" }),
           facts: [second],
           decisions: [decision],
@@ -157,7 +157,7 @@ layer(fixture)("D1 draft comparison", (it) => {
       const after = yield* imports.decisions(importId, organizationId)
       expect(after.saves).toBe(0)
       const read = yield* drafts.read(importId)
-      expect(read.start).toEqual(start)
+      expect(read.start).toEqual(O.some(start))
       expect(read.decisions).toEqual([decision])
       const timestamps = yield* sql`SELECT d.createdAt AS draft, r.updatedAt AS decision, a.createdAt AS activity
         FROM importDraft d JOIN importDecision r ON r.organizationId = d.organizationId AND r.importId = d.id
