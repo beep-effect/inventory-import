@@ -125,13 +125,13 @@ None yet.
 
 ### Law candidates (seen in three packages or more)
 
-Four, all from rounds on Claude Opus 5.5: one from infra's round 3, three from catalog-web's round 3. Each is a pattern a reviewer saw as mechanical enough for `bun run check` to refuse. The counts are a trial `git grep` on `main` at 0f29a013 (2026-11-30), not a law's own count, so they include some false positives.
+Four, all from rounds on Claude Opus 5.5: one from infra's round 3, three from catalog-web's round 3. Each is a pattern a reviewer saw as mechanical enough for `bun run check` to refuse. The counts are a trial `git grep` on `main` at 1178f10d, after #443 merged (2026-11-30), not a law's own count, so they include some false positives.
 
 | Candidate | Seen first | Trial count on `main` | The law would print |
 | --- | --- | --- | --- |
-| A test narrows a `Result`, `Exit` or `Option` with `assertTrue(Result.isSuccess(x))` (and `isFailure`, `isSome`, `isNone`), then reads `x.success` by hand | infra, `packages/infra/test/StagePlan.test.ts:210` | 365 lines in 15 packages; catalog-web 103, the app 82, catalog-host 41 | `assertSuccess`, `assertFailure`, `assertSome` or `assertNone` with the expected value |
-| A test asserts `expect(O.isSome(x)).toBe(true)` (and `Exit`, `Result`, `S` `.is*`, `true` or `false`) | catalog-web, `packages/catalog/web/test/Draft.state.test.ts:241` (fixed in round 4) | 344 lines in 28 packages; catalog-domain 69, repo-cli 62, catalog-web 31 | the matching assert (`assertSome`, `assertNone`, `assertExitSuccess`, `assertExitFailure`, `assertTrue`) |
-| `O.match(x, { onNone: () => y, onSome: identity })`, or `onSome: (a) => a`: always `O.getOrElse(x, () => y)` | catalog-web, `packages/catalog/web/src/Catalog.runtime.ts:104` | 348 lines in 22 packages; catalog-web 112, catalog-domain 37, repo-cli 32, ui 27 | `O.getOrElse` |
+| A test narrows a `Result`, `Exit` or `Option` with `assertTrue(Result.isSuccess(x))` (and `isFailure`, `isSome`, `isNone`), then reads `x.success` by hand | infra, `packages/infra/test/StagePlan.test.ts:210` | 381 lines in 15 packages; catalog-web 118, the app 83, catalog-host 41 | `assertSuccess`, `assertFailure`, `assertSome` or `assertNone` with the expected value |
+| A test asserts `expect(O.isSome(x)).toBe(true)` (and `Exit`, `Result`, `S` `.is*`, `true` or `false`) | catalog-web, `packages/catalog/web/test/Draft.state.test.ts:241` (fixed in round 4) | 314 lines in 28 packages; catalog-domain 69, repo-cli 62 (catalog-web 1, after its round 4) | the matching assert (`assertSome`, `assertNone`, `assertExitSuccess`, `assertExitFailure`, `assertTrue`) |
+| `O.match(x, { onNone: () => y, onSome: identity })`, or `onSome: (a) => a`: always `O.getOrElse(x, () => y)` | catalog-web, `packages/catalog/web/src/Catalog.runtime.ts:104` | 343 lines in 22 packages; catalog-web 107, catalog-domain 37, repo-cli 32, ui 27 | `O.getOrElse` |
 | An object literal typed as an `S.Opaque` or `S.Class` class, built by spreading one (`const opened: Draft = { ...draft, onScreen: true }`): the brand survives the spread, so only `X.make` should build one (SF-9, R6) | catalog-web, `packages/catalog/web/src/internal/draftEvents.ts:89` (now built with `Draft.make`, round 4) | not counted: it needs the types, so it is a typed lint law, not a `git grep` | the `X.make(...)` call to write |
 
 The first two are one rule in two spellings and could be one law. Each would be a new entry under `packages/tooling/tool/cli/ledgers/` with today's count, and that is Benjamin's to start (SPEC, answer 11).
