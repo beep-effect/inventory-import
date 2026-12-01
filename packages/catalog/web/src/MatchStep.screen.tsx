@@ -5,20 +5,18 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Exit from "effect/Exit"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import { press, registryOf } from "@inventory/client/Api"
-import { toastCause } from "@inventory/client/SayError"
 import { NotSet } from "@inventory/ui/NotSet"
 import {
   PageHeader,
@@ -34,7 +32,9 @@ import type { RecordColumn } from "@inventory/ui/components/data-table/data-tabl
 import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 
-import { matchColumn } from "./Imports.atoms.ts"
+import { useColumnMatch } from "./ColumnMatch.hook.ts"
+import { modelColumnMapping } from "./ColumnMatch.rules.ts"
+import { followMatchReview, importReview } from "./Imports.atoms.ts"
 import { notImportedColumn } from "./internal/format.tsx"
 import { importAddress } from "./internal/route.ts"
 
@@ -57,21 +57,24 @@ export function MatchStep(props: {
   readonly canImport: boolean
 }) {
   const { view, table } = props
-  const matching = useAtomValue(matchColumn).waiting
-  const registry = useAtomValue(registryOf)
-  const match = (input: { readonly field: Field; readonly column: O.Option<number> }) =>
-    press({
-      registry,
-      write: matchColumn,
-      value: { id: view.id, field: input.field, column: input.column },
-      ended: (exit) =>
-        Exit.match(exit, {
-          onSuccess: () => undefined,
-          onFailure: (cause) => toastCause(cause, { lead: O.none() })
-        })
-    })
+  const { head, open, matching, match } = useColumnMatch({ id: view.id, table })
+  const review = importReview(view.id)
+  const projected = AsyncResult.value(useAtomValue(review))
+  useAtomMount(followMatchReview(view.id))
+  const mapping = O.match(
+    O.flatMap(open, (state) => modelColumnMapping({ state, head, table })),
+    { onNone: () => view.mapping, onSome: identity }
+  )
+  const matchingReview = O.filter(projected, (read) =>
+    O.exists(A.last(read.columnsAt), ({ matching }) => O.exists(open, (current) => matching === current.matching))
+  )
+  const unused = O.match(matchingReview, {
+    onNone: () => (O.isNone(open) ? view.unusedColumns : []),
+    onSome: (read) => read.unusedColumns
+  })
+  const rowCount = O.match(matchingReview, { onNone: () => view.progress.rows, onSome: (read) => read.progress.rows })
 
-  const rows: ReadonlyArray<Row> = A.map(view.mapping, (entry) => ({ match: entry }))
+  const rows: ReadonlyArray<Row> = A.map(mapping, (entry) => ({ match: entry }))
   const columns: ReadonlyArray<RecordColumn<Row>> = [
     {
       id: "field",
@@ -93,7 +96,7 @@ export function MatchStep(props: {
           size="sm"
           aria-label={`File column for ${fieldLabels[entry.field]}`}
           value={O.match(matchedColumn(entry), { onNone: () => "", onSome: (column) => `${column.index}` })}
-          disabled={!props.canImport || matching}
+          disabled={!props.canImport || O.isNone(open) || matching}
           onChange={(event) =>
             match({
               field: entry.field,
@@ -121,19 +124,19 @@ export function MatchStep(props: {
     }
   ]
 
-  const matched = A.filter(view.mapping, (entry) => O.isSome(matchedColumn(entry))).length
+  const matched = A.filter(mapping, (entry) => O.isSome(matchedColumn(entry))).length
   const missing = A.map(
-    A.filter(view.mapping, (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)),
+    A.filter(mapping, (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)),
     (entry) => fieldLabels[entry.field]
   )
   // Not one column found by its heading or chosen: most likely another kind of file than the one this screen takes.
-  const wrongFile = matched === 0 && A.isReadonlyArrayNonEmpty(view.mapping)
+  const wrongFile = matched === 0 && A.isReadonlyArrayNonEmpty(mapping)
   return (
     <div className="flex h-full flex-col">
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>Match columns</PageHeaderTitle>
-          <PageHeaderLine>{`${view.fileName} · ${matched} of ${view.mapping.length} fields matched`}</PageHeaderLine>
+          <PageHeaderLine>{`${view.fileName} · ${matched} of ${mapping.length} fields matched`}</PageHeaderLine>
         </PageHeaderContent>
         <PageHeaderActions>
           {wrongFile ? (
@@ -143,10 +146,10 @@ export function MatchStep(props: {
           ) : null}
           <Button
             variant={wrongFile ? "outline" : "default"}
-            disabled={A.isReadonlyArrayNonEmpty(missing)}
+            disabled={O.isNone(open) || matching || A.isReadonlyArrayNonEmpty(missing)}
             onClick={() => navigate(importAddress(view.id, "review"), { replace: false })}
           >
-            Review {view.progress.rows} rows
+            Review {rowCount} rows
           </Button>
         </PageHeaderActions>
       </PageHeader>
@@ -166,9 +169,9 @@ export function MatchStep(props: {
           )
         }
       })}
-      {A.isReadonlyArrayEmpty(view.unusedColumns) ? null : (
+      {A.isReadonlyArrayEmpty(unused) ? null : (
         <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">
-          {A.join(A.map(view.unusedColumns, notImportedColumn), " · ")}
+          {A.join(A.map(unused, notImportedColumn), " · ")}
         </p>
       )}
       <RecordsTable
