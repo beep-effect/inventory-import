@@ -79,6 +79,7 @@
     "promises:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws promises",
     "proofs": "turbo run prove verify fold mutants:sample",
     "proofs:nightly": "turbo run prove verify fold explore mutants --force",
+    "props-types:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws props-types",
     "readonly:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws readonly",
     "refs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws ref-callbacks",
     "registry-order:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws registry-order",

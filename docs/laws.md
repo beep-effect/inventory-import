@@ -253,6 +253,19 @@ split of a file either lists is Benjamin's to settle.
   a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
 
+- **`laws props-types`** (`props-types:check`; `docs/standards/building-screens.md`) reads every `.tsx` of a UI
+  package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`), `internal/` included, tests and the kit's
+  vendored folders left out. It refuses an exported component whose first parameter's type is not a type named
+  `<Component>Props` declared in the same file (an alias or an interface, exported or not): an inline type, a type
+  written in place (`XProps & { … }`, a union), a type of another name (`GridProps`, `Omit<…>`,
+  `React.ComponentProps<"div">`) and a `<Component>Props` imported from another file, each with what to write. The
+  components are the one finder's (`internal/uiComponentsCode.ts`): every capitalised function at the top of the file
+  (Benjamin, 2026-11-30: `explorations/module-taxonomy/decisions/2026-11-30-every-capitalised-function-at-the-top-of-a-ui-tsx-is-a-component.md`), `memo` and `forwardRef`
+  (its second type argument), a value the file draws as JSX, which has no props, and a default export with no name,
+  which is asked for one when it takes props. A component with no parameter, one the file does not export and a
+  re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
+  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+
 **Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):
