@@ -44,6 +44,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { auditLine } from "./internal/auditLine.ts"
 import { storageRefused } from "./internal/storage.ts"
+import { wholeSuggestion } from "./internal/suggestionRows.ts"
 
 // A suggestion as its table's columns hold it; `SuggestionColumns` reads it and writes it.
 const noRowId = "" as const
@@ -98,9 +99,10 @@ export const SuggestionStoreD1 = Layer.effect(
     const { batch } = yield* D1
     const line = auditLine(sql)
 
+    // Each row read on its own (`suggestionFromStored`): one that says no whole suggestion is left out, never the list.
     const findAll = SqlSchema.findAll({
       Request: S.Struct({ org: OrganizationId, id: S.String }),
-      Result: SuggestionColumns,
+      Result: Stored,
       execute: (r) => sql`SELECT id,
                                  kind,
                                  rowId,
@@ -116,8 +118,7 @@ export const SuggestionStoreD1 = Layer.effect(
                           FROM importSuggestion
                           WHERE organizationId = ${r.org}
                             AND importId = ${r.id}
-                            AND (CASE WHEN kind = 'column' THEN columnIndex IS NOT NULL
-                              ELSE rowId <> '' AND rowNumber IS NOT NULL END)
+                            AND ${wholeSuggestion(sql)}
                           ORDER BY createdAt, id`
     })
 
@@ -161,7 +162,8 @@ export const SuggestionStoreD1 = Layer.effect(
           self: ImportId,
           organizationId: OrganizationId
         ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError> {
-          return yield* findAll({ org: organizationId, id: self })
+          const rows = yield* findAll({ org: organizationId, id: self })
+          return A.getSomes(A.map(rows, suggestionFromStored))
         },
         storageRefused({ step: "Suggestions.list", during: "read" })
       )

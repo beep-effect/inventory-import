@@ -19,8 +19,11 @@ import {
 } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeSource } from "@inventory/catalog-contract/Import/values/ChangeSource.value"
 import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
+import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
+import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import type { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { oneItemPart } from "@inventory/catalog-domain/values/PlannedRow.value"
 
 // A change as `importChange`'s columns hold it: the words of `how` are the ones the table has always stored.
 const ChangeDecider = LiteralKit(["person", "rule"]).annotate({
@@ -55,8 +58,9 @@ const WrittenStatus = LiteralKit(["ready", "update"]).annotate({
 })
 
 const changeInsertFields = {
-  rowNumber: S.Int,
-  part: S.Int,
+  // Checked as it is written: a row of the file, and its part (0 for a row that is one item, as SQL keeps it).
+  rowNumber: RowNumber,
+  part: S.Int.check(S.isBetween({ minimum: oneItemPart, maximum: maxPart })),
   sku: S.String,
   status: WrittenStatus,
   decidedByName: S.OptionFromNullOr(S.String)

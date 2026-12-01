@@ -4,12 +4,13 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -67,6 +68,52 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       expect(stored).toEqual(expect.arrayContaining([first, newRow]))
     })
   )
+  it.effect(
+    "leaves out a stored suggestion that breaks a rule written since, and lists the others",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | StorageUnavailable,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const store = yield* SuggestionStore
+      const sql = yield* SqlClient.SqlClient
+      const draft = yield* startDraft
+      const kept = Suggestion.cases.name.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000011"),
+        rowId: RowId.make("row-2"),
+        rowNumber: 2,
+        from: "",
+        to: "Kept name",
+        by: suggestedByModel("test/model"),
+        confidence: "medium",
+        basis: "From the description."
+      })
+      const longModel = Suggestion.cases.name.make({
+        ...kept,
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000012"),
+        rowId: RowId.make("row-3"),
+        rowNumber: 3,
+        to: "Long model name"
+      })
+      const column = Suggestion.cases.column.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000013"),
+        field: "unitCost",
+        column: 4,
+        heading: "Price",
+        by: suggestedByRule,
+        confidence: "low",
+        basis: "Its values read as money."
+      })
+      const line = yield* audit("Asked for suggestions")
+      yield* store.store(StoreSuggestions.make({ draft, suggestions: [kept, longModel, column], audit: line }))
+      // As rows stored before the rules: a model's name over 200 characters, and a column before the first.
+      yield* sql`UPDATE importSuggestion SET model = ${Str.repeat(201)("m")} WHERE id = ${longModel.id}`
+      yield* sql`UPDATE importSuggestion SET columnIndex = -1 WHERE id = ${column.id}`
+      const stored = yield* store.list(draft, editor.organizationId)
+      expect(stored).toEqual([kept])
+    })
+  )
+
   it.effect(
     "rolls back the audit and earlier suggestion when a later suggestion fails",
     Effect.fnUntraced(function* (): Effect.fn.Return<
