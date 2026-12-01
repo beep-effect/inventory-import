@@ -127,6 +127,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     })
   }
   if (AllowanceAnswer.guards.usedUp(call)) return byRules(usedUpSentence(call.reason))
+  if (AllowanceAnswer.guards.uncounted(call)) return byRules(call.reason)
   const sent = yield* toJson(asked).pipe(ownValue("Suggestions.propose: the question to the model did not encode"))
   const answer = yield* answerer
     .ask(

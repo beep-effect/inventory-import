@@ -11,7 +11,7 @@ import * as Layer from "effect/Layer"
 import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import type { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
-import { taken, usedUp } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
+import { taken, uncounted, usedUp } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { CatalogModelPurpose } from "@inventory/catalog-domain/Answer/values/CatalogModelPurpose.value"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ModelAllowanceGateway, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -19,7 +19,8 @@ import { AllowanceAnswer as GatewayAnswer } from "@inventory/usage-contract/Allo
 
 /**
  * `ModelAllowance` through the usage context's gateway. A used-up allowance is handed on in the short words an
- * answer begins with (`usedUpWords`), which the catalog's handlers finish ("..., so the rules answered.").
+ * answer begins with (`usedUpWords`), which the catalog's handlers finish ("..., so the rules answered."); calls
+ * that could not be counted are handed on with the gateway's whole sentence.
  */
 export const ModelAllowanceViaUsage = Layer.effect(
   ModelAllowance,
@@ -30,7 +31,11 @@ export const ModelAllowanceViaUsage = Layer.effect(
       purpose: CatalogModelPurpose
     ): Effect.fn.Return<AllowanceAnswer, never, CurrentActor> {
       const call = yield* gateway.take(purpose)
-      return GatewayAnswer.match(call, { taken: () => taken, usedUp: () => usedUp(usedUpWords) })
+      return GatewayAnswer.match(call, {
+        taken: () => taken,
+        usedUp: () => usedUp(usedUpWords),
+        uncounted: (unreached) => uncounted(unreached.reason)
+      })
     })
 
     return ModelAllowance.of({

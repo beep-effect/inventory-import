@@ -47,16 +47,18 @@ const Lookup = SessionLookupLive.pipe(
 )
 
 const memberNow: {
-  (organizationId: OrganizationId): (id: string) => Effect.Effect<O.Option<Member>, never, SessionLookup>
-  (id: string, organizationId: OrganizationId): Effect.Effect<O.Option<Member>, never, SessionLookup>
-} = dual(2, (id: string, organizationId: OrganizationId): Effect.Effect<O.Option<Member>, never, SessionLookup> =>
-  Effect.flatMap(SessionLookup, (sessions) => sessions.memberNow({ id: MemberId.make(id), organizationId }))
+  (organizationId: OrganizationId): (id: string) => Effect.Effect<O.Option<Member>, StorageUnavailable, SessionLookup>
+  (id: string, organizationId: OrganizationId): Effect.Effect<O.Option<Member>, StorageUnavailable, SessionLookup>
+} = dual(
+  2,
+  (id: string, organizationId: OrganizationId): Effect.Effect<O.Option<Member>, StorageUnavailable, SessionLookup> =>
+    Effect.flatMap(SessionLookup, (sessions) => sessions.memberNow({ id: MemberId.make(id), organizationId }))
 )
 
 layer(Layer.merge(TypedApp, Lookup))("a member, as the session lookup finds them now", (it) => {
   it.effect(
     "is found in their own organization with their record, and not in another one",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, SessionLookup> {
       const dana = yield* memberNow("mem_dana", prairie)
       expect(O.map(dana, (member) => [member.id, member.role, member.organizationId, member.name])).toEqual(
         O.some(["mem_dana", "admin", "org_prairie", "Dana Whitfield"])
