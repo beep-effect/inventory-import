@@ -43,6 +43,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
+import { StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -226,7 +227,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       const theirs = { importId: staged.id, organizationId: "org_northline" }
       const theirLatest = yield* results.latest(theirs)
       const theirPage = yield* results.outcomes({ ...theirs, after: undefined, take: 500 })
-      expect([O.isNone(theirLatest), theirPage.entries.length]).toEqual([true, 0])
+      expect([StoredResult.guards.notConfirmed(theirLatest), theirPage.entries.length]).toEqual([true, 0])
       const underTheirs = yield* SqlSchema.findAll({
         Request: Asked,
         Result: StoredCounts,
