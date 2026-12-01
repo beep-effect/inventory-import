@@ -13,6 +13,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
@@ -77,28 +78,34 @@ interface Starts {
 }
 
 /** A run the stub hands back: it is never looked at, since a policy does not wait for a saga's result. */
-const runOf = <A, E>(executionId: string): Saga.Run<A, E> => ({
+const runOf = (executionId: string): Saga.Run<never, never> => ({
   executionId,
-  status: Effect.succeed({ _tag: "Running" }),
+  status: Effect.never,
   result: Effect.never,
   signal: () => Effect.void,
   interrupt: Effect.void
 })
 
 /** A saga's client whose start dies on its first two tries (the workflow engine not reached) and starts on the third. */
-const flaky = <Key, Input, A, E>({ tries, started }: Starts): Saga.Client<Key, Input, A, E> => {
-  const start: Saga.Client<Key, Input, A, E>["start"] = Effect.fnUntraced(function* (key): Effect.fn.Return<
-    Saga.Run<A, E>
-  > {
-    const tried = yield* Ref.updateAndGet(tries, (n) => n + 1)
-    if (tried <= 2)
-      return yield* Effect.die(Invariant.make({ message: `the workflow engine was not reached (try ${tried})` }))
-    yield* Ref.update(started, A.append<unknown>(key))
-    return runOf<A, E>(String(key))
-  })
-  const get: Saga.Client<Key, Input, A, E>["get"] = (key) => runOf(String(key))
+const flaky = ({ tries, started }: Starts): Saga.Client<unknown, unknown, never, never> => {
+  const start: Saga.Client<unknown, unknown, never, never>["start"] = Effect.fnUntraced(
+    function* (key): Effect.fn.Return<Saga.Run<never, never>> {
+      const tried = yield* Ref.updateAndGet(tries, (n) => n + 1)
+      if (tried <= 2)
+        return yield* Effect.die(Invariant.make({ message: `the workflow engine was not reached (try ${tried})` }))
+      yield* Ref.update(started, A.append<unknown>(key))
+      return runOf(String(key))
+    }
+  )
+  const get: Saga.Client<unknown, unknown, never, never>["get"] = (key) => runOf(String(key))
   return { start, get }
 }
+
+/** The client the model gives `WriteOnConfirm`, stubbed below. */
+type CreateItemsShape = Context.Service.Shape<typeof CreateItems>
+
+/** The client the model gives `TakeBackItemsOnTakenBack`, stubbed below. */
+type TakeBackItemsShape = Context.Service.Shape<typeof TakeBackItems>
 
 /** Fresh counts for one story. */
 const starts: Effect.Effect<Starts> = Effect.all(
@@ -109,8 +116,26 @@ const starts: Effect.Effect<Starts> = Effect.all(
 /** Both policies' Layers as the catalog writes them, each over its stubbed saga. */
 const policiesOver = ({ create, takeBack }: { readonly create: Starts; readonly takeBack: Starts }) =>
   Layer.mergeAll(
-    WriteOnConfirmLive.pipe(Layer.provide(Layer.sync(CreateItems, () => flaky(create)))),
-    TakeBackItemsOnTakenBackLive.pipe(Layer.provide(Layer.sync(TakeBackItems, () => flaky(takeBack))))
+    WriteOnConfirmLive.pipe(
+      Layer.provide(
+        Layer.sync(CreateItems, () => {
+          const stub = flaky(create)
+          const start: CreateItemsShape["start"] = stub.start
+          const get: CreateItemsShape["get"] = stub.get
+          return CreateItems.of({ start, get })
+        })
+      )
+    ),
+    TakeBackItemsOnTakenBackLive.pipe(
+      Layer.provide(
+        Layer.sync(TakeBackItems, () => {
+          const stub = flaky(takeBack)
+          const start: TakeBackItemsShape["start"] = stub.start
+          const get: TakeBackItemsShape["get"] = stub.get
+          return TakeBackItems.of({ start, get })
+        })
+      )
+    )
   )
 
 /** Run a story while its clock moves on, so the retry's waits pass without waiting in real time. */
