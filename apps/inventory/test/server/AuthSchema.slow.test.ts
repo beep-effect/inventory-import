@@ -7,6 +7,7 @@ import * as Str from "effect/String"
 
 import { getMigrations } from "better-auth/db/migration"
 
+import { makeHook } from "@beep/better-auth/Hooks"
 import { D1Binding } from "@beep/d1/D1"
 
 import { authOptions } from "@inventory/access-host/AuthOptions"
@@ -32,6 +33,7 @@ layer(TestDatabase, { timeout: "60 seconds" })("the Better Auth schema", (it) =>
         mayCreateAccount: O.none(),
         passwordToVerify: O.none(),
         backgroundTasks: O.none(),
+        hook: yield* makeHook,
         database,
         secret: Str.repeat(32)("x")
       })

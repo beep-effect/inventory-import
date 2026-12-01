@@ -24,6 +24,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
+import { makeHook } from "@beep/better-auth/Hooks"
 
 import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
@@ -51,6 +52,8 @@ export const signIn = (options: {
   Layer.unwrap(
     Effect.gen(function* () {
       const settings = yield* authSettings({ production: options.production })
+      // Better Auth's hooks run on the services this layer is built with, never on Effect's default runtime.
+      const hook = yield* makeHook
       return BetterAuth.layer(
         BetterAuthSettings.make({
           secret: settings.secret,
@@ -76,6 +79,7 @@ export const signIn = (options: {
               })
             ),
             backgroundTasks: options.backgroundTasks,
+            hook,
             rateLimit: options.rateLimit
           })
       )

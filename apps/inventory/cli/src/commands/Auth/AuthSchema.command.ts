@@ -30,6 +30,8 @@ import * as Flag from "effect/cli/Flag"
 
 import { getMigrations } from "better-auth/db/migration"
 
+import { makeHook } from "@beep/better-auth/Hooks"
+
 import { authOptions } from "@inventory/access-host/AuthOptions"
 
 import { App } from "../../App.service.ts"
@@ -77,6 +79,7 @@ const planned = Effect.fn("auth.planned")(function* (
     mayCreateAccount: O.none(),
     passwordToVerify: O.none(),
     backgroundTasks: O.none(),
+    hook: yield* makeHook,
     database,
     secret: Str.repeat(32)("x")
   })

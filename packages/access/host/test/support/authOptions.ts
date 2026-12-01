@@ -4,8 +4,11 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { hookWith } from "@beep/better-auth/Hooks"
 
 import { $AccessHostId } from "../../src/internal/identity.ts"
 
@@ -36,6 +39,7 @@ export const choices = {
   rateLimit: true,
   mayCreateAccount: O.none(),
   passwordToVerify: O.none(),
-  backgroundTasks: O.none()
+  backgroundTasks: O.none(),
+  hook: hookWith(Context.empty())
 }
 export const secret = "a-test-secret-long-enough-for-better-auth"

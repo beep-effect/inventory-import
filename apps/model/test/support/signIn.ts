@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -19,6 +20,8 @@ import * as Str from "effect/String"
 import { betterAuth } from "better-auth"
 import type { MemoryDB } from "better-auth/adapters/memory"
 import { memoryAdapter } from "better-auth/adapters/memory"
+
+import { hookWith } from "@beep/better-auth/Hooks"
 
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -59,7 +62,8 @@ export const siteAuth = ({ store, secureCookies }: { readonly store: MemoryDB; r
       rateLimit: false,
       mayCreateAccount: O.none(),
       passwordToVerify: O.none(),
-      backgroundTasks: O.none()
+      backgroundTasks: O.none(),
+      hook: hookWith(Context.empty())
     })
   )
 

@@ -23,8 +23,8 @@ import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
-import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
-import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import type { AuthBackgroundTasks, Hook } from "@beep/better-auth/Hooks"
+import { HookRefused } from "@beep/better-auth/Hooks"
 
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
@@ -91,6 +91,11 @@ type AuthOptionsInput = {
   readonly passwordToVerify: O.Option<(typed: string) => O.Option<string>>
   /** Runs work Better Auth does after answering (rate-limit updates, cleanup). The Worker passes `waitUntil`. */
   readonly backgroundTasks: O.Option<AuthBackgroundTasks>
+  /**
+   * Runs each hook's Effect for Better Auth, on the services of the construction that made it (`makeHook` from
+   * `@beep/better-auth/Hooks`); a test with no services passes `hookWith(Context.empty())`.
+   */
+  readonly hook: Hook
   /** Off only in tests that sign in many times from one address. On in `bun run dev` and in production. */
   readonly rateLimit: boolean
 }
@@ -118,7 +123,7 @@ export const authRules = (input: AuthRulesInput) => {
   const passwordOptions: Pick<NonNullable<BetterAuthOptions["emailAndPassword"]>, "password"> = R.getSomes({
     password: O.map(settings.passwordToVerify, (select) => ({
       verify: ({ hash, password }: { readonly hash: string; readonly password: string }) =>
-        hook(
+        settings.hook(
           O.match(select(password), {
             onNone: () => Effect.succeed(false),
             onSome: (held) => Effect.promise(() => verifyPassword({ hash, password: held }))
@@ -209,7 +214,9 @@ export const authRules = (input: AuthRulesInput) => {
               onNone: () => true,
               onSome: (mayCreate) => O.exists(S.decodeUnknownOption(SignUpEmail)(email), mayCreate)
             })
-            return hook(allowed ? Effect.void : Effect.fail(HookRefused.make({ message: signUpClosedMessage })))
+            return settings.hook(
+              allowed ? Effect.void : Effect.fail(HookRefused.make({ message: signUpClosedMessage }))
+            )
           }
         }
       },
@@ -218,7 +225,7 @@ export const authRules = (input: AuthRulesInput) => {
           // A new session opens in the person's earliest organisation, so the app has a tenant from the first
           // request. They switch with the plugin's `set-active`, which checks membership on the server.
           before: (session, context) =>
-            hook(
+            settings.hook(
               O.match(O.fromNullOr(context), {
                 // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
                 onNone: () => Effect.undefined,
@@ -264,7 +271,7 @@ export const authRules = (input: AuthRulesInput) => {
           member: { additionalFields: { name: { type: "string", required: false, input: false } } }
         },
         organizationHooks: {
-          beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
+          beforeAddMember: ({ member, user }) => settings.hook(Effect.succeed({ data: { ...member, name: user.name } }))
         }
       })
     ]

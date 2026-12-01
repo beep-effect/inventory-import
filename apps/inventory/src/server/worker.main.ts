@@ -11,6 +11,7 @@
 
 import { env, waitUntil } from "cloudflare:workers"
 
+import type * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -75,6 +76,15 @@ const app = makeApp({
   sessions: SessionLookupLive
 }).pipe(Layer.provide(settings))
 
+/** A request's tracing that could not be finished: one log line with its whole cause. */
+const unfinished = (cause: Cause.Cause<never>) => Effect.logError("The request's tracing could not be finished", cause)
+
+/** `work` handed to the platform's `waitUntil`, run on the services of the request that hands it on. */
+const handedOn = (work: Effect.Effect<void>) =>
+  Effect.flatMap(Effect.context<never>(), (context) =>
+    Effect.sync(() => waitUntil(work.pipe(Effect.runPromiseWith(context))))
+  )
+
 const { serve } = toTracedServe({
   app,
   telemetry: RequestTelemetry.layer.pipe(
@@ -82,7 +92,10 @@ const { serve } = toTracedServe({
     Layer.provide(FetchHttpClient.layer),
     Layer.provide(settings)
   ),
-  afterAnswer: (work) => Effect.sync(() => waitUntil(work.pipe(Effect.runPromise)))
+  // The flush runs on the services of the request that hands it on, as Alchemy's `runInBackground` does, so its log
+  // lines and its scheduler are the request's. A defect in it (an exporter's finalizer that dies) is one log line with
+  // its cause, so the Promise `waitUntil` is given always resolves and the platform reports no unhandled rejection.
+  afterAnswer: (work) => handedOn(work.pipe(Effect.catchCause(unfinished)))
 })
 
 /** The Worker's request handler: every /api/* request, with the API's security headers on the way out. */

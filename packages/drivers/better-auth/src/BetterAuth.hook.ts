@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -55,14 +56,32 @@ export type AuthBackgroundTasks = NonNullable<NonNullable<BetterAuthOptions["adv
 
 /**
  * Runs a hook for Better Auth: its value is what the hook answers, and a `HookRefused` rejects as Better Auth's
- * `APIError("FORBIDDEN")` with the same sentence.
+ * `APIError("FORBIDDEN")` with the same sentence. Named here so a host's settings need not name a Promise.
  *
  * @example
  * before: (user) => hook(mayCreate(user.email) ? Effect.void : Effect.fail(HookRefused.make({ message: closed })))
  *
+ * @category models
+ */
+export type Hook = <A>(effect: Effect.Effect<A, HookRefused>) => Promise<A>
+
+/**
+ * The hook runner on `context`: each hook runs with those services (`Effect.runPromiseWith`), so its log lines and
+ * spans go where the services send them. A test with no services names `Context.empty()`.
+ *
  * @category runners
  */
-export const hook = <A>(effect: Effect.Effect<A, HookRefused>) =>
-  Effect.runPromise(
-    Effect.catch(effect, (refused) => Effect.die(new APIError("FORBIDDEN", { message: refused.message })))
-  )
+export const hookWith =
+  (context: Context.Context<never>): Hook =>
+  (effect) =>
+    Effect.runPromiseWith(context)(
+      Effect.catch(effect, (refused) => Effect.die(new APIError("FORBIDDEN", { message: refused.message })))
+    )
+
+/**
+ * The hook runner on the services of the construction that asks for it, as Alchemy's Better Auth package captures
+ * its context: yielded where Better Auth's options are built, never Effect's default runtime.
+ *
+ * @category runners
+ */
+export const makeHook: Effect.Effect<Hook> = Effect.map(Effect.context<never>(), hookWith)

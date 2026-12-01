@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as FiberSet from "effect/FiberSet"
 import { identity } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -136,12 +137,25 @@ const read = ({ file, sheet }: ReadRequest) =>
     })
   )
 
-self.onmessage = (event: MessageEvent<ReadRequest.Encoded>) => {
-  // The reader itself broke (not the file): its whole cause goes to the page, which records it once.
-  Effect.runFork(
-    S.decodeEffect(ReadRequest)(event.data).pipe(
-      Effect.flatMap(read),
-      Effect.catchCause((cause) => Effect.sync(() => crash({ fileName: event.data.file.name, cause })))
-    )
-  )
-}
+/**
+ * The worker's one main. It captures its services once (`FiberSet.makeRuntime`, as Effect's own worker runner does) and
+ * runs each request the page posts on them, so a read is a fiber of this main, not a fork of Effect's default runtime.
+ * The page ends the worker when its stream closes, so the main lives as long as the worker does.
+ */
+const main = Effect.scoped(
+  Effect.gen(function* () {
+    const run = yield* FiberSet.makeRuntime()
+    self.onmessage = (event: MessageEvent<ReadRequest.Encoded>) => {
+      // The reader itself broke (not the file): its whole cause goes to the page, which records it once.
+      run(
+        S.decodeEffect(ReadRequest)(event.data).pipe(
+          Effect.flatMap(read),
+          Effect.catchCause((cause) => Effect.sync(() => crash({ fileName: event.data.file.name, cause })))
+        )
+      )
+    }
+    return yield* Effect.never
+  })
+)
+
+Effect.runFork(main)

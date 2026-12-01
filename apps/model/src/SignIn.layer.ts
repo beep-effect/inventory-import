@@ -31,6 +31,7 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
+import { makeHook } from "@beep/better-auth/Hooks"
 import * as Span from "@beep/observability/Span"
 
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -92,6 +93,7 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
         mayCreateAccount: O.some(() => false),
         passwordToVerify: O.some(() => O.none()),
         backgroundTasks: O.none(),
+        hook: yield* makeHook,
         rateLimit: true
       })
       const auth = yield* AlchemyBetterAuth({
