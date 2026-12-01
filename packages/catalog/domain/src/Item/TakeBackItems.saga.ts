@@ -13,7 +13,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
@@ -41,7 +40,7 @@ import { ItemRows } from "./ItemRows.projection.ts"
 import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
-import { ItemInstance } from "./values/ItemInstance.value.ts"
+import { ItemInstance, ItemInstanceId } from "./values/ItemInstance.value.ts"
 
 // One item to walk: a create to take out, or a replace to put back. `after` is the version the import's write made,
 // which the item must still hold; `row` names the file's row it came from, as `CreateItems` names a row it skips.
@@ -135,8 +134,14 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         role: "editor",
         agent: O.none()
       })
-      const prefix = itemKeyOf({ organizationId, sku: "" })
-      const skuOf = (item: string): string => Str.slice(prefix.length)(item)
+      // The SKU's key of an item the import reached: its instance read as the organization's id and the key.
+      const skuOf = (item: string): Effect.Effect<string> =>
+        S.decodeUnknownEffect(ItemInstanceId)(item).pipe(
+          Effect.map(([, , sku]) => sku),
+          Effect.catchTag("SchemaError", () =>
+            Effect.die(Invariant.make({ message: "An item the import reached has no organization's id and SKU's key" }))
+          )
+        )
 
       const read = Effect.fn("TakeBackItems.read")(function* (): Effect.fn.Return<ReadonlyArray<Step>> {
         const state = yield* imports.get(Import.ref(importId))
@@ -185,10 +190,10 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
               onNone: () =>
                 Effect.die(Invariant.make({ message: "A replacement of the import has no row in its confirm's plan" })),
               onSome: (planned) =>
-                Effect.succeed(
+                Effect.map(skuOf(copy.item), (sku) =>
                   Step.cases.Restore.make({
                     item: copy.item,
-                    sku: skuOf(copy.item),
+                    sku,
                     after: copy.replacedBy,
                     fields: copy.fields,
                     version: copy.version,
@@ -199,16 +204,19 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           },
           { concurrency: 1 }
         )
-        const removals = A.map(
+        const removals = yield* Effect.forEach(
           A.filter(reached.created, (row) => !O.exists(stagedOf(row.confirm), ({ seen }) => seen >= change)),
           (row) =>
-            Step.cases.Remove.make({
-              item: row.item,
-              sku: skuOf(row.item),
-              // The version the create made: `CreateItems` writes each row under `${confirm}/${row}/${part}`.
-              after: `${row.confirm}/${row.row}/${row.part}`,
-              row: rowId({ rowNumber: row.row, part: O.some(row.part) })
-            })
+            Effect.map(skuOf(row.item), (sku) =>
+              Step.cases.Remove.make({
+                item: row.item,
+                sku,
+                // The version the create made: `CreateItems` writes each row under `${confirm}/${row}/${part}`.
+                after: `${row.confirm}/${row.row}/${row.part}`,
+                row: rowId({ rowNumber: row.row, part: O.some(row.part) })
+              })
+            ),
+          { concurrency: 1 }
         )
         return [...restores, ...removals]
       })
