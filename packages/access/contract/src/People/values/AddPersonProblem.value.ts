@@ -46,7 +46,7 @@ export declare namespace AddPersonProblemKind {
  */
 export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly brand: unique symbol }>()(
   S.TaggedStruct("AddPersonProblem", {
-    kind: AddPersonProblemKind,
+    kind: AddPersonProblemKind.pipe(S.annotateKey({ description: "Why the person could not be added" })),
     problem: Sentence.pipe(S.annotateKey({ description: "What is wrong with the email given, in a sentence" })),
     todo: Sentence.pipe(S.annotateKey({ description: "What the admin can do instead, in a sentence" }))
   }).pipe(

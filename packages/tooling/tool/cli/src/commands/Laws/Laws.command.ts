@@ -77,6 +77,7 @@ import {
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
+import { orDie, orDieSentence } from "./OrDie.check.ts"
 import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
@@ -630,6 +631,20 @@ export const nativeArraysCommand = Command.make("native-arrays", { files }, (fla
   ])
 )
 
+/** `laws or-die`: no failure is made a defect unnamed (`Effect.orDie`), but in the files its ledger names. */
+export const orDieCommand = Command.make("or-die", {}, () => Effect.flatMap(orDie(), emit(orDieSentence))).pipe(
+  Command.withDescription(
+    "No Effect.orDie or Effect.orDieWith in source: a failure a person can meet is typed, a defect is named at its place"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "check",
+      command: "`or-die:check`",
+      does: "No failure made a defect unnamed (`Effect.orDie`, `Effect.orDieWith`) in code that is not a test: a typed failure, or `Effect.die` with an `Invariant` (`docs/standards/errors.md`)"
+    })
+  ])
+)
+
 /** `laws ontology-terms`: the vocabulary's marks are typed helpers' and only the ontology package loads its value. */
 export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
   Effect.flatMap(ontologyTerms(), emit(ontologyTermsSentence))
@@ -1178,6 +1193,7 @@ export const lawsCommand = Command.make("laws").pipe(
     ontologyTermsCommand,
     opaqueStructsCommand,
     optionIdentityCommand,
+    orDieCommand,
     patternKeysCommand,
     placesCommand,
     privatePathsCommand,

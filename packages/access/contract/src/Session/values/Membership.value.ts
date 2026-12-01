@@ -26,7 +26,7 @@ const $I = $AccessContractId.create("Session/SessionState")
 export class Membership extends S.Opaque<Membership, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationName: DisplayName.pipe(S.annotateKey({ description: "The organization's name" })),
-    role: Role
+    role: Role.pipe(S.annotateKey({ description: "The account's role in this organization" }))
   }).pipe(
     $I.annoteSchema("Membership", {
       description: "An organization the account belongs to, earliest first, and its role there.",
