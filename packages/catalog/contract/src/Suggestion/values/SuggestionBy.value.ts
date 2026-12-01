@@ -22,10 +22,13 @@ export declare namespace SuggestionByKind {
   export type Encoded = "model" | "rule"
 }
 
+/** The longest model name a suggestion keeps, as the provider reported it. */
+export const maxModelLength = 200
+
 class SuggestedByModel extends S.Opaque<SuggestedByModel, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("model"),
-    model: S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
+    model: S.String.check(S.isMinLength(1), S.isMaxLength(maxModelLength)).pipe(
       S.annotateKey({ description: "The model that suggested it, as the provider reported it" })
     )
   }).annotate({ identifier: "SuggestedByModel", description: "A language model suggested it" })

@@ -19,7 +19,7 @@ import { Field } from "../../values/Field.value.ts"
 import { RowId } from "../../values/RowId.id.ts"
 import { SuggestionId } from "../../values/SuggestionId.id.ts"
 import type { SuggestionByKind } from "./SuggestionBy.value.ts"
-import { SuggestionBy, suggestedByModel, suggestedByRule } from "./SuggestionBy.value.ts"
+import { SuggestionBy } from "./SuggestionBy.value.ts"
 import { SuggestionKind } from "./SuggestionKind.value.ts"
 
 const suggestionId = SuggestionId.pipe(S.annotateKey({ description: "The suggestion's id" }))
@@ -231,24 +231,29 @@ export const suggestionToStored = (suggestion: Suggestion): StoredSuggestionRow 
       }
 }
 
+// A stored suggestion read as the wire would carry it: a row that breaks a rule written since (a model's name over
+// 200 characters, a column before the first) gives none, not a failure.
+const decodeStored = S.decodeUnknownOption(Suggestion)
+
 /**
  * The suggestion the stored columns say, or none for a row that says no whole suggestion (a column with no
- * position, a row's suggestion with no row): such a row is never shown.
+ * position, a row's suggestion with no row) or that breaks a rule written since: such a row is never shown, and the
+ * others still are (Benjamin, 2026-12-01: "a single bad stored suggestion is dropped instead of hiding all of them").
  */
 export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggestion> => {
-  const by = O.match(
+  const by: SuggestionBy.Encoded = O.match(
     O.filter(row.model, (model) => row.by === "model" && Str.isNonEmpty(model)),
-    { onNone: () => suggestedByRule, onSome: suggestedByModel }
+    { onNone: () => ({ kind: "rule" }), onSome: (model) => ({ kind: "model", model }) }
   )
-  const said = { by, confidence: row.confidence, basis: row.basis }
-  if (row.kind === "column") {
-    return O.map(row.column, (column) =>
-      storedSuggestion({ id: row.id, made: { kind: "column", field: row.field, column, heading: row.to, ...said } })
+  const said = { id: row.id, by, confidence: row.confidence, basis: row.basis }
+  if (SuggestionKind.is.column(row.kind)) {
+    return O.flatMap(row.column, (column) =>
+      decodeStored({ kind: "column", field: row.field, column, heading: row.to, ...said })
     )
   }
   const { kind } = row
-  return O.map(O.all({ rowId: row.rowId, rowNumber: row.rowNumber }), ({ rowId, rowNumber }) =>
-    storedSuggestion({ id: row.id, made: { kind, rowId, rowNumber, from: row.from, to: row.to, ...said } })
+  return O.flatMap(O.all({ rowId: row.rowId, rowNumber: row.rowNumber }), ({ rowId, rowNumber }) =>
+    decodeStored({ kind, rowId, rowNumber, from: row.from, to: row.to, ...said })
   )
 }
 

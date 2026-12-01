@@ -135,7 +135,10 @@ export const movesOfMatch = (input: {
   return A.map(
     A.filter(fields, (field) => !sameColumn(was(field), now(field))),
     (field): ColumnMove =>
-      ColumnMove.make({ field, at: input.at, was: was(field), column: now(field), knownFrom: unkept(field) })
+      // Checked as a move is written (`toWrite`): it moves its field, known from before it.
+      ColumnMove.make(
+        ColumnMove.toWrite.make({ field, at: input.at, was: was(field), column: now(field), knownFrom: unkept(field) })
+      )
   )
 }
 
@@ -1173,9 +1176,9 @@ export const takenBackOfMatch = (input: {
         return A.isReadonlyArrayEmpty(rows)
           ? []
           : [
-              // Its rows are the ones the match took back, as named: not checked again.
+              // Checked once as it is written (`toWrite`): each row named once, within the count, saved only for those.
               MatchTakeBack.make(
-                {
+                MatchTakeBack.toWrite.make({
                   revision: input.revision,
                   by: input.by,
                   field,
@@ -1191,7 +1194,7 @@ export const takenBackOfMatch = (input: {
                       )
                     )
                   )
-                },
+                }),
                 { disableChecks: true }
               )
             ]

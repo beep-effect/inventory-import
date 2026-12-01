@@ -40,6 +40,7 @@ import type { ImportReads } from "./importReads.ts"
 import { Acting } from "./importRows.ts"
 import { piece } from "./pieces.ts"
 import { storageRefused } from "./storage.ts"
+import { wholeSuggestion } from "./suggestionRows.ts"
 
 const ListName = LiteralKit(["sets", "clears", "keys", "items", "created", "suggestions"]).pipe(
   S.annotate({
@@ -253,12 +254,10 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     )
     const created = sql`(SELECT COUNT(*) FROM importOutcome WHERE organizationId = ${org} AND importId = ${id}
         AND outcome = 'created') = ${guard.createdCount}`
-    // Only the rows that read as a whole suggestion (`suggestionFromStored`: a column one with its column, any other
-    // with its row), the rows the judgement can have read: a stored row that is never shown is never counted, or
-    // the import would read as busy for good.
+    // Only the rows that read as a whole suggestion (`wholeSuggestion`), the rows the judgement can have read: a
+    // stored row that is never shown is never counted, or the import would read as busy for good.
     const suggestions = sql`(SELECT COUNT(*) FROM importSuggestion WHERE organizationId = ${org}
-        AND importId = ${id} AND (CASE WHEN kind = 'column' THEN columnIndex IS NOT NULL
-          ELSE rowId <> '' AND rowNumber IS NOT NULL END)) = ${guard.suggestionCount}`
+        AND importId = ${id} AND ${wholeSuggestion(sql)}) = ${guard.suggestionCount}`
     const items = sql`(SELECT COUNT(*) FROM item WHERE organizationId = ${org}
         AND skuKey IN (SELECT j.value FROM ${inList(org, guard.write, "keys")})) = ${guard.found}`
     return sql.and([

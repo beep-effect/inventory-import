@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as Eq from "effect/Equal"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
@@ -12,6 +14,29 @@ import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
 import { Field } from "../../values/Field.value.ts"
 
 const ColumnIndex = S.Int.check(S.isGreaterThanOrEqualTo(0))
+
+type MoveParts = {
+  readonly at: number
+  readonly was: O.Option<number>
+  readonly column: O.Option<number>
+  readonly knownFrom: O.Option<number>
+}
+
+/**
+ * True when the field reads another column than it did, and the revision `was` is known from comes before the move: a
+ * move to the column the field already reads would change which decisions apply while saying nothing moved.
+ */
+const movesItsField = S.makeFilter(
+  (move: MoveParts) =>
+    !Eq.equals(move.was, move.column) &&
+    O.match(move.knownFrom, { onNone: () => true, onSome: (from) => from < move.at }),
+  {
+    identifier: "MovesItsField",
+    title: "A move moves its field",
+    description: "The field reads another column than it did, and `knownFrom` is a revision before the move",
+    expected: "a move to another column, known from a revision before it"
+  }
+)
 
 /**
  * A field that began to read another column at a match: the field matched by hand, when its column changed, and any
@@ -44,7 +69,14 @@ export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique sy
     identifier: "ColumnMove",
     description: "A field that began to read another column at a match, and the column it read before"
   })
-) {}
+) {
+  /**
+   * A move as a match writes it: the field reads another column than it did, and `knownFrom`, when there, is a
+   * revision before the move. Checked where a move is made, not where one is read, so a draft stored before still opens
+   * (Benjamin, 2026-12-01: "Check new, read old leniently").
+   */
+  static readonly toWrite = ColumnMove.check(movesItsField)
+}
 /** `ColumnMove` on the wire. */
 export declare namespace ColumnMove {
   export interface Encoded {
