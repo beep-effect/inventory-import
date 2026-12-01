@@ -76,7 +76,7 @@ refused, and so is a comment placed after an opening `"use client"`. In a source
 and so is a JSDoc block with no `@packageDocumentation`, which is either a header missing its tag or the doc of the
 first declaration. A test is a file under a `test/`, `tests/` or `__tests__/` folder or one named `*.test.*` or
 `*.spec.*`; a configuration file is one named `*.config.*`; the vendored ui components are
-`packages/foundation/ui-system/ui/src/components/` and `packages/foundation/ui-system/ui/src/hooks/`, Stage D of the type-check (`docs/laws.md`). Everything
+`packages/foundation/ui-system/ui/src/components/` and `packages/foundation/ui-system/ui/src/hooks/`. Everything
 else is a source module.
 
 ## ID-3. A list method the type-check does not flag is still an `effect/Array` call

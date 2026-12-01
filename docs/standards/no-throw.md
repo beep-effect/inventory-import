@@ -70,8 +70,7 @@ Each by name in the law (`throwLeftOut`) and in the line it prints each time it 
 (explorations/ideal-architecture/DECISIONS.md, "no `throw` statement, repository wide"):
 
 - **`.agents/`** and **`scratchpad/`**, as for [no try statement](no-try.md).
-- **`packages/foundation/ui-system/ui/src/components/`** and **`packages/foundation/ui-system/ui/src/hooks/`**, the vendored kit, which stage D leaves out of
-  every Effect rule: their throws (`useX must be used within <Provider>`) fire only on a mistake the first render
+- **`packages/foundation/ui-system/ui/src/components/`** and **`packages/foundation/ui-system/ui/src/hooks/`**, the vendored kit: their throws (`useX must be used within <Provider>`) fire only on a mistake the first render
   shows.
 - **`packages/foundation/modeling/identity/src/Defect.ts`**, the one throw of the four packages vendored from
   beep-effect (`@beep/types`, `@beep/identity`, `@beep/schema`, `@beep/utils`): the defect the kit's builders raise
