@@ -23,6 +23,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as SchemaParser from "effect/SchemaParser"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -63,7 +64,7 @@ import {
 import { CsvTable } from "./CsvTable.schema.ts"
 import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
 import type { HeaderRow } from "./internal/header.ts"
-import { emptyHeaderCell, toHeaderRows } from "./internal/header.ts"
+import { emptyHeaderCell, headerSchemas, toHeaderRows } from "./internal/header.ts"
 import type { Step } from "./internal/machine.ts"
 import { MachineConfig, MachineState, RawRecord, end, push } from "./internal/machine.ts"
 import type { Decoded, Prepared, Ran } from "./internal/read.ts"
@@ -281,6 +282,13 @@ const readBytes: {
 
 const WHOLE = Number.MAX_SAFE_INTEGER
 
+/** A piece size to read by: a whole number of one or more, else the whole input as one piece, so no size drops records. */
+const usablePiece = (pieceChars: number): number =>
+  Number.isFinite(pieceChars) && pieceChars >= 1 ? Math.floor(pieceChars) : WHOLE
+
+/** The first row's keys as the header's headings: at least one, none empty. */
+const decodeHeadings = SchemaParser.decodeUnknownEffect(S.NonEmptyArray(headerSchemas.Heading))
+
 // ── schema plumbing ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 const issue: {
@@ -406,7 +414,7 @@ export const parseBytesInPiecesResult: {
   (bytes: Uint8Array, progress: Progress): Result.Result<CsvRead, CsvParseError>
   (progress: Progress): (bytes: Uint8Array) => Result.Result<CsvRead, CsvParseError>
 } = dual(2, (bytes: Uint8Array, progress: Progress): Result.Result<CsvRead, CsvParseError> =>
-  readBytes(bytes, progress.options, Math.max(1, progress.pieceChars), (records, read, total) =>
+  readBytes(bytes, progress.options, usablePiece(progress.pieceChars), (records, read, total) =>
     progress.onPiece(records, read, total)
   )
 )
@@ -493,29 +501,31 @@ export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArr
               issue(CsvParseError.make({ diagnostics: fatals }), text)
             )
           ),
-        encode: (rows: ReadonlyArray<HeaderRow>) => {
-          const header = O.match(A.head(rows), { onNone: A.empty<string>, onSome: R.keys })
-          const records = A.map(
-            [
-              header,
-              ...A.map(rows, (row) =>
-                A.map(header, (name) =>
-                  O.match(O.fromUndefinedOr(row[name]), {
-                    onNone: () => emptyHeaderCell,
-                    onSome: (text) => text
-                  })
+        encode: (rows: ReadonlyArray<HeaderRow>) =>
+          A.match(rows, {
+            onEmpty: () =>
+              Effect.succeed(writeTable({ table: CsvTable.make({ records: [] }), options: options.write })),
+            // The first row's keys are the headings, and the decode refuses a file with none or with an empty one, so
+            // the encode refuses them too rather than write text its own decode would refuse.
+            onNonEmpty: (all) =>
+              Effect.flatMap(decodeHeadings(R.keys(A.headNonEmpty(all))), (header) =>
+                Effect.map(
+                  CsvTable.makeEffect({
+                    records: [
+                      header,
+                      // An own property only: a heading named `__proto__` or `constructor` is a key, never an
+                      // inherited value.
+                      ...A.map(all, (row) =>
+                        A.map(header, (name) =>
+                          O.match(R.get(row, name), { onNone: () => emptyHeaderCell, onSome: (text) => text })
+                        )
+                      )
+                    ]
+                  }),
+                  (table) => writeTable({ table, options: options.write })
                 )
               )
-            ],
-            (r) => (A.isReadonlyArrayNonEmpty(r) ? r : ([""] as const))
-          )
-          return Effect.succeed(
-            writeTable({
-              table: CsvTable.make({ records: A.isReadonlyArrayEmpty(rows) ? [] : records }),
-              options: options.write
-            })
-          )
-        }
+          })
       })
     )
   )

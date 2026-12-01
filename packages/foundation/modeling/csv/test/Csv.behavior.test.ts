@@ -52,10 +52,11 @@ import {
   CsvRead,
   CsvSource
 } from "@beep/csv/CsvRead"
-import { CsvTable } from "@beep/csv/CsvTable"
+import { CsvTable, MAX_FIELDS } from "@beep/csv/CsvTable"
 
 import { toHeaderRows } from "../src/internal/header.ts"
 import { $CsvId } from "../src/internal/identity.ts"
+import { MachineConfig } from "../src/internal/machine.ts"
 
 const $I = $CsvId.create("test/Csv.behavior")
 
@@ -537,6 +538,34 @@ describe("header view", () => {
       expect(encoded).toBe("Qty,SKU\r\n2,a\r\n,b\r\n,c\r\n")
     })
   )
+
+  it.effect(
+    "reads only a row's own properties, so a heading named like an inherited one is an empty cell where it is missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      // On main each of these died: the second row's inherited `__proto__` or `constructor` was taken as its cell.
+      const proto = yield* S.encodeEffect(codec)([{ ["__proto__"]: "value" }, {}])
+      expect(proto).toBe('__proto__\r\nvalue\r\n""\r\n')
+      const named = yield* S.encodeEffect(codec)([{ constructor: "x", toString: "y" }, {}])
+      expect(named).toBe("constructor,toString\r\nx,y\r\n,\r\n")
+    })
+  )
+
+  it.effect(
+    "refuses, as a schema error, rows whose headings its own decode would refuse or the table cannot hold, never as a defect",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const refused = (rows: ReadonlyArray<Readonly<Record<string, string>>>) =>
+        Effect.map(Effect.result(S.encodeEffect(codec)(rows)), (result) => Result.mapError(result, () => "refused"))
+      // On main the empty heading was written, and its own decode refused the text; no keys wrote one empty cell.
+      const emptyHeading = yield* refused([{ "": "x" }])
+      assertFailure(emptyHeading, "refused")
+      const noHeading = yield* refused([{}])
+      assertFailure(noHeading, "refused")
+      // On main a row of more headings than a record may hold died.
+      const wide = R.fromEntries(A.makeBy(MAX_FIELDS + 1, (index) => [`h${index}`, "x"] as const))
+      const tooWide = yield* refused([wide])
+      assertFailure(tooWide, "refused")
+    })
+  )
 })
 
 describe("bind", () => {
@@ -662,5 +691,21 @@ describe("canonical writing", () => {
     const writeOptions = S.decodeUnknownOption(CsvWriteOptions)
     assertNone(writeOptions({ terminator: "CR" }))
     assertNone(writeOptions({ terminator: "EndOfInput" }))
+  })
+})
+
+describe("the machine's rules", () => {
+  it("takes only a separator the reader knows", () => {
+    const rules = { quotes: "lenient", ragged: "keep", blankLines: "keep", trim: "none" }
+    const decode = S.decodeUnknownResult(MachineConfig)
+    // On main any text was a delimiter.
+    assertFailure(
+      Result.mapError(decode({ ...rules, delimiter: "x" }), () => "refused"),
+      "refused"
+    )
+    assertSuccess(
+      Result.map(decode({ ...rules, delimiter: ";" }), (config) => config.delimiter),
+      ";"
+    )
   })
 })

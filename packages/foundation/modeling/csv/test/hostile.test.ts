@@ -6,6 +6,7 @@
 
 import { describe, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import { dual } from "effect/Function"
 import * as Result from "effect/Result"
@@ -29,9 +30,10 @@ const assertFinding: {
 })
 
 describe("hostile input", () => {
-  it("rejects a 20 MiB cell above the field-length cap", () => {
+  it("rejects a 20 MiB cell above the field-length cap, at the first unit past the cap", () => {
     const size = 20 * 1024 * 1024
-    const offset = size + 2
+    // The cell starts at 2, and its 16 MiB + 1st unit is the first past the cap: the finding is just after it.
+    const offset = 2 + 16 * 1024 * 1024 + 1
     assertFinding(
       `a,${Str.repeat(size)("x")}\n`,
       CsvReadOptions.default,
@@ -167,11 +169,78 @@ describe("hostile input", () => {
           finding: LimitExceeded.make({
             limit: "fieldLength",
             maximum: 2,
-            at: CsvTextSpan.make({ offset: 8, length: 0, line: 1, character: 4 })
+            at: CsvTextSpan.make({ offset: 7, length: 0, line: 1, character: 3 })
           })
         }),
-        "CSV parse failed: the fieldLength cap of 2 was passed at 2:5"
+        "CSV parse failed: the fieldLength cap of 2 was passed at 2:4"
       ]
     )
+  })
+  it("names the same unit past the field cap however the text is cut into pieces", () => {
+    const options = CsvReadOptions.make({
+      delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
+      limits: CsvLimits.make({ maxFieldLength: 2 })
+    })
+    const bytes = new TextEncoder().encode("abcdef")
+    const at = (pieceChars: number) =>
+      Result.mapError(
+        Csv.parseBytesInPiecesResult(bytes, {
+          options,
+          pieceChars,
+          onPiece: dual(3, (_records: number, _read: number, _total: number): void => {})
+        }),
+        (error) => error.diagnostics
+      )
+    const expected = A.of(
+      CsvFatal.make({
+        finding: LimitExceeded.make({
+          limit: "fieldLength",
+          maximum: 2,
+          at: CsvTextSpan.make({ offset: 3, length: 0, line: 0, character: 3 })
+        })
+      })
+    )
+    // On main the one piece said 6 and the pieces of 3 said 3.
+    for (const pieceChars of [1, 2, 3, 6, 100]) assertFailure(at(pieceChars), expected)
+  })
+
+  it("checks the field cap after a quote joins the field", () => {
+    const options = (quotes: "lenient" | "strict") =>
+      CsvReadOptions.make({
+        delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
+        quotes,
+        limits: CsvLimits.make({ maxFieldLength: 1 })
+      })
+    const capAt = (offset: number) =>
+      LimitExceeded.make({
+        limit: "fieldLength",
+        maximum: 1,
+        at: CsvTextSpan.make({ offset, length: 0, line: 0, character: offset })
+      })
+    // A stray quote kept by the lenient rule: on main the cell a" came back with no finding.
+    assertFinding('a"', options("lenient"), capAt(2))
+    // An escaped quote inside quotes: on main the cell a" came back with no finding.
+    assertFinding('"a"""', options("lenient"), capAt(4))
+    // Text after a closing quote, kept by the lenient rule.
+    assertFinding('"a"b', options("lenient"), capAt(3))
+  })
+
+  it("reads the whole input as one piece when the piece size is not a whole number of one or more", () => {
+    const bytes = new TextEncoder().encode("a,b\nc,d\n")
+    for (const pieceChars of [Number.NaN, 0, -3, 0.5, Number.POSITIVE_INFINITY]) {
+      const read = Csv.parseBytesInPiecesResult(bytes, {
+        options: CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter: "," }) }),
+        pieceChars,
+        onPiece: dual(3, (_records: number, _read: number, _total: number): void => {})
+      })
+      // On main NaN read no record and succeeded.
+      assertSuccess(
+        Result.map(read, (value) => value.table.records),
+        [
+          ["a", "b"],
+          ["c", "d"]
+        ]
+      )
+    }
   })
 })
