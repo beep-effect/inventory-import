@@ -1,18 +1,17 @@
 /**
- * The schema for raw errors from TanStack and the sentence each recognizable error carries.
+ * The schema for a raw error from TanStack that carries a sentence: text, or anything with a `message` of text.
+ * `errorSentence` and `formSentence` in `Form.rules.ts` read errors through it.
  *
  * @packageDocumentation
  */
 
 import { identity } from "effect/Function"
-import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { FormSentence, plainSentence } from "../Form.ts"
-import { $FormId } from "./identity.ts"
+import { $FormId } from "../internal/identity.ts"
 
 const $I = $FormId.create("FormHook")
 
@@ -27,7 +26,8 @@ const MessageError = S.declare(
   }
 ).pipe($I.annoteSchema("MessageError", { description: "An error with a string message, including inherited messages" }))
 
-const ErrorMessage = S.Union([
+/** An error TanStack can show as a sentence: text given as it is, or the text of its `message`. */
+export const ErrorMessage = S.Union([
   S.String.annotateKey({ description: "An error given directly as text" }),
   MessageError.annotateKey({ description: "An error that carries its text in a message property" })
 ]).pipe(
@@ -41,12 +41,10 @@ const ErrorMessage = S.Union([
   $I.annoteSchema("ErrorMessage", { description: "An error TanStack can show as a sentence" })
 )
 
-const sentence = S.decodeUnknownOption(ErrorMessage)
+/** The sentence an error carries. */
+export type ErrorMessage = typeof ErrorMessage.Type
 
-/** The schema and sentence readers for form and field errors. */
-export const errorMessage = {
-  schema: ErrorMessage,
-  sentence,
-  formSentence: (error: unknown): O.Option<FormSentence> =>
-    FormSentence.is(error) ? O.some(error) : O.map(sentence(error), plainSentence)
+/** `ErrorMessage` as it is encoded: the error as TanStack holds it. */
+export declare namespace ErrorMessage {
+  export type Encoded = string | { readonly message: string }
 }

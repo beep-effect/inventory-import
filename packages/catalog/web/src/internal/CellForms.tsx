@@ -16,7 +16,7 @@ import * as P from "effect/Predicate"
 import { PlusIcon, Trash2Icon } from "lucide-react"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
-import { formState } from "@inventory/form/Form"
+import { formStateOf } from "@inventory/form/Form.atoms"
 import { Button } from "@inventory/ui/components/button"
 import { FieldError, FieldLegend, FieldSet } from "@inventory/ui/components/field"
 import { Label } from "@inventory/ui/components/label"
@@ -95,7 +95,7 @@ export function VendorsForm(props: CellFormProps) {
     onDone: props.onSave
   })
   const save = vendorsForm.useSave(form)
-  const preferred = useAtomValue(formState(form), (state) => preferredOf(state.values.vendors))
+  const preferred = useAtomValue(formStateOf(form), (state) => preferredOf(state.values.vendors))
   const choose = (next: string) =>
     A.forEach(form.state.values.vendors, (_, at) => form.setFieldValue(`vendors[${at}].preferred`, `${at}` === next))
   return (

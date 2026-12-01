@@ -22,8 +22,8 @@ import { FieldApi, FormApi } from "@tanstack/react-form"
 
 import { Read, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { VendorDraft, emptyVendor, vendorsCell } from "@inventory/catalog-web/CellDrafts"
-import type { Problems } from "@inventory/form/Form"
-import { noProblems } from "@inventory/form/Form"
+import type { Problems } from "@inventory/form/values/Problems.value"
+import { noProblems } from "@inventory/form/values/Problems.value"
 
 import type { VendorsValues } from "../src/Vendors.form.ts"
 import { vendorsForm } from "../src/Vendors.form.ts"

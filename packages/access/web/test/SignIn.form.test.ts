@@ -66,8 +66,9 @@ import {
   signInForm,
   signUpForm
 } from "@inventory/access-web/SignInForm"
-import { Problems, noProblems, plainSentence, saidOfForm } from "@inventory/form/Form"
-import { drawnIn } from "@inventory/form/FormHook"
+import { plainSentence } from "@inventory/form/Form.rules"
+import { drawnIn } from "@inventory/form/FormFocus.browser"
+import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 import * as Buttons from "@inventory/ui/components/button"

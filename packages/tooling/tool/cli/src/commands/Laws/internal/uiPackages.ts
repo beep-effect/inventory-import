@@ -64,7 +64,7 @@ export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (
  * The folders of screen code the fast-refresh ban reads, from the root: the app's `src/web/` and four packages, each
  * under `src/`. It is that law's own list as of 2026-11-30, written out, not derived from `uiPackages`: the build's
  * `screenPackages` (`apps/inventory/vite.config.ts`) names five packages, the form package
- * (`packages/foundation/ui-system/form`, which holds `FormHook.component.tsx`) among them, and this list does not read
+ * (`packages/foundation/ui-system/form`, which holds `Form.component.tsx`) among them, and this list does not read
  * it, nor the client. Whether it should is a change to what the law finds, left for its own pull request.
  */
 export const screenFolders: ReadonlyArray<string> = [

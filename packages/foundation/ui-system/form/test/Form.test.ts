@@ -27,23 +27,15 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
 
-import type { ErrorsHolder, FieldProblem, FormDefinition } from "@inventory/form/Form"
-import {
-  FormSentence,
-  Problems,
-  Unreadable,
-  across,
-  boxPath,
-  formState,
-  hasProblems,
-  makeForms,
-  noProblems,
-  plainSentence,
-  problemsOf,
-  saidOfForm
-} from "@inventory/form/Form"
+import { formStateOf } from "@inventory/form/Form.atoms"
+import type { ErrorsHolder, FieldProblem } from "@inventory/form/Form.rules"
+import { across, boxPath, plainSentence, problemsOf } from "@inventory/form/Form.rules"
+import type { FormDefinition } from "@inventory/form/Form.runtime"
+import { Unreadable, makeForms } from "@inventory/form/Form.runtime"
+import { FormSentence } from "@inventory/form/values/FormSentence.value"
+import { NormalizedFieldProblem } from "@inventory/form/values/NormalizedFieldProblem.value"
+import { Problems, hasProblems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
 
-import { normalizedFieldProblem } from "../src/internal/NormalizedFieldProblem.ts"
 import { $FormId } from "../src/internal/identity.ts"
 import type { SupplierValues } from "./fixtures/Supplier.form.ts"
 import { Supplier, SupplierForm, maxNameLength, supplierAcross } from "./fixtures/Supplier.form.ts"
@@ -599,8 +591,11 @@ describe("the atoms' side", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { form, registry } = yield* opened({ values: good })
       const { form: other } = yield* opened({ values: good })
-      const state = formState(form)
-      const otherState = formState(other)
+      const state = formStateOf(form)
+      const otherState = formStateOf(other)
+      // One atom for each form, the same on every read, so a screen that reads it as it draws keeps one subscription.
+      expect(formStateOf(form)).toBe(state)
+      expect(otherState).not.toBe(state)
       yield* AtomRegistry.mount(registry, state)
       yield* AtomRegistry.mount(registry, otherState)
       expect(registry.get(state).values).toEqual(good)
@@ -624,7 +619,7 @@ describe("form schemas", () => {
   it("generates valid sentences, problems, unreadable submissions, and supplier payloads and forms", () => {
     new TestSchema.Asserts(FormSentence).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(Problems).arbitrary().verifyGeneration({ seed: 1 })
-    new TestSchema.Asserts(normalizedFieldProblem.schema).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(NormalizedFieldProblem).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(Unreadable).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(Supplier).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(SupplierForm).arbitrary().verifyGeneration({ seed: 1 })

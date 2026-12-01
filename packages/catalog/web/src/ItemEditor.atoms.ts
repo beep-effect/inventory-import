@@ -28,7 +28,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { invalidate } from "@inventory/client/Api"
 import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
-import { Problems, noProblems } from "@inventory/form/Form"
+import { Problems, noProblems } from "@inventory/form/values/Problems.value"
 import { navigate } from "@inventory/ui/Route.browser"
 
 import { catalogKeys } from "./Catalog.data.ts"

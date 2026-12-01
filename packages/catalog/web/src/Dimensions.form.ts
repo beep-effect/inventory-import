@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Read, readDimensions } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { fieldCodec } from "@inventory/form/Form"
+import { fieldCodec } from "@inventory/form/Form.rules"
 import { stringify } from "@inventory/ui/Json.rules"
 
 import { catalogForms } from "./Forms.runtime.ts"
