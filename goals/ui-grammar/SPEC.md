@@ -204,6 +204,7 @@ In `explorations/ideal-architecture/decisions/`, since each changes a rule of th
 - [a moved file's ledger entries follow it and never grow](../../explorations/ideal-architecture/decisions/2026-11-29-a-moved-files-ledger-entries-follow-it-and-never-grow.md)
   with [a carried line's reach is held by review](../../explorations/ideal-architecture/decisions/2026-11-30-a-carried-ledger-lines-reach-is-held-by-review.md)
   and [a carried line names sources of its own law](../../explorations/ideal-architecture/decisions/2026-11-30-a-carried-ledger-line-names-sources-of-its-own-law.md)
+- [a ledger may rise once, in the pull request that adds a rule to its law](../../explorations/ideal-architecture/decisions/2026-11-30-a-ledger-may-rise-once-when-its-law-reads-a-new-rule.md)
 - [each UI package opens the kinds others read of it](../../explorations/ideal-architecture/decisions/2026-11-30-each-ui-package-opens-the-kinds-others-read-of-it.md)
   and [the client's TestWorld is a named exception](../../explorations/ideal-architecture/decisions/2026-11-30-the-clients-testworld-is-a-named-exception.md)
 - [the shared browser package is @beep/browser](../../explorations/ideal-architecture/decisions/2026-11-30-the-shared-browser-package-is-beep-browser.md)
