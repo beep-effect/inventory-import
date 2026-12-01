@@ -11,7 +11,11 @@ whether anything notices. A **mutant** is one change to the model's source, made
 They cover the import's seven commands (`src/Import/commands/<Tag>.command.ts`, each with its `decide`), the item's
 four (`src/Item/commands/<Tag>.command.ts`, against `test/Item.prove.test.ts`) and the four decisions
 (`src/Review/{DecideRow,UndoRowStep,DecideGroup,UndoGroup}.command.ts`, each with its decision's `decide`; six name
-a helper of a row's state in `src/Row/Row.state.ts`). Each runs against its proof
+a helper of a row's state in `src/Row/Row.state.ts`). A check that every `decide` opens with lives once, in
+`src/Import/Import.rejection.ts` (`requireOwnedImport`, `requireOpenImport`, `openImport`, `openSeenImport`) or
+`src/Review/Review.rejection.ts` (`requireRowOfImport`, `openRowReview`); its mutant is written there once for each
+command that opens through it, under that command's key and proof. A change that moves code a mutant names moves the
+mutant with it: only the nightly run applies every mutant, and one that no longer applies fails it. Each runs against its proof
 (`test/Import.prove.test.ts` or the decision's `test/*.prove.test.ts`) and the story files `mutants.json` names in
 `stories`: the three story files (`test/Review.story.test.ts`, `test/Group.story.test.ts`,
 `test/Item.story.test.ts`) and the Api's test

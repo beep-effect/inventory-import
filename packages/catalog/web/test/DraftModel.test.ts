@@ -5,6 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity, pipe } from "effect/Function"
@@ -36,7 +37,7 @@ import { ReviewDecision } from "@inventory/review/ReviewDecision"
 import { Act } from "@inventory/review/ReviewTypes"
 
 import { liveReview, liveReviewPress, liveReviewWaiting } from "../src/LiveReview.atoms.ts"
-import { QueuedReviewAct, ReviewActEntry } from "../src/internal/QueuedReviewAct.schema.ts"
+import { ActWaiting, QueuedReviewAct } from "../src/internal/QueuedReviewAct.schema.ts"
 import { retryQueuedReviewAct } from "../src/internal/retryQueuedReviewAct.ts"
 import { acknowledgeAct, resumeActs, sendNextAct } from "../src/internal/reviewActQueue.ts"
 import {
@@ -114,7 +115,7 @@ it.effect(
       },
       remove: () => O.some(undefined)
     }
-    const queue = [ReviewActEntry.make({ act, state: "waiting" })]
+    const queue = [ActWaiting.make({ act })]
     const claimed = yield* claimReviewAct({ key, storage, queue }).pipe(Effect.orDie)
     const first = yield* Effect.fromOption(claimed).pipe(Effect.orDie)
     const sent = yield* sendQueuedReviewAct({ client: one, act: first.act }).pipe(Effect.orDie)
@@ -145,7 +146,8 @@ it.effect(
     const stale = yield* two
       .DecideRow({ ...press, flags: '{"edits":{"name":"Hex bolt"}}', step: "rename-row-2" })
       .pipe(Effect.result)
-    expect(Result.isFailure(stale) && S.is(DecideRow.DecidedSince)(stale.failure)).toBe(true)
+    assertTrue(Result.isFailure(stale))
+    assertTrue(S.is(DecideRow.DecidedSince)(stale.failure))
     yield* world.drain
     const delivered = yield* two.ImportActs.list(importId).pipe(Effect.orDie)
     expect(delivered.entries).toHaveLength(1)
@@ -176,7 +178,7 @@ it.effect(
     const world = yield* staged
     const client = yield* world.memberAs(ana)
     const act = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
-    const queue = [ReviewActEntry.make({ act, state: "waiting" })]
+    const queue = [ActWaiting.make({ act })]
     const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab: "tab-1" })
     const failed = yield* claimReviewAct({ key, queue, storage: { write: O.none, remove: O.none } }).pipe(
       Effect.flatMap((next) =>
@@ -258,7 +260,7 @@ it.effect(
       command: DecideRow.Command.make({ ...press, step: "stale-row", flags: '{"edits":{"name":"Stale"}}' })
     })
     const refusal = yield* Effect.flip(attemptQueuedReviewAct({ client: behind, act })).pipe(Effect.orDie)
-    expect(S.is(QueuedActRefused)(refusal)).toBe(true)
+    assertTrue(S.is(QueuedActRefused)(refusal))
     expect(refusal).toMatchObject({ outcome: "Held" })
     const picture = yield* behind.ImportReview({ importId }).pipe(Effect.orDie)
     expect(picture.own).toMatchObject({ "row-2": { change: 1, by: ana.id } })
@@ -291,7 +293,7 @@ it.effect(
       selected,
       direction: "undo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
-    expect(S.is(UndoRowStep.Command)(undo.command)).toBe(true)
+    assertTrue(S.is(UndoRowStep.Command)(undo.command))
     expect(undo.command).toMatchObject({ undo: 1, row: press.row })
     yield* sendQueuedReviewAct({ client, act: undo }).pipe(Effect.orDie)
     yield* world.drain
@@ -309,7 +311,7 @@ it.effect(
       selected: offered,
       direction: "redo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
-    expect(S.is(DecideRow.Command)(redo.command)).toBe(true)
+    assertTrue(S.is(DecideRow.Command)(redo.command))
     expect(redo.command).toMatchObject({ redoes: 1, flags: press.flags, sawUndone: 1 })
     expect(redo.command).not.toMatchObject({ step: press.step })
     yield* sendQueuedReviewAct({ client, act: redo }).pipe(Effect.orDie)
@@ -394,7 +396,7 @@ it.effect(
       direction: "undo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     const refusal = yield* Effect.flip(sendQueuedReviewAct({ client, act: blocked })).pipe(Effect.orDie)
-    expect(S.is(GroupedAfter)(refusal)).toBe(true)
+    assertTrue(S.is(GroupedAfter)(refusal))
     const stillPresent = yield* client.MySteps({ importId }).pipe(Effect.orDie)
     expect(stillPresent.entries).toContainEqual(olderStep)
     const undo = yield* queueHistoryPress({
@@ -419,7 +421,7 @@ it.effect(
       selected: offered,
       direction: "redo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
-    expect(S.is(DecideGroup.Command)(redo.command)).toBe(true)
+    assertTrue(S.is(DecideGroup.Command)(redo.command))
     expect(redo.command).toMatchObject({
       redoes: 2,
       patch: newer.patch,
@@ -511,8 +513,13 @@ it.effect(
         MutableHashMap.remove(saved, key)
       }
     }
+    // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
+    // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
     yield* Effect.acquireRelease(
-      Effect.sync(() => vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage })),
+      Effect.sync(() => {
+        vi.stubGlobal("window", { localStorage: storage, sessionStorage: storage })
+        vi.stubGlobal("navigator", {})
+      }),
       () => Effect.sync(() => vi.unstubAllGlobals())
     )
     const world = yield* staged

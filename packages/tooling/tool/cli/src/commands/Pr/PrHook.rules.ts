@@ -1,7 +1,8 @@
 /**
  * What the `PreToolUse` hook on Bash refuses (DECISIONS, 2026-11-29, answer 8): a command that runs `gh pr create`,
  * or `gh pr edit` with a body (`--body`, `--body-file`, `-b`, `-F`), since either writes a body without the
- * provenance footer. The refusal names the line to write instead.
+ * provenance footer; and `gh pr merge`, which merges past the merge gate (`pr merge`), all but `--disable-auto`. The
+ * refusal names the line to write instead.
  *
  * The command is split into simple commands the way a shell would at `;`, `&&`, `||`, `|`, `&`, a line break and
  * parentheses (so `$(gh pr create …)` is read too), and each into words with its quotes taken off. A simple command
@@ -170,6 +171,21 @@ const editRefusal = (args: Words): string => {
   return `${why}\nWrite instead:\n  bun run beep pr body ${target} --body-file ${bodyFile}\nA title or a label is still changed with gh pr edit, without a body flag.`
 }
 
+/**
+ * The refusal of `gh pr merge …` (all but `--disable-auto`, which takes a queued merge back), with the line that merges
+ * through the gate instead.
+ */
+const mergeRefusal = (args: Words): string => {
+  const target = O.match(
+    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
+    { onNone: () => "<number>", onSome: (number) => number }
+  )
+  const auto = A.contains(args, "--auto")
+    ? "\n--auto is gone for gated merges: it merges later, on a main nobody checked. --wait waits for the run instead."
+    : ""
+  return `Refused: a pull request merges through the gate, which refuses while main or the pull request's own run is red and checks its head merged with the current main first (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md).\nWrite instead:\n  bun run beep pr merge ${target} --wait${auto}`
+}
+
 /** The words without `-R <repo>` or `--repo <repo>`, whose value would otherwise read as the subcommand. */
 const withoutRepo = (args: Words): Words =>
   A.reduce(args, { kept: A.empty<string>(), skip: false }, (state, word) =>
@@ -191,12 +207,15 @@ const refusalOf = (words: Words): O.Option<string> => {
     )
     if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "create"])) return O.some(createRefusal(args))
     if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "edit"]) && hasBody(args)) return O.some(editRefusal(args))
+    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "merge"]) && !A.contains(args, "--disable-auto"))
+      return O.some(mergeRefusal(args))
     return O.none()
   })
 }
 
 /**
- * The refusal for a Bash command, if any of its simple commands runs `gh pr create` or `gh pr edit` with a body.
+ * The refusal for a Bash command, if any of its simple commands runs `gh pr create`, `gh pr edit` with a body, or
+ * `gh pr merge` other than `--disable-auto`.
  *
  * @category rules
  */

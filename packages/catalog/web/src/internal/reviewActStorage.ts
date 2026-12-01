@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { BrowserStorage } from "@inventory/client/Storage"
 import { RequestId } from "@inventory/kernel/Ids"
+import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { progressKey } from "@inventory/review/SavedProgress"
 
 import { ReviewActEntry } from "./QueuedReviewAct.schema.ts"
@@ -36,25 +37,41 @@ const escapedScreen = (screen: string): string =>
   Str.slice(Str.length(progressPrefix))(progressKey({ organizationId: "", memberId: "", screen }))
 
 const screenSeparator = escapedScreen(":")
+const escapedPercent = escapedScreen("%")
+
+/** The screen part of a saved-progress key of this version, or None for any other key. */
+const screenOf = (key: string): O.Option<string> => {
+  const [namespace, version, , , screen, ...extra] = Str.split(":")(key)
+  return namespace === "progress" && version === "v1" && A.isReadonlyArrayEmpty(extra)
+    ? O.fromUndefinedOr(screen)
+    : O.none()
+}
+
+/**
+ * The parts of the screen a saved-progress key of this version names, each as it was before the key escaped it, or
+ * None for any other key. The inverse of the escaping `progressKey` gives a part.
+ *
+ * @example screenParts(progressKey({ ...scope, screen: "import:ab%c:waiting:t1" })) // some(["import", "ab%c", "waiting", "t1"])
+ */
+export const screenParts = (key: string): O.Option<ReadonlyArray<string>> =>
+  O.map(screenOf(key), (screen) => A.map(Str.split(screenSeparator)(screen), Str.replaceAll(escapedPercent, "%")))
 
 /** Keys from the row-save versions of the draft, including the oldest shared entry. */
 export const legacyReviewQueueKeys = (keys: ReadonlyArray<string>): ReadonlyArray<string> =>
-  A.filter(keys, (key) => {
-    const [namespace, version, , , screen, ...extra] = Str.split(":")(key)
-    if (namespace !== "progress" || version !== "v1" || A.isReadonlyArrayNonEmpty(extra)) return false
-    return O.exists(O.fromUndefinedOr(screen), (encoded) => {
+  A.filter(keys, (key) =>
+    O.exists(screenOf(key), (encoded) => {
       const [kind, id, entry] = Str.split(screenSeparator)(encoded)
       return kind === "import" && S.is(ImportId)(id) && entry === "waiting"
     })
-  })
+  )
 
 /** The queue of one import, for one member of one organization and the tab that made the presses. */
-export const reviewQueueKey = (scope: {
-  readonly organizationId: string
-  readonly memberId: string
-  readonly importId: ImportId
-  readonly tab: string
-}): string => progressKey({ ...scope, screen: `import:${scope.importId}:acts:${scope.tab}` })
+export const reviewQueueKey = (
+  scope: Omit<ProgressScope, "screen"> & {
+    readonly importId: ImportId
+    readonly tab: string
+  }
+): string => progressKey({ ...scope, screen: `import:${scope.importId}:acts:${scope.tab}` })
 
 /** The other tabs' saved queues for the same member and import. */
 export const otherReviewQueues = (input: {
@@ -85,19 +102,16 @@ export const tabHasReviewActs = (input: {
   const start = escapedScreen("import:")
   const end = escapedScreen(`:acts:${tab}`)
   return O.exists(storage.keys(), (keys) =>
-    A.some(keys, (key) => {
-      const [namespace, version, , , screen, ...extra] = Str.split(":")(key)
-      return (
-        namespace === "progress" &&
-        version === "v1" &&
-        A.isReadonlyArrayEmpty(extra) &&
-        typeof screen === "string" &&
-        Str.startsWith(start)(screen) &&
-        Str.endsWith(end)(screen) &&
-        S.is(ImportId)(Str.slice(Str.length(start), Str.length(screen) - Str.length(end))(screen)) &&
-        O.exists(O.flatMap(storage.read(key), decodeQueue), (queue) => O.exists(queue, A.isReadonlyArrayNonEmpty))
+    A.some(keys, (key) =>
+      O.exists(
+        screenOf(key),
+        (screen) =>
+          Str.startsWith(start)(screen) &&
+          Str.endsWith(end)(screen) &&
+          S.is(ImportId)(Str.slice(Str.length(start), Str.length(screen) - Str.length(end))(screen)) &&
+          O.exists(O.flatMap(storage.read(key), decodeQueue), (queue) => O.exists(queue, A.isReadonlyArrayNonEmpty))
       )
-    })
+    )
   )
 }
 

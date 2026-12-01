@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
@@ -27,6 +27,8 @@ import { noProblems } from "@inventory/form/Form"
 
 import type { DimensionsForm } from "../src/Dimensions.form.ts"
 import { dimensionsForm, dimensionsText } from "../src/Dimensions.form.ts"
+import type { SubmitFailed } from "./support/promised.ts"
+import { submitted } from "./support/promised.ts"
 
 const cannotBeRead = "Dimensions cannot be read: the cell is cut off or is not length, width, height and unit."
 const notAboveZero = "Dimensions has a measurement that is not above zero."
@@ -73,7 +75,7 @@ describe("the dimensions form against readDimensions, on the same typed boxes", 
       O.match(readerSaid(boxes), {
         onNone: () => expect(problems).toEqual(noProblems),
         onSome: (sentence) => {
-          expect(O.isNone(problems.form)).toBe(true)
+          assertNone(problems.form)
           expect(R.values(problems.fields), dimensionsCell(boxes)).toContain(sentence)
           // A box's sentence is what the reader says once every other box reads.
           A.forEach(measures, (box) =>
@@ -146,12 +148,12 @@ const opened = (boxes: DimensionsForm.Encoded) => {
 describe("the popover's Save, on TanStack Form", () => {
   it.effect(
     "marks nothing as typed, every bad box on Save, then follows what is typed, and saves the cell",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SubmitFailed> {
       const { form, saved } = opened({ ...good, height: "" })
       form.setFieldValue("width", "0")
       expect(form.state.errorMap.onDynamic).toBeUndefined()
 
-      yield* Effect.promise(() => form.handleSubmit())
+      yield* submitted(form)
       const said = form.state.errorMap.onDynamic
       assertDefined(said)
       expect(said["width"]?.[0]?.message).toBe(notAboveZero)
@@ -165,7 +167,7 @@ describe("the popover's Save, on TanStack Form", () => {
       expect(after["height"]?.[0]?.message).toBe(cannotBeRead)
 
       form.setFieldValue("height", "2")
-      yield* Effect.promise(() => form.handleSubmit())
+      yield* submitted(form)
       expect(saved).toEqual(['{"length":31.2,"width":41.4,"height":2,"unit":"cm"}'])
     })
   )

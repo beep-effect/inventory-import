@@ -32,8 +32,6 @@ import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
-import type { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
-import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import type { Prediction } from "@inventory/client/Model"
@@ -45,6 +43,7 @@ import { catalogKeys } from "./Catalog.data.ts"
 import type { CatalogClient, Client } from "./Catalog.runtime.ts"
 import { catalogApi, catalogModel } from "./Catalog.runtime.ts"
 import { forgetDraft, removedHere } from "./Draft.atoms.ts"
+import { BrowserFile, WorkbookDetails } from "./internal/protocol.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
 type ImportEndpointError<K extends keyof Client["imports"]> =
@@ -134,10 +133,16 @@ export const putView = (input: { readonly registry: AtomRegistry.AtomRegistry; r
 }
 
 /** A workbook chosen in this tab, kept so the person can read another of its sheets without choosing it again. */
-export type OpenWorkbook = {
-  readonly file: File
-  readonly sheets: ReadonlyArray<SheetSummary>
-  readonly chosen: SheetChoice
+export class OpenWorkbook extends S.Opaque<OpenWorkbook, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: BrowserFile.annotateKey({ description: "The original browser file" }),
+    ...WorkbookDetails.fields
+  }).annotate({ description: "A chosen workbook and its sheets, held in this tab" })
+) {}
+export declare namespace OpenWorkbook {
+  export interface Encoded extends WorkbookDetails.Encoded {
+    readonly file: File
+  }
 }
 
 /**

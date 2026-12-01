@@ -2,7 +2,10 @@
  * A confirm names the revision of the draft its screen showed, and the server writes it only while the draft is
  * still at that revision (DECISIONS.md: "Refuse, show, confirm again"). What must not break: a confirm made on an
  * older picture writes nothing at all, not an item and not the confirming person's own unsent rows, so nothing is
- * imported that was not on screen and nobody's decision is overwritten. On the real handlers and SQL, a fresh D1.
+ * imported that was not on screen and nobody's decision is overwritten. Of two presses on one picture, only the
+ * press the model recorded is written in D1; the other, refused there (`NotOpen`), is answered as already imported
+ * (Benjamin, 2026-11-30). The model's half alone is the story "two presses of Confirm on the same picture" in
+ * `Review.story.test.ts`. On the real handlers and SQL, a fresh D1.
  *
  * @packageDocumentation
  */
@@ -23,6 +26,7 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
+import * as SqlSchema from "effect/sql/SqlSchema"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -238,10 +242,11 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
   )
 
   it.effect(
-    "of two confirms of the same picture sent at once, one writes and the other is told so",
+    "two presses of Confirm on the same picture, sent at once: only the press the model recorded is answered and written in D1; the other is told it is already imported",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | S.SchemaError
+      | SqlError.SqlError
       | FileProblem
       | Forbidden
       | NotSignedIn
@@ -250,35 +255,61 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
-      TestApiNeeds<"imports" | "items">
+      TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_twice.csv")) }).pipe(marcus)
       const before = (yield* client.items.list().pipe(marcus)).length
-      const confirm = Effect.result(
-        client.imports
-          .commit({
-            params: { id: staged.id },
-            payload: ConfirmRequest.make(
-              { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(marcus)
+      const trailBefore = yield* client.activity.recent().pipe(marcus)
+      const linesBefore = A.map(trailBefore, (line) => line.id)
+      // Two of Marcus's tabs on the same picture, each its own press: two command ids, two plans staged for one change.
+      // (The test app names one signed-in person at a time, so two people cannot press at once here.)
+      const presses = A.map(["mem_marcus", "mem_marcus"] as const, (memberId) => ({
+        memberId,
+        payload: ConfirmRequest.make(
+          { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+          { disableChecks: true }
+        )
+      }))
+      const answers = yield* Effect.forEach(
+        presses,
+        ({ memberId, payload }) =>
+          Effect.result(client.imports.commit({ params: { id: staged.id }, payload }).pipe(as(memberId))),
+        { concurrency: 2 }
       )
-      const answers = yield* Effect.all([confirm, confirm], { concurrency: 2 })
       const passed = A.filter(answers, Result.isSuccess)
       const failed = A.filter(answers, Result.isFailure)
       expect([passed.length, A.map(failed, (answer) => S.is(AlreadyImported)(answer.failure))]).toEqual([1, [true]])
       const passedAnswerOption = A.head(passed)
       assertTrue(O.isSome(passedAnswerOption), "expected passedAnswer to be present")
-      const passedAnswer = passedAnswerOption.value
-      const madeOption = passedAnswer.success.result
+      const madeOption = passedAnswerOption.value.success.result
       assertTrue(O.isSome(madeOption), "expected made to be present")
-      const made = madeOption.value
-      expect(made.created).toBe(25)
+      expect(madeOption.value.created).toBe(25)
+      const takenOption = O.flatMap(A.findFirstIndex(answers, Result.isSuccess), (at) => A.get(presses, at))
+      assertTrue(O.isSome(takenOption), "expected the answered press")
+      const taken = takenOption.value
+
+      // The model recorded the answered press's confirm, under its presser, and wrote its items once.
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
+      expect(A.map(events, (event) => [event.tag, event.commandId, event.by])).toEqual([
+        ["ImportStaged", staged.id, O.some("mem_marcus")],
+        ["ImportConfirmed", taken.payload.commandId, O.some(taken.memberId)],
+        ["ItemsWritten", `items-written/${taken.payload.commandId}`, O.none()]
+      ])
+      // D1 holds that press's confirm alone: one batch under its id and presser, its 25 items, and one line by them.
+      const batches = yield* SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ id: S.String, confirmedById: S.String }),
+        execute: () => sql`SELECT id, confirmedById FROM importBatch WHERE importId = ${staged.id}`
+      })(undefined)
+      expect(batches).toEqual([{ id: taken.payload.commandId, confirmedById: taken.memberId }])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before + 25)
+      const trail = yield* client.activity.recent().pipe(marcus)
+      const lines = A.filter(trail, (line) => line.action === "Imported items" && !A.contains(linesBefore, line.id))
+      expect(A.map(lines, (line) => line.actorId)).toEqual([taken.memberId])
     })
   )
 })

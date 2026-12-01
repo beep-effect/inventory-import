@@ -39,6 +39,7 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -155,7 +156,7 @@ const hosted = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(record),
-      Layer.provide(ConfirmPlanStoreMemory),
+      Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
       Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
       Layer.provide(draftRowsMemory)
     )

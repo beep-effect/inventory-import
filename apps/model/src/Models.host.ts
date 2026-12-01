@@ -21,6 +21,8 @@ import * as Layer from "effect/Layer"
 
 import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
+import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -70,7 +72,11 @@ export class HostedModels extends Context.Service<HostedModels, HostedModelsShap
 export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-  readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems, E3, R3>
+  readonly catalogStores: Layer.Layer<
+    DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems | ImportBatchStore | ImportResultStore,
+    E3,
+    R3
+  >
 }) =>
   Layer.effect(
     HostedModels,
@@ -107,7 +113,11 @@ export const modelsWorker = Effect.gen(function* () {
 export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-  readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems, E4, R4>
+  readonly catalogStores: Layer.Layer<
+    DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems | ImportBatchStore | ImportResultStore,
+    E4,
+    R4
+  >
   readonly telemetry: Layer.Layer<never, E3, R3>
 }) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(

@@ -14,8 +14,8 @@ import * as R from "effect/Record"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
-import type { Draft, Stepped } from "./Draft.state.ts"
-import { DraftEffect, DraftEvent, Said, over, sameDecision } from "./Draft.state.ts"
+import type { Draft } from "./Draft.state.ts"
+import { DraftEffect, DraftEvent, Said, Stepped, over, sameDecision } from "./Draft.state.ts"
 import { reached } from "./internal/draftConfirm.ts"
 import { transition } from "./internal/draftEvents.ts"
 import { shown } from "./internal/draftHolds.ts"
@@ -32,7 +32,7 @@ const sameShown: {
 /**
  * What one event does to a draft, and what to do about it.
  *
- * @example step(emptyDraft, DraftEvent.ViewArrived({waiting: false, matches: [], takenBack: [],  revision: 4, decisions: {}, open: true, confirms: 0 })).draft.held // some: revision 4
+ * @example step(emptyDraft, DraftEvent.cases.ViewArrived.make({waiting: false, matches: [], takenBack: [],  revision: 4, decisions: {}, open: true, confirms: 0 })).draft.held // some: revision 4
  */
 export const step: {
   (event: DraftEvent): (draft: Draft) => Stepped
@@ -40,12 +40,12 @@ export const step: {
 } = dual(2, (draft: Draft, event: DraftEvent): Stepped => {
   const stepped = transition(draft, event)
   // The import is asked for once per event, however many parts of the transition want a fresh picture.
-  const asks = A.findFirstIndex(stepped.effects, DraftEffect.$is("Ask"))
+  const asks = A.findFirstIndex(stepped.effects, DraftEffect.guards.Ask)
   const effects = O.match(asks, {
     onNone: () => stepped.effects,
-    onSome: (first) => A.filter(stepped.effects, (effect, at) => at === first || !DraftEffect.$is("Ask")(effect))
+    onSome: (first) => A.filter(stepped.effects, (effect, at) => at === first || !DraftEffect.guards.Ask(effect))
   })
-  return told({ draft: reached(lined(stepped.draft)), effects }, draft, event)
+  return told(Stepped.make({ draft: reached(lined(stepped.draft)), effects }, { disableChecks: true }), draft, event)
 })
 
 /**
@@ -58,10 +58,10 @@ const told: {
   (before: Draft, event: DraftEvent): (stepped: Stepped) => Stepped
   (stepped: Stepped, before: Draft, event: DraftEvent): Stepped
 } = dual(3, (stepped: Stepped, before: Draft, event: DraftEvent): Stepped => {
-  if (A.some(stepped.effects, DraftEffect.$is("Restart")) || O.isNone(before.held)) return stepped
+  if (A.some(stepped.effects, DraftEffect.guards.Restart) || O.isNone(before.held)) return stepped
   // The person's own press is drawn by the region as she made it; where the screen shows another thing for it (the row
   // went onto a line: somebody decided it since), the region is drawn again from what is shown.
-  if (DraftEvent.$is("Decided")(event)) {
+  if (DraftEvent.guards.Decided(event)) {
     return sameShown(over(shown(before), event.changes), shown(stepped.draft)) ? stepped : redrawn(stepped, false)
   }
   // The draft was let go while nobody looked: the next visit reads it anew, and the region must too. A return inside
@@ -69,7 +69,10 @@ const told: {
   if (O.isNone(stepped.draft.held)) {
     return stepped.draft.onScreen
       ? stepped
-      : { draft: stepped.draft, effects: [...stepped.effects, DraftEffect.Restart({ announce: false })] }
+      : Stepped.make(
+          { draft: stepped.draft, effects: [...stepped.effects, DraftEffect.cases.Restart.make({ announce: false })] },
+          { disableChecks: true }
+        )
   }
   if (Eq.equals(shown(before), shown(stepped.draft))) return stepped
   return redrawn(stepped, changedElsewhere(stepped, event))
@@ -79,10 +82,15 @@ const told: {
 const redrawn: {
   (announce: boolean): (stepped: Stepped) => Stepped
   (stepped: Stepped, announce: boolean): Stepped
-} = dual(2, (stepped: Stepped, announce: boolean): Stepped => ({
-  draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
-  effects: [...stepped.effects, DraftEffect.Restart({ announce })]
-}))
+} = dual(2, (stepped: Stepped, announce: boolean): Stepped =>
+  Stepped.make(
+    {
+      draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
+      effects: [...stepped.effects, DraftEffect.cases.Restart.make({ announce })]
+    },
+    { disableChecks: true }
+  )
+)
 
 /**
  * Whether what the screen shows changed on another screen: not the person's own pick or press, a save refused, or
@@ -94,8 +102,8 @@ const changedElsewhere: {
 } = dual(
   2,
   (stepped: Stepped, event: DraftEvent): boolean =>
-    !DraftEvent.$is("Settled")(event) &&
-    !DraftEvent.$is("ConfirmPressed")(event) &&
-    !DraftEvent.$is("SaveRefused")(event) &&
-    !A.some(stepped.effects, (effect) => DraftEffect.$is("Say")(effect) && Said.$is("AcceptsTakenBack")(effect.what))
+    !DraftEvent.guards.Settled(event) &&
+    !DraftEvent.guards.ConfirmPressed(event) &&
+    !DraftEvent.guards.SaveRefused(event) &&
+    !A.some(stepped.effects, (effect) => DraftEffect.guards.Say(effect) && Said.guards.AcceptsTakenBack(effect.what))
 )

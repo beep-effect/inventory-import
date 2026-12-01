@@ -43,6 +43,7 @@ import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/Stag
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
@@ -93,7 +94,7 @@ type Hosted = {
 const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Return<Hosted, S.SchemaError, Scope.Scope> {
   const memory = InMemory.make({ manual: true })
   const store = yield* Layer.build(draftRowsMemory)
-  const plans = yield* Layer.build(ConfirmPlanStoreMemory)
+  const plans = yield* Layer.build(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory))
   const rows = yield* Layer.build(Layer.provideMerge(HeldItemsMemory, itemRowsMemory))
   const drafts = Context.get(store, DraftStore)
   const draftStoreLayer = Layer.sync(DraftStore, () => {

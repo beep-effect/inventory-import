@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -18,13 +19,14 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
+import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
 import { active, discontinued, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import type { ItemBoxes } from "@inventory/catalog-web/ItemEdit"
 import {
+  ItemBoxes,
   activeAndDiscontinued,
   boxesOf,
   costUnread,
@@ -36,13 +38,16 @@ import {
 } from "@inventory/catalog-web/ItemEdit"
 import { Problems } from "@inventory/form/Form"
 
+import type { DigestFailed } from "./support/promised.ts"
+import { sha256 } from "./support/promised.ts"
+
 /** Records the old verdicts in case order, with the field names sorted independently of the reader. */
 const fingerprint = Effect.fnUntraced(function* (
   verdicts: ReadonlyArray<unknown>
-): Effect.fn.Return<string, S.SchemaError> {
+): Effect.fn.Return<string, S.SchemaError | DigestFailed> {
   const json = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(verdicts)
   const bytes = new TextEncoder().encode(json)
-  const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes))
+  const digest = yield* sha256(bytes)
   return A.join(
     A.map(A.fromIterable(new Uint8Array(digest)), (byte) => Str.padStart(2, "0")(byte.toString(16))),
     ""
@@ -141,7 +146,7 @@ const onTheWire = S.encodeEffect(ItemEdit)
 describe("the item form against the recorded reader verdicts", () => {
   it.effect(
     `keeps the recorded field problems and wire edits (${sweep.length} cases)`,
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems | DigestFailed> {
       const verdicts = yield* Effect.forEach(
         sweep,
         Effect.fnUntraced(function* (boxes): Effect.fn.Return<unknown, S.SchemaError | Problems> {
@@ -219,7 +224,7 @@ const items: ReadonlyArray<StoredItem> = A.flatMap(storedCosts, (unitCost) =>
 describe("a stored item's boxes against formOf", () => {
   it.effect(
     `opens on the boxes formOf gave, and reads back into the item's own values (${items.length} items)`,
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems | DigestFailed> {
       const verdicts = yield* Effect.forEach(
         items,
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
@@ -288,3 +293,19 @@ describe("the item form's sentences", () => {
     })
   )
 })
+
+it.effect(
+  "generates only counts for quantity and optional reorder point",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
+    const quantities = yield* Arbitrary.sampleEffect(Arbitrary.schema(ItemBoxes.fields.quantityOnHand), {
+      seed: 42,
+      count: 40
+    })
+    const reorder = yield* Arbitrary.sampleEffect(Arbitrary.schema(ItemBoxes.fields.reorderPoint), {
+      seed: 42,
+      count: 40
+    })
+    expect(A.every(quantities, S.is(Count))).toBe(true)
+    expect(A.every(reorder, S.is(S.Option(Count)))).toBe(true)
+  })
+)

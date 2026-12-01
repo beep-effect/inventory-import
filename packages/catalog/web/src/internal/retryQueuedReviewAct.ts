@@ -8,11 +8,15 @@ import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
@@ -24,28 +28,28 @@ import { GroupedAfter, UndoneSince } from "@inventory/catalog-domain/Review/Revi
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
-import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { RequestId } from "@inventory/kernel/Ids"
 
-import { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
+import { QueuedCommand, QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
+import { Outcome } from "./reviewActOutcome.ts"
+import { decodeGroupRows, importActs } from "./reviewHistoryAct.ts"
+import type { ReviewRead as Review } from "./reviewPressAct.ts"
+import { coveredAfter, matchingOf, undoneAt } from "./reviewPressAct.ts"
 import type { QueuedActRefused } from "./sendQueuedReviewAct.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
-type Review = Effect.Success<ReturnType<Client["ImportReview"]>>
 type ListError = Effect.Error<ReturnType<Client["ImportActs"]["list"]>>
 
-const isRow = S.is(DecideRow.Command)
-const isUndoRow = S.is(UndoRowStep.Command)
-const isUndoGroup = S.is(UndoGroup.Command)
+const isRow = QueuedCommand.guards.DecideRow
+const isUndoRow = QueuedCommand.guards.UndoRowStep
+const isUndoGroup = QueuedCommand.guards.UndoGroup
+const isRowCommand = QueuedCommand.isAnyOf(["DecideRow", "UndoRowStep"])
 const isGroupCount = S.is(GroupCounted.Event)
 const isGroupDecision = S.is(GroupDecided.Event)
 
 const withCommand = (command: QueuedReviewAct["command"]): QueuedReviewAct =>
   QueuedReviewAct.make({ commandId: RequestId.make(SecureRandom.uuidV4Unsafe()), command })
-
-const matchingOf = (read: Review): number =>
-  O.match(A.last(read.columnsAt), { onNone: () => 0, onSome: ({ matching }) => matching })
 
 const redoRowUndo = ({
   command,
@@ -58,11 +62,8 @@ const redoRowUndo = ({
     UndoRowStep.Command.make({
       ...command,
       madeOn: matchingOf(read),
-      sawUndone: O.match(R.get(read.undone, command.row), { onNone: () => 0, onSome: (change) => change }),
-      covered: A.some(
-        read.groups,
-        (group) => group.change > command.undo && A.some(group.parts, (part) => A.contains(part.rows, command.row))
-      )
+      sawUndone: undoneAt(read, command.row),
+      covered: coveredAfter(read, command.row, command.undo)
     })
   )
 
@@ -76,48 +77,103 @@ const groupsAfter = Effect.fnUntraced(function* ({
   readonly read: Review
 }): Effect.fn.Return<O.Option<ReadonlyArray<string>>, ListError | S.SchemaError> {
   if (read.lastGroup <= command.sawGroup) return O.none()
-  const changes: Array<number> = []
-  const decisions = MutableHashMap.empty<number, GroupDecided.Event>()
-  let last = 0
-  let top = 0
-  let after = O.none<number>()
-  do {
-    const page: Effect.Success<ReturnType<Client["ImportActs"]["list"]>> = yield* client.ImportActs.list(
-      command.importId,
-      {
-        where: { change: { lte: read.lastGroup } },
-        ...O.match(after, { onNone: () => ({}), onSome: (after) => ({ after }) })
+  const { changes, decisions, last } = yield* importActs({
+    client,
+    importId: command.importId,
+    where: { change: { lte: read.lastGroup } }
+  }).pipe(
+    Stream.runFold(
+      () => ({
+        changes: A.empty<number>(),
+        decisions: HashMap.empty<number, GroupDecided.Event>(),
+        last: 0,
+        top: 0
+      }),
+      (seen, event) => {
+        const decisions = isGroupDecision(event) ? HashMap.set(seen.decisions, event.change, event) : seen.decisions
+        if (!isGroupCount(event)) return { ...seen, decisions }
+        return {
+          changes:
+            event.change > command.sawGroup
+              ? A.append(seen.changes, event.top === event.change ? event.change : seen.top)
+              : seen.changes,
+          decisions,
+          last: event.change,
+          top: event.top
+        }
       }
     )
-    for (const { event } of page.entries) {
-      if (isGroupDecision(event)) MutableHashMap.set(decisions, event.change, event)
-      if (!isGroupCount(event)) continue
-      if (event.change > command.sawGroup) changes.push(event.top === event.change ? event.change : top)
-      top = event.top
-      last = event.change
-    }
-    after = O.fromNullOr(page.cursor)
-  } while (O.isSome(after))
+  )
   if (last !== read.lastGroup || A.contains(changes, 0)) return O.none()
 
-  const groupRows: Array<string> = []
-  for (const change of A.dedupe(changes)) {
-    const decision = MutableHashMap.get(decisions, change)
-    if (O.isNone(decision)) return O.none()
-    const rows = yield* S.decodeEffect(GroupRows)(decision.value.rows)
-    for (const part of rows) groupRows.push(...part)
-  }
-  return O.some(groupRows)
+  const found = A.map(A.dedupe(changes), (change) => HashMap.get(decisions, change))
+  // The rows of each group up to the first one that is not there: one missing gives none, after the rows before it.
+  const there = A.getSomes(A.takeWhile(found, O.isSome))
+  const rows = yield* Effect.forEach(there, (decision) => decodeGroupRows(decision.rows), {
+    concurrency: 1
+  })
+  return there.length < found.length ? O.none() : O.some(A.flatten(A.flatten(rows)))
 })
 
-/** An unchanged hold, a superseded act, or a command that can be sent against the new read. */
-export type Retry =
-  | { readonly kind: "hold" }
-  | { readonly kind: "drop" }
-  | { readonly kind: "send"; readonly act: QueuedReviewAct }
+/** What a retry does with a held act. */
+export const RetryKind = LiteralKit(["hold", "drop", "send"]).annotate({
+  description: "Keep the act held, drop it, or send it again"
+})
+export type RetryKind = typeof RetryKind.Type
+export declare namespace RetryKind {
+  export type Encoded = "hold" | "drop" | "send"
+}
 
-const hold: Retry = { kind: "hold" }
-const drop: Retry = { kind: "drop" }
+/** The newer read does not yet say what happened to the act's targets: it stays held. */
+export class RetryHold extends S.Opaque<RetryHold, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(RetryKind.Enum.hold) }).annotate({ description: "The act stays held" })
+) {}
+export declare namespace RetryHold {
+  export interface Encoded {
+    readonly kind: "hold"
+  }
+}
+
+/** The act was superseded: it leaves the queue. */
+export class RetryDrop extends S.Opaque<RetryDrop, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag(RetryKind.Enum.drop) }).annotate({
+    description: "The act was superseded and leaves the queue"
+  })
+) {}
+export declare namespace RetryDrop {
+  export interface Encoded {
+    readonly kind: "drop"
+  }
+}
+
+/** A command that can be sent against the newer read, in the act's place. */
+export class RetrySend extends S.Opaque<RetrySend, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(RetryKind.Enum.send),
+    act: QueuedReviewAct
+  }).annotate({ description: "A command to send against the newer read" })
+) {}
+export declare namespace RetrySend {
+  export interface Encoded {
+    readonly kind: "send"
+    readonly act: QueuedReviewAct.Encoded
+  }
+}
+
+/** An unchanged hold, a superseded act, or a command that can be sent against the new read. */
+export const Retry = RetryKind.mapMembers(() => Tuple.make(RetryHold, RetryDrop, RetrySend)).pipe(
+  S.annotate({ description: "What a retry does with a held act" }),
+  S.toTaggedUnion("kind")
+)
+/** The decoded value of `Retry`. */
+export type Retry = typeof Retry.Type
+export declare namespace Retry {
+  export type Encoded = RetryHold.Encoded | RetryDrop.Encoded | RetrySend.Encoded
+}
+
+const hold: Retry = RetryHold.make({})
+const drop: Retry = RetryDrop.make({})
+const send = (act: QueuedReviewAct): Retry => RetrySend.make({ act })
 
 /** Retry only once the model's newer read establishes what happened to the original command's targets. */
 export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
@@ -134,32 +190,32 @@ export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
   const { command } = act
   const { rejection, outcome } = refusal
   if (command.opening !== read.opening) return drop
-  if (outcome === "ByTheGroupsRows" && (isRow(command) || isUndoRow(command))) {
+  if (Outcome.is.ByTheGroupsRows(outcome) && isRowCommand(command)) {
     const touched = yield* groupsAfter({ client, command, read })
     if (O.isNone(touched) || A.contains(touched.value, command.row)) return hold
     const resent = isRow(command)
       ? withCommand(DecideRow.Command.make({ ...command, sawGroup: read.lastGroup }))
       : withCommand(UndoRowStep.Command.make({ ...command, sawGroup: read.lastGroup }))
-    return { kind: "send", act: resent }
+    return send(resent)
   }
-  if (outcome === "HeldThenSentAgain" && isUndoRow(command)) {
+  if (Outcome.is.HeldThenSentAgain(outcome) && isUndoRow(command)) {
     if (S.is(UndoneSince)(rejection) && !O.contains(R.get(read.undone, command.row), rejection.change)) return hold
     if (S.is(MatchedSince)(rejection) && matchingOf(read) < rejection.matching) return hold
-    return { kind: "send", act: redoRowUndo({ command, read }) }
+    return send(redoRowUndo({ command, read }))
   }
-  if (outcome === "HeldThenSentAgain" && isUndoGroup(command) && S.is(ReviewMovedOn)(rejection)) {
+  if (Outcome.is.HeldThenSentAgain(outcome) && isUndoGroup(command) && S.is(ReviewMovedOn)(rejection)) {
     if (read.place.change < rejection.last) return hold
-    return { kind: "send", act: withCommand(UndoGroup.Command.make({ ...command, seen: read.place.change })) }
+    return send(withCommand(UndoGroup.Command.make({ ...command, seen: read.place.change })))
   }
-  if (outcome === "StaysUntil" && S.is(GroupedAfter)(rejection)) {
+  if (Outcome.is.StaysUntil(outcome) && S.is(GroupedAfter)(rejection)) {
     if (read.place.change < rejection.last || A.some(read.groups, (group) => group.change === rejection.last))
       return hold
-    if (isUndoRow(command)) return { kind: "send", act: redoRowUndo({ command, read }) }
+    if (isUndoRow(command)) return send(redoRowUndo({ command, read }))
     if (isUndoGroup(command)) {
-      return { kind: "send", act: withCommand(UndoGroup.Command.make({ ...command, seen: read.place.change })) }
+      return send(withCommand(UndoGroup.Command.make({ ...command, seen: read.place.change })))
     }
   }
-  if (outcome === "SentAgainWithout" && isRow(command) && S.is(MatchedSince)(rejection)) {
+  if (Outcome.is.SentAgainWithout(outcome) && isRow(command) && S.is(MatchedSince)(rejection)) {
     if (matchingOf(read) < rejection.matching) return hold
     const before = A.findFirst(read.columnsAt, (at) => at.matching === command.madeOn)
     if (O.isNone(before)) return hold
@@ -179,10 +235,7 @@ export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
     })
     if (S.toEquivalence(FlagsText)(stripped, nothingDecided)) return drop
     const flags = yield* S.encodeEffect(FlagsText)(stripped)
-    return {
-      kind: "send",
-      act: withCommand(DecideRow.Command.make({ ...command, flags, madeOn: matchingOf(read) }))
-    }
+    return send(withCommand(DecideRow.Command.make({ ...command, flags, madeOn: matchingOf(read) })))
   }
   return hold
 })

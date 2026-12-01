@@ -11,17 +11,23 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Draft, LinePick, RowDecision, Stepped, Waiting } from "../Draft.state.ts"
-import { DraftEffect, Keep, Said, eachDecision, hasDecision, only, sameDecision } from "../Draft.state.ts"
-import { Side } from "../Draft.state.ts"
+import type { LinePick, RowDecision, Waiting } from "../Draft.state.ts"
+import {
+  Draft,
+  DraftEffect,
+  Keep,
+  Said,
+  Stepped,
+  eachDecision,
+  hasDecision,
+  only,
+  sameDecision
+} from "../Draft.state.ts"
+import { Line, Side } from "../Draft.state.ts"
 import type { Book } from "./draftHolds.ts"
 import {
   editing,
-  flying,
-  heldAt,
-  isGood,
   isHeld,
-  known,
   knownOf,
   latest,
   overBound,
@@ -43,9 +49,9 @@ export const deciding: {
   (draft: Draft, book: Book, rowId: string, decision: O.Option<RowDecision>): void
   (book: Book, rowId: string, decision: O.Option<RowDecision>): (draft: Draft) => void
 } = dual(4, (draft: Draft, book: Book, rowId: string, decision: O.Option<RowDecision>): void => {
-  const at = heldAt(draft)
+  const at = Draft.heldAt(draft)
   const theirs = knownOf(draft, rowId)
-  const out = R.get(flying(draft), rowId)
+  const out = R.get(Draft.flying(draft), rowId)
   const waits = R.get(book.unsent, rowId)
   // The decision this one rests on: the one the screen showed, where it is hers and not on the server yet.
   const rests = O.orElse(
@@ -55,7 +61,7 @@ export const deciding: {
   // A closed tab's refused decision is decided again by this one: it stays on the line until this one is saved.
   const rest = A.map(
     A.filter(sidesOf(book, rowId), (one) => !one.here),
-    (one) => (isGood(one) ? one : { ...one, overtaken: true })
+    (one) => (Side.isGood(one) ? one : { ...one, overtaken: true })
   )
   const replaced = A.filter(sidesOf(book, rowId), (one) => one.here)
   const side = Side.make(
@@ -95,7 +101,7 @@ export const deciding: {
   const undone = O.isNone(out) && Eq.equals(decision, theirs) && A.every(side.seen, (one) => Eq.equals(one, decision))
   delete book.sentBefore[rowId]
   const own = undone ? O.none<Side>() : O.some(side)
-  if (A.some(rest, isGood)) {
+  if (A.some(rest, Side.isGood)) {
     delete book.unsent[rowId]
     putLine(book, rowId, [...A.map(A.fromOption(own), (one) => ({ ...one, live: false })), ...rest])
   } else {
@@ -117,7 +123,7 @@ export const picking: {
 } = dual(3, (draft: Draft, book: Book, { keep, rowId }: LinePick): void => {
   // This tab's decision of the row is on its way: its answer may change what the server holds, and a pick made now
   // could be undone by it. The line's picks wait for that answer (`lineWords`), and a press made anyway does nothing.
-  if (R.has(flying(draft), rowId)) return
+  if (R.has(Draft.flying(draft), rowId)) return
   const line = R.get(book.lines, rowId)
   const sides = sidesOf(book, rowId)
   // What the sides let go may have put on the server: this tab's, and what a closed tab sent whose fate is not known.
@@ -134,14 +140,14 @@ export const picking: {
     )
     delete book.lines[rowId]
   }
-  Keep.$match(keep, {
+  Keep.match(keep, {
     Theirs: keepSaved,
     Side: ({ decision }) =>
       void O.map(
         A.findFirst(sides, (side) => sameDecision(side.decision, decision)),
         (side) => {
-          if (!isGood(side)) {
-            book.lines[rowId] = { sides: [side], theirs: O.none() }
+          if (!Side.isGood(side)) {
+            book.lines[rowId] = Line.make({ sides: [side], theirs: O.none() })
             return
           }
           // This tab's decision the server holds already: picking it keeps what is saved, and sends nothing.
@@ -182,9 +188,9 @@ const takingUp: {
   (book: Book, draft: Draft, row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }): void => {
     const { here, kept, rowId } = row
     const own = latest(book, rowId)
-    const out = R.get(flying(draft), rowId)
+    const out = R.get(Draft.flying(draft), rowId)
     const line = sidesOf(book, rowId)
-    const asHere = (side: Side): Side => ({ ...side, here: here && side.here && O.isNone(own), live: false })
+    const asHere = (side: Side): Side => Side.make({ ...side, here: here && side.here && O.isNone(own), live: false })
     const waits = A.map(A.fromOption(R.get(kept.rows, rowId)), asHere)
     const sides = A.map(sidesOf(kept, rowId), asHere)
     if (O.isNone(own) && O.isNone(out) && !A.isReadonlyArrayNonEmpty(line)) {
@@ -216,12 +222,15 @@ export const takingUpAll: {
   const outlived =
     O.isSome(kept.leftOver) || O.exists(kept.confirms, (before) => O.exists(draft.confirms, (now) => now > before))
   if (outlived) {
-    return {
-      draft,
-      effects: A.map(A.fromOption(againstImport(theirs, known(draft))), (what) =>
-        DraftEffect.Say({ what: Said.Outlived(what) })
-      )
-    }
+    return Stepped.make(
+      {
+        draft,
+        effects: A.map(A.fromOption(againstImport(theirs, Draft.known(draft))), (what) =>
+          DraftEffect.cases.Say.make({ what: Said.cases.Outlived.make(what) })
+        )
+      },
+      { disableChecks: true }
+    )
   }
   const taken = editing(draft, (book) => {
     for (const rowId of A.dedupe([...R.keys(kept.rows), ...R.keys(kept.lines)])) {

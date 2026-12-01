@@ -24,6 +24,7 @@ import * as React from "react"
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -68,6 +69,7 @@ import { VendoredTable } from "./internal/dataTable.adapter.ts"
 import { day, when } from "./internal/format.tsx"
 import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
 import { resultOf } from "./internal/result.ts"
+import { ViewState } from "./internal/view.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
@@ -141,17 +143,18 @@ const aroundTable = 74
  * one by one until the rest do, so the table opens without a sideways scroll. "View" brings any of them back.
  */
 const fitting = (room: number): Partial<Record<ColumnId, boolean>> => {
-  let needed = aroundTable + editWidth + A.reduce(columnIds, 0, (sum, id) => sum + widths[id][0])
-  const shown: Partial<Record<ColumnId, boolean>> = {}
+  const all = aroundTable + editWidth + A.reduce(columnIds, 0, (sum, id) => sum + widths[id][0])
   const queue = A.sort(
     A.filter(columnIds, (id) => O.isSome(widths[id][1])),
     Order.mapInput(O.makeOrder(Num.Order), (id: ColumnId) => widths[id][1])
   )
-  for (const id of queue) {
-    shown[id] = needed <= room
-    if (needed > room) needed -= widths[id][0]
-  }
-  return shown
+  // Each column in the queue shows while what is still needed fits; one that does not steps aside and frees its width.
+  const [, shown] = A.mapAccum(
+    queue,
+    all,
+    (needed, id) => [needed > room ? needed - widths[id][0] : needed, [id, needed <= room] as const] as const
+  )
+  return R.fromEntries(shown)
 }
 
 // The list filters used all day sit in the toolbar, after the search box (`QuickFilters`). Every column that can be
@@ -215,8 +218,9 @@ const catalogColumn: {
       unchecked
     )
 )
-type Listed = O.Option<ReadonlyArray<{ readonly value: string }>>
-const valuesOf = (listed: Listed) =>
+/** One facet's entries, as the facets read decodes them. */
+type Counted = O.Option<ItemFacets["category"]>
+const valuesOf = (listed: Counted) =>
   A.take(
     A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => entry.value),
     100
@@ -547,7 +551,6 @@ type Found = O.Option<Atom.Success<typeof itemFacets>>
  */
 const itemFacetValues = answerOf(itemFacets)
 
-type Counted = O.Option<ReadonlyArray<{ readonly value: string; readonly count: number }>>
 const options = (listed: Counted) =>
   A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => ({
     label: entry.value,
@@ -764,7 +767,7 @@ export function ItemsPage() {
         name="Items"
         columns={catalog}
         searchable
-        opened={{ sorting: [], filters: [], visibility: fits, search: "" }}
+        opened={ViewState.make({ sorting: [], filters: [], visibility: fits, search: "" })}
       />
     </DataTableToolbar>
   )

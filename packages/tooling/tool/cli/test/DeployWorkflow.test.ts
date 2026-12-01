@@ -31,6 +31,7 @@ import { parse } from "yaml"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { TESTED_MAIN_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
 import { backfillWaitSource, modelWorkerSource, workflowsFolder } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
@@ -579,12 +580,43 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "CI, which staging waits for, is the workflow named CI and checks main and the release branches",
+    "CI, which staging waits for, is the workflow named CI and checks main, the release branches, pull requests and the merge queue's groups",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const source = yield* text("ci.yml")
       const parsed: unknown = parse(source)
       const ci = yield* S.decodeUnknownEffect(S.Struct({ name: S.String, on: S.Unknown }))(parsed)
-      expect(ci).toEqual({ name: "CI", on: { push: { branches: ["main", "release/**"] }, pull_request: null } })
+      expect(ci).toEqual({
+        name: "CI",
+        on: { push: { branches: ["main", "release/**"] }, pull_request: null, merge_group: null }
+      })
+    })
+  )
+
+  it.effect(
+    "a pull request's run names the main it tested in a step of rest, in the words the merge gate reads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const source = yield* text("ci.yml")
+      const ci = yield* S.decodeUnknownEffect(
+        S.Struct({
+          jobs: S.Struct({
+            rest: S.Struct({
+              steps: S.Array(
+                S.Struct({
+                  name: S.optionalKey(S.String),
+                  id: S.optionalKey(S.String),
+                  run: S.optionalKey(S.String)
+                })
+              )
+            })
+          })
+        })
+      )(parse(source))
+      const steps = ci.jobs.rest.steps
+      const asked = A.findFirstIndex(steps, (step) => step.id === "tested")
+      expect(O.map(asked, (index) => steps[index]?.run)).toEqual(O.some("bun run beep ci tested-main"))
+      expect(O.flatMap(asked, (index) => O.fromUndefinedOr(steps[index + 1]?.name))).toEqual(
+        O.some(`${TESTED_MAIN_STEP}\${{ steps.tested.outputs.main }}`)
+      )
     })
   )
 })

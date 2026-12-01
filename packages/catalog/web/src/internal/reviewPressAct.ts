@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -26,11 +27,11 @@ import type { RequestId } from "@inventory/kernel/Ids"
 import type { Patch } from "@inventory/review/ReviewTypes"
 import { Act } from "@inventory/review/ReviewTypes"
 
-import { storedChoice, toServerDecision } from "../ImportReview.rules.ts"
+import { isStoredAnswer, storedChoice, toServerDecision } from "../ImportReview.rules.ts"
 import { QueuedReviewAct } from "./QueuedReviewAct.schema.ts"
 
 const modelPatch = (patch: Patch): ModelPatch =>
-  patch.kind === "edit" && patch.column === storedChoice && (patch.value === "keep" || patch.value === "replace")
+  patch.kind === "edit" && patch.column === storedChoice && isStoredAnswer(patch.value)
     ? ModelPatch.cases.stored.make({ kind: "stored", choice: patch.value })
     : patch
 
@@ -57,7 +58,7 @@ export const queueReviewPress = (input: {
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
       const rowId = yield* S.decodeEffect(RowId)(row)
       const flags = yield* S.encodeEffect(FlagsText)(toServerDecision(decision))
-      const command = DecideRow.Command.make({
+      const command = yield* DecideRow.Command.makeEffect({
         importId: input.importId,
         row: rowId,
         step,
@@ -70,7 +71,7 @@ export const queueReviewPress = (input: {
         covered: input.covered,
         asItReads: input.asItReads,
         flags
-      })
+      }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
       return QueuedReviewAct.make({ commandId: input.commandId, command })
     }),
     group: Effect.fn("ReviewPress.group")(function* ({
@@ -81,7 +82,7 @@ export const queueReviewPress = (input: {
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
       const patch = yield* S.encodeEffect(GroupPatches)(A.map(parts, ({ patch }) => modelPatch(patch)))
       const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, ({ rows }) => rows))
-      const command = DecideGroup.Command.make({
+      const command = yield* DecideGroup.Command.makeEffect({
         importId: input.importId,
         step,
         label,
@@ -91,12 +92,35 @@ export const queueReviewPress = (input: {
         patch,
         rows,
         count
-      })
+      }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
       return QueuedReviewAct.make({ commandId: input.commandId, command })
     })
   })
 
-type ReviewRead = Effect.Success<ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>>
+/** The review as the model returned it to this member. */
+export type ReviewRead = Effect.Success<
+  ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>
+>
+
+/** The column matching the review was read on: its last one, or 0 before any was made. */
+export const matchingOf = (read: ReviewRead): number =>
+  O.match(A.last(read.columnsAt), { onNone: () => 0, onSome: ({ matching }) => matching })
+
+/** The change at which a row was last undone, or 0 when it never was. */
+export const undoneAt: {
+  (row: string): (read: ReviewRead) => number
+  (read: ReviewRead, row: string): number
+} = dual(2, (read: ReviewRead, row: string): number =>
+  O.match(R.get(read.undone, row), { onNone: () => 0, onSome: (change) => change })
+)
+
+/** Whether a group decided after a change holds the row in one of its parts. */
+export const coveredAfter: {
+  (row: string, change: number): (read: ReviewRead) => boolean
+  (read: ReviewRead, row: string, change: number): boolean
+} = dual(3, (read: ReviewRead, row: string, change: number): boolean =>
+  A.some(read.groups, (group) => group.change > change && A.some(group.parts, (part) => A.contains(part.rows, row)))
+)
 
 const sameDecision = S.toEquivalence(RowDecision)
 
@@ -111,7 +135,7 @@ export const queuePressOnReview = (input: {
   const at = {
     ...input,
     opening: read.opening,
-    madeOn: O.match(A.last(read.columnsAt), { onNone: () => 0, onSome: ({ matching }) => matching }),
+    madeOn: matchingOf(read),
     sawGroup: read.lastGroup,
     seen: read.place.change,
     saw: 0,
@@ -135,7 +159,7 @@ export const queuePressOnReview = (input: {
       return queueReviewPress({
         ...at,
         saw: O.match(own, { onNone: () => 0, onSome: ({ change }) => change }),
-        sawUndone: O.match(R.get(read.undone, row), { onNone: () => 0, onSome: (change) => change }),
+        sawUndone: undoneAt(read, row),
         covered,
         asItReads: covered && sameDecision(shown, toServerDecision(decision))
       })

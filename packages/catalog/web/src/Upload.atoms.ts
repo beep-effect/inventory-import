@@ -10,7 +10,6 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -38,12 +37,11 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { invalidate, nextMicrotask, onceEnded } from "@inventory/client/Api"
 import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk"
@@ -64,9 +62,17 @@ import { navigate } from "@inventory/ui/Route"
 import { catalogKeys } from "./Catalog.data.ts"
 import type { Client } from "./Catalog.runtime.ts"
 import { apiPrefixOf, call, catalogRuntime, fork } from "./Catalog.runtime.ts"
-import { importTable, importView, openWorkbook } from "./Imports.atoms.ts"
-import { UploadState, rowsOf } from "./Upload.state.ts"
-import { ReadMessage, ReadRequest, ReaderCause, ReaderProgress, ReaderWorkbook } from "./internal/protocol.ts"
+import { OpenWorkbook, importTable, importView, openWorkbook } from "./Imports.atoms.ts"
+import { UploadFailureStep, UploadState, rowsOf } from "./Upload.state.ts"
+import {
+  ReadMessage,
+  ReadRequest,
+  ReaderCause,
+  ReaderProgress,
+  ReaderWorkbook,
+  StagedRows,
+  isLast
+} from "./internal/protocol.ts"
 import { importAddress } from "./internal/route.ts"
 
 export type { UploadState } from "./Upload.state.ts"
@@ -129,22 +135,6 @@ const inFlight = 3
 const final = S.Union([UploadNotFound, Forbidden, NotSignedIn, ReadFailed, LeftBehind, FileMoved, ChunkNotLoaded])
 const transient = (error: unknown): boolean => !S.is(final)(error)
 
-/**
- * The reader's last word: the file is read (`Done`), cannot be staged (`Refused`), moved on disk (`Moved`), the
- * reader's code did not load (`Outdated`), or the reader failed (`Crashed`).
- */
-const isLast = (message: ReadMessage): boolean =>
-  ReadMessage.$match(message, {
-    Progress: () => false,
-    Head: () => false,
-    Chunk: () => false,
-    Done: () => true,
-    Refused: () => true,
-    Moved: () => true,
-    Outdated: () => true,
-    Crashed: () => true
-  })
-
 /** A request that failed on the network or with a server error is tried three more times, waiting longer each time. */
 const retrying = <A, E>(effect: Effect.Effect<A, E>) =>
   effect.pipe(Effect.retry({ schedule: Schedule.exponential("400 millis"), times: 3, while: transient }))
@@ -172,18 +162,26 @@ const set: {
 })
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */
-export type UploadEnd = Data.TaggedEnum<{
-  readonly Arrived: {}
-  readonly Cancelled: {}
-  /** The file itself cannot be staged: reading it again would find the same. */
-  readonly Refused: {}
-  /** Reading the file or saving its rows failed; a save may work when tried again. */
-  readonly Failed: { readonly step: "read" | "save" }
-  /** The page is older than the server: after a reload the file is read again from where it is kept. */
-  readonly Outdated: {}
-}>
-/** Builds and tells apart how an upload ended. */
-export const UploadEnd = Data.taggedEnum<UploadEnd>()
+export const UploadEnd = S.TaggedUnion({
+  Arrived: {},
+  Cancelled: {},
+  Refused: {},
+  Failed: { step: UploadFailureStep },
+  Outdated: {}
+}).annotate({
+  identifier: "UploadEnd",
+  description: "The outcome reported to the caller when an upload ends"
+})
+/** The decoded upload outcome. */
+export type UploadEnd = typeof UploadEnd.Type
+export declare namespace UploadEnd {
+  export type Encoded =
+    | { readonly _tag: "Arrived" }
+    | { readonly _tag: "Cancelled" }
+    | { readonly _tag: "Refused" }
+    | { readonly _tag: "Failed"; readonly step: UploadFailureStep.Encoded }
+    | { readonly _tag: "Outdated" }
+}
 
 /**
  * The upload under way: its fiber, the server's id for it once the server has one, who started it and who to tell
@@ -246,38 +244,33 @@ const crashedSentence = (fileName: string) => `"${fileName}" could not be read. 
 /** The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker. */
 const reader = (request: ReadRequest) =>
   Stream.callback<ReadMessage>(
-    Effect.fnUntraced(function* (queue): Effect.fn.Return<Worker, never, Scope.Scope> {
+    Effect.fnUntraced(function* (queue): Effect.fn.Return<void, never, Scope.Scope> {
       const wire = yield* S.encodeEffect(ReadRequest)(request).pipe(Effect.orDie)
-      return yield* Effect.acquireRelease(
-        Effect.sync(() => {
-          const worker = new Worker(new URL("./internal/reader.worker.ts", import.meta.url), {
-            type: "module",
-            name: "spreadsheet-reader"
-          })
-          worker.onmessage = (event: MessageEvent<ReadMessage>) => {
-            Queue.offerUnsafe(queue, event.data)
-            if (isLast(event.data)) Queue.endUnsafe(queue)
-          }
-          // The worker stopped: a sentence, not a hang, and one record of why (`handle`, below).
-          worker.onerror = (event) => {
-            event.preventDefault()
-            Queue.offerUnsafe(queue, stopped({ event, fileName: request.file.name }))
-            Queue.endUnsafe(queue)
-          }
-          worker.postMessage(wire)
-          return worker
-        }),
+      const worker = yield* Effect.acquireRelease(
+        Effect.sync(
+          () =>
+            new Worker(new URL("./internal/reader.worker.ts", import.meta.url), {
+              type: "module",
+              name: "spreadsheet-reader"
+            })
+        ),
         (worker) => Effect.sync(() => worker.terminate())
       )
+      yield* Effect.sync(() => {
+        worker.onmessage = (event: MessageEvent<ReadMessage>) => {
+          Queue.offerUnsafe(queue, event.data)
+          if (isLast(event.data)) Queue.endUnsafe(queue)
+        }
+        // The worker stopped: a sentence and one record of why.
+        worker.onerror = (event) => {
+          event.preventDefault()
+          Queue.offerUnsafe(queue, stopped({ event, fileName: request.file.name }))
+          Queue.endUnsafe(queue)
+        }
+        worker.postMessage(wire)
+      })
     })
   )
-
-// The head is internal wire data; parse its structure/Options here, leaving bounds to the existing server read.
-const decodeHead = S.decodeEffect(StagedHead, { disableChecks: true })
-const decodeChunk = S.decodeEffect(S.Array(StagedRow))
-const decodeMoved = S.decodeEffect(FileMoved)
-const decodeUnloaded = S.decodeEffect(ChunkNotLoaded)
-const decodeCrash = S.decodeOption(ReaderCause)
 
 interface UploadProgramOptions {
   readonly registry: AtomRegistry.AtomRegistry
@@ -303,7 +296,7 @@ const program: {
       readonly head: StagedHead
       readonly workbook: ReaderWorkbook
     }>()
-    const chunks: Array<ReadonlyArray<StagedRow>> = []
+    const chunks: Array<ReadonlyArray<StagedRow> | undefined> = []
     const acknowledged: Array<number> = []
 
     // Every step's own errors (a typed refusal, the network) end the stream the same way, so they are not told apart
@@ -319,7 +312,7 @@ const program: {
           FileProblem | LeftBehind | Refused<"beginUpload">
         > {
           // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
-          const read = yield* decodeHead(message.head).pipe(Effect.orDie)
+          const read = yield* S.decodeEffect(StagedHead, { disableChecks: true })(message.head).pipe(Effect.orDie)
           const workbook = yield* S.decodeEffect(ReaderWorkbook)(message.workbook).pipe(Effect.orDie)
           const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
           // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
@@ -351,7 +344,7 @@ const program: {
         > {
           // The rows crossed the threads in the wire's form (protocol.ts): decoded once here. Our own reader made
           // them, so rows that do not decode are a defect, not the file's problem.
-          const decoded = yield* decodeChunk(message.rows).pipe(Effect.orDie)
+          const decoded = yield* S.decodeEffect(StagedRows)(message.rows).pipe(Effect.orDie)
           chunks[message.seq] = decoded
           const { id, sizes } = yield* Deferred.await(begun)
           yield* (
@@ -379,16 +372,16 @@ const program: {
         Refused: ({ problem: { kind, fileName: name, problem, todo } }) =>
           Effect.fail(FileProblem.make({ kind, fileName: name, problem, todo })),
         // The file's own: said, and never retried.
-        Moved: ({ error }) => Effect.flatMap(Effect.orDie(decodeMoved(error)), Effect.fail),
+        Moved: ({ error }) => Effect.flatMap(Effect.orDie(S.decodeEffect(FileMoved)(error)), Effect.fail),
         // A typed failure, not a bug: one Warn line with what the browser rejected, and the person's words.
         Outdated: ({ error }) =>
-          Effect.orDie(decodeUnloaded(error)).pipe(
+          Effect.orDie(S.decodeEffect(ChunkNotLoaded)(error)).pipe(
             Effect.tap((unloaded) => Effect.logWarning("The reader's code did not load", Cause.fail(unloaded))),
             Effect.flatMap(Effect.fail)
           ),
         // The reader crashed: its whole cause, every reason with its stack, is this crash's one record.
         Crashed: ({ cause, message }) =>
-          O.match(decodeCrash(cause), {
+          O.match(S.decodeOption(ReaderCause)(cause), {
             onNone: () => Effect.logError("The file reader stopped"),
             onSome: (crash) => Effect.logError("The file reader stopped", crash)
           }).pipe(Effect.andThen(Effect.fail(ReadFailed.make({ message }))))
@@ -400,7 +393,10 @@ const program: {
     set(registry, UploadState.cases.Preparing.make({ fileName, uploadId: id, rows }))
     const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
     // Each chunk was decoded as it came: the rows are not checked again.
-    const table = StagedTable.make({ ...head, rows: chunks.flat() }, { disableChecks: true })
+    const table = StagedTable.make(
+      { ...head, rows: A.flatten(A.getSomes(A.makeBy(chunks.length, (seq) => O.fromUndefinedOr(chunks[seq])))) },
+      { disableChecks: true }
+    )
     return { view, table, workbook } satisfies Finished
   })
 )
@@ -449,10 +445,7 @@ const arrive = (input: {
   invalidate(catalogKeys.openImports)
   invalidate(catalogKeys.activity)
   O.map(workbook, (workbook) =>
-    registry.set(
-      openWorkbook(view.id),
-      O.some({ file: input.file, sheets: workbook.sheets, chosen: SheetChoice.make(workbook.chosen) })
-    )
+    registry.set(openWorkbook(view.id), O.some(OpenWorkbook.make({ file: input.file, ...workbook })))
   )
   // Straight to the review when every required field found its column by heading; to Match when one did not.
   const unmatched = A.some(
@@ -506,7 +499,7 @@ const start = (input: {
       stop()
       set(registry, UploadState.cases.Idle.make({}))
       // As a save that failed: the chosen file stays kept for the organization it was chosen in, for Continue there.
-      onEnd(UploadEnd.Failed({ step: "save" }))
+      onEnd(UploadEnd.cases.Failed.make({ step: UploadFailureStep.Enum.save }))
       void toast.error(`${file.name} was not uploaded`, {
         description:
           "You changed organization while it was on its way. It is kept for the one you chose it in: switch back there and continue it."
@@ -607,7 +600,7 @@ const start = (input: {
     stop()
     if (Exit.isSuccess(exit)) {
       set(registry, UploadState.cases.Idle.make({}))
-      onEnd(UploadEnd.Arrived())
+      onEnd(UploadEnd.cases.Arrived.make({}))
       arrive({ registry, file, done: exit.value, startedAs, leaving })
       Deferred.doneUnsafe(ended, Exit.void)
       return
@@ -630,25 +623,25 @@ const start = (input: {
     }
     // The file's own problem is said as data: what is wrong with it and what to do.
     if (S.is(FileProblem)(error)) {
-      onEnd(UploadEnd.Refused())
+      onEnd(UploadEnd.cases.Refused.make({}))
       set(registry, UploadState.cases.Refused.make({ problem: error }))
       return
     }
     // The page is older than the server: said with a Reload button, and the chosen file kept, so saved progress offers
     // Continue once the person has reloaded. The page never reloads by itself.
     if (S.is(ChunkNotLoaded)(error)) {
-      onEnd(UploadEnd.Outdated())
+      onEnd(UploadEnd.cases.Outdated.make({}))
       set(registry, UploadState.cases.Outdated.make({ fileName: file.name }))
       return
     }
     // The file changed on disk: it is read from the disk again only when chosen again, so it is not kept to continue.
     const read = S.is(ReadFailed)(error) || S.is(FileMoved)(error)
-    onEnd(UploadEnd.Failed({ step: read ? "read" : "save" }))
+    onEnd(UploadEnd.cases.Failed.make({ step: read ? UploadFailureStep.Enum.read : UploadFailureStep.Enum.save }))
     set(
       registry,
       UploadState.cases.Failed.make({
         fileName: file.name,
-        step: read ? "read" : "save",
+        step: read ? UploadFailureStep.Enum.read : UploadFailureStep.Enum.save,
         message: S.is(ReadFailed)(error) ? error.message : sayError(error, { fields: {} }).sentence
       })
     )
@@ -677,7 +670,7 @@ const cancel = (registry: AtomRegistry.AtomRegistry): void => {
           )
           registry.set(uploadRunning, O.none())
           current.stop()
-          current.onEnd(UploadEnd.Cancelled())
+          current.onEnd(UploadEnd.cases.Cancelled.make({}))
           return discard({ registry, startedAs: current.startedAs, uploadId })
         })
       ),

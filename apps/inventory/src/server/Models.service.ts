@@ -50,6 +50,8 @@ import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanS
 import { prepareConfirm, pressPicture } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
+import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import {
   ImportNotFound,
   NoImportThere,
@@ -257,7 +259,11 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
    */
   static readonly inMemoryOn = <A, E, R, E2, R2>(host: {
     readonly platform: Layer.Layer<A, E, R>
-    readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems, E2, R2>
+    readonly catalogStores: Layer.Layer<
+      DraftStore | ItemRowStore | ConfirmPlanStore | HeldItems | ImportBatchStore | ImportResultStore,
+      E2,
+      R2
+    >
   }) =>
     Layer.effect(
       Models,
@@ -656,9 +662,25 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.catchIf(S.is(ConfirmRefusal), Effect.fail, Effect.die),
         Effect.tapErrorTag("NotOpen", (refused) =>
           disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } })
+        ),
+        Effect.asSome,
+        // Closed by this press's own confirm, whose D1 write has not landed, or by another press's whose write is known
+        // to have failed (its "Import failed, nothing was written" line is stored): D1 writes this press now. Closed by
+        // another press's still being written (two tabs at once): this one is refused, and D1 writes only the press the
+        // model took (Benjamin, 2026-11-30, "Of two confirms at once, only the model's press is written").
+        Effect.catchTag("NotOpen", (refused) =>
+          Effect.flatMap(heldNow({ importId, headers }), (held) => {
+            const standing = O.flatMap(O.filter(held, ImportState.guards.Imported), (state) => state.confirmedPlan)
+            if (O.contains(standing, commandId)) return Effect.succeedNone
+            if (O.isNone(standing)) return Effect.fail(refused)
+            return Effect.flatMap(
+              imports.confirmFailed({ confirm: standing.value, organizationId: actor.organizationId }),
+              (failedBefore) => (failedBefore ? Effect.succeedNone : Effect.fail(refused))
+            )
+          })
         )
       )
-      yield* settled({ importId, commits: receipt.commits, headers })
+      if (O.isSome(receipt)) yield* settled({ importId, commits: receipt.value.commits, headers })
     }, Effect.scoped)
 
     const takeBack: ImportCommandsShape["takeBack"] = Effect.fn("ImportCommands.takeBack")(function* ({

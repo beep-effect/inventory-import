@@ -51,7 +51,12 @@ describe("what the hook refuses", () => {
     "gh pr edit 12 --body-file=new.md",
     "gh pr edit 12 -b x",
     "gh pr edit 12 -F new.md",
-    "gh pr edit --title t --body-file new.md"
+    "gh pr edit --title t --body-file new.md",
+    "gh pr merge 12 --merge --auto",
+    "gh pr merge 12 --merge --auto --match-head-commit abc",
+    "gh pr merge 12 --merge --match-head-commit abc",
+    "gh -R kriegcloud/inventory-import pr merge 12",
+    "cd x && gh pr merge 12 --merge"
   ])("refuses %s", (command) => {
     expect(refused(command)).toBe(true)
   })
@@ -60,7 +65,7 @@ describe("what the hook refuses", () => {
     "gh pr view 12",
     "gh pr view 12 --json body",
     "gh pr list --head feat/x",
-    "gh pr merge 12 --merge --auto",
+    "gh pr merge 12 --disable-auto",
     "gh pr checks 12",
     "gh pr edit 12 --title 'fix: better'",
     "gh pr edit 12 --add-label ready",
@@ -97,6 +102,13 @@ describe("what the hook says to write", () => {
   it("names pr body with the number and the file of an edit", () => {
     expect(suggestion("gh pr edit 12 --body-file new.md")).toBe("bun run beep pr body 12 --body-file new.md")
     expect(suggestion("gh pr edit -b x")).toBe("bun run beep pr body <number> --body-file <file.md>")
+  })
+
+  it("names pr merge with the number, and says why --auto is gone", () => {
+    expect(suggestion("gh pr merge 12 --merge --match-head-commit abc")).toBe("bun run beep pr merge 12 --wait")
+    const refusal = O.getOrThrow(refusalFor("gh pr merge 12 --merge --auto --match-head-commit abc"))
+    expect(Str.includes("--auto is gone for gated merges")(refusal)).toBe(true)
+    expect(suggestion("gh pr merge --merge")).toBe("bun run beep pr merge <number> --wait")
   })
 
   it("quotes a title the shell would split", () => {

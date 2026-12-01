@@ -72,7 +72,8 @@ export interface ImportCommandsShape {
   }) => Effect.Effect<O.Option<PressPicture>>
   /**
    * Waits for `DraftRows` to reach the import's last change (at most 10 seconds), stages the plan under `commandId`
-   * and sends `ConfirmImport` under it. A resend under the same id is answered with the first receipt.
+   * and sends `ConfirmImport` under it. A resend under the same id is answered with the first receipt. `NotOpen`
+   * means another press's confirm stands: an import closed by this press's own confirm is answered as taken.
    */
   readonly confirm: (input: {
     readonly importId: ImportId

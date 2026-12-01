@@ -21,7 +21,10 @@ export const Notice = S.TaggedUnion({
     fileName: S.OptionFromNullOr(S.String),
     rows: S.String.pipe(S.Array),
     // True for rows an import that was closed left over: only to be named, never sent.
-    named: S.Boolean.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    named: S.Boolean.pipe(
+      S.withDecodingDefaultKey(Effect.succeed(false)),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
     at: S.Finite
   },
   Removed: {
@@ -29,9 +32,10 @@ export const Notice = S.TaggedUnion({
     fileName: S.OptionFromNullOr(S.String),
     rows: S.Record(S.String, S.OptionFromNullOr(RowDecision)),
     beside: S.Record(S.String, RowDecision.pipe(S.OptionFromNullOr, S.Array)),
+    // What the server held of each row, beside the person's decisions; none where an older release wrote no record.
     theirs: S.Record(S.String, S.OptionFromNullOr(RowDecision)).pipe(
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
+      S.withDecodingDefaultKey(Effect.succeed({})),
+      S.withConstructorDefault(Effect.succeed({}))
     ),
     at: S.Finite
   }
