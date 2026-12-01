@@ -805,7 +805,24 @@ describe("over OpenRouter's real client", () => {
 
   for (const [name, respond] of [
     ["a malformed HTTP 200 completion", () => Response.json({ choices: [] }, json)],
-    ["an HTTP 200 completion without choices", () => completion({}, [])]
+    ["an HTTP 200 completion without choices", () => completion({}, [])],
+    // A time no date can hold: the provider's reply is read as a date, and this one is not one.
+    [
+      "an HTTP 200 completion whose created time is out of range",
+      () =>
+        Response.json(
+          {
+            id: "gen-test",
+            object: "chat.completion",
+            created: 10_000_000_000_000,
+            model: "scripted/primary",
+            system_fingerprint: null,
+            choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: hello.text } }],
+            usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17 }
+          },
+          json
+        )
+    ]
   ] as const) {
     const malformedRequests = MutableRef.make(0)
     layer(
