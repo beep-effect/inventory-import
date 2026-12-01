@@ -18,6 +18,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -32,7 +33,7 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { ClassTerm, KindTag, Vocabulary } from "./Model.schema.ts"
+import type { ClassTerm, Vocabulary } from "./Model.schema.ts"
 import {
   ClassKey,
   Definition,
@@ -40,6 +41,7 @@ import {
   Designation,
   GistProperty,
   IdentityCriterion,
+  KindTag,
   ParentLink,
   RangeTarget,
   Ratification,
@@ -229,18 +231,16 @@ const finding: {
   Finding.make({ rule, kind, key, detail })
 )
 
-const isGistParent = ParentLink.isAnyOf(["gist"])
 const isLocalParent = ParentLink.isAnyOf(["local"])
-const isParentless = ParentLink.isAnyOf(["none"])
 
 const gistParentName = (term: ClassTerm): O.Option<string> =>
-  isGistParent(term.parent) ? O.some(term.parent.name) : O.none()
+  ParentLink.matchOrElse(term.parent, { gist: ({ name }) => O.some(name) }, () => O.none<string>())
 
 const localParentKey = (term: ClassTerm): O.Option<string> =>
-  isLocalParent(term.parent) ? O.some(term.parent.key) : O.none()
+  ParentLink.matchOrElse(term.parent, { local: ({ key }) => O.some(key) }, () => O.none<string>())
 
 const noParentReason = (term: ClassTerm): O.Option<string> =>
-  isParentless(term.parent) ? O.some(term.parent.reason) : O.none()
+  ParentLink.matchOrElse(term.parent, { none: ({ reason }) => O.some(reason) }, () => O.none<string>())
 
 /**
  * Every key reached from `from` by following `next` once or more. Each key is visited once, so the walk ends on a
@@ -447,17 +447,17 @@ const c6 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
  * The identity criterion each tag carries (report 05's V17, as far as the metamodel holds it): a rigid sort states
  * its own, a subkind, phase or role inherits its bearer's, and a category supplies none (decision 12).
  */
-const identityByTag = {
-  kind: "stated",
-  subkind: "inherited",
-  role: "inherited",
-  phase: "inherited",
-  relator: "stated",
-  event: "stated",
-  information: "stated",
-  category: "absent",
-  value: "stated"
-} satisfies Record<KindTag, IdentityCriterion["kind"] | "absent">
+const identityByTag = KindTag.match({
+  kind: () => "stated",
+  subkind: () => "inherited",
+  role: () => "inherited",
+  phase: () => "inherited",
+  relator: () => "stated",
+  event: () => "stated",
+  information: () => "stated",
+  category: () => "absent",
+  value: () => "stated"
+})
 
 /**
  * C7: a class's identity criterion agrees with its tag, and an inherited one has a local parent to inherit it from.
@@ -466,7 +466,7 @@ const identityByTag = {
  */
 const c7 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) => {
-    const expected = identityByTag[term.tag]
+    const expected = identityByTag(term.tag)
     const actual = O.match(term.identity, {
       onNone: (): "absent" => "absent",
       onSome: (identity) => identity.kind
@@ -789,15 +789,14 @@ const c14 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
 
 type Retirable = { readonly deprecation: O.Option<Deprecation> }
 
-const isReplaced = Deprecation.isAnyOf(["replaced"])
-
 const successorOf =
   <T extends Retirable>(table: Readonly<Record<string, T>>) =>
   (key: string): ReadonlyArray<string> =>
     A.fromOption(
       O.flatMap(
         O.flatMap(R.get(table, key), (term) => term.deprecation),
-        (retired) => (isReplaced(retired) ? O.some(retired.replacedBy) : O.none())
+        (retired) =>
+          Deprecation.matchOrElse(retired, { replaced: ({ replacedBy }) => O.some(replacedBy) }, () => O.none<string>())
       )
     )
 
@@ -932,14 +931,31 @@ const basisOf = (term: ClassTerm): ReadonlyArray<string> =>
       })
   })
 
-/** A property's designation, a relation's or an attribute's: none when the vocabulary has no property of that key. */
+/** What the vocabulary says of a property key: no such property, a property with no designation, or its designation. */
+type PropertyDesignation = Data.TaggedEnum<{
+  readonly Unknown: {}
+  readonly Plain: {}
+  readonly Designated: { readonly designation: Designation }
+}>
+const PropertyDesignation = Data.taggedEnum<PropertyDesignation>()
+
+/** A property's designation, a relation's or an attribute's: `Unknown` when the vocabulary has no property of that key. */
 const designationOf: {
-  (key: string): (vocabulary: Vocabulary) => O.Option<O.Option<Designation>>
-  (vocabulary: Vocabulary, key: string): O.Option<O.Option<Designation>>
-} = dual(2, (vocabulary: Vocabulary, key: string): O.Option<O.Option<Designation>> =>
-  O.orElse(
-    O.map(R.get(vocabulary.objectProperties, key), (term) => term.designation),
-    () => O.map(R.get(vocabulary.datatypeProperties, key), (term) => term.designation)
+  (key: string): (vocabulary: Vocabulary) => PropertyDesignation
+  (vocabulary: Vocabulary, key: string): PropertyDesignation
+} = dual(2, (vocabulary: Vocabulary, key: string): PropertyDesignation =>
+  O.match(
+    O.orElse(
+      O.map(R.get(vocabulary.objectProperties, key), (term) => term.designation),
+      () => O.map(R.get(vocabulary.datatypeProperties, key), (term) => term.designation)
+    ),
+    {
+      onNone: () => PropertyDesignation.Unknown(),
+      onSome: O.match({
+        onNone: () => PropertyDesignation.Plain(),
+        onSome: (designation) => PropertyDesignation.Designated({ designation })
+      })
+    }
   )
 )
 
@@ -952,8 +968,8 @@ const designationOf: {
 const c16 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) =>
     A.flatMap(basisOf(term), (property) =>
-      O.match(designationOf(vocabulary, property), {
-        onNone: () => [
+      PropertyDesignation.$match(designationOf(vocabulary, property), {
+        Unknown: () => [
           finding(
             "C16",
             "class",
@@ -961,21 +977,18 @@ const c16 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
             `Its identity criterion rests on ${property}, which is not a property of the vocabulary.`
           )
         ],
-        onSome: (designation) =>
-          O.match(designation, {
-            onNone: () => [],
-            onSome: (label) => [
-              finding(
-                "C16",
-                "class",
-                key,
-                `Its identity criterion rests on ${property}, whose values are ${Designation.match(label, {
-                  name: () => "a name",
-                  email: () => "an email address"
-                })}, which tells nothing apart.`
-              )
-            ]
-          })
+        Plain: () => [],
+        Designated: ({ designation }) => [
+          finding(
+            "C16",
+            "class",
+            key,
+            `Its identity criterion rests on ${property}, whose values are ${Designation.match(designation, {
+              name: () => "a name",
+              email: () => "an email address"
+            })}, which tells nothing apart.`
+          )
+        ]
       })
     )
   )

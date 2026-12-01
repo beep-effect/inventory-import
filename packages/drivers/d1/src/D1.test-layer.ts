@@ -126,7 +126,10 @@ export class D1Test {
             Effect.tryPromise({
               try: () => open.dispose(),
               catch: (cause) => new Cause.UnknownError(cause, "Failed to dispose the D1 test proxy")
-            }).pipe(Effect.orDie)
+            }).pipe(
+              // A finalizer cannot fail, and the tests it ends have run: a proxy left open is only a process to stop.
+              Effect.ignore({ log: "Warn", message: "The D1 test proxy could not be disposed" })
+            )
         )
         const db = proxy.env.DB
         const directory = yield* path.fromFileUrl(options.migrations).pipe(Effect.mapError(D1Error.atExecution))

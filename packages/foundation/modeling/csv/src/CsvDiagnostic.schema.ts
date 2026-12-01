@@ -8,7 +8,6 @@
  */
 
 import type * as ByteSize from "effect/ByteSize"
-import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -421,14 +420,67 @@ export declare namespace CsvDiagnostic {
 }
 
 /**
+ * Any finding a read can make, warning or fatal: the ten kinds in one closed union.
+ *
+ * @category schemas
+ */
+export const CsvFinding = LiteralKit([
+  "UnterminatedQuote",
+  "StrayQuote",
+  "TextAfterClosingQuote",
+  "RaggedRecord",
+  "MixedTerminators",
+  "InvalidUtf8",
+  "EmptyHeader",
+  "DuplicateHeader",
+  "LimitExceeded",
+  "TooManyBytes"
+])
+  .mapMembers(() =>
+    Tuple.make(
+      UnterminatedQuote,
+      StrayQuote,
+      TextAfterClosingQuote,
+      RaggedRecord,
+      MixedTerminators,
+      InvalidUtf8,
+      EmptyHeader,
+      DuplicateHeader,
+      LimitExceeded,
+      TooManyBytes
+    )
+  )
+  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("CsvFinding", { description: "Any finding a read can make" }))
+
+/**
+ * Runtime type of {@link CsvFinding}.
+ *
+ * @category models
+ */
+export type CsvFinding = typeof CsvFinding.Type
+
+/** `CsvFinding` on the wire. */
+export declare namespace CsvFinding {
+  export type Encoded =
+    | UnterminatedQuote.Encoded
+    | StrayQuote.Encoded
+    | TextAfterClosingQuote.Encoded
+    | RaggedRecord.Encoded
+    | MixedTerminators.Encoded
+    | InvalidUtf8.Encoded
+    | EmptyHeader.Encoded
+    | DuplicateHeader.Encoded
+    | LimitExceeded.Encoded
+    | TooManyBytes.Encoded
+}
+
+/**
  * The sentence a finding is described by, with 1-based positions.
  *
  * @category utilities
  */
-export const describeFinding: (finding: CsvWarningFinding | CsvFatalFinding) => string = Match.type<
-  CsvWarningFinding | CsvFatalFinding
->().pipe(
-  Match.discriminatorsExhaustive("kind")({
+export const describeFinding = (finding: CsvFinding): string =>
+  CsvFinding.match(finding, {
     UnterminatedQuote: (f) =>
       `a quote (") opened at ${CsvTextSpan.render(f.at)} is never closed, so the rest of the file would run into one cell`,
     StrayQuote: (f) => `a quote (") inside a field that did not start with one, at ${CsvTextSpan.render(f.at)}`,
@@ -442,4 +494,3 @@ export const describeFinding: (finding: CsvWarningFinding | CsvFatalFinding) => 
     LimitExceeded: (f) => `the ${f.limit} cap of ${f.maximum} was passed at ${CsvTextSpan.render(f.at)}`,
     TooManyBytes: (f) => `the input has ${f.actual} bytes, over the cap of ${f.maximum}`
   })
-)

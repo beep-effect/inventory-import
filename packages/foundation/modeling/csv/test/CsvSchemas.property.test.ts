@@ -6,8 +6,10 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import * as CsvFacade from "@beep/csv/Csv"
 import * as Diagnostics from "@beep/csv/CsvDiagnostic"
@@ -49,4 +51,20 @@ describe("every schema generates only valid values", () => {
       runs
     )
   }
+})
+
+describe("CsvFinding", () => {
+  it.effect(
+    "holds the warning and the fatal kinds in one union, and describes each",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const codec = new TestSchema.Asserts(Diagnostics.CsvFinding)
+      yield* codec
+        .decoding()
+        .succeedEffect({ kind: "InvalidUtf8", byteOffset: 3 }, Diagnostics.InvalidUtf8.make({ byteOffset: 3 }))
+      yield* codec
+        .decoding()
+        .succeedEffect({ kind: "EmptyHeader", field: 1 }, Diagnostics.EmptyHeader.make({ field: 1 }))
+      expect(Diagnostics.describeFinding(Diagnostics.EmptyHeader.make({ field: 1 }))).toBe("heading 2 is empty")
+    })
+  )
 })
