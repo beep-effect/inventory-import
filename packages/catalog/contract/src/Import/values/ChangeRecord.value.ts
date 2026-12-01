@@ -7,8 +7,9 @@
 
 import * as S from "effect/Schema"
 
+import { absentAsNone, nullAsNone } from "@beep/schema/Wire"
+
 import { Instant } from "@inventory/kernel/Text"
-import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
 
 import { maxPart } from "../../Staging/Staged.read.ts"
 import { ImportId } from "../../values/ImportId.id.ts"

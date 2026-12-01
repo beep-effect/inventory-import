@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { absentAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { personName } from "../../internal/Described.ts"
 import { Field } from "../../values/Field.value.ts"

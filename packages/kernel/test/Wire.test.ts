@@ -16,9 +16,10 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 
+import { absentAsNone, emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
+
 import { aboutProperty } from "@inventory/kernel/TermsPointer"
 import { Instant } from "@inventory/kernel/Text"
-import { absentAsNone, emptyWhenLeftOut, nullAsNone } from "@inventory/kernel/Wire"
 
 class Flags extends S.Opaque<Flags, { readonly brand: unique symbol }>()(
   S.Struct({

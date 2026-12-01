@@ -14,8 +14,9 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 
 import { Line, Named, Side, Waiting } from "../Draft.state.ts"
 

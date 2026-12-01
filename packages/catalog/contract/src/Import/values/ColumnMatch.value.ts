@@ -10,8 +10,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
-
-import { nullAsNone } from "@inventory/kernel/Wire"
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { Field } from "../../values/Field.value.ts"
 import { ColumnPick } from "./ColumnPick.value.ts"

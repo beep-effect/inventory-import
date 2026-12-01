@@ -8,7 +8,7 @@
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { ConfirmId } from "../values/ConfirmId.id.ts"
 import { RowId } from "../values/RowId.id.ts"

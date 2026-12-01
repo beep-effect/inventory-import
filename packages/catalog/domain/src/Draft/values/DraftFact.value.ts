@@ -9,7 +9,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { absentAsNone } from "@inventory/kernel/Wire"
+import { absentAsNone } from "@beep/schema/Wire"
 
 import { Columns } from "../../Import/values/Columns.value.ts"
 import { Change } from "../../values/Change.value.ts"
