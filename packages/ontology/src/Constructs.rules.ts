@@ -325,6 +325,12 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
     skos: () => O.some(taxonomyIri(vocabulary)),
     graph: () => O.none<Iri>()
   })
+  // Only a graph places nodes: the records' data and the fixtures, each under its own folder of the base.
+  const nodeHomes = FileKind.match(kind, {
+    owl: (): ReadonlyArray<string> => [],
+    skos: (): ReadonlyArray<string> => [],
+    graph: (): ReadonlyArray<string> => [`${vocabulary.base}/data/`, `${vocabulary.base}/fixture/`]
+  })
   const isType: {
     (object: Iri): (statement: ParsedTriple) => boolean
     (statement: ParsedTriple, object: Iri): boolean
@@ -374,10 +380,7 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
         ? []
         : [found(subject, "namespace", "a SKOS or Dublin Core subject is declared an annotation property and no more")]
     }
-    const placed =
-      O.contains(document, subject) ||
-      (kind === "graph" &&
-        (under(`${vocabulary.base}/data/`)(subject) || under(`${vocabulary.base}/fixture/`)(subject)))
+    const placed = O.contains(document, subject) || A.some(nodeHomes, (home) => under(home)(subject))
     return placed ? [] : [found(subject, "namespace", "the subject is no term, no document and no node of the graph")]
   })
   return A.flatMap(statements, (statement) => {
