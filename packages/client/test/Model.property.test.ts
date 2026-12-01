@@ -3,8 +3,7 @@ import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { PredictAt, Sent } from "@inventory/client/Model"
-
-import { ReadFrame } from "../src/internal/readFrame.schema.ts"
+import { ReadFrame } from "@inventory/client/ReadFrame.schema"
 
 it("generates valid press and prediction metadata", () => {
   new TestSchema.Asserts(Sent).arbitrary().verifyGeneration()

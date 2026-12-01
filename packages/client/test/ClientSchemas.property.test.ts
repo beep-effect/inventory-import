@@ -11,11 +11,10 @@ import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 import { LockRefused } from "@inventory/client/Locks"
 import { NotSentElsewhere } from "@inventory/client/MemberAtoms"
-
-import { Out } from "../src/internal/out.schema.ts"
-import { Owed } from "../src/internal/owed.schema.ts"
-import { Commit } from "../src/internal/receipt.schema.ts"
-import { SavedPress } from "../src/internal/savedPress.schema.ts"
+import { Out } from "@inventory/client/Out.schema"
+import { Owed } from "@inventory/client/Owed.schema"
+import { Commit } from "@inventory/client/Receipt.schema"
+import { SavedPress } from "@inventory/client/SavedPress.schema"
 
 it("generates valid entries for requests, receipts and saved presses", () => {
   new TestSchema.Asserts(Out).arbitrary().verifyGeneration()

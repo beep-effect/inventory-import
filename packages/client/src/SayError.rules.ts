@@ -30,8 +30,8 @@ import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 
 import { ChunkNotLoaded } from "./Chunk.browser.ts"
+import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
 import { FileMoved } from "./File.browser.ts"
-import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
 
 /** A failure as the person reads it: a short title, one or two sentences, and every problem when there are several. */
 export type Said = {

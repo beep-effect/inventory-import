@@ -54,6 +54,7 @@ import type { ApiAtoms, Keeping, Query, QueryOptions } from "./Api.atoms.ts"
 import { apiRuntime, invalidate, keepUnwatched, later, makeApiAtoms, makeHolds } from "./Api.atoms.ts"
 import { newRequestId } from "./ApiRuntime.runtime.ts"
 import { askedAgainWhenBack } from "./Connection.atoms.ts"
+import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
 import type { NotSentElsewhere } from "./Member.atoms.ts"
 import {
   keptOfMember,
@@ -65,13 +66,12 @@ import {
   refusedForWantOfAMember,
   sentAsPageMember
 } from "./Member.atoms.ts"
-import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
-import { Owed } from "./internal/owed.schema.ts"
-import type { Frame } from "./internal/readFrame.schema.ts"
-import { ReadFrame, readFrameOf } from "./internal/readFrame.schema.ts"
-import { Commit, Committed } from "./internal/receipt.schema.ts"
+import { Owed } from "./Owed.schema.ts"
+import type { Frame } from "./ReadFrame.schema.ts"
+import { ReadFrame, readFrameOf } from "./ReadFrame.schema.ts"
+import { Commit, Committed } from "./Receipt.schema.ts"
 
-export { Commit } from "./internal/receipt.schema.ts"
+export { Commit } from "./Receipt.schema.ts"
 
 /**
  * What a press sends beside its input: the command's id, made once at the press. The library takes it as
@@ -122,7 +122,7 @@ export interface Snapshot<S> {
  * A frame of a view key's `events`, as far as the kit reads it: an entry, with the id of the command that made it and
  * its `seq` (the library's `View.Entry`), or the marker that the history has been sent (`Read.CaughtUp`).
  */
-export type { Frame } from "./internal/readFrame.schema.ts"
+export type { Frame } from "./ReadFrame.schema.ts"
 
 /**
  * What a model says a command would do, decided on the screen (the library's `Aggregate.Prediction`, as

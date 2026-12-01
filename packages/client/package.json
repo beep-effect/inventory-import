@@ -12,6 +12,7 @@
     "./*.runtime": "./src/*.runtime.ts",
     "./*.rules": "./src/*.rules.ts",
     "./*.browser": "./src/*.browser.ts",
+    "./*.schema": "./src/*.schema.ts",
     "./ApiRuntime": "./src/ApiRuntime.runtime.ts",
     "./Http": "./src/Http.runtime.ts",
     "./Early": "./src/Early.browser.ts",

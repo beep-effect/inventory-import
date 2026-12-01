@@ -1,10 +1,3 @@
 {
-  "packages/client/src/Model.atoms.ts": 3,
-  "packages/client/src/internal/consistencyTimeout.schema.ts": 1,
-  "packages/client/src/internal/out.schema.ts": 1,
-  "packages/client/src/internal/owed.schema.ts": 1,
-  "packages/client/src/internal/readFrame.schema.ts": 1,
-  "packages/client/src/internal/receipt.schema.ts": 1,
-  "packages/client/src/internal/savedPress.schema.ts": 1,
-  "packages/client/src/internal/writeRetry.ts": 1
+  "packages/client/src/Model.atoms.ts": 3
 }
