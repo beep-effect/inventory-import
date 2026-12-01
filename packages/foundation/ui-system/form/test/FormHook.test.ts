@@ -597,7 +597,7 @@ describe("focus on a refused Save", () => {
       const exit = yield* pressed(drawing)
       assertExitFailure(exit, Cause.fail(NameTaken.make({ taken: "Taken" })))
       const { form } = drawing
-      expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
+      expect(form.getFieldMeta("name")?.errorMap.onServer).toBe("Taken is another supplier's name.")
       expect(happened.steps).toEqual(["drawn", "looked", "focused name"])
     })
   )
@@ -609,7 +609,7 @@ describe("focus on a refused Save", () => {
       const exit = yield* pressed(drawing)
       assertExitFailure(exit, Cause.fail(Offline.make({})))
       const { form } = drawing
-      expect(form.state.errorMap.onSubmit).toEqual(plainSentence("Something went wrong."))
+      expect(form.state.errorMap.onServer).toEqual(plainSentence("Something went wrong."))
       expect(happened.steps).toEqual(["drawn", "looked"])
     })
   )
