@@ -598,7 +598,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
           matching: 1,
           columns: unitCostListPrice,
           by: "ana",
-          byName: "Ana Lindqvist"
+          byName: O.some("Ana Lindqvist")
         }),
         5
       )
@@ -695,7 +695,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
             )
           ).toEqual(O.some(["The column of Tags was cleared"]))
           const named = ofImport(
-            ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana", byName: "Ana Lindqvist" }),
+            ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana", byName: O.some("Ana Lindqvist") }),
             2
           )
           const said = yield* handedFile([ofImport(staged, 1), named])

@@ -34,7 +34,7 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 
 import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import { modelColumnMapping } from "./ColumnMatch.rules.ts"
-import { followMatchReview, importReview } from "./Imports.atoms.ts"
+import { followMatchReviewOf, importReviewOf } from "./Imports.atoms.ts"
 import { notImportedColumn } from "./internal/format.tsx"
 import { importAddress } from "./internal/route.ts"
 
@@ -58,9 +58,9 @@ export function MatchStep(props: {
 }) {
   const { view, table } = props
   const { head, open, matching, match } = useColumnMatch({ id: view.id, table })
-  const review = importReview(view.id)
+  const review = importReviewOf(view.id)
   const projected = AsyncResult.value(useAtomValue(review))
-  useAtomMount(followMatchReview(view.id))
+  useAtomMount(followMatchReviewOf(view.id))
   const mapping = O.match(
     O.flatMap(open, (state) => modelColumnMapping({ state, head, table })),
     { onNone: () => view.mapping, onSome: identity }

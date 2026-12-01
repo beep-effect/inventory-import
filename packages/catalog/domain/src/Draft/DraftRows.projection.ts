@@ -252,8 +252,8 @@ const foldAt = (facts: ReadonlyArray<DraftFact>) => {
             ? fact.actorName
             : DraftFact.guards.Group(fact) || DraftFact.guards.Matched(fact)
               ? fact.byName
-              : undefined
-          return O.map(O.fromUndefinedOr(name), (name) => [String(changeOf(fact)), name] as const)
+              : O.none<string>()
+          return O.map(name, (name) => [String(changeOf(fact)), name] as const)
         })
       )
     ),
@@ -346,8 +346,8 @@ const factsOf: {
           matching: event.matching,
           change: event.change,
           columns: event.columns,
-          by: event.by,
-          ...R.getSomes({ byName: O.fromUndefinedOr(event.byName) })
+          by: O.some(event.by),
+          byName: event.byName
         }),
         counted(event.change)
       ],
@@ -358,7 +358,7 @@ const factsOf: {
           step: event.step,
           label: event.label,
           actor: event.actor,
-          ...R.getSomes({ actorName: O.fromUndefinedOr(event.actorName) }),
+          actorName: event.actorName,
           redoes: O.fromUndefinedOr(event.redoes),
           holds: event.holds,
           by: event.by,
@@ -383,7 +383,7 @@ const factsOf: {
           step: event.step,
           change: event.change,
           by: event.by,
-          ...R.getSomes({ byName: O.fromUndefinedOr(event.byName) }),
+          byName: event.byName,
           madeOn: event.madeOn,
           label: event.label,
           patch: event.patch,
@@ -478,12 +478,12 @@ const matchedLineOf = (input: {
   return O.flatMap(
     O.all({
       id: matchedLineId({ importId: input.importId, matching: match.matching }),
-      by: O.fromUndefinedOr(match.by),
+      by: match.by,
       before,
       after: readColumns(match.columns)
     }),
     ({ id, by, before, after }) => {
-      const byName = O.fromUndefinedOr(match.byName)
+      const byName = match.byName
       const line = matchedLine({
         fileName: input.compared.table.fileName,
         columns: input.compared.table.columns,

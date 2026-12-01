@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import { Csv } from "@beep/csv/Csv"
+import * as Csv from "@beep/csv/Csv"
 import { CsvWriteOptions } from "@beep/csv/CsvOptions"
 
 import type { ProblemKind, ReviewColumn, ReviewWords, RowView } from "../../ReviewRegion.schema.ts"

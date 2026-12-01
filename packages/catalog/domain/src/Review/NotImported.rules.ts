@@ -8,7 +8,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { Csv } from "@beep/csv/Csv"
+import * as Csv from "@beep/csv/Csv"
 import { CsvWriteOptions } from "@beep/csv/CsvOptions"
 import type { CsvRecord } from "@beep/csv/CsvTable"
 
