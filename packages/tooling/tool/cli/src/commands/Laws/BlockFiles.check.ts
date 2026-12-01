@@ -107,10 +107,11 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
-import type { Layer } from "./Kinds.schema.ts"
+import type { Kind, Layer, UiHolds } from "./Kinds.schema.ts"
 import { Placement, endingOf, isVendored, kinds, layerOf, place } from "./Kinds.schema.ts"
 import type { BlockAt, BlocksRead } from "./internal/blocksCode.ts"
 import { readBlocks } from "./internal/blocksCode.ts"
+import { unreadSentence } from "./internal/budget.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import type { ModuleImport, NamedPackage } from "./internal/stateFilesCode.ts"
@@ -122,6 +123,8 @@ import {
   stateFileOf,
   wholeNameOf
 } from "./internal/stateFilesCode.ts"
+import type { ExportForm, UiExport } from "./internal/uiHoldsCode.ts"
+import { refusedIn, uiExportsIn } from "./internal/uiHoldsCode.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
@@ -136,12 +139,13 @@ export const blockFilesLedger = ledgerShard("block-files")
 /**
  * The rules of the law that its ledger counts, in the order they joined it, handed to the ledger so it says which it
  * was written for (`internal/ledger.ts`, `readsAgainst`): `internal`, a UI package's `internal/` (pull request 404, the
- * ledger's first rule), and `state`, a web state file's machine read whole (this file's `machined` and `readWhole`).
+ * ledger's first rule), `state`, a web state file's machine read whole (this file's `machined` and `readWhole`), and
+ * `holds`, what each UI file exports against its kind's row (`holdsIn`) and a UI library's file with no ending.
  * A rule that adds lines to the ledger is added here, so the ledger's one rise is seen in this file's diff.
  *
  * @category constants
  */
-export const blockFilesRules: A.NonEmptyReadonlyArray<string> = ["internal", "state"]
+export const blockFilesRules: A.NonEmptyReadonlyArray<string> = ["internal", "state", "holds"]
 
 /**
  * What `laws block-files` finds: every block in the file its ending names, or a refusal and each file to change.
@@ -187,6 +191,16 @@ export const BlockFilesFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
     name: S.String.pipe(S.annotateKey({ description: "A name its kind's file exports, which it does not" })),
     write: S.String.pipe(S.annotateKey({ description: "What to write" }))
+  },
+  Unheld: {
+    file: S.String.pipe(S.annotateKey({ description: "The UI file, from the root" })),
+    line: S.Int.pipe(S.annotateKey({ description: "The line the export is declared or written on, from 1" })),
+    name: S.String.pipe(S.annotateKey({ description: "The name it is exported under" })),
+    is: S.String.pipe(
+      S.annotateKey({ description: "What it is, as its syntax tells it: a function, a constant, ..." })
+    ),
+    holds: S.String.pipe(S.annotateKey({ description: "What a file of its kind holds, as the registry says it" })),
+    write: S.String.pipe(S.annotateKey({ description: "Where it goes instead: the file of the kind that holds it" }))
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of lines moved" })),
@@ -285,6 +299,18 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  export type Unheld = Extract<BlockFilesFinding, { readonly _tag: "Unheld" }>
+  export namespace Unheld {
+    export interface Encoded {
+      readonly _tag: "Unheld"
+      readonly file: string
+      readonly line: number
+      readonly name: string
+      readonly is: string
+      readonly holds: string
+      readonly write: string
+    }
+  }
   export type Standing = Extract<BlockFilesFinding, { readonly _tag: "Standing" }>
   export namespace Standing {
     export interface Encoded {
@@ -310,6 +336,7 @@ export declare namespace BlockFilesFinding {
     | Unshaped.Encoded
     | Unkind.Encoded
     | Unexported.Encoded
+    | Unheld.Encoded
     | Standing.Encoded
     | Ledger.Encoded
 }
@@ -326,7 +353,7 @@ export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFil
     ),
   Refused: () =>
     err(
-      "block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
+      "block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a UI file exports what its kind does not hold, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
     ),
   Misplaced: ({ file, line, name, block, write }) => err(`  ${file}:${line} declares ${name} with ${block}: ${write}`),
   Unfilled: ({ file, ending, block, write }) =>
@@ -335,6 +362,8 @@ export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFil
   Unshaped: ({ file, line, says, write }) => err(`  ${file}:${line} ${says}: ${write}`),
   Unkind: ({ file, says, write }) => err(`  ${file} ${says}: ${write}`),
   Unexported: ({ file, name, write }) => err(`  ${file} exports no ${name}: ${write}`),
+  Unheld: ({ file, line, name, is, holds, write }) =>
+    err(`  ${file}:${line} exports ${name}, ${is}, which its kind's file does not hold (it holds ${holds}): ${write}`),
   Standing: ({ file, words }) => err(`  ${file}  ${words}`),
   Ledger: ({ said }) => err(`  ${said}`)
 })
@@ -799,6 +828,214 @@ export const readWhole: {
     )
 )
 
+/** What a kind's file holds in a layer, as the registry says it: its sentence for that layer, or its own. */
+const declaresIn: {
+  (layer: Layer): (kind: Kind) => string
+  (kind: Kind, layer: Layer): string
+} = dual(2, (kind: Kind, layer: Layer): string => O.getOrElse(R.get(kind.elsewhere, layer), () => kind.declares))
+
+/** What an export is, as a refusal names it, in a file whose row says `holds`. */
+const isWords: {
+  (holds: UiHolds): (exported: UiExport) => string
+  (exported: UiExport, holds: UiHolds): string
+} = dual(2, (exported: UiExport, holds: UiHolds): string => {
+  switch (exported.form) {
+    case "function":
+      return "a function"
+    case "constant":
+      return "a literal constant"
+    case "schema":
+      return "a schema"
+    case "hook":
+      return "a hook"
+    case "jsx":
+      return "a value that draws JSX"
+    case "component":
+      return "a component"
+    case "handedOn":
+      return `handed on from ${O.getOrElse(exported.from, () => "another module")}`
+    case "error":
+      return "a tagged error"
+    case "value":
+      return holds === "hooks" ? "no use<X> function" : holds === "components" ? "no component" : "a value"
+  }
+})
+
+/**
+ * The kinds an export of each form goes to, the first one the file's layer holds: a function to a rules file, a
+ * constant to a data file, a schema to its own value file (or, in a layer that holds no value, a schema file), a hook to
+ * a hook file, JSX and a component to a component file.
+ */
+const homesOf: Readonly<Record<ExportForm, ReadonlyArray<string>>> = {
+  function: ["rules"],
+  constant: ["data"],
+  schema: ["value", "schema"],
+  hook: ["hook"],
+  jsx: ["component"],
+  component: ["component"],
+  handedOn: [],
+  error: [],
+  value: []
+}
+
+/** Whether a layer holds a kind, by the registry. */
+const isHeldBy: {
+  (layer: Layer): (kind: string) => boolean
+  (kind: string, layer: Layer): boolean
+} = dual(2, (kind: string, layer: Layer): boolean =>
+  O.exists(R.get(kinds, kind), (known) => A.contains(known.heldBy, layer))
+)
+
+/** The kinds a value the syntax cannot tell may be, each as a refusal names what goes there. */
+const maybes: ReadonlyArray<readonly [kind: string, what: string]> = [
+  ["atoms", "an atom"],
+  ["rules", "a function"],
+  ["data", "a constant"]
+]
+
+/**
+ * Where a refused export goes, as its refusal says it: the file of the first kind its layer holds that holds it, beside
+ * this one (a shape in its own `values/<Name>.value.ts` of the same module); a hand-on is read where it is declared. None
+ * when no kind the layer holds takes it: the refusal then says the layer holds no kind for it, and that it moves to
+ * the package that uses it (Benjamin, 2026-11-30, "an export its layer holds no kind for is refused").
+ */
+const goesTo: {
+  (at: {
+    readonly file: string
+    readonly layer: Layer
+    readonly ending: string
+  }): (exported: UiExport) => O.Option<string>
+  (exported: UiExport, at: { readonly file: string; readonly layer: Layer; readonly ending: string }): O.Option<string>
+} = dual(
+  2,
+  (
+    exported: UiExport,
+    { file, layer, ending }: { readonly file: string; readonly layer: Layer; readonly ending: string }
+  ): O.Option<string> => {
+    const stem = stemOf(file)
+    const named = exported.name === "default" || exported.name === "*" ? stem : exported.name
+    const fileOf = (kind: string): string =>
+      kind === "value"
+        ? `values/${named}.value.ts, a file of its own in the same module`
+        : `${stem}.${kind}.${O.match(R.get(kinds, kind), { onNone: () => "ts", onSome: (known) => known.extension })}, beside this file`
+    const to = (kind: string): string =>
+      `move it to ${fileOf(kind)}, which holds ${O.match(R.get(kinds, kind), { onNone: () => kind, onSome: declaresIn(layer) })}`
+    if (exported.form === "handedOn")
+      return O.some(
+        `a .${ending} file hands on only what its own kind holds: let its readers import it from ${O.getOrElse(exported.from, () => "where it is declared")}`
+      )
+    if (exported.form === "value") {
+      const held = A.filter(maybes, ([kind]) => isHeldBy(kind, layer))
+      return O.some(
+        `move it to the file of the kind it is, beside this file: ${A.join(
+          A.map(held, ([kind, what]) => `${what} to ${stem}.${kind}.ts`),
+          ", "
+        )}`
+      )
+    }
+    const home = A.findFirst(homesOf[exported.form], isHeldBy(layer))
+    return O.map(home, (kind) =>
+      exported.form === "function" && isHeldBy("browser", layer) && isHeldBy("runtime", layer)
+        ? `${to(kind)}, or to the .browser.ts or .runtime.ts beside it when it reaches the browser or works through the registry`
+        : exported.form === "jsx" && isHeldBy("data", layer)
+          ? `draw its JSX in named components of ${fileOf(kind)}, and let ${stem}.data.ts name them (a table's cells are named components a data file names)`
+          : to(kind)
+    )
+  }
+)
+
+/** A slice's root runtime file: `src/<Context>.runtime.ts` of a web package, with its context's name. */
+interface RootRuntime {
+  readonly file: string
+  readonly context: string
+}
+
+/**
+ * What rule `holds` says of one UI file (`uiHoldsCode.ts`): each export its kind's row (`Kind.uiHolds`) does not hold,
+ * one line each, also where no kind its layer holds would take it; a UI value file that exports no value named for its
+ * stem; and a slice's root runtime file that exports no `<Context>Client` or no `<context>Api`. A file whose kind
+ * has no row, or whose layer does not hold its kind (refused for its ending already), is not read; one the parser
+ * could not read is said so.
+ *
+ * @example holdsIn({ file: "packages/x/web/src/Items.rules.ts", source: "export const limit = 3\n", layer: "web", root: O.none() }) // [Unheld limit]
+ * @category rules
+ */
+export const holdsIn = ({
+  file,
+  source,
+  layer,
+  root
+}: {
+  readonly file: string
+  readonly source: string
+  readonly layer: Layer
+  readonly root: O.Option<RootRuntime>
+}): ReadonlyArray<BlockFilesFinding> =>
+  O.match(
+    O.flatMap(O.filter(endingOf(file), isHeldBy(layer)), (ending) =>
+      O.flatMap(R.get(kinds, ending), (kind) =>
+        O.map(
+          O.filter(kind.uiHolds, (holds) => holds !== "machine"),
+          (holds) => ({ ending, kind, holds })
+        )
+      )
+    ),
+    {
+      onNone: () => [],
+      onSome: ({ ending, kind, holds }) =>
+        Result.match(uiExportsIn({ file, source }), {
+          onFailure: (stopped) => [BlockFilesFinding.cases.Unread.make({ file, why: unreadSentence(stopped.unread) })],
+          onSuccess: (exported) => {
+            const unheld = A.map(A.filter(exported, refusedIn({ holds, ending })), (one) =>
+              BlockFilesFinding.cases.Unheld.make({
+                file,
+                line: one.line,
+                name: one.name,
+                is: isWords(one, holds),
+                holds: declaresIn(kind, layer),
+                write: O.getOrElse(
+                  goesTo(one, { file, layer, ending }),
+                  () => `${a(layer)} holds no kind for it: move it to the package that uses it`
+                )
+              })
+            )
+            const names = A.map(exported, (one) => one.name)
+            const stem = stemOf(file)
+            const shape =
+              holds === "shape" && !A.contains(names, stem)
+                ? [
+                    BlockFilesFinding.cases.Unexported.make({
+                      file,
+                      name: stem,
+                      write: `a UI value file is named for the one shape it exports: export ${stem} here, or name the file for the shape it holds`
+                    })
+                  ]
+                : []
+            const rooted = O.match(
+              O.filter(root, (one) => one.file === file),
+              {
+                onNone: () => [],
+                onSome: ({ context }) => {
+                  const named = `${Str.capitalize(context)}Client`
+                  const api = `${Str.uncapitalize(context)}Api`
+                  return A.map(
+                    A.filter([named, api], (name) => !A.contains(names, name)),
+                    (name) =>
+                      BlockFilesFinding.cases.Unexported.make({
+                        file,
+                        name,
+                        write: `a slice's root runtime file exports ${named}, the service its Api is called through, and ${api}, its atoms of the Api: export ${name} here`
+                      })
+                  )
+                }
+              }
+            )
+            return A.flatten([unheld, shape, rooted])
+          }
+        })
+    }
+  )
+
 /** The endings whose file is named for the one thing it declares: a value and an id (decisions 22 and 23c). */
 const namedForIt: ReadonlyArray<string> = ["value", "id"]
 
@@ -1083,6 +1320,7 @@ const counted: (finding: BlockFilesFinding) => O.Option<string> = BlockFilesFind
   Unshaped: ({ file }) => O.some(file),
   Unkind: ({ file }) => O.some(file),
   Unexported: ({ file }) => O.some(file),
+  Unheld: ({ file }) => O.some(file),
   Standing: () => O.none(),
   Ledger: () => O.none()
 })
@@ -1222,10 +1460,27 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         readonly read: ReadonlyArray<string>
         readonly findings: ReadonlyArray<BlockFilesFinding>
         readonly state: ReadonlyArray<BlockFilesFinding>
+        readonly holds: ReadonlyArray<BlockFilesFinding>
       },
       RepoError
     > {
       const src = repo.join(workspace.dir, "src")
+      // A slice's root runtime file, `src/<Context>.runtime.ts` of a web package, for rule `holds`.
+      const root = O.map(
+        O.filter(
+          O.flatMap(workspace.manifest.beep, (block) => block.context),
+          () => workspace.layer === "web"
+        ),
+        (context): RootRuntime => ({
+          file: repo.relative(repo.join(src, `${Str.capitalize(context)}.runtime.ts`), repo.root),
+          context
+        })
+      )
+      // Rule `holds`' lines of one file: what a UI file outside internal/ exports against its kind's row.
+      const heldIn = (file: string, source: string): ReadonlyArray<BlockFilesFinding> =>
+        isUi(file) && !Str.includes("/internal/")(file) && !isVendored(source)
+          ? holdsIn({ file, source, layer: workspace.layer, root })
+          : []
       const everything = yield* repo.files(src)
       // In the order of their paths, so the refusals come out the same on every machine.
       const files = A.sort(A.filter(everything, isCode), Order.String)
@@ -1235,22 +1490,34 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         const asked = yield* Effect.forEach(
           files,
           Effect.fnUntraced(function* (path): Effect.fn.Return<
-            { readonly file: string; readonly findings: ReadonlyArray<BlockFilesFinding> },
+            {
+              readonly file: string
+              readonly findings: ReadonlyArray<BlockFilesFinding>
+              readonly holds: ReadonlyArray<BlockFilesFinding>
+            },
             RepoError
           > {
             const file = repo.relative(path, repo.root)
-            const source = workspace.layer === "library" ? yield* repo.text(path) : ""
-            return {
-              file,
-              findings: isVendored(source) ? [] : O.toArray(unkind({ layer: workspace.layer, ui: isUi(file) }, file))
-            }
+            const ui = isUi(file)
+            const source = workspace.layer === "library" || ui ? yield* repo.text(path) : ""
+            if (isVendored(source)) return { file, findings: [], holds: [] }
+            const ending = O.toArray(unkind({ layer: workspace.layer, ui }, file))
+            // A UI library's file with no ending was held before rule `holds` (decision 29's second half, which the
+            // UI layers' batch of kinds changed): its line is that rule's.
+            const lifted =
+              workspace.layer === "library" &&
+              ui &&
+              Placement.guards.NoEnding(place({ file, layer: workspace.layer, ui }))
+            const held = heldIn(file, source)
+            return { file, findings: A.appendAll(ending, held), holds: A.appendAll(lifted ? ending : [], held) }
           }),
           { concurrency: 1 }
         )
         return {
           read: A.map(asked, (one) => one.file),
           findings: A.flatMap(asked, (one) => one.findings),
-          state: A.empty<BlockFilesFinding>()
+          state: A.empty<BlockFilesFinding>(),
+          holds: A.flatMap(asked, (one) => one.holds)
         }
       }
       // A host's and a web's files declare no block of a model: their endings and their imports are asked.
@@ -1265,6 +1532,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
             readonly file: string
             readonly blocks: BlocksRead
             readonly imports: O.Option<ReadonlyArray<ModuleImport>>
+            readonly holds: ReadonlyArray<BlockFilesFinding>
           },
           RepoError
         > {
@@ -1274,7 +1542,8 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
             path,
             file,
             blocks: readBlocks({ file, source }),
-            imports: web ? readModuleImports({ file, source }) : O.some([])
+            imports: web ? readModuleImports({ file, source }) : O.some([]),
+            holds: heldIn(file, source)
           }
         }),
         { concurrency: 1 }
@@ -1292,7 +1561,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         layered,
         (other) => other.model && repo.dirname(other.dir) === repo.dirname(workspace.dir)
       )
-      const findings = A.map(read, ({ path, file, blocks, imports }) => {
+      const findings = A.map(read, ({ path, file, blocks, imports, holds }) => {
         const declared = O.match(blocks.unread, {
           onSome: (why) => A.of<BlockFilesFinding>(BlockFilesFinding.cases.Unread.make({ file, why })),
           onNone: () =>
@@ -1315,7 +1584,9 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
             pickedByName(file, blocks, {})
           ]),
           // Rule `state`'s lines, kept apart so the ledger knows how many places that rule finds in each file.
-          state: web ? A.appendAll(machined(file, blocks.exported), statesRead(file, imports)) : []
+          state: web ? A.appendAll(machined(file, blocks.exported), statesRead(file, imports)) : [],
+          // Rule `holds`' lines, kept apart the same way.
+          holds
         }
       })
       // A model's tests read a block file as a namespace too (decision 25f): each is asked what it picks by name, and
@@ -1369,6 +1640,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         findings: A.flatten([
           A.flatMap(findings, (one) => one.others),
           A.flatMap(findings, (one) => one.state),
+          A.flatMap(findings, (one) => one.holds),
           folds,
           A.flatten(inTests),
           A.flatten(sourceTests)
@@ -1377,7 +1649,8 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           A.flatMap(findings, (one) => one.state),
           web ? A.flatten(inTests) : [],
           A.flatten(sourceTests)
-        ])
+        ]),
+        holds: A.flatMap(findings, (one) => one.holds)
       }
     }),
     { concurrency: 1 }
@@ -1390,16 +1663,21 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
   const findings = A.flatMap(perPackage, (one) => one.findings)
   const everyRule = placesIn(findings)
   const state = placesIn(A.flatMap(perPackage, (one) => one.state))
+  const holds = placesIn(A.flatMap(perPackage, (one) => one.holds))
   const against = yield* ledgerAgainst({
     path: blockFilesLedger,
     now: ledger.success,
     files: read,
     rules: {
       names: blockFilesRules,
-      // Every line not rule `state`'s is rule `internal`'s, the ledger's first: the rules it was written for before.
+      // Every line not rule `state`'s or rule `holds`' is rule `internal`'s, the ledger's first.
       places: {
-        internal: R.map(everyRule, (places, file) => places - O.getOrElse(R.get(state, file), () => 0)),
-        state
+        internal: R.map(
+          everyRule,
+          (places, file) => places - O.getOrElse(R.get(state, file), () => 0) - O.getOrElse(R.get(holds, file), () => 0)
+        ),
+        state,
+        holds
       }
     }
   })

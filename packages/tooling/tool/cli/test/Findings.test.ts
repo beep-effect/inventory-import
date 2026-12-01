@@ -207,7 +207,7 @@ members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSent
   ],
   Refused: [
     BlockFilesFinding.cases.Refused.make({}),
-    "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
+    "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a web state file is not one machine read whole, a UI file exports what its kind does not hold, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
   ],
   Misplaced: [
     BlockFilesFinding.cases.Misplaced.make({
@@ -256,6 +256,17 @@ members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSent
       write: "a web state file is one machine, read whole as CartState"
     }),
     "err:   packages/shop/web/src/Cart.state.ts exports no update: a web state file is one machine, read whole as CartState"
+  ],
+  Unheld: [
+    BlockFilesFinding.cases.Unheld.make({
+      file: "packages/shop/web/src/Cart.atoms.ts",
+      line: 3,
+      name: "taxRate",
+      is: "a literal constant",
+      holds: "atoms",
+      write: "move it to Cart.data.ts, beside this file"
+    }),
+    "err:   packages/shop/web/src/Cart.atoms.ts:3 exports taxRate, a literal constant, which its kind's file does not hold (it holds atoms): move it to Cart.data.ts, beside this file"
   ],
   Standing: [
     BlockFilesFinding.cases.Standing.make({

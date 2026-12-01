@@ -1,1 +1,1 @@
-{ "reads": ["internal", "state"] }
+{ "reads": ["internal", "state", "holds"] }
