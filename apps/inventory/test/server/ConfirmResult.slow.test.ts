@@ -49,6 +49,9 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -87,22 +90,32 @@ const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.raceFirst(effect, Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), tick)))
 
 /**
+ * Whether an event a read answers is the import's event of each kind: a read answers each event's fields, not its
+ * class, so it is told apart by decoding it as that event.
+ */
+const isA = {
+  ImportConfirmed: (event: unknown) => O.isSome(S.decodeUnknownOption(ImportConfirmed.Event)(event)),
+  ItemsWritten: (event: unknown) => O.isSome(S.decodeUnknownOption(ItemsWritten.Event)(event)),
+  ItemsTakenBack: (event: unknown) => O.isSome(S.decodeUnknownOption(ItemsTakenBack.Event)(event))
+}
+
+/**
  * The receipt of the import's event tagged `tag`: its place in the import's own stream. `ImportStatus` emits every
  * event of the import as it is, so its place in the view is its place in the stream; the view's own envelope names
  * the view, which a read `atLeast` would not wait on.
  */
 const receiptOf = Effect.fn("test.receiptOf")(function* ({
   importId,
-  tag
+  is
 }: {
   readonly importId: ImportId
-  readonly tag: string
+  readonly is: (event: unknown) => boolean
 }): Effect.fn.Return<AtLeastInput, never, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
   const history = yield* member.ImportStatus.list(importId, { headers }).pipe(Effect.orDie)
-  const found = A.findFirst(history.entries, (entry) => entry.event._tag === tag)
-  assertTrue(O.isSome(found), `expected the import to have recorded ${tag}`)
+  const found = A.findFirst(history.entries, (entry) => is(entry.event))
+  assertTrue(O.isSome(found), "expected the import to have recorded the event asked for")
   return { stream: Aggregate.streamOf(Import.ref(importId)), version: found.value.envelope.seq }
 })
 
@@ -165,12 +178,12 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       expect(stored.length).toBe(155)
 
       // With the confirm's receipt: who and when, and no count, while the items' counts are not written.
-      const confirmed = yield* receiptOf({ importId: staged.id, tag: "ImportConfirmed" })
+      const confirmed = yield* receiptOf({ importId: staged.id, is: isA.ImportConfirmed })
       const atConfirm = yield* countsAfter({ importId: staged.id, receipt: confirmed })
       expect(atConfirm.kind).toBe("writing")
 
       // With the receipt of the items written: it waits for their counts, and answers nothing while the gate is shut.
-      const written = yield* receiptOf({ importId: staged.id, tag: "ItemsWritten" })
+      const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
       const asked = yield* Effect.forkChild(countsAfter({ importId: staged.id, receipt: written }))
       yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 40 })
       const meanwhile = yield* Effect.sync(() => asked.pollUnsafe())
@@ -222,7 +235,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
         })(Asked.make({ importId }))
 
       // The write of its counts died: the import stays confirmed, and the Result says nothing is counted yet.
-      const written = yield* receiptOf({ importId: staged.id, tag: "ItemsWritten" })
+      const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
       const models = yield* Models
       const member = yield* models.catalogMember
       const timedOut = yield* delivering(
@@ -244,7 +257,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       expect(after).toEqual([Counted.make({ created: 25, notImported: 0 })])
 
       // Read with the receipt of the take-back's walk, the Result says what the walk did: every row taken back.
-      const walked = yield* receiptOf({ importId: staged.id, tag: "ItemsTakenBack" })
+      const walked = yield* receiptOf({ importId: staged.id, is: isA.ItemsTakenBack })
       const counts = yield* delivering(countsAfter({ importId: staged.id, receipt: walked }))
       if (!ResultCounts.guards.written(counts)) return expect.fail(`expected the counts, read ${counts.kind}`)
       expect([

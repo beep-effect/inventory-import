@@ -19,13 +19,11 @@
     "./*.middleware": "./src/*.middleware.ts",
     "./*.model": "./src/*.model.ts",
     "./*.port": "./src/*.port.ts",
-    "./*.projection": "./src/*.projection.ts",
     "./*.ports": "./src/*.ports.ts",
     "./*.reference": "./src/*.reference.ts",
     "./*.rejection": "./src/*.rejection.ts",
     "./*.rules": "./src/*.rules.ts",
     "./*.state": "./src/*.state.ts",
-    "./*.stream": "./src/*.stream.ts",
     "./*.value": "./src/*.value.ts",
     "./*.view": "./src/*.view.ts"
   },

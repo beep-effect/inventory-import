@@ -418,25 +418,54 @@ export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds
  * and opens: `DraftRows`' (`draftRows`) and the counts `ImportBatches` writes once a confirm's items are written
  * (`batchesWritten`). Shut, a command is recorded and what the projection writes of it waits until the test opens the
  * gate again, so the rows are behind the record for as long as the test says. `failWritten(n)` makes the next `n`
- * writes of those counts die before they are written, as a D1 that refuses a batch would. Everything else is
+ * writes of those counts die before they are written, as a D1 that refuses a batch would. `failDraftAfter(n)` makes
+ * the next `n` writes of `DraftRows` die once they are written, as a host that loses the answer of a batch D1 took
+ * would, so the host hands the batch again; `draftWrites` counts every write `DraftRows` asked for. Everything else is
  * delivered as `ModelsInMemory` delivers it. Each call makes new gates, open.
  */
 export const heldStores = () => {
   const draftRows = Latch.makeUnsafe(true)
   const batchesWritten = Latch.makeUnsafe(true)
   const failures = MutableRef.make(0)
+  const lostAnswers = MutableRef.make(0)
+  const asked = MutableRef.make(0)
   const gatedDraftRows = Layer.effect(
     DraftStore,
     Effect.gen(function* () {
       const real = yield* DraftStore
-      const write: DraftStoreShape["write"] = (writes) => Effect.andThen(draftRows.await, real.write(writes))
-      return DraftStore.of({ ...real, write })
+      const organizationOf: DraftStoreShape["organizationOf"] = real.organizationOf
+      const mySteps: DraftStoreShape["mySteps"] = real.mySteps
+      const undoLevel: DraftStoreShape["undoLevel"] = real.undoLevel
+      const facts: DraftStoreShape["facts"] = real.facts
+      const compared: DraftStoreShape["compared"] = real.compared
+      const read: DraftStoreShape["read"] = real.read
+      const write: DraftStoreShape["write"] = (writes) =>
+        Effect.andThen(
+          draftRows.await,
+          Effect.andThen(
+            Effect.andThen(
+              Effect.sync(() => MutableRef.set(asked, MutableRef.get(asked) + 1)),
+              real.write(writes)
+            ),
+            Effect.suspend(() => {
+              const left = MutableRef.get(lostAnswers)
+              if (left === 0) return Effect.void
+              MutableRef.set(lostAnswers, left - 1)
+              return Effect.die(Invariant.make({ message: "The test's host lost the answer of a batch D1 wrote" }))
+            })
+          )
+        )
+      return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
     })
   )
   const gatedBatches = Layer.effect(
     ImportBatchStore,
     Effect.gen(function* () {
       const real = yield* ImportBatchStore
+      const staged: ImportBatchStoreShape["staged"] = real.staged
+      const confirmed: ImportBatchStoreShape["confirmed"] = real.confirmed
+      const tookBack: ImportBatchStoreShape["tookBack"] = real.tookBack
+      const walked: ImportBatchStoreShape["walked"] = real.walked
       const written: ImportBatchStoreShape["written"] = (write) =>
         Effect.andThen(
           batchesWritten.await,
@@ -447,16 +476,20 @@ export const heldStores = () => {
             return Effect.die(Invariant.make({ message: "The test's D1 refused the batch of a confirm's counts" }))
           })
         )
-      return ImportBatchStore.of({ ...real, written })
+      return ImportBatchStore.of({ staged, confirmed, written, tookBack, walked })
     })
   )
   const gated = Layer.merge(gatedDraftRows, gatedBatches).pipe(Layer.provide(CatalogStoresD1))
   const failWritten = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(failures, n))
+  const failDraftAfter = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(lostAnswers, n))
+  const draftWrites: Effect.Effect<number> = Effect.sync(() => MutableRef.get(asked))
   return {
     models: Models.inMemoryOn({ platform: clockedPlatform, catalogStores: Layer.merge(CatalogStoresD1, gated) }),
     draftRows,
     batchesWritten,
-    failWritten
+    failWritten,
+    failDraftAfter,
+    draftWrites
   }
 }
 
