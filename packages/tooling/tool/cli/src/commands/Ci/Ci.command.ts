@@ -10,6 +10,8 @@
  * - `ci robot-pin` (ci.yml, `reason`): the reasoner's pin, for the steps that set up Java and keep the jar.
  * - `ci main-head <commit>` (deploy.yml, `staging`) and `ci release-head <branch> <tag> <commit>` (`production`):
  *   deploy only while the commit CI checked is still the head.
+ * - `ci reference <commit>` (reference.yml, `move`): after a passing push run of main, the reference point moves forward
+ *   to the commit it checked (docs/reference.md).
  * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
@@ -27,6 +29,7 @@ import {
   ledgerBaseStep,
   mainHeadStep,
   nightlyFailedStep,
+  referenceStep,
   releaseHeadStep,
   robotPinStep,
   securityStep,
@@ -130,6 +133,20 @@ export const ciReleaseHeadCommand = Command.make(
   ])
 )
 
+/** `ci reference <commit>`. */
+export const ciReferenceCommand = Command.make("reference", { commit }, (args) => referenceStep(args.commit)).pipe(
+  Command.withDescription(
+    "After a passing push run of main: the reference point (branch `reference`) moves forward to the commit, never back and never forced; exit 1 when main's history does not hold the commit or git refuses"
+  ),
+  Command.annotate(CommandsRows, [
+    CommandsRow.make({
+      table: "root",
+      command: "`bun run beep ci reference <commit>`",
+      does: "`reference.yml`, after CI's push run of `main` passed: moves the reference point, the branch `reference` ([reference.md](reference.md)), forward to the commit, by a push never forced; makes it the first time; leaves it where it is when it already holds the commit (an older run that passed second); exit 1 when `main`'s history does not hold the commit, when the branch was moved off `main`'s history, or when git refuses the push"
+    })
+  ])
+)
+
 /** `ci security <base> [<pr>]`. */
 export const ciSecurityCommand = Command.make(
   "security",
@@ -184,6 +201,7 @@ export const ciSteps = A.make(
   ciRobotPinCommand,
   ciMainHeadCommand,
   ciReleaseHeadCommand,
+  ciReferenceCommand,
   ciSecurityCommand,
   ciNightlyFailedCommand
 )

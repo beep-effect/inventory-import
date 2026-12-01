@@ -19,8 +19,8 @@ own pull request.
 | 1 | This packet | all | agent | done |
 | 2 | Why `main` fails: each failing job of the 21 failed runs sorted as a flake, a limit under load or two branches that met, in a table here; each flake fixed or its test rewritten ([the table](#step-2-why-main-failed)) | Trunk health, Test depth | agent | done |
 | 3 | The merge queue: `main`'s ruleset in `GitHub.stack.ts` gains it, the workflows run the required checks for the queue's own event, and a pair of pull requests that pass apart and fail together is shown refused; the stack's deploy is his. Waits for the repository's move to an organization and for his goals to be done | Trunk health, Enforcement | agent, then Benjamin | todo [waits](#step-3-the-merge-queue-waits) |
-| 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | doing |
-| 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | todo |
+| 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | done |
+| 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses anyone else's push, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | doing [waits](#step-4-the-reference-point) |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | todo |
 | 6 | Defects: a census of the 209 `orDie` and `die` by the kind of file and of failure; the rule proposed to Benjamin from it; the standard, the law and its ledger; the ledger emptied | Type and schema discipline | agent, Benjamin for the rule | todo |
 | 7 | Checks turned off: the two comments of ours gone, the kit's eight casts added to the list for beep-effect, the vendored components named as the one exception in the law that reads them | Type and schema discipline | agent | todo |
@@ -149,6 +149,39 @@ What it catches of step 2's table: the fourteen merged red, at step 2; the six m
 `main` had moved on before each second merge. What stays open: two merges within the seconds between the last read
 and the merge, and a merge made without the command (the hook refuses an agent's `gh pr merge`; Benjamin's own merges
 go through it by his choice). The queue closes both.
+
+What was done: [#456](https://github.com/kriegcloud/inventory-import/pull/456), merged 2026-12-01 as `b45e4f1d`.
+The command, its schemas (`PrMerge.schema.ts`) and its verdict (`PrMerge.rules.ts`); `ci tested-main` and the step
+of `rest` that names the `main` a run tested; `check changed --base`; the hook's refusal of `gh pr merge`; the line
+in `CLAUDE.md` on how a merge is asked for. What was checked there: the type-check, `PrMerge.property.test.ts` (the
+verdict merges only on a `main` it may land on, a run with every job passed, tested on the current `main`) and
+`PrMerge.test.ts`, which tells each case as a story, row 25's pair among them. Every agent's merge since has gone
+through it, since the hook refuses the other way. Not checked: a merge of Benjamin's own, outside the hook. What stays
+open is said above, and closes with step 3's queue.
+
+## Step 4, the reference point
+
+The reference point is the branch `reference`, Benjamin's choice of 2026-12-01
+([decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-reference-point-is-the-branch-reference.md)).
+[docs/reference.md](../../docs/reference.md) says where to read it and what moves it; `README.md` points there.
+
+- `bun run beep ci reference <commit>`: its schemas first (`ReferenceFacts`, what git said; `ReferenceMove`, what a
+  passing run does), its rule (`referenceMove` in `Ci.rules.ts`), then the step. It moves the branch forward to the
+  commit, makes it the first time, keeps it where it is when it already holds the commit, and refuses a commit
+  `main`'s history does not hold and a branch moved off `main`. The push is never forced.
+- `.github/workflows/reference.yml`: one job, run only when CI's push run of `main` in this repository concluded
+  `success`, the one job of ours that may write.
+- The ruleset "reference point" in `GitHub.stack.ts`: creation, update, deletion and a rewrite refused to everyone,
+  GitHub Actions (app 15368) the one bypass, no admin bypass.
+
+What was checked: `Ci.test.ts` runs the command against a real git with a bare origin, every case above, the older
+run that passes second among them; `ReferenceWorkflow.test.ts` reads the workflow as GitHub parses it (its trigger,
+its condition, its permissions, every step); `StackDeclarations.test.ts` reads the ruleset.
+
+**Waits** for two things that are not the agent's. The workflow runs from `main`, so the first move is the first push
+run of `main` that passes after this step merges; one run that moves it and one failed run that does not are written
+here then. The ruleset is live only once Benjamin deploys the GitHub stack, and whether GitHub takes its own app as a
+bypass on a repository a person owns is seen there first; a person's push refused is written here after it.
 
 ## What waits on other goals
 

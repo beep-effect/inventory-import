@@ -11,7 +11,7 @@ Benjamin chose on 2026-11-30 to hear the held findings at the end, as a ranked s
 
 held.md keeps each finding's text; the line after each question names where the findings it settles stand on `main` today. A critic pass over the drafted rounds did not run (the spend limit refused it); round 1's seven findings were re-read against `main` by hand and stand as written.
 
-Each question is his until he answers it; none is answered yet.
+He answered all 27 on 2026-12-01, by dialog, seven rounds; each answer is its own decision file, linked under its question. He chose the recommendation every time. Nothing here is built yet.
 
 ## Round 1: import data the person confirms
 
@@ -26,6 +26,8 @@ Each question is his until he answers it; none is answered yet.
 
 Settles: `packages/catalog/domain/src/Import/Imports.handler.ts:975`.
 
+**His answer (2026-12-01):** Ask again first, the recommendation. [Decision](../../decisions/2026-12-01-confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview.md).
+
 ### Lead time
 
 1 finding (catalog-domain, CellReading.rules.ts:307) about one kind of row: a vendor lead time above the stored cap (Count). The reader checks only 'whole number, 0 or more' and builds the vendor with checks off, so the row shows Ready. The stored schema then refuses the item, and the failure comes after Confirm instead of in review. What outcome does a row with a lead time over the cap get?
@@ -35,6 +37,8 @@ Settles: `packages/catalog/domain/src/Import/Imports.handler.ts:975`.
 - **Leave as is**: The row reads Ready and then fails at Confirm.
 
 Settles: `packages/catalog/domain/src/Review/CellReading.rules.ts:307`.
+
+**His answer (2026-12-01):** Cannot import, cap named, the recommendation. [Decision](../../decisions/2026-12-01-a-lead-time-over-the-cap-cannot-be-imported-and-the-reason-names-the-cap.md).
 
 ### Long values
 
@@ -46,6 +50,8 @@ Settles: `packages/catalog/domain/src/Review/CellReading.rules.ts:307`.
 
 Settles: `packages/review/src/ReviewDraft.rules.ts:218`, `packages/review/src/ReviewDraft.rules.ts:214`, `packages/review/src/ReviewRegion.schema.ts:472-474`.
 
+**His answer (2026-12-01):** Refuse in the form, the recommendation. [Decision](../../decisions/2026-12-01-a-value-over-32767-characters-is-refused-in-the-form.md).
+
 ### Undo history
 
 2 findings (review, SavedProgress.schema.ts:84 and :56). Saved progress caps undo history at 200 steps and each undo label at 200 characters, but the live review has neither cap. From the 201st edit (or one group choice with a long value), saving progress throws, and from then on a refresh loses the person's work without a word. Which rule?
@@ -55,6 +61,8 @@ Settles: `packages/review/src/ReviewDraft.rules.ts:218`, `packages/review/src/Re
 - **Leave as is**: Progress silently stops saving after edit 200.
 
 Settles: `packages/review/src/SavedProgress.schema.ts:84`, `packages/review/src/SavedProgress.schema.ts:56`.
+
+**His answer (2026-12-01):** Newest 200, shorter labels, the recommendation. [Decision](../../decisions/2026-12-01-review-history-keeps-the-newest-200-steps-and-labels-shorten-the-value.md).
 
 ## Round 2: saves, switching organization, stored import records
 
@@ -68,6 +76,8 @@ Settles: `packages/review/src/SavedProgress.schema.ts:84`, `packages/review/src/
 
 Settles: `packages/foundation/ui-system/form/src/Form.ts:443`, `packages/foundation/ui-system/form/src/Form.ts:424`, `packages/foundation/ui-system/form/src/FormHook.component.tsx:292`, `packages/foundation/ui-system/form/src/Form.ts:400`, `packages/foundation/ui-system/form/src/Form.ts:529`, `packages/foundation/ui-system/form/src/Form.ts:529`, `packages/foundation/ui-system/form/src/Form.ts:417`, `packages/foundation/ui-system/form/src/Form.ts:406`, `packages/foundation/ui-system/form/src/Form.ts:348`, `packages/foundation/ui-system/form/src/Form.ts:318`, `packages/foundation/ui-system/form/src/Form.ts:424`.
 
+**His answer (2026-12-01):** Apply all 11, the recommendation. [Decision](../../decisions/2026-12-01-the-shared-form-applies-all-eleven-save-fixes.md).
+
 ### Org switch
 
 7 findings about switching organization and signing in as another account, for example client Optimistic.atoms.ts:59: an edit still pending when the person switches is drawn on the new organization's screen. Its receipt can be sent with the new organization's reads (Model.atoms.ts:468). A session read already under way can unblock writes mid-switch (Session.atoms.ts:436). A second pick can land after the newer one (:688). An abandoned switch still completes (BetterAuthClient.service.ts:75). 'Sign in as' can sign the first account out, fail the second, and still say 'Still signed in as' the first (:728). Which rule?
@@ -77,6 +87,8 @@ Settles: `packages/foundation/ui-system/form/src/Form.ts:443`, `packages/foundat
 - **Leave as is**: Edits can still show on, and leak into, the wrong organization.
 
 Settles: `packages/client/src/Optimistic.atoms.ts:59`, `packages/client/src/Model.atoms.ts:468`, `packages/access/web/src/Session.atoms.ts:436`, `packages/access/web/src/Session.atoms.ts:436`, `packages/access/web/src/Session.atoms.ts:688`, `packages/access/web/src/Session.atoms.ts:728`, `packages/drivers/better-auth/src/BetterAuthClient.service.ts:75`.
+
+**His answer (2026-12-01):** Lock until the session answers, the recommendation. [Decision](../../decisions/2026-12-01-switching-organization-locks-until-the-session-answers.md).
 
 ### Upload rows
 
@@ -88,6 +100,8 @@ Settles: `packages/client/src/Optimistic.atoms.ts:59`, `packages/client/src/Mode
 
 Settles: `packages/catalog/contract/src/Staging/values/UploadHead.value.ts:28`, `packages/catalog/contract/src/values/StagedColumn.value.ts:21`, `packages/catalog/contract/src/Import/values/ColumnMove.value.ts:35`, `packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts:213`, `packages/catalog/contract/src/Staging/values/StagedNote.value.ts:25`, `packages/catalog/contract/src/Import/values/ChangeRecord.value.ts:21 (part at 22)`, `packages/catalog/contract/src/Import/values/MatchTakeBack.value.ts:51`.
 
+**His answer (2026-12-01):** Check new, read old leniently, the recommendation. [Decision](../../decisions/2026-12-01-stored-import-records-new-writes-checked-old-read-leniently.md).
+
 ### Empty values
 
 4 findings in the review schema, for example ReviewRegion.schema.ts:555. A problem with an empty rivals list makes the row Ready without a word, so a row that may be wrong is auto-accepted, and an empty choices list draws a picker with no answers. An empty left-out reason or empty help text puts an empty Reason cell in the left-out download (words.ts:67, ReviewRegion.schema.ts:106). The 25-word limit on a Why is documented but not enforced (:333). Which rules?
@@ -97,6 +111,8 @@ Settles: `packages/catalog/contract/src/Staging/values/UploadHead.value.ts:28`, 
 - **Leave as is**: Rows can still turn Ready silently, and Reason cells can be empty.
 
 Settles: `packages/review/src/ReviewRegion.schema.ts:555-569`, `packages/review/src/internal/draft/words.ts:67`, `packages/review/src/ReviewRegion.schema.ts:106-113`, `packages/review/src/ReviewRegion.schema.ts:333-345`.
+
+**His answer (2026-12-01):** Refuse empty lists, blank is absent, the recommendation. [Decision](../../decisions/2026-12-01-review-refuses-empty-rivals-and-choices-and-a-blank-reason-falls-back.md).
 
 ## Round 3: what the person is told
 
@@ -110,6 +126,8 @@ Settles: `packages/review/src/ReviewRegion.schema.ts:555-569`, `packages/review/
 
 Settles: `packages/foundation/ui-system/ui/src/components/file-upload.tsx:512`, `packages/foundation/ui-system/ui/src/components/data-grid/data-grid-features.ts:1864`, `packages/foundation/ui-system/ui/src/components/data-grid/use-data-grid.ts:278`, `packages/drivers/better-auth/src/BetterAuthClient.service.ts:34`, `packages/access/web/src/internal/authWords.ts:19`, `packages/kernel/src/Actor.context.ts:55`, `packages/catalog/domain/test/TableView.test.ts:179`, `packages/access/web/src/SignIn.screen.tsx:76`, `packages/access/web/src/Session.atoms.ts:64`, `packages/catalog/web/src/ResultStep.screen.tsx:173`, `packages/review/src/ReviewRegion.atoms.ts:623-634`, `packages/drivers/better-auth/src/BetterAuthClient.service.ts:110`.
 
+**His answer (2026-12-01):** App words, Reload for chunks, the recommendation. [Decision](../../decisions/2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload.md).
+
 ### Import counts
 
 6 findings where the import's numbers can say something impossible, for example ImportResult.value.ts:95. The result accepts values fixed in 0 rows but 1 cell, or fixed rows that were never written, so the Result step could say values were fixed in no rows. Progress, past-import, event and take-back counts, and the Items page total, accept negatives (Import.read.ts:73, ItemQuery.payload.ts:54, TakeBackState.value.ts:32). A facet range over one item can have two different ends (ItemQuery.payload.ts:165). Refuse impossible counts?
@@ -119,6 +137,8 @@ Settles: `packages/foundation/ui-system/ui/src/components/file-upload.tsx:512`, 
 - **Leave as is**: An impossible number can still reach the Result step or Items page.
 
 Settles: `packages/catalog/contract/src/Import/values/ImportResult.value.ts:95`, `packages/catalog/contract/src/Import/values/ImportResult.value.ts:95 (the cited Import.read.ts:95 has no such check`, `packages/catalog/contract/src/Import/Import.read.ts:73 (progress)`, `packages/catalog/contract/src/Item/ItemQuery.payload.ts:54`, `packages/catalog/contract/src/Item/ItemQuery.payload.ts:164 (spans 161-168)`, `packages/catalog/contract/src/Import/values/TakeBackState.value.ts:32`.
+
+**His answer (2026-12-01):** Refuse in responses, the recommendation. [Decision](../../decisions/2026-12-01-import-counts-are-natural-numbers-that-add-up.md).
 
 ### Item fields
 
@@ -130,6 +150,8 @@ Settles: `packages/catalog/contract/src/Import/values/ImportResult.value.ts:95`,
 
 Settles: `packages/catalog/contract/src/Item/values/ItemFields.value.ts:42 (description at 47)`, `packages/catalog/contract/src/Item/values/ItemFields.value.ts:90`, `packages/catalog/contract/src/Item/values/ItemFields.value.ts:78`.
 
+**His answer (2026-12-01):** Enforce on writes, the recommendation. [Decision](../../decisions/2026-12-01-item-name-preferred-vendor-and-tags-enforced-on-writes.md).
+
 ### AI off words
 
 7 findings on what the person is told when AI cannot answer, for example OpenRouter.test.ts:836: the quota test uses a transport production does not, so in production an 'insufficient quota' 429 is retried three times as busy and the person waits. With AI_ENABLED false and no key, the admin is asked for a key (OpenRouter.schema.ts:186). A malformed provider reply crashes instead of giving the usual AI-unavailable sentence (plan.ts:178, OpenRouter.service.ts:109). A requested model whose name starts like a fallback's is reported as a fallback (plan.ts:183). AiUnavailable says a bad answer is not retryable, while its sentence says 'try again' (AiUnavailable.rejection.ts:38). Apply?
@@ -139,6 +161,8 @@ Settles: `packages/catalog/contract/src/Item/values/ItemFields.value.ts:42 (desc
 - **Decide one by one**: Each of the 7 comes back as its own question.
 
 Settles: `packages/drivers/openrouter/test/OpenRouter.test.ts:836`, `packages/drivers/openrouter/test/OpenRouter.test.ts:836`, `packages/drivers/openrouter/src/OpenRouter.schema.ts:186`, `packages/drivers/openrouter/src/internal/plan.ts:178`, `packages/drivers/openrouter/src/OpenRouter.service.ts:109`, `packages/drivers/openrouter/src/internal/plan.ts:183`, `packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts:38 (domain call now packages/catalog/domain/src/Answer/Answerer.port.ts:131)`.
+
+**His answer (2026-12-01):** Apply as proposed, the recommendation. [Decision](../../decisions/2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once.md).
 
 ## Round 4: screen plumbing the person feels
 
@@ -152,6 +176,8 @@ Settles: `packages/drivers/openrouter/test/OpenRouter.test.ts:836`, `packages/dr
 
 Settles: `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts:335`, `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts:412`, `packages/foundation/ui-system/ui/src/internal/TableSearch.atoms.ts:150`, `packages/foundation/ui-system/ui/src/internal/TableSearch.atoms.ts:137`, `packages/foundation/ui-system/ui/src/Route.atoms.ts:37`, `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts:491`, `packages/foundation/ui-system/ui/src/components/file-upload.tsx:112`, `packages/foundation/ui-system/ui/src/components/file-upload.tsx:478`, `packages/foundation/ui-system/ui/src/components/stepper.tsx:415`, `packages/foundation/ui-system/ui/src/components/tour.tsx:458`, `packages/foundation/ui-system/ui/src/components/tour.tsx:480`, `packages/foundation/ui-system/ui/src/components/data-grid/use-data-grid.ts:1464`, `packages/foundation/ui-system/ui/src/components/data-table/data-table-utils.ts:343`, `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts:398`, `packages/foundation/ui-system/ui/src/ListTable.component.tsx:88`, `packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts:112`, `packages/foundation/ui-system/ui/src/components/file-upload.tsx:473`.
 
+**His answer (2026-12-01):** Apply all 17, latest wins, the recommendation. [Decision](../../decisions/2026-12-01-the-screen-kit-applies-all-seventeen-fixes-and-the-latest-action-wins.md).
+
 ### Review screen
 
 9 findings in the review screen's own behaviour (@inventory/review), for example SavedProgress.hook.ts:43. In a private window, or with storage off, saving progress crashes instead of quietly not saving, and a blocked open from a second tab hangs the resume forever. A cancelled save can still write back a file the person dropped. A stale save failure shows 'file not kept' beside a replacement file (:207). A column or spelling named '__proto__' drops a cell write or picks the wrong facet label (standing.ts:191, ReviewRegion.atoms.ts:307). Focus moves and grid redraws run after the region unmounts. Apply?
@@ -161,6 +187,8 @@ Settles: `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts:335`, `pa
 - **Decide one by one**: Each of the 9 comes back as its own question.
 
 Settles: `packages/review/src/SavedProgress.hook.ts:40-47`, `packages/review/src/SavedProgress.hook.ts:43-44`, `packages/review/src/SavedProgress.hook.ts:207-216`, `packages/review/src/internal/draft/standing.ts:191`, `packages/review/src/ReviewRegion.atoms.ts:307`, `packages/review/src/ReviewRegion.atoms.ts:307`, `packages/review/src/internal/atoms/regionTable.ts:194-207`, `packages/review/src/SavedProgress.hook.ts:59-65`, `packages/review/src/internal/ReviewGrid.atoms.ts:454`.
+
+**His answer (2026-12-01):** Apply all 9, the recommendation. [Decision](../../decisions/2026-12-01-the-review-screen-applies-all-nine-fixes.md).
 
 ### File readers
 
@@ -172,6 +200,8 @@ Settles: `packages/review/src/SavedProgress.hook.ts:40-47`, `packages/review/src
 
 Settles: `packages/foundation/modeling/xlsx/src/internal/sheet.ts:561`, `packages/foundation/modeling/xlsx/src/internal/sheet.ts:574`, `packages/foundation/modeling/xlsx/src/internal/sheet.ts:481`, `packages/foundation/modeling/xlsx/src/XlsxSerial.schema.ts:104`, `packages/foundation/modeling/xlsx/src/Xlsx.ts:180`, `packages/foundation/modeling/xlsx/src/internal/sheet.ts:359`, `packages/foundation/modeling/xlsx/src/internal/workbookPart.ts:276`, `packages/foundation/modeling/xlsx/src/internal/sheet.ts:500`, `packages/foundation/modeling/xlsx/src/internal/sheet.ts:538`, `packages/foundation/modeling/xlsx/src/Xlsx.ts:177`, `packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts:252`, `packages/foundation/modeling/xlsx/src/internal/sheet.ts:582`, `packages/foundation/modeling/xlsx/src/Xlsx.ts:216`, `packages/foundation/modeling/xlsx/src/Xlsx.ts:567`, `packages/foundation/modeling/xlsx/src/Xlsx.ts:567`, `packages/foundation/modeling/xlsx/src/Xlsx.ts:321`, `packages/foundation/modeling/xlsx/src/XlsxWorkbook.schema.ts:470`, `packages/foundation/modeling/xlsx/src/Xlsx.ts:246`, `packages/foundation/modeling/xlsx/src/Xlsx.ts:248`, `packages/foundation/modeling/csv/src/internal/machine.ts:638`, `packages/foundation/modeling/csv/src/internal/machine.ts:633`, `packages/foundation/modeling/csv/src/Csv.ts:409`, `packages/foundation/modeling/csv/src/Csv.ts:503`, `packages/foundation/modeling/csv/src/Csv.ts:514`, `packages/foundation/modeling/csv/src/Csv.ts:497`, `packages/foundation/modeling/csv/src/internal/machine.ts:291`.
 
+**His answer (2026-12-01):** Unreadable cell, with warning, the recommendation. [Decision](../../decisions/2026-12-01-a-cell-the-readers-cannot-read-faithfully-is-unreadable-with-its-reason.md).
+
 ### Web & access
 
 26 findings across the browser client, people, sign-in and upload plumbing, for example access-host PeopleStore.adapter.ts:119: a role change racing a removal updates the removed person and logs it in Activity, and two identical requests log the change twice. An invited email in upper case never matches, so that person is locked out (SignUpRule.value.ts:38). A large upload piece passes the character check but breaks D1's byte limit and answers 500 instead of a sentence (importUploads.ts:230). Permanent upload refusals are retried with backoff (Upload.atoms.ts:136). One crash shows two reference codes (SayError.rules.ts:391). A prediction failure can stop a press reaching the server (Model.atoms.ts:146). The import page placeholder can show a different step from the page (Workspace.component.tsx:116). Apply?
@@ -181,6 +211,8 @@ Settles: `packages/foundation/modeling/xlsx/src/internal/sheet.ts:561`, `package
 - **Decide one by one**: Each of the 26 comes back as its own question.
 
 Settles: `packages/access/host/src/PeopleStore.adapter.ts:119`, `packages/access/host/src/PeopleStore.adapter.ts:131`, `packages/access/domain/src/People/PeopleStore.port.ts:220 (setRole`, `packages/access/domain/src/Session/values/SignUpRule.value.ts:38`, `packages/catalog/host/src/internal/importUploads.ts:230`, `packages/catalog/host/src/internal/importUploads.ts:198`, `packages/catalog/web/src/Upload.atoms.ts:136`, `packages/catalog/web/src/Upload.atoms.ts:260`, `packages/catalog/web/src/internal/reader.worker.ts:178`, `packages/catalog/web/src/MatchStep.screen.tsx:103`, `packages/catalog/web/src/Notices/values/Notice.value.ts:28`, `packages/access/web/src/SignIn.screen.tsx:314`, `packages/access/web/src/Session.atoms.ts:328`, `packages/client/src/Locks.browser.ts:61`, `packages/client/src/Http.runtime.ts:76`, `packages/client/src/Http.runtime.ts:75`, `packages/client/src/SayError.rules.ts:391`, `packages/client/src/SayError.rules.ts:570`, `packages/client/src/Tab.atoms.ts:30`, `packages/client/src/internal/readFrame.schema.ts:12`, `packages/client/src/Model.atoms.ts:146`, `packages/client/src/Api.atoms.ts:613`, `packages/client/src/internal/receipt.schema.ts:20`, `packages/client/src/internal/consistencyTimeout.schema.ts:22`, `packages/client/test/Reference.test.ts:122`, `apps/inventory/src/web/Workspace.component.tsx:116`.
+
+**His answer (2026-12-01):** Apply all 26, the recommendation. [Decision](../../decisions/2026-12-01-the-client-people-sign-in-and-upload-plumbing-apply-all-twenty-six-fixes.md).
 
 ## Round 5: published and stored contracts
 
@@ -194,6 +226,8 @@ Settles: `packages/access/host/src/PeopleStore.adapter.ts:119`, `packages/access
 
 Settles: `packages/review/src/ReviewRegion.schema.ts:509-571`, `packages/review/src/ReviewRegion.schema.ts:602-672`, `packages/review/src/ReviewRegion.schema.ts:879-900`, `packages/review/src/ReviewRegion.schema.ts:1418-1471`, `packages/review/src/ReviewRegion.schema.ts:1060-1103`, `packages/catalog/contract/src/Assistant/values/CatalogColumn.value.ts:26`, `packages/catalog/contract/src/Assistant/values/CatalogColumn.value.ts:23`, `packages/catalog/contract/src/Assistant/values/ColumnCatalog.value.ts:12`, `packages/catalog/contract/src/Assistant/values/ViewChange.value.ts:43`, `packages/catalog/domain/src/values/SpreadsheetTable.value.ts:36`, `packages/catalog/web/src/Conversation.state.ts:51`, `packages/catalog/web/src/internal/protocol.ts:82`.
 
+**His answer (2026-12-01):** Tighten, read stored leniently, the recommendation. [Decision](../../explorations/ideal-architecture/decisions/2026-12-01-schemas-admitting-impossible-states-tightened-stored-data-read-leniently.md).
+
 ### API document
 
 14 findings in the published API document (OpenAPI), none changing what the app itself sends, for example SessionState.read.ts:111. Session, people and import fields show no description, because the annotation sits after a default (MappingChoice.value.ts:21) or is dropped by a wrapper (Wire.schema.ts:65). The decisions example shows the decoded shape, not the wire's (DecisionDelta.value.ts:39). 'default: []' is advertised on fields that stay required. List caps of 5 and 50 are described but not set. page and perPage accept '0x10' and '1e2', though they are described as digits (Catalog.contract.ts:273). Apply?
@@ -203,6 +237,8 @@ Settles: `packages/review/src/ReviewRegion.schema.ts:509-571`, `packages/review/
 - **Leave as is**: The published document stays incomplete.
 
 Settles: `packages/access/contract/src/Session/SessionState.read.ts:111 (features at 60`, `packages/access/contract/src/Session/SessionState.read.ts:60`, `packages/access/contract/src/Session/values/Membership.value.ts:29`, `packages/access/contract/src/People/values/AddPersonProblem.value.ts:49`, `packages/access/contract/src/People/People.payload.ts:29 and :47`, `packages/access/contract/src/People/People.payload.ts:64`, `packages/catalog/contract/src/Import/values/MappingChoice.value.ts:21`, `packages/catalog/contract/src/Catalog.contract.ts:196`, `packages/catalog/contract/src/Import/values/RowDecision.value.ts:63 (flags 63-90)`, `packages/catalog/contract/src/Import/values/DecisionDelta.value.ts:39`, `packages/catalog/contract/src/Import/Import.read.ts:67 (suggestions`, `packages/catalog/contract/src/Import/Import.read.ts:186 (views) and :212 (imports)`, `packages/catalog/contract/src/Catalog.contract.ts:273 (page)`, `packages/kernel/src/Wire.schema.ts:62-72`.
+
+**His answer (2026-12-01):** Apply all 14, the recommendation. [Decision](../../decisions/2026-12-01-the-published-api-document-applies-all-fourteen-fixes.md).
 
 ### AI status API
 
@@ -214,6 +250,8 @@ Settles: `packages/access/contract/src/Session/SessionState.read.ts:111 (feature
 
 Settles: `apps/inventory/src/api/v1/Api.contract.ts:61`, `apps/inventory/src/api/v1/Api.contract.ts:117`.
 
+**His answer (2026-12-01):** Batch in version 2, the recommendation. [Decision](../../decisions/2026-12-01-system-status-shape-changes-wait-for-api-version-two.md).
+
 ### Diagnostics
 
 4 findings where an exported diagnostic schema accepts findings its reader never emits, for example csv CsvDiagnostic.schema.ts:126: MixedTerminators with two identical endings. Others are RaggedRecord with zero width and TooManyBytes under its own cap (:104), DuplicateHeader with an empty name (:189), and vocabulary SeveralMarks with keys in any order (Pointer.ts:488). Nothing stores these, and generated tests can pass on impossible findings. Tighten them?
@@ -222,6 +260,8 @@ Settles: `apps/inventory/src/api/v1/Api.contract.ts:61`, `apps/inventory/src/api
 - **Leave as is**: The codecs keep admitting impossible findings.
 
 Settles: `packages/foundation/modeling/csv/src/CsvDiagnostic.schema.ts:126`, `packages/foundation/modeling/csv/src/CsvDiagnostic.schema.ts:104`, `packages/foundation/modeling/csv/src/CsvDiagnostic.schema.ts:189`, `packages/foundation/modeling/vocabulary/src/Pointer.ts:488`.
+
+**His answer (2026-12-01):** Tighten all 4, the recommendation. [Decision](../../explorations/ideal-architecture/decisions/2026-12-01-diagnostic-schemas-refuse-findings-their-readers-never-emit.md).
 
 ## Round 6: settings, deploy, developer-only bulk
 
@@ -234,6 +274,8 @@ Settles: `packages/foundation/modeling/csv/src/CsvDiagnostic.schema.ts:126`, `pa
 
 Settles: `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:671`, `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:426`, `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:770`, `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:351`.
 
+**His answer (2026-12-01):** Keep them in the gate, the recommendation. [Decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-vocabulary-coherence-rules-stay-in-the-gate.md).
+
 ### Settings
 
 9 findings where a setting is accepted at start-up and fails later, for example infra Stage.schema.ts:547: a collector address with port 65536 reaches Cloudflare and both Workers. A Turbo cache API with no scheme is written to GitHub (GitHub.stack.ts:285). Blank Cloudflare account ids fail late with a provider error (:149). CI='github' is read two ways (Inventory.stack.ts:195). A blank OpenRouter key fails start-up instead of turning AI off (OpenRouter.config.ts:50). An infinite model timeout is accepted (:89). PublicUrl accepts 'https://app.example?'. Namespace IRIs accept unparseable hosts. Which rule?
@@ -242,6 +284,8 @@ Settles: `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:671`, `pack
 - **Leave as is**: Bad settings keep failing later, far from their cause.
 
 Settles: `packages/drivers/better-auth/src/BetterAuth.config.ts:24`, `packages/drivers/openrouter/src/OpenRouter.config.ts:50`, `packages/drivers/openrouter/src/OpenRouter.config.ts:89`, `packages/foundation/modeling/vocabulary/src/Model.schema.ts:764`, `packages/infra/src/Stage.schema.ts:547`, `packages/infra/src/GitHub.stack.ts:285`, `packages/infra/src/Inventory.stack.ts:195`, `packages/infra/src/GitHub.stack.ts:175`, `packages/infra/src/GitHub.stack.ts:149`.
+
+**His answer (2026-12-01):** Refuse at start, name it, the recommendation. [Decision](../../explorations/ideal-architecture/decisions/2026-12-01-settings-are-decoded-at-start-up-and-a-refusal-names-the-variable.md).
 
 ### Deploy errors
 
@@ -253,6 +297,8 @@ Settles: `packages/drivers/better-auth/src/BetterAuth.config.ts:24`, `packages/d
 
 Settles: `packages/infra/src/OpReferences.stack.ts:99`, `packages/infra/src/OpReferences.stack.ts:122`, `packages/infra/src/internal/Deployment.config.ts:65`, `packages/infra/src/InfraStage.service.ts:103`, `apps/model/src/ConfirmPlanSweep.host.ts:63`, `apps/model/src/ConfirmPlanSweep.host.ts:61`, `apps/model/src/Telemetry.layer.ts:115`.
 
+**His answer (2026-12-01):** Apply all 7, the recommendation. [Decision](../../explorations/ideal-architecture/decisions/2026-12-01-an-operator-fixable-deploy-failure-is-a-named-config-error.md).
+
 ### Rest, bulk
 
 21 developer-only findings across drivers, domain and root config, none of which a person sees today. For example, access-domain PeopleStore.port.ts:164: the in-memory test twin orders people, memberships and Activity differently from D1, so the tests prove a different app. Others: a D1 batch can succeed with fewer answers than statements (D1.service.ts:122); a broken auth setup reports success at start-up (BetterAuth.service.ts:174); the vocabulary gate can crash or run out of stack; raw header text goes into sign-in logs; the PROPERTY_RUNS test type and cache key are missing (vitest.shared.ts:35, :58). Apply the loop's fixes?
@@ -262,6 +308,8 @@ Settles: `packages/infra/src/OpReferences.stack.ts:99`, `packages/infra/src/OpRe
 - **Decide one by one**: Each of the 21 comes back as its own question.
 
 Settles: `packages/drivers/better-auth/src/BetterAuth.service.ts:174`, `packages/drivers/d1/src/D1.service.ts:122`, `packages/drivers/d1/src/D1Instant.schema.ts:36`, `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:835`, `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:249`, `packages/foundation/modeling/vocabulary/src/Rules.rules.ts:215`, `packages/foundation/modeling/vocabulary/src/Model.schema.ts:733`, `packages/access/domain/src/People/PeopleStore.port.ts:164 (list`, `packages/access/domain/src/internal/memory.ts:110`, `packages/access/domain/src/People/PeopleStore.port.ts:143 (candidates`, `packages/access/domain/src/Activity/AuditTrailStore.port.ts:52`, `packages/access/domain/src/Session/MemberDirectory.port.ts:81 (actorFor)`, `packages/access/domain/src/Session/MemberDirectory.port.ts:101`, `packages/access/domain/src/Session/MemberDirectory.port.ts:110`, `packages/access/host/src/internal/authOptions.ts:124`, `packages/access/host/src/SignIn.route.ts:117`, `packages/access/host/src/internal/authOptions.ts:227`, `packages/catalog/domain/src/Confirm/ConfirmDigest.rules.ts:150`, `packages/catalog/domain/src/Draft/DraftRows.projection.ts:315`, `vitest.shared.ts:35`, `vitest.shared.ts:58`.
+
+**His answer (2026-12-01):** Apply, one PR per package, the recommendation. [Decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-twenty-one-developer-only-findings-are-fixed-one-pr-a-package.md).
 
 ## Round 7: tooling, laws, beep-effect
 
@@ -275,6 +323,8 @@ Settles: `packages/drivers/better-auth/src/BetterAuth.service.ts:174`, `packages
 
 Settles: `packages/tooling/tool/cli/src/commands/Infra/DatabaseDump.task.ts:343-383`, `packages/tooling/tool/cli/src/commands/Infra/DatabaseDump.task.ts:371-383`, `packages/tooling/tool/cli/test/DatabaseDump.test.ts:230-237`, `packages/tooling/tool/cli/src/commands/Infra/Infra.command.ts:171-177`, `packages/tooling/tool/cli/src/commands/Quality/Strict.check.ts:387-393`, `packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts:986-996`, `packages/tooling/tool/cli/src/Repo.service.ts:199`, `packages/tooling/tool/cli/src/commands/Pr/SessionSources.service.ts:143`, `packages/tooling/tool/cli/src/commands/Pr/SessionSources.service.ts:253-258`, `packages/tooling/tool/cli/src/commands/Deps/Deps.task.ts:865-891`, `packages/tooling/tool/cli/src/Sync.rules.ts:69`, `packages/tooling/tool/cli/src/commands/Patches/PatchesProve.task.ts:182`, `packages/tooling/tool/cli/src/commands/Mutants/Mutants.task.ts:968-984`, `packages/tooling/tool/cli/src/commands/Check/CheckRunner.task.ts:46`, `packages/tooling/tool/cli/src/commands/Check/CheckRunner.task.ts:79`, `packages/tooling/tool/cli/src/commands/Check/CheckRunner.task.ts:41-45`, `packages/tooling/tool/cli/src/commands/Check/CheckSummary.task.ts:113`, `packages/tooling/tool/cli/src/commands/Quality/Strict.check.ts:341-353`, `packages/tooling/tool/cli/src/commands/Vendor/Vendor.schema.ts:127-130`, `packages/tooling/tool/cli/src/commands/SchemaIdioms/SchemaIdioms.task.ts:43`, `packages/tooling/tool/cli/src/commands/Pr/Pr.command.ts:74`, `packages/tooling/tool/cli/src/commands/Pr/Pr.command.ts:74`, `packages/tooling/tool/cli/src/commands/Pr/Pr.command.ts:74`, `packages/tooling/tool/cli/src/commands/IdiomHook/IdiomHook.task.ts:218-236 (readSeen 91`, `packages/ontology/src/Reason.service.ts:589`, `packages/ontology/src/ReasonMachine.service.ts:132`, `packages/ontology/src/Lift.rules.ts:242`, `packages/ontology/src/Lift.rules.ts:471`, `packages/ontology/src/ReasonMachine.service.ts:182`, `packages/ontology/src/ReasonMachine.service.ts:118`, `packages/ontology/src/ReasonMachine.service.ts:163`, `packages/ontology/src/ReasonMachine.service.ts:144`, `packages/ontology/src/ReasonMachine.service.ts:91`, `packages/ontology/src/commands/Reason.command.ts:39`, `packages/ontology/src/ReasonMachine.service.ts:111`, `packages/ontology/src/Reason.service.ts:71`, `packages/ontology/src/Reason.service.ts:65`, `packages/ontology/test/support/ask.ts:60`, `packages/ontology/src/Lift.rules.ts:542`.
 
+**His answer (2026-12-01):** Apply, one PR each, the recommendation. [Decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-repo-cli-and-ontology-gate-findings-are-fixed-one-pr-each.md).
+
 ### Laws
 
 8 law candidates: patterns the loop saw in three packages or more that bun run check could refuse, each starting a ledger at today's count (goals/package-quality-loop/PLAN.md, 'Law candidates'). (1+2) Tests that narrow a Result, Exit or Option by hand, or with expect(...).toBe(true): 381 and 314 lines, one rule. (3) O.match with onSome identity instead of O.getOrElse: 343 lines. (4) Spreading an S.Class or S.Opaque value instead of X.make: needs a typed lint. (5) Union-of-string-literal type aliases instead of LiteralKit: 226 lines. (6) disableChecks: true in .make with no comment: 504 lines. (7) Arrow test bodies returning Effect.gen: 66. (8) A discarded O.map or O.flatMap statement: needs a syntax scan. Which do you start?
@@ -283,6 +333,8 @@ Settles: `packages/tooling/tool/cli/src/commands/Infra/DatabaseDump.task.ts:343-
 - **Start all eight**: Every candidate becomes a law with a ledger now, including the typed and syntax scans.
 - **Start none now**: The candidates stay listed in PLAN.md.
 
+**His answer (2026-12-01):** Start the 4 grep laws, the recommendation. [Decision](../../explorations/ideal-architecture/decisions/2026-12-01-four-law-candidates-start-as-laws.md).
+
 ### beep-effect
 
 137 confirmed findings in the four packages vendored from beep-effect (types 10, identity 39, utils 51, schema 37; 85 of them break a stated rule), listed in goals/package-quality-loop/beep-effect.md. For example, types TUnsafe.types.ts:30: an exported Any alias turns off type checking where @beep/utils uses it. None is edited here; fixes come back through bun run beep vendor sync. What should happen with them?
@@ -290,3 +342,5 @@ Settles: `packages/tooling/tool/cli/src/commands/Infra/DatabaseDump.task.ts:343-
 - **One PR per package (Recommended)**: Four pull requests in beep-effect, the 85 rule-breaking findings first, then synced back with bun run beep vendor sync.
 - **Issues only**: One beep-effect issue per package listing its findings, fixed later.
 - **Leave them**: The list stays in beep-effect.md.
+
+**His answer (2026-12-01):** One PR per package, the recommendation. [Decision](../../explorations/ideal-architecture/decisions/2026-12-01-the-vendored-kit-findings-go-to-beep-effect-one-pr-per-package.md).
