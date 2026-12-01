@@ -65,6 +65,7 @@
     "loggers:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws loggers",
     "metrics:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws metrics",
     "model-inputs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws model-inputs",
+    "module-folders:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws module-folders",
     "module-headers:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws module-headers",
     "native-arrays:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws native-arrays",
     "ontology-terms:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws ontology-terms",
@@ -80,6 +81,7 @@
     "promises:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws promises",
     "proofs": "turbo run prove verify fold mutants:sample",
     "proofs:nightly": "turbo run prove verify fold explore mutants --force",
+    "props-types:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws props-types",
     "readonly:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws readonly",
     "refs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws ref-callbacks",
     "registry-order:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws registry-order",
@@ -114,7 +116,8 @@
     "typecheck": "turbo run check",
     "vendor:check": "bun packages/tooling/tool/cli/src/bin.main.ts vendor check",
     "version-sync": "bun packages/tooling/tool/cli/src/bin.main.ts version-sync",
-    "waits:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws waits"
+    "waits:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws waits",
+    "words:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws words"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",

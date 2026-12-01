@@ -141,6 +141,7 @@ export const asCatalogMember: {
         CatalogActor.Actor.make({
           organizationId: verdict.member.organizationId,
           memberId: verdict.member.id,
+          name: O.some(verdict.member.name),
           role: verdict.member.role,
           agent: O.none()
         })

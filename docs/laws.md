@@ -98,7 +98,8 @@ profile, its copied tests included, with no override.
   same way, and an endpoint group names each endpoint as a `const` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
   states `Effect.fn.Return<A, E, R>`, and no function returns `Effect.gen(…)` but is written `Effect.fn` or
   `Effect.fnUntraced` (`fn-return:check`); every named generator of two values or more is `dual`, its
-  subject first, and so is every plain function named at module scope but a React hook (`dual:check`, beside its
+  subject first, and so is every plain function named at module scope but a React hook, and every static function
+  of two values or more on a class declared there (`dual:check`, beside its
   older rule on helpers that name their subject; goals/dual-everywhere emptied and deleted the plain functions'
   ledger); every exported schema
   exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
@@ -271,6 +272,52 @@ split of a file either lists is Benjamin's to settle.
   family's input and an object literal are no props. Its ledger (`ledgers/event-props.json`, in each package, a number
   a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
+
+- **`laws module-folders`** (`module-folders:check`; docs/architecture.md, "Folders, and one to a file") reads the
+  packages with module folders, a slice's web package, the review region and the app's `src/web/`, from their paths
+  and `package.json` alone. Each lists its modules as `"beep": { "modules": [...] }`, `[]` while it has none: a list
+  missing there is refused, and so is one on any other package. Every source file sits in a listed module's folder
+  (`<Module>/<Stem>.<kind>.<ext>`, `<Module>/values/<Name>.value.ts`), or at the root when its stem is the package's
+  context (`beep.context`: `Catalog.runtime.ts`) or it is the app's entry (`web.main.tsx`, `index.css`); a folder
+  that is no listed module (a package-level `values/` too), a file deeper than its module, a value outside `values/`
+  and a file in `values/` that is no value are refused, and so is a listed module with no file. Every test (`*.test.ts`,
+  `*.test.tsx`) sits in `test/<Module>/` (the app's `test/web/<Module>/`) of a listed module; any other file under
+  `test/` (support, fixtures, helpers) is no test, nor is the drift test `encoded:write` writes. It reads no `internal/` folder, which is block-files', and no flat package (the client, the
+  kit, the form package). Each line says where the file goes: the folder, when the file's stem starts with a listed
+  module's name or its path makes it plain, else the module that shows it, which a person chooses. Its ledger
+  (`ledgers/module-folders.json`, in each package, a file at 1) held 170 files in 4 packages on 2026-11-30 and only
+  falls: a file's line comes off in the commit that moves it into its module. Its tests are
+  `packages/tooling/tool/cli/test/ModuleFolders.test.ts`.
+
+- **`laws props-types`** (`props-types:check`; `docs/standards/building-screens.md`) reads every `.tsx` of a UI
+  package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`), `internal/` included, tests and the kit's
+  vendored folders left out. It refuses an exported component whose first parameter's type is not a type named
+  `<Component>Props` declared in the same file (an alias or an interface, exported or not): an inline type, a type
+  written in place (`XProps & { … }`, a union), a type of another name (`GridProps`, `Omit<…>`,
+  `React.ComponentProps<"div">`) and a `<Component>Props` imported from another file, each with what to write. The
+  components are the one finder's (`internal/uiComponentsCode.ts`): every capitalised function at the top of the file
+  (Benjamin, 2026-11-30: `explorations/module-taxonomy/decisions/2026-11-30-every-capitalised-function-at-the-top-of-a-ui-tsx-is-a-component.md`), `memo` and `forwardRef`
+  (its second type argument), a value the file draws as JSX, which has no props, and a default export with no name,
+  which is asked for one when it takes props. A component with no parameter, one the file does not export and a
+  re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
+  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+
+- **`laws words`** (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy: "four smaller conventions",
+  "the words law reads values only"; `words:check`; the rule is the "Status" bullet of [ui](ui.md)) reads the house
+  source of every UI package (`Laws/internal/uiPackages.ts`: each package's `src/` and the app's `src/web/`, never a
+  test or the kit's vendored folders) and the names each module declares at its top, exported or not. A value named
+  `...Words` is a table of constants (an object or an array literal with no function in it, through `as const`,
+  `satisfies` or a type, or a schema's `make` of one object literal, as `defaultReviewWords`) and sits in a `.data.ts`;
+  a function named `...Words` is refused wherever it is (it builds a sentence: `...Sentence`), and so is a value named
+  `...Words` that is no table (an atom, a schema, a decoder, a template, a destructured name). In a package whose
+  layer holds no `.data.ts` (the client: the registry's `data` kind), a table is told to move to the web package that
+  shows the words, so the law names no file `laws block-files` refuses (Benjamin, 2026-11-30, "the client holds no
+  word tables"). A function named
+  `...Sentence` (a declaration, an arrow, `dual(…)`, `Effect.fn(…)`) sits in a `.rules.ts`. A type, an interface and a
+  class named `...Words` are a table's shape and pass; a schema or a guard named `...Sentence` passes. Not read: a
+  local, a parameter, a re-export, a property and a name with the word in its middle (`sourceWordsFor`). Its ledger
+  (`ledgers/words.json` in seven packages) held 48 places in 27 files when it landed, `noticeWords` among them by
+  Benjamin's ruling (renamed with catalog-web). Its tests are `packages/tooling/tool/cli/test/Words.test.ts`.
 
 **Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in

@@ -63,10 +63,12 @@ import {
 } from "./IdiomRules.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
+import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
+import { propsTypes, propsTypesSentence } from "./PropsTypes.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { registryOrder, registryOrderSentence } from "./RegistryOrder.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
@@ -93,6 +95,7 @@ import { tags, tagsSentence } from "./Tags.check.ts"
 import { throwSentence, throwStatements } from "./Throw.check.ts"
 import { trySentence, tryStatements } from "./Try.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
+import { words, wordsSentence } from "./Words.check.ts"
 
 const write = Flag.Boolean("write").pipe(
   Flag.withDescription("Repair the code that can be repaired mechanically, then check"),
@@ -347,6 +350,15 @@ export const modelInputsCommand = Command.make("model-inputs", {}, () =>
   Effect.flatMap(modelInputs(), emit(modelInputsSentence))
 ).pipe(Command.withDescription("Every file a model reaches through its relative imports is an input of verify"))
 
+/** `laws module-folders`: every file of a package with module folders sits in a listed module, but in the files its ledger names. */
+export const moduleFoldersCommand = Command.make("module-folders", {}, () =>
+  Effect.flatMap(moduleFolders(), emit(moduleFoldersSentence))
+).pipe(
+  Command.withDescription(
+    "Every file of a package with module folders sits in a listed module, every test in test/<Module>/"
+  )
+)
+
 /**
  * `laws module-headers [file...]`: every module opens with a JSDoc header, and every source module has one (I3).
  * Given files it reads only those, which is how an edit is answered at once.
@@ -413,6 +425,15 @@ export const promisesCommand = Command.make("promises", {}, () =>
   Effect.flatMap(promises(), emit(promiseSentence))
 ).pipe(
   Command.withDescription("No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain")
+)
+
+/** `laws props-types`: every exported component takes <Component>Props declared in its file, but in the files listed. */
+export const propsTypesCommand = Command.make("props-types", {}, () =>
+  Effect.flatMap(propsTypes(), emit(propsTypesSentence))
+).pipe(
+  Command.withDescription(
+    "Every exported component takes its props as <Component>Props, a type declared in its own file"
+  )
 )
 
 /** `laws readonly`: every property of an object type or an interface is readonly. */
@@ -567,6 +588,13 @@ export const waitsCommand = Command.make("waits", {}, () =>
   )
 )
 
+/** `laws words`: every `...Words` value is a table in a `.data.ts`, every `...Sentence` function in a `.rules.ts`. */
+export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words(), emit(wordsSentence))).pipe(
+  Command.withDescription(
+    "Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts"
+  )
+)
+
 /** The `laws` group. */
 export const lawsCommand = Command.make("laws").pipe(
   Command.withDescription("The repository's rules over its own source"),
@@ -599,6 +627,7 @@ export const lawsCommand = Command.make("laws").pipe(
     lowerCommand,
     metricsCommand,
     modelInputsCommand,
+    moduleFoldersCommand,
     moduleHeadersCommand,
     nativeArraysCommand,
     ontologyTermsCommand,
@@ -607,6 +636,7 @@ export const lawsCommand = Command.make("laws").pipe(
     placesCommand,
     privatePathsCommand,
     promisesCommand,
+    propsTypesCommand,
     readonlyCommand,
     refCallbacksCommand,
     registryOrderCommand,
@@ -625,6 +655,7 @@ export const lawsCommand = Command.make("laws").pipe(
     tagsCommand,
     throwCommand,
     tryCommand,
-    waitsCommand
+    waitsCommand,
+    wordsCommand
   ])
 )

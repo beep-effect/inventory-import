@@ -498,6 +498,21 @@
       ],
       "outputs": []
     },
+    // Every file of a package with module folders sits in a module its package.json lists, and every test in
+    // test/<Module>/ (`beep laws module-folders`). It reads paths and package.json files alone, never a file's text.
+    "//#module-folders:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/{src,test}/**",
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "**/ledgers/module-folders.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every module opens with a JSDoc header, and every source module has one (`beep laws module-headers`).
     "//#module-headers:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -638,6 +653,24 @@
         "!packages/**/{dist,.turbo}/**",
         "!.claude/worktrees/**",
         "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every exported component takes <Component>Props declared in its file (`beep laws props-types`), but in the files
+    // its ledger names: every .tsx of a UI package's src/ and an app's src/web/, which packages are UI read from each
+    // package.json, with its ledger and the law's own source.
+    "//#props-types:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.tsx",
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/props-types.json",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
@@ -984,6 +1017,12 @@
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []
+    },
+    // Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts
+    // (`beep laws words`), but in the files its ledger names.
+    "//#words:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false
     },
     // Its tests run that law with the root's own profile and the installed packages, whose deprecation notes they
     // expect word for word: the same installed manifests are inputs here. One of its tests reads the workflows GitHub

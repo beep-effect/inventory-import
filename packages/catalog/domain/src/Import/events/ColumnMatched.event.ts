@@ -4,10 +4,13 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
+
+import { absentAsNone } from "@inventory/kernel/Wire"
 
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -22,7 +25,16 @@ import { Columns } from "../values/Columns.value.ts"
  */
 export class Event extends Domain.Event(
   "ColumnMatched",
-  { change: Change, matching: S.Int, columns: Columns, by: S.String },
+  {
+    change: Change,
+    matching: S.Int,
+    columns: Columns,
+    by: S.String,
+    byName: S.String.pipe(
+      absentAsNone({ description: "The matcher’s display name at the press" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  },
   { description: "A column was matched to a field: every field's column after it" }
 ) {}
 

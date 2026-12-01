@@ -69,19 +69,140 @@ const Ref = forwardRef<HTMLDivElement, RefProps>((props, ref) => <div ref={ref} 
     )
   })
 
-  it("passes over what is not a component: lower-case helpers, values with no JSX, nested functions", () => {
+  it("passes over what is not a component: lower-case helpers, values the file never draws, classes, types, nested functions", () => {
     const source = `export function renderCell() { return <td /> }
 export const Items = lazyScreen(() => import("./Items.screen.tsx"))
 export const Limit = 3
-export const Format = (n: number) => String(n)
+export const format = (n: number) => String(n)
 export class Store {}
+export const Rows = Atom.make(A.empty<Row>())
+export const Item = S.Struct({ code: S.String })
+export const Steps = { Match: MatchStep }
+export type Panel = { readonly at: number }
+export interface Shape { readonly at: number }
 let Loose = () => <div />
 export function Outer() {
   function Inner() { return <b /> }
+  const Label = () => "text"
   return <Inner />
 }
 `
     expect(names(source)).toEqual(Result.succeed(["Outer"]))
+  })
+
+  // Benjamin, 2026-11-30: a capitalised function drawn as JSX is a component whether or not its own body draws JSX.
+  // Each source is the real case, cut down: where it is and how it is used, never its file's path.
+  it("counts every capitalised function at the top of the module, whatever its body draws: the six of 2026-11-30", () => {
+    const one = (source: string) =>
+      Result.map(
+        uiComponentsIn({ file: "a.tsx", source }),
+        A.map((found) => [found.name, found.declared, found.exports.length, found.props._tag] as const)
+      )
+    // The kit's Theme.tsx: exported, it returns its children, and the app draws it.
+    expect(
+      one(`export function ThemeProvider(props: { readonly children: React.ReactNode }) {
+  useAtomMount(themeOnPage)
+  return props.children
+}
+`)
+    ).toEqual(Result.succeed([["ThemeProvider", "function", 1, "Inline"]]))
+    // AuditEvents, PastImports and ImportDecisions: a date the screen's column draws as JSX.
+    for (const name of ["EventDate", "ConfirmedDate", "DecisionDate"]) {
+      expect(
+        one(`function ${name}({ at }: { readonly at: DateTime.Utc }) {
+  return DateTime.formatIso(at)
+}
+const columns = [{ cell: O.some((row) => <${name} at={row.createdAt} />) }]
+`)
+      ).toEqual(Result.succeed([[name, "function", 0, "Inline"]]))
+    }
+    // ItemsPage: a cell handed to the table by name, never drawn in the file.
+    expect(
+      one(`const ActiveCell = ({ row }: CellProps) => yesNo(isActive(row.original.stocking))
+const LotTrackedCell = ({ row }: CellProps) => yesNo(row.original.lotTracked)
+const columns = [{ cell: ActiveCell }, { cell: LotTrackedCell }]
+`)
+    ).toEqual(
+      Result.succeed([
+        ["ActiveCell", "const", 0, "Named"],
+        ["LotTrackedCell", "const", 0, "Named"]
+      ])
+    )
+    // The same holds for any capitalised function at the top: a helper that only formats is a component too.
+    expect(one("export const Format = (n: number) => String(n)\n")).toEqual(
+      Result.succeed([["Format", "const", 1, "Other"]])
+    )
+    expect(one('export const Plain = memo(() => "text")\n')).toEqual(Result.succeed([["Plain", "memo", 1, "None"]]))
+  })
+
+  it("counts a value the file draws as JSX, a lazyScreen constant among them, with no props; never one only handed on", () => {
+    const source = `const MatchStep = lazyScreen(loadChunk(() => import("./MatchStep.screen.tsx")))
+const Handed = lazyScreen(loadChunk(() => import("./Handed.screen.tsx")))
+export const PhoneDrawer = React.lazy(() => import("./PhoneDrawer.tsx"))
+const routes = { handed: Handed }
+export function ImportPage() {
+  return <><MatchStep view={view} /><PhoneDrawer open /></>
+}
+`
+    expect(found(source)).toEqual(
+      Result.succeed([
+        { name: "MatchStep", declared: "value", exports: [], line: 1, props: none },
+        {
+          name: "PhoneDrawer",
+          declared: "value",
+          exports: [ComponentExport.cases.Named.make({ as: "PhoneDrawer" })],
+          line: 3,
+          props: none
+        },
+        {
+          name: "ImportPage",
+          declared: "function",
+          exports: [ComponentExport.cases.Named.make({ as: "ImportPage" })],
+          line: 5,
+          props: none
+        }
+      ])
+    )
+  })
+
+  it("counts a function inside another by JSX in its body or by being drawn in the file, never by its place alone", () => {
+    const source = `export function Outer() {
+  const Label = () => "text"
+  const Shown = () => "text"
+  const Drawn = useMemo(() => pick(kind), [kind])
+  return <><Shown /><Drawn /></>
+}
+`
+    expect(
+      Result.map(
+        uiComponentsIn({ file: "a.tsx", source, depth: "any" }),
+        A.map((one) => [one.name, one.declared] as const)
+      )
+    ).toEqual(
+      Result.succeed([
+        ["Outer", "function"],
+        ["Shown", "const"],
+        ["Drawn", "value"]
+      ])
+    )
+  })
+
+  it("finds a default export with no name that draws JSX under the empty name, and no other unnamed function", () => {
+    const read = (source: string) =>
+      Result.map(
+        uiComponentsIn({ file: "a.tsx", source }),
+        A.map((one) => [one.name, one.declared, one.exports.length, one.props._tag] as const)
+      )
+    expect(read("export default function (props: { a: number }) { return <div /> }\n")).toEqual(
+      Result.succeed([["", "function", 1, "Inline"]])
+    )
+    expect(read("export default (props: PanelProps) => <div />\n")).toEqual(
+      Result.succeed([["", "function", 1, "Named"]])
+    )
+    expect(read("export default () => <div />\n")).toEqual(Result.succeed([["", "function", 1, "None"]]))
+    expect(read("export default function (n: number) { return String(n) }\nexport default { a: 1 }\n")).toEqual(
+      Result.succeed([])
+    )
   })
 
   it("says how each is exported: named under its name or another, the default, both, or not at all", () => {

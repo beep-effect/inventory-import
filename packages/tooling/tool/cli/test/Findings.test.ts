@@ -32,10 +32,13 @@ import {
 import { EventPropsFinding, eventPropsSentence } from "../src/commands/Laws/EventProps.check.ts"
 import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
+import { ModuleFoldersFinding, moduleFoldersSentence } from "../src/commands/Laws/ModuleFolders.check.ts"
 import { PatternKeysFinding, patternKeysSentence } from "../src/commands/Laws/PatternKeys.check.ts"
 import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
+import { PropsTypesFinding, propsTypesSentence } from "../src/commands/Laws/PropsTypes.check.ts"
 import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
+import { WordsFinding, wordsSentence } from "../src/commands/Laws/Words.check.ts"
 import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
 import type { TryForm } from "../src/commands/Laws/internal/tryCode.ts"
 import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
@@ -499,6 +502,105 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ]
 })
 
+/** The module-folders law's words: what it reads, and each misplaced file with where it goes. */
+const moduleFoldersRead =
+  "the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', a file under test/ that is no *.test.ts(x) is no test, nor is the drift test encoded:write writes, and a flat package (the client, the kit, the form package) is not read; the files in ledgers/module-folders.json are listed"
+
+const moduleFoldersStandard = 'docs/architecture.md, "Folders, and one to a file"'
+
+members<ModuleFoldersFinding>("laws module-folders", ModuleFoldersFinding, moduleFoldersSentence, {
+  Clean: [
+    ModuleFoldersFinding.cases.Clean.make({ listed: 1 }),
+    `out: module-folders:check OK  no new file out of its module: ledgers/module-folders.json still lists 1 file out of place (${moduleFoldersRead})`
+  ],
+  Refused: [
+    ModuleFoldersFinding.cases.Refused.make({ broken: true }),
+    `err: module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${moduleFoldersRead}):`
+  ],
+  Unlisted: [
+    ModuleFoldersFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  At: [
+    ModuleFoldersFinding.cases.At.make({
+      file: "packages/catalog/web/src/Notices/Notice.value.ts",
+      fault: "loose-value",
+      goes: "to packages/catalog/web/src/Notices/values/Notice.value.ts",
+      manifest: "packages/catalog/web/package.json",
+      listsNone: false
+    }),
+    `err: packages/catalog/web/src/Notices/Notice.value.ts  is a value outside values/: move it to packages/catalog/web/src/Notices/values/Notice.value.ts; see ${moduleFoldersStandard}`
+  ],
+  List: [
+    ModuleFoldersFinding.cases.List.make({
+      manifest: "packages/catalog/web/package.json",
+      says: 'lists the module "Upload" twice: write it once'
+    }),
+    `err: packages/catalog/web/package.json  lists the module "Upload" twice: write it once; see ${moduleFoldersStandard}`
+  ],
+  Standing: [
+    ModuleFoldersFinding.cases.Standing.make({ file: "a.ts", grew: false, words: "take its line off" }),
+    "err: a.ts  take its line off"
+  ],
+  Ledger: [
+    ModuleFoldersFinding.cases.Ledger.make({ said: "a ledger only loses files" }),
+    "err: a ledger only loses files"
+  ]
+})
+
+describe("laws module-folders, each fault in words", () => {
+  const manifest = "packages/catalog/web/package.json"
+  const listed = `the modules listed in beep.modules of ${manifest}`
+  it.each([
+    [
+      "root",
+      "into the folder of the module that shows it",
+      `sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it into the folder of the module that shows it, one of ${listed}; see ${moduleFoldersStandard}`
+    ],
+    [
+      "stray",
+      "into the folder of the module that shows it",
+      `sits in a folder that is not one of ${listed}: move it into the folder of the module that shows it, or list its module there; see ${moduleFoldersStandard}`
+    ],
+    [
+      "deep",
+      "to src/Notices/Part.component.tsx",
+      `sits below its module's folder, where only values/ sits: move it to src/Notices/Part.component.tsx; see ${moduleFoldersStandard}`
+    ],
+    [
+      "not-a-value",
+      "to src/Notices/Notices.rules.ts",
+      `sits in values/, which holds .value.ts files only: move it to src/Notices/Notices.rules.ts; see ${moduleFoldersStandard}`
+    ],
+    [
+      "test",
+      "into packages/catalog/web/test/<Module>/ of the module whose screen it drives",
+      `is a test outside the test folder of a listed module: move it into packages/catalog/web/test/<Module>/ of the module whose screen it drives, one of ${listed}; see ${moduleFoldersStandard}`
+    ]
+  ] as const)("says what is wrong with a %s file and where it goes", (fault, goes, words) => {
+    expect(
+      moduleFoldersSentence(
+        ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest, listsNone: false })
+      ).text
+    ).toBe(`a.ts  ${words}`)
+  })
+
+  it("says to make and list the module first where the package lists none", () => {
+    const review = "packages/review/package.json"
+    const listing = `once you make that module's folder and list it in beep.modules of ${review}, which lists none yet`
+    const said = (fault: "root" | "test", goes: string) =>
+      moduleFoldersSentence(
+        ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest: review, listsNone: true })
+      ).text
+    expect(said("root", "into the folder of the module that shows it")).toBe(
+      `a.ts  sits at the root of its package's source, where only the context's own files sit (a stem that is the package's context, as Catalog.runtime.ts, and the app's entry): move it into the folder of the module that shows it, ${listing}; see ${moduleFoldersStandard}`
+    )
+    expect(said("test", "into packages/review/test/<Module>/ of the module whose screen it drives")).toBe(
+      `a.ts  is a test outside the test folder of a listed module: move it into packages/review/test/<Module>/ of the module whose screen it drives, ${listing}; see ${moduleFoldersStandard}`
+    )
+  })
+})
+
 members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, patternKeysSentence, {
   Clean: [
     PatternKeysFinding.cases.Clean.make({ packages: 6, listed: 83 }),
@@ -550,6 +652,49 @@ members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, patternKeys
   Ledger: [
     PatternKeysFinding.cases.Ledger.make({ said: "packages/client/ledgers/pattern-keys.json is not a ledger" }),
     "err: packages/client/ledgers/pattern-keys.json is not a ledger"
+  ]
+})
+
+const propsTypesRead =
+  "every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
+
+members<PropsTypesFinding>("laws props-types", PropsTypesFinding, propsTypesSentence, {
+  Clean: [
+    PropsTypesFinding.cases.Clean.make({ listed: 36 }),
+    `out: props-types:check OK  no new exported component takes props of another type: ledgers/props-types.json still lists 36 files that hold one, each at its number (${propsTypesRead})`
+  ],
+  Refused: [
+    PropsTypesFinding.cases.Refused.make({ broken: true }),
+    `err: props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${propsTypesRead}):`
+  ],
+  Unlisted: [
+    PropsTypesFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    PropsTypesFinding.cases.Ledger.make({ said: "ledgers/props-types.json is not a ledger" }),
+    "err: ledgers/props-types.json is not a ledger"
+  ],
+  At: [
+    PropsTypesFinding.cases.At.make({
+      place: "packages/review/src/internal/ReviewGrid.tsx:40",
+      component: "ReviewGrid",
+      fault: "misnamed",
+      written: "GridProps"
+    }),
+    "err: packages/review/src/internal/ReviewGrid.tsx:40  ReviewGrid takes GridProps, a type of another name: its props type is named for it, ReviewGridProps, declared in this file (type ReviewGridProps = GridProps where a type is shared), and write ReviewGridProps on its first parameter; see docs/standards/building-screens.md"
+  ],
+  Standing: [
+    PropsTypesFinding.cases.Standing.make({
+      file: "packages/review/src/internal/parts.tsx",
+      grew: false,
+      words: "breaks the rule no more: take its line off"
+    }),
+    "err: packages/review/src/internal/parts.tsx  breaks the rule no more: take its line off"
+  ],
+  Unread: [
+    PropsTypesFinding.cases.Unread.make({ place: "packages/review/src/a.tsx:3", why: "the file could not be parsed" }),
+    "err: packages/review/src/a.tsx:3  the file could not be parsed"
   ]
 })
 
@@ -812,6 +957,45 @@ members<EffectImportsFinding>("laws imports", EffectImportsFinding, effectImport
       fault: ImportFault.cases.ReExport.make({ source: "effect" })
     }),
     `err:   src/a.ts:12  in a comment, re-export from "effect", a barrel. Re-export from the module's own path`
+  ]
+})
+
+const wordsRead =
+  "the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ledgers/words.json are listed"
+
+members<WordsFinding>("laws words", WordsFinding, wordsSentence, {
+  Clean: [
+    WordsFinding.cases.Clean.make({ listed: 27 }),
+    `out: words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ledgers/words.json still lists 27 files that hold one, each at its number (${wordsRead})`
+  ],
+  Refused: [
+    WordsFinding.cases.Refused.make({ broken: true }),
+    `err: words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${wordsRead}):`
+  ],
+  Unlisted: [
+    WordsFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    WordsFinding.cases.Ledger.make({ said: "a.ts  is in ledgers/words.json but not on main" }),
+    "err: a.ts  is in ledgers/words.json but not on main"
+  ],
+  At: [
+    WordsFinding.cases.At.make({
+      place: "packages/catalog/web/src/Notices/Notices.rules.ts:100",
+      name: "noticeWords",
+      kind: "function-words",
+      tables: true
+    }),
+    "err: packages/catalog/web/src/Notices/Notices.rules.ts:100  noticeWords is a function, and a name ending Words is a table of constants: it builds a sentence, so call it noticeSentence and put it in a .rules.ts; see docs/ui.md"
+  ],
+  Standing: [
+    WordsFinding.cases.Standing.make({ file: "a.ts", grew: false, words: "breaks the rule no more" }),
+    "err: a.ts  breaks the rule no more"
+  ],
+  Unread: [
+    WordsFinding.cases.Unread.make({ place: "a.ts:1", why: "the file could not be parsed" }),
+    "err: a.ts:1  the file could not be parsed"
   ]
 })
 

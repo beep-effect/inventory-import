@@ -21,6 +21,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import * as OnePassword from "@alchemy.run/1password"
@@ -57,19 +58,21 @@ export declare namespace SecretReferencesError {
 
 /** A `secrets` entry that reads this package's `env/op.env`. */
 export class OpEnvReferences extends Data.TaggedClass("@beep/infra/SecretProvider::OpEnvReferences")<{
-  readonly layer: Secrets.SecretsLayer
+  readonly layer: Layer.Layer<never, never, Secrets.SecretsServices>
 }> {}
 
-/**
- * One variable of the process's own environment, read past whatever configuration the stack has assembled. A
- * `secrets` entry is built on the entries listed before it, and Alchemy puts the process's environment last, so
- * the configuration this entry is given never holds a workflow's `CI` or a variable exported in a shell.
- */
-const ofProcess = (name: string) =>
-  Config.String(name)
-    .pipe(Config.option)
-    .parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))
-    .pipe(Effect.orElseSucceed(() => O.none<string>()))
+/** Whether the workflow has opted out of workstation reference lookup. */
+const ReferenceCI = S.String.pipe(
+  S.decodeTo(
+    S.Boolean,
+    SchemaTransformation.transform({
+      decode: (value) => Str.isNonEmpty(value) && value !== "false" && value !== "0",
+      encode: String
+    })
+  ),
+  $I.annoteSchema("ReferenceCI", { description: "CI suppresses vault lookup unless unset, empty, false or 0" })
+)
+const referenceCI = Config.schema(ReferenceCI, "CI").pipe(Config.withDefault(false))
 
 /**
  * The references to ask 1Password for: none in a workflow, none for a variable the process already holds, none when
@@ -78,14 +81,22 @@ const ofProcess = (name: string) =>
 export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(function* (
   names: ReadonlyArray<string>
 ): Effect.fn.Return<Record<string, string>, never, FileSystem.FileSystem | Path.Path> {
-  const workflow = yield* ofProcess("CI")
-  if (O.exists(workflow, (ci) => Str.isNonEmpty(ci) && ci !== "false" && ci !== "0")) return R.empty<string, string>()
+  // Alchemy puts the process environment after its secrets entries, so read it directly here.
+  const processConfig = ConfigProvider.fromEnv({ preserveEmptyStrings: true })
+  const workflow = yield* referenceCI.parse(processConfig).pipe(Effect.orElseSucceed(() => false))
+  if (workflow) return R.empty<string, string>()
   // A variable set in the shell wins over this entry anyway, so 1Password is not asked for it: a stage run by hand
   // with its secret exported needs no 1Password in its profile. Set and empty counts as set: Alchemy keeps an empty
   // variable of the process and ranks it over what 1Password answers, so asking would only be thrown away.
-  const unset = yield* Effect.filter(names, (name) => Effect.map(ofProcess(name), O.isNone), {
-    concurrency: 1
-  })
+  const unset = yield* Effect.filter(
+    names,
+    (name) =>
+      Config.Redacted(name)
+        .pipe(Config.option, Config.map(O.isNone))
+        .parse(processConfig)
+        .pipe(Effect.orElseSucceed(() => true)),
+    { concurrency: 1 }
+  )
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const textOf = (file: string) =>

@@ -377,10 +377,14 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
   }): ReadonlyArray<string> => [fix.to, ...fix.why.alternatives]
 
   /** First position of the choice in the fix's primary value and alternatives. */
-  static readonly choicePosition = (
-    fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> },
-    value: string
-  ): O.Option<number> => A.findFirstIndex(Why.choiceValues(fix), (candidate) => candidate === value)
+  static readonly choicePosition: {
+    (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }, value: string): O.Option<number>
+    (value: string): (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }) => O.Option<number>
+  } = dual(
+    2,
+    (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }, value: string): O.Option<number> =>
+      A.findFirstIndex(Why.choiceValues(fix), (candidate) => candidate === value)
+  )
 }
 /** `Why` as it is encoded. */
 export declare namespace Why {
@@ -615,6 +619,11 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    decidedBy: S.String.pipe(
+      S.annotateKey({ description: "The recorded display name of the person whose decision the row holds" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     cells: Cells.pipe(
       S.annotateKey({ description: "The file's text by column id, formatted the way it should read." })
     ),
@@ -674,6 +683,7 @@ export declare namespace ReviewRow {
     readonly id: RowKey.Encoded
     readonly line: number
     readonly label?: string
+    readonly decidedBy?: string
     readonly cells: { readonly [column: string]: string }
     readonly applied?: ReadonlyArray<Fix.Encoded>
     readonly problem?: Problem.Encoded
@@ -1430,7 +1440,10 @@ export class ImportChange extends S.Opaque<ImportChange, { readonly brand: uniqu
   )
 ) {
   /** The provenance of an applied mark that actually changed its column. */
-  static readonly fromMark = (column: string, mark: CellMark): O.Option<ImportChange> => {
+  static readonly fromMark: {
+    (column: string, mark: CellMark): O.Option<ImportChange>
+    (mark: CellMark): (column: string) => O.Option<ImportChange>
+  } = dual(2, (column: string, mark: CellMark): O.Option<ImportChange> => {
     if (!CellMark.guards.applied(mark) || mark.from === mark.to) return O.none()
     const person = mark.by === "you"
     return O.some(
@@ -1445,7 +1458,7 @@ export class ImportChange extends S.Opaque<ImportChange, { readonly brand: uniqu
         confidence: O.flatMap(mark.fix, (fix) => fix.confidence)
       })
     )
-  }
+  })
 }
 /** `ImportChange` as it is encoded. */
 export declare namespace ImportChange {

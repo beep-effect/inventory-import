@@ -98,6 +98,7 @@ export declare namespace ImportEvent {
         readonly matching: number
         readonly columns: Columns.Encoded
         readonly by: string
+        readonly byName?: string
       }
     | ActCounted.Event.Encoded
     | GroupCounted.Event.Encoded

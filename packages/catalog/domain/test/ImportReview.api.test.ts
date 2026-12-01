@@ -89,7 +89,13 @@ const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
 const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
 /** An import staged with no file the memory twin compares it against. */
 const noFileStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const ana: Actor = Actor.make({
+  organizationId: "org_prairie",
+  memberId: "ana",
+  name: O.some("Ana at save"),
+  role: "editor",
+  agent: O.none()
+})
 const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
 // An admin of the second organization: a role is no key to another organization's imports.
 const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
@@ -425,6 +431,7 @@ describe("ImportReview, read right after the act it follows", () => {
       const { asAna } = yield* staged
       const act = yield* asAna.member.DecideRow(typeRowThree)
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: act.commits })
+      expect(read).toMatchObject({ namesByChange: { "1": "Ana at save" } })
       expect(read.decisions).toEqual([
         decisionRow({ row: "row-3", flags: { edits: { name: "Hex bolt M8" } }, holds: 1, by: "ana" })
       ])
@@ -503,6 +510,7 @@ describe("ImportReview, read right after the act it follows", () => {
       const { asAna } = yield* staged
       const match = yield* asAna.member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: match.commits })
+      expect(read).toMatchObject({ namesByChange: { "1": "Ana at save" } })
       const byHeading = yield* columnsOf(columnsByHeading)
       const byHand = yield* columnsOf(skuInA)
       expect(read.columnsAt).toEqual([
