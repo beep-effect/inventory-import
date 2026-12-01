@@ -1,8 +1,9 @@
 /**
  * The ImportBatches port on fresh local D1, held to its memory twin: one table of cases over the plan of the messy
  * sample, each write handed to both stores, every case handing writes twice, and what each organization holds
- * afterwards read from each and compared. The one thing not to break: a write handed again, at once or after later
- * writes, changes nothing on either store.
+ * afterwards read from each and compared, with the Result step's reads (`ImportResultStore`) over each store's
+ * tables. The one thing not to break: a write handed again, at once or after later writes, changes nothing on either
+ * store, and one organization's reads never return another's import.
  *
  * @packageDocumentation
  */
@@ -37,6 +38,8 @@ import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-dom
 import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { batchLineId, skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import { ImportResultStoreMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
 import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
@@ -58,6 +61,7 @@ import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { ImportBatchStoreD1, StoredOutcome } from "@inventory/catalog-host/ImportBatchStoreD1"
+import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { TestDatabase } from "./support/app.ts"
@@ -394,7 +398,10 @@ const batchOf = (row: StoredBatch): ImportBatch =>
     )
   })
 
-const storeDatabase = ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1), Layer.provideMerge(TestDatabase))
+const storeDatabase = Layer.mergeAll(ImportBatchStoreD1, ImportResultStoreD1).pipe(
+  Layer.provideMerge(ConfirmPlanStoreD1),
+  Layer.provideMerge(TestDatabase)
+)
 
 /** What the D1 store holds of `imports` and the lines `lines` names, for one organization. */
 const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
@@ -524,7 +531,14 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
       > {
         const d1 = yield* ImportBatchStore
         const d1Plans = yield* ConfirmPlanStore
-        const memory = yield* Layer.build(importBatchesMemory.pipe(Layer.provideMerge(ConfirmPlanStoreMemory)))
+        const d1Results = yield* ImportResultStore
+        const memory = yield* Layer.build(
+          ImportResultStoreMemory.pipe(
+            Layer.provideMerge(importBatchesMemory),
+            Layer.provideMerge(ConfirmPlanStoreMemory)
+          )
+        )
+        const twinResults = Context.get(memory, ImportResultStore)
         const twin = Context.get(memory, ImportBatchStore)
         const twinPlans = Context.get(memory, ConfirmPlanStore)
         const { ref } = Context.get(memory, ImportBatchesMemory)
@@ -577,6 +591,27 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           northline: yield* heldBy(theirs)
         }
         testCase.holds({ ...held, rows: plan.plan.rows.length })
+        // The Result step's reads over each store's tables, for each import and for a member of the other organization.
+        const asks = [ours, theirs, { ...ours, organizationId: northline }, { ...theirs, organizationId: prairie }]
+        for (const one of asks) {
+          const asked = { importId: one.importId, organizationId: one.organizationId }
+          const page = { ...asked, after: undefined, take: 500 }
+          const latestOnD1 = yield* d1Results.latest(asked)
+          const latestInMemory = yield* twinResults.latest(asked)
+          expect(latestOnD1).toEqual(latestInMemory)
+          const pageOnD1 = yield* d1Results.outcomes(page)
+          const pageInMemory = yield* twinResults.outcomes(page)
+          expect(pageOnD1).toEqual(pageInMemory)
+        }
+        const crossLatest = yield* d1Results.latest({ importId: ours.importId, organizationId: northline })
+        const crossPage = yield* d1Results.outcomes({
+          importId: ours.importId,
+          organizationId: northline,
+          after: undefined,
+          take: 500
+        })
+        expect(crossLatest).toEqual(O.none())
+        expect(crossPage.entries).toEqual([])
       })
     )
   }
