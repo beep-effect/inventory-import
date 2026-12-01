@@ -289,7 +289,10 @@ const heldInMemory = Effect.fn("ItemRowStoreTest.heldInMemory")(function* (of: {
     ),
     copies: A.filter(state.copies, (copy) => has(copy.item)),
     marks: A.sort(
-      A.filter(A.fromIterable(state.marks), (mark) => A.some(ours, (item) => Str.startsWith(`Item/${item}:`)(mark))),
+      A.map(
+        A.filter(A.fromIterable(state.marks), (mark) => A.some(ours, (item) => mark.stream === `Item/${item}`)),
+        (mark) => `${mark.stream}:${mark.seq}`
+      ),
       Order.String
     )
   }

@@ -53,7 +53,7 @@ export type ImportBatchesState = {
   readonly outcomes: HashMap.HashMap<string, ReadonlyArray<BatchOutcome>>
   readonly changes: ReadonlyArray<BatchChange>
   readonly lines: ReadonlyArray<BatchLine>
-  readonly marks: HashSet.HashSet<string>
+  readonly marks: HashSet.HashSet<InputPlace>
 }
 
 /**
@@ -70,9 +70,6 @@ export const emptyBatches: ImportBatchesState = {
   lines: [],
   marks: HashSet.empty()
 }
-
-/** The mark a write leaves: its event's stream and number, as the D1 marker row is keyed. */
-const markOf = (place: InputPlace): string => `${place.stream}:${place.seq}`
 
 /** `step` made once: a write whose place is marked leaves the state as it is, and any other is made and marked. */
 const once: {
@@ -91,10 +88,8 @@ const once: {
     state: ImportBatchesState,
     place: InputPlace,
     step: (state: ImportBatchesState) => ImportBatchesState
-  ): ImportBatchesState => {
-    const mark = markOf(place)
-    return HashSet.has(state.marks, mark) ? state : { ...step(state), marks: HashSet.add(state.marks, mark) }
-  }
+  ): ImportBatchesState =>
+    HashSet.has(state.marks, place) ? state : { ...step(state), marks: HashSet.add(state.marks, place) }
 )
 
 /**
@@ -380,7 +375,7 @@ export const ImportBatchStoreMemory: Layer.Layer<ImportBatchStore, never, Import
         const state = yield* Ref.get(ref)
         const batch = HashMap.get(state.batches, write.plan.id)
         // Not recorded, or written before: only the mark, as on D1 the marker is all such a batch writes.
-        if (O.isNone(batch) || HashSet.has(state.marks, markOf(write.place))) {
+        if (O.isNone(batch) || HashSet.has(state.marks, write.place)) {
           yield* Ref.update(ref, (now) => once(now, write.place, identity))
           return
         }

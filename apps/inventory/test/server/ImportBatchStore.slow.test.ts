@@ -21,7 +21,6 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -523,8 +522,11 @@ const heldInMemory = (of: {
       byLine
     ),
     marks: A.sort(
-      A.filter(A.fromIterable(state.marks), (mark) =>
-        A.some(imports, (importId) => Str.startsWith(`Import/${importId}:`)(mark))
+      A.map(
+        A.filter(A.fromIterable(state.marks), (mark) =>
+          A.some(imports, (importId) => mark.stream === `Import/${importId}`)
+        ),
+        (mark) => `${mark.stream}:${mark.seq}`
       ),
       Order.String
     )
