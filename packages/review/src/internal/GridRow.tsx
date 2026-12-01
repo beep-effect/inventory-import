@@ -23,8 +23,9 @@ import { ScrollArea } from "@inventory/ui/components/scroll-area"
 import { StickyTableCell, StickyTableRow, StickyTableRowHeader } from "@inventory/ui/components/sticky-table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
-import { OtherAnswer } from "../ReviewDraft.rules.ts"
+import { OtherAnswer, RowAnswer } from "../ReviewDraft.rules.ts"
 import {
+  answerOf,
   askFor,
   choicesOf,
   columnFor,
@@ -33,17 +34,29 @@ import {
   reasonOf,
   rowName,
   shownWith,
-  valueWords,
-  weakGuess
+  valueWords
 } from "../ReviewDraft.rules.ts"
 import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
-import type { Fix, FixGroup, ProblemKind, ReviewRegionProps, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
-import { CellMark, Choice, Problem, ReviewRow, firstCellName, proposedMark } from "../ReviewRegion.schema.ts"
+import type { Fix, FixGroup, ProblemKind, ReviewRegionProps, ReviewWords } from "../ReviewRegion.schema.ts"
+import {
+  CellMark,
+  Choice,
+  Problem,
+  ReviewRow,
+  RowView,
+  appliedFix,
+  decidedOf,
+  firstCellName,
+  leftOutReasonOf,
+  proposedMark,
+  rivalOf
+} from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
 import { reasonColumn } from "./ReviewGrid.atoms.ts"
 import { CellValue, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody, codeFace } from "./parts.tsx"
+import { WhyActions } from "./schema/props.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -52,7 +65,10 @@ const nameOf: {
   (first: O.Option<ReviewColumn>): (view: RowView) => string
   (view: RowView, first: O.Option<ReviewColumn>): string
 } = dual(2, (view: RowView, first: O.Option<ReviewColumn>): string =>
-  O.match(firstCellName(view, first), { onNone: () => `row ${ReviewRow.nameOf(view.row)}`, onSome: (name) => name })
+  O.match(firstCellName(view, first), {
+    onNone: () => `row ${ReviewRow.nameOf(view.row)}`,
+    onSome: (name) => name
+  })
 )
 
 /** Two rows that cannot both be imported, side by side: the cells where they differ, and which one to keep. */
@@ -135,11 +151,12 @@ export const Row = React.memo(function Row(props: {
   const name = nameOf(view, A.head(columns))
   // The problem the person can answer here, and the one the row shows: a row nothing here can fix shows its problem
   // (its tag, its reason, the cell it is in) and offers no answer.
-  const problem = view.status === "needs" ? view.problem : O.none()
-  const shownProblem = view.status === "cannot" ? view.problem : problem
+  const problem = RowView.guards.needs(view) ? O.some(view.problem) : O.none()
+  const shownProblem = RowView.guards.cannot(view) ? O.some(view.problem) : problem
   const kind = O.flatMap(shownProblem, (problem) => HashMap.get(props.kinds, problem.kind))
-  const out = view.status === "out"
-  const subject = O.flatMap(shownProblem, (problem) => problem.column)
+  const out = RowView.guards.out(view)
+  const decided = decidedOf(view)
+  const subject = O.flatMap(shownProblem, Problem.columnOf)
   const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
   const choices = O.flatMap(fix, choicesOf)
   // One status mark per row: the tag. Only a required cell with nothing in it is also tinted, because an empty cell
@@ -162,7 +179,7 @@ export const Row = React.memo(function Row(props: {
       "blocker"
     ) && !subjectEmpty
   // A row left out for a kept row still offers that row side by side, and a new value for what the two share.
-  const offered = props.readOnly ? O.none() : view.rival
+  const offered = props.readOnly ? O.none() : rivalOf(view)
   const rival = O.flatMap(
     O.flatMap(
       O.flatMap(
@@ -180,10 +197,6 @@ export const Row = React.memo(function Row(props: {
       ? O.none()
       : O.flatMap(props.rowAction, (action) => action(view.row))
   const others = otherAnswers({ view, extra })
-  const picks = O.match(subject, {
-    onNone: () => O.none<ReadonlyArray<import("@inventory/review/ReviewTypes").Choice>>(),
-    onSome: () => O.flatMap(problem, (problem) => problem.choices)
-  })
   // The reason behind a proposal, one click away, in the proposed cell.
   const why: React.ReactNode =
     O.isSome(fix) && !props.readOnly && !props.banded ? (
@@ -214,11 +227,11 @@ export const Row = React.memo(function Row(props: {
           <WhyBody
             fix={fix.value}
             size="sm"
-            onAccept={() => {
-              close()
-              actions.accept(view.row.id)
-            }}
-            {...R.getSomes({
+            actions={WhyActions.Proposed({
+              onAccept: () => {
+                close()
+                actions.accept(view.row.id)
+              },
               all: O.map(
                 O.filter(props.group, (group) => group.rowIds.length >= 2),
                 (group) => ({
@@ -228,19 +241,16 @@ export const Row = React.memo(function Row(props: {
                     props.groupActions.accept(group.id)
                   }
                 })
-              )
-            })}
-            onPick={(picked) => {
-              close()
-              if (picked === fix.value.to) actions.accept(view.row.id)
-              else actions.edit(view.row.id, columnFor(fix.value, picked), picked)
-            }}
-            onReject={O.match(actions.reject, {
-              onNone: () => undefined,
-              onSome: () => () => {
+              ),
+              onPick: (picked) => {
                 close()
-                O.map(actions.reject, (reject) => reject(view.row.id, fix.value.column))
-              }
+                if (picked === fix.value.to) actions.accept(view.row.id)
+                else actions.edit(view.row.id, columnFor(fix.value, picked), picked)
+              },
+              onReject: O.map(actions.reject, (reject) => () => {
+                close()
+                reject(view.row.id, fix.value.column)
+              })
             })}
           />
         )}
@@ -252,9 +262,11 @@ export const Row = React.memo(function Row(props: {
     const foundMark = O.fromUndefinedOr(view.marks[column.id])
     if (props.readOnly || out || O.isNone(foundMark)) return null
     const mark = foundMark.value
-    if (!isCellMarkApplied(mark) || mark.by === "you") return null
-    if (O.isNone(mark.fix) || mark.from === mark.to) return null
-    const made = mark.fix.value
+    if (!isCellMarkApplied(mark)) return null
+    // A value the person typed has no fix behind it, and nothing to say why.
+    const fromFix = appliedFix(mark.how)
+    if (O.isNone(fromFix) || mark.from === mark.to) return null
+    const made = fromFix.value
     return (
       <Overlay
         title={`Why ${valueWords(made, made.to)}?`}
@@ -276,10 +288,12 @@ export const Row = React.memo(function Row(props: {
           <WhyBody
             fix={made}
             size="sm"
-            onUndoFix={() => {
-              close()
-              actions.undoFix(view.row.id, column.id)
-            }}
+            actions={WhyActions.Applied({
+              onUndo: () => {
+                close()
+                actions.undoFix(view.row.id, column.id)
+              }
+            })}
           />
         )}
       </Overlay>
@@ -291,8 +305,8 @@ export const Row = React.memo(function Row(props: {
       const reason = reasonOf({ view, kinds: props.kinds, words: props.words })
       // The whole reason, on as many lines as it takes: it is the sentence the person acts on. A row left out
       // because another row was kept says which row; one the person left out says that they did.
-      const said = view.status === "out" && O.isNone(view.leftOut) ? leftOutByPerson : reason
-      return Str.isEmpty(said) || view.status === "stored" ? null : (
+      const said = RowView.guards.out(view) && O.isNone(view.leftOut) ? leftOutByPerson : reason
+      return Str.isEmpty(said) || RowView.guards.stored(view) ? null : (
         <span className="block py-1.5 leading-snug whitespace-normal">{said}</span>
       )
     }
@@ -316,7 +330,7 @@ export const Row = React.memo(function Row(props: {
               value={text}
               display={(text) => shownWith(column, text, view.cells)}
               mark={out ? O.none() : R.get(view.marks, column.id)}
-              accepted={O.contains(view.decided, "accepted")}
+              accepted={O.contains(decided, "accepted")}
               stated={props.banded}
               empty={
                 isSubject ? (
@@ -382,21 +396,38 @@ export const Row = React.memo(function Row(props: {
     (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): React.ReactNode
   } = dual(3, (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): React.ReactNode => {
     if (O.isNone(asked)) return null
-    const label = O.match(HashMap.get(props.labels, subject), { onNone: () => subject, onSome: (label) => label })
+    const label = O.match(HashMap.get(props.labels, subject), {
+      onNone: () => subject,
+      onSome: (label) => label
+    })
     const own = O.flatMap(props.cellEditor, (editor) =>
-      editor({ row: view.row, column: subject, value: cellText(view.cells, subject) })
+      editor({
+        row: view.row,
+        column: subject,
+        value: cellText(view.cells, subject)
+      })
     )
     return (
       <Overlay
-        title={O.match(own, { onNone: () => `${label} for ${name}`, onSome: (own) => own.title })}
+        title={O.match(own, {
+          onNone: () => `${label} for ${name}`,
+          onSome: (own) => own.title
+        })}
         about={`Type the ${label} so ${name} can be imported`}
         align="end"
-        {...O.match(own, { onNone: () => ({}), onSome: () => ({ className: "w-96" }) })}
+        {...O.match(own, {
+          onNone: () => ({}),
+          onSome: () => ({ className: "w-96" })
+        })}
         trigger={
           <Button variant="secondary" size="xs" className="min-w-32 shrink" {...firstAction}>
             <span className="truncate">
               {O.match(own, {
-                onNone: () => O.match(asked.value.ask, { onNone: () => askFor(label), onSome: (ask) => ask }),
+                onNone: () =>
+                  O.match(asked.value.ask, {
+                    onNone: () => askFor(label),
+                    onSome: (ask) => ask
+                  }),
                 onSome: (own) => own.label
               })}
             </span>
@@ -459,121 +490,124 @@ export const Row = React.memo(function Row(props: {
 
   // A row's own answer takes at least 128 px and what its words need beyond that, as the actions column was sized
   // for (`actionsFit`). Short of room it cuts its words, never running under the button after it.
-  let main: O.Option<React.ReactNode> = O.none()
-  if (O.isSome(problem) && !props.readOnly && !props.banded) {
-    if (O.isSome(picks) && O.isSome(subject)) {
-      // A pick with no default: every choice is the same outline button, in the caller's order; a suggestion says so
-      // in words and is not chosen for the person.
-      const only = Problem.singleChoice(problem.value)
-      main = O.some(
-        O.match(only, {
-          onSome: (only) => (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  className="min-w-32 shrink"
-                  {...firstAction}
-                  onClick={() => actions.edit(view.row.id, subject.value, only.value)}
-                >
-                  <span className="truncate">{Choice.buttonText(only)}</span>
-                  <span className="sr-only"> for {name}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{Choice.buttonText(only)}</TooltipContent>
-            </Tooltip>
-          ),
-          onNone: () => (
-            <Overlay
-              title={Problem.pickPrompt(problem.value)}
-              about={`The choices for ${name}; none is chosen for you`}
-              align="end"
-              className="w-80"
-              trigger={
-                <Button variant="outline" size="xs" className="min-w-32 shrink" {...firstAction}>
-                  <span className="truncate">{Problem.pickPrompt(problem.value)}</span>
-                  <span className="sr-only"> for {name}</span>
-                </Button>
-              }
-            >
-              {(close) => (
-                // Fifteen units are taller than a laptop's screen below the row: the list scrolls inside the panel, on a
-                // thin bar of its own that takes no room from the choices.
-                <ScrollArea className={picks.value.length > 7 ? "h-80" : undefined}>
-                  <span className="flex flex-col gap-2 pr-3">
-                    {A.map(picks.value, (pick) => (
+  // A row's own answer takes at least 128 px and what its words need beyond that, as the actions column was sized
+  // for (`actionsFit`). Short of room it cuts its words, never running under the button after it.
+  const main: O.Option<React.ReactNode> =
+    O.isNone(problem) || props.readOnly || props.banded
+      ? O.none()
+      : RowAnswer.$match(answerOf(problem.value, view), {
+          Pick: ({ column, choices }) => {
+            // A pick with no default: every choice is the same outline button, in the caller's order; a suggestion says so
+            // in words and is not chosen for the person.
+            const only = Problem.singleChoice(problem.value)
+            return O.some(
+              O.match(only, {
+                onSome: (only) => (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
                       <Button
-                        key={pick.value}
                         variant="outline"
-                        size="sm"
-                        className="h-auto min-h-8"
-                        onClick={() => {
-                          close()
-                          actions.edit(view.row.id, subject.value, pick.value)
-                        }}
+                        size="xs"
+                        className="min-w-32 shrink"
+                        {...firstAction}
+                        onClick={() => actions.edit(view.row.id, column, only.value)}
                       >
-                        {/* A suggestion's reason can be long: it wraps inside its button, never past the panel. */}
-                        <span className="py-1.5 whitespace-normal">{Choice.buttonText(pick)}</span>
+                        <span className="truncate">{Choice.buttonText(only)}</span>
+                        <span className="sr-only"> for {name}</span>
                       </Button>
-                    ))}
-                  </span>
-                </ScrollArea>
-              )}
-            </Overlay>
-          )
+                    </TooltipTrigger>
+                    <TooltipContent>{Choice.buttonText(only)}</TooltipContent>
+                  </Tooltip>
+                ),
+                onNone: () => (
+                  <Overlay
+                    title={Problem.pickPrompt(problem.value)}
+                    about={`The choices for ${name}; none is chosen for you`}
+                    align="end"
+                    className="w-80"
+                    trigger={
+                      <Button variant="outline" size="xs" className="min-w-32 shrink" {...firstAction}>
+                        <span className="truncate">{Problem.pickPrompt(problem.value)}</span>
+                        <span className="sr-only"> for {name}</span>
+                      </Button>
+                    }
+                  >
+                    {(close) => (
+                      // Fifteen units are taller than a laptop's screen below the row: the list scrolls inside the panel, on a
+                      // thin bar of its own that takes no room from the choices.
+                      <ScrollArea className={choices.length > 7 ? "h-80" : undefined}>
+                        <span className="flex flex-col gap-2 pr-3">
+                          {A.map(choices, (pick) => (
+                            <Button
+                              key={pick.value}
+                              variant="outline"
+                              size="sm"
+                              className="h-auto min-h-8"
+                              onClick={() => {
+                                close()
+                                actions.edit(view.row.id, column, pick.value)
+                              }}
+                            >
+                              {/* A suggestion's reason can be long: it wraps inside its button, never past the panel. */}
+                              <span className="py-1.5 whitespace-normal">{Choice.buttonText(pick)}</span>
+                            </Button>
+                          ))}
+                        </span>
+                      </ScrollArea>
+                    )}
+                  </Overlay>
+                )
+              })
+            )
+          },
+          Guess: ({ column, fix }) => O.fromNullOr(typeIt(problem, column, O.some(fix))),
+          Choose: ({ fix, choices }) =>
+            O.some(
+              <ButtonGroup aria-label={`Choose for ${name}`} className="min-w-32 shrink">
+                {A.map(choices, (choice, at) => (
+                  <Tooltip key={choice}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        className="min-w-0 flex-1 shrink"
+                        {...(at === 0 ? firstAction : {})}
+                        onClick={() =>
+                          choice === fix.to
+                            ? actions.accept(view.row.id)
+                            : actions.edit(view.row.id, columnFor(fix, choice), choice)
+                        }
+                      >
+                        <span className="truncate">Use {valueWords(fix, choice)}</span>
+                        <span className="sr-only"> for {name}</span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Use {valueWords(fix, choice)}</TooltipContent>
+                  </Tooltip>
+                ))}
+              </ButtonGroup>
+            ),
+          Accept: ({ fix }) =>
+            O.some(
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    className="w-32"
+                    {...firstAction}
+                    onClick={() => actions.accept(view.row.id)}
+                  >
+                    <span className="truncate">Use {valueWords(fix, fix.to)}</span>
+                    <span className="sr-only"> for {name}</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Use {valueWords(fix, fix.to)}</TooltipContent>
+              </Tooltip>
+            ),
+          Type: ({ column }) => O.fromNullOr(typeIt(problem, column, O.none())),
+          None: () => O.none()
         })
-      )
-    } else if (O.isSome(subject) && O.isSome(fix) && weakGuess(fix.value)) {
-      main = O.fromNullOr(typeIt(problem, subject.value, fix))
-    } else if (O.isSome(fix) && O.isSome(choices)) {
-      main = O.some(
-        <ButtonGroup aria-label={`Choose for ${name}`} className="min-w-32 shrink">
-          {A.map(choices.value, (choice, at) => (
-            <Tooltip key={choice}>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  className="min-w-0 flex-1 shrink"
-                  {...(at === 0 ? firstAction : {})}
-                  onClick={() =>
-                    choice === fix.value.to
-                      ? actions.accept(view.row.id)
-                      : actions.edit(view.row.id, columnFor(fix.value, choice), choice)
-                  }
-                >
-                  <span className="truncate">Use {valueWords(fix.value, choice)}</span>
-                  <span className="sr-only"> for {name}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Use {valueWords(fix.value, choice)}</TooltipContent>
-            </Tooltip>
-          ))}
-        </ButtonGroup>
-      )
-    } else if (O.isSome(fix)) {
-      main = O.some(
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="secondary"
-              size="xs"
-              className="w-32"
-              {...firstAction}
-              onClick={() => actions.accept(view.row.id)}
-            >
-              <span className="truncate">Use {valueWords(fix.value, fix.value.to)}</span>
-              <span className="sr-only"> for {name}</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Use {valueWords(fix.value, fix.value.to)}</TooltipContent>
-        </Tooltip>
-      )
-    } else if (O.isSome(subject)) {
-      main = O.fromNullOr(typeIt(problem, subject.value, O.none()))
-    }
-  }
 
   return (
     <StickyTableRow
@@ -581,7 +615,9 @@ export const Row = React.memo(function Row(props: {
       data-index={props.index}
       data-row-id={view.row.id}
       // Under a group's heading the decision is the heading's: focus moving to this row goes to its accept.
-      {...R.getSomes({ "data-group": props.banded ? O.map(props.group, (group) => group.id) : O.none() })}
+      {...R.getSomes({
+        "data-group": props.banded ? O.map(props.group, (group) => group.id) : O.none()
+      })}
       aria-rowindex={props.index + 2}
     >
       {O.match(first, {
@@ -684,13 +720,13 @@ export const Row = React.memo(function Row(props: {
       <StickyTableCell pin="end">
         {/* A row left out because another was kept holds no decision of its own: there is nothing to put back. It
           offers the kept row side by side, and a new value for what the two share, which makes it its own row. */}
-        {props.readOnly || view.status === "stored" || view.status === "cannot" ? null : O.isSome(view.leftOut) ? (
+        {props.readOnly || RowView.isAnyOf(["stored", "cannot"])(view) ? null : O.isSome(leftOutReasonOf(view)) ? (
           <span className="flex items-center justify-end gap-1">
             {compare}
-            {O.match(
-              O.flatMap(offered, (problem) => problem.column),
-              { onNone: () => null, onSome: (column) => typeIt(offered, column, O.none()) }
-            )}
+            {O.match(O.flatMap(offered, Problem.columnOf), {
+              onNone: () => null,
+              onSome: (column) => typeIt(offered, column, O.none())
+            })}
           </span>
         ) : (
           <span className="flex items-center justify-end gap-1">
@@ -782,7 +818,7 @@ export const Row = React.memo(function Row(props: {
                 onNone: () => (
                   <span
                     className={
-                      O.isNone(view.decided) || O.contains(view.decided, "auto")
+                      O.isNone(decided) || O.contains(decided, "auto")
                         ? "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100"
                         : undefined
                     }
@@ -794,7 +830,10 @@ export const Row = React.memo(function Row(props: {
                 ),
                 onSome: () => (
                   <>
-                    {O.match(main, { onNone: () => null, onSome: (main) => main })}
+                    {O.match(main, {
+                      onNone: () => null,
+                      onSome: (main) => main
+                    })}
                     <Button
                       variant="quiet"
                       size="xs"

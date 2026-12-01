@@ -1,3 +1,6 @@
 {
-  "packages/foundation/ui-system/form/src/Form.ts": 1
+  "packages/foundation/ui-system/form/src/Form.rules.ts": {
+    "places": 1,
+    "from": ["packages/foundation/ui-system/form/src/Form.ts"]
+  }
 }

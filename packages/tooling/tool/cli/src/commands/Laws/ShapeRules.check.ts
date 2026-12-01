@@ -141,7 +141,7 @@ export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
   patchTest("05-a-structs-defaults/Meter.aggregate.ts", 3),
   {
     file: "packages/review/src/ReviewRegion.schema.ts",
-    places: 12,
+    places: 11,
     reason:
       "the per-press structs stay plain: make copies its input, and the grid redraws a row only when it is a new object"
   }

@@ -121,7 +121,7 @@ most of it is research.
       check it reached before is listed in the plan.
 - [ ] **A defect is a decision.** A standard says which failures may become a defect, a law reads every `orDie` and
       `die` against it, and its ledger is empty.
-- [ ] **No check is turned off in our code.** Outside the vendored components and the kit, no comment turns a rule
+- [x] **No check is turned off in our code.** Outside the vendored components and the kit, no comment turns a rule
       off and no `as unknown as` remains; the kit's eight are in
       [package-quality-loop's list for beep-effect](../package-quality-loop/beep-effect.md).
 - [ ] **Mutants are sampled wherever rules live**: every `*-domain` and `*-contract` package and `@inventory/review`

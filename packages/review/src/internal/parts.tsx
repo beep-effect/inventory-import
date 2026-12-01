@@ -31,7 +31,6 @@ import { Slot } from "radix-ui"
 import * as React from "react"
 
 import { refCallback } from "@beep/browser/Dom.browser"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { contentBelowOf } from "@inventory/ui/ContentWidth.atoms"
 import { narrowBelow } from "@inventory/ui/ContentWidth.data"
@@ -53,20 +52,13 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
 import { choicesOf, pickedChoice, spellingOf, valueWords, variantsText } from "../ReviewDraft.rules.ts"
-import type {
-  Fix,
-  FixGroup,
-  MarkSource,
-  ProblemKind,
-  ReviewColumn,
-  ReviewWords,
-  RowView
-} from "../ReviewRegion.schema.ts"
-import { CellMark } from "../ReviewRegion.schema.ts"
+import type { Fix, FixGroup, MarkSource, ProblemKind, ReviewColumn, ReviewWords } from "../ReviewRegion.schema.ts"
+import { CellMark, Decided, RowView, headingValue, isTypedMark, markSourceOf } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
-import { $ReviewId } from "./identity.ts"
 import { editText } from "./schema/EditText.schema.ts"
+import { WhyActions } from "./schema/props.ts"
+import { Layout } from "./schema/vocabulary.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -75,13 +67,6 @@ const isCellMarkProposed = CellMark.guards.proposed
 // ---------------------------------------------------------------------------------------------------------------
 // Layout: a table when the page has 1101px, a shorter table on a tablet, one decision at a time on a phone
 // ---------------------------------------------------------------------------------------------------------------
-
-const Layout = LiteralKit(["wide", "medium", "narrow"]).pipe(
-  $ReviewId.create("parts").annoteSchema("Layout", { description: "The review layout for the available page width" })
-)
-
-/** Which review layout the available width selects. */
-export type Layout = typeof Layout.Type
 
 // Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth.data`.
 const narrowUnder = narrowBelow
@@ -176,7 +161,7 @@ function OverlayBody(props: OverlayProps) {
   const setByHover = (next: boolean) =>
     setHeld((before) => (before.byHover === next ? before : { ...before, byHover: next }))
   const trigger = React.useRef<HTMLElement>(null)
-  if (layout === "narrow") {
+  if (Layout.is.narrow(layout)) {
     return (
       <>
         <Slot.Root
@@ -346,33 +331,36 @@ export function ReasonTag(props: {
  */
 export function DecisionTag(props: { readonly view: RowView; readonly words?: ReviewWords }) {
   const { words = defaultReviewWords } = props
-  if (props.view.status === "stored") {
-    return (
+  const ready = <span className="text-muted-foreground">{words.ready}</span>
+  return RowView.match(props.view, {
+    stored: () => (
       <StatusPill tone="neutral" className="flex-none">
         {words.stored}
       </StatusPill>
-    )
-  }
-  if (props.view.status === "out") {
-    return (
+    ),
+    out: () => (
       <StatusPill tone="neutral" className="flex-none">
         {words.out}
       </StatusPill>
-    )
-  }
-  return O.match(props.view.decided, {
-    onNone: () => <span className="text-muted-foreground">{words.ready}</span>,
-    onSome: (decided) =>
-      decided === "auto" ? (
-        <StatusPill tone="neutral" icon={<WandSparklesIcon aria-hidden />} className="flex-none">
-          {words.auto}
-        </StatusPill>
-      ) : (
-        <StatusPill tone="outline" icon={<UserCheckIcon aria-hidden />} className="flex-none">
-          {/* A value picked from the row's choices was chosen, not edited. */}
-          {decided === "edited" && O.isSome(pickedChoice(props.view)) ? words.chosen : words[decided]}
-        </StatusPill>
-      )
+    ),
+    ready: (view) =>
+      O.match(view.decided, {
+        onNone: () => ready,
+        onSome: (decided) =>
+          Decided.is.auto(decided) ? (
+            <StatusPill tone="neutral" icon={<WandSparklesIcon aria-hidden />} className="flex-none">
+              {words.auto}
+            </StatusPill>
+          ) : (
+            <StatusPill tone="outline" icon={<UserCheckIcon aria-hidden />} className="flex-none">
+              {/* A value picked from the row's choices was chosen, not edited. */}
+              {Decided.is.edited(decided) && O.isSome(pickedChoice(view)) ? words.chosen : words[decided]}
+            </StatusPill>
+          )
+      }),
+    // A row that still needs the person carries its problem's tag, not this one.
+    needs: () => ready,
+    cannot: () => ready
   })
 }
 
@@ -447,11 +435,11 @@ export function CellValue(props: {
         )
       }
       const state = isCellMarkApplied(mark)
-        ? props.accepted === true && mark.by !== "you"
+        ? props.accepted === true && !isTypedMark(raw)
           ? "accepted"
           : "applied"
         : "proposed"
-      const source = mark.by === "you" ? null : <FixMark by={mark.by} />
+      const source = O.match(markSourceOf(raw), { onNone: () => null, onSome: (by) => <FixMark by={by} /> })
       // The file's value struck through and the value that would be imported beside it, as real `<del>` and `<ins>` with
       // hidden "was" and "now". Short of room the old value is the part that is cut; its whole spelling is then one hover
       // or tap away in a hover card, never in a native title.
@@ -589,39 +577,37 @@ export function GroupChange(props: {
       {props.oneLine === true ? <CutText text={variants} className="min-w-0" /> : <span>{variants}</span>}
       <ArrowRightIcon aria-hidden className="size-3.5 flex-none text-muted-foreground" />
       <span className="sr-only">becomes</span>
-      {group.mixed === true ? (
+      {O.match(headingValue(group), {
         // The rows end in different values: none is named here, each row shows its own.
-        <span className="flex-none font-normal text-muted-foreground">each row its own value, shown below</span>
-      ) : (
-        O.match(choices, {
-          onNone: () =>
-            props.applied === true ? (
-              <span className="inline-flex items-center gap-1 font-medium">
-                {O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}
-                <CheckIcon aria-hidden className="size-3 text-muted-foreground" />
+        onNone: () => (
+          <span className="flex-none font-normal text-muted-foreground">each row its own value, shown below</span>
+        ),
+        onSome: (value) =>
+          O.match(choices, {
+            onNone: () =>
+              props.applied === true ? (
+                <span className="inline-flex items-center gap-1 font-medium">
+                  {value}
+                  <CheckIcon aria-hidden className="size-3 text-muted-foreground" />
+                </span>
+              ) : props.oneLine === true ? (
+                <span className="flex-none">
+                  <ProposedValueChip>{value}</ProposedValueChip>
+                </span>
+              ) : (
+                <ProposedValueChip>{value}</ProposedValueChip>
+              ),
+            onSome: (present) => (
+              <span>
+                {A.join(
+                  A.map(present, (choice) => valueWords(group, choice)),
+                  " or "
+                )}
+                ?
               </span>
-            ) : props.oneLine === true ? (
-              <span className="flex-none">
-                <ProposedValueChip>
-                  {O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}
-                </ProposedValueChip>
-              </span>
-            ) : (
-              <ProposedValueChip>
-                {O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}
-              </ProposedValueChip>
-            ),
-          onSome: (present) => (
-            <span>
-              {A.join(
-                A.map(present, (choice) => valueWords(group, choice)),
-                " or "
-              )}
-              ?
-            </span>
-          )
-        })
-      )}
+            )
+          })
+      })}
     </span>
   )
 }
@@ -653,18 +639,7 @@ export function Reason(props: {
 }
 
 /** The answer to "Why?": the reason, then what accepting applies to: this row, or every row with the same fix. */
-export function WhyBody(props: {
-  readonly fix: Fix
-  readonly size: "sm" | "touch"
-  readonly onAccept?: (() => void) | undefined
-  /** Present when other rows wait on the same fix. */
-  readonly all?: { readonly count: number; readonly onAccept: () => void } | undefined
-  readonly onPick?: ((value: string) => void) | undefined
-  /** The proposal is turned down: the file's value stands and the row waits for the person. One undo step. */
-  readonly onReject?: (() => void) | undefined
-  /** The fix is in force: this takes it out again. One undo step. */
-  readonly onUndoFix?: (() => void) | undefined
-}) {
+export function WhyBody(props: { readonly fix: Fix; readonly size: "sm" | "touch"; readonly actions: WhyActions }) {
   const { fix } = props
   const choices = choicesOf(fix)
   const to = valueWords(fix, fix.to)
@@ -674,41 +649,55 @@ export function WhyBody(props: {
         <Reason fix={fix} />
       </p>
       <div className="flex flex-wrap gap-2">
-        {props.onUndoFix !== undefined ? (
-          <Button variant="outline" size={props.size} onClick={props.onUndoFix}>
-            Undo this fix
-          </Button>
-        ) : O.isSome(choices) && props.onPick !== undefined ? (
-          A.map(choices.value, (value) => (
-            <Button
-              key={value}
-              variant="secondary"
-              size={props.size}
-              className="h-auto min-h-8"
-              onClick={() => props.onPick?.(value)}
-            >
-              <span className="py-1 whitespace-normal">Use {valueWords(fix, value)}</span>
+        {WhyActions.$match(props.actions, {
+          Applied: ({ onUndo }) => (
+            <Button variant="outline" size={props.size} onClick={onUndo}>
+              Undo this fix
             </Button>
-          ))
-        ) : (
-          <>
-            {props.onAccept === undefined ? null : (
-              <Button variant="secondary" size={props.size} onClick={props.onAccept}>
-                Use {to} here
-              </Button>
-            )}
-            {props.all === undefined ? null : (
-              <Button variant="secondary" size={props.size} onClick={props.all.onAccept}>
-                Use {to} for all {props.all.count}
-              </Button>
-            )}
-          </>
-        )}
-        {props.onReject === undefined ? null : (
-          <Button variant="outline" size={props.size} onClick={props.onReject}>
-            Reject this proposal
-          </Button>
-        )}
+          ),
+          Proposed: ({ onAccept, all, onPick, onReject }) => (
+            <>
+              {O.match(choices, {
+                // A fix with alternatives offers each value; one without is taken here or on every row it waits on.
+                onSome: (present) =>
+                  A.map(present, (value) => (
+                    <Button
+                      key={value}
+                      variant="secondary"
+                      size={props.size}
+                      className="h-auto min-h-8"
+                      onClick={() => onPick(value)}
+                    >
+                      <span className="py-1 whitespace-normal">Use {valueWords(fix, value)}</span>
+                    </Button>
+                  )),
+                onNone: () => (
+                  <>
+                    <Button variant="secondary" size={props.size} onClick={onAccept}>
+                      Use {to} here
+                    </Button>
+                    {O.match(all, {
+                      onNone: () => null,
+                      onSome: (all) => (
+                        <Button variant="secondary" size={props.size} onClick={all.onAccept}>
+                          Use {to} for all {all.count}
+                        </Button>
+                      )
+                    })}
+                  </>
+                )
+              })}
+              {O.match(onReject, {
+                onNone: () => null,
+                onSome: (onReject) => (
+                  <Button variant="outline" size={props.size} onClick={onReject}>
+                    Reject this proposal
+                  </Button>
+                )
+              })}
+            </>
+          )
+        })}
       </div>
     </>
   )

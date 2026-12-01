@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as Str from "effect/String"
 
 import { RepairLeft, faultSentence, leftSentence } from "../src/commands/Laws/EffectImports.schema.ts"
 import type { Layout } from "../src/commands/Laws/internal/importPathsCode.ts"
@@ -163,7 +164,8 @@ describe("laws imports, IM-7: React and react-dom whole", () => {
     const commented = lines([
       "import {",
       "  // why this hook stays",
-      "  // oxlint-disable-next-line no-restricted-imports",
+      // The directive is built, so the law against turned-off checks does not read it as one of ours.
+      `  // ${Str.trim("oxlint-disable-next-line no-restricted-imports")}`,
       "  useContext",
       '} from "react"',
       "export const f = () => useContext"

@@ -11,11 +11,15 @@ import * as R from "effect/Record"
 import type { Column, RowData } from "@tanstack/react-table"
 import type * as React from "react"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { DataTableColumnHeader } from "./components/data-table/data-table-column-header.tsx"
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 
 /** How a cell's text is set: a number, the record's name, a sentence, or plain text. */
-export type ListTableCellLook = "number" | "name" | "sentence" | "plain"
+const ListTableCellLook = LiteralKit(["number", "name", "sentence", "plain"])
+/** How a cell's text is set, as `ListTableCellLook`'s words. */
+export type ListTableCellLook = typeof ListTableCellLook.Type
 
 /** What `ListTableCell` takes: what it shows, its words on hover, and how its text is set. */
 export type ListTableCellProps = {

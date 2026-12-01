@@ -154,16 +154,73 @@ export declare namespace RowStatus {
   export type Encoded = "needs" | "cannot" | "ready" | "out" | "stored"
 }
 
-/** Who put a value in force: a fix's source, or the person ("you"). */
-export const MarkAuthor = LiteralKit([...MarkSource.literals, "you"]).pipe(
-  $I.annoteSchema("MarkAuthor", { description: "Who put a value in force: a fix's source, or the person" })
+/**
+ * How a value in force came to be there: the person typed or picked it, the person accepted a fix, or a rule put a
+ * fix in force by itself.
+ */
+export const AppliedHowKind = LiteralKit(["typed", "accepted", "ruled"]).pipe(
+  $I.annoteSchema("AppliedHowKind", {
+    description: "How a value in force came there: typed by the person, a fix they accepted, or a rule's own fix"
+  })
 )
 
-/** The decoded value of `MarkAuthor`. */
-export type MarkAuthor = typeof MarkAuthor.Type
-/** The encoded value of `MarkAuthor`, written out. */
-export declare namespace MarkAuthor {
-  export type Encoded = "rule" | "model" | "unknown" | "you"
+/** The decoded value of `AppliedHowKind`. */
+export type AppliedHowKind = typeof AppliedHowKind.Type
+/** The encoded value of `AppliedHowKind`, written out. */
+export declare namespace AppliedHowKind {
+  export type Encoded = "typed" | "accepted" | "ruled"
+}
+
+/**
+ * How a group of fixes is named in its heading and on its button: by the one value its rows end in, by the caller's
+ * label for the change, or, when its rows end in different values and no label was given, by no value at all.
+ */
+export const GroupHeadingKind = LiteralKit(["value", "labelled", "mixed"]).pipe(
+  $I.annoteSchema("GroupHeadingKind", {
+    description:
+      "A group named by its one value, by the caller's label, or by none when its rows end in different values"
+  })
+)
+
+/** The decoded value of `GroupHeadingKind`. */
+export type GroupHeadingKind = typeof GroupHeadingKind.Type
+/** The encoded value of `GroupHeadingKind`, written out. */
+export declare namespace GroupHeadingKind {
+  export type Encoded = "value" | "labelled" | "mixed"
+}
+
+/**
+ * What the caller says of a row before the person decides anything: nothing is wrong, it has a problem, the caller's
+ * rule left it out, or its record is already stored.
+ */
+export const RowStandingKind = LiteralKit(["open", "problem", "leftOut", "stored"]).pipe(
+  $I.annoteSchema("RowStandingKind", {
+    description: "A row as the caller hands it in: nothing wrong, a problem, left out by its rule, or already stored"
+  })
+)
+
+/** The decoded value of `RowStandingKind`. */
+export type RowStandingKind = typeof RowStandingKind.Type
+/** The encoded value of `RowStandingKind`, written out. */
+export declare namespace RowStandingKind {
+  export type Encoded = "open" | "problem" | "leftOut" | "stored"
+}
+
+/**
+ * What would settle a problem: a fix to accept, a pick between equal choices, a value to type, or nothing on this
+ * screen (the person leaves the row out).
+ */
+export const AnswerKind = LiteralKit(["fix", "pick", "type", "none"]).pipe(
+  $I.annoteSchema("AnswerKind", {
+    description: "What settles a problem: a fix to accept, a pick between choices, a value to type, or none"
+  })
+)
+
+/** The decoded value of `AnswerKind`. */
+export type AnswerKind = typeof AnswerKind.Type
+/** The encoded value of `AnswerKind`, written out. */
+export declare namespace AnswerKind {
+  export type Encoded = "fix" | "pick" | "type" | "none"
 }
 
 /** The two ways a cell differs from the file: a change that waits, or one in force. */
@@ -264,4 +321,30 @@ export type HeldBy = typeof HeldBy.Type
 /** The encoded value of `HeldBy`, written out. */
 export declare namespace HeldBy {
   export type Encoded = "person" | "nobody" | "stored"
+}
+
+const $Parts = $ReviewId.create("parts")
+
+/** The review's layout: a table when the page has 1101px, a shorter table on a tablet, one decision at a time on a phone. */
+export const Layout = LiteralKit(["wide", "medium", "narrow"]).pipe(
+  $Parts.annoteSchema("Layout", { description: "The review layout for the available page width" })
+)
+
+/** Which review layout the available width selects. */
+export type Layout = typeof Layout.Type
+/** The encoded value of `Layout`, written out. */
+export declare namespace Layout {
+  export type Encoded = "wide" | "medium" | "narrow"
+}
+
+/** Where the work list stands beside the table: a rail down its side on a desk, chips above it on a tablet. */
+export const ListMode = LiteralKit(["rail", "chips"]).pipe(
+  $Parts.annoteSchema("ListMode", { description: "The work list as a rail beside the table, or as chips above it" })
+)
+
+/** Where the work list stands beside the table. */
+export type ListMode = typeof ListMode.Type
+/** The encoded value of `ListMode`, written out. */
+export declare namespace ListMode {
+  export type Encoded = "rail" | "chips"
 }
