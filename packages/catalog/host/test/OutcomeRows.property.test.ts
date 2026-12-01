@@ -432,8 +432,14 @@ describe("a stored reason longer than the result reads", () => {
   // Each reason here is cut within a character or two of a cell's edge, where the pairing runs cells together that
   // the exact reading keeps apart: so the exact reading is taken or not on one character, of the cut, of a cell's
   // first characters or of the text between cells. A long run of one character fills the reason up to the cut.
-  const atTheCut = (fill: number, unit: string, category: number, tags: string, name: string) =>
-    ` ${Str.repeat(fill)("z")}. Unit of measure "${unit}" is not one of the 5 categories. Category "${Str.repeat(category)(" y")}" is not one of EA. Tags "${tags}" are not lower case, each once. Name "${name}" has spaces around it.`
+  const atTheCut: {
+    (unit: string, category: number, tags: string, name: string): (fill: number) => string
+    (fill: number, unit: string, category: number, tags: string, name: string): string
+  } = dual(
+    5,
+    (fill: number, unit: string, category: number, tags: string, name: string): string =>
+      ` ${Str.repeat(fill)("z")}. Unit of measure "${unit}" is not one of the 5 categories. Category "${Str.repeat(category)(" y")}" is not one of EA. Tags "${tags}" are not lower case, each once. Name "${name}" has spaces around it.`
+  )
   it.effect.each([atTheCut(3816, "😀", 26, "😀", "(((")])(
     "cut where a character more of it would show past the cut, reads as the pairing did: %#",
     Effect.fnUntraced(function* (stored): Effect.fn.Return<void, S.SchemaError> {

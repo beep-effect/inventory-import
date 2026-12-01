@@ -10,6 +10,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
 import type * as Scope from "effect/Scope"
@@ -45,7 +46,10 @@ const itemOf = ({ organizationId, sku }: { readonly organizationId: string; read
   const item = `${organizationId}/${sku}`
   const at = (seq: number) => WritePlace.make({ stream: `Item/${item}`, seq })
   return {
-    created: (seq: number, importId: ImportId, row: number) =>
+    created: dual<
+      (importId: ImportId, row: number) => (seq: number) => ItemRowWrite,
+      (seq: number, importId: ImportId, row: number) => ItemRowWrite
+    >(3, (seq, importId, row) =>
       ItemRowWrite.cases.Created.make({
         place: at(seq),
         row: ItemRow.make({
@@ -59,8 +63,12 @@ const itemOf = ({ organizationId, sku }: { readonly organizationId: string; read
           fields: asFirst,
           version: `v${seq}`
         })
-      }),
-    replaced: (seq: number, importId: ImportId) =>
+      })
+    ),
+    replaced: dual<
+      (importId: ImportId) => (seq: number) => ItemRowWrite,
+      (seq: number, importId: ImportId) => ItemRowWrite
+    >(2, (seq, importId) =>
       ItemRowWrite.cases.Replaced.make({
         place: at(seq),
         fields: asSecond,
@@ -75,9 +83,14 @@ const itemOf = ({ organizationId, sku }: { readonly organizationId: string; read
           replacedBy: `v${seq}`,
           restored: false
         })
-      }),
-    restored: (seq: number, importId: ImportId) =>
-      ItemRowWrite.cases.Restored.make({ place: at(seq), item, importId, fields: asFirst, version: `v${seq}` }),
+      })
+    ),
+    restored: dual<
+      (importId: ImportId) => (seq: number) => ItemRowWrite,
+      (seq: number, importId: ImportId) => ItemRowWrite
+    >(2, (seq, importId) =>
+      ItemRowWrite.cases.Restored.make({ place: at(seq), item, importId, fields: asFirst, version: `v${seq}` })
+    ),
     removed: (seq: number) => ItemRowWrite.cases.Removed.make({ place: at(seq), item })
   }
 }

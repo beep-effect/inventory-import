@@ -8,6 +8,7 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Str from "effect/String"
@@ -32,31 +33,35 @@ interface Page {
   /** The names of the locks granted on this page. */
   readonly locks: ReadonlyArray<string>
   /** The requests that asked who is signed in, oldest first: each is answered when the test says. */
-  readonly asked: ReadonlyArray<{ readonly answer: (body: string, status: number) => void; readonly fail: () => void }>
+  readonly asked: ReadonlyArray<{
+    readonly answer: { (status: number): (body: string) => void; (body: string, status: number): void }
+    readonly fail: () => void
+  }>
 }
 
-const storage = (of: Record<string, string>) => ({
-  getItem: (key: string) => StorageTwin.getItem(of, key),
-  setItem: (key: string, value: string) => {
-    of[key] = value
-  },
-  removeItem: (key: string) => {
-    delete of[key]
-  },
-  key: (index: number) => {
-    let at = 0
-    for (const key in of) {
-      if (at === index) return key
-      at += 1
+const storage = (of: Record<string, string>) =>
+  ({
+    getItem: (key: string) => StorageTwin.getItem(of, key),
+    setItem: (key: string, value: string) => {
+      of[key] = value
+    },
+    removeItem: (key: string) => {
+      delete of[key]
+    },
+    key: (index: number) => {
+      let at = 0
+      for (const key in of) {
+        if (at === index) return key
+        at += 1
+      }
+      return null
+    },
+    get length() {
+      let count = 0
+      for (const key in of) if (Str.isNonEmpty(key)) count += 1
+      return count
     }
-    return null
-  },
-  get length() {
-    let count = 0
-    for (const key in of) if (Str.isNonEmpty(key)) count += 1
-    return count
-  }
-})
+  }) satisfies Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">
 
 /** Each request is recorded by the page open when the client sends it. */
 const open = MutableRef.make<((request: Page["asked"][number]) => void) | undefined>(undefined)
@@ -69,7 +74,7 @@ vi.mock("effect/http/FetchHttpClient", () => ({
     HttpClient.make((request) =>
       Effect.callback<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>((resume) => {
         MutableRef.get(open)?.({
-          answer: (body, status) =>
+          answer: dual(2, (body: string, status: number): void =>
             resume(
               Effect.succeed(
                 HttpClientResponse.fromWeb(
@@ -77,7 +82,8 @@ vi.mock("effect/http/FetchHttpClient", () => ({
                   new Response(body, { status, headers: { "content-type": "application/json" } })
                 )
               )
-            ),
+            )
+          ),
           fail: () =>
             resume(
               Effect.fail(
@@ -151,8 +157,8 @@ export const openPage = (input: {
       MutableRef.update(reloads, (count) => count + 1)
     }
   }
-  const goTo = (_state: unknown, _title: string, to: string) => {
-    const url = new URL(to, "http://localhost")
+  const goTo: History["pushState"] = (_state, _title, to) => {
+    const url = new URL(String(to), "http://localhost")
     location.pathname = url.pathname
     location.search = url.search
     location.href = url.href

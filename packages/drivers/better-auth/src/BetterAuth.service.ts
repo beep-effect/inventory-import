@@ -249,10 +249,17 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
    */
   static readonly route = (options: {
     readonly basePath: `/${string}`
-    readonly guard: (
-      request: HttpServerRequest.HttpServerRequest,
-      publicOrigin: O.Option<string>
-    ) => Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>>
+    readonly guard: {
+      (
+        publicOrigin: O.Option<string>
+      ): (
+        request: HttpServerRequest.HttpServerRequest
+      ) => Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>>
+      (
+        request: HttpServerRequest.HttpServerRequest,
+        publicOrigin: O.Option<string>
+      ): Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>>
+    }
   }): Layer.Layer<never, never, HttpRouter.HttpRouter | BetterAuth> =>
     HttpRouter.use(
       Effect.fn("BetterAuth.mountRoute")(function* (router): Effect.fn.Return<void, never, BetterAuth> {

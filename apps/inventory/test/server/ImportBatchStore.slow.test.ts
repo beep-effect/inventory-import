@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -551,7 +552,10 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
         }))
         const table = yield* stage(new File([messy], "items_messy.csv"))
         const reviewed = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
-        const stagedFor = (importId: ImportId, commandId: ConfirmId) =>
+        const stagedFor: {
+          (commandId: ConfirmId): (importId: ImportId) => StagedConfirmPlan
+          (importId: ImportId, commandId: ConfirmId): StagedConfirmPlan
+        } = dual(2, (importId: ImportId, commandId: ConfirmId): StagedConfirmPlan =>
           StagedConfirmPlan.make({
             commandId,
             seen: 0,
@@ -561,6 +565,7 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
             plan: confirmPlan({ draft: importId, review: reviewed, authors: {} }),
             replacements: []
           })
+        )
         const ours: Imported = { organizationId: prairie, importId: fresh.ours, plan: fresh.ourPlan }
         const theirs: Imported = { organizationId: northline, importId: fresh.theirs, plan: fresh.theirPlan }
         const again: Imported = { ...ours, plan: fresh.againPlan }

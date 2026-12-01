@@ -156,17 +156,42 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     execute: (r) => sql`DELETE FROM importWriteList WHERE organizationId = ${r.org} AND writeId = ${r.write}`
   })
   // One of a write's lists, as a FROM clause and its condition: `j.value` is one value of it, `w` the piece it is in.
-  const inList = (org: string, write: string, list: ListName) => sql`importWriteList AS w, json_each(w.piece) AS j
+  const inList: {
+    (write: string, list: ListName): (org: string) => Statement.Fragment
+    (org: string, write: string, list: ListName): Statement.Fragment
+  } = dual(
+    3,
+    (
+      org: string,
+      write: string,
+      list: ListName
+    ): Statement.Fragment => sql`importWriteList AS w, json_each(w.piece) AS j
       WHERE w.organizationId = ${org} AND w.writeId = ${write} AND w.list = ${list}`
+  )
 
   // A decision differs from what is stored when the row has none yet, or a different one.
-  const differs = (org: string, write: string) => sql`EXISTS (SELECT 1 FROM ${inList(org, write, "sets")}
+  const differs: {
+    (write: string): (org: string) => Statement.Fragment
+    (org: string, write: string): Statement.Fragment
+  } = dual(
+    2,
+    (org: string, write: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM ${inList(org, write, "sets")}
       AND NOT EXISTS (SELECT 1 FROM importDecision d WHERE d.organizationId = w.organizationId
         AND d.importId = w.importId AND d.rowId = json_extract(j.value, '$.rowId')
         AND d.decisionJson = json_extract(j.value, '$.json')))`
-  const clears = (org: string, id: string, write: string) => sql`EXISTS (SELECT 1 FROM importDecision
+  )
+  const clears: {
+    (id: string, write: string): (org: string) => Statement.Fragment
+    (org: string, id: string, write: string): Statement.Fragment
+  } = dual(
+    3,
+    (org: string, id: string, write: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM importDecision
       WHERE organizationId = ${org} AND importId = ${id} AND rowId IN (SELECT j.value FROM ${inList(org, write, "clears")}))`
-  const guardOf = (write: string, read: ItemsAsRead): ItemsGuard =>
+  )
+  const guardOf: {
+    (read: ItemsAsRead): (write: string) => ItemsGuard
+    (write: string, read: ItemsAsRead): ItemsGuard
+  } = dual(2, (write: string, read: ItemsAsRead): ItemsGuard =>
     ItemsGuard.make(
       {
         write,
@@ -177,6 +202,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       },
       { disableChecks: true }
     )
+  )
   // The statements that put what a judgement read where the guard below reads it, at whatever revision the draft is.
   const putRead: {
     (
@@ -218,10 +244,19 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   // import's created rows exactly those read (a take-back marks them); its suggestions exactly those read (a request
   // for suggestions stores more, and storing one moves no revision). A count and a check of each, so nothing is
   // missed.
-  const itemsAsRead = (org: string, id: string, guard: ItemsGuard.Encoded) => {
+  const itemsAsRead: {
+    (id: string, guard: ItemsGuard.Encoded): (org: string) => Statement.Fragment
+    (org: string, id: string, guard: ItemsGuard.Encoded): Statement.Fragment
+  } = dual(3, (org: string, id: string, guard: ItemsGuard.Encoded): Statement.Fragment => {
     if (guard.asked === 0) return sql`1=1`
-    const eachThere = (list: ListName, there: Statement.Fragment) =>
-      sql`NOT EXISTS (SELECT 1 FROM ${inList(org, guard.write, list)} AND NOT ${there})`
+    const eachThere: {
+      (there: Statement.Fragment): (list: ListName) => Statement.Fragment
+      (list: ListName, there: Statement.Fragment): Statement.Fragment
+    } = dual(
+      2,
+      (list: ListName, there: Statement.Fragment): Statement.Fragment =>
+        sql`NOT EXISTS (SELECT 1 FROM ${inList(org, guard.write, list)} AND NOT ${there})`
+    )
     const created = sql`(SELECT COUNT(*) FROM importOutcome WHERE organizationId = ${org} AND importId = ${id}
         AND outcome = 'created') = ${guard.createdCount}`
     // Only the rows that read as a whole suggestion (`suggestionFromStored`: a column one with its column, any other
@@ -253,15 +288,21 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
             AND s.importId = w.importId AND s.id = j.value)`
       )
     ])
-  }
+  })
 
   // The draft is open, its column choices are still those the save's decisions were judged against, and the stored
   // items that judgement read are as read: a match or an item change since writes nothing of the save. Part of every
   // statement that writes it, so neither falls in between.
-  const sameChoices = (org: string, id: string, choices: string, guard: ItemsGuard.Encoded) =>
-    sql`EXISTS (SELECT 1 FROM importDraft
+  const sameChoices: {
+    (id: string, choices: string, guard: ItemsGuard.Encoded): (org: string) => Statement.Fragment
+    (org: string, id: string, choices: string, guard: ItemsGuard.Encoded): Statement.Fragment
+  } = dual(
+    4,
+    (org: string, id: string, choices: string, guard: ItemsGuard.Encoded): Statement.Fragment =>
+      sql`EXISTS (SELECT 1 FROM importDraft
       WHERE organizationId = ${org} AND id = ${id} AND status = 'open' AND choicesJson = ${choices})
       AND ${itemsAsRead(org, id, guard)}`
+  )
   // Bumps the revision only when the save changes something, before the writes below make it true.
   const bumpRevision = D1.statement({
     Request: SaveWrite,

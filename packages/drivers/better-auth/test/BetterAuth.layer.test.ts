@@ -20,6 +20,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpRouter from "effect/http/HttpRouter"
+import type * as HttpServerRequest from "effect/http/HttpServerRequest"
+import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { betterAuth } from "better-auth"
@@ -490,10 +492,16 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
 
 describe("the mounted auth route", () => {
   const mountedSpans: Array<Tracer.NativeSpan> = []
-  const mounted = BetterAuth.route({ basePath: "/api/auth", guard: () => Effect.succeedNone }).pipe(
-    Layer.provide(failingAuth),
-    Layer.provideMerge(recording(mountedSpans))
-  )
+  const mounted = BetterAuth.route({
+    basePath: "/api/auth",
+    guard: dual(
+      2,
+      (
+        _request: HttpServerRequest.HttpServerRequest,
+        _publicOrigin: O.Option<string>
+      ): Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>> => Effect.succeedNone
+    )
+  }).pipe(Layer.provide(failingAuth), Layer.provideMerge(recording(mountedSpans)))
   it.effect("answers a server failure with a generic 500", () =>
     Effect.acquireUseRelease(
       Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),

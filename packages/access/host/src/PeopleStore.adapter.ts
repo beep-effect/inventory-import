@@ -9,11 +9,13 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
+import type * as Statement from "effect/sql/Statement"
 
 import { D1 } from "@beep/d1/D1"
 
@@ -85,9 +87,15 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
     })
 
     // True while the organization would still have an admin other than this member.
-    const anotherAdmin = (org: string, memberId: string) =>
-      sql`EXISTS (SELECT 1 FROM member WHERE organizationId = ${org} AND role = 'admin' AND id != ${memberId}
+    const anotherAdmin: {
+      (memberId: string): (org: string) => Statement.Fragment
+      (org: string, memberId: string): Statement.Fragment
+    } = dual(
+      2,
+      (org: string, memberId: string): Statement.Fragment =>
+        sql`EXISTS (SELECT 1 FROM member WHERE organizationId = ${org} AND role = 'admin' AND id != ${memberId}
         AND userId IS NOT NULL)`
+    )
 
     const insertMember = D1.statement({
       Request: S.Struct({
@@ -120,7 +128,10 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
           AND (role != 'admin' OR ${r.role === "admin" ? sql`1 = 1` : anotherAdmin(r.org, r.member)})
         RETURNING id`
     })
-    const roleLine = (role: Role, before: Role) =>
+    const roleLine: {
+      (before: Role): (role: Role) => ReturnType<typeof auditLine>
+      (role: Role, before: Role): ReturnType<typeof auditLine>
+    } = dual(2, (role: Role, before: Role): ReturnType<typeof auditLine> =>
       auditLine({
         sql,
         guard: (
@@ -128,6 +139,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         ) => sql`EXISTS (SELECT 1 FROM member WHERE organizationId = ${r.org} AND id = ${r.member} AND role = ${role})
           AND ${before} != ${role}`
       })
+    )
 
     // A member may be removed while they are not the last admin: the audit line and the removal share it.
     const removable = (r: { readonly org: string; readonly member: string }) =>

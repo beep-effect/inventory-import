@@ -103,10 +103,10 @@ export const ask = Effect.fnUntraced(
     readonly policy: ModelPolicy
     readonly prompt: ModelPrompt
     readonly schema: Sc
-    readonly withConfig: <A, E, R>(
-      effect: Effect.Effect<A, E, R>,
-      maxOutputTokens: O.Option<number>
-    ) => Effect.Effect<A, E, R>
+    readonly withConfig: {
+      (maxOutputTokens: O.Option<number>): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+      <A, E, R>(effect: Effect.Effect<A, E, R>, maxOutputTokens: O.Option<number>): Effect.Effect<A, E, R>
+    }
     /**
      * How the provider's own error text is cleaned before it is logged as `ai.detail`; none where it is not logged at
      * all, which is every deployed stage: the text can quote a row of the person's file.
