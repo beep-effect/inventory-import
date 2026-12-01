@@ -52,7 +52,7 @@ before each part starts.
 | 16 | Each setting is decoded at the boundary, and a refusal names the variable: a port of 65536, a cache API with no scheme, a blank account id, one CI reader, one `PREVIEW_ACCESS` reader (`Stage.schema.ts:547`, `GitHub.stack.ts:149`, `:175`, `:285`, `Inventory.stack.ts:195`) | 22 | `@beep/infra` | Benjamin's word. It meets reference-grade step 3 in `GitHub.stack.ts` | A config test for each value. No screen | todo |
 | 17 | Fixable deploy refusals print as named config errors, and only `NotFound` counts as an absent file (`OpReferences.stack.ts:99`, `:122`, `Deployment.config.ts:65`, `InfraStage.service.ts:103`) | 23 | `@beep/infra` | Benjamin's word | A test for each refusal: on `main` it is a defect. No screen | todo |
 | 18 | The confirm-plan sweep retries transient D1 failures as a tagged step error, and keeps real defects visible. Served requests use the configured logger (`ConfirmPlanSweep.host.ts:61`, `:63`, `Telemetry.layer.ts:115`) | 23 | `@inventory/model-app` | Benjamin's word. schema-and-unions lane l meets it | A test with a failing D1 for each case. No screen | todo |
-| 19 | The repository CLI's 24 findings, one pull request each, and the three `PrNumber` rows are one change (22 pull requests) | 25 | `@beep/repo-cli` | Benjamin's word | A test for each finding, as its held row proposes. No screen | todo |
+| 19 | The repository CLI's 24 findings, one pull request each, and the three `PrNumber` rows are one change (22 pull requests) | 25 | `@beep/repo-cli` | Benjamin's word | A test for each finding, as its held row proposes. No screen | doing [part 19](history/2026-12-01-repo-cli.md) |
 | 20 | The ontology gate's 15 findings, one pull request each | 25 | `@inventory/ontology` | Benjamin's word. schema-and-unions lane i meets it | A test for each finding, for example a stopped reasoner that fails the expected-inconsistent check. No screen | todo |
 | 21 | One `PropertyRuns` type and its `ProvidedContext`, exported from `vitest.shared.ts`. catalog-domain's test support imports them (`vitest.shared.ts:35`) | 24 | the root and catalog-domain's `test/support.ts` | Benjamin's word | The type-check fails on `main` when the two declarations differ. No screen | todo |
 | 22 | The API document's six access findings: descriptions restored, caps set (`SessionState.read.ts:60`, `:111`, `Membership.value.ts:29`, `AddPersonProblem.value.ts:49`, `People.payload.ts:29`, `:47`, `:64`) | 17 | `@inventory/access-contract` | the orchestrator's word, given 2026-12-01 | A test reads the published OpenAPI document. On `main`, each field has no description; after the change, it has one. No screen | done [#506](https://github.com/kriegcloud/inventory-import/pull/506) |
@@ -120,6 +120,9 @@ Benjamin's to open, or to give to an agent in beep-effect.
   the 16 places in ui-grammar's files or undoing the fold. The fold also turned "Slow tests and the data grid" red:
   create-package's empty shell held a stand-in `perKey` with an `O.match` whose `onSome` gives its value back, and
   no baseline line for it. #494 rewrites the stand-in with `O.isSome`, and the law is unchanged.
+- 2026-12-01: Part 19 takes one finding at a time, only where no open pull request touches its files (the
+  orchestrator, under Benjamin's delegation). Its pull requests, the finding already fixed on `main` and what waits on
+  what are in [history/2026-12-01-repo-cli.md](history/2026-12-01-repo-cli.md).
 
 ## Current blocker
 

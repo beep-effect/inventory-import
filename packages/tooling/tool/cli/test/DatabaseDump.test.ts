@@ -197,7 +197,7 @@ const run: {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-    const stopped = yield* databaseDump({ ...options, ...over, home }).pipe(
+    const stopped = yield* databaseDump({ ...options, ...over, home: O.some(home) }).pipe(
       Effect.provideService(Workstation, standIn(w, fs)),
       Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
     )
@@ -245,7 +245,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const result = yield* run(w, { dryRun: true })
       assertNone(result.stopped)
       expect(w.current.log).toEqual(
-        A.map(dumpDryRun({ ...options, dryRun: true, home: result.home }), (text) => `say: ${text}`)
+        A.map(dumpDryRun({ ...options, dryRun: true, home: O.some(result.home) }), (text) => `say: ${text}`)
       )
       expect(result.there).toBe(false)
       const text = A.join(w.current.log, "\n")
@@ -278,7 +278,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const w = world()
       const result = yield* Effect.gen(function* () {
         const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-        yield* databaseDump({ ...options, home }).pipe(Effect.provideService(Workstation, standIn(w, fs)))
+        yield* databaseDump({ ...options, home: O.some(home) }).pipe(Effect.provideService(Workstation, standIn(w, fs)))
         const folder = path.join(home, "inventory-dumps")
         const file = path.join(folder, "staging-1970-01-01T000000Z.sql")
         return {

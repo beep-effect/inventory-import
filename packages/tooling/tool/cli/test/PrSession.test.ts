@@ -499,6 +499,38 @@ describe("the real sources, on a temporary folder", () => {
     )
   )
 
+  it.effect("no titles setting in git config is no setting, and nothing is said", () =>
+    live(
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | LookupFailed, Repo | SessionSources> {
+        const repo = yield* Repo
+        const sources = yield* SessionSources
+        yield* repo.run("git", ["config", "--unset", "beep.provenance.titles"])
+        const setting = yield* sources.titlesSetting
+        assertNone(setting)
+      })
+    )
+  )
+
+  it.effect("a git config git cannot read is a lookup that failed, said, never a setting that is not there", () =>
+    live(
+      Effect.fnUntraced(function* (root): Effect.fn.Return<void, RepoError | O.Option<string>, Repo | SessionSources> {
+        const repo = yield* Repo
+        const sources = yield* SessionSources
+        // A section left open: git refuses the whole file, for every key in it.
+        const config = repo.join(root, ".git", "config")
+        const written = yield* repo.text(config)
+        yield* repo.write(config, `${written}[beep\n`)
+        const refused = yield* Effect.flip(sources.titlesSetting)
+        expect(refused.lookup).toBe("git config beep.provenance.titles")
+        expect(refused.reason).toMatch(/^exit \d+: fatal: bad config line \d+ in file \.git\/config$/)
+        const found = yield* detectSession.pipe(withEnv({ HOME: `${root}/home` }))
+        expect(found.notes).toContain(
+          `provenance: git config beep.provenance.titles was not read: git config beep.provenance.titles failed (${refused.reason})`
+        )
+      })
+    )
+  )
+
   it.effect(
     "reads Claude Code's index for its own session, its sidecar under any project, the transcript's last model",
     () =>
@@ -523,6 +555,30 @@ describe("the real sources, on a temporary folder", () => {
           assertNone(noTranscript)
         })
       )
+  )
+
+  it.effect("says a session index it may not look into failed, never that there is none", () =>
+    live(
+      Effect.fnUntraced(function* (root): Effect.fn.Return<
+        void,
+        RepoError | O.Option<ClaudeIndex>,
+        SessionSources | Repo
+      > {
+        const sources = yield* SessionSources
+        const repo = yield* Repo
+        const sessions = `${root}/home/.claude/sessions`
+        // The folder is there but closed to its owner: looking for a file in it fails, and is not a missing file.
+        yield* repo.run("chmod", ["000", sessions])
+        const lookedUp = yield* sources
+          .claudeIndex(4242)
+          .pipe(withEnv({ HOME: `${root}/home` }), Effect.flip, Effect.result)
+        // Opened again before anything is checked, so the temporary folder can be removed whatever was found.
+        yield* repo.run("chmod", ["755", sessions])
+        const looked = yield* Effect.fromResult(lookedUp)
+        expect(looked.lookup).toBe("~/.claude/sessions")
+        expect(looked.reason).toMatch(/PermissionDenied/)
+      })
+    )
   )
 
   it.effect("reads a Codex thread's last name in the session index; with no database there is no row", () =>

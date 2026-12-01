@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -30,7 +31,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
-import { RepoError } from "../../Cli.errors.ts"
+import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { StrictCeiling } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -337,10 +338,26 @@ export const strict: {
     const repo = yield* Repo
     const started = yield* Clock.currentTimeMillis
 
-    /** The plugin options a project resolves to: its own, or the first found up its `extends` chain. */
-    const pluginOf: (tsconfig: string) => Effect.Effect<O.Option<Record<string, unknown>>, RepoError> = Effect.fn(
-      "Strict.pluginOf"
-    )(function* (tsconfig: string): Effect.fn.Return<O.Option<Record<string, unknown>>, RepoError> {
+    /**
+     * The plugin options a project resolves to: its own, or the first found up its `extends` chain. `seen` holds the
+     * configs already read on this chain, so a chain that comes back to one is refused instead of read forever.
+     */
+    const pluginUp: (chain: {
+      readonly tsconfig: string
+      readonly seen: HashSet.HashSet<string>
+    }) => Effect.Effect<O.Option<Record<string, unknown>>, RepoError> = Effect.fn("Strict.pluginOf")(function* ({
+      tsconfig,
+      seen
+    }: {
+      readonly tsconfig: string
+      readonly seen: HashSet.HashSet<string>
+    }): Effect.fn.Return<O.Option<Record<string, unknown>>, RepoError> {
+      if (HashSet.has(seen, tsconfig)) {
+        return yield* RepoError.make({
+          path: tsconfig,
+          message: `${tsconfig} extends itself, directly or through another tsconfig: break the cycle in its "extends"`
+        })
+      }
       const text = yield* repo.text(tsconfig)
       const config = yield* S.decodeEffect(StrictProjectJson)(stripJsonc(text)).pipe(
         Effect.mapError((cause) =>
@@ -349,16 +366,28 @@ export const strict: {
       )
       if (O.isSome(config.plugin)) return config.plugin
       if (O.isNone(config.parent)) return O.none()
-      return yield* pluginOf(repo.resolve(repo.dirname(tsconfig), config.parent.value))
+      return yield* pluginUp({
+        tsconfig: repo.resolve(repo.dirname(tsconfig), config.parent.value),
+        seen: HashSet.add(seen, tsconfig)
+      })
     })
+    const pluginOf = (tsconfig: string) => pluginUp({ tsconfig, seen: HashSet.empty() })
 
     const own = yield* pluginOf(repo.join(repo.cwd, "tsconfig.base.json"))
     const root = yield* pluginOf(repo.join(repo.root, "tsconfig.base.json"))
     if (O.isNone(own) || O.isNone(root)) {
       return A.of<StrictFinding>(StrictFinding.cases.NoPlugin.make({}))
     }
-    const ownText = yield* asJson({ ...own.value, overrides: [] }).pipe(Effect.orDie)
-    const rootText = yield* asJson({ ...root.value, overrides: [] }).pipe(Effect.orDie)
+    const ownText = yield* asJson({ ...own.value, overrides: [] }).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "this package's Effect plugin options did not encode" }))
+      )
+    )
+    const rootText = yield* asJson({ ...root.value, overrides: [] }).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "the root's Effect plugin options did not encode" }))
+      )
+    )
     const drift =
       ownText === rootText ? A.empty<StrictFinding>() : A.of<StrictFinding>(StrictFinding.cases.Drift.make({}))
 
@@ -372,7 +401,11 @@ export const strict: {
         message: "@effect/tsgo/dist/effect-tsgo.cjs is not installed: run `bun install` at the repository root."
       })
     }
-    const lspconfig = yield* asJson(withoutLedger(own.value, ledger.rules)).pipe(Effect.orDie)
+    const lspconfig = yield* asJson(withoutLedger(own.value, ledger.rules)).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.die(Unencodable.make({ message: "the language server's options did not encode" }))
+      )
+    )
     // The command exits 1 when it finds an error; its report is still on standard output.
     const answer = yield* repo.run("node", [
       tsgo,

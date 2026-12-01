@@ -7,11 +7,12 @@
 
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
 import type { IdiomIndexDrift, IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
@@ -27,6 +28,9 @@ import {
   renderSchemaIndexFiles
 } from "./SchemaIdiomsRender.rules.ts"
 
+/** The extractor `generateSchemaIndexFiles` loads lazily, as a refusal names it. */
+const extractorFile = "packages/tooling/tool/cli/src/commands/SchemaIdioms/SchemaIndexExtract.task.ts"
+
 const schemaIndexDirectory = (repoRoot: string): IdiomIndexDirectory =>
   IdiomIndexDirectory.make({ repoRoot, directory: SCHEMA_INDEX_DIRECTORY })
 
@@ -40,7 +44,16 @@ const schemaIndexDirectory = (repoRoot: string): IdiomIndexDirectory =>
 export const generateSchemaIndexFiles = Effect.fn("SchemaIdioms.generateSchemaIndexFiles")(function* (
   repoRoot: string
 ): Effect.fn.Return<ReadonlyArray<IdiomIndexFile>, RepoError, FileSystem.FileSystem | Path.Path> {
-  const { extractSchemaIndex } = yield* Effect.promise(() => import("./SchemaIndexExtract.task.ts"))
+  // Loaded when the index is generated, not when the CLI starts. A missing extractor or one of its dependencies is a
+  // refusal naming the extractor, as any file the command cannot use is, not a defect.
+  const { extractSchemaIndex } = yield* Effect.tryPromise({
+    try: () => import("./SchemaIndexExtract.task.ts"),
+    catch: (cause) =>
+      RepoError.make({
+        path: extractorFile,
+        message: `${extractorFile}, the schema index extractor, could not be loaded: ${Formatter.format(cause)}`
+      })
+  })
   const index = yield* extractSchemaIndex(repoRoot)
   return renderSchemaIndexFiles(index)
 })
