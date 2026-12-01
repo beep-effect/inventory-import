@@ -1491,12 +1491,18 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           context
         })
       )
+      // A foundation package of the kind browser (`@beep/browser`): every UI package imports its `.browser.ts` and
+      // `.runtime.ts` files, so rule `holds` reads those two kinds of it, though it is a library and no UI package
+      // (Benjamin, 2026-11-30, "rule holds reads the browser package's browser and runtime files").
+      // Known by its folder, `packages/foundation/browser/<name>/`, as create-package places the kind.
+      const isBrowserKindFile = (file: string): boolean =>
+        /^packages\/foundation\/browser\/[^/]+\/src\/.*\.(browser|runtime)\.ts$/.test(file)
       // Rule `holds`' lines of one file: what a UI file outside internal/ exports against its kind's row.
       const heldIn: {
         (source: string): (file: string) => ReadonlyArray<BlockFilesFinding>
         (file: string, source: string): ReadonlyArray<BlockFilesFinding>
       } = dual(2, (file: string, source: string): ReadonlyArray<BlockFilesFinding> =>
-        isUi(file) && !Str.includes("/internal/")(file) && !isVendored(source)
+        (isUi(file) || isBrowserKindFile(file)) && !Str.includes("/internal/")(file) && !isVendored(source)
           ? holdsIn({ file, source, layer: workspace.layer, root })
           : []
       )

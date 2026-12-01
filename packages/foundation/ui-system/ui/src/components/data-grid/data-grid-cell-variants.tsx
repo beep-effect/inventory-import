@@ -37,7 +37,9 @@ import type { ExternalToast } from "sonner"
 import { toast } from "sonner"
 
 // Local change: run file-cell actions on the page runtime.
-import { pageRuntime } from "@inventory/ui/PageRuntime"
+// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"

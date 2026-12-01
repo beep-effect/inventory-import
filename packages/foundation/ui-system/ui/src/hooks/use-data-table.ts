@@ -33,8 +33,10 @@ import type {
 import { functionalUpdate, useTable } from "@tanstack/react-table"
 import * as React from "react"
 
+// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import { stringify } from "@inventory/ui/Json"
-import { pageRuntime } from "@inventory/ui/PageRuntime"
 import { location } from "@inventory/ui/Route"
 import type { DataTableConfig, DataTableConfigInput } from "@inventory/ui/components/data-table/data-table-config"
 import {

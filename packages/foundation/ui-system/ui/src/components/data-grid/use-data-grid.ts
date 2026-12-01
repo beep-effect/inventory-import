@@ -45,7 +45,9 @@ import * as React from "react"
 import { toast } from "sonner"
 
 // Local change: grid commands compose as Effects and run at the keyboard and pointer boundaries.
-import { pageRuntime } from "@inventory/ui/PageRuntime"
+// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import type { DataGridFeatures, GridActionResult } from "@inventory/ui/components/data-grid/data-grid-features"
 import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"

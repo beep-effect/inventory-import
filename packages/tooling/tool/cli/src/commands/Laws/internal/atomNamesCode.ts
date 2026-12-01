@@ -12,8 +12,8 @@
  * Each exported name gives one place at most, its fault the first that holds:
  *
  * - `keyed`: its value is made by `perKey(…)` or `Atom.family(…)` and its name does not end in `Of`. `perKey` is the
- *   local name a named import of `perKey` binds, whatever module it comes from (today `@inventory/client/Api`, and
- *   `./Api.atoms.ts` inside the client), a namespace import's `.perKey`, or the file's own top-level `perKey`, where it
+ *   local name a named import of `perKey` binds, whatever module it comes from (today `@beep/browser/PerKey.runtime`),
+ *   a namespace import's `.perKey`, or the file's own top-level `perKey`, where it
  *   is declared. `Atom.family` is `.family` of a namespace import of `effect/reactivity/Atom`, or a named import of
  *   `family` from it.
  * - `scoped`: its value is made by `ScopedAtom.make(…)` and its name does not end in `Scope`. The scoped constructor is
@@ -367,7 +367,7 @@ export const atomNamesOf = ({
   const body = nodes(program["body"])
   const lineAt = linesOf(source)
   const declarations = A.getSomes(A.map(body, heldBy))
-  // The file that declares `perKey` (the client's `Api.atoms.ts`) calls it by its own name.
+  // The file that declares `perKey` (`@beep/browser`'s `PerKey.runtime.ts`) calls it by its own name.
   const ownPerKey = A.flatMap(declarations, (declaration) =>
     A.filter(
       declaration.type === "VariableDeclaration"

@@ -28,11 +28,12 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { NotSentElsewhere } from "./Member.atoms.ts"
 import { asPressed, memberKey } from "./Member.atoms.ts"
-import { pageRuntime } from "./PageRuntime.browser.ts"
 import { isTransient } from "./SayError.rules.ts"
 import { Out } from "./internal/out.schema.ts"
 import { writeRetry } from "./internal/writeRetry.ts"
@@ -441,23 +442,6 @@ export const answerOf = <A, E>(read: Atom.Atom<AsyncResult.AsyncResult<A, E>>): 
     Atom.readable((get) => AsyncResult.value(get(read))),
     O.makeEquivalence((a, b) => a === b)
   )
-
-/**
- * One atom per key, made on first use and held with an ordinary reference (`Atom.family` holds them weakly, and a
- * read made anew after a garbage collection starts empty). For reads per import: a tab opens a handful.
- */
-export const perKey = <K, A>(make: (key: K) => A): ((key: K) => A) => {
-  const made = MutableHashMap.empty<K, A>()
-  return (key) =>
-    O.match(MutableHashMap.get(made, key), {
-      onSome: (made) => made,
-      onNone: () => {
-        const atom = make(key)
-        MutableHashMap.set(made, key, atom)
-        return atom
-      }
-    })
-}
 
 /** The atoms one web package makes against its client. */
 export interface ApiAtoms<Id, Client> {

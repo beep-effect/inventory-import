@@ -136,7 +136,8 @@ profile, its copied tests included, with no override.
   `httpApiStatus` declares `[ErrorReporter.severity]`, Warn for a 409 and a 429 and Info for the rest, so a refusal
   is one line at that level with no stack (`reporting:check`); and `Effect.die` takes an `Invariant`
   (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`); and browser
-  code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review` and the UI package) runs
+  code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review`, the UI package and a
+  foundation package of the kind `browser`, `@beep/browser` among them) runs
   on the page's runtime, never through a global `Effect.runFork`, `runPromise`, `runPromiseExit`, `runSync`,
   `runSyncExit` or `runCallback` (`runs:check`; the `*With` forms, which name their context, pass); and a
   `Logger.layer` outside the browser lists `Logger.tracerLogger` or passes `mergeWithExisting: true`, so a log line
@@ -261,9 +262,9 @@ ledger part, so a base from before the marker is still a base.
   (a screen, a component, a hook, a state, a form, a rules file, a library file with no ending), at module level or
   while a component draws, with words that say to move it to the module's `.atoms.ts`; and `Atom.family` called
   outside the package whose source exports `perKey`, in an atoms or a runtime file too, with words that say to key it
-  with `perKey`. That package is found from the code, not written in the law (`packages/client/` on 2026-11-30;
-  `@beep/browser` from step 7), and none or two refuse the run. A build is a reference, called or handed on, to a
-  builder of `effect/reactivity/Atom` (`make`, `readable`, `writable`, `fn`, `family`, `runtime`, the combinators that
+  with `perKey`. That package is found from the code, not written in the law (`@beep/browser`, whose
+  `src/PerKey.runtime.ts` declares it since step 7 of goals/ui-grammar), and none or two refuse the run. A build is a
+  reference, called or handed on, to a builder of `effect/reactivity/Atom` (`make`, `readable`, `writable`, `fn`, `family`, `runtime`, the combinators that
   answer a new atom such as `map` and `keepAlive`, and the rest listed in `Laws/internal/atomBuildsCode.ts`), of
   `AtomRef`, `ScopedAtom.make`, `AtomHttpApi.Service` and `AtomRpc.Service`, and a runtime's `atom`, `fn`, `pull` and
   `subscriptionRef` on a name imported from a `.runtime` file or bound to `Atom.runtime(…)`; one outermost build is one
@@ -404,7 +405,8 @@ ledger part, so a base from before the marker is still a base.
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
   package, each with the number of the law's lines that name it, whatever rule said them; the number only falls, against
   the files there are and against main. Its rule `holds` reads every file of a UI layer's kind outside `internal/`
-  and the tests: each export is one its kind's file holds (the row's `uiHolds`), a tagged error and a type in every
+  and the tests, and the `.browser.ts` and `.runtime.ts` files of a foundation package of the kind browser
+  (`@beep/browser`): each export is one its kind's file holds (the row's `uiHolds`), a tagged error and a type in every
   kind, and every other export is one line naming what it is and the file of its kind beside it (a literal constant in
   a `.atoms.ts` goes to the `.data.ts`, a function in a `.data.ts` to the `.rules.ts`, JSX in a `.data.ts` to named
   components the table names); a UI `.value.ts` exports the shape it is named for, a slice's root runtime its

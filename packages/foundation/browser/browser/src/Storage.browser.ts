@@ -1,9 +1,13 @@
 /**
- * The browser's two storages (the one every tab shares, and the tab's own) as calls that answer an Option instead of
- * throwing. The one thing a reader must not break: the browser may refuse any of them at any time, so no caller may
- * count on one: a private window refuses even to hand over the storage, a full disk (the quota) refuses a write, and
- * site data blocked by the person refuses everything. A refusal is none, and each caller decides what it means for the
- * person (usually: what was to be kept lasts as long as the page).
+ * The browser's storages (the one every tab shares, the tab's own, and the file database) as calls that answer an
+ * Option instead of throwing. The one thing a reader must not break: the browser may refuse any of them at any time,
+ * so no caller may count on one: a private window refuses even to hand over the storage, a full disk (the quota)
+ * refuses a write, and site data blocked by the person refuses everything. A refusal is none, and each caller decides
+ * what it means for the person (usually: what was to be kept lasts as long as the page).
+ *
+ * Two readings of the shared storage stand side by side on purpose. `sharedStorage` looks the storage up again on
+ * every call, inside the refusal; `localStore` looks it up once, for a caller that builds a store on the one it got
+ * (the review region's kept row height and saved progress). Merging them would change when a refusal happens there.
  *
  * @packageDocumentation
  */
@@ -35,6 +39,18 @@ export interface BrowserStorage {
   readonly attempt: <A>(use: (storage: Storage) => A) => O.Option<A>
 }
 
+/** Reads an entry without catching a refusal: the owning storage transaction decides its error policy. */
+export const storageText =
+  (key: string) =>
+  (storage: Storage): O.Option<string> =>
+    O.fromNullOr(storage.getItem(key))
+
+/** Reads one key in the browser's own order without catching a refusal. */
+export const storageKey =
+  (index: number) =>
+  (storage: Storage): O.Option<string> =>
+    O.fromNullOr(storage.key(index))
+
 /**
  * The calls on the storage `lookup` finds. Finding it is itself inside the refusal: a private window throws on
  * `window.localStorage`, and with no window at all (a test) there is nothing to find. A caller that reads the storage
@@ -62,21 +78,12 @@ export const sharedStorage: BrowserStorage = browserStorage(() => window.localSt
 /** The tab's own storage (`window.sessionStorage`): a reload of the tab keeps it, a new tab starts without it. */
 export const tabStorage: BrowserStorage = browserStorage(() => window.sessionStorage)
 
-/** The actual browser window, absent during server rendering and tests without a DOM. */
-export const browserWindow = (): O.Option<Window> => O.fromUndefinedOr(globalThis.window)
+/**
+ * The shared storage itself, looked up once: none where reading `window.localStorage` is itself refused (some private
+ * windows). Every later call on it keeps its own error handling.
+ */
+export const localStore = (): O.Option<Storage> =>
+  O.flatMap(O.liftThrowable(() => window.localStorage)(), O.fromUndefinedOr)
 
-/** Web Locks capability, absent in older browsers and tests. */
-export const browserLocks = (): O.Option<LockManager> =>
-  O.flatMap(O.fromUndefinedOr(globalThis.navigator), (navigator) => O.fromUndefinedOr(navigator.locks))
-
-/** Reads an entry without catching a refusal: the owning storage transaction decides its error policy. */
-export const storageText =
-  (key: string) =>
-  (storage: Storage): O.Option<string> =>
-    O.fromNullOr(storage.getItem(key))
-
-/** Reads one key in the browser's own order without catching a refusal. */
-export const storageKey =
-  (index: number) =>
-  (storage: Storage): O.Option<string> =>
-    O.fromNullOr(storage.key(index))
+/** The browser's file database (IndexedDB): none in server rendering and on test platforms that have none. */
+export const fileDatabase = (): O.Option<IDBFactory> => O.fromUndefinedOr(globalThis.indexedDB)

@@ -48,6 +48,7 @@
     "test": "vitest run --project fast"
   },
   "dependencies": {
+    "@beep/browser": "workspace:*",
     "@beep/csv": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/unsafe-assert": "workspace:*",

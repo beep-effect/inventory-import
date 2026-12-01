@@ -1,0 +1,7 @@
+{
+  // The lint of a package that runs in the browser: the shared rules for code that runs in the browser, and the
+  // atoms rule.
+  "$schema": "../../../../node_modules/@effect/tsgo/oxlint-schema.json",
+  "extends": ["../../../../.oxlintrc.web.jsonc", "../../../../.oxlintrc.atoms.jsonc"],
+  "ignorePatterns": ["dist/**"]
+}

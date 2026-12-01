@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@beep/better-auth": "workspace:*",
+    "@beep/browser": "workspace:*",
     "@beep/identity": "workspace:*",
     "@effect/atom-react": "catalog:",
     "@inventory/access-contract": "workspace:*",

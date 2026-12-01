@@ -19,6 +19,8 @@ import type { Table } from "@tanstack/react-table"
 import { table_setOptions } from "@tanstack/react-table/static-functions"
 import { toast } from "sonner"
 
+import { closest, data, query } from "@beep/browser/Dom.browser"
+
 import { stringify } from "@inventory/ui/Json"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
@@ -28,7 +30,6 @@ import type { ProblemKind, RowView } from "../../ReviewRegion.schema.ts"
 import { Entry, Step } from "../../ReviewRegion.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import { AtomContext } from "../atomContext.adapter.ts"
-import { closest, data, query } from "../browser.ts"
 import { regionLayout } from "../parts.tsx"
 import { TanStackTable } from "../tanstackTable.adapter.ts"
 import { Stop, Wanted, isStopRow } from "./moves.ts"

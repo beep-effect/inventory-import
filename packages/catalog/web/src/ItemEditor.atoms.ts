@@ -19,6 +19,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
+import { query } from "@beep/browser/Dom.browser"
+
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -35,7 +37,6 @@ import { catalogApi } from "./Catalog.runtime.ts"
 import type { ItemSaveFailure, ItemSaving } from "./ItemEdit.form.ts"
 import { ItemBoxes, boxesOf, encodeBoxesOf, itemEditForm, keepChangedBoxes } from "./ItemEdit.form.ts"
 import { itemsPage } from "./Items.atoms.ts"
-import { query } from "./internal/browser.ts"
 
 /** An editor is closed, or open on its base, typed boxes, and opening problems. */
 export const EditorState = S.TaggedUnion({

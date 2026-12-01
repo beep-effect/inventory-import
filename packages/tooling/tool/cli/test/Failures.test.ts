@@ -229,6 +229,7 @@ export const c = Effect.runPromise(Effect.void)
     expect(ran({ file: "packages/catalog/web/src/a.ts", source })).toEqual([7, 8, 9])
     expect(ran({ file: "packages/review/src/a.ts", source })).toEqual([7, 8, 9])
     expect(ran({ file: "packages/foundation/ui-system/ui/src/a.ts", source })).toEqual([7, 8, 9])
+    expect(ran({ file: "packages/foundation/browser/browser/src/a.ts", source })).toEqual([7, 8, 9])
   })
 
   it("passes the server, the tooling, a test, a runtime's own run and a run on named services", () => {
@@ -251,6 +252,8 @@ export const c = Effect.runPromiseWith(services)(Effect.void)
     expect(isBrowserCode("packages/access/web/src/Session.atoms.ts")).toBe(true)
     expect(isBrowserCode("packages/access/host/src/Session.adapter.ts")).toBe(false)
     expect(isBrowserCode("packages/kernel/src/Ids.id.ts")).toBe(false)
+    expect(isBrowserCode("packages/foundation/browser/browser/src/PageRuntime.runtime.ts")).toBe(true)
+    expect(isBrowserCode("packages/foundation/browser/browser/test/PerKey.test.ts")).toBe(false)
   })
 })
 

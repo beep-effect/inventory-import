@@ -30,6 +30,7 @@ import {
 import { Slot } from "radix-ui"
 import * as React from "react"
 
+import { refCallback } from "@beep/browser/Dom.browser"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
@@ -63,7 +64,6 @@ import type {
 import { CellMark } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
-import { refCallback } from "./browser.ts"
 import { $ReviewId } from "./identity.ts"
 import { editText } from "./schema/EditText.schema.ts"
 

@@ -14,11 +14,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { browserStorage, storageText } from "@beep/browser/Storage.browser"
+
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { storageText } from "@inventory/client/Storage"
-import { browserStorage } from "@inventory/client/Storage"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { progressKey } from "@inventory/review/SavedProgress"
 

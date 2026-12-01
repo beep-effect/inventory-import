@@ -20,10 +20,10 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 import { throwInTest } from "@beep/test-throw"
 
 import { onceEnded, press } from "@inventory/client/Api"
-import { pageRuntime } from "@inventory/client/PageRuntime"
 
 class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", {}) {}
 class Thrown extends S.TaggedError<Thrown, { readonly brand: unique symbol }>()("Thrown", {}) {}

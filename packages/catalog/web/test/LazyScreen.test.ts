@@ -21,9 +21,10 @@ import * as React from "react"
 import * as ReactDOMStatic from "react-dom/static"
 import { onTestFinished, vi } from "vitest"
 
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 import { loadChunk } from "@inventory/client/Chunk"
-import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 
 import { RenderBodyFailed, RenderFailed, rendered } from "./support/render.ts"
 

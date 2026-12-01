@@ -32,6 +32,7 @@ import { afterEach, vi } from "vitest"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthRefused, Credentials } from "@beep/better-auth/ClientSchema"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
@@ -56,7 +57,6 @@ import {
   wasSignedIn
 } from "@inventory/access-web/Session"
 import { beforeOwnSwitch } from "@inventory/client/MemberAtoms"
-import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -663,7 +663,7 @@ it.effect(
       catch: () => SessionUnreadable.make({})
     })
     const page = yield* Effect.tryPromise({
-      try: () => import("@inventory/client/PageRuntime"),
+      try: () => import("@beep/browser/PageRuntime.runtime"),
       catch: () => SessionUnreadable.make({})
     })
     const previousFresh = page.pageRuntime()

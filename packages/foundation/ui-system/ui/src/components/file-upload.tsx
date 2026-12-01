@@ -46,10 +46,11 @@ import {
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
 
+// Local change: run uploads on the page runtime when the file is accepted.
+// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-// Local change: run uploads on the page runtime when the file is accepted.
-import { pageRuntime } from "@inventory/ui/PageRuntime"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
 

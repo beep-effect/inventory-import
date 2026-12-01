@@ -16,6 +16,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { toast } from "sonner"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -28,7 +29,7 @@ import { RowOutcome, outcomeReasonOf } from "@inventory/catalog-contract/Import/
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import { answerOf, apiNow, invalidate, perKey, press, registryOf } from "@inventory/client/Api"
+import { answerOf, apiNow, invalidate, press, registryOf } from "@inventory/client/Api"
 import { toastCause } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { whenShort } from "@inventory/ui/Dates"

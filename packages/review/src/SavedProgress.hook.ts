@@ -17,9 +17,10 @@ import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { fileDatabase } from "@beep/browser/Storage.browser"
+
 import type { ProgressScope, UntickedRows } from "./SavedProgress.schema.ts"
 import { SavedProgress, progressKey } from "./SavedProgress.schema.ts"
-import { fileDatabase } from "./internal/browser.ts"
 import { keptRuntime } from "./internal/keptStore.ts"
 
 // The chosen file, kept as a Blob in IndexedDB: a whole spreadsheet does not fit localStorage, and a Blob is stored

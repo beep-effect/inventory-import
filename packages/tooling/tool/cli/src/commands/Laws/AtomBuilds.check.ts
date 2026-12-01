@@ -14,9 +14,10 @@
  * is not seen: that is the type-checker half, left for a follow-up.
  *
  * The package that holds `perKey` is found from the code, never written here: the one workspace whose source (`src/`,
- * not a test) has a file that exports a value named `perKey` (`packages/client/` on 2026-11-30; step 7 moves it to
- * `@beep/browser`, and the law follows with no edit). No such package, or more than one, refuses the run, since the
- * law cannot say where `Atom.family` may be called.
+ * not a test) has a file that exports a value named `perKey`: `@beep/browser`
+ * (`packages/foundation/browser/browser/src/PerKey.runtime.ts`) since step 7 of goals/ui-grammar moved it there from the
+ * client, which the law followed with no edit. No such package, or more than one, refuses the run, since the law cannot
+ * say where `Atom.family` may be called.
  *
  * `ledgers/atom-builds.json`, in each package: the files that held places on 2026-11-30, each with how many, which only
  * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
@@ -301,7 +302,7 @@ export const perKeyHome = Effect.fn("AtomBuilds.perKeyHome")(function* (): Effec
     AtomBuildsFinding.cases.Home.make({
       said: A.isReadonlyArrayNonEmpty(declaring)
         ? `perKey is exported from the source of ${A.length(homes)} packages (${A.join(declaring, ", ")}), and the law needs one, where Atom.family may be called: keep one perKey; see ${standard}`
-        : `no package's source exports perKey, so the law cannot tell where Atom.family may be called: export it from one package's src/ (packages/client/ on 2026-11-30, @beep/browser from step 7 of goals/ui-grammar); see ${standard}`
+        : `no package's source exports perKey, so the law cannot tell where Atom.family may be called: export it from one package's src/ (@beep/browser, src/PerKey.runtime.ts); see ${standard}`
     })
   )
 })
