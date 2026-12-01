@@ -74,6 +74,7 @@
     "ontology:write": "bun packages/ontology/src/bin.main.ts write",
     "opaque-structs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws opaque-structs",
     "option-identity:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws option-identity",
+    "or-die:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws or-die",
     "patches:check": "bun packages/tooling/tool/cli/src/bin.main.ts patches check",
     "patches:installed": "bun packages/tooling/tool/cli/src/bin.main.ts patches installed",
     "patches:prove": "bun packages/tooling/tool/cli/src/bin.main.ts patches prove",
