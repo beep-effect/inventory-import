@@ -468,8 +468,9 @@ ledger part, so a base from before the marker is still a base.
   `./*.browser`, `./*.data` and `./*.hook`, so its values and runtime files are read by path in its own tests; the
   form package `./*.rules`, `./*.value`, `./*.runtime`, `./*.atoms` and `./*.browser`, so its component and hook files
   are read by path in its own tests. A key of a kind only the other opens (the form package's `./*.component`) is
-  refused. The client and the review region open no kind until
-  each one's step counts what other packages read of it (steps 9 and 10), so every one of their keys is a line. No source file is read. Its tests are
+  refused. The client, the one package of its layer, opens atoms, runtime, rules, browser and
+  schema, the kinds other packages read of it, counted at step 9 (`exportedBy`). The review region opens no kind until
+  its step counts what other packages read of it (step 10), so every one of its keys is a line. No source file is read. Its tests are
   `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
 
 **Not checked by the profile**, and still rules:

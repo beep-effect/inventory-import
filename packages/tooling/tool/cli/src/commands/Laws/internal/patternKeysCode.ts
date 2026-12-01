@@ -410,7 +410,7 @@ export const exactAdvice = ({
   const opened = openedIn({ dir, layer })
   const { who, source } = openerOf({ dir, layer })
   if (A.isReadonlyArrayEmpty(opened))
-    return `a ${layer} package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (8 to 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package`
+    return `a ${layer} package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (the review region's is step 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package`
   return O.match(endingOf(target), {
     onNone: () =>
       `the file has no kind's ending: give it the ending of a kind ${who} opens (${A.join(opened, ", ")}), and that kind's pattern key reaches it`,

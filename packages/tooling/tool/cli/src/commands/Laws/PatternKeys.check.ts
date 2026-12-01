@@ -12,9 +12,10 @@
  * it, which only falls, held against the files there are and against main (`internal/ledger.ts`): a line is keyed by
  * the file, so a `git mv` of it with its key re-pointed carries the line. The kit and the form package each open the
  * kinds other packages read of it, counted at step 8 of goals/ui-grammar: their layer, `library`, opens the union, and
- * each one's own row (`libraryOpens`, `internal/uiPackages.ts`) narrows it to its own; the client and the review
- * region open theirs at their steps (9 and 10; explorations/ideal-architecture, 2026-11-30), and until then they open
- * none, and every one of their keys is a line.
+ * each one's own row (`libraryOpens`, `internal/uiPackages.ts`) narrows it to its own; the client opens atoms,
+ * runtime, rules, browser and schema, counted at step 9, the one package of its layer; the review region opens its
+ * kinds at step 10 (explorations/ideal-architecture, 2026-11-30), and until then it opens none, and every one of its
+ * keys is a line.
  *
  * @packageDocumentation
  */

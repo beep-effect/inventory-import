@@ -162,18 +162,18 @@ describe("laws pattern-keys", () => {
             "./*.component": "./src/*.component.ts",
             "./*.atoms": { import: "./src/*.atoms.ts" }
           }),
-          // The client opens no kind until its step counts what others read of it.
+          // The client opens the five kinds other packages read of it (step 9), and no other.
           "packages/client/package.json": manifest({
             name: "@x/client",
             beep: { family: "web-kit" },
-            exports: { "./*.atoms": "./src/*.atoms.ts" }
+            exports: { "./*.atoms": "./src/*.atoms.ts", "./*.value": "./src/*.value.ts" }
           })
         },
         inRepository()
       )
       expect(said).toEqual([
         broken,
-        `err: packages/client/package.json:7  "./*.atoms" opens no kind a client package opens: it opens none until its step of goals/ui-grammar counts what other packages read of it (Kinds.schema.ts, exportedBy). Take the key out`,
+        `err: packages/client/package.json:8  "./*.value" is not the pattern key of a kind a client package opens (schema, rules, atoms, runtime, browser; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`,
         `err: ${webManifest}:10  "./*.value" is not the pattern key of a kind a web package opens (${webOpens}; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`,
         `err: ${webManifest}:11  "./*.component": "./src/*.component.ts" is not the target the registry writes for that kind: write "./*.component": "./src/*.component.tsx" (patternKey, Kinds.schema.ts)`,
         `err: ${webManifest}:12  "./*.atoms" has a target that is not one path (a conditional export): a UI package's key names its kind's files, as "./*.component": "./src/*.component.tsx"`
@@ -476,7 +476,10 @@ describe("laws pattern-keys", () => {
         `the file has no kind's ending: give it the ending of a kind a web package opens (${webOpens}), and that kind's pattern key reaches it`
       )
       expect(exactAdvice({ target: "./src/Api.atoms.ts", dir: "packages/client", layer: "client" })).toBe(
-        "a client package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (8 to 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package"
+        `write the kind's one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src`
+      )
+      expect(exactAdvice({ target: "./src/Rows.rules.ts", dir: "packages/review", layer: "review" })).toBe(
+        "a review package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (the review region's is step 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package"
       )
     })
 
