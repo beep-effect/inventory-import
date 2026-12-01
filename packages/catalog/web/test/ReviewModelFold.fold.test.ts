@@ -1,7 +1,6 @@
 import { expect, it } from "@effect/vitest"
 import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -15,6 +14,8 @@ import * as Str from "effect/String"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -224,97 +225,103 @@ const patchesFor = (input: {
 }): Unit => {
   const byId = R.fromEntries(A.map(input.views, (view) => [view.row.id, view] as const))
   const decisionOf = (row: string): O.Option<ReviewDecision> => HashMap.get(input.decisions, row)
-  const order: Array<string> = []
-  let patches: Readonly<Record<string, Patch>> = {}
-  const set = (row: string, patch: Patch): void => {
-    if (!R.has(patches, row)) order.push(row)
-    patches = R.set(patches, row, patch)
-  }
-  const accept = (view: RowView): void => {
-    if (view.status !== "needs") return
+  const accept = (view: RowView): O.Option<Patch> =>
     O.map(
-      O.flatMap(view.problem, (problem) => problem.fix),
-      (fix) => {
-        const lift = A.some(view.row.applied, (applied) => applied.column === fix.column)
-        set(view.row.id, Patch.cases.accept.make({ kind: "accept", column: fix.column, lift }))
-      }
+      O.flatMap(
+        O.liftPredicate(view, (view) => view.status === "needs"),
+        (view) => O.flatMap(view.problem, (problem) => problem.fix)
+      ),
+      (fix) =>
+        Patch.cases.accept.make({
+          kind: "accept",
+          column: fix.column,
+          lift: A.some(view.row.applied, (applied) => applied.column === fix.column)
+        })
     )
-  }
-  const each = (rows: ReadonlyArray<string>, f: (view: RowView) => void): void => {
-    for (const row of rows) O.map(R.get(byId, row), f)
-  }
+  const each = (rows: ReadonlyArray<string>, patchOf: (view: RowView) => O.Option<Patch>): Unit =>
+    A.getSomes(A.map(rows, (row) => O.map(O.flatMap(R.get(byId, row), patchOf), (patch): Written => ({ row, patch }))))
+  const groupRows = (group: {
+    readonly rowIds: ReadonlyArray<string>
+    readonly except: ReadonlyArray<string> | undefined
+  }) =>
+    A.filter(group.rowIds, (row) => !O.exists(O.fromUndefinedOr(group.except), (excluded) => A.contains(excluded, row)))
+  const waiting = waitingGroups({ kind: O.none(), views: input.views })
   const leaving = Patch.cases.leaveOut.make({ kind: "leaveOut" })
-  Action.match(input.action, {
-    undo: () => undefined,
-    redo: () => undefined,
+  const candidates = Action.match(input.action, {
+    undo: (): Unit => A.empty(),
+    redo: (): Unit => A.empty(),
     accept: ({ rowIds }) => each(rowIds, accept),
     acceptGroup: ({ groupId, except }) =>
-      O.map(
-        A.findFirst(waitingGroups({ kind: O.none(), views: input.views }), (group) => group.id === groupId),
-        (group) =>
-          each(
-            A.filter(
-              group.rowIds,
-              (row) => !O.exists(O.fromUndefinedOr(except), (excluded) => A.contains(excluded, row))
-            ),
-            accept
-          )
+      O.match(
+        A.findFirst(waiting, (group) => group.id === groupId),
+        {
+          onNone: A.empty,
+          onSome: (group) => each(groupRows({ rowIds: group.rowIds, except }), accept)
+        }
       ),
     chooseGroup: ({ groupId, value, except }) =>
-      O.map(
-        A.findFirst(waitingGroups({ kind: O.none(), views: input.views }), (group) => group.id === groupId),
-        (group) =>
-          each(
-            A.filter(
-              group.rowIds,
-              (row) => !O.exists(O.fromUndefinedOr(except), (excluded) => A.contains(excluded, row))
-            ),
-            (view) => {
+      O.match(
+        A.findFirst(waiting, (group) => group.id === groupId),
+        {
+          onNone: A.empty,
+          onSome: (group) =>
+            each(groupRows({ rowIds: group.rowIds, except }), (view) => {
               const fix = O.flatMap(view.problem, (problem) => problem.fix)
               if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
               const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
-              set(view.row.id, typedIn(column, value))
-            }
-          )
+              return O.some(typedIn(column, value))
+            })
+        }
       ),
     keep: ({ rowId }) =>
-      each([rowId], (view) => {
-        if (view.status !== "needs") return
-        O.map(
-          O.flatMap(view.problem, (problem) => problem.rivals),
-          // The kept row's decision alone: nothing is written on a rival, which `review` leaves out by rule.
-          () => set(rowId, Patch.cases.keep.make({ kind: "keep" }))
-        )
-      }),
+      each([rowId], (view) =>
+        view.status === "needs"
+          ? O.map(
+              O.flatMap(view.problem, (problem) => problem.rivals),
+              () => Patch.cases.keep.make({ kind: "keep" })
+            )
+          : O.none()
+      ),
     leaveOut: ({ rowIds }) =>
-      each(rowIds, (view) => {
-        if (view.status === "out" || view.status === "stored" || view.status === "cannot") return
-        set(view.row.id, leaving)
-      }),
+      each(rowIds, (view) =>
+        O.liftPredicate(leaving, () => view.status !== "out" && view.status !== "stored" && view.status !== "cannot")
+      ),
     putBack: ({ rowId }) =>
-      O.map(decisionOf(rowId), (decision) => {
-        if (isLeftOut(decision.place)) set(rowId, Patch.cases.putBack.make({ kind: "putBack" }))
-      }),
+      O.toArray(
+        O.map(
+          O.filter(decisionOf(rowId), (decision) => isLeftOut(decision.place)),
+          () => ({
+            row: rowId,
+            patch: Patch.cases.putBack.make({ kind: "putBack" })
+          })
+        )
+      ),
     edit: ({ rowId, column, value }) =>
-      each([rowId], (view) => {
-        if (view.status === "stored" || view.status === "cannot") return
-        set(rowId, typedIn(column, value))
-      }),
+      each([rowId], (view) =>
+        view.status === "stored" || view.status === "cannot" ? O.none() : O.some(typedIn(column, value))
+      ),
     revert: ({ rowId, column }) =>
-      each([rowId], (view) => {
-        O.map(R.get(view.marks, column), (mark) => {
-          if (mark.by === "you" || view.status === "stored") return
-          set(rowId, Patch.cases.revert.make({ kind: "revert", column }))
-        })
-      }),
+      each([rowId], (view) =>
+        O.map(
+          O.filter(R.get(view.marks, column), (mark) => mark.by !== "you" && view.status !== "stored"),
+          () => Patch.cases.revert.make({ kind: "revert", column })
+        )
+      ),
     revertGroup: ({ groupId }) =>
-      O.map(
+      O.match(
         A.findFirst(appliedGroups(input.views), (group) => group.id === groupId),
-        (group) => {
-          for (const row of group.rowIds) set(row, Patch.cases.revert.make({ kind: "revert", column: group.column }))
+        {
+          onNone: A.empty,
+          onSome: (group) =>
+            A.map(group.rowIds, (row) => ({
+              row,
+              patch: Patch.cases.revert.make({ kind: "revert", column: group.column })
+            }))
         }
       )
   })
+  const order = A.dedupe(A.map(candidates, (entry) => entry.row))
+  const patches = R.fromEntries(A.map(candidates, ({ row, patch }) => [row, patch] as const))
   return A.getSomes(A.map(order, (row) => O.map(R.get(patches, row), (patch): Written => ({ row, patch }))))
 }
 
@@ -423,15 +430,16 @@ class ComparedRow extends S.Opaque<ComparedRow, { readonly brand: unique symbol 
 const regionTexts = (decisions: Readonly<Record<string, ReviewDecision>>) => textsOf(toServerDecisions(decisions))
 
 /** What a press sent: nothing, one row's act, or one group act. */
-type Sent = Data.TaggedEnum<{
-  readonly Nothing: {}
-  readonly RowAct: { readonly row: string; readonly change: number }
-  readonly GroupAct: { readonly step: string; readonly change: number }
-}>
-const Sent = Data.taggedEnum<Sent>()
+const Sent = S.TaggedUnion({
+  Nothing: {},
+  RowAct: { row: S.String, change: S.Int },
+  GroupAct: { step: S.String, change: S.Int }
+}).annotate({ identifier: "Sent", description: "What a model press sent to the server" })
+type Sent = typeof Sent.Type
 
 /** What an undo sent came to: taken, or refused with one of the two rejections a live screen can meet. */
-type Undid = "taken" | "GroupedAfter" | "NotYourStep"
+const Undid = LiteralKit(["taken", "GroupedAfter", "NotYourStep"])
+type Undid = typeof Undid.Type
 
 /** A level of a row's own history, as the screen received it, with the decision it is. */
 interface Held {
@@ -474,17 +482,20 @@ interface Seen {
  * Where a press is sent from: a screen that has every change; one that has all but the other person's last act
  * ("behindOne"); or one that has none of the other person's acts since its own presser's last change ("behindAll").
  */
-type Screen = "live" | "behindOne" | "behindAll"
+const Screen = LiteralKit(["live", "behindOne", "behindAll"])
+type Screen = typeof Screen.Type
 /** What the model answers a press from a screen that is behind: one of its refusals, or "no change". */
-type BehindAnswer =
-  | "GroupedSince"
-  | "DecidedSince"
-  | "PutBackSince"
-  | "NoLongerThere"
-  | "UndoneSince"
-  | "ReviewMovedOn"
-  | "NotYourStep"
-  | "NoChange"
+const BehindAnswer = LiteralKit([
+  "GroupedSince",
+  "DecidedSince",
+  "PutBackSince",
+  "NoLongerThere",
+  "UndoneSince",
+  "ReviewMovedOn",
+  "NotYourStep",
+  "NoChange"
+])
+type BehindAnswer = typeof BehindAnswer.Type
 
 const levelOf = (input: {
   readonly change: number
@@ -609,9 +620,9 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
    * Either holds only while the import's last change is the other person's: a screen is never behind its own act.
    */
   const staleFor = (actor: Actor, screen: Screen): O.Option<Seen> => {
-    if (screen === "live") return O.none()
+    if (Screen.is.live(screen)) return O.none()
     const since = A.takeWhile(A.reverse(history), (entry) => entry.by !== actor.memberId)
-    return O.map(screen === "behindOne" ? A.head(since) : A.last(since), (entry) => entry.before)
+    return O.map(Screen.is.behindOne(screen) ? A.head(since) : A.last(since), (entry) => entry.before)
   }
   const heldBack = (command: string, answer: BehindAnswer): void => {
     const key = `${command} ${answer}`
@@ -784,7 +795,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
         noChange += 1
         if (covered) noChangeCovered += 1
         steps.push(Story.then(Row.ref(`${importId}/${row}`)), Story.then(life))
-        return Sent.Nothing()
+        return Sent.cases.Nothing.make({})
       }
       recording(actor)
       changes += 1
@@ -819,7 +830,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
         )
       )
       own = R.set(own, row, A.append(stack, { level: levelOf({ change, by: actor.memberId, step, flags }), decision }))
-      return Sent.RowAct({ row, change })
+      return Sent.cases.RowAct.make({ row, change })
     })
   )
 
@@ -1017,7 +1028,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
       topGroup = change
       lastGroup = change
       touchedGroups = A.append(touchedGroups, step)
-      return Sent.GroupAct({ step, change })
+      return Sent.cases.GroupAct.make({ step, change })
     }, Effect.orDie)
   )
 
@@ -1094,7 +1105,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     decideGroup,
     /** Takes back what a press sent: a row's act by UndoRowStep.Command, a group act by UndoGroup.Command. */
     undo: (actor: Actor, step: string, sent: Sent, screen: Screen): Undid =>
-      Sent.$match(sent, {
+      Sent.match(sent, {
         Nothing: (): Undid => "taken",
         RowAct: ({ row, change }) => undoRow(actor, step, row, change, screen),
         GroupAct: (group) => undoGroup(actor, group.step, screen)
@@ -1417,7 +1428,7 @@ const liveReview = (input: {
         how.rows === "written"
           ? unit
           : A.filter(unit, (written) => !holdsAlready(HashMap.get(decisions, written.row), after(written)))
-      if (!A.isReadonlyArrayNonEmpty(sending)) return Sent.Nothing()
+      if (!A.isReadonlyArrayNonEmpty(sending)) return Sent.cases.Nothing.make({})
       if (isGroupAct(action, sending.length)) {
         return yield* input.side.decideGroup(partsOf(sending), { actor, step, screen: how.screen })
       }
@@ -1469,20 +1480,20 @@ const liveReview = (input: {
           action: pressed,
           ...checking
         })
-      let pressed: Pressed = { kind: "new", sent: Sent.Nothing(), answer: true, undid: "taken", rows: [] }
+      let pressed: Pressed = { kind: "new", sent: Sent.cases.Nothing.make({}), answer: true, undid: "taken", rows: [] }
       if (action.type === "undo") {
         O.map(O.all([A.last(person.undo), A.last(person.steps.undo)]), ([done, taken]) => {
           const answer = stands(rowsOf(taken), O.some(done.after))
           const undid = input.side.undo(actor, step, done.sent, how.screen)
           pressed = { kind: "undo", sent: done.sent, answer, undid, rows: A.map(done.unit, (w) => w.row) }
-          if (undid === "NotYourStep") {
+          if (Undid.is.NotYourStep(undid)) {
             people = R.set(people, actor.memberId, {
               ...person,
               undo: A.dropRight(person.undo, 1),
               steps: { ...person.steps, undo: A.dropRight(person.steps.undo, 1) }
             })
           }
-          if (undid === "taken") {
+          if (Undid.is.taken(undid)) {
             const out = actOn({ undo: [taken], redo: [] }, action)
             if (answer) {
               decisions = out.state.decisions
@@ -2084,10 +2095,10 @@ const howFor: {
   rows: Math.floor(pick / 1000) % 10 < 3 ? "written" : "changed",
   screen:
     people === "one" || Math.floor(pick / 10_000) % 10 >= 4
-      ? "live"
+      ? Screen.Enum.live
       : Math.floor(pick / 10_000) % 10 < 2
-        ? "behindOne"
-        : "behindAll"
+        ? Screen.Enum.behindOne
+        : Screen.Enum.behindAll
 }))
 
 /**
@@ -2144,9 +2155,9 @@ const walk: {
     const countAnswer = ({ kind, answer, undid }: Pick<Pressed, "kind" | "answer" | "undid">): void => {
       // One person's history is walked back in order: every undo and redo has an answer, and none is refused.
       if (people === "one" && (!answer || undid !== "taken")) refused.push(`${kind}: answer ${answer}, ${undid}`)
-      if (!answer && undid === "taken") noAnswer += 1
-      if (undid === "GroupedAfter") groupedAfter += 1
-      if (undid === "NotYourStep") notYourStep += 1
+      if (!answer && Undid.is.taken(undid)) noAnswer += 1
+      if (Undid.is.GroupedAfter(undid)) groupedAfter += 1
+      if (Undid.is.NotYourStep(undid)) notYourStep += 1
     }
     // The rows the other person's last press wrote or took back: with two people, two numbers in five press on one of
     // them when they press on one row, so presses meet on the same rows (a row act under a group just made, a group
@@ -2167,7 +2178,7 @@ const walk: {
           countAnswer({ kind, answer, undid })
           if (undid !== "taken") return
           if (kind === "redo") redos += 1
-          Sent.$match(sent, {
+          Sent.match(sent, {
             Nothing: () => undefined,
             RowAct: () => {
               if (kind === "undo") {
@@ -2644,7 +2655,7 @@ it.effect(
     const side = modelSide({ rows: rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching: walkStart.touching })
     const changeOf = (sent: Sent): number =>
-      Sent.$match(sent, { Nothing: () => 0, RowAct: ({ change }) => change, GroupAct: ({ change }) => change })
+      Sent.match(sent, { Nothing: () => 0, RowAct: ({ change }) => change, GroupAct: ({ change }) => change })
     // Dana types KG in row-1; Ana then sets the whole group to its proposal, row-1 included.
     const typed = yield* live.press(dana, {
       action: { type: "edit", rowId: "row-1", column: fieldTyped, value: "KG" },

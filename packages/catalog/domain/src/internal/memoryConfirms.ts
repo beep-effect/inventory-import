@@ -37,6 +37,7 @@ import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { takeBackCounts as sumTakeBackHistory } from "../Import/TakeBackHistory.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import type { Confirmed } from "../Import/values/Confirmed.value.ts"
+import { failedAction } from "../Import/values/FailedKind.value.ts"
 import { FailedWrite } from "../Import/values/FailedWrite.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import { TakeBackCounts } from "../Import/values/TakeBackCounts.value.ts"
@@ -62,6 +63,7 @@ export const memoryConfirms = ({
   | "commit"
   | "takeBack"
   | "failed"
+  | "confirmFailed"
   | "history"
   | "takeBackState"
   | "takeBackCounts"
@@ -433,6 +435,17 @@ export const memoryConfirms = ({
       return [true, { ...state, activity: A.append(state.activity, said) }]
     })
   })
+  // As the D1 store: the failed confirm's line, under the press's id, in the organization.
+  const confirmFailed: ImportStoreShape["confirmFailed"] = (input) =>
+    Effect.map(Ref.get(ref), (state) =>
+      A.some(
+        state.activity,
+        (line) =>
+          line.organizationId === input.organizationId &&
+          line.id === input.confirm &&
+          line.action === failedAction.confirm
+      )
+    )
   const history: ImportStoreShape["history"] = dual(2, (self: string, organizationId: OrganizationId) =>
     historyIn(organizationId, self)
   )
@@ -492,6 +505,7 @@ export const memoryConfirms = ({
     commit,
     takeBack,
     failed,
+    confirmFailed,
     history,
     takeBackState,
     takeBackCounts,

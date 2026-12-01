@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -18,10 +19,14 @@ import { decisionFromFlags, decisionToFlags } from "@inventory/catalog-contract/
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import {
+  StoredChoiceKind,
+  storedKeep,
+  storedReplace
+} from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
 import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
@@ -90,10 +95,19 @@ const toFix: {
  */
 export const storedChoice = "storedItem"
 
+/** The answers a person gives to a stored item that differs: keep it, or replace it with the file's row. */
+export const StoredAnswer = StoredChoiceKind.pick(["keep", "replace"])
+/** One of the two `StoredAnswer` names. */
+export type StoredAnswer = typeof StoredAnswer.Type
+
+/** Whether a value the region holds under `storedChoice` is a keep-or-replace answer. */
+export const isStoredAnswer = S.is(StoredAnswer)
+
+// Read by any choice's value (`Problem.choices`), so keyed by text; each answer has its words.
 const storedWords: Readonly<Record<string, string>> = {
   keep: "Keep the stored item",
   replace: "Replace it with this row"
-}
+} satisfies Record<StoredAnswer, string>
 
 /**
  * The values a person picks from when a cell has to be one of a short list and no rule has a reading of it: the
@@ -237,8 +251,6 @@ export const toRegionRows: {
   A.map(current.rows, (row) => toRegionRow(row, decisions))
 )
 
-const isStoredChoice = (value: string): value is "keep" | "replace" => value === "keep" || value === "replace"
-
 /**
  * The region's decisions as the server takes them: the region's `ReviewDecision` as the flags the server stores, and a
  * keep-or-replace answer moved from the typed values (`edits[storedChoice]`) to `stored`, where the review reads it.
@@ -246,12 +258,12 @@ const isStoredChoice = (value: string): value is "keep" | "replace" => value ===
 export const toServerDecision = (decision: ReviewDecision): RowDecision => {
   // Decode the review library's encoded flags once, so edited fields are required from here on.
   const row = decisionFromFlags(toFlags(decision))
-  return O.match(O.filter(R.get(decision.edits, storedChoice), isStoredChoice), {
+  return O.match(O.filter(R.get(decision.edits, storedChoice), isStoredAnswer), {
     onNone: () => row,
     onSome: (answer) => ({
       ...row,
       edits: R.remove(row.edits, storedChoice),
-      stored: answer === "keep" ? storedKeep : storedReplace
+      stored: StoredAnswer.match(answer, { keep: () => storedKeep, replace: () => storedReplace })
     })
   })
 }
@@ -299,22 +311,11 @@ const layout: Record<Field, Omit<Parameters<typeof ReviewColumn.make>[0], "id" |
   description: { display: identity, size: "fill", width: O.some(200), hidden: true }
 }
 
+// The fields in the screens' order, the name moved first and the description last: a new field gets a column.
 const order: ReadonlyArray<Field> = [
-  "name",
-  "sku",
-  "category",
-  "uom",
-  "unitCost",
-  "quantityOnHand",
-  "reorderPoint",
-  "isActive",
-  "lotTracked",
-  "tags",
-  "firstReceivedOn",
-  "discontinuedOn",
-  "dimensions",
-  "vendors",
-  "description"
+  Field.Enum.name,
+  ...A.filter(fields, (field) => !Field.is.name(field) && !Field.is.description(field)),
+  Field.Enum.description
 ]
 
 /** Three values of a file column, for the person choosing which column feeds a field. */

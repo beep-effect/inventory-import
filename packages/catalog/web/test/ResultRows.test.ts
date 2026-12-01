@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 
 import { vi } from "vitest"
 
@@ -19,9 +20,9 @@ import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportRe
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { importView } from "@inventory/catalog-web/Imports"
 import { shownRows } from "@inventory/catalog-web/ResultStep"
-import { settle, testTime } from "@inventory/client/TestWorld"
+import { settle } from "@inventory/client/TestWorld"
 
-import { importId, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { importId, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
 
 // The step's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.
 vi.hoisted(() => {
@@ -35,7 +36,7 @@ vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefi
 describe("the Result step's rows", () => {
   it.effect(
     "are worked out once for an answer, however often the import is asked again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const rows = [
         RowOutcome.cases.created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" }),
         RowOutcome.cases.notImported.make({
@@ -67,10 +68,8 @@ describe("the Result step's rows", () => {
       })
       let asked = 0
       // On the test's clock: the answers are given at once, and `settle` lets the reads finish with time standing still.
-      const time = yield* testTime
-      const registry = registryFor({
+      const registry = yield* registryOnTestClock({
         ...registryStart,
-        time: O.some(time),
         endpoints: {
           imports: {
             get: () =>
@@ -97,6 +96,64 @@ describe("the Result step's rows", () => {
       expect(asked).toBe(3)
       expect(registry.get(shownRows(importId))).toBe(first)
       expect(worked).toBe(before)
+    })
+  )
+  it.effect(
+    "shows taken-back rows ahead of left-out rows, and all rows when none were left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const takenBack = RowOutcome.cases.takenBack.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
+      const notImported = RowOutcome.cases.notImported.make({
+        rowNumber: 3,
+        part: O.none(),
+        sku: "NUT",
+        name: "Hex nut",
+        reason: "Cost is missing.",
+        decidedBy: DecidedBy.cases.nobody.make({})
+      })
+      const created = RowOutcome.cases.created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
+      const already = RowOutcome.cases.already.make({
+        rowNumber: 3,
+        part: O.none(),
+        sku: "NUT",
+        name: "Hex nut",
+        reason: "Already stored."
+      })
+      const result = ImportResult.make({
+        importedBy: "Dana Whitfield",
+        importedAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
+        created: 0,
+        updated: 0,
+        already: 0,
+        notImported: 1,
+        takenBack: 1,
+        fixed: { rows: 0, cells: 0 },
+        rows: [takenBack, notImported]
+      })
+      const withdrawn = viewAt({ revision: 4, status: "takenBack", result: O.some(result) })
+      const clean = viewAt({
+        revision: 5,
+        status: "imported",
+        result: O.some(
+          ImportResult.make({
+            ...result,
+            created: 1,
+            already: 1,
+            takenBack: 0,
+            notImported: 0,
+            rows: [created, already]
+          })
+        )
+      })
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: { imports: { get: () => Effect.succeed(withdrawn) } }
+      })
+      registry.mount(shownRows(importId))
+      yield* settle
+      expect(registry.get(shownRows(importId))).toEqual([takenBack])
+      registry.set(importView(importId), clean)
+      yield* settle
+      expect(registry.get(shownRows(importId))).toEqual([created, already])
     })
   )
 })

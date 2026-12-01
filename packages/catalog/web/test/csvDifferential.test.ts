@@ -12,27 +12,15 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { readCsv } from "@inventory/catalog-web/SpreadsheetCsv"
 
 import { csvCorpus } from "./csvCorpus.ts"
-import { readBytes, readText } from "./support/fixture.ts"
+import { Json, asRecorded, readBytes, readText } from "./support/fixture.ts"
 
 const pieces = [5, 37, 64, 255, 1000, 4096, 256 * 1024]
-const Json = S.fromJsonString(S.Unknown)
 const expectedUrl = (name: string) => new URL(`./fixtures/csv-expected/${name}.json`, import.meta.url)
-
-// Compare the historical wire form, where empty Row keys stay omitted.
-const plain = (result: Result.Result<SpreadsheetTable, unknown>) =>
-  result.pipe(
-    Result.match({
-      onSuccess: (table) => Effect.map(S.encodeEffect(SpreadsheetTable)(table), (table) => ({ table })),
-      onFailure: (problem) => Effect.succeed({ problem: problem })
-    })
-  )
 
 describe("@beep/csv reads every CSV as the papaparse reader did", () => {
   for (const { name, bytes } of csvCorpus(readBytes)) {
@@ -44,8 +32,7 @@ describe("@beep/csv reads every CSV as the papaparse reader did", () => {
           const next = yield* readCsv({ fileName: name, bytes, notes: [], pieceChars, onProgress: () => {} }).pipe(
             Effect.result
           )
-          const nextText = yield* next.pipe(plain, Effect.flatMap(S.encodeEffect(Json)))
-          const nextJson = yield* S.decodeEffect(Json)(nextText)
+          const nextJson = yield* asRecorded(next)
           expect(nextJson, `${name} in pieces of ${pieceChars}`).toEqual(expected)
         }
       })

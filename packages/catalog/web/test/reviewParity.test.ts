@@ -23,7 +23,6 @@ import {
   recheckRow,
   review
 } from "@inventory/catalog-domain/Review/Review.rules"
-import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import {
   regionKinds,
   storedChoice,
@@ -32,7 +31,6 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import type { Outcome } from "@inventory/review/ReviewDraft"
 import { fixableBy } from "@inventory/review/ReviewDraft"
 import {
@@ -56,20 +54,10 @@ import { cost } from "./support/cost.ts"
 // region's own logic (src/web/components/review). These must agree, or the button would say "Import 9 items" and
 // the server would write a different number. This test drives the region's logic the way the screen does, through
 // the same adapter, and compares the two after every step.
-import { readBytes } from "./support/fixture.ts"
+import { sample, stage } from "./support/files.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
-
-/** A file from `public/samples/`, as the browser would hold it after the person chose it. */
-const sample = (name: string): File =>
-  new File([readBytes(new URL(`./fixtures/samples/${name}`, import.meta.url))], name)
-
-/** Reads and stages a file exactly as the upload screen does. */
-const stage = (file: File): Effect.Effect<StagedTable> =>
-  Effect.orDie(
-    Effect.map(readSpreadsheet({ onProgress: () => {}, sheet: O.none(), file }), (table) => stageTable({ table }))
-  )
 
 type Screen = {
   readonly derive: () => {

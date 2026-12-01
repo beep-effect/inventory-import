@@ -19,17 +19,11 @@ import { keptFor } from "./Notices.data.ts"
 import { Notice } from "./values/Notice.value.ts"
 import type { NoticesKept } from "./values/NoticesKept.value.ts"
 
-/** The member a record is kept for. */
-export interface Member {
-  readonly organizationId: string
-  readonly id: string
-}
-
 /** Where one tab's notices for a member are kept in this browser. */
 export const keyOf: {
-  (tab: string): (of: Member) => string
-  (of: Member, tab: string): string
-} = dual(2, (of: Member, tab: string): string =>
+  (tab: string): (of: DraftState.MemberRef) => string
+  (of: DraftState.MemberRef, tab: string): string
+} = dual(2, (of: DraftState.MemberRef, tab: string): string =>
   progressKey({ organizationId: of.organizationId, memberId: of.id, screen: `notices:${tab}` })
 )
 
@@ -38,7 +32,7 @@ export const listOf = (stored: NoticesKept): ReadonlyArray<Notice> =>
   O.match(stored, { onNone: A.empty, onSome: identity })
 
 /** True for a notice of rows that were only to be named. */
-const isNamed = (one: Notice): boolean => Notice.guards.TakenUp(one) && O.contains(one.named, true)
+const isNamed = (one: Notice): boolean => Notice.guards.TakenUp(one) && one.named
 
 /** True for two notices about the same import that say the same thing happened to it. */
 export const sameNotice: {
@@ -54,10 +48,7 @@ export const sameNotice: {
 
 /** A removed import's complete naming, supplying older missing comparisons through the Named maker. */
 export const namedIn = ({ beside, rows, theirs }: Notice.Removed): DraftState.Named =>
-  O.match(theirs, {
-    onNone: () => DraftState.Named.make({ rows, beside }),
-    onSome: (theirs) => DraftState.Named.make({ rows, beside, theirs })
-  })
+  DraftState.Named.make({ rows, beside, theirs })
 
 /** Two notices of the same thing as one: the rows of both, and the file's name where either knows it. */
 const together: {
@@ -66,11 +57,11 @@ const together: {
 } = dual(2, (before: Notice, now: Notice): Notice => {
   const fileName = O.orElse(now.fileName, () => before.fileName)
   if (Notice.guards.TakenUp(before) && Notice.guards.TakenUp(now)) {
-    return { ...now, fileName, rows: A.dedupe([...before.rows, ...now.rows]) }
+    return Notice.cases.TakenUp.make({ ...now, fileName, rows: A.dedupe([...before.rows, ...now.rows]) })
   }
   if (Notice.guards.Removed(before) && Notice.guards.Removed(now)) {
     const named = eachOnce([namedIn(before), namedIn(now)])
-    return { ...now, fileName, ...named, theirs: O.some(named.theirs) }
+    return Notice.cases.Removed.make({ ...now, fileName, ...named, theirs: named.theirs })
   }
   return now
 })
@@ -101,7 +92,7 @@ export const noticeWords = (notice: Notice): { readonly title: string; readonly 
   Notice.match(notice, {
     TakenUp: ({ fileName, named, rows }) => {
       const one = rows.length === 1
-      const what = O.contains(named, true)
+      const what = named
         ? `your ${one ? "decision was" : "decisions were"} not part of the import that was confirmed, and another tab of yours names ${one ? "it" : "them"} now`
         : `another tab of yours has your ${one ? "decision" : "decisions"} now, and this tab no longer does`
       return {

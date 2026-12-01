@@ -22,8 +22,8 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import { step } from "../../src/Draft.rules.ts"
-import type { Draft, LinePick, Named, RowChanges, Side } from "../../src/Draft.state.ts"
-import { DraftEffect, DraftEvent, Keep, Said, over, sameDecision } from "../../src/Draft.state.ts"
+import type { Draft, RowChanges, Side } from "../../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, LinePick, Named, Said, over, sameDecision } from "../../src/Draft.state.ts"
 import { linesShown, shown } from "../../src/internal/draftHolds.ts"
 import { waiting } from "../../src/internal/draftSends.ts"
 import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"
@@ -294,15 +294,18 @@ export const arrive: {
   sees(world, view.decisions)
   dispatchIn(
     world,
-    DraftEvent.ViewArrived({
-      revision: view.revision,
-      decisions: view.decisions,
-      open: view.open,
-      confirms: view.confirms,
-      waiting: isWaiting,
-      matches: [view.matchedAt],
-      takenBack: view.takenBack
-    })
+    DraftEvent.cases.ViewArrived.make(
+      {
+        revision: view.revision,
+        decisions: view.decisions,
+        open: view.open,
+        confirms: view.confirms,
+        waiting: isWaiting,
+        matches: [view.matchedAt],
+        takenBack: view.takenBack
+      },
+      { disableChecks: true }
+    )
   )
 })
 
@@ -377,14 +380,14 @@ const perform: {
   (effect: DraftEffect): (world: World) => void
   (world: World, effect: DraftEffect): void
 } = dual(2, (world: World, effect: DraftEffect): void =>
-  DraftEffect.$match(effect, {
+  DraftEffect.match(effect, {
     Say: ({ what }) => {
       updateWorld(world, { said: world.current.said + 1 })
-      if (Said.$is("Outlived")(what)) names(world, what)
+      if (Said.guards.Outlived(what)) names(world, Named.make(what))
     },
     Send: ({ delta, id, madeOn, over: names }) => {
       // One save at a time, never beside a confirm, under an id of its own, of the person's own rows.
-      expect(O.isNone(world.current.confirm), "a save beside a confirm").toBe(true)
+      assertTrue(O.isNone(world.current.confirm), "a save beside a confirm")
       expect(
         A.some(world.current.saves, (save) => save.id === id),
         "two saves under one id"
@@ -474,7 +477,7 @@ export const names: {
   })
 })
 
-export const elsewhere = DraftEvent.$match({
+export const elsewhere = DraftEvent.match({
   Opened: () => false,
   Left: () => false,
   TakenUp: () => true,
@@ -508,13 +511,13 @@ export const dispatchIn: {
     onNone: () => {},
     onSome: () => {
       if (
-        !DraftEvent.$is("Decided")(event) &&
+        !DraftEvent.guards.Decided(event) &&
         before.onScreen &&
         stepped.draft.onScreen &&
         !Eq.equals(shown(before), shown(stepped.draft))
       ) {
         expect(
-          A.some(stepped.effects, DraftEffect.$is("Restart")),
+          A.some(stepped.effects, DraftEffect.guards.Restart),
           `what the screen shows changed without the person (${Formatter.format(event)}), and the region was not told`
         ).toBe(true)
       }
@@ -523,7 +526,7 @@ export const dispatchIn: {
   // "Updated with what changed on another screen" is said only of another's change: never of a refusal, a close, the
   // person's own pick or confirm, or a draft let go while nobody looked.
   for (const effect of stepped.effects) {
-    if (DraftEffect.$is("Restart")(effect) && effect.announce) {
+    if (DraftEffect.guards.Restart(effect) && effect.announce) {
       expect(elsewhere(event) && O.isSome(stepped.draft.held), `${Formatter.format(event)} was said as elsewhere`).toBe(
         true
       )
@@ -696,7 +699,7 @@ export const isCurrent: {
  * the view the tab holds at once).
  */
 export const comeBack = (world: World): void => {
-  dispatchIn(world, DraftEvent.Opened({ kept: O.none() }))
+  dispatchIn(world, DraftEvent.cases.Opened.make({ kept: O.none() }))
   O.map(world.current.view, (view) => arrive(world, view, O.isSome(world.current.read)))
 }
 
@@ -716,7 +719,7 @@ export const settles: {
         // This tab's decision of the row is on its way: the machine takes no pick of the row until it is answered.
         if (O.exists(world.current.draft.flight, (flight) => R.has(flight.rows, rowId))) return
         const on = (value: Value): boolean => A.some(line.sides, (side) => isPartOf(value, side.decision))
-        Keep.$match(keep, {
+        Keep.match(keep, {
           Theirs: () => {
             updateWorld(world, {
               facts: A.filter(world.current.facts, (fact) => !(fact.row === rowId && on(fact.value)))
@@ -782,7 +785,7 @@ export const settles: {
       })
     }
   })
-  dispatchIn(world, DraftEvent.Settled({ picks }))
+  dispatchIn(world, DraftEvent.cases.Settled.make({ picks }))
 })
 
 /** What the draft knows the server to hold. */
@@ -805,7 +808,7 @@ export const pickOn: {
     onSome: (line) => {
       const { actions } = lineWords({ rowId: row, line, canDecide: true })
       const action = which === "theirs" ? A.last(actions) : A.get(actions, which === "first" ? 0 : 1)
-      return O.match(action, { onNone: A.empty, onSome: (one) => [{ rowId: row, keep: one.keep }] })
+      return O.match(action, { onNone: A.empty, onSome: (one) => [LinePick.make({ rowId: row, keep: one.keep })] })
     }
   })
 )

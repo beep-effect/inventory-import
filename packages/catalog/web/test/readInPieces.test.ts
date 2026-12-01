@@ -15,7 +15,6 @@ import * as O from "effect/Option"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ReadProgress } from "@inventory/catalog-web/Spreadsheet"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
-import { UploadState, progressOf, rowsOf } from "@inventory/catalog-web/UploadMachine"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk"
 import type { FileMoved } from "@inventory/client/File"
 
@@ -38,18 +37,12 @@ describe("reading CSV text in pieces", () => {
       for (const [before, after] of A.zip(reports, A.drop(reports, 1))) {
         expect(after.rowsRead).toBeGreaterThanOrEqual(before.rowsRead)
       }
-      for (const report of reports) {
-        const { done, total } = progressOf({
-          state: UploadState.cases.Reading.make({
-            fileName: "big.csv",
-            rowsRead: report.rowsRead,
-            rows: rowsOf({ ...report, rowsAbout: O.fromNullOr(report.rowsAbout) })
-          })
-        })
-        O.match(total, {
-          onNone: () => expect(done).toBeLessThanOrEqual(Infinity),
-          onSome: (total) => expect(done).toBeLessThanOrEqual(total)
-        })
+      const intermediate = A.take(reports, reports.length - 1)
+      expect(A.some(intermediate, (report) => report.rowsRead > 0)).toBe(true)
+      for (const report of intermediate) {
+        expect(report.exact).toBe(false)
+        expect(report.rowsAbout).not.toBeNull()
+        expect(report.rowsAbout).toBeGreaterThanOrEqual(report.rowsRead)
       }
       // Rows of the file: the heading and 40,000 rows, not the empty record after the last line break.
       const last = reports[reports.length - 1]

@@ -8,6 +8,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
@@ -20,9 +23,11 @@ import {
   ShowChange,
   SortChange
 } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
-import type { ViewState } from "@inventory/catalog-web/TableViewState"
 import {
+  Patch,
+  Sort,
   ViewFilter,
+  ViewState,
   applyAll,
   overtaken,
   revert,
@@ -78,13 +83,13 @@ const records: ColumnCatalog = [
   )
 ]
 
-const opened: ViewState = { sorting: [], filters: [], visibility: { note: false }, search: "" }
-const before: ViewState = {
-  sorting: [{ id: "code", desc: false }],
+const opened = ViewState.make({ sorting: [], filters: [], visibility: { note: false }, search: "" })
+const before = ViewState.make({
+  sorting: [Sort.make({ id: "code", desc: false })],
   filters: [ViewFilter.make({ id: "code", value: "BRK-", variant: "text", operator: "iLike", filterId: "code-0" })],
   visibility: { note: false },
   search: ""
-}
+})
 const changes: ReadonlyArray<ViewChange> = [
   SortChange.make({ kind: "sort", column: "name", direction: "desc" }),
   FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }),
@@ -135,7 +140,7 @@ describe("applying an answer to a table's view", () => {
 
 describe("a search the assistant puts in the box", () => {
   it("is listed, and removing it gives the box back what it held before", () => {
-    const searching: ViewState = { ...before, search: "bracket" }
+    const searching = ViewState.make({ ...before, search: "bracket" })
     const search: ViewChange = SearchChange.make({ kind: "search", text: "steel brackets" })
     const after = applyAll({ state: searching, changes: [search], columns: records, opened })
     expect(after.state.search).toBe("steel brackets")
@@ -189,5 +194,52 @@ describe("taking a change back", () => {
       { ...removedFirst, removed: false }
     ])
     expect(kept.sorting).toEqual([{ id: "name", desc: false }])
+  })
+})
+
+it.effect(
+  "restores old filter patches with the same precedence and keeps an isBetween filter on the wire",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const range = {
+      id: "code",
+      value: ["1", "3"],
+      variant: "number",
+      operator: "isBetween",
+      filterId: "code-0"
+    } as const
+    const column = { column: "code", columnFilters: [range] }
+    const asserts = new TestSchema.Asserts(Patch)
+    const decode = asserts.decoding()
+    const restore = Patch.to.schema.fields.filterRestore.schema
+    const decoded = Patch.make({
+      filterRestore: restore.cases.Column.make({ column: "code", filters: [ViewFilter.make(range)] })
+    })
+    const all = Patch.make({ filterRestore: restore.cases.All.make({ filters: [] }) })
+    const partial = Patch.make({
+      filterRestore: restore.cases.Column.make({ column: "code", filters: [] })
+    })
+    yield* decode.succeedEffect(column, decoded)
+    yield* asserts.encoding().succeedEffect(decoded, column)
+    yield* decode.succeedEffect({ ...column, filters: [] }, all)
+    yield* asserts.encoding().succeedEffect(all, { filters: [] })
+    yield* decode.succeedEffect({ column: "code" }, partial)
+    yield* decode.succeedEffect({ columnFilters: [range] }, Patch.make({}))
+    expect(revert(before, decoded).filters).toEqual([ViewFilter.make(range)])
+    expect(revert(before, all).filters).toEqual([])
+    expect(revert(before, partial).filters).toEqual([])
+    expect(revert(before, Patch.make({})).filters).toEqual(before.filters)
+  })
+)
+
+it("describes the three optional arrays in the encoded patch schema", () => {
+  const document = S.toJsonSchemaDocument(Patch)
+  expect(document.schema).toMatchObject({
+    properties: {
+      sorting: { allOf: [{ description: "The previous order of the table" }] },
+      columnFilters: { allOf: [{ description: "The previous filters on the column named by this patch" }] },
+      filters: {
+        allOf: [{ description: "The previous filters on all columns, which take precedence over one column" }]
+      }
+    }
   })
 })

@@ -16,13 +16,15 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { toast } from "sonner"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
-import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { RowOutcome, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
@@ -62,7 +64,11 @@ import { OutcomePill, Text, download, importWords, notImportedColumn, when } fro
 import { leftOverLines } from "./internal/leftOver.ts"
 import { importAddress } from "./internal/route.ts"
 
-type Filter = "all" | RowOutcome["outcome"]
+/** The rows the result shows: all of them, or those of one outcome. */
+const Filter = LiteralKit(["all", ...OutcomeKind.literals]).annotate({
+  description: "The rows the result shows: all, or those of one outcome"
+})
+type Filter = typeof Filter.Type
 
 const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
   { id: "name", label: "Name", width: 300, cell: (row) => <Text value={row.name} />, sort: (row) => row.name },
@@ -79,7 +85,7 @@ const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
     blank: (row) => O.match(outcomeReasonOf(row), { onNone: () => true, onSome: Str.isEmpty }),
     // Why, for a row that was already there or not imported; and who left it out, when someone did.
     cell: (row) =>
-      row.outcome === "notImported" && row.decidedBy.kind === "person"
+      RowOutcome.guards.notImported(row) && row.decidedBy.kind === "person"
         ? `${row.reason} (${O.match(row.decidedBy.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`
         : O.match(outcomeReasonOf(row), { onNone: () => null, onSome: (reason) => reason })
   },
@@ -178,7 +184,11 @@ const filterOf = (input: {
   O.match(input.chosen, {
     onSome: (chosen) => chosen,
     onNone: () =>
-      input.view.status === "takenBack" ? "takenBack" : input.result.notImported > 0 ? "notImported" : "all"
+      input.view.status === "takenBack"
+        ? Filter.Enum.takenBack
+        : input.result.notImported > 0
+          ? Filter.Enum.notImported
+          : Filter.Enum.all
   })
 
 /**
@@ -197,7 +207,7 @@ export const shownRows = perKey((id: ImportId) =>
         onNone: A.empty,
         onSome: ({ view, result }) => {
           const filter = filterOf({ view, result, chosen: get(chosenFilter(id)) })
-          return A.filter(result.rows, (row) => filter === "all" || row.outcome === filter)
+          return A.filter(result.rows, (row) => Filter.is.all(filter) || row.outcome === filter)
         }
       }
     )

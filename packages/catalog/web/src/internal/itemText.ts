@@ -6,10 +6,12 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -148,7 +150,47 @@ export const vendorsText = (vendors: ReadonlyArray<VendorShown>): string => {
 
 /** The cell's JSON, or nothing where it is not JSON: the cell then stays as the file has it. */
 const parsed = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
-const isObject = P.isObject
+const DisplayUnit = S.Unknown.pipe(
+  S.decodeTo(
+    S.String,
+    SchemaTransformation.transform({
+      decode: (unit: unknown) => (P.isString(unit) ? unit : "cm"),
+      encode: (unit: string): unknown => unit
+    })
+  ),
+  S.withDecodingDefaultTypeKey(Effect.succeed("cm"))
+)
+
+const DisplayMeasurement = S.declare(P.isNumber, {
+  description: "A JSON number as the file supplied it, including overflow to infinity"
+})
+
+class DisplayDimensions extends S.Opaque<DisplayDimensions, { readonly brand: unique symbol }>()(
+  S.Struct({
+    length: DisplayMeasurement,
+    width: DisplayMeasurement,
+    height: DisplayMeasurement,
+    unit: DisplayUnit
+  }).annotate({ description: "Dimensions with numbers and any named unit for display" })
+) {}
+
+class DisplayVendor extends S.Opaque<DisplayVendor, { readonly brand: unique symbol }>()(
+  S.Struct({
+    vendor_name: S.String,
+    is_preferred: S.Unknown.pipe(
+      S.decodeTo(
+        S.Boolean,
+        SchemaTransformation.transform({
+          decode: (flag: unknown) => flag === true,
+          encode: (flag: boolean): unknown => flag
+        })
+      ),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
+    )
+  }).annotate({ description: "A vendor's name and exact preference for display" })
+) {}
+
+const DisplayVendors = S.NonEmptyArray(DisplayVendor)
 
 /**
  * A file's dimensions cell (JSON in one cell) as the Items table shows dimensions. A cell that is not three numbers
@@ -157,14 +199,7 @@ const isObject = P.isObject
  * @example dimensionsCellText('{"length":97.4,"width":6.9,"height":4.4,"unit":"cm"}') // "97.4 × 6.9 × 4.4 cm"
  */
 export const dimensionsCellText = (text: string): string =>
-  O.match(O.filter(parsed(text), isObject), {
-    onNone: () => text,
-    onSome: (value) => {
-      const { length, width, height, unit } = value
-      if (typeof length !== "number" || typeof width !== "number" || typeof height !== "number") return text
-      return dimensionsText({ length, width, height, unit: typeof unit === "string" ? unit : "cm" })
-    }
-  })
+  O.match(S.decodeOption(S.fromJsonString(DisplayDimensions))(text), { onNone: () => text, onSome: dimensionsText })
 
 /**
  * A file's vendors cell (a JSON list in one cell) as the Items table shows vendors. A cell that was cut off says so,
@@ -188,14 +223,17 @@ export const vendorsCellText = (text: string): string =>
           ? `Cut off · ${A.join(names, ", ")}`
           : text
       },
-      onSome: (values) => {
-        const vendors: Array<VendorShown> = []
-        for (const entry of values) {
-          if (!isObject(entry) || typeof entry["vendor_name"] !== "string") return text
-          vendors.push({ name: entry["vendor_name"], preferred: entry["is_preferred"] === true })
-        }
-        return A.isReadonlyArrayEmpty(vendors) ? text : vendorsText(vendors)
-      }
+      onSome: (values) =>
+        O.match(S.decodeUnknownOption(DisplayVendors)(values), {
+          onNone: () => text,
+          onSome: (vendors) =>
+            vendorsText(
+              A.map(vendors, ({ vendor_name, is_preferred }) => ({
+                name: vendor_name,
+                preferred: is_preferred
+              }))
+            )
+        })
     }
   )
 

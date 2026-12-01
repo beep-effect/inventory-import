@@ -317,6 +317,16 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
     ).pipe(Layer.provide(SessionSaidPerCall))
 }
 
+/**
+ * Names, on the request that sends a command, the flow the command starts: `domain.correlation_id`, the key the domain
+ * library writes on every span of a flow (the command's, and the separate traces of the saga, policy and projection it
+ * leads to), set to the id the send carries. The site never provides the library's flow, so the command's own id is
+ * the flow's (`correlationFor`, Telemetry.ts of `@alchemy.run/domain`), and one search by it finds the person's request
+ * and every write it led to. Written on the request's own span and the send's (`Span.onRequest`).
+ */
+export const namesFlow = (commandId: string): Effect.Effect<void> =>
+  Span.onRequest({ "domain.correlation_id": commandId })
+
 /** How long a request is kept for the background work it started: the platform's own limit after an answer. */
 const settleLimit = Duration.seconds(30)
 
@@ -413,6 +423,7 @@ export const StageUploadOverCatalog = Layer.effect(
       const headers = O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
       const server = yield* models.catalogServer
       const member = yield* models.catalogMember
+      yield* namesFlow(upload.id)
       const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] }))).pipe(
         Effect.orDie
       )
@@ -646,13 +657,30 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.provideService(ItemRowStore, itemRows),
         Effect.catchTag("Invariant", Effect.die)
       )
+      yield* namesFlow(commandId)
       const receipt = yield* server.ConfirmImport(command, { commandId, headers }).pipe(
         Effect.catchIf(S.is(ConfirmRefusal), Effect.fail, Effect.die),
         Effect.tapErrorTag("NotOpen", (refused) =>
           disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } })
+        ),
+        Effect.asSome,
+        // Closed by this press's own confirm, whose D1 write has not landed, or by another press's whose write is known
+        // to have failed (its "Import failed, nothing was written" line is stored): D1 writes this press now. Closed by
+        // another press's still being written (two tabs at once): this one is refused, and D1 writes only the press the
+        // model took (Benjamin, 2026-11-30, "Of two confirms at once, only the model's press is written").
+        Effect.catchTag("NotOpen", (refused) =>
+          Effect.flatMap(heldNow({ importId, headers }), (held) => {
+            const standing = O.flatMap(O.filter(held, ImportState.guards.Imported), (state) => state.confirmedPlan)
+            if (O.contains(standing, commandId)) return Effect.succeedNone
+            if (O.isNone(standing)) return Effect.fail(refused)
+            return Effect.flatMap(
+              imports.confirmFailed({ confirm: standing.value, organizationId: actor.organizationId }),
+              (failedBefore) => (failedBefore ? Effect.succeedNone : Effect.fail(refused))
+            )
+          })
         )
       )
-      yield* settled({ importId, commits: receipt.commits, headers })
+      if (O.isSome(receipt)) yield* settled({ importId, commits: receipt.value.commits, headers })
     }, Effect.scoped)
 
     const takeBack: ImportCommandsShape["takeBack"] = Effect.fn("ImportCommands.takeBack")(function* ({
@@ -663,6 +691,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
     }): Effect.fn.Return<void, TakeBackRefused, Scope.Scope> {
       const headers = yield* headersNow
       const server = yield* models.catalogServer
+      yield* namesFlow(commandId)
       const receipt = yield* server
         .TakeBackImport(
           { importId, seen, kept: counts.kept, keptReplaced: counts.keptReplaced },
@@ -692,6 +721,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const headers = yield* headersNow
       const member = yield* models.catalogMember
       const seen = yield* lastChange({ importId, headers })
+      yield* namesFlow(commandId)
       const receipt = yield* member
         .ReopenImport({ importId, seen }, { commandId, headers })
         .pipe(Effect.catchIf(S.is(ReopenRefusal), Effect.fail, Effect.die))
@@ -705,6 +735,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
     }): Effect.fn.Return<void, RemoveRefused, Scope.Scope> {
       const headers = yield* headersNow
       const server = yield* models.catalogServer
+      yield* namesFlow(commandId)
       const receipt = yield* server.RemoveImport({ importId, seen }, { commandId, headers }).pipe(
         Effect.catchIf(S.is(RemoveRefusal), Effect.fail, Effect.die),
         // The endpoint asked D1 first: it holds the import open, with no confirm standing and no item in force.

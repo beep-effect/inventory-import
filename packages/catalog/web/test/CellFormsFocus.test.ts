@@ -4,18 +4,24 @@
  * line included. Each form is opened with the handlers `useForm` gives (`saving`, with the panel's `save` as
  * `onDone`) and Save is pressed through the definition's `press` atom, as the popover's `useSave` presses it. Node has
  * no document, so where the popover is drawn is a stand-in: its first marked box is the first box in drawing order
- * that TanStack holds a problem for, and focusing it is written down.
+ * that TanStack holds a problem for, and focusing it is written down. The Review step's waiting row is held here too:
+ * it keeps focus when the confirm dialog closes (`restoreReviewFocus`), against a stand-in document.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import { FieldApi, FormApi } from "@tanstack/react-form"
+import { vi } from "vitest"
 
 import type { DimensionsDraft } from "@inventory/catalog-web/CellDrafts"
 import { VendorDraft } from "@inventory/catalog-web/CellDrafts"
@@ -24,7 +30,7 @@ import { drawnIn } from "@inventory/form/FormHook"
 import { dimensionsForm } from "../src/Dimensions.form.ts"
 import type { VendorsValues } from "../src/Vendors.form.ts"
 import { vendorsForm } from "../src/Vendors.form.ts"
-
+import { restoreReviewFocus } from "../src/internal/browser.ts"
 /** The boxes of the dimensions popover, as it draws them: Length, Width, Height, then Unit. */
 const dimensionsBoxes = ["length", "width", "height", "unit"] as const
 
@@ -161,6 +167,78 @@ describe("focus on a refused Save in the vendors popover", () => {
       expect(saved).toEqual([
         '[{"vendor_name":"Acme","vendor_sku":null,"unit_cost":7,"lead_time_days":null,"is_preferred":false}]'
       ])
+    })
+  )
+})
+
+/** A stand-in document and focus target: the returned function restores focus to the Import button or to an ordinary control. */
+const focusEvents = Effect.fnUntraced(function* (): Effect.fn.Return<(onImport: boolean) => void, never, Scope.Scope> {
+  const document = new EventTarget()
+  class Element {
+    readonly onImport: boolean
+    constructor(onImport: boolean) {
+      this.onImport = onImport
+    }
+
+    hasAttribute(name: string): boolean {
+      return this.onImport && name === "data-import-button"
+    }
+  }
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      vi.unstubAllGlobals()
+    })
+  )
+  vi.stubGlobal("document", document)
+  vi.stubGlobal("HTMLElement", Element)
+  return (onImport) => {
+    const restored = new Event("focusin")
+    Object.defineProperty(restored, "target", { value: new Element(onImport) })
+    document.dispatchEvent(restored)
+  }
+})
+
+describe("focus on the Review step when the confirm dialog closes", () => {
+  it.effect(
+    "returns focus to the row once when the dialog restores focus within one second",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const restore = yield* focusEvents()
+      const row = vi.fn()
+      const handoff = yield* Effect.forkScoped(restoreReviewFocus(row), { startImmediately: true })
+      restore(true)
+      const result = yield* Fiber.join(handoff)
+      expect(result).toEqual(O.some(undefined))
+      restore(true)
+      expect(row).toHaveBeenCalledTimes(1)
+    })
+  )
+
+  it.effect(
+    "removes the listener at one second and leaves later focus alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const restore = yield* focusEvents()
+      const row = vi.fn()
+      const handoff = yield* Effect.forkScoped(restoreReviewFocus(row), { startImmediately: true })
+      yield* TestClock.adjust(Duration.seconds(1))
+      const result = yield* Fiber.join(handoff)
+      expect(result).toEqual(O.none())
+      restore(true)
+      expect(row).not.toHaveBeenCalled()
+    })
+  )
+
+  it.effect(
+    "leaves focus alone after the first focus target is an ordinary control",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const restore = yield* focusEvents()
+      const row = vi.fn()
+      const handoff = yield* Effect.forkScoped(restoreReviewFocus(row), { startImmediately: true })
+      yield* TestClock.adjust(Duration.millis(100))
+      restore(false)
+      restore(true)
+      expect(row).not.toHaveBeenCalled()
+      const result = yield* Fiber.join(handoff)
+      expect(result).toEqual(O.some(undefined))
     })
   )
 })

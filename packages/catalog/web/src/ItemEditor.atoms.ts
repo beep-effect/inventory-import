@@ -175,11 +175,22 @@ const savesOut = Atom.make(HashMap.empty<string, number>()).pipe(Atom.keepAlive)
 export const saveOut = Atom.family((id: string) => Atom.map(savesOut, HashMap.has(id)))
 
 /** One save of an item: the base revision, the edit, and the encoded boxes before and after typing. */
-export interface ItemSave {
-  readonly base: StoredItem
-  readonly edit: ItemEdit
-  readonly opened: ItemBoxes.Encoded
-  readonly typed: ItemBoxes.Encoded
+export class ItemSave extends S.Opaque<ItemSave, { readonly brand: unique symbol }>()(
+  S.Struct({
+    base: StoredItem,
+    edit: ItemEdit,
+    opened: S.toEncoded(ItemBoxes),
+    typed: S.toEncoded(ItemBoxes)
+  }).annotate({ identifier: "ItemSave", description: "The item edit, its base item and both encoded form snapshots" })
+) {}
+
+export declare namespace ItemSave {
+  export interface Encoded {
+    readonly base: StoredItem.Encoded
+    readonly edit: ItemEdit.Encoded
+    readonly opened: ItemBoxes.Encoded
+    readonly typed: ItemBoxes.Encoded
+  }
 }
 
 /** Where the Items table is, and how its address names a search. */
@@ -306,12 +317,15 @@ export const saveEditor = Atom.family((id: StoredItem["id"]) =>
     if (EditorState.guards.Open(editor)) {
       const { base, opened } = editor
       ctx.set(itemEditor(id), closedEditor)
-      ctx.set(editItem(id), {
-        base,
-        edit: ItemEdit.make({ ...save.edited, revision: base.revision }),
-        opened,
-        typed: save.typed
-      })
+      ctx.set(
+        editItem(id),
+        ItemSave.make({
+          base,
+          edit: ItemEdit.make({ ...save.edited, revision: base.revision }),
+          opened,
+          typed: save.typed
+        })
+      )
     }
   })
 )

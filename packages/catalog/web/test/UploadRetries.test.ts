@@ -8,12 +8,15 @@ import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
@@ -71,7 +74,8 @@ const serverFailure = new HttpClientError.HttpClientError({
 })
 const refused = UploadNotFound.make({ reason: "This upload is no longer available." })
 
-type Stage = "begin" | "chunk" | "finish"
+const Stage = LiteralKit(["begin", "chunk", "finish"])
+type Stage = typeof Stage.Type
 type Attempts = Readonly<Record<Stage, number>>
 
 /** Starts an upload with one chunk. The stand-in counts each execution of the request, including retries. */
@@ -80,11 +84,15 @@ const upload = Effect.fnUntraced(function* (
     readonly stage: Stage
     readonly number: number
   }) => O.Option<HttpClientError.HttpClientError | UploadNotFound>
-): Effect.fn.Return<{
-  readonly attempts: Attempts
-  readonly ended: ReadonlyArray<UploadEnd>
-  readonly discards: ReadonlyArray<typeof importId>
-}> {
+): Effect.fn.Return<
+  {
+    readonly attempts: Attempts
+    readonly ended: ReadonlyArray<UploadEnd>
+    readonly discards: ReadonlyArray<typeof importId>
+  },
+  never,
+  Scope.Scope
+> {
   const session = sessionStandIn(memberOf({ ...memberStart, id: "mem_dana", account: "mem_dana" }))
   const attempts = { begin: 0, chunk: 0, finish: 0 }
   const ended: Array<UploadEnd> = []
@@ -140,7 +148,7 @@ const advanceToRetry = Effect.fnUntraced(function* (input: {
 describe("staging an upload", () => {
   it.effect(
     "retries begin, chunk and finish after a network failure and a server error, then arrives",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ number }) =>
         number === 1 ? O.some(networkFailure) : number === 2 ? O.some(serverFailure) : O.none()
       )
@@ -157,23 +165,23 @@ describe("staging an upload", () => {
 
       yield* advanceToRetry({ delay: 400, attempts, stage: "finish", before: 1 })
       yield* advanceToRetry({ delay: 800, attempts, stage: "finish", before: 2 })
-      expect(ended).toEqual([UploadEnd.Arrived()])
+      expect(ended).toEqual([UploadEnd.cases.Arrived.make({})])
       expect(discards).toEqual([])
     })
   )
 
   it.effect(
     "stops after three retries if a staging request keeps failing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ stage }) =>
-        stage === "finish" ? O.some(serverFailure) : O.none()
+        Stage.is.finish(stage) ? O.some(serverFailure) : O.none()
       )
       yield* settle
       expect(attempts).toEqual({ begin: 1, chunk: 1, finish: 1 })
       yield* advanceToRetry({ delay: 400, attempts, stage: "finish", before: 1 })
       yield* advanceToRetry({ delay: 800, attempts, stage: "finish", before: 2 })
       yield* advanceToRetry({ delay: 1_600, attempts, stage: "finish", before: 3 })
-      expect(ended).toEqual([UploadEnd.Failed({ step: "save" })])
+      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "save" })])
       yield* TestClock.adjust(3_200)
       yield* settle
       expect(attempts).toEqual({ begin: 1, chunk: 1, finish: 4 })
@@ -183,12 +191,12 @@ describe("staging an upload", () => {
 
   it.effect(
     "ends on a final refusal without retrying the staging request",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ stage }) =>
-        stage === "finish" ? O.some(refused) : O.none()
+        Stage.is.finish(stage) ? O.some(refused) : O.none()
       )
       yield* settle
-      expect(ended).toEqual([UploadEnd.Failed({ step: "save" })])
+      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "save" })])
       yield* TestClock.adjust(2_800)
       yield* settle
       expect(attempts).toEqual({ begin: 1, chunk: 1, finish: 1 })

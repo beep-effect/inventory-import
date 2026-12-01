@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -20,6 +21,7 @@ import { member } from "@inventory/client/MemberAtoms"
 import { hasRole } from "@inventory/kernel/Role"
 
 import { dismissalsKey, takeBackDismissals } from "./Draft.atoms.ts"
+import * as DraftState from "./Draft.state.ts"
 import { liveReview } from "./LiveReview.atoms.ts"
 import { takenPartsSentence } from "./TakeBack.rules.ts"
 import { decidedAgain, inFileOrder, matchWords } from "./internal/leftOver.ts"
@@ -37,12 +39,12 @@ const matchNoticesOf = (input: {
 }): ReadonlyArray<{ readonly key: string; readonly text: string }> => {
   const { review, dismissed, canDecide } = input
   const decisions = R.fromEntries(A.map(review.decisions, (decision) => [decision.row, decision] as const))
-  const matches = R.fromEntries(A.map(review.columnsAt, (entry) => [String(entry.matching), entry] as const))
+  const matches = HashMap.fromIterable(A.map(review.columnsAt, (entry) => [entry.matching, entry] as const))
   const groups = A.groupBy(review.takenBack, ({ matching, field, kind }) => `matching:${matching}:${field}:${kind}`)
   return A.flatMap(R.toEntries(groups), ([key, parts]) => {
     if (A.contains(dismissed, key)) return []
     const part = A.headNonEmpty(parts)
-    const match = R.get(matches, String(part.matching))
+    const match = HashMap.get(matches, part.matching)
     const change = O.map(match, (entry) => entry.change)
     const affected = A.filter(
       parts,
@@ -55,7 +57,7 @@ const matchNoticesOf = (input: {
     const rows = A.map(ordered, ([rowId]) => rowId)
     if (A.isReadonlyArrayEmpty(rows)) return []
     const by = O.flatMap(change, (change) => R.get(review.namesByChange, String(change)))
-    const before = O.map(R.get(matches, String(part.matching - 1)), (entry) => entry.columns[part.field])
+    const before = O.map(HashMap.get(matches, part.matching - 1), (entry) => entry.columns[part.field])
     const movedTo = O.flatMap(O.all({ before, match }), ({ before, match }) =>
       before.kind === "column"
         ? A.findFirst(fields, (field) => {
@@ -92,7 +94,7 @@ export const modelMatchNoticesOf = perKey((id: ImportId) =>
       onSome: ({ actor, review }) =>
         matchNoticesOf({
           review,
-          dismissed: O.match(get(takeBackDismissals(dismissalsKey({ actor, id }))), {
+          dismissed: O.match(get(takeBackDismissals(dismissalsKey({ actor: DraftState.MemberRef.of(actor), id }))), {
             onNone: A.empty,
             onSome: (keys) => keys
           }),
@@ -108,7 +110,7 @@ export const dismissModelMatchNoticeOf = perKey((id: ImportId) =>
     () => undefined,
     (ctx, notice: string) => {
       O.map(ctx.get(member), (actor) => {
-        const dismissed = takeBackDismissals(dismissalsKey({ actor, id }))
+        const dismissed = takeBackDismissals(dismissalsKey({ actor: DraftState.MemberRef.of(actor), id }))
         ctx.set(
           dismissed,
           O.some(

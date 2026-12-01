@@ -340,6 +340,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const commit: ImportStoreShape["commit"] = confirms.commit
     const takeBack: ImportStoreShape["takeBack"] = confirms.takeBack
     const failed: ImportStoreShape["failed"] = confirms.failed
+    const confirmFailed: ImportStoreShape["confirmFailed"] = confirms.confirmFailed
     const history: ImportStoreShape["history"] = confirms.history
     const takeBackState: ImportStoreShape["takeBackState"] = confirms.takeBackState
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = confirms.takeBackCounts
@@ -371,6 +372,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       commit,
       takeBack,
       failed,
+      confirmFailed,
       history,
       takeBackState,
       takeBackCounts,

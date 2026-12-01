@@ -1,0 +1,49 @@
+/**
+ * React's static renderer and its body as Effects for screen tests.
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import type * as React from "react"
+import * as ReactDOMStatic from "react-dom/static"
+
+export class RenderFailed extends S.TaggedError<RenderFailed, { readonly brand: unique symbol }>()("RenderFailed", {
+  cause: S.Defect({ includeStack: true })
+}) {}
+
+export declare namespace RenderFailed {
+  export interface Encoded {
+    readonly _tag: "RenderFailed"
+    readonly cause: S.Json
+  }
+}
+
+export class RenderBodyFailed extends S.TaggedError<RenderBodyFailed, { readonly brand: unique symbol }>()(
+  "RenderBodyFailed",
+  {
+    cause: S.Defect({ includeStack: true })
+  }
+) {}
+
+export declare namespace RenderBodyFailed {
+  export interface Encoded {
+    readonly _tag: "RenderBodyFailed"
+    readonly cause: S.Json
+  }
+}
+
+/** Draw a screen with React and read its markup, with a failure channel for each boundary. */
+export const rendered = Effect.fnUntraced(function* (
+  screen: React.ReactNode
+): Effect.fn.Return<string, RenderFailed | RenderBodyFailed> {
+  const { prelude } = yield* Effect.tryPromise({
+    try: (signal) => ReactDOMStatic.prerender(screen, { signal }),
+    catch: (cause) => RenderFailed.make({ cause })
+  })
+  return yield* Effect.tryPromise({
+    try: () => new Response(prelude).text(),
+    catch: (cause) => RenderBodyFailed.make({ cause })
+  })
+})
