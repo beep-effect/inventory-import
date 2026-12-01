@@ -183,7 +183,7 @@ const machine = Effect.gen(function* () {
 
   const robot: MachineShape["robot"] = Effect.fn("reason.robot")(function* (
     input: RobotRequest
-  ): Effect.fn.Return<RobotResult, WorkFileNotWritten> {
+  ): Effect.fn.Return<RobotResult, WorkFileNotWritten | MachineNotRead> {
     // The temporary folder is removed when the run's scope closes.
     return yield* Effect.scoped(
       Effect.gen(function* () {
@@ -200,7 +200,16 @@ const machine = Effect.gen(function* () {
           reason: () => ["--reasoner", "hermit"]
         })
         const ran = yield* run(input.java, ["-jar", jarFile, input.command, "--input", document, ...flags], work)
-        const written = yield* Effect.orElseSucceed(fs.readFileString(report), () => "")
+        // Only the profile check is given the report's path. A report it did not write is none; one it wrote that
+        // cannot be read is refused, so a profile refusal never loses what ROBOT said.
+        const written = yield* RobotCommand.match(input.command, {
+          "validate-profile": () =>
+            fs.readFileString(report).pipe(
+              Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("")),
+              Effect.mapError((cause) => MachineNotRead.make({ step: "read the profile report", cause }))
+            ),
+          reason: () => Effect.succeed("")
+        })
         return ProcessResult.match(ran, {
           Exited: ({ code, stdout, stderr }) =>
             RobotResult.cases.Exited.make({
