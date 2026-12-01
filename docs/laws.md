@@ -222,6 +222,21 @@ word, so no other change turns red for it. Only the ledgers that hold a number a
 unsafe-asserts ledger (a count by reason) and `defaults-baseline.json` follow a rename git sees and nothing else, so a
 split of a file either lists is Benjamin's to settle.
 
+**How a UI file is written**, the laws of the UI grammar (goals/ui-grammar, step 6), in name order. Each asks
+`Laws/internal/uiPackages.ts` which files are UI and which are vendored:
+
+- **`laws atom-names`** (`atom-names:check`; docs/ui.md, "State is atoms") reads the exported names of every
+  `.atoms.ts` file of the UI packages, their tests and the kit's vendored folders left out, and refuses a name ending
+  in `Atom` (`regionAtom`: write `region`), an export made by `perKey(…)` or `Atom.family(…)` that does not end in `Of`
+  (`importView`: write `importViewOf`), and one made by `ScopedAtom.make(…)` that does not end in `Scope`; each line
+  names the file, the line and the name to write. It reads the syntax tree alone, opening no other file
+  (`Laws/internal/atomNamesCode.ts`): `perKey` is the local name its named import binds, whatever module it comes
+  from. It cannot read noun against verb, nor a name ending in `Of` or `Scope` that is made otherwise (`lockOf` is a
+  plain function and passes); a type, an ambient `export declare`, a name not exported, and every other kind of file
+  are not read. Its ledger
+  (`ledgers/atom-names.json`, in each package, a number a file) held 49 names in 8 files on 2026-11-30 and only falls.
+  Its tests are `packages/tooling/tool/cli/test/AtomNames.test.ts`.
+
 **Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):
