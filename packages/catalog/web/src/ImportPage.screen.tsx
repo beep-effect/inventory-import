@@ -16,6 +16,7 @@ import * as Atom from "effect/reactivity/Atom"
 import * as React from "react"
 import * as ReactDOM from "react-dom"
 
+import { portalTarget } from "@beep/browser/Dom.browser"
 import { perKey } from "@beep/browser/PerKey.runtime"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -47,7 +48,6 @@ import { followRemoval, importTable, importView, importViewShown } from "./Impor
 import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { UploadStep } from "./UploadStep.screen.tsx"
 import { SheetButton } from "./internal/SheetButton.tsx"
-import { Dom } from "./internal/dom.adapter.ts"
 import { openedOf } from "./internal/result.ts"
 import { ImportStep, importAddress, importInAddress, stepInAddress } from "./internal/route.ts"
 
@@ -177,7 +177,7 @@ export function ImportPage() {
   const reachable = (value: ImportStep): boolean =>
     value === "upload" || (O.isSome(importId) && O.isSome(view.data) && (value === "result") === imported)
 
-  const barSlot = Dom.portalTarget(useAtomValue(barSlotAtom))
+  const barSlot = portalTarget(useAtomValue(barSlotAtom))
   const narrow = useAtomValue(isNarrow)
 
   // The stepper hands back the value of one of `steps`, as text.

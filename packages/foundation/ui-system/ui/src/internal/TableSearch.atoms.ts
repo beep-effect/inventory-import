@@ -19,8 +19,9 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { RowData, Table } from "@tanstack/react-table"
 
+import { closest } from "@beep/browser/Dom.browser"
+
 import type { DataTableFeatures } from "../components/data-table/data-table-features.ts"
-import { closest } from "./browser.ts"
 
 const readSearch = S.decodeOption(S.Trim)
 

@@ -28,6 +28,7 @@ import {
 } from "lucide-react"
 import * as React from "react"
 
+import { byId } from "@beep/browser/Dom.browser"
 import { platform } from "@beep/browser/Window.browser"
 
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -72,7 +73,6 @@ import { ReviewGrid } from "./internal/ReviewGrid.tsx"
 import { ReviewQueue } from "./internal/ReviewQueue.tsx"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { WorkList } from "./internal/WorkList.tsx"
-import { byId } from "./internal/browser.ts"
 import { facetColumn } from "./internal/facetColumn.ts"
 import { PhoneDrawer, regionLayout } from "./internal/parts.tsx"
 import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
