@@ -35,22 +35,16 @@ import { saveCsv } from "@inventory/ui/SaveFile.browser"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { Density, density } from "./Density.atoms.ts"
+import { appliedGroups, count } from "./Draft/Counts.rules.ts"
+import { kindCount, visible, waitingGroups } from "./Draft/Groups.rules.ts"
+import { decisionsLeft, workList } from "./Draft/Lines.rules.ts"
+import { ReviewText } from "./Draft/ReviewText.rules.ts"
+import { fixableBy, viewRows } from "./Draft/Standing.rules.ts"
+import type { Action } from "./Draft/values/Action.value.ts"
 import { CountStart } from "./Draft/values/CountStart.value.ts"
 import { FacetStart } from "./Draft/values/FacetStart.value.ts"
 import type { HistoryBinding } from "./Draft/values/ReviewHistory.value.ts"
 import { TotalCells } from "./Draft/values/TotalCells.value.ts"
-import type { Action } from "./ReviewDraft.rules.ts"
-import {
-  appliedGroups,
-  count,
-  decisionsLeft,
-  fixableBy,
-  kindCount,
-  viewRows,
-  visible,
-  waitingGroups,
-  workList
-} from "./ReviewDraft.rules.ts"
 import type { Act, Entry } from "./ReviewRegion.schema.ts"
 import type {
   Counts,
@@ -66,7 +60,6 @@ import type { RowAction } from "./ReviewRegion.schema.ts"
 import { CellMark, FilterId, Problem, openProblem } from "./ReviewRegion.schema.ts"
 import { reviewWords } from "./ReviewWords.data.ts"
 import type { UntickedRows } from "./SavedProgress/values/UntickedRows.value.ts"
-import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { AtomContext } from "./internal/atomContext.adapter.ts"
 import type { Stop, Wanted } from "./internal/atoms/moves.ts"
 import { makeRegionTable } from "./internal/atoms/regionTable.ts"
@@ -634,7 +627,7 @@ const makeRegion: {
       }
       // The writer brings the CSV reader with it: its own chunk, fetched at the press, as the reader is at the upload.
       pageRuntime().runFork(
-        Effect.promise(() => import("./internal/draft/heldCsv.ts")).pipe(
+        Effect.promise(() => import("./Draft/HeldCsv.rules.ts")).pipe(
           Effect.flatMap((writer) => Effect.sync(() => saveCsv(fileName, writer.heldCsv(held)))),
           Effect.catchCause(() =>
             Effect.sync(() => {

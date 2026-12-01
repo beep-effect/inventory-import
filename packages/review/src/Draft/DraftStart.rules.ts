@@ -1,6 +1,6 @@
 /**
  * Where a review starts, and its decisions as plain data: what is kept, and what comes back after a refresh.
- * The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+ * Read by its key, `@inventory/review/Draft/DraftStart.rules`.
  *
  * @packageDocumentation
  */
@@ -10,9 +10,9 @@ import * as HashMap from "effect/HashMap"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
-import { ReviewDecision } from "../../Draft/values/ReviewDecision.value.ts"
-import type { ReviewRow, SavedDecisions } from "../../ReviewRegion.schema.ts"
-import { DraftStep, ReviewDraft, ReviewState } from "../../ReviewRegion.schema.ts"
+import type { ReviewRow, SavedDecisions } from "../ReviewRegion.schema.ts"
+import { DraftStep, ReviewDraft, ReviewState } from "../ReviewRegion.schema.ts"
+import { ReviewDecision } from "./values/ReviewDecision.value.ts"
 
 export const emptyState: ReviewState = ReviewState.make({ decisions: HashMap.empty() })
 

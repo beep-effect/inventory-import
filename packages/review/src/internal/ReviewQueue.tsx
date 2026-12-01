@@ -37,23 +37,22 @@ import { Label } from "@inventory/ui/components/label"
 import { Progress } from "@inventory/ui/components/progress"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
-import { TotalCells } from "../Draft/values/TotalCells.value.ts"
-import { OtherAnswer } from "../ReviewDraft.rules.ts"
+import { OtherAnswer } from "../Draft/Answers.rules.ts"
+import { RowAnswer, answerOf, otherAnswers } from "../Draft/Answers.rules.ts"
 import {
-  RowAnswer,
-  answerOf,
   askFor,
   choiceText,
   choicesOf,
   columnFor,
-  otherAnswers,
-  queue,
   reasonOf,
   rowName,
   rowsWord,
   shownWith,
-  valueWords
-} from "../ReviewDraft.rules.ts"
+  valueText
+} from "../Draft/DraftWords.rules.ts"
+import { queue } from "../Draft/Lines.rules.ts"
+import { decided } from "../Draft/Lines.rules.ts"
+import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import type { Region } from "../ReviewRegion.atoms.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import { RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
@@ -72,7 +71,6 @@ import {
 } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
-import { decided } from "./draft/lines.ts"
 import { $ReviewId } from "./identity.ts"
 import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Reason, ReasonTag } from "./parts.tsx"
 
@@ -305,7 +303,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
                     disabled={n === 0}
                     onClick={() => groupActions.choose(group.id, choice)}
                   >
-                    {valueWords(group, choice)} for {n}
+                    {valueText(group, choice)} for {n}
                   </Button>
                 ))}
               </ButtonGroup>
@@ -445,7 +443,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
                         }}
                       >
                         <span className="py-2.5 whitespace-normal">
-                          Use {valueWords(present, present.to)} (suggested)
+                          Use {valueText(present, present.to)} (suggested)
                         </span>
                       </Button>
                     </span>
@@ -510,7 +508,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
                       : actions.edit(view.row.id, columnFor(fix, choice), choice)
                   }
                 >
-                  Use {valueWords(fix, choice)}
+                  Use {valueText(fix, choice)}
                 </Button>
               ))}
             </ButtonGroup>
@@ -518,7 +516,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
         Accept: ({ fix }) =>
           O.some(
             <Button size="touch" {...first} onClick={() => actions.accept(view.row.id)}>
-              Use {valueWords(fix, fix.to)}
+              Use {valueText(fix, fix.to)}
             </Button>
           ),
         Type: ({ column }) => typeIt({ column, guess: O.none() }),
@@ -574,7 +572,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
         {O.match(fix, {
           onNone: () => null,
           onSome: (present) => (
-            <WhySheet title={`Why ${valueWords(present, present.to)}?`} about={`Why it is proposed for ${name}`}>
+            <WhySheet title={`Why ${valueText(present, present.to)}?`} about={`Why it is proposed for ${name}`}>
               <p>
                 <Reason fix={present} />
               </p>

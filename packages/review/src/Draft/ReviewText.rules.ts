@@ -10,7 +10,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { $ReviewId } from "./identity.ts"
+import { $ReviewId } from "../internal/identity.ts"
 const $I = $ReviewId.create("internal/ReviewText")
 
 const Comparison = S.Trim.pipe($I.annoteSchema("Comparison", { description: "A spelling without surrounding spaces" }))

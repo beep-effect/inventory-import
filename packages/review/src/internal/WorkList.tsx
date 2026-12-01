@@ -21,7 +21,7 @@ import { Button } from "@inventory/ui/components/button"
 import { ScrollArea, ScrollBar } from "@inventory/ui/components/scroll-area"
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 
-import type { WorkItem } from "../ReviewDraft.rules.ts"
+import type { WorkItem } from "../Draft/values/WorkItem.value.ts"
 import { ListMode } from "./schema/vocabulary.ts"
 
 const whole = new Intl.NumberFormat("en-US")

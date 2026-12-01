@@ -13,6 +13,7 @@ import * as Str from "effect/String"
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { ReviewText } from "@inventory/review/Draft/ReviewText.rules"
 import {
   Activity,
   ColumnCandidate,
@@ -23,7 +24,6 @@ import {
   ReviewColumn,
   ReviewRow
 } from "@inventory/review/ReviewTypes"
-import { ReviewText } from "@inventory/review/internal/ReviewText.rules"
 
 import { $ReviewId } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"

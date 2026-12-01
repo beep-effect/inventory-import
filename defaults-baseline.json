@@ -165,8 +165,15 @@
     "packages/ontology/test/Pointers.test.ts": [3, 0, 0, 0],
     "packages/ontology/test/Reason.test.ts": [1, 0, 0, 0],
     "packages/ontology/test/support/coverage.ts": [2, 0, 0, 0],
+    "packages/review/src/Draft/Counts.rules.ts": {
+      "held": [1, 0, 0, 0],
+      "from": ["packages/review/src/ReviewDraft.rules.ts"]
+    },
+    "packages/review/src/Draft/DraftWords.rules.ts": [5, 0, 0, 0],
+    "packages/review/src/Draft/Groups.rules.ts": [1, 0, 0, 0],
+    "packages/review/src/Draft/Lines.rules.ts": [1, 0, 0, 0],
+    "packages/review/src/Draft/Standing.rules.ts": [2, 0, 0, 0],
     "packages/review/src/Draft/values/TotalCells.value.ts": [1, 0, 0, 0],
-    "packages/review/src/ReviewDraft.rules.ts": [1, 0, 0, 0],
     "packages/review/src/ReviewRegion.atoms.ts": [5, 0, 0, 0],
     "packages/review/src/ReviewRegion.component.tsx": [2, 0, 0, 0],
     "packages/review/src/ReviewRegion.schema.ts": [3, 0, 0, 0],
@@ -177,10 +184,6 @@
     "packages/review/src/internal/ReviewQueue.tsx": [6, 0, 0, 0],
     "packages/review/src/internal/WorkList.tsx": [2, 0, 0, 0],
     "packages/review/src/internal/atoms/regionTable.ts": [1, 0, 0, 0],
-    "packages/review/src/internal/draft/groups.ts": [1, 0, 0, 0],
-    "packages/review/src/internal/draft/lines.ts": [1, 0, 0, 0],
-    "packages/review/src/internal/draft/standing.ts": [2, 0, 0, 0],
-    "packages/review/src/internal/draft/words.ts": [5, 0, 0, 0],
     "packages/review/src/internal/parts.tsx": [5, 0, 0, 0],
     "packages/review/src/internal/sizing.ts": [1, 0, 0, 0],
     "packages/review/test/fixtures/jobs.ts": [2, 0, 0, 0]

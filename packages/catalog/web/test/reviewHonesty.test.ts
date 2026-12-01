@@ -31,24 +31,15 @@ import {
   vendorsCellText,
   vendorsText
 } from "@inventory/catalog-web/ItemText"
-import {
-  Primary,
-  act,
-  confirmLine,
-  count,
-  decisionsLeft,
-  emptyState,
-  fixableBy,
-  heldCsv,
-  heldLine,
-  kindsOf,
-  labelOf,
-  primary,
-  reasonOf,
-  restored,
-  viewRows,
-  visible
-} from "@inventory/review/ReviewDraft"
+import { act, labelOf } from "@inventory/review/Draft/Act.rules"
+import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"
+import { count } from "@inventory/review/Draft/Counts.rules"
+import { emptyState, restored } from "@inventory/review/Draft/DraftStart.rules"
+import { kindsOf, reasonOf } from "@inventory/review/Draft/DraftWords.rules"
+import { visible } from "@inventory/review/Draft/Groups.rules"
+import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
+import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
+import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import { Problem, ProblemKind, ReviewColumn, ReviewRow, openProblem } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords, reviewWords } from "@inventory/review/ReviewWords"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"

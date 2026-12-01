@@ -13,19 +13,12 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { act } from "@inventory/review/Draft/Act.rules"
+import { result } from "@inventory/review/Draft/Confirm.rules"
+import { emptyState, fromDraft, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
+import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
+import { Action } from "@inventory/review/Draft/values/Action.value"
 import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
-import {
-  Action,
-  act,
-  emptyState,
-  fixableBy,
-  fromDraft,
-  restored,
-  result,
-  saved,
-  toDraft,
-  viewRows
-} from "@inventory/review/ReviewDraft"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { Fix, Problem, ReviewColumn, ReviewRow, RowView, Why } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"

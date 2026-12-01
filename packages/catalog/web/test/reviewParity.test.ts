@@ -31,21 +31,16 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
-import type { Outcome } from "@inventory/review/ReviewDraft"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-import {
-  Action,
-  act,
-  changedOf,
-  columnFor,
-  count,
-  labelOf,
-  restored,
-  result,
-  saved,
-  viewRows,
-  waitingGroups
-} from "@inventory/review/ReviewDraft"
+import type { Outcome } from "@inventory/review/Draft/Act.rules"
+import { act, changedOf, labelOf } from "@inventory/review/Draft/Act.rules"
+import { result } from "@inventory/review/Draft/Confirm.rules"
+import { count } from "@inventory/review/Draft/Counts.rules"
+import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
+import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+import { waitingGroups } from "@inventory/review/Draft/Groups.rules"
+import { fixableBy } from "@inventory/review/Draft/Standing.rules"
+import { viewRows } from "@inventory/review/Draft/Standing.rules"
+import { Action } from "@inventory/review/Draft/values/Action.value"
 import type { RowView } from "@inventory/review/ReviewTypes"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"

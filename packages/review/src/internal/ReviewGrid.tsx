@@ -32,7 +32,7 @@ import {
   StickyTableRow
 } from "@inventory/ui/components/sticky-table"
 
-import { choicesOf, rowsWord } from "../ReviewDraft.rules.ts"
+import { choicesOf, rowsWord } from "../Draft/DraftWords.rules.ts"
 import { RegionScope, TableScope, density as keptDensity } from "../ReviewRegion.atoms.ts"
 import type { ReviewRegionProps } from "../ReviewRegion.schema.ts"
 import { ColumnMatch, RowView } from "../ReviewRegion.schema.ts"

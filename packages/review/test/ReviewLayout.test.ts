@@ -17,30 +17,23 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { Action } from "@inventory/review/ReviewDraft"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-import {
-  act,
-  askFor,
-  count,
-  decisionsLeft,
-  emptyState,
-  focusOf,
-  heldCsv,
-  labelOf,
-  nextKind,
-  result,
-  viewRows,
-  visible,
-  workList,
-  writtenOf
-} from "@inventory/review/ReviewDraft"
+import { act, focusOf, labelOf, writtenOf } from "@inventory/review/Draft/Act.rules"
+import { result } from "@inventory/review/Draft/Confirm.rules"
+import { count } from "@inventory/review/Draft/Counts.rules"
+import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
+import { askFor } from "@inventory/review/Draft/DraftWords.rules"
+import { visible } from "@inventory/review/Draft/Groups.rules"
+import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
+import { decisionsLeft, nextKind, workList } from "@inventory/review/Draft/Lines.rules"
+import { decided } from "@inventory/review/Draft/Lines.rules"
+import { fixableBy } from "@inventory/review/Draft/Standing.rules"
+import { viewRows } from "@inventory/review/Draft/Standing.rules"
+import { Action } from "@inventory/review/Draft/values/Action.value"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { Problem, ReviewRow } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 
-import { decided } from "../src/internal/draft/lines.ts"
 import type { SizedColumnInput } from "../src/internal/sizing.ts"
 import { planColumns, priorityOf, sameColumnPlan } from "../src/internal/sizing.ts"
 

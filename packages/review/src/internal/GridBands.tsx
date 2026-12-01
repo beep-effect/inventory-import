@@ -22,8 +22,8 @@ import { Button } from "@inventory/ui/components/button"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
 import { StickyTableBand } from "@inventory/ui/components/sticky-table"
 
+import { choicesOf, groupUse, inSentence, rowsWord, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
-import { choicesOf, groupUse, inSentence, rowsWord, shownWith, valueWords } from "../ReviewDraft.rules.ts"
 import type { GroupActions } from "../ReviewRegion.atoms.ts"
 import type { FixGroup } from "../ReviewRegion.schema.ts"
 import { Entry, GroupHeading, RowView, decidedOf } from "../ReviewRegion.schema.ts"
@@ -195,7 +195,7 @@ export function GroupRow(props: {
                 disabled={n === 0}
                 onClick={() => props.actions.choose(group.id, choice)}
               >
-                Use {valueWords(group, choice)} for {n}
+                Use {valueText(group, choice)} for {n}
               </Button>
             ))}
           </ButtonGroup>
@@ -295,11 +295,11 @@ export function GroupRow(props: {
                       GroupHeading.match(group.heading, {
                         mixed: () => "Why this change?",
                         labelled: ({ label }) => `Why ${label}?`,
-                        value: () => `Why ${valueWords(group, group.to)}?`
+                        value: () => `Why ${valueText(group, group.to)}?`
                       }),
                     onSome: (present) =>
                       `Why ${A.join(
-                        A.map(present, (choice) => valueWords(group, choice)),
+                        A.map(present, (choice) => valueText(group, choice)),
                         " or "
                       )}?`
                   })}

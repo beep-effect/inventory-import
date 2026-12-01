@@ -456,7 +456,7 @@ ledger part, so a base from before the marker is still a base.
   specifier is resolved as node does, through the package's `exports` for its name
   (`@inventory/catalog-web/UploadMachine` opens `Upload.state.ts`). The generated `test/Encoded.types.test.ts`, a
   dynamic `import()` and every other package are not read for it: the app, the client, the review
-  region and the kit hold no `.state.ts`, and the review region's machine stays in `ReviewDraft.rules.ts`. A domain's
+  region and the kit hold no `.state.ts`, and the review region's machine stays in `Draft/Act.rules.ts`. A domain's
   `.state.ts` is the domain's. The files that break the law today are listed in `ledgers/block-files.json`, one part a
   package, each with the number of the law's lines that name it, whatever rule said them; the number only falls, against
   the files there are and against main. Its rule `holds` reads every file of a UI layer's kind outside `internal/`

@@ -15,6 +15,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { Action, ActionType, RevertHow } from "@inventory/review/Draft/values/Action.value"
 import { CellText } from "@inventory/review/Draft/values/CellText.value"
 import { ColumnKey } from "@inventory/review/Draft/values/ColumnKey.value"
 import { DecisionFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
@@ -23,7 +24,6 @@ import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDe
 import { RowKey } from "@inventory/review/Draft/values/RowKey.value"
 import { RowPlace, RowPlaceKind } from "@inventory/review/Draft/values/RowPlace.value"
 import { TotalCells } from "@inventory/review/Draft/values/TotalCells.value"
-import { Action, ActionType, RevertHow } from "@inventory/review/ReviewDraft"
 import {
   Act,
   ActPart,

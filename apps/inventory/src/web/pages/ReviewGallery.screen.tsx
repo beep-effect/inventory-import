@@ -20,7 +20,7 @@ import { toast } from "sonner"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { proposing } from "@inventory/review/ReviewDraft"
+import { proposing } from "@inventory/review/Draft/DraftStart.rules"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { LoadState, Problem, ProblemKind, RegionMode, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"

@@ -13,17 +13,11 @@ import * as Str from "effect/String"
 
 import { textWidth } from "@inventory/ui/TextWidth.browser"
 
+import { RowAnswer, answerOf } from "../Draft/Answers.rules.ts"
+import { askFor, choicesOf, rowName, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
+import { spellingOf } from "../Draft/Groups.rules.ts"
+import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
-import {
-  RowAnswer,
-  answerOf,
-  askFor,
-  choicesOf,
-  rowName,
-  shownWith,
-  spellingOf,
-  valueWords
-} from "../ReviewDraft.rules.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import type { Fix, ProblemKind, ReviewWords } from "../ReviewRegion.schema.ts"
 import {
@@ -40,7 +34,6 @@ import {
   rivalOf
 } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
-import { ReviewText } from "./ReviewText.rules.ts"
 import { longValue } from "./parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
@@ -269,7 +262,7 @@ export const actionsFit = (input: {
       O.match(choicesOf(fix), {
         onNone: () => 128,
         onSome: (present) =>
-          A.reduce(present, 0, (total, choice) => total + xsButton(`Use ${valueWords(fix, choice)}`, false))
+          A.reduce(present, 0, (total, choice) => total + xsButton(`Use ${valueText(fix, choice)}`, false))
       })
     const own = RowAnswer.$match(answerOf(problem, view), {
       Pick: () =>

@@ -24,7 +24,7 @@ import { Virtualizer, elementScroll, observeElementOffset, observeElementRect } 
 
 import { query } from "@beep/browser/Dom.browser"
 
-import { choicesOf } from "../ReviewDraft.rules.ts"
+import { choicesOf } from "../Draft/DraftWords.rules.ts"
 import type { Region, RegionTable } from "../ReviewRegion.atoms.ts"
 import { density as keptDensity } from "../ReviewRegion.atoms.ts"
 import type { FixGroup } from "../ReviewRegion.schema.ts"

@@ -13,54 +13,35 @@ import * as Str from "effect/String"
 import * as Csv from "@beep/csv/Csv"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
-import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
-import { kept as keptPlace } from "@inventory/review/Draft/values/RowPlace.value"
-import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
-import type { Outcome } from "@inventory/review/ReviewDraft"
-import { fixableBy, leftOutForKept } from "@inventory/review/ReviewDraft"
+import type { Outcome } from "@inventory/review/Draft/Act.rules"
+import { act, actsOf, changedOf, labelOf, writtenOf } from "@inventory/review/Draft/Act.rules"
+import { OtherAnswer, otherAnswers } from "@inventory/review/Draft/Answers.rules"
+import { Primary, confirmLine, heldLine, primary, result } from "@inventory/review/Draft/Confirm.rules"
+import { appliedGroups, count } from "@inventory/review/Draft/Counts.rules"
+import { emptyState, fromDraft, proposing, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
 import {
-  Action,
-  OtherAnswer,
-  Primary,
-  act,
-  actsOf,
-  appliedGroups,
-  changedOf,
   choiceText,
   choicesOf,
   columnFor,
-  confirmLine,
-  count,
-  emptyState,
-  entries,
-  fromDraft,
   groupUse,
-  heldCsv,
-  heldLine,
   importSummary,
-  labelOf,
-  nextProblem,
-  otherAnswers,
   pickedChoice,
-  primary,
-  proposing,
-  queue,
   reasonOf,
-  restored,
-  result,
   rowName,
-  saved,
-  sections,
   shownWith,
-  toDraft,
-  valueWords,
-  viewRows,
-  visible,
-  waitingGroups,
+  valueText,
   weakGuess,
-  whyWords,
-  writtenOf
-} from "@inventory/review/ReviewDraft"
+  whyWordCount
+} from "@inventory/review/Draft/DraftWords.rules"
+import { visible, waitingGroups } from "@inventory/review/Draft/Groups.rules"
+import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
+import { entries, nextProblem, queue, sections } from "@inventory/review/Draft/Lines.rules"
+import { fixableBy, leftOutForKept } from "@inventory/review/Draft/Standing.rules"
+import { viewRows } from "@inventory/review/Draft/Standing.rules"
+import { Action } from "@inventory/review/Draft/values/Action.value"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import { kept as keptPlace } from "@inventory/review/Draft/values/RowPlace.value"
+import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { Act, CellMark, Entry, GroupPatches, GroupRows, Patch } from "@inventory/review/ReviewTypes"
 import {
@@ -803,7 +784,7 @@ describe("the import button and the queue", () => {
         most,
         ...A.map(
           [...A.getSomes([O.flatMap(ReviewRow.problemOf(row), (problem) => Problem.fixOf(problem))]), ...row.applied],
-          (fix) => whyWords(fix.why)
+          (fix) => whyWordCount(fix.why)
         )
       )
     )
@@ -1211,11 +1192,11 @@ it("uses the first choice position and falls back when its label or target is ab
     to: "pcs",
     why: { alternatives: ["kg", "kg", "m"], labels: ["Each", "Kilograms", "Duplicate"], targets: ["unit", "mass"] }
   }
-  expect(valueWords(fix, "kg")).toBe("Kilograms")
+  expect(valueText(fix, "kg")).toBe("Kilograms")
   expect(columnFor(fix, "kg")).toBe("mass")
-  expect(valueWords(fix, "m")).toBe("m")
+  expect(valueText(fix, "m")).toBe("m")
   expect(columnFor(fix, "m")).toBe("unit")
-  expect(valueWords(fix, "unknown")).toBe("unknown")
+  expect(valueText(fix, "unknown")).toBe("unknown")
   expect(columnFor(fix, "unknown")).toBe("unit")
 })
 
@@ -1319,7 +1300,7 @@ it("keeps the primary label and column when an alternative repeats its value", (
     })
   })
   expect(choicesOf(fix)).toEqual(O.some(["false", "", "false"]))
-  expect(valueWords(fix, "false")).toBe("Mark inactive")
+  expect(valueText(fix, "false")).toBe("Mark inactive")
   expect(columnFor(fix, "false")).toBe("isActive")
 })
 

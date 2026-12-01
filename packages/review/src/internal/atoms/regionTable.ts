@@ -24,21 +24,13 @@ import { closest, data, query } from "@beep/browser/Dom.browser"
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-import {
-  Action,
-  Outcome,
-  act,
-  actsOf,
-  entries as entriesOf,
-  focusOf,
-  nextKind,
-  sections as sectionsOf,
-  writtenOf
-} from "../../ReviewDraft.rules.ts"
+import { Outcome, act, actsOf, focusOf, writtenOf } from "../../Draft/Act.rules.ts"
+import { entries as entriesOf, nextKind, sections as sectionsOf } from "../../Draft/Lines.rules.ts"
+import { ReviewText } from "../../Draft/ReviewText.rules.ts"
+import { Action } from "../../Draft/values/Action.value.ts"
 import type { GroupActions, Region, RegionTable, RowActions } from "../../ReviewRegion.atoms.ts"
 import type { ProblemKind } from "../../ReviewRegion.schema.ts"
 import { Entry, FilterId, RowView, Step } from "../../ReviewRegion.schema.ts"
-import { ReviewText } from "../ReviewText.rules.ts"
 import { AtomContext } from "../atomContext.adapter.ts"
 import { regionLayout } from "../parts.tsx"
 import { Layout } from "../schema/vocabulary.ts"

@@ -16,18 +16,19 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { act } from "@inventory/review/Draft/Act.rules"
+import { fixableBy } from "@inventory/review/Draft/Standing.rules"
+import { Action } from "@inventory/review/Draft/values/Action.value"
 import { toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDecisionFromFlags.value"
 import { isKept, isLeftOut, kept, leftOut, open, putBack } from "@inventory/review/Draft/values/RowPlace.value"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-import { Action, act } from "@inventory/review/ReviewDraft"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { restoredReview } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 
-import before from "./fixtures/draft-before-the-move.txt?raw"
+import before from "../fixtures/draft-before-the-move.txt?raw"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

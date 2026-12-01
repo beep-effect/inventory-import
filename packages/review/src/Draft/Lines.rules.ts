@@ -1,7 +1,6 @@
 /**
  * What the table and the phone draw from the rows as they stand: the table's lines, the phone's queue, the work list
  * beside the table, and where "Next problem" goes.
- * The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
  *
  * @packageDocumentation
  */
@@ -14,10 +13,10 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { Counts, Entry, FixGroup, QueueEntry } from "../../ReviewRegion.schema.ts"
-import { Fix, Problem, ProblemKind, RowView, openProblem } from "../../ReviewRegion.schema.ts"
-import { $ReviewId } from "../identity.ts"
-import { kindCount, waitingGroups } from "./groups.ts"
+import type { Counts, Entry, FixGroup, QueueEntry } from "../ReviewRegion.schema.ts"
+import { Fix, Problem, ProblemKind, RowView, openProblem } from "../ReviewRegion.schema.ts"
+import { kindCount, waitingGroups } from "./Groups.rules.ts"
+import { WorkItem } from "./values/WorkItem.value.ts"
 
 // Resolve Fix only after the modules in the review schema cycle have loaded.
 let fixEquivalence = () => {
@@ -162,14 +161,6 @@ export function nextProblem(input: {
   }
   return O.none()
 }
-
-/** One line of the work list: a problem kind, how many of its rows still need the person, and whether it is done. */
-class WorkItem extends S.Opaque<WorkItem, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: ProblemKind, left: S.Natural, done: S.Boolean }).pipe(
-    $ReviewId.create("workList").annoteSchema("WorkItem", { description: "One problem kind and its work remaining" })
-  )
-) {}
-export type { WorkItem }
 
 /**
  * The work list beside the table: every problem kind that has rows waiting, or had some since the review opened

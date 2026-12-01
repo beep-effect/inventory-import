@@ -1,7 +1,6 @@
 /**
  * How a row stands after the person's decisions: its cells, its marks, the problem still open, and where its rivals
  * leave it. The one thing a reader must not break: a proposal never replaces a decision the person already made.
- * The review package's own: `ReviewDraft.rules.ts` hands `viewRows` and the words of a left-out row on.
  *
  * @packageDocumentation
  */
@@ -16,9 +15,6 @@ import * as R from "effect/Record"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { ReviewDecision } from "../../Draft/values/ReviewDecision.value.ts"
-import { isKept, isLeftOut, leftOut, remembersKeep } from "../../Draft/values/RowPlace.value.ts"
-import { originText, totalCells } from "../../Draft/values/TotalCells.value.ts"
 import type {
   CellMark,
   Decided,
@@ -29,9 +25,12 @@ import type {
   ReviewState,
   RowDecision,
   RowView
-} from "../../ReviewRegion.schema.ts"
-import { Problem, ReviewRow, RowStanding, appliedMark, proposalMark, typedMark } from "../../ReviewRegion.schema.ts"
-import { $ReviewId } from "../identity.ts"
+} from "../ReviewRegion.schema.ts"
+import { Problem, ReviewRow, RowStanding, appliedMark, proposalMark, typedMark } from "../ReviewRegion.schema.ts"
+import { $ReviewId } from "../internal/identity.ts"
+import { ReviewDecision } from "./values/ReviewDecision.value.ts"
+import { isKept, isLeftOut, leftOut, remembersKeep } from "./values/RowPlace.value.ts"
+import { originText, totalCells } from "./values/TotalCells.value.ts"
 
 /** True when the person left the row out. */
 const leftOutRow = (decision: O.Option<RowDecision>): boolean => O.isSome(decision) && isLeftOut(decision.value.place)
@@ -139,9 +138,6 @@ const undecidedRivals: Rivals = {
  * @example leftOutForKept("4") // "Row 4 was kept, so this row is left out."
  */
 export const leftOutForKept = (kept: string): string => `Row ${kept} was kept, so this row is left out.`
-
-/** Why a row is left out when the person left it out themselves, as the Reason column says it. */
-export const leftOutByPerson = "You left this row out."
 
 const build: {
   (

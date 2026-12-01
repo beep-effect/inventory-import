@@ -1,6 +1,6 @@
 /**
  * The rows a filter shows, a kind's count, and the groups of identical fixes: what one accept may touch.
- * The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+ * Read by its key, `@inventory/review/Draft/Groups.rules`.
  *
  * @packageDocumentation
  */
@@ -13,11 +13,11 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
-import { CountStart } from "../../Draft/values/CountStart.value.ts"
-import { originText } from "../../Draft/values/TotalCells.value.ts"
-import type { Counts, Fix, GroupHeading } from "../../ReviewRegion.schema.ts"
-import { FilterId, FixGroup, Problem, RowView, countedCannot } from "../../ReviewRegion.schema.ts"
-import { ReviewText } from "../ReviewText.rules.ts"
+import type { Counts, Fix, GroupHeading } from "../ReviewRegion.schema.ts"
+import { FilterId, FixGroup, Problem, RowView, countedCannot } from "../ReviewRegion.schema.ts"
+import { ReviewText } from "./ReviewText.rules.ts"
+import { CountStart } from "./values/CountStart.value.ts"
+import { originText } from "./values/TotalCells.value.ts"
 
 /** Undecided rows of one problem kind: none when the kind has no row waiting. */
 export const kindCount = dual<(kind: string) => (counts: Counts) => number, (counts: Counts, kind: string) => number>(

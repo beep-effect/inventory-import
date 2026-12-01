@@ -51,11 +51,12 @@ import {
 } from "@inventory/ui/components/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
-import { choicesOf, pickedChoice, spellingOf, valueWords, variantsText } from "../ReviewDraft.rules.ts"
+import { choicesOf, pickedChoice, valueText } from "../Draft/DraftWords.rules.ts"
+import { spellingOf, variantsText } from "../Draft/Groups.rules.ts"
+import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import type { Fix, FixGroup, MarkSource, ProblemKind, ReviewColumn, ReviewWords } from "../ReviewRegion.schema.ts"
 import { CellMark, Decided, RowView, headingValue, isTypedMark, markSourceOf } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
-import { ReviewText } from "./ReviewText.rules.ts"
 import { editText } from "./schema/EditText.schema.ts"
 import { WhyActions } from "./schema/props.ts"
 import { Layout } from "./schema/vocabulary.ts"
@@ -600,7 +601,7 @@ export function GroupChange(props: {
             onSome: (present) => (
               <span>
                 {A.join(
-                  A.map(present, (choice) => valueWords(group, choice)),
+                  A.map(present, (choice) => valueText(group, choice)),
                   " or "
                 )}
                 ?
@@ -642,7 +643,7 @@ export function Reason(props: {
 export function WhyBody(props: { readonly fix: Fix; readonly size: "sm" | "touch"; readonly actions: WhyActions }) {
   const { fix } = props
   const choices = choicesOf(fix)
-  const to = valueWords(fix, fix.to)
+  const to = valueText(fix, fix.to)
   return (
     <>
       <p>
@@ -668,7 +669,7 @@ export function WhyBody(props: { readonly fix: Fix; readonly size: "sm" | "touch
                       className="h-auto min-h-8"
                       onClick={() => onPick(value)}
                     >
-                      <span className="py-1 whitespace-normal">Use {valueWords(fix, value)}</span>
+                      <span className="py-1 whitespace-normal">Use {valueText(fix, value)}</span>
                     </Button>
                   )),
                 onNone: () => (

@@ -99,3 +99,46 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
    and `TotalCells.property` 5. Proven by breaking once: an identity string changed in `RowPlace` and in `FacetStart`,
    each pin failed; `flagsFromDecision` forgetting a keep made before a leave-out, 6 failed; `totalCells` completing a
    missing column with `x`, 2 failed.
+6. **The Draft rules.** `ReviewDraft.rules.ts`, the hub, is gone. Its own code split five ways: `Draft/Act.rules.ts`
+   (the machine: `ReviewState`'s steps, `act`, `Outcome` with `writtenOf`, `labelOf`, `changedOf`, `focusOf`,
+   `isGroupAct`, `partsOf`, `actsOf`), `Draft/Counts.rules.ts` (`count`, `appliedGroups`), `Draft/Confirm.rules.ts`
+   (`Primary`, `primary`, `heldLine`, `confirmLine`, `result`, the private `tabTally`), `Draft/Answers.rules.ts`
+   (`RowAnswer`, `answerOf`, `OtherAnswer`, `otherAnswers`) and `Draft/values/Action.value.ts` (`Action` with
+   `ActionType`, `RevertHow` and the private field schemas). Each `Data.TaggedEnum` sits in the rules file that makes
+   and reads it (decision of 2026-12-01, by dialog). `Act.rules.ts` and `Action.value.ts` keep
+   `$ReviewId.create("ReviewDraft")`; the other three name no schema and hold no identity. The hub's 41 hand-ons went:
+   every reader imports the file that holds the name. Git sees the hub as deleted, not renamed (no part kept half).
+   The private `plural`, read by `act`'s toasts and by `primary` and `heldLine`, is exported from
+   `DraftWords.rules.ts`, unchanged.
+
+   Moved by git (renames): `internal/draft/state.ts` is `Draft/DraftStart.rules.ts`, `groups.ts` is
+   `Draft/Groups.rules.ts`, `heldCsv.ts` is `Draft/HeldCsv.rules.ts`, `lines.ts` is `Draft/Lines.rules.ts` (its
+   `WorkItem`, exported as a type only, is now the schema `Draft/values/WorkItem.value.ts` with its identity unchanged),
+   `standing.ts` is `Draft/Standing.rules.ts` (its literal `leftOutByPerson`, refused in a rules file, is
+   `Draft/Standing.data.ts`), `words.ts` is `Draft/DraftWords.rules.ts` (`valueWords` is `valueText`, `whyWords` is
+   `whyWordCount`; `rowName` joins it) and `internal/ReviewText.rules.ts` is `Draft/ReviewText.rules.ts`. The region's
+   one dynamic import is `import("./Draft/HeldCsv.rules.ts")`; no source file imports it statically. The `./ReviewDraft`
+   key went. 31 files rewritten: inside the review 13 source files and 7 tests (with `fixtures/fabrication.ts`),
+   catalog-web 3 source files and 6 tests, the app's two gallery screens. `DraftFormat`, `HeldFile` and `Review` tests
+   moved to `test/Draft/`. `docs/laws.md` and `.claude/agents/domain.md` name `Draft/Act.rules.ts`.
+
+   Lines fallen: pattern-keys `ReviewDraft.rules.ts` 1; module-folders `ReviewDraft.rules.ts` and the three tests (4);
+   block-files `ReviewDraft.rules.ts` 2, `internal/ReviewText.rules.ts` 1 and the six `internal/draft/` files (9 in
+   all); words `internal/draft/words.ts` 3. Carried: unchecked `ReviewDraft.rules.ts` 1 is `Draft/Act.rules.ts`
+   `{ "places": 1, "from": ["packages/review/src/ReviewDraft.rules.ts"] }` (`partsOf`'s `disableChecks`); the defaults
+   baseline's hub line `[1, 0, 0, 0]` is `Draft/Counts.rules.ts` `{ "held": [1, 0, 0, 0], "from": [the hub] }`
+   (`appliedGroups`' `O.match` on a group), and its four `internal/draft/` lines follow their renames, by hand. Moved
+   with their renames: test-asserts `DraftFormat` 3 and `Review` 36. Proven by breaking once: the dynamic import
+   pointed at a missing file, the type-check failed; `plural` always plural, 4 review tests and 3 of catalog-web's
+   `reviewHonesty`/`reviewParity` failed. Not caught by any test, unchanged code moved as it was: `appliedGroups`
+   keying an ungrouped fix by its column alone, and `answerOf` never offering the weak guess (review, `reviewHonesty`
+   and `reviewParity` all pass).
+
+   The app's `ReachableSources` test "stops on a specifier the package does not export" walked `JobsReview.screen.tsx`
+   with `@inventory/review` pointed at the kit, whose `./*.rules` key now takes the screen's first review import
+   (`Draft/DraftStart.rules`) and misses the file; it points at `@beep/csv`, a package of exact keys, and passes (it
+   failed with the kit, as check:changed showed).
+
+   Differs from the plan: the decision file for "a `Data.TaggedEnum` sits in its rules file" was to wait in the
+   scratchpad's `decisions-step10`, which does not exist, so it is not copied into
+   `explorations/module-taxonomy/decisions/`; the orchestrator holds it.

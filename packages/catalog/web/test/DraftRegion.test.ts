@@ -28,7 +28,8 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { libraryClockFaked, libraryTimePasses, settle, testTime } from "@inventory/client/TestWorld"
-import { act, saved } from "@inventory/review/ReviewDraft"
+import { act } from "@inventory/review/Draft/Act.rules"
+import { saved } from "@inventory/review/Draft/DraftStart.rules"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
 

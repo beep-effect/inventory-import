@@ -35,11 +35,14 @@ import { afterEach, beforeEach, onTestFinished, vi } from "vitest"
 
 import { unsafeAssert } from "@beep/unsafe-assert"
 
+import { proposing, saved } from "@inventory/review/Draft/DraftStart.rules"
+import { choicesOf } from "@inventory/review/Draft/DraftWords.rules"
+import { waitingGroups } from "@inventory/review/Draft/Groups.rules"
+import { Action } from "@inventory/review/Draft/values/Action.value"
 import type { HistoryPress } from "@inventory/review/Draft/values/HistoryStep.value"
 import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import type { HistoryBinding } from "@inventory/review/Draft/values/ReviewHistory.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
-import { Action, choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
 import { Wanted, preloadPhoneDrawer, regionAtom, regionTableAtom } from "@inventory/review/ReviewRegion.atoms"
 import type { ReviewState, RowView } from "@inventory/review/ReviewTypes"
 import {

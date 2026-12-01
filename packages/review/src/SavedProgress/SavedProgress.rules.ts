@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { fromDraft, toDraft } from "../ReviewDraft.rules.ts"
+import { fromDraft, toDraft } from "../Draft/DraftStart.rules.ts"
 import type { ReviewState } from "../ReviewRegion.schema.ts"
 import { DraftStep, ReviewDraft } from "../ReviewRegion.schema.ts"
 import { SavedProgress } from "./values/SavedProgress.value.ts"

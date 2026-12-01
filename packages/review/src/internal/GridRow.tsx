@@ -23,19 +23,10 @@ import { ScrollArea } from "@inventory/ui/components/scroll-area"
 import { StickyTableCell, StickyTableRow, StickyTableRowHeader } from "@inventory/ui/components/sticky-table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
-import { OtherAnswer, RowAnswer } from "../ReviewDraft.rules.ts"
-import {
-  answerOf,
-  askFor,
-  choicesOf,
-  columnFor,
-  leftOutByPerson,
-  otherAnswers,
-  reasonOf,
-  rowName,
-  shownWith,
-  valueWords
-} from "../ReviewDraft.rules.ts"
+import { OtherAnswer, RowAnswer } from "../Draft/Answers.rules.ts"
+import { answerOf, otherAnswers } from "../Draft/Answers.rules.ts"
+import { askFor, choicesOf, columnFor, reasonOf, rowName, shownWith, valueText } from "../Draft/DraftWords.rules.ts"
+import { leftOutByPerson } from "../Draft/Standing.data.ts"
 import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
 import type { Fix, FixGroup, ProblemKind, ReviewRegionProps, ReviewWords } from "../ReviewRegion.schema.ts"
 import {
@@ -202,14 +193,14 @@ export const Row = React.memo(function Row(props: {
     O.isSome(fix) && !props.readOnly && !props.banded ? (
       <Overlay
         title={O.match(choices, {
-          onNone: () => `Why ${valueWords(fix.value, fix.value.to)}?`,
+          onNone: () => `Why ${valueText(fix.value, fix.value.to)}?`,
           onSome: (present) =>
             `${A.join(
-              A.map(present, (choice) => valueWords(fix.value, choice)),
+              A.map(present, (choice) => valueText(fix.value, choice)),
               " or "
             )}?`
         })}
-        about={`Why ${valueWords(fix.value, fix.value.to)} is proposed for ${name}`}
+        about={`Why ${valueText(fix.value, fix.value.to)} is proposed for ${name}`}
         className="w-80"
         hover
         card
@@ -218,7 +209,7 @@ export const Row = React.memo(function Row(props: {
             Why?
             <span className="sr-only">
               {" "}
-              {valueWords(fix.value, fix.value.to)} for {name}
+              {valueText(fix.value, fix.value.to)} for {name}
             </span>
           </Button>
         }
@@ -269,7 +260,7 @@ export const Row = React.memo(function Row(props: {
     const made = fromFix.value
     return (
       <Overlay
-        title={`Why ${valueWords(made, made.to)}?`}
+        title={`Why ${valueText(made, made.to)}?`}
         about={`Why ${column.label} was fixed for ${name}`}
         className="w-80"
         hover
@@ -454,7 +445,7 @@ export const Row = React.memo(function Row(props: {
                         }}
                       >
                         <span className="py-1.5 whitespace-normal">
-                          Use {valueWords(present, present.to)} (suggested)
+                          Use {valueText(present, present.to)} (suggested)
                         </span>
                       </Button>
                     </span>
@@ -578,11 +569,11 @@ export const Row = React.memo(function Row(props: {
                             : actions.edit(view.row.id, columnFor(fix, choice), choice)
                         }
                       >
-                        <span className="truncate">Use {valueWords(fix, choice)}</span>
+                        <span className="truncate">Use {valueText(fix, choice)}</span>
                         <span className="sr-only"> for {name}</span>
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Use {valueWords(fix, choice)}</TooltipContent>
+                    <TooltipContent>Use {valueText(fix, choice)}</TooltipContent>
                   </Tooltip>
                 ))}
               </ButtonGroup>
@@ -598,11 +589,11 @@ export const Row = React.memo(function Row(props: {
                     {...firstAction}
                     onClick={() => actions.accept(view.row.id)}
                   >
-                    <span className="truncate">Use {valueWords(fix, fix.to)}</span>
+                    <span className="truncate">Use {valueText(fix, fix.to)}</span>
                     <span className="sr-only"> for {name}</span>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Use {valueWords(fix, fix.to)}</TooltipContent>
+                <TooltipContent>Use {valueText(fix, fix.to)}</TooltipContent>
               </Tooltip>
             ),
           Type: ({ column }) => O.fromNullOr(typeIt(problem, column, O.none())),

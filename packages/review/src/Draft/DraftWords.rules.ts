@@ -1,7 +1,6 @@
 /**
  * The words the review says about a row, a fix and a choice: the reason a row is where it is, the lines of the file
  * of rows left out, what a button says for a value, and the column a pick writes.
- * The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
  *
  * @packageDocumentation
  */
@@ -16,8 +15,7 @@ import * as Str from "effect/String"
 
 import type { CsvRecord } from "@beep/csv/CsvTable"
 
-import { TotalCells } from "../../Draft/values/TotalCells.value.ts"
-import type { FixGroup, ProblemKind, ReviewColumn, ReviewWords } from "../../ReviewRegion.schema.ts"
+import type { FixGroup, ProblemKind, ReviewColumn, ReviewWords } from "../ReviewRegion.schema.ts"
 import {
   AppliedHow,
   CellMark,
@@ -30,8 +28,9 @@ import {
   ReviewRow,
   RowView,
   Why
-} from "../../ReviewRegion.schema.ts"
-import { ReviewText } from "../ReviewText.rules.ts"
+} from "../ReviewRegion.schema.ts"
+import { ReviewText } from "./ReviewText.rules.ts"
+import { TotalCells } from "./values/TotalCells.value.ts"
 
 /** What the import will carry, by how each row got ready: the lines of the confirm step. */
 export function importSummary(
@@ -146,7 +145,7 @@ export const choicesOf = (fix: {
   )
 
 /** What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value. */
-export const valueWords = dual<
+export const valueText = dual<
   (
     value: string
   ) => (fix: {
@@ -236,7 +235,7 @@ export const shownWith = dual<
 })
 
 /** Words in a "Why?" answer, heading excluded. The region's budget is 25. */
-export const whyWords = (why: { readonly basis: Why["basis"]; readonly detail: Why["detail"] }): number => {
+export const whyWordCount = (why: { readonly basis: Why["basis"]; readonly detail: Why["detail"] }): number => {
   const count = (text: string) => A.length(A.filter(Str.split(text, /\s+/), Str.isNonEmpty))
   return count(why.basis) + O.match(why.detail, { onNone: () => 0, onSome: count })
 }
@@ -270,7 +269,7 @@ export const pickedChoice = (view: RowView): O.Option<Choice> =>
 export const groupUse = (input: { readonly group: FixGroup; readonly n: number; readonly ticks: boolean }): string => {
   const { group } = input
   const change = GroupHeading.match(group.heading, {
-    value: () => `Use ${valueWords(group, group.to)}`,
+    value: () => `Use ${valueText(group, group.to)}`,
     labelled: ({ label }) => `Use ${label}`,
     mixed: () => "Accept"
   })
@@ -290,3 +289,17 @@ export const inSentence = (label: string): string =>
  * @example askFor("SKU") // "Set SKU"
  */
 export const askFor = (label: string): string => `Set ${inSentence(ReviewText.comparison(label))}`
+
+/** How a sentence names a row after "row". */
+export const rowName = ReviewRow.nameOf
+
+/**
+ * A count and its noun, one or many: `plural(3, "row", "rows")` is "3 rows".
+ *
+ * @category words
+ * @since 0.0.0
+ */
+export const plural: {
+  (one: string, many: string): (n: number) => string
+  (n: number, one: string, many: string): string
+} = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)
