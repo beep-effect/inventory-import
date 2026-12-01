@@ -49,8 +49,16 @@ export const checkRunCommand = Command.make(
 /** Checks changed packages and their dependents, with only the changed packages' own tests. */
 export const checkChangedCommand = Command.make(
   "changed",
-  { args: Argument.String("args").pipe(Argument.variadic()) },
-  ({ args }) => checkChanged(args)
+  {
+    base: Flag.String("base").pipe(
+      Flag.withDescription(
+        "The commit the change is counted from, an ancestor of HEAD; by default where HEAD and origin/main meet"
+      ),
+      Flag.optional
+    ),
+    args: Argument.String("args").pipe(Argument.variadic())
+  },
+  ({ base, args }) => checkChanged({ base, args })
 )
 /** Says whether the change since a base reaches the named workspaces, ending with `run=true` or `run=false`. */
 export const checkAffectsCommand = Command.make(

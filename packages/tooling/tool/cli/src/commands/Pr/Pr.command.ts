@@ -13,6 +13,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
+import { mergeThroughGate } from "./PrMerge.task.ts"
 
 const printed = (lines: ReadonlyArray<string>) =>
   Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })
@@ -96,7 +97,32 @@ export const prFooterCommand = Command.make(
 )
 
 /** The `pr` group. */
+/**
+ * `pr merge <n>`: merges through the gate, never `--auto` (explorations/ideal-architecture/decisions/
+ * 2026-11-30-pull-requests-merge-through-a-check-at-merge.md).
+ */
+export const prMergeCommand = Command.make(
+  "merge",
+  {
+    number: Argument.Int("number").pipe(Argument.withDescription("The pull request's number")),
+    wait: Flag.Boolean("wait").pipe(
+      Flag.withDescription("While the pull request's run is still running, wait for it instead of stopping"),
+      Flag.withDefault(false)
+    ),
+    head: Flag.String("head").pipe(
+      Flag.withDescription("The head commit that was checked: refused when the pull request's head is another"),
+      Flag.optional
+    )
+  },
+  (args) =>
+    mergeThroughGate({ number: args.number, wait: args.wait, head: args.head }).pipe(Effect.flatMap(Console.log))
+).pipe(
+  Command.withDescription(
+    "Merge a pull request now, through the gate: refused while main or the pull request's own CI run is red, checked here merged with the current main when main has moved since that run, merged with --match-head-commit and never --auto"
+  )
+)
+
 export const prCommand = Command.make("pr").pipe(
   Command.withDescription("Pull requests with a provenance footer naming the session that owns them"),
-  Command.withSubcommands(A.make(prOpenCommand, prBodyCommand, prFooterCommand))
+  Command.withSubcommands(A.make(prOpenCommand, prBodyCommand, prFooterCommand, prMergeCommand))
 )

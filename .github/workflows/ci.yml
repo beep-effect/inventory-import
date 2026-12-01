@@ -6,6 +6,11 @@ on:
     # (deploy.yml).
     branches: [main, "release/**"]
   pull_request:
+  # The merge queue's own event: a group is the queue's merge of a pull request with the ones ahead of it, and the
+  # queue merges it only if this run passes. No step asks what a group changes, so every job runs in full. GitHub sends
+  # no such event while the repository has no queue (it has none until it moves to an organization: reference-grade,
+  # step 3), so until then this line changes nothing.
+  merge_group:
 
 permissions:
   contents: read
@@ -42,9 +47,23 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # The main this run merged the head with (`HEAD^1`, as below), named in the next step's name: the merge gate
+      # (`bun run beep pr merge`) reads it there from the run's jobs, and checks the head merged with the current main
+      # when main has moved since (explorations/ideal-architecture/decisions/
+      # 2026-11-30-pull-requests-merge-through-a-check-at-merge.md). The name's words are `TESTED_MAIN_STEP`.
+      - name: Which main this run tested
+        id: tested
+        if: github.event_name == 'pull_request'
+        run: bun run beep ci tested-main
+      - name: The main this run tested, ${{ steps.tested.outputs.main }}
+        if: github.event_name == 'pull_request'
+        env:
+          MAIN: ${{ steps.tested.outputs.main }}
+        run: echo "$MAIN"
       # What the change is, for this job (goals/change-classification): `documents=true` when a pull request changes
-      # documents only, on the last line but one. A push is never asked, so main and a release branch run everything;
-      # so does a change that cannot be read. If the command itself fails, the job fails. The base is `HEAD^1`, in
+      # documents only, on the last line but one. A push or a merge queue's group is never asked, so main, a release
+      # branch and a group run everything; so does a change that cannot be read. If the command itself fails, the job
+      # fails. The base is `HEAD^1`, in
       # every job and workflow that asks: a pull request's run checks out GitHub's merge of the branch into main, and
       # that merge's first parent is the main it was made on. The event's `base.sha` can be a main one or two merges
       # older (#220: 263 of main's files counted as a documents-only pull request's own, so everything ran).

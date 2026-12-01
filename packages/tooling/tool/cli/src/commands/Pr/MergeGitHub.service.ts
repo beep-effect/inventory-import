@@ -1,0 +1,214 @@
+/**
+ * What the merge gate asks GitHub, through `gh`: the pull request, its own run of CI on its head with that run's jobs
+ * and the `main` it tested, `main`'s last finished push run, a wait for a run, and the merge. Every call the gate makes
+ * to GitHub goes through this one service, so a test stands in for it and no test merges anything.
+ *
+ * The one thing not to break: the merge is `--match-head-commit` and never `--auto`, so it lands now, on the head the
+ * gate read, or not at all.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { ghOf, ghUndecoded } from "../../Gh.task.ts"
+import { Repo } from "../../Repo.service.ts"
+import { jobStateOf, testedMainOf } from "./PrMerge.rules.ts"
+import { CiJob, MainRun, MergeTarget, PrRun } from "./PrMerge.schema.ts"
+import type { PrNumber } from "./Provenance.schema.ts"
+
+const $I = $RepoCliId.create("commands/Pr/MergeGitHub.service")
+
+/**
+ * What the merge gate asks GitHub.
+ *
+ * @category services
+ */
+export interface MergeGitHubShape {
+  /** The pull request: its head, body, whether it is open or a draft, and its base. */
+  readonly target: (number: PrNumber) => Effect.Effect<MergeTarget, RepoError>
+  /** The latest run of `ci.yml` for a pull request on this head, with its jobs and the `main` it names. */
+  readonly prRun: (head: string) => Effect.Effect<PrRun, RepoError>
+  /** `main`'s last finished push run of `ci.yml`, a cancelled one passed over. */
+  readonly mainRun: Effect.Effect<MainRun, RepoError>
+  /** Waits until a run has finished, whatever its end. */
+  readonly watch: (runId: number) => Effect.Effect<void, RepoError>
+  /** Merges the pull request now, with a merge commit, if its head is still `head`. */
+  readonly merge: (merge: { readonly number: PrNumber; readonly head: string }) => Effect.Effect<void, RepoError>
+}
+
+/**
+ * What the merge gate asks GitHub.
+ *
+ * @category services
+ */
+export class MergeGitHub extends Context.Service<MergeGitHub, MergeGitHubShape>()($I`MergeGitHub`) {}
+
+/** A pull request as `gh pr view --json number,headRefOid,body,state,isDraft,baseRefName` gives it. */
+class TargetOnWire extends S.Opaque<TargetOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    number: S.Int.pipe(S.annotateKey({ description: "Its number" })),
+    headRefOid: S.String.pipe(S.annotateKey({ description: "Its head commit" })),
+    body: S.String.pipe(S.annotateKey({ description: "Its body" })),
+    state: S.String.pipe(S.annotateKey({ description: "OPEN, CLOSED or MERGED" })),
+    isDraft: S.Boolean.pipe(S.annotateKey({ description: "Whether it is a draft" })),
+    baseRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges into" }))
+  }).pipe($I.annoteSchema("TargetOnWire", { description: "A pull request as gh views it" }))
+) {}
+
+/** A run as `gh run list --json databaseId,headSha,conclusion` gives it. */
+class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    databaseId: S.Int.pipe(S.annotateKey({ description: "The run's id" })),
+    headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })),
+    conclusion: S.String.pipe(S.annotateKey({ description: "How it ended, empty while it runs" }))
+  }).pipe($I.annoteSchema("RunOnWire", { description: "A workflow run as gh lists it" }))
+) {}
+
+/** A step of a job, by name. */
+class StepOnWire extends S.Opaque<StepOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({ name: S.String.pipe(S.annotateKey({ description: "The step's name, as the run shows it" })) }).pipe(
+    $I.annoteSchema("StepOnWire", { description: "A step of a job as gh views it" })
+  )
+) {}
+
+/** A job as `gh run view --json jobs` gives it. */
+class JobOnWire extends S.Opaque<JobOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
+    status: S.String.pipe(S.annotateKey({ description: "queued, in_progress or completed" })),
+    conclusion: S.String.pipe(S.annotateKey({ description: "How it ended, empty while it runs" })),
+    steps: S.Array(StepOnWire).pipe(S.annotateKey({ description: "Its steps" }))
+  }).pipe($I.annoteSchema("JobOnWire", { description: "A job of a run as gh views it" }))
+) {}
+
+/** A run's jobs, as `gh run view --json jobs` gives them. */
+class JobsOnWire extends S.Opaque<JobsOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({ jobs: S.Array(JobOnWire).pipe(S.annotateKey({ description: "The run's jobs" })) }).pipe(
+    $I.annoteSchema("JobsOnWire", { description: "A run's jobs as gh views them" })
+  )
+) {}
+
+/**
+ * The real GitHub: `gh` started from the repository's root, with the workstation's own sign-in.
+ *
+ * @category layers
+ */
+export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effect(
+  MergeGitHub,
+  Effect.gen(function* () {
+    const repo = yield* Repo
+    const gh = ghOf(repo)
+
+    const decoded =
+      <Sch extends S.Decoder<unknown>>(schema: Sch, step: string) =>
+      (said: string) =>
+        S.decodeEffect(S.fromJsonString(schema))(said).pipe(Effect.mapError(ghUndecoded(step)))
+
+    const target: MergeGitHubShape["target"] = Effect.fn("MergeGitHub.target")(function* (
+      number: PrNumber
+    ): Effect.fn.Return<MergeTarget, RepoError> {
+      const step = `Reading pull request #${number}`
+      const said = yield* gh({
+        step,
+        args: ["pr", "view", `${number}`, "--json", "number,headRefOid,body,state,isDraft,baseRefName"],
+        stdin: ""
+      })
+      const wire = yield* decoded(TargetOnWire, step)(said)
+      return MergeTarget.make({
+        number,
+        head: wire.headRefOid,
+        body: wire.body,
+        open: wire.state === "OPEN",
+        draft: wire.isDraft,
+        base: wire.baseRefName
+      })
+    })
+
+    /** A run's jobs and the names of their steps. */
+    const jobsOf = Effect.fn("MergeGitHub.jobsOf")(function* (
+      runId: number
+    ): Effect.fn.Return<ReadonlyArray<JobOnWire>, RepoError> {
+      const step = `Reading the jobs of run ${runId}`
+      const said = yield* gh({ step, args: ["run", "view", `${runId}`, "--json", "jobs"], stdin: "" })
+      const wire = yield* decoded(JobsOnWire, step)(said)
+      return wire.jobs
+    })
+
+    const jobsAsRead = (jobs: ReadonlyArray<JobOnWire>) =>
+      A.map(jobs, (job) => CiJob.make({ name: job.name, state: jobStateOf(job) }))
+
+    const listed = Effect.fn("MergeGitHub.listed")(function* (query: {
+      readonly step: string
+      readonly filters: ReadonlyArray<string>
+    }): Effect.fn.Return<ReadonlyArray<RunOnWire>, RepoError> {
+      const { step, filters } = query
+      const said = yield* gh({
+        step,
+        args: ["run", "list", "--workflow", "ci.yml", ...filters, "--json", "databaseId,headSha,conclusion"],
+        stdin: ""
+      })
+      return yield* decoded(S.Array(RunOnWire), step)(said)
+    })
+
+    const prRun: MergeGitHubShape["prRun"] = Effect.fn("MergeGitHub.prRun")(function* (
+      head: string
+    ): Effect.fn.Return<PrRun, RepoError> {
+      const runs = yield* listed({
+        step: `Listing the CI runs on ${head}`,
+        filters: ["--event", "pull_request", "--commit", head, "--limit", "1"]
+      })
+      const latest = A.head(runs)
+      if (O.isNone(latest)) return PrRun.cases.none.make({})
+      const jobs = yield* jobsOf(latest.value.databaseId)
+      return PrRun.cases.found.make({
+        runId: latest.value.databaseId,
+        jobs: jobsAsRead(jobs),
+        testedMain: testedMainOf(A.flatMap(jobs, (job) => A.map(job.steps, (one) => one.name)))
+      })
+    })
+
+    const mainRun: MergeGitHubShape["mainRun"] = Effect.gen(function* () {
+      const runs = yield* listed({
+        step: "Listing main's finished push runs",
+        filters: ["--branch", "main", "--event", "push", "--status", "completed", "--limit", "20"]
+      })
+      const last = A.findFirst(runs, (run) => run.conclusion !== "cancelled" && run.conclusion !== "skipped")
+      if (O.isNone(last)) return MainRun.cases.none.make({})
+      const jobs = yield* jobsOf(last.value.databaseId)
+      return MainRun.cases.found.make({
+        runId: last.value.databaseId,
+        head: last.value.headSha,
+        jobs: jobsAsRead(jobs)
+      })
+    }).pipe(Effect.withSpan("MergeGitHub.mainRun"))
+
+    const watch: MergeGitHubShape["watch"] = Effect.fn("MergeGitHub.watch")(function* (
+      runId: number
+    ): Effect.fn.Return<void, RepoError> {
+      // `gh run watch` exits non-zero when the run fails; what it ended as is read again by the gate.
+      yield* repo.run("gh", ["run", "watch", `${runId}`, "--interval", "30"], { stdin: "" })
+    })
+
+    const merge: MergeGitHubShape["merge"] = Effect.fn("MergeGitHub.merge")(function* (request: {
+      readonly number: PrNumber
+      readonly head: string
+    }): Effect.fn.Return<void, RepoError> {
+      yield* gh({
+        step: `Merging #${request.number}`,
+        args: ["pr", "merge", `${request.number}`, "--merge", "--match-head-commit", request.head],
+        stdin: ""
+      })
+    })
+
+    return MergeGitHub.of({ target, prRun, mainRun, watch, merge })
+  })
+)

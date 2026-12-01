@@ -1,0 +1,76 @@
+/**
+ * The merge gate's schemas generate only valid values (SF-7), and its answer holds for any pull request and any
+ * `main`: it merges only when nothing of `main` is red but what the pull request mends, every job of the pull
+ * request's run passed, and that run tested the `main` there is now; it never merges past a red job of its own run.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, prop } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { mergeVerdict } from "../src/commands/Pr/PrMerge.rules.ts"
+import {
+  CiJob,
+  MainRun,
+  MergeInput,
+  MergeTarget,
+  MergeVerdict,
+  PrRun,
+  RecheckOutcome
+} from "../src/commands/Pr/PrMerge.schema.ts"
+
+const generates = (named: { readonly name: string; readonly schema: S.Constraint }) =>
+  prop(`${named.name} generates only valid values`, [Arbitrary.schema(named.schema)], ([value]) => {
+    expect(S.is(named.schema)(value)).toBe(true)
+  })
+
+generates({ name: "CiJob", schema: CiJob })
+generates({ name: "PrRun", schema: PrRun })
+generates({ name: "MainRun", schema: MainRun })
+generates({ name: "MergeTarget", schema: MergeTarget })
+generates({ name: "MergeInput", schema: MergeInput })
+generates({ name: "MergeVerdict", schema: MergeVerdict })
+generates({ name: "RecheckOutcome", schema: RecheckOutcome })
+
+const redOf = (jobs: ReadonlyArray<CiJob>) => A.filter(jobs, (job) => job.state === "red")
+
+prop(
+  "the gate merges only on a main it may land on, a run all passed, and that run on the main there is now",
+  [Arbitrary.schema(MergeInput)],
+  ([input]) => {
+    const verdict = mergeVerdict(input)
+    if (!MergeVerdict.guards.merge(verdict)) return
+    const mainRed = MainRun.match(input.main, { none: () => [], found: (main) => redOf(main.jobs) })
+    expect(A.isReadonlyArrayEmpty(mainRed) || A.some(mainRed, (job) => A.contains(input.mends, job.name))).toBe(true)
+    expect(PrRun.guards.found(input.run)).toBe(true)
+    if (!PrRun.guards.found(input.run)) return
+    expect(A.isReadonlyArrayNonEmpty(input.run.jobs)).toBe(true)
+    expect(A.every(input.run.jobs, (job) => job.state === "passed")).toBe(true)
+    expect(O.contains(input.run.testedMain, input.mainNow)).toBe(true)
+  }
+)
+
+prop(
+  "a red job of the pull request's own run is never merged past, nor checked again here",
+  [Arbitrary.schema(MergeInput)],
+  ([input]) => {
+    if (!PrRun.guards.found(input.run) || A.isReadonlyArrayEmpty(redOf(input.run.jobs))) return
+    expect(MergeVerdict.guards.refuse(mergeVerdict(input))).toBe(true)
+  }
+)
+
+prop(
+  "a check here is always of the head merged with the main there is now, counted from the main the run named",
+  [Arbitrary.schema(MergeInput)],
+  ([input]) => {
+    const verdict = mergeVerdict(input)
+    if (!MergeVerdict.guards.recheck(verdict)) return
+    expect(verdict.to).toBe(input.mainNow)
+    expect(PrRun.guards.found(input.run)).toBe(true)
+    if (PrRun.guards.found(input.run)) expect(verdict.from).toEqual(input.run.testedMain)
+  }
+)

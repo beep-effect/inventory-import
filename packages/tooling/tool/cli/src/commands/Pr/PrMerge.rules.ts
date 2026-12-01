@@ -1,0 +1,133 @@
+/**
+ * What the merge gate decides, with no GitHub and no git: a job's state from what GitHub says of it, the `main` a run
+ * names in its step, the jobs a body says it mends, and the gate's answer for one pull request at one moment.
+ *
+ * The one thing not to break: `Merge` only when `main` is not red (or the pull request mends what is), every job of the
+ * pull request's run passed, and that run tested the `main` there is now.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+import type { CiJob, JobState, MergeInput, MergeTarget } from "./PrMerge.schema.ts"
+import { MainRun, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
+
+/**
+ * The name of the step of `ci.yml`'s `rest` that names the `main` a pull request's run tested, before the commit.
+ *
+ * @category constants
+ */
+export const TESTED_MAIN_STEP = "The main this run tested, "
+
+/** The ends of a job that count as passed: a success, a skip (the change does not reach it) or a neutral end. */
+const PASSING = ["success", "skipped", "neutral"]
+
+/**
+ * A job's state from GitHub's `status` and `conclusion`: running until it is completed, then passed or red.
+ *
+ * @example jobStateOf({ status: "completed", conclusion: "skipped" }) // "passed"
+ * @category rules
+ */
+export const jobStateOf = (job: { readonly status: string; readonly conclusion: string }): JobState =>
+  job.status !== "completed" ? "running" : A.contains(PASSING, job.conclusion) ? "passed" : "red"
+
+/**
+ * The `main` a run names, read from its steps' names: the step `TESTED_MAIN_STEP` followed by a full commit.
+ *
+ * @example testedMainOf(["Run actions/checkout@v4", `The main this run tested, ${sha}`]) // Some(sha)
+ * @category rules
+ */
+export const testedMainOf = (stepNames: ReadonlyArray<string>): O.Option<string> =>
+  A.findFirst(stepNames, Str.startsWith(TESTED_MAIN_STEP)).pipe(
+    O.map((name) => Str.trim(Str.slice(TESTED_MAIN_STEP.length)(name))),
+    O.filter((sha) => /^[0-9a-f]{40}$/.test(sha))
+  )
+
+/**
+ * The jobs of `main` a pull request's body says it mends: each line `Mends main: <job>`, the job's name as the run
+ * shows it.
+ *
+ * @example mendsOf("Fixes the fold.\nMends main: The model's proofs") // ["The model's proofs"]
+ * @category rules
+ */
+export const mendsOf = (body: string): ReadonlyArray<string> =>
+  A.flatMap(Str.split(/\r?\n/)(body), (line) => A.fromNullishOr(/^\s*Mends main:\s*(.+?)\s*$/.exec(line)?.[1]))
+
+/** Why a pull request is not one the gate merges, before any run is read. */
+export const notMergeable = (target: MergeTarget): O.Option<string> =>
+  !target.open
+    ? O.some(`#${target.number} is not open.`)
+    : target.draft
+      ? O.some(`#${target.number} is a draft: mark it ready for review first (gh pr ready ${target.number}).`)
+      : target.base !== "main"
+        ? O.some(`#${target.number} merges into ${target.base}; the gate merges only into main.`)
+        : O.none()
+
+const short = (sha: string) => Str.slice(0, 8)(sha)
+const named = (jobs: ReadonlyArray<CiJob>) =>
+  A.join(
+    A.map(jobs, (job) => `"${job.name}"`),
+    ", "
+  )
+const inState = (state: JobState) => (jobs: ReadonlyArray<CiJob>) => A.filter(jobs, (job) => job.state === state)
+
+/**
+ * The gate's answer for one pull request at one moment. `main` red refuses unless the pull request mends one of its red
+ * jobs; then the pull request's own run: none or red refuses, running waits; then the `main` it tested: the current one
+ * merges, any other (or none named) checks the head merged with the current `main` first.
+ *
+ * @category rules
+ */
+export const mergeVerdict = (input: MergeInput): MergeVerdict => {
+  const { number, head, mends, mainNow } = input
+  const mainRed = MainRun.match(input.main, {
+    none: () => O.none<string>(),
+    found: (main) => {
+      const red = inState("red")(main.jobs)
+      return A.isReadonlyArrayNonEmpty(red) && !A.some(red, (job) => A.contains(mends, job.name))
+        ? O.some(
+            `main is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
+              `Merge the pull request that mends it first; if #${number} is that one, add a line ` +
+              `"Mends main: <the job's name>" to its body, then run this again.`
+          )
+        : O.none()
+    }
+  })
+  if (O.isSome(mainRed)) return MergeVerdict.cases.refuse.make({ sentence: mainRed.value })
+  return PrRun.match(input.run, {
+    none: () =>
+      MergeVerdict.cases.refuse.make({
+        sentence: `#${number} has no CI run on its head ${short(head)} yet: push it, or wait for the run to start, then run this again.`
+      }),
+    found: (run) => {
+      const red = inState("red")(run.jobs)
+      if (A.isReadonlyArrayNonEmpty(red))
+        return MergeVerdict.cases.refuse.make({
+          sentence: `#${number}'s run ${run.runId} on ${short(head)} is red on ${named(red)}: fix it and push. Every job counts, not only the two the rule on main requires.`
+        })
+      const running = inState("running")(run.jobs)
+      if (A.isReadonlyArrayNonEmpty(running) || A.isReadonlyArrayEmpty(run.jobs))
+        return MergeVerdict.cases.wait.make({
+          runId: run.runId,
+          sentence: `#${number}'s run ${run.runId} on ${short(head)} is still running${A.isReadonlyArrayNonEmpty(running) ? ` (${named(running)})` : ""}: pass --wait to wait for it, or run this again when it has finished.`
+        })
+      if (O.contains(run.testedMain, mainNow))
+        return MergeVerdict.cases.merge.make({
+          sentence: `#${number}'s run ${run.runId} passed on ${short(head)} merged with main as it is now (${short(mainNow)}).`
+        })
+      return MergeVerdict.cases.recheck.make({
+        from: run.testedMain,
+        to: mainNow,
+        sentence: O.match(run.testedMain, {
+          onNone: () =>
+            `#${number}'s run ${run.runId} passed, but it does not name the main it tested: checking ${short(head)} merged with main (${short(mainNow)}) here first.`,
+          onSome: (tested) =>
+            `#${number}'s run ${run.runId} passed on main as it was (${short(tested)}); main is at ${short(mainNow)} now: checking ${short(head)} merged with it here first.`
+        })
+      })
+    }
+  })
+}
