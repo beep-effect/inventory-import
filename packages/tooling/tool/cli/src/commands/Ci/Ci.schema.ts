@@ -1,7 +1,7 @@
 /**
  * What the `ci` steps read and decide, as schemas: a line a step hands the runner, a candidate for the bans' ledgers'
- * base and the base chosen, the shared cache's settings, the ontology's pin, fallow's security report, and what git
- * says of the heads a deploy waits on.
+ * base and the base chosen, the shared cache's settings, the ontology's pin, fallow's security report, what git
+ * says of the heads a deploy waits on, and what a passing push run of main does to the reference point.
  *
  * The one thing not to break: each finding is what the shell step it replaces decided, case for case, so the sentence
  * each prints (`Ci.rules.ts`) is the step's own.
@@ -399,4 +399,139 @@ export declare namespace IssueComment {
     readonly id: number
     readonly body: string
   }
+}
+
+const commitKey = (description: string) => S.String.pipe(S.annotateKey({ description }))
+
+const optionalCommit = (description: string) =>
+  S.String.pipe(S.annotateKey({ description }), S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
+
+/**
+ * What git said for the reference point's move: the commit a passing push run of main checked, where main and the
+ * reference point are on `origin` (none when git listed no such branch), and which of the three histories holds which.
+ *
+ * @category schemas
+ */
+export class ReferenceFacts extends S.Opaque<ReferenceFacts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    checked: commitKey("The commit the passing push run of main checked"),
+    main: optionalCommit("Where main is on origin; none when git could not say"),
+    reference: optionalCommit("Where the reference point is on origin; none before its first move"),
+    onMain: S.Boolean.pipe(S.annotateKey({ description: "Whether main's history holds the checked commit" })),
+    behind: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the checked commit's history holds the reference point" })
+    ),
+    holds: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the reference point's history holds the checked commit" })
+    )
+  }).pipe($I.annoteSchema("ReferenceFacts", { description: "What git said for one move of the reference point" }))
+) {}
+
+/** `ReferenceFacts` on the wire. */
+export declare namespace ReferenceFacts {
+  export interface Encoded {
+    readonly checked: string
+    readonly main?: string
+    readonly reference?: string
+    readonly onMain: boolean
+    readonly behind: boolean
+    readonly holds: boolean
+  }
+}
+
+/**
+ * What a passing push run of main does to the reference point: nothing when git could not say where main is, when
+ * main's history does not hold the commit, when the point already holds it, or when the two histories went apart;
+ * otherwise the point is made at the commit, or moved forward to it.
+ *
+ * @category schemas
+ */
+export const ReferenceMove = S.TaggedUnion({
+  Unknown: {
+    checked: commitKey("The commit the run checked")
+  },
+  NotOnMain: {
+    checked: commitKey("The commit the run checked"),
+    main: commitKey("Where main is, whose history does not hold it")
+  },
+  Start: {
+    checked: commitKey("The commit the point is made at")
+  },
+  Forward: {
+    from: commitKey("Where the point was"),
+    checked: commitKey("The commit it moves to")
+  },
+  Kept: {
+    reference: commitKey("Where the point is, whose history holds the commit"),
+    checked: commitKey("The commit the run checked")
+  },
+  Apart: {
+    reference: commitKey("Where the point is"),
+    checked: commitKey("The commit the run checked, which neither holds nor is held by it")
+  }
+}).pipe(
+  $I.annoteSchema("ReferenceMove", { description: "What one passing push run of main does to the reference point" })
+)
+
+/**
+ * The decoded value of `ReferenceMove`.
+ *
+ * @category models
+ */
+export type ReferenceMove = typeof ReferenceMove.Type
+/** `ReferenceMove` on the wire. */
+export declare namespace ReferenceMove {
+  export type Unknown = Extract<ReferenceMove, { readonly _tag: "Unknown" }>
+  export namespace Unknown {
+    export interface Encoded {
+      readonly _tag: "Unknown"
+      readonly checked: string
+    }
+  }
+  export type NotOnMain = Extract<ReferenceMove, { readonly _tag: "NotOnMain" }>
+  export namespace NotOnMain {
+    export interface Encoded {
+      readonly _tag: "NotOnMain"
+      readonly checked: string
+      readonly main: string
+    }
+  }
+  export type Start = Extract<ReferenceMove, { readonly _tag: "Start" }>
+  export namespace Start {
+    export interface Encoded {
+      readonly _tag: "Start"
+      readonly checked: string
+    }
+  }
+  export type Forward = Extract<ReferenceMove, { readonly _tag: "Forward" }>
+  export namespace Forward {
+    export interface Encoded {
+      readonly _tag: "Forward"
+      readonly from: string
+      readonly checked: string
+    }
+  }
+  export type Kept = Extract<ReferenceMove, { readonly _tag: "Kept" }>
+  export namespace Kept {
+    export interface Encoded {
+      readonly _tag: "Kept"
+      readonly reference: string
+      readonly checked: string
+    }
+  }
+  export type Apart = Extract<ReferenceMove, { readonly _tag: "Apart" }>
+  export namespace Apart {
+    export interface Encoded {
+      readonly _tag: "Apart"
+      readonly reference: string
+      readonly checked: string
+    }
+  }
+  export type Encoded =
+    | Unknown.Encoded
+    | NotOnMain.Encoded
+    | Start.Encoded
+    | Forward.Encoded
+    | Kept.Encoded
+    | Apart.Encoded
 }

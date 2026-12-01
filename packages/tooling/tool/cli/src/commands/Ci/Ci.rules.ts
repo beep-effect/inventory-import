@@ -1,7 +1,7 @@
 /**
  * What each `ci` step decides, as pure functions over what it was given and what git, gh or fallow answered: the
  * candidates for the bans' ledgers' base and the one taken, the shared cache's lines, the pin's, the heads a deploy
- * waits on, the security comment's Markdown and the nightly issue's words. Every sentence a step prints is here.
+ * waits on, the reference point's move, the security comment's Markdown and the nightly issue's words. Every sentence a step prints is here.
  *
  * The one thing not to break: each is what the shell or the script it replaces decided and printed, word for word, so
  * a log reads as it did. The Markdown is jq's byte for byte: a `|` in the evidence becomes `\\|` (two backslashes, as
@@ -17,8 +17,16 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { BaseCandidate, CacheSettings, IssueComment, OpenIssue, RobotPin, SecurityReport } from "./Ci.schema.ts"
-import { LedgerBase, MainHead, ReleaseHead, RunnerLine } from "./Ci.schema.ts"
+import type {
+  BaseCandidate,
+  CacheSettings,
+  IssueComment,
+  OpenIssue,
+  ReferenceFacts,
+  RobotPin,
+  SecurityReport
+} from "./Ci.schema.ts"
+import { LedgerBase, MainHead, ReferenceMove, ReleaseHead, RunnerLine } from "./Ci.schema.ts"
 
 /** A plain line for the runner. */
 const plain = (line: { readonly name: string; readonly value: string }): RunnerLine => RunnerLine.cases.Plain.make(line)
@@ -250,6 +258,94 @@ export const mainHeadSaid: (head: MainHead) => O.Option<{ readonly to: "out" | "
         to: "out" as const,
         text: `Not deploying ${checked}: main is at ${main} now, and that commit's own CI run deploys staging.`
       })
+  })
+
+/**
+ * The reference point: the branch only a passing push run of main moves (docs/reference.md), which the ruleset in
+ * `packages/infra/src/GitHub.stack.ts` lets no one else push to.
+ *
+ * @category rules
+ */
+export const referenceBranch = "reference"
+
+/**
+ * The reference point's full ref, as `git ls-remote` lists it and `git push` names it.
+ *
+ * @category rules
+ */
+export const referenceRef = `refs/heads/${referenceBranch}`
+
+/**
+ * What a passing push run of main does to the reference point, from what git said. Only forward, and only to a
+ * commit main's history holds: an older run that passes after a newer one keeps the point where it is.
+ *
+ * @category rules
+ */
+export const referenceMove = (facts: ReferenceFacts): ReferenceMove =>
+  O.match(facts.main, {
+    onNone: (): ReferenceMove => ReferenceMove.cases.Unknown.make({ checked: facts.checked }),
+    onSome: (main): ReferenceMove =>
+      !facts.onMain
+        ? ReferenceMove.cases.NotOnMain.make({ checked: facts.checked, main })
+        : O.match(facts.reference, {
+            onNone: (): ReferenceMove => ReferenceMove.cases.Start.make({ checked: facts.checked }),
+            onSome: (reference): ReferenceMove =>
+              facts.holds
+                ? ReferenceMove.cases.Kept.make({ reference, checked: facts.checked })
+                : facts.behind
+                  ? ReferenceMove.cases.Forward.make({ from: reference, checked: facts.checked })
+                  : ReferenceMove.cases.Apart.make({ reference, checked: facts.checked })
+          })
+  })
+
+/**
+ * The commit the step pushes the reference point to, for a move that makes or moves it; none otherwise.
+ *
+ * @category rules
+ */
+export const referencePush: (move: ReferenceMove) => O.Option<string> = ReferenceMove.match({
+  Unknown: () => O.none(),
+  NotOnMain: () => O.none(),
+  Start: ({ checked }) => O.some(checked),
+  Forward: ({ checked }) => O.some(checked),
+  Kept: () => O.none(),
+  Apart: () => O.none()
+})
+
+/**
+ * What the step says of a move, and where: a refusal goes to standard error and stops the job.
+ *
+ * @category rendering
+ */
+export const referenceSaid: (move: ReferenceMove) => { readonly to: "out" | "err"; readonly text: string } =
+  ReferenceMove.match({
+    Unknown: ({ checked }) => ({
+      to: "err" as const,
+      text: `git could not say where main is, so the reference point stays where it is (asked for ${checked}).`
+    }),
+    NotOnMain: ({ checked, main }) => ({
+      to: "err" as const,
+      text: `Not moving the reference point to ${checked}: main's history (at ${main}) does not hold it.`
+    }),
+    Start: ({ checked }) => ({
+      to: "out" as const,
+      text: `The reference point starts at ${checked}, the first commit whose push run of main passed.`
+    }),
+    Forward: ({ from, checked }) => ({
+      to: "out" as const,
+      text: `The reference point moves from ${from} to ${checked}, whose push run of main passed.`
+    }),
+    Kept: ({ reference, checked }) => ({
+      to: "out" as const,
+      text:
+        reference === checked
+          ? `The reference point is at ${checked} already.`
+          : `The reference point stays at ${reference}: it holds ${checked} already, so a later run moved it first.`
+    }),
+    Apart: ({ reference, checked }) => ({
+      to: "err" as const,
+      text: `Not moving the reference point to ${checked}: it is at ${reference}, and neither history holds the other: it was moved off main's history, which the branch's ruleset refuses.`
+    })
   })
 
 /**
