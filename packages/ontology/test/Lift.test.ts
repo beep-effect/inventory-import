@@ -521,6 +521,26 @@ describe("the lift's literals", () => {
     })
   )
 
+  // Effect keeps a field's symbol key as it is; the lift read it as the string "Symbol(action)", so the value was
+  // looked up under a key the row does not have. No property of the graph is named by a symbol (decision of
+  // 2026-12-01, "symbol keys refused"), so such a field is refused, and one marked as standing for no term still lifts.
+  it.effect(
+    "refuses a symbol-keyed attribute by name, and lifts a symbol-keyed field that stands for no term",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[] | LiftRefused> {
+      const { head } = yield* entryNames
+      const action = Symbol("action")
+      const marked = { [action]: S.String.pipe(S.annotateKey(aboutProperty("inv:action"))) }
+      const refusal = yield* Effect.flip(liftEntry(marked, { [action]: "Imported items" }))
+      expect([refusal.field, refusal.reason]).toEqual([
+        O.some("Symbol(action)"),
+        "the field's key is a symbol, which names no property of the graph: give it a string key"
+      ])
+      const screen = { [action]: S.String.pipe(S.annotateKey(noTerm("screen"))) }
+      const lifted = yield* liftEntry(screen, { [action]: "Imported items" })
+      expect(linesOf(lifted)).toStrictEqual(linesOf(head))
+    })
+  )
+
   it.effect(
     "refuses an instant's text past its month's end, and writes the leap day",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[] | LiftRefused> {
