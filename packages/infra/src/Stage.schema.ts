@@ -896,11 +896,34 @@ export declare namespace StagePlan {
 
 /**
  * A source a stage's plan reads a setting from: its model key, its sign-up list or its Access list. Each is nowhere,
- * or the one variable the plan names.
+ * or the one variable the plan names. Every plan's three sources are of this union, read with its own `match`.
+ *
+ * @category schemas
+ */
+export const PlanSource = LiteralKit(["nowhere", "environment"])
+  .toTaggedUnion("from")({
+    nowhere: {},
+    environment: {
+      variable: VariableName.pipe(S.annotateKey({ description: "The variable the setting is read from" }))
+    }
+  })
+  .pipe($I.annoteSchema("PlanSource", { description: "Where a stage's plan reads one setting from" }))
+
+/**
+ * Runtime type of {@link PlanSource}.
  *
  * @category models
  */
-export type PlanSource = StagePlan["modelKey"] | StagePlan["signUp"] | StagePlan["access"]
+export type PlanSource = typeof PlanSource.Type
+
+/**
+ * `PlanSource` on the wire.
+ *
+ * @category models
+ */
+export declare namespace PlanSource {
+  export type Encoded = { readonly from: "nowhere" } | { readonly from: "environment"; readonly variable: string }
+}
 
 /** Where the stage's test accounts get their password. A test deploy mints its own and rehearsals in CI share one. */
 export const testPasswordOf = (plan: StagePlan): TestPassword =>

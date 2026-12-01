@@ -18,16 +18,65 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import type { StagePlan } from "./Stage.schema.ts"
+import { PlanSource, StagePlan, TestPassword } from "./Stage.schema.ts"
 import { previewPasswordVariable, testPasswordOf } from "./StagePlan.rules.ts"
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("OpReferences")
 
-/** An env-file line, with only its surrounding whitespace removed. */
-const ReferenceLine = S.Trim.pipe(
-  $I.annoteSchema("ReferenceLine", { description: "An env-file line without surrounding whitespace" })
+/** One `NAME=value` line of an env file, read as its name and what follows the first `=`. */
+export class EnvAssignment extends S.Opaque<EnvAssignment, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.check(S.isPattern(/^[^=]*$/)).pipe(S.annotateKey({ description: "What is left of the first =" })),
+    value: S.String.pipe(S.annotateKey({ description: "What is right of the first =" }))
+  }).pipe($I.annoteSchema("EnvAssignment", { description: "An env-file line's name and value" }))
+) {}
+
+/**
+ * `EnvAssignment` on the wire.
+ *
+ * @category models
+ */
+export declare namespace EnvAssignment {
+  export interface Encoded {
+    readonly name: string
+    readonly value: string
+  }
+}
+
+/**
+ * An env-file line, its surrounding whitespace removed, read as a name and a value. A line with no `=` is none; a
+ * commented line keeps its `#` in its name, so it names no variable.
+ *
+ * @category schemas
+ */
+export const EnvLine = S.Trim.pipe(
+  S.decodeTo(S.String.check(S.isPattern(/=/, { expected: "a NAME=value line" }))),
+  S.decodeTo(
+    EnvAssignment,
+    SchemaTransformation.transform({
+      decode: (line) => ({ name: Str.replace(/=.*$/s, "")(line), value: Str.replace(/^[^=]*=/, "")(line) }),
+      encode: ({ name, value }) => `${name}=${value}`
+    })
+  ),
+  $I.annoteSchema("EnvLine", { description: "An env-file line read as its name and value" })
 )
+
+/**
+ * The decoded value of `EnvLine`.
+ *
+ * @category models
+ */
+export type EnvLine = typeof EnvLine.Type
+
+/**
+ * `EnvLine` on the wire.
+ *
+ * @category models
+ */
+export declare namespace EnvLine {
+  export type Encoded = string
+}
 
 /** The file of references, from this package's folder. */
 export const opEnvFile = "env/op.env"
@@ -91,18 +140,24 @@ export const referencesIn = (input: {
   readonly text: string
   readonly names: ReadonlyArray<string>
 }): Record<string, string> => {
-  const lines = A.filterMap(Str.split("\n")(input.text), (line) => S.decodeResult(ReferenceLine)(line))
+  const lines = A.filterMap(Str.split("\n")(input.text), (line) => S.decodeResult(EnvLine)(line))
   return R.getSomes(
     R.fromEntries(
       A.map(input.names, (name) => [
         name,
-        A.findLast(lines, Str.startsWith(`${name}=`)).pipe(
-          O.flatMap((line) => S.decodeOption(ReferenceValue)(Str.slice(name.length + 1)(line)))
+        A.findLast(lines, (line) => line.name === name).pipe(
+          O.flatMap((line) => S.decodeOption(ReferenceValue)(line.value))
         )
       ])
     )
   )
 }
+
+/** The variable a source names, or none for a source that is nowhere. */
+const variablesOf = PlanSource.match({
+  nowhere: (): ReadonlyArray<string> => [],
+  environment: ({ variable }) => [variable]
+})
 
 /**
  * The variables a stage's deploy reads as secrets: the model key where the plan names one, the previews' password
@@ -114,8 +169,12 @@ export const referencesIn = (input: {
  * secretNamesOf(planOfProd) // ["OPENROUTER_API_KEY", "SIGN_UP"]
  */
 export const secretNamesOf = (plan: StagePlan): ReadonlyArray<string> => [
-  ...(plan.modelKey.from === "environment" ? [plan.modelKey.variable] : []),
-  ...(testPasswordOf(plan) === "given" ? [previewPasswordVariable] : []),
-  ...(plan.access.from === "environment" ? [plan.access.variable] : []),
-  ...(plan.kind === "production" ? [plan.signUp.variable] : [])
+  ...variablesOf(plan.modelKey),
+  ...TestPassword.match(testPasswordOf(plan), {
+    none: (): ReadonlyArray<string> => [],
+    minted: () => [],
+    given: () => [previewPasswordVariable]
+  }),
+  ...variablesOf(plan.access),
+  ...StagePlan.matchOrElse(plan, { production: ({ signUp }): ReadonlyArray<string> => [signUp.variable] }, () => [])
 ]
