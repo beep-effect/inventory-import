@@ -1,6 +1,6 @@
 /**
  * Confirm pressed while the import's rows are one act behind its record, on D1, with the catalog's model on the memory
- * host (`DraftRows`' writes behind a gate the test shuts and opens): `DraftRows` has
+ * host (`heldStores`: `DraftRows`' writes behind a gate the test shuts and opens): `DraftRows` has
  * written the person's act on row 2 and not yet the undo of it. The confirm's handler waits until the rows are written
  * up to the import's last change, then builds its plan there and sends `ConfirmImport` (decision 18). The model
  * refuses a plan built at an earlier change, `PlanBehind`. The one thing not to break: no plan is built from rows that
@@ -56,12 +56,12 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
-import { as, heldDraftRows, testAppOn } from "./support/app.ts"
+import { as, heldStores, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { recorded } from "./support/model.ts"
 import { upload } from "./support/upload.ts"
 
-const host = heldDraftRows()
+const host = heldStores()
 const headers = { [actingAsHeader]: "mem_marcus" }
 
 /** Where the import's rows are, as `DraftRows` last wrote them, and the plans staged for it. */
@@ -89,16 +89,16 @@ const writtenOf = Effect.fn("test.writtenOf")(function* (
   })(Asked.make({ importId }))
 })
 
-/**
- * Runs `effect` while the clock moves on by the handler's poll (25 ms) at a time, with a read of the database between,
- * so the server's polls and the host's deliveries land between the steps.
- */
 /** A read of the database, which lets the server's polls and the host's deliveries run between a test's steps. */
 const tick = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   yield* sql`SELECT 1`.pipe(Effect.orDie)
 })
 
+/**
+ * Runs `effect` while the clock moves on by the handler's poll (25 ms) at a time, with a read of the database between,
+ * so the server's polls and the host's deliveries land between the steps.
+ */
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.raceFirst(effect, Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), tick)))
 
@@ -168,7 +168,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
 
       // Row 2 left out and written; then its undo, recorded and held back from the rows.
       const decided = yield* delivering(leaveOutRowTwo(staged.id))
-      yield* host.gate.close
+      yield* host.draftRows.close
       const models = yield* Models
       const member = yield* models.catalogMember
       const undone = yield* member
@@ -219,7 +219,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       expect(waiting).toEqual([Written.make({ change: 1, plans: 0, planAt: null })])
 
       // Delivered: the rows catch up, and the plan is built at the import's last change and confirmed.
-      yield* host.gate.open
+      yield* host.draftRows.open
       const confirmed = yield* press.pipe(Fiber.join, delivering)
       expect(confirmed.status).toBe("imported")
       const written = yield* writtenOf(staged.id)

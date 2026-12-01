@@ -66,6 +66,8 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
+import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -75,6 +77,7 @@ import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
@@ -411,54 +414,50 @@ export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds
   handlersOn({ ai: noAi, around: O.some(around), models: ModelsInMemory })
 
 /**
- * The app's models on the fixture's D1 and clock, with `DraftRows`' writes behind a gate the test opens and shuts: shut,
- * an act is recorded and its rows are not written until the test opens it again, so the import's rows are behind
- * its record for as long as the test says. Everything else is delivered as `ModelsInMemory` delivers it. Each call
- * makes a new gate, open.
+ * The app's models on the fixture's D1 and clock, with two of their projections' writes behind gates the test shuts
+ * and opens: `DraftRows`' (`draftRows`) and the counts `ImportBatches` writes once a confirm's items are written
+ * (`batchesWritten`). Shut, a command is recorded and what the projection writes of it waits until the test opens the
+ * gate again, so the rows are behind the record for as long as the test says. `failWritten(n)` makes the next `n`
+ * writes of those counts die before they are written, as a D1 that refuses a batch would. Everything else is
+ * delivered as `ModelsInMemory` delivers it. Each call makes new gates, open.
  */
-export const heldDraftRows = () => {
-  const gate = Latch.makeUnsafe(true)
-  const gated = Layer.effect(
+export const heldStores = () => {
+  const draftRows = Latch.makeUnsafe(true)
+  const batchesWritten = Latch.makeUnsafe(true)
+  const failures = MutableRef.make(0)
+  const gatedDraftRows = Layer.effect(
     DraftStore,
     Effect.gen(function* () {
       const real = yield* DraftStore
-      const write: DraftStoreShape["write"] = (writes) => Effect.andThen(gate.await, real.write(writes))
+      const write: DraftStoreShape["write"] = (writes) => Effect.andThen(draftRows.await, real.write(writes))
       return DraftStore.of({ ...real, write })
     })
-  ).pipe(Layer.provide(CatalogStoresD1))
+  )
+  const gatedBatches = Layer.effect(
+    ImportBatchStore,
+    Effect.gen(function* () {
+      const real = yield* ImportBatchStore
+      const written: ImportBatchStoreShape["written"] = (write) =>
+        Effect.andThen(
+          batchesWritten.await,
+          Effect.suspend(() => {
+            const left = MutableRef.get(failures)
+            if (left === 0) return real.written(write)
+            MutableRef.set(failures, left - 1)
+            return Effect.die(Invariant.make({ message: "The test's D1 refused the batch of a confirm's counts" }))
+          })
+        )
+      return ImportBatchStore.of({ ...real, written })
+    })
+  )
+  const gated = Layer.merge(gatedDraftRows, gatedBatches).pipe(Layer.provide(CatalogStoresD1))
+  const failWritten = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(failures, n))
   return {
     models: Models.inMemoryOn({ platform: clockedPlatform, catalogStores: Layer.merge(CatalogStoresD1, gated) }),
-    gate
+    draftRows,
+    batchesWritten,
+    failWritten
   }
-}
-
-/** What a test that holds the memory host's deliveries does with them. */
-export interface HeldDeliveriesShape {
-  /** Deliver every queued delivery, and those it produces, until none is left: the projections catch up. */
-  readonly drain: Effect.Effect<void>
-}
-
-/**
- * The app's models on a memory host whose deliveries wait until the test drains them (`InMemory.make` with `manual`),
- * on the fixture's D1 and clock, and the host's drain. A projection is behind for as long as the test does not drain:
- * a command is recorded at once, and what it leads to is written when the test says. Each call makes a new host; one
- * `layer(...)` block builds its app once.
- */
-export const heldDeliveries = () => {
-  const control = MutableRef.make<O.Option<InMemoryPlatform.Control>>(O.none())
-  const platform = Layer.unwrap(
-    Effect.clockWith((clock) =>
-      Effect.sync(() => {
-        const made = InMemoryPlatform.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() })
-        MutableRef.set(control, O.some(made.control))
-        return made.layer
-      })
-    )
-  )
-  const drain: HeldDeliveriesShape["drain"] = Effect.suspend(() =>
-    O.match(MutableRef.get(control), { onNone: () => Effect.void, onSome: (built) => built.drain })
-  )
-  return { models: Models.inMemoryOn({ platform, catalogStores: CatalogStoresD1 }), held: { drain } }
 }
 
 /** The members provided by `TestFetch`. */
