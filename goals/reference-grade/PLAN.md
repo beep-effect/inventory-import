@@ -311,11 +311,18 @@ Emptied so far:
   in `StageUploadOverCatalog` the staging's send, in `ImportCommandsOverCatalog` the read of an import's last change
   (`lastChange`) and the sends of Confirm, Take back, Reopen and Remove. No sentence a person reads changed; the
   places a person can meet stay as they were, so the walk on `bun run dev` only checked that nothing else did.
+- `apps/model`, 5 places. Named with the kernel's `Invariant`: the sweep's expiry cutoff and a page of expiring
+  plans, each encoded from a value the sweep made, and the site's sign-in secret this Worker reads (a setting that
+  cannot be read, or one too short, is the deploy's). Typed: a step's recorded result is read back from what the run
+  stored, which a deploy since may no longer read; the sweep then stops with a Warn line ("Confirm plan sweep stopped:
+  a step's recorded result no longer reads; the next run sweeps again") instead of dying, and the next hour's run
+  starts afresh. Nobody but the logs meets it, so nothing was looked at on screen. The sweep's own retries and its
+  handling of a candidate's failure are part 18 of quality-shortlist-build, untouched here.
 - `access/web`, 1 place: the slug's words read from an organization's name. Every name reads as a stem
   ("organization" when it has no letter or digit), so the decode is named with the kernel's `Invariant` rather than
   removed, which keeps the schema the slug is read through.
 
-What is left, 135 places in 44 files, for the session that takes each package as it frees up (the orchestrator's
+What is left, 130 places in 42 files, for the session that takes each package as it frees up (the orchestrator's
 plan, night of 2026-12-01: one fresh session, one pull request a package, its dev stack on ports 1347 and 1348). The
 kinds are the census's rows for the package ([defects-census.md](defects-census.md)), its `Effect.die` among them;
 the places are the `orDie` its `ledgers/or-die.json` holds. An open pull request that holds the
@@ -330,7 +337,6 @@ package's source on 2026-12-01 goes first; the lane starts once it merges.
 | `infra` | 3 | 7 | config 7, encode, rejection (`Deployment.config.ts:66`) | no | #511 |
 | `catalog/web` | 1 | 7 | own-decode 6 (the reader worker's messages), invariant 3, encode 2, input-decode | yes | Alchemy move 3 |
 | `ontology` | 1 | 6 | config 2, external 2, own-decode, input-decode | no | #507 |
-| `apps/model` | 2 | 5 | config 3, encode 2, stored-decode 2 (the expiry sweep) | in the background | #511 |
 | `drivers/better-auth` | 1 | 3 | external 2, own-decode, rejection | yes | #505 |
 | `drivers/d1` | 1 | 1 | external (its test layer) | no | |
 | `drivers/openrouter` | 1 | 1 | input-decode, invariant | yes | #505 |
