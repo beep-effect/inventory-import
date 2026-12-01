@@ -1,0 +1,583 @@
+/**
+ * The ImportBatches port on fresh local D1, held to its memory twin: one table of cases over the plan of the messy
+ * sample, each write handed to both stores, every case handing writes twice, and what each organization holds
+ * afterwards read from each and compared. The one thing not to break: a write handed again, at once or after later
+ * writes, changes nothing on either store.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
+import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
+import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
+import { batchLineId, skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
+import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
+import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
+import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+import { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
+import { BatchWalked } from "@inventory/catalog-domain/Draft/values/BatchWalked.value"
+import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+import {
+  BatchCounts,
+  BatchTakeBack,
+  ImportBatch,
+  TakeBackCounts
+} from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+import { ItemWriteSkip, ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+import { ItemKept, TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
+import { ImportBatchStoreD1, StoredOutcome } from "@inventory/catalog-host/ImportBatchStoreD1"
+
+import messy from "../../public/samples/items_messy.csv?raw"
+import { TestDatabase } from "./support/app.ts"
+import { stage } from "./support/files.ts"
+
+const prairie = "org_prairie"
+const northline = "org_northline"
+const confirmedAt = DateTime.makeUnsafe("2026-11-30T12:00:00.000Z")
+const writtenAt = DateTime.makeUnsafe("2026-11-30T12:01:00.000Z")
+const takenBackAt = DateTime.makeUnsafe("2026-11-30T12:05:00.000Z")
+const walkedAt = DateTime.makeUnsafe("2026-11-30T12:06:00.000Z")
+
+/** One import of the case: its organization, its id and its confirm's id, both new to this run. */
+type Imported = { readonly organizationId: string; readonly importId: ImportId; readonly plan: ConfirmId }
+
+/** One write handed to a store. */
+type Write = (store: ImportBatchStoreShape) => Effect.Effect<void>
+
+/** What one organization holds of the case's imports, on either store, in one order. */
+type Held = {
+  readonly files: ReadonlyArray<readonly [string, string]>
+  readonly batches: ReadonlyArray<ImportBatch>
+  readonly outcomes: ReadonlyArray<BatchOutcome>
+  readonly changes: ReadonlyArray<BatchChange>
+  readonly lines: ReadonlyArray<BatchLine>
+  readonly marks: ReadonlyArray<string>
+}
+
+const byBatch = Order.mapInput(Order.String, (batch: ImportBatch): string => batch.id)
+const byOutcome = Order.combine(
+  Order.mapInput(Order.String, (row: BatchOutcome): string => row.importId),
+  Order.combine(
+    Order.mapInput(Order.Number, (row: BatchOutcome): number => row.rowNumber),
+    Order.mapInput(Order.Number, (row: BatchOutcome): number => row.part)
+  )
+)
+const byChange = Order.mapInput(
+  Order.String,
+  (one: BatchChange): string => `${one.batch}/${one.rowNumber}/${one.part}/${one.change.field}`
+)
+const byLine = Order.mapInput(Order.String, (line: BatchLine): string => line.id)
+
+/** The writes of one import: staged, confirmed, written, taken back and walked, each at its own place. */
+const writesOf = (of: Imported & { readonly fileName: string; readonly after: number }) => {
+  const place = (seq: number) => InputPlace.make({ stream: `Import/${of.importId}`, seq: seq + of.after })
+  const staged: Write = (store) =>
+    store.staged(
+      BatchStaged.make({
+        place: place(1),
+        importId: of.importId,
+        organizationId: of.organizationId,
+        fileName: of.fileName
+      })
+    )
+  const confirmed: Write = (store) =>
+    store.confirmed(
+      BatchConfirmed.make({
+        place: place(2),
+        importId: of.importId,
+        organizationId: of.organizationId,
+        plan: of.plan,
+        by: "mem_dana",
+        byName: "Dana Whitfield",
+        at: confirmedAt
+      })
+    )
+  const written =
+    (done: ItemWriteTotals): Write =>
+    (store) =>
+      store.written(BatchWritten.make({ place: place(3), importId: of.importId, plan: of.plan, at: writtenAt, done }))
+  const tookBack: Write = (store) =>
+    store.tookBack(
+      BatchTookBack.make({
+        place: place(4),
+        importId: of.importId,
+        takeBack: `take-back-of-${of.importId}`,
+        change: 2,
+        by: "mem_marcus",
+        byName: "Marcus Lee",
+        at: takenBackAt
+      })
+    )
+  const walked =
+    (walk: TakeBackWalk): Write =>
+    (store) =>
+      store.walked(
+        BatchWalked.make({
+          place: place(5),
+          importId: of.importId,
+          change: 2,
+          by: "mem_marcus",
+          byName: "Marcus Lee",
+          at: walkedAt,
+          walk
+        })
+      )
+  return { staged, confirmed, written, tookBack, walked, places: A.map([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], place) }
+}
+
+type Case = {
+  readonly name: string
+  /** The imports of the case, by organization, and the writes handed to each store, in order. */
+  readonly writes: (input: {
+    readonly ours: Imported
+    readonly theirs: Imported
+    /** Our import's second confirm, staged under its own command id. */
+    readonly again: Imported
+    readonly plan: StagedConfirmPlan
+  }) => ReadonlyArray<Write>
+  /** What is checked beyond the twin's answer, on the D1 store's holdings. */
+  readonly holds: (held: { readonly prairie: Held; readonly northline: Held; readonly rows: number }) => void
+}
+
+/** Everything the saga writes, nothing skipped: the counts are the plan's. */
+const allWritten = (plan: StagedConfirmPlan) =>
+  ItemWriteTotals.make({
+    created: A.filter(plan.plan.rows, PlannedRow.guards.ready).length,
+    updated: A.filter(plan.plan.rows, PlannedRow.guards.update).length,
+    skipped: []
+  })
+
+/** The plan's `n`th row that writes an item, from 0. */
+const readyAt = (at: { readonly plan: StagedConfirmPlan; readonly n: number }) =>
+  O.getOrThrow(A.get(A.filter(at.plan.plan.rows, PlannedRow.guards.ready), at.n))
+
+const cases: ReadonlyArray<Case> = [
+  {
+    name: "a confirm and its items written, each handed twice, write one batch, one outcome a row and one line",
+    writes: ({ ours, plan }) => {
+      const w = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      const written = w.written(allWritten(plan))
+      return [w.staged, w.confirmed, w.staged, w.confirmed, written, written]
+    },
+    holds: (held) => {
+      expect(held.prairie.outcomes.length).toBe(held.rows)
+      expect(A.map(held.prairie.batches, (batch) => batch.counts)).toEqual([
+        O.some(BatchCounts.make({ created: 155, updated: 0, already: 0, notImported: 45 }))
+      ])
+      expect(A.map(held.prairie.lines, (line) => line.detail)).toEqual(["Created 155 items from items_messy.csv"])
+      expect(held.prairie.marks.length).toBe(3)
+      expect(held.northline.batches).toEqual([])
+    }
+  },
+  {
+    name: "rows the saga skipped: one already there, one changed since the confirm; the counts are the saga's",
+    writes: ({ ours, plan }) => {
+      const w = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      const first = readyAt({ plan, n: 0 })
+      const second = readyAt({ plan, n: 1 })
+      const skipped = [
+        ItemWriteSkip.make({ row: skipKeyOf(first), why: "alreadyThere" }),
+        ItemWriteSkip.make({ row: skipKeyOf(second), why: "changedSince" })
+      ]
+      return [w.staged, w.confirmed, w.written(ItemWriteTotals.make({ created: 153, updated: 0, skipped }))]
+    },
+    holds: (held) => {
+      expect(A.map(held.prairie.batches, (batch) => batch.counts)).toEqual([
+        O.some(BatchCounts.make({ created: 153, updated: 0, already: 1, notImported: 46 }))
+      ])
+      expect(held.prairie.outcomes.length).toBe(held.rows)
+    }
+  },
+  {
+    name: "a take-back and its walk, each handed twice, and the confirm's write handed again after them, change nothing more",
+    writes: ({ ours, plan }) => {
+      const w = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      const written = w.written(allWritten(plan))
+      const kept = readyAt({ plan, n: 0 })
+      const walked = w.walked(
+        TakeBackWalk.make({
+          removed: 154,
+          restored: 0,
+          kept: 1,
+          keptReplaced: 0,
+          keptRows: [ItemKept.make({ row: skipKeyOf(kept), why: "createdChangedSince" })]
+        })
+      )
+      return [w.staged, w.confirmed, written, w.tookBack, walked, written, w.tookBack, walked, w.confirmed]
+    },
+    holds: (held) => {
+      const outcomes = held.prairie.outcomes
+      expect(A.filter(outcomes, (row) => row.outcome === "takenBack").length).toBe(154)
+      expect(A.filter(outcomes, (row) => row.outcome === "created").length).toBe(1)
+      expect(A.map(held.prairie.batches, (batch) => O.flatMap(batch.takeBack, (back) => back.counts))).toEqual([
+        O.some(TakeBackCounts.make({ removed: 154, restored: 0, kept: 1 }))
+      ])
+      expect(
+        A.sort(
+          A.map(held.prairie.lines, (line) => line.action),
+          Order.String
+        )
+      ).toEqual(["Imported items", "Took back an import"])
+      expect(held.prairie.marks.length).toBe(5)
+    }
+  },
+  {
+    name: "a take-back's walk handed again after the import is confirmed a second time takes none of the second confirm's rows back",
+    writes: ({ ours, again, plan }) => {
+      const first = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      // The second confirm's events come after the take-back's: from the import's sixth.
+      const second = writesOf({ ...again, fileName: "items_messy.csv", after: 5 })
+      const walked = first.walked(
+        TakeBackWalk.make({ removed: 155, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+      )
+      return [
+        first.staged,
+        first.confirmed,
+        first.written(allWritten(plan)),
+        first.tookBack,
+        walked,
+        second.confirmed,
+        second.written(allWritten(plan)),
+        walked
+      ]
+    },
+    holds: (held) => {
+      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "created").length).toBe(155)
+      // The first confirm is taken back, the second stands.
+      expect(
+        A.sort(
+          A.map(held.prairie.batches, (batch) => O.isSome(batch.takeBack)),
+          Order.Boolean
+        )
+      ).toEqual([false, true])
+      expect(held.prairie.lines.length).toBe(3)
+    }
+  },
+  {
+    name: "another organization's import of the same file, taken back, leaves ours as written",
+    writes: ({ ours, theirs, plan }) => {
+      const a = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      const b = writesOf({ ...theirs, fileName: "items_messy.csv", after: 0 })
+      const walk = TakeBackWalk.make({ removed: 155, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+      return [
+        a.staged,
+        b.staged,
+        a.confirmed,
+        b.confirmed,
+        a.written(allWritten(plan)),
+        b.written(allWritten(plan)),
+        b.tookBack,
+        b.walked(walk)
+      ]
+    },
+    holds: (held) => {
+      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "created").length).toBe(155)
+      expect(A.filter(held.northline.outcomes, (row) => row.outcome === "takenBack").length).toBe(155)
+      expect(A.map(held.prairie.batches, (batch) => batch.takeBack)).toEqual([O.none()])
+    }
+  }
+]
+
+class StoredBatch extends S.Opaque<StoredBatch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    importId: ImportId,
+    organizationId: S.String,
+    confirmedById: S.String,
+    confirmedByName: S.String,
+    confirmedAt: S.DateTimeUtcFromString,
+    created: S.OptionFromNullOr(S.Int),
+    updated: S.OptionFromNullOr(S.Int),
+    already: S.OptionFromNullOr(S.Int),
+    notImported: S.OptionFromNullOr(S.Int),
+    takeBackId: S.OptionFromNullOr(S.String),
+    takeBackChange: S.OptionFromNullOr(S.Int),
+    takenBackById: S.OptionFromNullOr(S.String),
+    takenBackByName: S.OptionFromNullOr(S.String),
+    takenBackAt: S.OptionFromNullOr(S.DateTimeUtcFromString),
+    removed: S.OptionFromNullOr(S.Int),
+    restored: S.OptionFromNullOr(S.Int),
+    kept: S.OptionFromNullOr(S.Int)
+  }).annotate({ description: "A confirm as importBatchRow stores it" })
+) {}
+
+class StoredChange extends S.Opaque<StoredChange, { readonly brand: unique symbol }>()(
+  S.Struct({
+    importId: ImportId,
+    batch: S.String,
+    rowNumber: S.Int,
+    part: S.Int,
+    sku: S.String,
+    change: S.fromJsonString(Change),
+    decidedByName: S.OptionFromNullOr(S.String),
+    at: S.DateTimeUtcFromString
+  }).annotate({ description: "A changed value as importChangeRow stores it" })
+) {}
+
+class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    organizationId: S.String,
+    by: S.String,
+    byName: S.String,
+    action: BatchLine.fields.action,
+    detail: S.String,
+    at: S.DateTimeUtcFromString
+  }).annotate({ description: "A line as importLineRow stores it" })
+) {}
+
+class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique symbol }>()(
+  S.Struct({ importId: S.String, fileName: S.String }).annotate({ description: "A file as importFileRow stores it" })
+) {}
+
+class StoredMark extends S.Opaque<StoredMark, { readonly brand: unique symbol }>()(
+  S.Struct({ stream: S.String, seq: S.Int }).annotate({ description: "An ImportBatches marker's place" })
+) {}
+
+const batchOf = (row: StoredBatch): ImportBatch =>
+  ImportBatch.make({
+    id: row.id,
+    importId: row.importId,
+    organizationId: row.organizationId,
+    confirmedBy: row.confirmedById,
+    confirmedByName: row.confirmedByName,
+    confirmedAt: row.confirmedAt,
+    counts: O.map(
+      O.all({ created: row.created, updated: row.updated, already: row.already, notImported: row.notImported }),
+      BatchCounts.make
+    ),
+    takeBack: O.map(
+      O.all({
+        id: row.takeBackId,
+        change: row.takeBackChange,
+        by: row.takenBackById,
+        byName: row.takenBackByName,
+        at: row.takenBackAt
+      }),
+      (back) =>
+        BatchTakeBack.make({
+          ...back,
+          counts: O.map(O.all({ removed: row.removed, restored: row.restored, kept: row.kept }), TakeBackCounts.make)
+        })
+    )
+  })
+
+const storeDatabase = ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1), Layer.provideMerge(TestDatabase))
+
+/** What the D1 store holds of `imports` and the lines `lines` names, for one organization. */
+const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
+  readonly organizationId: string
+  readonly imports: A.NonEmptyReadonlyArray<string>
+  readonly lines: A.NonEmptyReadonlyArray<string>
+}): Effect.fn.Return<Held, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  const { organizationId, imports, lines } = of
+  const files = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: StoredFile,
+    execute: () => sql`SELECT importId, fileName FROM importFileRow
+      WHERE organizationId = ${organizationId} AND importId IN ${sql.in(imports)} ORDER BY importId`
+  })(undefined)
+  const batches = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: StoredBatch,
+    execute: () => sql`SELECT * FROM importBatchRow
+      WHERE organizationId = ${organizationId} AND importId IN ${sql.in(imports)} ORDER BY id`
+  })(undefined)
+  const outcomes = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: StoredOutcome,
+    execute: () => sql`SELECT importId, rowNumber, part, sku, name, outcome, reason, decidedBy FROM importOutcomeRow
+      WHERE organizationId = ${organizationId} AND importId IN ${sql.in(imports)}`
+  })(undefined)
+  const changes = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: StoredChange,
+    execute: () => sql`SELECT importId, batch, rowNumber, part, sku, change, decidedByName, at FROM importChangeRow
+      WHERE organizationId = ${organizationId} AND importId IN ${sql.in(imports)}`
+  })(undefined)
+  const stored = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: StoredLine,
+    execute: () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, action, detail,
+        createdAt AS at
+      FROM importLineRow WHERE organizationId = ${organizationId} AND id IN ${sql.in(lines)}`
+  })(undefined)
+  const marks = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: StoredMark,
+    execute: () => sql`SELECT stream, seq FROM projectionMarker
+      WHERE organizationId = ${organizationId} AND projection = 'ImportBatches' AND importId IN ${sql.in(imports)}`
+  })(undefined)
+  return {
+    files: A.map(files, (file) => [file.importId, file.fileName] as const),
+    batches: A.sort(A.map(batches, batchOf), byBatch),
+    outcomes: A.sort(
+      A.map(outcomes, (row) => BatchOutcome.make({ ...row })),
+      byOutcome
+    ),
+    changes: A.sort(
+      A.map(changes, (row) => BatchChange.make({ ...row })),
+      byChange
+    ),
+    lines: A.sort(
+      A.map(stored, (line) => BatchLine.make({ ...line })),
+      byLine
+    ),
+    marks: A.sort(
+      A.map(marks, (mark) => `${mark.stream}:${mark.seq}`),
+      Order.String
+    )
+  }
+})
+
+/** What the twin holds of `imports` for one organization, read the same way. */
+const heldInMemory = (of: {
+  readonly state: ImportBatchesState
+  readonly organizationId: string
+  readonly imports: ReadonlyArray<string>
+}): Held => {
+  const { state, organizationId, imports } = of
+  const ours = (importId: string) => A.contains(imports, importId)
+  const files = state.files.pipe(
+    HashMap.values,
+    A.fromIterable,
+    A.filter((file) => file.organizationId === organizationId && ours(file.importId))
+  )
+  return {
+    files: A.sort(
+      A.map(files, (file) => [file.importId, file.fileName] as const),
+      Order.mapInput(Order.String, (file: readonly [string, string]) => file[0])
+    ),
+    batches: A.sort(
+      state.batches.pipe(
+        HashMap.values,
+        A.fromIterable,
+        A.filter((batch) => batch.organizationId === organizationId && ours(batch.importId))
+      ),
+      byBatch
+    ),
+    outcomes: A.sort(
+      A.flatMap(
+        A.filter(HashMap.toEntries(state.outcomes), ([importId]) => ours(importId)),
+        ([, rows]): ReadonlyArray<BatchOutcome> => rows
+      ),
+      byOutcome
+    ),
+    changes: A.sort(
+      A.filter(state.changes, (one) => ours(one.importId)),
+      byChange
+    ),
+    lines: A.sort(
+      A.filter(state.lines, (line) => line.organizationId === organizationId),
+      byLine
+    ),
+    marks: A.sort(
+      A.filter(A.fromIterable(state.marks), (mark) =>
+        A.some(imports, (importId) => Str.startsWith(`Import/${importId}:`)(mark))
+      ),
+      Order.String
+    )
+  }
+}
+
+layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
+  for (const testCase of cases) {
+    it.effect(
+      testCase.name,
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        SqlError.SqlError | S.SchemaError,
+        Layer.Success<typeof storeDatabase> | Scope.Scope
+      > {
+        const d1 = yield* ImportBatchStore
+        const d1Plans = yield* ConfirmPlanStore
+        const memory = yield* Layer.build(importBatchesMemory.pipe(Layer.provideMerge(ConfirmPlanStoreMemory)))
+        const twin = Context.get(memory, ImportBatchStore)
+        const twinPlans = Context.get(memory, ConfirmPlanStore)
+        const { ref } = Context.get(memory, ImportBatchesMemory)
+        const fresh = yield* Effect.sync(() => ({
+          ours: ImportId.make(SecureRandom.uuidV4Unsafe()),
+          theirs: ImportId.make(SecureRandom.uuidV4Unsafe()),
+          ourPlan: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
+          theirPlan: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
+          againPlan: ConfirmId.make(SecureRandom.uuidV4Unsafe())
+        }))
+        const table = yield* stage(new File([messy], "items_messy.csv"))
+        const reviewed = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+        const stagedFor = (importId: ImportId, commandId: ConfirmId) =>
+          StagedConfirmPlan.make({
+            commandId,
+            seen: 0,
+            shown: "screen digest",
+            planAt: 0,
+            digest: "screen digest",
+            plan: confirmPlan({ draft: importId, review: reviewed, authors: {} }),
+            replacements: []
+          })
+        const ours: Imported = { organizationId: prairie, importId: fresh.ours, plan: fresh.ourPlan }
+        const theirs: Imported = { organizationId: northline, importId: fresh.theirs, plan: fresh.theirPlan }
+        const again: Imported = { ...ours, plan: fresh.againPlan }
+        for (const one of [ours, theirs, again]) {
+          const plan = stagedFor(one.importId, one.plan)
+          yield* d1Plans.stage({ organizationId: one.organizationId, plan })
+          yield* twinPlans.stage({ organizationId: one.organizationId, plan })
+        }
+        const plan = stagedFor(ours.importId, ours.plan)
+        for (const write of testCase.writes({ ours, theirs, again, plan })) {
+          yield* write(twin)
+          yield* write(d1)
+        }
+        const state = yield* Ref.get(ref)
+        const lineIds = A.flatMap([ours, theirs], (one) =>
+          A.flatMap(writesOf({ ...one, fileName: "", after: 0 }).places, (place) => A.fromOption(batchLineId(place)))
+        )
+        const heldBy = Effect.fnUntraced(function* ({
+          organizationId,
+          importId
+        }: Imported): Effect.fn.Return<Held, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+          const actual = yield* heldOnD1({ organizationId, imports: [importId], lines: [importId, ...lineIds] })
+          expect(actual).toEqual(heldInMemory({ state, organizationId, imports: [importId] }))
+          return actual
+        })
+        const held = {
+          prairie: yield* heldBy(ours),
+          northline: yield* heldBy(theirs)
+        }
+        testCase.holds({ ...held, rows: plan.plan.rows.length })
+      })
+    )
+  }
+})

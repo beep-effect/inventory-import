@@ -20,30 +20,19 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
-import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { plannedItems } from "../Confirm/Confirm.rules.ts"
 import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import type { ImportBatchStoreShape } from "./ImportBatchStore.port.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
-import {
-  countsOf,
-  importedLine,
-  keptChangedSince,
-  rowCame,
-  skipKeyOf,
-  skippedOf,
-  takenBackLine
-} from "./ImportBatches.rules.ts"
-import { BatchChange } from "./values/BatchChange.value.ts"
+import { afterWalk, batchLineId, confirmWrote, importedLine, takenBackLine } from "./ImportBatches.rules.ts"
+import type { BatchChange } from "./values/BatchChange.value.ts"
 import type { BatchConfirmed } from "./values/BatchConfirmed.value.ts"
 import { BatchLine } from "./values/BatchLine.value.ts"
-import { BatchOutcome } from "./values/BatchOutcome.value.ts"
+import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import type { BatchStaged } from "./values/BatchStaged.value.ts"
 import type { BatchTookBack } from "./values/BatchTookBack.value.ts"
 import type { BatchWalked } from "./values/BatchWalked.value.ts"
@@ -156,9 +145,6 @@ export const confirmedOnce: {
   )
 )
 
-/** A row of a plan that writes an item: a ready row or an update row. */
-type PlannedItem = ReturnType<typeof plannedItems>[number]
-
 /** The same row of the same import. */
 const sameRow: {
   (b: BatchOutcome): (a: BatchOutcome) => boolean
@@ -190,7 +176,7 @@ export const writtenOnce: {
   (state: ImportBatchesState, from: WrittenFrom): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, from: WrittenFrom): ImportBatchesState => {
   const { write, plan } = from
-  const done = write.done
+  const { done } = write
   return once(state, write.place, (now) =>
     O.match(
       O.zipWith(
@@ -201,56 +187,32 @@ export const writtenOnce: {
       {
         onNone: () => now,
         onSome: ({ batch, file }) => {
-          const fresh = A.map(plan.rows, (row) =>
-            BatchOutcome.make({
-              importId: write.importId,
-              rowNumber: row.rowNumber,
-              part: row.part,
-              sku: row.sku,
-              name: row.name,
-              ...rowCame(row, skippedOf(done, row))
-            })
-          )
+          const wrote = confirmWrote({ importId: write.importId, batch: write.plan, plan, done, at: write.at })
           const outcomes = O.match(HashMap.get(now.outcomes, write.importId), {
-            onNone: () => fresh,
-            onSome: (was) => [...A.filter(was, (old) => !A.some(fresh, sameRow(old))), ...fresh]
+            onNone: () => wrote.outcomes,
+            onSome: (was) => [...A.filter(was, (old) => !A.some(wrote.outcomes, sameRow(old))), ...wrote.outcomes]
           })
-          // The values of the rows the confirm wrote: every row that writes an item and was not skipped.
-          const wrote: ReadonlyArray<PlannedItem> = A.filter(plannedItems(plan), (row: PlannedItem): boolean =>
-            O.isNone(skippedOf(done, row))
-          )
-          const added = A.flatMap(wrote, (row: PlannedItem): ReadonlyArray<BatchChange> =>
-            A.map(row.changes, (entry) =>
-              BatchChange.make({
-                importId: write.importId,
-                batch: write.plan,
-                rowNumber: row.rowNumber,
-                part: row.part,
-                sku: row.sku,
-                change: entry.change,
-                decidedByName: entry.decidedByName,
-                at: write.at
-              })
-            )
-          )
-          const changes = A.reduce(added, now.changes, (list, one) =>
+          const changes = A.reduce(wrote.changes, now.changes, (list, one) =>
             A.some(list, sameChange(one)) ? list : A.append(list, one)
           )
-          const counts = countsOf(fresh, done)
-          const line = BatchLine.make({
-            id: `ImportBatches:${markOf(write.place)}`,
-            organizationId: batch.organizationId,
-            by: batch.confirmedBy,
-            byName: batch.confirmedByName,
-            ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.fileName }),
-            at: write.at
-          })
+          const { counts } = wrote
+          // The installed Effect always gives the digest the id is worked out by; with none, no line is written.
+          const line = O.map(batchLineId(write.place), (id) =>
+            BatchLine.make({
+              id,
+              organizationId: batch.organizationId,
+              by: batch.confirmedBy,
+              byName: batch.confirmedByName,
+              ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.fileName }),
+              at: write.at
+            })
+          )
           return {
             ...now,
             batches: HashMap.set(now.batches, write.plan, ImportBatch.make({ ...batch, counts: O.some(counts) })),
             outcomes: HashMap.set(now.outcomes, write.importId, outcomes),
             changes,
-            lines: A.append(now.lines, line)
+            lines: A.appendAll(now.lines, A.fromOption(line))
           }
         }
       }
@@ -325,29 +287,22 @@ export const walkedOnce: {
       restored: walk.restored,
       kept: walk.kept + walk.keptReplaced
     })
-    const keptRows = HashSet.fromIterable(A.map(walk.keptRows, ({ row }) => row))
-    const outcomes = O.map(HashMap.get(now.outcomes, write.importId), (was) =>
-      A.map(was, (row) =>
-        HashSet.has(keptRows, skipKeyOf(row))
-          ? BatchOutcome.make({ ...row, reason: keptChangedSince(row.sku) })
-          : (row.outcome === "created" || row.outcome === "updated") && Str.isEmpty(row.reason)
-            ? BatchOutcome.make({ ...row, outcome: "takenBack", reason: "", decidedBy: decidedByNobody })
-            : row
-      )
+    const outcomes = O.map(HashMap.get(now.outcomes, write.importId), A.map(afterWalk(walk)))
+    const line = O.map(batchLineId(write.place), (id) =>
+      BatchLine.make({
+        id,
+        organizationId: reversed[0].organizationId,
+        by: write.by,
+        byName: write.byName,
+        ...takenBackLine({
+          removed: counts.removed,
+          restored: counts.restored,
+          kept: counts.kept,
+          fileName: file.value.fileName
+        }),
+        at: write.at
+      })
     )
-    const line = BatchLine.make({
-      id: `ImportBatches:${markOf(write.place)}`,
-      organizationId: reversed[0].organizationId,
-      by: write.by,
-      byName: write.byName,
-      ...takenBackLine({
-        removed: counts.removed,
-        restored: counts.restored,
-        kept: counts.kept,
-        fileName: file.value.fileName
-      }),
-      at: write.at
-    })
     return {
       ...now,
       batches: A.reduce(reversed, now.batches, (batches, batch) =>
@@ -364,7 +319,7 @@ export const walkedOnce: {
         onNone: () => now.outcomes,
         onSome: (rows) => HashMap.set(now.outcomes, write.importId, rows)
       }),
-      lines: A.append(now.lines, line)
+      lines: A.appendAll(now.lines, A.fromOption(line))
     }
   })
 )
