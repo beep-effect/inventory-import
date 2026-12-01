@@ -219,11 +219,17 @@ const machine = Effect.gen(function* () {
             )
         })
       )
-    // Written beside its place and moved there whole, so a fetch that stops halfway leaves no jar.
+    // Written in a folder of this fetch's own beside its place, and moved there whole: a fetch that stops halfway
+    // leaves no jar, two at once never share a file, and the scope removes the folder however the fetch ends.
     yield* Effect.mapError(
-      Effect.andThen(
-        fs.makeDirectory(folder, { recursive: true }),
-        Effect.andThen(fs.writeFile(`${jarFile}.part`, new Uint8Array(bytes)), fs.rename(`${jarFile}.part`, jarFile))
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* fs.makeDirectory(folder, { recursive: true })
+          const staging = yield* fs.makeTempDirectoryScoped({ directory: folder, prefix: ".fetch-" })
+          const staged = path.join(staging, pin.file)
+          yield* fs.writeFile(staged, new Uint8Array(bytes))
+          yield* fs.rename(staged, jarFile)
+        })
       ),
       refused
     )
