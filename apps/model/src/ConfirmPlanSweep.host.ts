@@ -16,6 +16,8 @@ import * as S from "effect/Schema"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import type { WorkflowStep } from "@alchemy.run/cloudflare/Workflows"
 
+import { D1Error, D1Stage } from "@beep/d1/D1Error"
+
 import { sweepConfirmPlan } from "@inventory/catalog-domain/Confirm/ConfirmPlanExpiry.rules"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import {
@@ -33,6 +35,56 @@ const ExpiryCandidates = S.Array(ExpiringConfirmPlan)
 
 /** Said when a step's recorded result no longer reads: the run stops, and the next hour's sweeps again. */
 const stoppedUnread = "Confirm plan sweep stopped: a step's recorded result no longer reads; the next run sweeps again"
+
+/** Said when a step's D1 statements kept failing through its retries: the run stops, and the next hour's sweeps again. */
+const stoppedD1 = "Confirm plan sweep stopped: D1 kept failing through the step's retries; the next run sweeps again"
+
+/**
+ * A D1 statement failed in SQL during one of the sweep's steps. The step's attempt fails with it, where Alchemy's
+ * workflow retries it; a defect is never retried. It holds text only, because the workflow engine keeps a step's
+ * failure as data; the whole cause is logged where it is made.
+ */
+export class SweepStepFailed extends S.TaggedError<SweepStepFailed, { readonly brand: unique symbol }>()(
+  "SweepStepFailed",
+  {
+    step: S.String,
+    failure: S.String
+  }
+) {}
+
+/** The encoded form of `SweepStepFailed`. */
+export declare namespace SweepStepFailed {
+  export interface Encoded {
+    readonly _tag: "SweepStepFailed"
+    readonly step: string
+    readonly failure: string
+  }
+}
+
+const isD1Error = S.is(D1Error)
+
+/**
+ * The step's D1 failures in SQL, which a later attempt may not meet, fail the attempt as `SweepStepFailed`. A
+ * statement that could not be encoded or decoded fails the same way on every attempt, so it stays a defect, as does
+ * every other defect.
+ */
+const retriedOnD1 =
+  (step: string) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | SweepStepFailed, R> =>
+    effect.pipe(
+      Effect.catchDefect((defect) =>
+        isD1Error(defect) && D1Stage.is.execute(defect.stage)
+          ? Effect.logWarning("Confirm plan sweep step failed in D1; the step tries again", {
+              step,
+              failure: defect.pipe(Cause.die, Cause.pretty)
+            }).pipe(Effect.andThen(Effect.fail(SweepStepFailed.make({ step, failure: defect.message }))))
+          : Effect.die(defect)
+      )
+    )
+
+/** Said when one candidate is left for a later run, with the step and why. */
+const deferred = (left: { readonly step: string; readonly why: string }) =>
+  Effect.logWarning("Confirm plan sweep will retry on a later run", left)
 
 /** Build the sweep body from the stores and catalog model hosted by the Worker. */
 export const makeConfirmPlanSweep = Effect.gen(function* () {
@@ -57,9 +109,11 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
     let after = O.none<ExpiringConfirmPlan>()
     for (let index = 0; ; index += 1) {
       const page = ConfirmPlanExpiryPage.make({ before, after, take: pageSize })
+      const step = `expired page ${index}`
       const read = yield* Cloudflare.Workflows.task(
-        `expired page ${index}`,
+        step,
         Effect.suspend(() => plans.expired(page)).pipe(
+          retriedOnD1(step),
           Effect.flatMap(S.encodeEffect(ExpiryCandidates)),
           Effect.catchTag("SchemaError", () =>
             Effect.die(
@@ -67,22 +121,35 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
             )
           )
         )
-      ).pipe(Effect.flatMap(S.decodeUnknownEffect(ExpiryCandidates)), Effect.option)
-      if (O.isNone(read)) return yield* Effect.logWarning(stoppedUnread, { step: `expired page ${index}` })
+      ).pipe(
+        Effect.flatMap(S.decodeUnknownEffect(ExpiryCandidates)),
+        Effect.asSome,
+        Effect.catchTags({
+          SchemaError: () => Effect.logWarning(stoppedUnread, { step }).pipe(Effect.as(O.none())),
+          SweepStepFailed: () => Effect.logWarning(stoppedD1, { step }).pipe(Effect.as(O.none()))
+        })
+      )
+      if (O.isNone(read)) return
       const candidates = read.value
       if (A.isReadonlyArrayEmpty(candidates)) return
       yield* Effect.forEach(
         candidates,
-        (candidate) =>
-          Cloudflare.Workflows.task(
-            `authorize and sweep ${candidate.generation}`,
-            sweepConfirmPlan(candidate).pipe(Effect.provideContext(services), Effect.asVoid),
+        (candidate) => {
+          const step = `authorize and sweep ${candidate.generation}`
+          // Only the import's two refusals and D1 failing through every retry leave the plan for a later run. A defect
+          // or an interruption reaches the workflow, which stops the run where it is seen.
+          return Cloudflare.Workflows.task(
+            step,
+            sweepConfirmPlan(candidate).pipe(Effect.provideContext(services), Effect.asVoid, retriedOnD1(step)),
             { retries: { limit: 4, delay: "30 seconds", backoff: "exponential" } }
           ).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning("Confirm plan sweep will retry on a later run", Cause.pretty(cause))
-            )
-          ),
+            Effect.catchTags({
+              ImportNotFound: (refused) => deferred({ step, why: refused.message }),
+              NotPermitted: (refused) => deferred({ step, why: refused.message }),
+              SweepStepFailed: (failed) => deferred({ step, why: failed.failure })
+            })
+          )
+        },
         { concurrency: 1, discard: true }
       )
       after = A.last(candidates)

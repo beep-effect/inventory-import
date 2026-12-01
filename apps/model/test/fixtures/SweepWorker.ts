@@ -14,6 +14,8 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import type { WorkflowStep } from "@alchemy.run/cloudflare/Workflows"
 import * as Domain from "@alchemy.run/domain"
 
+import { D1Error } from "@beep/d1/D1Error"
+
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
@@ -27,29 +29,40 @@ import { importId, missing, organizationId, second } from "../support/sweepPlans
 
 const Hosted = modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
 
-const makeSweep = Effect.gen(function* () {
+/** What one sweep run returns: how many authorizations and removals it asked for, and the plans left. */
+interface SweepOutput {
+  readonly authorizations: number
+  readonly removals: number
+  readonly remaining: ReadonlyArray<string>
+}
+
+/** A sweep whose removal of `second` dies with D1 failing in SQL on its first `failures` attempts. */
+const makeSweep = Effect.fn("makeSweep")(function* (
+  failures: number
+): Effect.fn.Return<() => Effect.Effect<SweepOutput, never, WorkflowStep>, never, HostedModels | ConfirmPlanStore> {
   const models = yield* HostedModels
   const imports = Context.get(models.catalog, Import)
   const memory = yield* ConfirmPlanStore
   const remaining = yield* Ref.make<ReadonlyArray<ExpiringConfirmPlan>>([missing, second])
+  const removals = yield* Ref.make(0)
   const plans = ConfirmPlanStore.of({
     ...memory,
     expired: Effect.fn("ConfirmPlanStore.expired")((page) =>
       O.match(page.after, { onNone: () => Effect.succeed([missing, second]), onSome: () => Effect.succeed([]) })
     ),
-    removeExpired: Effect.fn("ConfirmPlanStore.removeExpired")((plan) =>
-      Ref.update(
+    removeExpired: Effect.fn("ConfirmPlanStore.removeExpired")(function* (plan): Effect.fn.Return<void> {
+      const attempt = yield* Ref.getAndUpdate(removals, (count) => count + 1)
+      if (plan.generation === second.generation && attempt < failures) {
+        return yield* Effect.die(D1Error.atExecution("D1_ERROR: Network connection lost."))
+      }
+      yield* Ref.update(
         remaining,
         A.filter((candidate) => candidate.generation !== plan.generation)
       )
-    )
+    })
   })
   const sweep = yield* makeConfirmPlanSweep.pipe(Effect.provideService(ConfirmPlanStore, plans))
-  return Effect.fnUntraced(function* (): Effect.fn.Return<
-    { readonly authorizations: number; readonly remaining: ReadonlyArray<string> },
-    never,
-    WorkflowStep
-  > {
+  return Effect.fnUntraced(function* (): Effect.fn.Return<SweepOutput, never, WorkflowStep> {
     yield* imports
       .import(
         Import.ref(importId),
@@ -74,11 +87,13 @@ const makeSweep = Effect.gen(function* () {
     })
     yield* sweep().pipe(Effect.withTracer(tracer))
     const plans = yield* Ref.get(remaining)
-    return { authorizations, remaining: A.map(plans, (plan) => plan.generation) }
+    const removed = yield* Ref.get(removals)
+    return { authorizations, removals: removed, remaining: A.map(plans, (plan) => plan.generation) }
   })
 })
 
-const Sweep = Cloudflare.Workflow("Sweep", makeSweep)
+const Sweep = Cloudflare.Workflow("Sweep", makeSweep(0))
+const SweepD1 = Cloudflare.Workflow("SweepD1", makeSweep(2))
 
 const entrypoint = Cloudflare.Worker(
   "SweepWorker",
@@ -86,6 +101,7 @@ const entrypoint = Cloudflare.Worker(
   Effect.gen(function* () {
     const services = yield* Layer.build(Layer.merge(Hosted, ConfirmPlanStoreMemory))
     yield* Sweep.pipe(Effect.provideContext(services))
+    yield* SweepD1.pipe(Effect.provideContext(services))
     return {}
   })
 ).pipe(
@@ -98,4 +114,6 @@ const stack = { name: "SweepWorker", stage: "test" }
 
 // @ts-expect-error The bridge types its platform constructor inputs as unknown. Workerd supplies its native inputs.
 export const SweepWorkflow = Cloudflare.makeWorkflowBridge(WorkflowEntrypoint, { stack, entrypoint })("Sweep")
+// @ts-expect-error As above.
+export const SweepD1Workflow = Cloudflare.makeWorkflowBridge(WorkflowEntrypoint, { stack, entrypoint })("SweepD1")
 export default {}
