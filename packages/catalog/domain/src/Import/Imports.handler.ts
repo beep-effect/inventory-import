@@ -94,6 +94,7 @@ import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
+import { ownValue } from "../internal/ownValue.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
@@ -571,7 +572,10 @@ export const importsEndpoints = Effect.gen(function* () {
   )
 
   // The file's head as staged: its columns, with no row read.
-  const headOf = (draft: Draft) => S.decodeEffect(StagedHeadJson)(draft.headJson).pipe(Effect.orDie)
+  const headOf = (draft: Draft) =>
+    S.decodeEffect(StagedHeadJson)(draft.headJson).pipe(
+      ownValue("Imports.headOf: the draft's staged head did not decode")
+    )
 
   // A match's question to the review, held across the store's tries of the one match: an answer a later try gives only
   // because an item, a created row or a suggestion changed in between never adds a take-back (`answeredAcrossTries`).
@@ -1195,7 +1199,9 @@ export const importsEndpoints = Effect.gen(function* () {
       return yield* gone()
     }
     const upload = pending.value
-    const head = yield* S.decodeEffect(StagedHeadJson)(upload.headJson).pipe(Effect.orDie)
+    const head = yield* S.decodeEffect(StagedHeadJson)(upload.headJson).pipe(
+      ownValue("Imports.putChunk: the upload's staged head did not decode")
+    )
     const chunks = yield* imports.uploadChunks(upload, actor)
     // Put together before `chunkProblem` reads it, so its bounds are that check's to refuse, in words.
     const table: StagedTable = StagedTable.make(

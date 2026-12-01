@@ -28,6 +28,7 @@ import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsWritten from "../Import/commands/MarkItemsWritten.command.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
+import { stepDefect } from "../internal/stepDefect.ts"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
@@ -153,7 +154,10 @@ export const CreateItemsLive = CreateItems.toLayer(
           if (O.isNone(replaced)) return changed
           return { outcome: WriteOutcome.cases.Updated.make({}), receipt: replaced }
         },
-        Effect.orDie,
+        stepDefect({
+          step: "CreateItems.sendRow",
+          why: "the Item refused a row the accepted confirm planned, or the row's own fields failed their Schema"
+        }),
         Effect.provideService(CurrentActor, actor)
       )
       // A piece: its rows sent side by side, the rows of one SKU one after another in the file's order (the second
@@ -179,7 +183,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           A.getSomes(A.map(sent, ([, one]) => one.receipt)),
           (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }),
           { concurrency: sendsAtOnce, discard: true }
-        ).pipe(Effect.orDie)
+        ).pipe(stepDefect({ step: "CreateItems.writePiece", why: "ItemRows had not written the piece's rows in time" }))
         return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
       })
       const pieces = yield* Effect.forEach(
@@ -206,7 +210,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           })
           .pipe(
             Effect.provideService(CurrentActor, actor),
-            Effect.orDie,
+            stepDefect({ step: "CreateItems.finished", why: "the confirmed import refused being marked written" }),
             Effect.flatMap((receipt) =>
               A.some(receipt.events, S.is(ItemsWritten.Event))
                 ? Effect.void

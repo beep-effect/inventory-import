@@ -48,6 +48,7 @@ import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "./memoryRows.
 import type { TwinParts } from "./memoryState.ts"
 import { inForce, sameDraft } from "./memoryState.ts"
 import { commitStep, takeBackStep } from "./memorySteps.ts"
+import { ownValue } from "./ownValue.ts"
 
 const byMoment = Order.mapInput(DateTime.Order, (confirm: MemConfirm) => confirm.at)
 
@@ -429,7 +430,7 @@ export const memoryConfirms = ({
       { concurrency: 1 }
     )
     return yield* Ref.modify(ref, (state) => commitStep(state, write, unsaved))
-  }, Effect.orDie)
+  }, ownValue("ImportStore.commit: an unsaved decision did not encode"))
   const takeBack: ImportStoreShape["takeBack"] = Effect.fnUntraced(function* (
     write: TakeBackWrite
   ): Effect.fn.Return<TookBack> {

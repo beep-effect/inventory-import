@@ -35,6 +35,7 @@ import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer, taken } from "../Answer/values/AllowanceAnswer.value.ts"
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
+import { ownValue } from "../internal/ownValue.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { SuggestSource } from "./Suggest.rules.ts"
 import {
@@ -126,7 +127,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     })
   }
   if (AllowanceAnswer.guards.usedUp(call)) return byRules(usedUpSentence(call.reason))
-  const sent = yield* toJson(asked).pipe(Effect.orDie)
+  const sent = yield* toJson(asked).pipe(ownValue("Suggestions.propose: the question to the model did not encode"))
   const answer = yield* answerer
     .ask(
       ModelQuestion.make({

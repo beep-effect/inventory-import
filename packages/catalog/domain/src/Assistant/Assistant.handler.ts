@@ -34,6 +34,7 @@ import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
+import { ownValue } from "../internal/ownValue.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { AssistantLog } from "./AssistantLog.port.ts"
 import { checkCommand, readByRules } from "./TableView.rules.ts"
@@ -120,7 +121,7 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   }
   const catalog = yield* toJson(
     PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })
-  ).pipe(Effect.orDie)
+  ).pipe(ownValue("TableAssistant.view: the table's catalog did not encode"))
   const prompt = `The table and its columns:\n${catalog}\n\nThe person asks: ${request.prompt}`
   // A prompt the model service would refuse is refused here, before a call is taken from the day's allowance.
   if (!fitsModel(prompt)) {
