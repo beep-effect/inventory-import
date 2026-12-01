@@ -19,7 +19,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { press } from "@inventory/client/Api.runtime"
-import { toastCause } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/Toast.browser"
 
 import { catalogRuntime } from "./Catalog.runtime.ts"
 import { modelColumnPick } from "./ColumnMatch.rules.ts"

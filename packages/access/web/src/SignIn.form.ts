@@ -23,7 +23,7 @@ import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 
-import { sayError, sayRequestIssue } from "@inventory/client/SayError"
+import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 
 import { refreshSession } from "./Session.atoms.ts"
 import { authSentence } from "./internal/authWords.ts"

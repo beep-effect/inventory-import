@@ -37,7 +37,7 @@ import { apiRuntime, invalidate } from "./Api.runtime.ts"
 import { memberKey } from "./Member.atoms.ts"
 import type { OptimisticChange } from "./Optimistic.rules.ts"
 import { SavedPress } from "./SavedPress.schema.ts"
-import { toastCause } from "./SayError.rules.ts"
+import { toastCause } from "./Toast.browser.ts"
 
 /** One change on its way to the server, as it shows on a read: which press made it, and what it does to the value. */
 interface Pending<S> {

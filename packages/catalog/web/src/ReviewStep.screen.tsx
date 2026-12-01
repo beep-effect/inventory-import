@@ -36,7 +36,7 @@ import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.
 import { registryOf } from "@inventory/client/Api.atoms"
 import { press } from "@inventory/client/Api.runtime"
 import { member } from "@inventory/client/Member.atoms"
-import { toastCause } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/Toast.browser"
 import { hasRole } from "@inventory/kernel/Role"
 import { rowName } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"

@@ -19,7 +19,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { AccessClient } from "@inventory/access-web/Access"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
-import { makeApi } from "@inventory/client/ApiRuntime"
+import { makeApi } from "@inventory/client/Call.runtime"
 import { takeEarly } from "@inventory/client/Early.browser"
 
 import { Api } from "../../api/v1/Api.contract.ts"

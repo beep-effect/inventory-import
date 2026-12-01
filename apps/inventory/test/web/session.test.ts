@@ -274,7 +274,7 @@ describe("who is signed in, asked again", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       MutableRef.set(pressesAtOnce, false)
       yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(pressesAtOnce, true)))
-      const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
+      const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError.rules"))
       const { NotSignedIn } = yield* Effect.promise(() => import("@inventory/kernel/AccessError"))
       for (const [answer, sentence] of [
         [
@@ -934,7 +934,7 @@ describe("the person's own switch, pressed while who is signed in is already ask
       MutableRef.set(auth.hold, O.some(held))
       yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(auth.hold, O.none())))
       const t = yield* browserWithServer()
-      const { failureOf, sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
+      const { failureOf, sayError } = yield* Effect.promise(() => import("@inventory/client/SayError.rules"))
       const pick = () => {
         t.registry.mount(t.session.switchOrganization)
         t.registry.set(t.session.switchOrganization, "org_northline")
@@ -1301,7 +1301,7 @@ describe("Catalog commands use the pressing member's session", () => {
     "says a decision was not sent when the person switches organizations while it waits",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const t = yield* catalogEdit
-      const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
+      const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError.rules"))
       const held = yield* Deferred.make<void>()
       MutableRef.set(auth.hold, O.some(held))
       yield* Effect.addFinalizer(() =>
@@ -1331,7 +1331,7 @@ describe("Catalog commands use the pressing member's session", () => {
 const refusedCatalogWatch = Effect.gen(function* () {
   const { browser: t, catalogModel, importId } = yield* stagedCatalog
   const { CatalogClient, configureCatalog } = yield* Effect.promise(() => import("@inventory/catalog-web/Catalog"))
-  const { makeApi } = yield* Effect.promise(() => import("@inventory/client/ApiRuntime"))
+  const { makeApi } = yield* Effect.promise(() => import("@inventory/client/Call.runtime"))
   const { appRuntime } = yield* Effect.promise(() => import("../../src/web/lib/Api.runtime.ts"))
   const { catalogClientOver } = yield* Effect.promise(() => import("../../src/web/lib/Models.runtime.ts"))
   const { CatalogMemberApi } = yield* Effect.promise(() => import("@inventory/catalog-domain/CatalogMember.api"))

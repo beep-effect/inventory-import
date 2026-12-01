@@ -31,7 +31,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import { answerOf, registryOf } from "@inventory/client/Api.atoms"
 import { apiNow, invalidate, press } from "@inventory/client/Api.runtime"
-import { toastCause } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/Toast.browser"
 import { Code } from "@inventory/ui/Code.component"
 import { whenShort } from "@inventory/ui/Dates.rules"
 import {

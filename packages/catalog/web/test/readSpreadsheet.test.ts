@@ -18,7 +18,7 @@ import type { ReadSpreadsheetInput } from "@inventory/catalog-web/Spreadsheet"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
-import { sayError } from "@inventory/client/SayError"
+import { sayError } from "@inventory/client/SayError.rules"
 
 // Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and
 // public/samples through the same entry point the browser uses. Each case is listed in docs/patterns.md section 7.

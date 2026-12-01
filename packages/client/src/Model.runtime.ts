@@ -45,7 +45,7 @@ import { Member } from "@inventory/kernel/Member"
 
 import type { ApiAtoms, Query, QueryOptions } from "./Api.runtime.ts"
 import { apiRuntime, invalidate, keepUnwatched, later, makeApiAtoms } from "./Api.runtime.ts"
-import { newRequestId } from "./ApiRuntime.runtime.ts"
+import { newRequestId } from "./Call.runtime.ts"
 import { askedAgainWhenBack } from "./Connection.atoms.ts"
 import type { Keeping } from "./Keeping.schema.ts"
 import { keptOfMember, member as memberAtom, memberKey } from "./Member.atoms.ts"

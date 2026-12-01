@@ -35,18 +35,9 @@ import { onTestFinished, vi } from "vitest"
 import { ChunkNotLoaded, loadChunk } from "@inventory/client/Chunk.browser"
 import { FileMoved, fileBytes } from "@inventory/client/File.browser"
 import { modelHttpClient } from "@inventory/client/Http.browser"
-import {
-  failureOf,
-  installRejectionSentences,
-  installTroubleSentences,
-  isTransient,
-  newerVersion,
-  reloadAction,
-  sayCause,
-  sayError,
-  toastCause,
-  toastError
-} from "@inventory/client/SayError"
+import { failureOf, isTransient, newerVersion, sayCause, sayError } from "@inventory/client/SayError.rules"
+import { installRejectionSentences, installTroubleSentences } from "@inventory/client/SayError.runtime"
+import { reloadAction, toastCause, toastError } from "@inventory/client/Toast.browser"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 

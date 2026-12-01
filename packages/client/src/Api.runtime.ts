@@ -33,7 +33,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { registryOf } from "./Api.atoms.ts"
 import { keepWhenEqual, onceEnded } from "./Api.rules.ts"
-import { writeRetry } from "./ApiRuntime.runtime.ts"
+import { writeRetry } from "./Call.runtime.ts"
 import type { Keeping } from "./Keeping.schema.ts"
 import { memberKey } from "./Member.atoms.ts"
 import type { NotSentElsewhere } from "./Member.runtime.ts"

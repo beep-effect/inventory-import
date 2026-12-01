@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import type { FailureReporting } from "@inventory/client/SayError"
+import type { FailureReporting } from "@inventory/client/SayError.runtime"
 import { TraceId } from "@inventory/kernel/Ids"
 
 import { appRuntime } from "./Api.runtime.ts"
