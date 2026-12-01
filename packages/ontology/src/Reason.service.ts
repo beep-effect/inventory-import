@@ -436,6 +436,44 @@ export declare namespace WorkFileNotWritten {
   }
 }
 
+/** A read of the machine's own files that gate 9 makes before ROBOT runs. */
+export const MachineRead = LiteralKit(["read the jar", "list the Java installations"]).pipe(
+  $I.annoteSchema("MachineRead", { description: "A read of the machine's files the gate makes" })
+)
+/** Runtime type of {@link MachineRead}. */
+export type MachineRead = typeof MachineRead.Type
+/** `MachineRead` on the wire. */
+export declare namespace MachineRead {
+  export type Encoded = "read the jar" | "list the Java installations"
+}
+
+/**
+ * A file or folder of the machine is there and could not be read: a permission or an I/O error, never its absence,
+ * which is a miss (the jar is fetched, the folder holds no Java). `cause` is the file system's own failure.
+ *
+ * @category errors
+ */
+export class MachineNotRead extends S.TaggedError<MachineNotRead, { readonly brand: unique symbol }>(
+  $I`MachineNotRead`
+)(
+  "MachineNotRead",
+  {
+    step: MachineRead.pipe(S.annotateKey({ description: "The read that failed" })),
+    cause: S.Defect({ includeStack: false }).pipe(S.annotateKey({ description: "The file system's own failure" }))
+  },
+  $I.annoteError<MachineNotRead>("MachineNotRead", {
+    description: "A file or folder of the machine is there and could not be read."
+  })
+) {}
+/** `MachineNotRead` on the wire. */
+export declare namespace MachineNotRead {
+  export interface Encoded {
+    readonly _tag: "MachineNotRead"
+    readonly step: MachineRead.Encoded
+    readonly cause: S.Json
+  }
+}
+
 /** The two commands gate 9 runs in order. */
 export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
   $I.annoteSchema("RobotCommand", { description: "The profile validation or reasoning command" })
@@ -470,10 +508,11 @@ export declare namespace RobotRequest {
  * @category services
  */
 export interface MachineShape {
-  /** Each place a Java may be, in the order they are tried, with the version that answers there. */
-  readonly javas: Effect.Effect<ReadonlyArray<JavaFound>>
-  /** The jar kept outside the repository, if it is there. */
-  readonly jar: Effect.Effect<O.Option<JarFound>>
+  /** Each place a Java may be, in the order they are tried, with the version that answers there. Fails when the
+   * folder of installed Javas is there and cannot be listed. */
+  readonly javas: Effect.Effect<ReadonlyArray<JavaFound>, MachineNotRead>
+  /** The jar kept outside the repository, if it is there. Fails when it is there and cannot be read. */
+  readonly jar: Effect.Effect<O.Option<JarFound>, MachineNotRead>
   /** Fetches the jar from `url` to where `jar` reads it. */
   readonly fetch: (url: string) => Effect.Effect<void, JarNotFetched>
   /** Runs one command of ROBOT on one Turtle document, with the Java at `java`. Fails when the document could not be
@@ -695,7 +734,7 @@ export const runs: ReadonlyArray<Run> = [
  * looked at. */
 const pinnedJava = Effect.fnUntraced(function* (
   pin: RobotLock
-): Effect.fn.Return<{ readonly where: string; readonly version: string }, JavaNotPinned, Machine> {
+): Effect.fn.Return<{ readonly where: string; readonly version: string }, JavaNotPinned | MachineNotRead, Machine> {
   const machine = yield* Machine
   const found = yield* machine.javas
   const pinned = A.findFirst(found, (java) =>
@@ -720,7 +759,7 @@ const pinnedJava = Effect.fnUntraced(function* (
 /** Holds the jar to the pin: fetched when the machine has none, and refused when its bytes are not the approved ones. */
 const pinnedJar = Effect.fnUntraced(function* (
   pin: RobotLock
-): Effect.fn.Return<boolean, JarNotFetched | JarNotPinned, Machine> {
+): Effect.fn.Return<boolean, JarNotFetched | JarNotPinned | MachineNotRead, Machine> {
   const machine = yield* Machine
   const kept = yield* machine.jar
   if (O.isNone(kept)) {
@@ -796,6 +835,7 @@ export type ReasonRefusal =
   | JavaNotPinned
   | JarNotFetched
   | JarNotPinned
+  | MachineNotRead
   | RunRefused
   | WorkFileNotWritten
 
@@ -804,8 +844,8 @@ export type ReasonRefusal =
  * the tools, naming the version the Java that ran said it is, and one for each run, each naming the forbidden
  * conclusion or the fixture it stands for.
  *
- * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned`, `RunRefused` or `WorkFileNotWritten`, and with the
- * pin's own decoding error when `robot.lock.json` is not a pin.
+ * It fails with `JavaNotPinned`, `JarNotFetched`, `JarNotPinned`, `MachineNotRead`, `RunRefused` or
+ * `WorkFileNotWritten`, and with the pin's own decoding error when `robot.lock.json` is not a pin.
  *
  * @example reason() // seventeen lines when the machine has Java 17 and the approved jar
  */
@@ -839,6 +879,8 @@ export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
   RunRefused: (refusal) => `${refusal.run}: ${refusal.reason}.\n${refusal.output}`,
   CacheFolderUnset: () =>
     "The reasoner's jar is kept under the cache folder, and neither XDG_CACHE_HOME nor HOME is set. Set one of them and run again.",
+  MachineNotRead: (refusal) =>
+    `The reasoner did not start: the machine could not ${refusal.step}: ${Formatter.format(refusal.cause)}. Check that it may be read, then run again.`,
   WorkFileNotWritten: (refusal) =>
     `The reasoner was not started: its temporary files could not be written (${refusal.step}): ${Formatter.format(refusal.cause)}. Check that the temporary folder has room and may be written to, then run again.`,
   SchemaError: (refusal) =>
