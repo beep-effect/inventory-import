@@ -174,6 +174,22 @@ copied tests included, with no override.
   branch adds is refused, compared with main's as the bans' ledgers are; a place it lets through for good is a named exception
   in its source (`waitsExceptions` in `Laws/Waits.check.ts`), with its reason. It names none yet, and adding one is
   Benjamin's decision.
+- **The package quality loop's four laws** (Benjamin, 2026-12-01; explorations/ideal-architecture, "four law
+  candidates start as laws"; `Laws/LoopLaws.check.ts`). The loop saw each pattern in three packages or more. A test
+  narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
+  value, never `assertTrue(Result.isSuccess(x))` (and `assertFalse`, of `isSuccess`, `isFailure`, `isSome` and
+  `isNone`) nor `expect(O.isSome(x)).toBe(true)` (or `false`, for a guard of `Result`, `Exit`, `Option`, `Schema` or
+  `Predicate`) (`test-asserts:check`). An `Option` with a fallback is `O.getOrElse`, never `O.match` whose `onSome` is
+  `identity` or `(a) => a` (`option-identity:check`). A named set of words is a `LiteralKit` and its type, never a type
+  alias that is a union of string literals; an alias inside a `declare namespace`, where a schema's encoded side is
+  written out, is not read (`literal-aliases:check`). A test body that runs a generator is
+  `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)` or
+  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Each reads
+  the syntax tree, so a word in a comment or a string is no place. Each leaves out what the shapes laws leave out, and
+  the kit's hashed files. Each has a ledger of the places on 2026-12-01 (`ledgers/<law>.json` in each package: 707,
+  322, 33 and 64), and the number only falls. What they do not see, each passed as no place: a guard called through
+  another name, `expect(...).toEqual(true)`, an `O.match` reached through a helper, a union alias
+  that mixes a literal with another type, and a test body that is a named function declared elsewhere.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with

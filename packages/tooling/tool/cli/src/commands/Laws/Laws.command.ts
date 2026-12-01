@@ -63,6 +63,16 @@ import {
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
+import {
+  literalAliases,
+  literalAliasesSentence,
+  optionIdentity,
+  optionIdentitySentence,
+  testAsserts,
+  testAssertsSentence,
+  testBodies,
+  testBodiesSentence
+} from "./LoopLaws.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { moduleFolders, moduleFoldersSentence } from "./ModuleFolders.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
@@ -609,6 +619,42 @@ export const wordsCommand = Command.make("words", {}, () => Effect.flatMap(words
 )
 
 /** The `laws` group. */
+/** `laws literal-aliases`: every named set of words is a LiteralKit, never a type alias of string literals. */
+export const literalAliasesCommand = Command.make("literal-aliases", {}, () =>
+  Effect.flatMap(literalAliases, emit(literalAliasesSentence))
+).pipe(
+  Command.withDescription(
+    "Every named set of words is a LiteralKit, never a type alias that is a union of string literals, but in the files listed"
+  )
+)
+
+/** `laws option-identity`: an Option with a fallback is O.getOrElse, never O.match with an identity onSome. */
+export const optionIdentityCommand = Command.make("option-identity", {}, () =>
+  Effect.flatMap(optionIdentity, emit(optionIdentitySentence))
+).pipe(
+  Command.withDescription(
+    "An Option with a fallback is O.getOrElse, never O.match with an identity onSome, but in the files listed"
+  )
+)
+
+/** `laws test-asserts`: a test narrows a Result, an Exit or an Option with the assert that names the value. */
+export const testAssertsCommand = Command.make("test-asserts", {}, () =>
+  Effect.flatMap(testAsserts, emit(testAssertsSentence))
+).pipe(
+  Command.withDescription(
+    "A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files listed"
+  )
+)
+
+/** `laws test-bodies`: a test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen. */
+export const testBodiesCommand = Command.make("test-bodies", {}, () =>
+  Effect.flatMap(testBodies, emit(testBodiesSentence))
+).pipe(
+  Command.withDescription(
+    "A test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen, but in the files listed"
+  )
+)
+
 export const lawsCommand = Command.make("laws").pipe(
   Command.withDescription("The repository's rules over its own source"),
   Command.withSubcommands([
@@ -637,6 +683,7 @@ export const lawsCommand = Command.make("laws").pipe(
     formatHookCommand,
     importsCommand,
     keysCommand,
+    literalAliasesCommand,
     loggersCommand,
     lowerCommand,
     metricsCommand,
@@ -646,6 +693,7 @@ export const lawsCommand = Command.make("laws").pipe(
     nativeArraysCommand,
     ontologyTermsCommand,
     opaqueStructsCommand,
+    optionIdentityCommand,
     patternKeysCommand,
     placesCommand,
     privatePathsCommand,
@@ -667,6 +715,8 @@ export const lawsCommand = Command.make("laws").pipe(
     squashCommand,
     swallowCommand,
     tagsCommand,
+    testAssertsCommand,
+    testBodiesCommand,
     throwCommand,
     tryCommand,
     waitsCommand,

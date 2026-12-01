@@ -1,0 +1,128 @@
+/**
+ * The package quality loop's four laws (explorations/ideal-architecture, decision of 2026-12-01, "four law candidates
+ * start as laws"; goals/quality-shortlist-build, part 1). The loop saw each pattern in three packages or more. Each law
+ * reads the syntax tree of every code file, as the shape-rules laws do (`internal/listed.ts`), and prints the fix. Each
+ * has a ledger of the places on 2026-12-01, one part a package, and that number only falls (`internal/ledger.ts`).
+ *
+ * - `test-asserts:check`: a test narrows a `Result`, an `Exit` or an `Option` with an `effect/vitest` assert that
+ *   names the expected value, never `assertTrue(Result.isSuccess(x))` and its kin, nor
+ *   `expect(O.isSome(x)).toBe(true)`. Only test files are read.
+ * - `option-identity:check`: an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match` whose `onSome`
+ *   gives its value back.
+ * - `literal-aliases:check`: a named set of words is a `LiteralKit` of `@beep/schema` and its type, never a type alias
+ *   that is a union of string literals. An alias inside a `declare namespace` (a schema's encoded side) is not read.
+ * - `test-bodies:check`: a test body that runs a generator is `Effect.fnUntraced(function* () { … })`, never an arrow
+ *   that gives back `Effect.gen(…)`. Only test files are read.
+ *
+ * What none of them reads is what the shapes laws leave out (`shapesLeftOut`), with the kit's hashed files.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+
+import { shapesLeftOut } from "./Shapes.check.ts"
+import { isTest } from "./internal/idiomsCode.ts"
+import { ledgerShard } from "./internal/ledger.ts"
+import type { ListedSource, ListedSpec } from "./internal/listed.ts"
+import { listedLaw, listedSentence } from "./internal/listed.ts"
+import { handNarrowings, identityMatches, literalUnionAliases, thunkedGenerators } from "./internal/loopLawsCode.ts"
+import type { Node } from "./internal/tryCode.ts"
+
+/** What the hand-narrowed test law is. */
+export const testAssertsSpec: ListedSpec = {
+  check: "test-asserts:check",
+  rule: "every test narrows a Result, an Exit or an Option with the assert that names the expected value",
+  instead:
+    "a test narrows a Result, an Exit or an Option by hand: write the assert of @effect/vitest/utils that names the value, assertSuccess(result, expected), assertFailure(result, expected), assertSome(option, expected), assertNone(option), assertExitSuccess(exit, expected) or assertExitFailure(exit, cause); where the value is not known beforehand, yield* the Result, Exit or Option in the test's Effect.fnUntraced body, which fails the test with what it holds; for a schema's guard, assertTrue(S.is(X)(value))",
+  ledger: O.some(ledgerShard("test-asserts")),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
+    isTest(read.file) ? handNarrowings(program) : A.empty()
+  ),
+  exceptions: []
+}
+
+/** What the identity-match law is. */
+export const optionIdentitySpec: ListedSpec = {
+  check: "option-identity:check",
+  rule: "every Option with a fallback is read with O.getOrElse, never O.match with an identity onSome",
+  instead:
+    "O.match whose onSome gives its value back is O.getOrElse: write O.getOrElse(option, () => fallback), or pipe(option, O.getOrElse(() => fallback))",
+  ledger: O.some(ledgerShard("option-identity")),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => identityMatches(program)),
+  exceptions: []
+}
+
+/** What the literal-alias law is. */
+export const literalAliasesSpec: ListedSpec = {
+  check: "literal-aliases:check",
+  rule: "every named set of words is a LiteralKit, never a type alias that is a union of string literals",
+  instead:
+    'a type alias that is a union of string literals: make it a LiteralKit and take the type from it, const Outcome = LiteralKit(["ready", "left-out"]); type Outcome = typeof Outcome.Type (import { LiteralKit } from "@beep/schema/LiteralKit")',
+  ledger: O.some(ledgerShard("literal-aliases")),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => literalUnionAliases(program)),
+  exceptions: []
+}
+
+/** What the test-body law is. */
+export const testBodiesSpec: ListedSpec = {
+  check: "test-bodies:check",
+  rule: "every test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen",
+  instead:
+    "a test body is an arrow that gives back Effect.gen: write Effect.fnUntraced(function* () { … }), and for Effect.scoped(Effect.gen(…)) write Effect.fnUntraced(function* () { … }, Effect.scoped)",
+  ledger: O.some(ledgerShard("test-bodies")),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
+    isTest(read.file) ? thunkedGenerators(program) : A.empty()
+  ),
+  exceptions: []
+}
+
+/**
+ * `laws test-asserts`: what `testAssertsSpec` asks, over every test file git would commit.
+ *
+ * @category rules
+ */
+export const testAsserts = listedLaw(testAssertsSpec)
+
+/**
+ * `laws option-identity`: what `optionIdentitySpec` asks, over every code file git would commit.
+ *
+ * @category rules
+ */
+export const optionIdentity = listedLaw(optionIdentitySpec)
+
+/**
+ * `laws literal-aliases`: what `literalAliasesSpec` asks, over every code file git would commit.
+ *
+ * @category rules
+ */
+export const literalAliases = listedLaw(literalAliasesSpec)
+
+/**
+ * `laws test-bodies`: what `testBodiesSpec` asks, over every test file git would commit.
+ *
+ * @category rules
+ */
+export const testBodies = listedLaw(testBodiesSpec)
+
+/** The lines `laws test-asserts` prints. */
+export const testAssertsSentence = listedSentence(testAssertsSpec)
+
+/** The lines `laws option-identity` prints. */
+export const optionIdentitySentence = listedSentence(optionIdentitySpec)
+
+/** The lines `laws literal-aliases` prints. */
+export const literalAliasesSentence = listedSentence(literalAliasesSpec)
+
+/** The lines `laws test-bodies` prints. */
+export const testBodiesSentence = listedSentence(testBodiesSpec)

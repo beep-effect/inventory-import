@@ -452,6 +452,23 @@
     // Every file git would commit, so its hash is the whole repository's, the scratchpad's experiments included: a
     // key in an experiment is refused like any other, and this is the one root task an edit there re-runs.
     "//#keys:check": { "outputs": [] },
+    // Every named set of words is a LiteralKit, never a type alias of string literals (`beep laws literal-aliases`).
+    "//#literal-aliases:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
     // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
     // bun's cache, never the network, and compared with bun.lock byte for byte; the working tree is never written.
@@ -589,6 +606,23 @@
     },
     // Every named struct schema is an S.Opaque class (`beep laws opaque-structs`).
     "//#opaque-structs:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // An Option with a fallback is O.getOrElse, never O.match with an identity onSome (`beep laws option-identity`).
+    "//#option-identity:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
@@ -918,6 +952,40 @@
         "packages/review/**/*.{ts,tsx}",
         "packages/foundation/ui-system/ui/**/*.{ts,tsx}",
         "packages/**/vendor.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // A test narrows a Result, an Exit or an Option with the assert that names the value (`beep laws test-asserts`).
+    "//#test-asserts:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // A test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen (`beep laws test-bodies`).
+    "//#test-bodies:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
         "packages/tooling/tool/cli/src/**"
       ],
       "outputs": []

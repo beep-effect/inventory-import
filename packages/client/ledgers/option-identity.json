@@ -1,0 +1,11 @@
+{
+  "packages/client/src/Api.atoms.ts": 1,
+  "packages/client/src/Member.atoms.ts": 1,
+  "packages/client/src/Model.atoms.ts": 1,
+  "packages/client/src/SayError.rules.ts": 2,
+  "packages/client/src/Tab.atoms.ts": 1,
+  "packages/client/test/Counting.fixture.ts": 1,
+  "packages/client/test/Optimistic.atoms.test.ts": 4,
+  "packages/client/test/Predicted.atoms.test.ts": 1,
+  "packages/client/test/StoredKeys.test.ts": 2
+}
