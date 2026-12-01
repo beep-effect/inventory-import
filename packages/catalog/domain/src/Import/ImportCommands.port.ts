@@ -94,13 +94,13 @@ export interface ImportCommandsShape {
   readonly reopen: (input: {
     readonly importId: ImportId
     readonly commandId: string
-  }) => Effect.Effect<void, ReopenRefused>
+  }) => Effect.Effect<void, ReopenRefused | StorageUnavailable>
   /** Sends `RemoveImport` under the press's id; `DraftRows` then removes the draft's rows and writes the audit line. */
   readonly remove: (input: {
     readonly importId: ImportId
     readonly commandId: string
     readonly seen: number
-  }) => Effect.Effect<void, RemoveRefused>
+  }) => Effect.Effect<void, RemoveRefused | StorageUnavailable>
 }
 
 /** The site's client of the import's commands in the catalog's model. */

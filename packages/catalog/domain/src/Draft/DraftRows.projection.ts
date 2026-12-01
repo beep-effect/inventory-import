@@ -660,7 +660,7 @@ export const DraftRowsLive = DraftRows.toLayer(
     const namesNow = Effect.fn("DraftRows.namesNow")(function* (input: {
       readonly organizationId: O.Option<string>
       readonly facts: ReadonlyArray<DraftFact>
-    }): Effect.fn.Return<Readonly<Record<string, string>>> {
+    }): Effect.fn.Return<Readonly<Record<string, string>>, StorageUnavailable> {
       if (O.isNone(input.organizationId)) return R.empty<string, string>()
       const organizationId = input.organizationId.value
       const unnamed = A.dedupe(

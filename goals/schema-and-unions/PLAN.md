@@ -25,7 +25,7 @@ branch from fresh `main` and its own pull request.
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
 | 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3, 4, 5 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 6 is moving in parts (see "Order 6 in parts") | agent | doing |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
-| 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | todo |
+| 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | doing [history](history/2026-12-01-step-7-cli.md) |
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
 | 9 | The lock-held bodies, one list with each body before and after, for one approval (decision 6) | Benjamin | todo |
 | 10 | The kit's 20 places go on package-quality-loop's list for beep-effect. An issue or a pull request there is on Benjamin's word | agent | done [list](../package-quality-loop/beep-effect.md) |

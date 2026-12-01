@@ -11,6 +11,7 @@ import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.r
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Upload } from "./values/Upload.value.ts"
 
@@ -21,7 +22,7 @@ export interface StageUploadShape {
     readonly upload: Upload
     readonly table: StagedTable
     readonly actor: Member
-  }) => Effect.Effect<void, Forbidden | UploadNotFound>
+  }) => Effect.Effect<void, Forbidden | UploadNotFound | StorageUnavailable>
 }
 
 /** The site's client of the catalog staging command. */

@@ -10,6 +10,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
@@ -31,6 +32,7 @@ import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -39,13 +41,20 @@ import { uploadPieceChars, uploadPieceDuration } from "../Upload.metrics.ts"
 import type { ImportReads } from "./importReads.ts"
 import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
 import { ownValue } from "./ownValue.ts"
+import { utf8Bytes, valueBytes } from "./pieces.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
 /** The guards a batch's writes share, and the upload's members. */
-export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadByKey" | "findUploadChunks">) => {
-  const { sql, batch, run, random, now, acting, RowsJson, Ids, Scope, UploadScope, findUploadByKey, findUploadChunks } =
-    deps
+export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadChunks">) => {
+  const { sql, batch, run, random, now, acting, RowsJson, Ids, Scope, UploadScope, findUploadChunks } = deps
+
+  /**
+   * Whether a value fits one column: within the characters the browser cuts its pieces to (`maxChunkChars`), and within
+   * the bytes D1 holds in a value (`valueBytes`). A piece of "€" stays under the first and passes the second: each is
+   * three bytes. Anything longer is the person's `tooLong` sentence, never D1's refusal.
+   */
+  const fitsOneValue = (json: string): boolean => json.length <= maxChunkChars && utf8Bytes(json) <= valueBytes
 
   // -- Guards every write of a batch shares ----------------------------------------------------------------
 
@@ -87,6 +96,14 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         VALUES (${r.id}, ${r.org}, ${r.actor}, ${r.name}, ${r.key}, ${r.fileName}, ${r.headJson}, ${r.rowCount},
           ${r.chunkCount}, ${r.at})
         ON CONFLICT (organizationId, actorId, requestKey) DO NOTHING`
+  })
+  // In the begin's own batch: the upload its key names once the insert has run, the one just written or the one an
+  // earlier begin with the same key wrote. Read anywhere later, a finish or a discard could have taken it first.
+  const startedUpload = D1.statement({
+    Request: S.Struct({ org: S.String, actor: S.String, key: S.String }),
+    Result: Ids,
+    execute: (r) => sql`SELECT id FROM importUpload
+        WHERE organizationId = ${r.org} AND actorId = ${r.actor} AND requestKey = ${r.key}`
   })
 
   // What the span says: the sizes the browser announced, the upload's id once there is one, and `refused` for a file
@@ -194,11 +211,11 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         ownValue("Imports.beginUpload: the file's headings did not encode for storage")
       )
       // D1 refuses a value over 2 MB. Say so in words before it does.
-      if (headJson.length > maxChunkChars) {
+      if (!fitsOneValue(headJson)) {
         return Result.fail(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
       }
       const org = actor.organizationId
-      yield* batch([
+      const [, , , started] = yield* batch([
         dropAbandonedChunks(AbandonedBefore.make({ org, before }, { disableChecks: true })),
         dropAbandonedUploads(AbandonedBefore.make({ org, before }, { disableChecks: true })),
         insertUpload({
@@ -209,13 +226,15 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
           headJson,
           ...counts,
           at
-        })
+        }),
+        startedUpload({ org, actor: actor.id, key })
       ]).pipe(storageRefused({ step: "Imports.beginUpload", during: "write" }))
-      // The upload this key started: the one just written, or the one an earlier begin with the same key wrote.
-      const started = yield* findUploadByKey({ org, actor: actor.id, key }).pipe(
-        storageRefused({ step: "Imports.beginUpload", during: "read" })
-      )
-      return Result.succeed(started.id)
+      // The batch is one transaction, and its insert leaves a row for the key whichever begin wrote it.
+      return yield* O.match(A.head(started), {
+        onNone: () =>
+          Effect.die(Invariant.make({ message: "Imports.beginUpload: the begin's batch read no upload for its key" })),
+        onSome: (row) => Effect.succeed(Result.succeed(ImportId.make(row.id)))
+      })
     }, beginSpan)
   )
 
@@ -246,7 +265,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       const json = yield* S.encodeEffect(RowsJson)(rows)
       yield* Span.note({ "upload.chars": json.length })
       yield* Meter.put(uploadPieceChars, {}, json.length)
-      if (json.length > maxChunkChars) {
+      if (!fitsOneValue(json)) {
         return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "cells" }))
       }
       const [elapsed] = yield* run(

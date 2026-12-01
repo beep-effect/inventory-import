@@ -98,17 +98,17 @@ const nameOf: {
   (member: {
     readonly id: string
     readonly organizationId: string
-  }): (sessions: SessionLookupShape) => Effect.Effect<string>
+  }): (sessions: SessionLookupShape) => Effect.Effect<string, StorageUnavailable>
   (
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
-  ): Effect.Effect<string>
+  ): Effect.Effect<string, StorageUnavailable>
 } = dual(
   2,
   (
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
-  ): Effect.Effect<string> =>
+  ): Effect.Effect<string, StorageUnavailable> =>
     Effect.map(memberNow(sessions, member), O.match({ onNone: () => formerMember, onSome: (found) => found.name }))
 )
 

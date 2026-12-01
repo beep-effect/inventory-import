@@ -1,6 +1,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -9,6 +10,7 @@ import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -18,6 +20,7 @@ import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.va
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { utf8Bytes, valueBytes } from "@inventory/catalog-host/Pieces"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -38,6 +41,31 @@ const rowsAt = (last: string) => [
   StagedRow.make({ rowNumber: 2, cells: [...longCells, StagedCell.make({ text: last, shown: O.none() })] })
 ]
 const encodeRows = S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))
+
+// Twenty cells or headings of 32,000 "€" (a cell holds at most 32,767 characters): 1,920,000 bytes in 640,000
+// characters, and a last one that brings the value to the bytes a test asks for.
+const euroText = Str.repeat(32_000)("€")
+/** Text that brings a value of `usedBytes` bytes to exactly D1's byte limit: "€" (three bytes) then "a". */
+const euroFiller = (usedBytes: number) =>
+  `${Str.repeat(Math.floor((valueBytes - usedBytes) / 3))("€")}${Str.repeat((valueBytes - usedBytes) % 3)("a")}`
+const euroRows = (last: string) => [
+  StagedRow.make({
+    rowNumber: 2,
+    cells: [
+      ...A.makeBy(20, () => StagedCell.make({ text: euroText, shown: O.none() })),
+      StagedCell.make({ text: last, shown: O.none() })
+    ]
+  })
+]
+const euroHead = (last: string) =>
+  StagedHead.make({
+    ...head,
+    fileName: "euro-headings.csv",
+    columns: [
+      ...A.makeBy(20, (index) => StagedColumn.make({ index, letter: "A", label: euroText })),
+      StagedColumn.make({ index: 20, letter: "A", label: last })
+    ]
+  })
 
 const otherMember = Member.make({ ...editor, id: MemberId.make("mem_dana"), name: "Dana Whitfield", role: "admin" })
 
@@ -160,6 +188,71 @@ layer(stores)("D1 staged uploads", (it) => {
       const chunks = yield* sql`SELECT seq, rowCount, length(rowsJson) AS chars FROM importUploadChunk
       WHERE organizationId = ${editor.organizationId} AND uploadId = ${upload.value.id}`
       expect(chunks).toEqual([{ seq: 0, rowCount: 1, chars: maxChunkChars }])
+    })
+  )
+
+  // D1 holds at most 2,000,000 bytes of UTF-8 in a value. A "€" is one character and three bytes, so a piece of them
+  // stays far under the character limit and still passes D1's: that piece is the person's sentence, not a 500.
+  it.effect(
+    "stores cells at D1's byte limit and refuses one byte more with the sentence, under the character limit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable | FileProblem | Cause.NoSuchElementError,
+      ImportStore | SqlClient.SqlClient
+    > {
+      const store = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const begun = yield* store.beginUpload(head, editor, UploadKey.make("10000000-0000-4000-8000-000000000011"), {
+        rowCount: 2,
+        chunkCount: 2
+      })
+      const id = yield* Effect.fromResult(begun)
+      const upload = yield* store.findUpload(id, editor).pipe(Effect.flatMap(Effect.fromOption))
+      const empty = yield* encodeRows(euroRows(""))
+      const exact = euroRows(euroFiller(utf8Bytes(empty)))
+      const encoded = yield* encodeRows(exact)
+      expect(utf8Bytes(encoded)).toBe(valueBytes)
+      expect(encoded.length).toBeLessThan(maxChunkChars)
+      const accepted = yield* store.putChunk(upload, editor, 0, exact)
+      assertSuccess(accepted, undefined)
+      const over = euroRows(`${euroFiller(utf8Bytes(empty))}a`)
+      expect((yield* encodeRows(over)).length).toBeLessThan(maxChunkChars)
+      const refused = yield* store.putChunk(upload, editor, 1, over)
+      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
+      const chunks = yield* sql`SELECT seq FROM importUploadChunk
+      WHERE organizationId = ${editor.organizationId} AND uploadId = ${upload.id}`
+      expect(chunks).toEqual([{ seq: 0 }])
+    })
+  )
+
+  it.effect(
+    "stores headings at D1's byte limit and refuses one byte more with the sentence, under the character limit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable | FileProblem,
+      ImportStore | SqlClient.SqlClient
+    > {
+      const store = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const empty = yield* S.encodeEffect(StagedHeadJson)(euroHead(""))
+      const exact = euroHead(euroFiller(utf8Bytes(empty)))
+      const encoded = yield* S.encodeEffect(StagedHeadJson)(exact)
+      expect(utf8Bytes(encoded)).toBe(valueBytes)
+      expect(encoded.length).toBeLessThan(maxChunkChars)
+      const accepted = yield* store.beginUpload(exact, editor, UploadKey.make("10000000-0000-4000-8000-000000000012"), {
+        rowCount: 1,
+        chunkCount: 1
+      })
+      const acceptedId = yield* Effect.fromResult(accepted)
+      const over = euroHead(`${euroFiller(utf8Bytes(empty))}a`)
+      const refused = yield* store.beginUpload(over, editor, UploadKey.make("10000000-0000-4000-8000-000000000013"), {
+        rowCount: 1,
+        chunkCount: 1
+      })
+      assertFailure(refused, fileProblem.tooLong({ fileName: over.fileName, part: "headings" }))
+      const stored = yield* sql`SELECT id FROM importUpload
+      WHERE organizationId = ${editor.organizationId} AND fileName = ${over.fileName}`
+      expect(A.map(stored, (row) => row.id)).toEqual([acceptedId])
     })
   )
 

@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const memberIdOf = S.decodeOption(MemberId)
 const organizationIdOf = S.decodeOption(OrganizationId)
@@ -26,17 +27,17 @@ export const memberNow: {
   (member: {
     readonly id: string
     readonly organizationId: string
-  }): (sessions: SessionLookupShape) => Effect.Effect<O.Option<Member>>
+  }): (sessions: SessionLookupShape) => Effect.Effect<O.Option<Member>, StorageUnavailable>
   (
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
-  ): Effect.Effect<O.Option<Member>>
+  ): Effect.Effect<O.Option<Member>, StorageUnavailable>
 } = dual(
   2,
   (
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
-  ): Effect.Effect<O.Option<Member>> =>
+  ): Effect.Effect<O.Option<Member>, StorageUnavailable> =>
     O.match(O.all({ id: memberIdOf(member.id), organizationId: organizationIdOf(member.organizationId) }), {
       onNone: () => Effect.succeedNone,
       onSome: (ids) => sessions.memberNow(ids)

@@ -437,14 +437,14 @@ export declare namespace WorkFileNotWritten {
 }
 
 /** A read of the machine's own files that gate 9 makes before ROBOT runs. */
-export const MachineRead = LiteralKit(["read the jar", "list the Java installations"]).pipe(
+export const MachineRead = LiteralKit(["read the jar", "list the Java installations", "read the profile report"]).pipe(
   $I.annoteSchema("MachineRead", { description: "A read of the machine's files the gate makes" })
 )
 /** Runtime type of {@link MachineRead}. */
 export type MachineRead = typeof MachineRead.Type
 /** `MachineRead` on the wire. */
 export declare namespace MachineRead {
-  export type Encoded = "read the jar" | "list the Java installations"
+  export type Encoded = "read the jar" | "list the Java installations" | "read the profile report"
 }
 
 /**
@@ -516,8 +516,8 @@ export interface MachineShape {
   /** Fetches the jar from `url` to where `jar` reads it. */
   readonly fetch: (url: string) => Effect.Effect<void, JarNotFetched>
   /** Runs one command of ROBOT on one Turtle document, with the Java at `java`. Fails when the document could not be
-   * written for it, and ROBOT was not started. */
-  readonly robot: (input: RobotRequest) => Effect.Effect<RobotResult, WorkFileNotWritten>
+   * written for it, and ROBOT was not started, or when the profile check wrote its report and it cannot be read. */
+  readonly robot: (input: RobotRequest) => Effect.Effect<RobotResult, WorkFileNotWritten | MachineNotRead>
 }
 
 /**
@@ -781,14 +781,14 @@ const pinnedJar = Effect.fnUntraced(function* (
 
 /** One run: the profile check, then the reasoner, held to what the run must come to. Answers its line of the report. */
 const reasonOne: {
-  (run: Run): (java: string) => Effect.Effect<string, RunRefused | WorkFileNotWritten, Machine>
-  (java: string, run: Run): Effect.Effect<string, RunRefused | WorkFileNotWritten, Machine>
+  (run: Run): (java: string) => Effect.Effect<string, RunRefused | WorkFileNotWritten | MachineNotRead, Machine>
+  (java: string, run: Run): Effect.Effect<string, RunRefused | WorkFileNotWritten | MachineNotRead, Machine>
 } = dual(
   2,
   Effect.fnUntraced(function* (
     java: string,
     run: Run
-  ): Effect.fn.Return<string, RunRefused | WorkFileNotWritten, Machine> {
+  ): Effect.fn.Return<string, RunRefused | WorkFileNotWritten | MachineNotRead, Machine> {
     const machine = yield* Machine
     const document = Run.documentOf(run)
     const profile = yield* machine.robot(RobotRequest.make({ java, command: "validate-profile", document }))

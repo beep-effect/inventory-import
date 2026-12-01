@@ -73,10 +73,8 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
     }, Span.outcome())
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
       member: Pick<Member, "id" | "organizationId">
-    ): Effect.fn.Return<O.Option<Member>> {
-      // The kernel's port answers no failure yet: the catalog's guarded reads call it, and the catalog lane of step 6
-      // types it (decision of 2026-12-01, "a storage failure is one kernel refusal"). Until then it dies.
-      return yield* directory.stillIn(member).pipe(Effect.orDie)
+    ): Effect.fn.Return<O.Option<Member>, StorageUnavailable> {
+      return yield* directory.stillIn(member)
     })
     return SessionLookup.of({ verdictOf, memberNow })
   })
