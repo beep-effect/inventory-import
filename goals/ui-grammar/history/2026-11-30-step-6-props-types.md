@@ -20,7 +20,9 @@ an exported component's props are a named type `<Component>Props` in the same fi
 `ThemeProvider`, `EventDate`, `ConfirmedDate`, `DecisionDate`, `ActiveCell`, `LotTrackedCell`. The ruling's words are
 "drawn as JSX in its file, or exported from a `.component.tsx`", and three of the six are neither: `ThemeProvider` is
 exported from `Theme.tsx` and drawn in the app, and `ActiveCell` and `LotTrackedCell` are handed to the table as
-`cell`, never drawn in `ItemsPage.screen.tsx`. The finder now reads the rule its six cases need:
+`cell`, never drawn in `ItemsPage.screen.tsx`. The finder reads the rule its six cases need, which Benjamin then
+chose by dialog over the two narrower readings (2026-11-30, "every capitalised function at the top of a UI .tsx is a
+component", in explorations/module-taxonomy/decisions):
 
 - every capitalised function at the top of a `.tsx` (a declaration, or a `const` bound to an arrow or a function
   expression), whatever its body draws. On 2026-11-30 that adds exactly the six, nothing else: every other capitalised
@@ -41,8 +43,8 @@ What props-types does with a drawn value: nothing. It has no parameter, so it ha
 one exported among them (`PhoneDrawer`) passes.
 
 The old test that called `export const Format = (n: number) => String(n)` no component now calls it `format`; a new
-test says the capitalised `Format` is one. The question of the ruling's words against its six cases is put to
-Benjamin in the hand-back.
+test says the capitalised `Format` is one. The question of the ruling's words against its six cases was put to
+Benjamin, who chose the rule as built.
 
 ## What the law reads
 

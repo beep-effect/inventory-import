@@ -17,8 +17,6 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -39,12 +37,10 @@ import type * as Query from "@alchemy.run/domain/Query"
 import * as Span from "@beep/observability/Span"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
@@ -57,7 +53,8 @@ import {
   NoImportThere,
   NotOpen,
   NotPermitted,
-  ReviewMovedOn
+  ReviewMovedOn,
+  StillBeingTakenBack
 } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import type {
@@ -71,7 +68,11 @@ import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
-import { NotWhatWasShown, PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import {
+  ConfirmPlanExpired,
+  NotWhatWasShown,
+  PlanBehind
+} from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import {
@@ -80,10 +81,8 @@ import {
   NotImported
 } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -255,7 +254,7 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
    */
   static readonly inMemoryOn = <A, E, R, E2, R2>(host: {
     readonly platform: Layer.Layer<A, E, R>
-    readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore, E2, R2>
+    readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore | ConfirmPlanStore, E2, R2>
   }) =>
     Layer.effect(
       Models,
@@ -435,47 +434,17 @@ const heldCounts = ImportState.State.match({
   Removed: () => ({ status: "Removed" })
 })
 
-/**
- * What the model's standing confirm planned to write, and the least it takes as written: `MarkItemsWritten` records
- * nothing past the plan, nor fewer than it can take out of force. None where no confirm stands.
- */
-const plannedWrites = (held: ImportState.State): O.Option<{ readonly created: Bounds; readonly updated: Bounds }> => {
-  if (ImportState.guards.Imported(held)) {
-    return O.some({
-      created: { most: held.created, least: Math.max(0, held.created - held.inForce) },
-      updated: { most: held.updated, least: Math.max(0, held.updated - held.replaced) }
-    })
-  }
-  if (ImportState.guards.Open(held)) {
-    return O.some({
-      created: { most: held.pendingCreates, least: Math.max(0, held.pendingCreates - held.inForce) },
-      updated: { most: held.pendingUpdates, least: Math.max(0, held.pendingUpdates - held.replaced) }
-    })
-  }
-  return O.none()
-}
-
-/** The least and the most a count may be. */
-interface Bounds {
-  readonly least: number
-  readonly most: number
-}
-
-/** A count of D1's held between the bounds the model takes. */
-const clampedTo: {
-  (bounds: Bounds): (count: number) => number
-  (count: number, bounds: Bounds): number
-} = dual(2, (count: number, bounds: Bounds): number => Math.min(bounds.most, Math.max(bounds.least, count)))
-
 /** The refusals a confirm's send is answered with, and the wait for `DraftRows` before it. */
 const ConfirmRefusal = S.Union([
+  ConfirmPlanExpired,
   ConfirmStillSaving,
   ImportNotFound,
   NotOpen,
   NotPermitted,
   NotWhatWasShown,
   PlanBehind,
-  ReviewMovedOn
+  ReviewMovedOn,
+  StillBeingTakenBack
 ])
 /** The refusals a take-back's send is answered with. */
 const TakeBackRefusal = S.Union([
@@ -487,7 +456,14 @@ const TakeBackRefusal = S.Union([
   ReviewMovedOn
 ])
 /** The refusals a reopen's send is answered with. */
-const ReopenRefusal = S.Union([ImportNotFound, NotClosed, NotPermitted, ReviewMovedOn])
+const ReopenRefusal = S.Union([
+  ImportNotFound,
+  ItemsStillBeingWritten,
+  NotClosed,
+  NotPermitted,
+  ReviewMovedOn,
+  StillBeingTakenBack
+])
 /** The refusals a removal's send is answered with. */
 const RemoveRefusal = S.Union([HasItemsInForce, ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn])
 
@@ -649,79 +625,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
 
-    // BRIDGE (host-18): sent by the confirm's endpoint once today's batch wrote the items, with what that batch
-    // counted: the created and replaced items, and the planned writes it found already there. The model takes no more
-    // than its plan holds, so a count of D1's past it is sent as the model's and both are logged (D1 wins, Benjamin
-    // 2026-11-30). Idempotent under the plan's id.
-    const itemsWritten: ImportCommandsShape["itemsWritten"] = Effect.fn("ImportCommands.itemsWritten")(function* ({
-      importId,
-      actor,
-      plan,
-      created,
-      updated,
-      alreadyThere
-    }): Effect.fn.Return<void, never, Scope.Scope> {
-      const headers = yield* headersNow
-      const held = yield* heldNow({ importId, headers })
-      const planned = O.flatMap(held, plannedWrites)
-      if (O.isNone(planned)) {
-        return yield* Effect.logWarning("The catalog's model holds no confirm whose items D1 wrote", {
-          importId,
-          plan,
-          d1: { created, updated, alreadyThere: alreadyThere.length }
-        })
-      }
-      const sent = {
-        created: clampedTo(created, planned.value.created),
-        updated: clampedTo(updated, planned.value.updated)
-      }
-      if (sent.created !== created || sent.updated !== updated) {
-        yield* Effect.logWarning("The catalog's model and D1 disagree on what a confirm wrote: D1's write stands", {
-          importId,
-          plan,
-          d1: { created, updated },
-          model: { planned: planned.value, sent }
-        })
-      }
-      // The rows the plan wrote an item for that today's batch found already there; the plan's own "already" rows
-      // were never a write.
-      const staged = yield* O.match(S.decodeOption(ConfirmId)(plan), {
-        onNone: () => Effect.succeedNone,
-        onSome: (commandId) => plans.get({ organizationId: actor.organizationId, commandId })
-      })
-      const writes = O.match(staged, {
-        onNone: () => HashSet.empty<string>(),
-        onSome: (one) =>
-          HashSet.fromIterable(
-            A.map(A.filter(one.plan.rows, PlannedRow.isAnyOf(["ready", "update"])), (row) =>
-              rowId({ rowNumber: row.rowNumber, part: O.some(row.part) })
-            )
-          )
-      })
-      const skipped = A.map(
-        A.filter(alreadyThere, (row) => HashSet.has(writes, row)),
-        (row) => ItemWriteSkip.make({ row, why: "alreadyThere" })
-      )
-      const server = yield* models.catalogServer
-      const receipt = yield* server
-        .MarkItemsWritten({ importId, plan, ...sent, skipped }, { commandId: `${plan}:written`, headers })
-        .pipe(Effect.orDie)
-      yield* settled({ importId, commits: receipt.commits, headers })
-    }, Effect.scoped)
-
-    const unwrittenPlan: ImportCommandsShape["unwrittenPlan"] = Effect.fn("ImportCommands.unwrittenPlan")(function* ({
-      importId
-    }): Effect.fn.Return<O.Option<string>, never, Scope.Scope> {
-      const headers = yield* headersNow
-      const member = yield* models.catalogMember
-      const state = yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(Effect.orDie)
-      return O.flatMap(O.fromNullOr(state), (held) =>
-        (ImportState.guards.Imported(held) || ImportState.guards.Open(held)) && held.writtenAt !== held.confirmedAt
-          ? held.confirmedPlan
-          : O.none()
-      )
-    }, Effect.scoped)
-
     const takeBack: ImportCommandsShape["takeBack"] = Effect.fn("ImportCommands.takeBack")(function* ({
       importId,
       commandId,
@@ -791,6 +694,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
 
-    return ImportCommands.of({ press, confirm, itemsWritten, unwrittenPlan, takeBack, reopen, remove })
+    return ImportCommands.of({ press, confirm, takeBack, reopen, remove })
   })
 )

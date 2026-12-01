@@ -1,0 +1,129 @@
+/**
+ * `ImportResultStore` in memory: the twin a test reads the Result step from, over the state `ImportBatches` writes to
+ * its own twin (`ImportBatchesMemory`), as the D1 adapter reads the tables the batches write. The one thing not to
+ * break: it reads only what was stored, of one organization's import, and counts nothing a confirm being written has
+ * not stored.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
+
+import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+
+import type { ImportBatchesState } from "./ImportBatchStore.memory.ts"
+import { ImportBatchesMemory } from "./ImportBatchStore.memory.ts"
+import type { StoredResult } from "./ImportResult.rules.ts"
+import { outcomesPageOf } from "./ImportResult.rules.ts"
+import type { ImportResultStoreShape } from "./ImportResultStore.port.ts"
+import { ImportResultStore } from "./ImportResultStore.port.ts"
+import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
+import type { ImportBatch } from "./values/ImportBatch.value.ts"
+
+/** The newest confirm last: by when it was recorded, then by its id, so two at one moment still have an order. */
+const byConfirm: Order.Order<ImportBatch> = Order.combine(
+  Order.mapInput(DateTime.Order, (batch: ImportBatch) => batch.confirmedAt),
+  Order.mapInput(Order.String, (batch: ImportBatch) => batch.id)
+)
+
+/** The rows as they are stored on D1: by row, then part. */
+const byRow: Order.Order<BatchOutcome> = Order.combine(
+  Order.mapInput(Order.Number, (row: BatchOutcome) => row.rowNumber),
+  Order.mapInput(Order.Number, (row: BatchOutcome) => row.part)
+)
+
+/** What the result says of one stored outcome: a part of 0 is a row that is one item, which the answer leaves out. */
+const rowOutcomeOf = (row: BatchOutcome): RowOutcome =>
+  outcomeOf({
+    rowNumber: row.rowNumber,
+    part: O.liftPredicate((part: number) => part > 0)(row.part),
+    sku: row.sku,
+    name: row.name,
+    outcome: row.outcome,
+    reason: row.reason,
+    decidedBy: row.decidedBy
+  })
+
+/** One organization's import, as a read names it. */
+type Asked = { readonly importId: string; readonly organizationId: string }
+
+/**
+ * `ImportResultStore` over the batches' twin.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, ImportBatchesMemory> = Layer.effect(
+  ImportResultStore,
+  Effect.gen(function* () {
+    const { ref } = yield* ImportBatchesMemory
+    // The import's newest confirm stored under the organization, if any.
+    const newest = (state: ImportBatchesState, asked: Asked): O.Option<ImportBatch> =>
+      state.batches.pipe(
+        HashMap.values,
+        A.fromIterable,
+        A.filter((batch) => batch.importId === asked.importId && batch.organizationId === asked.organizationId),
+        A.sort(byConfirm),
+        A.last
+      )
+    // The import's rows, by row then part; the store keeps one outcome a row, the newest confirm's.
+    const rowsOf = (state: ImportBatchesState, asked: Asked): ReadonlyArray<BatchOutcome> =>
+      O.match(newest(state, asked), {
+        onNone: () => A.empty(),
+        onSome: () =>
+          O.match(HashMap.get(state.outcomes, asked.importId), { onNone: () => A.empty(), onSome: A.sort(byRow) })
+      })
+    // What the form-only rules changed in the rows the confirms wrote, as `findFixed` counts it on D1.
+    const fixedOf = (state: ImportBatchesState, asked: Asked, rows: ReadonlyArray<BatchOutcome>) => {
+      const wrote = HashSet.fromIterable(
+        A.map(
+          A.filter(rows, (row) => row.outcome === "created" || row.outcome === "updated"),
+          (row) => `${row.rowNumber}.${row.part}`
+        )
+      )
+      const ruled = A.filter(
+        state.changes,
+        (one) =>
+          one.importId === asked.importId &&
+          one.change.how === "appliedByRule" &&
+          HashSet.has(wrote, `${one.rowNumber}.${one.part}`)
+      )
+      return {
+        rows: HashSet.size(HashSet.fromIterable(A.map(ruled, (one) => `${one.rowNumber}.${one.part}`))),
+        cells: ruled.length
+      }
+    }
+    const latest: ImportResultStoreShape["latest"] = Effect.fn("ImportResultStore.latest")(
+      function* (asked): Effect.fn.Return<O.Option<StoredResult>> {
+        const state = yield* Ref.get(ref)
+        return O.map(newest(state, asked), (batch): StoredResult => ({
+          importedBy: batch.confirmedByName,
+          importedAt: batch.confirmedAt,
+          stored: O.map(batch.counts, () => {
+            const rows = rowsOf(state, asked)
+            return { outcomes: A.map(rows, rowOutcomeOf), fixed: fixedOf(state, asked, rows) }
+          })
+        }))
+      }
+    )
+    const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
+      function* (asked): Effect.fn.Return<ReturnType<typeof outcomesPageOf>> {
+        const state = yield* Ref.get(ref)
+        // Until the newest confirm's items are written there are no rows of it to page.
+        const written = O.exists(newest(state, asked), (batch) => O.isSome(batch.counts))
+        const rows = written ? A.map(rowsOf(state, asked), rowOutcomeOf) : A.empty<RowOutcome>()
+        return outcomesPageOf({ rows, after: asked.after, take: asked.take })
+      }
+    )
+    return ImportResultStore.of({ latest, outcomes })
+  })
+)

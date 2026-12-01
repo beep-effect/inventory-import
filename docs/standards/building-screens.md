@@ -30,14 +30,17 @@ status: draft
   interface, exported or not, generics allowed (`ListTableProps<Row>`); a component with no parameter needs none. Not
   an inline type, not a type of another name (a shared type gets an alias, `type VendorsFormProps = CellFormProps`),
   not a `<Component>Props` imported from another file (Benjamin, 2026-11-29:
-  `explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md`). A
-  capitalised function that is drawn as JSX in its file, or exported from a `.component.tsx`, is a component, whether
-  or not its own body draws JSX (Benjamin, 2026-11-30:
-  `explorations/module-taxonomy/decisions/2026-11-30-a-capitalised-function-drawn-as-jsx-is-a-component.md`, which
-  names six such functions). Three of the six fit neither of those words (`ThemeProvider` is exported from `Theme.tsx`,
-  `ActiveCell` and `LotTrackedCell` are handed to a table as `cell`), so until Benjamin settles the wording the
-  finder (`internal/uiComponentsCode.ts`) reads wider: every capitalised function at the top of a `.tsx` is one. Check:
+  `explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md`). Every
+  capitalised function at the top of a UI `.tsx` is a component, whatever its body draws, so a helper that is no
+  component is named in lower case (Benjamin, 2026-11-30:
+  `explorations/module-taxonomy/decisions/2026-11-30-every-capitalised-function-at-the-top-of-a-ui-tsx-is-a-component.md`; the
+  finder is `internal/uiComponentsCode.ts`). Check:
   `bun run props-types:check`, whose ledgers (`ledgers/props-types.json` in each UI package) list today's files and
   only shrink.
 - **A registry component's features go onto the screen's own components.** Sorting, filters, column view and search
   belong on the table the screen already uses, not in a second table. Check: one table component per screen.
+- **A prop named `on<X>` is a function**, one the component calls when something happens (`onSave`, `onRetry`); a prop
+  that takes an atom is named for the atom, never `on<X>` (my rule, 2026-11-29, explorations/module-taxonomy, "four
+  smaller conventions join the ui-grammar goal"). Check: `bun run event-props:check` (`bun run beep laws event-props`)
+  refuses, in the UI packages' source, a prop named `on<X>` whose declared type is an atom or anything else that is not
+  a function; its ledger names the review region's `onState` and `onAct`, renamed in step 10 of goals/ui-grammar.

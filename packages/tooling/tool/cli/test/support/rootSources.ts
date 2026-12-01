@@ -36,8 +36,10 @@ export const sortImportsProfileSource = ".oxlintrc.sort-imports.jsonc"
 export const pageHeaderSource = "packages/foundation/ui-system/ui/src/PageHeader.component.tsx"
 export const peopleScreenSource = "packages/access/web/src/People.screen.tsx"
 
-/** The pilot's other two component files, which the props-types law must pass. */
+/** Real files the law of event props is held to: the review region's props, and the pilot, which passes it. */
+export const reviewPropsSource = "packages/review/src/internal/schema/props.ts"
 export const viewsSource = "packages/foundation/ui-system/ui/src/Views.component.tsx"
+export const noticesFolder = "packages/catalog/web/src/Notices"
 export const keptNoticesSource = "packages/catalog/web/src/Notices/KeptNotices.component.tsx"
 
 /** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */
@@ -53,8 +55,9 @@ export const rootSources = [
   { path: backfillWaitSource, folder: false },
   { path: pageHeaderSource, folder: false },
   { path: peopleScreenSource, folder: false },
+  { path: reviewPropsSource, folder: false },
   { path: viewsSource, folder: false },
-  { path: keptNoticesSource, folder: false },
+  { path: noticesFolder, folder: true },
   { path: workflowsFolder, folder: true },
   { path: claudeSettingsSource, folder: false },
   { path: SCHEMA_INDEX_DIRECTORY, folder: true }

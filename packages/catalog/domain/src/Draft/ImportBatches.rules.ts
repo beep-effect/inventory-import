@@ -168,3 +168,44 @@ export const importedLine = (input: {
   action: "Imported items" as const,
   detail: `Created ${input.created} items${input.updated === 0 ? "" : ` and replaced ${input.updated}`} from ${input.fileName}`
 })
+
+/**
+ * The reason a row whose item a take-back kept carries: its SKU, and that the item had changed since, in the words of
+ * today's take-back line ("kept 1 that had changed since"). Its outcome stays what the confirm wrote, as today.
+ *
+ * @example keptChangedSince("HB-8") // "HB-8 had changed since, so it was kept"
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const keptChangedSince = (sku: string): string => `${sku} had changed since, so it was kept`
+
+/**
+ * The words of a take-back's line, from what its walk did: today's words. `kept` counts every item kept, created or
+ * replaced.
+ *
+ * @example takenBackLine({ removed: 2, restored: 1, kept: 1, fileName: "items.csv" }).detail // "items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const takenBackLine = (input: {
+  readonly removed: number
+  readonly restored: number
+  readonly kept: number
+  readonly fileName: string
+}) => ({
+  action: "Took back an import" as const,
+  detail:
+    `${input.fileName}: removed ${input.removed} ${input.removed === 1 ? "item" : "items"}`
+    + (input.restored === 0
+      ? ""
+      : input.restored === 1
+        ? ", restored 1 item it had replaced"
+        : `, restored ${input.restored} items it had replaced`)
+    + (input.kept === 0
+      ? ""
+      : input.kept === 1
+        ? ", kept 1 that had changed since"
+        : `, kept ${input.kept} that had changed since`)
+})

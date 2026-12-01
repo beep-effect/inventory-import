@@ -211,6 +211,19 @@ export const makeRegionTable: {
 
     const run = (action: Action, from: O.Option<string>) => {
       if (!onPage()) return
+      const history = isActionUndo(action) || isActionRedo(action)
+      const recorded = region.input.history
+      if (history && O.isSome(recorded)) {
+        const direction = isActionUndo(action) ? "undo" : "redo"
+        const step = A.head(registry.get(recorded.value.stacks)[direction])
+        if (O.isSome(step)) {
+          registry.set(recorded.value.onPress, { direction, step: step.value })
+          if (registry.get(regionLayout) !== "narrow") {
+            want(O.some(Wanted.Row({ rowId: A.head(step.value.rows), toGroup: false, waited: 0 })))
+          }
+        }
+        return
+      }
       const outcome = act({
         columns: registry.get(region.input.columns),
         rows: registry.get(region.input.rows),
@@ -222,7 +235,6 @@ export const makeRegionTable: {
       })
       if (Str.isEmpty(outcome.label)) return
       const narrow = registry.get(regionLayout) === "narrow"
-      const history = isActionUndo(action) || isActionRedo(action)
       let unfold: O.Option<string> = O.none()
       // On a phone the queue moves focus to the card that takes the decided one's place.
       let move: O.Option<Wanted> = O.none()
@@ -267,6 +279,9 @@ export const makeRegionTable: {
           })
         )
       }
+      const actStep = A.isReadonlyArrayNonEmpty(outcome.written)
+        ? O.some(Step.make(SecureRandom.uuidV4Unsafe()))
+        : O.none()
       Atom.batch(() => {
         want(move)
         region.change((before) => ({
@@ -276,28 +291,29 @@ export const makeRegionTable: {
         // The region writes no decisions: whoever keeps them (a server draft, the browser) is handed them here.
         registry.set(region.input.onState, outcome.state)
         // The press itself, as one act under a step made once, here: an undo and a redo wrote nothing to hand on.
-        if (A.isReadonlyArrayNonEmpty(outcome.written)) {
-          const step = Step.make(SecureRandom.uuidV4Unsafe())
-          for (const one of actsOf({ action, outcome, step })) registry.set(region.input.onAct, one)
+        if (O.isSome(actStep)) {
+          for (const one of actsOf({ action, outcome, step: actStep.value })) registry.set(region.input.onAct, one)
         }
       })
       // A step that settled several rows at once can be taken back from where the eye is: a toast with Undo. It takes
       // back that step only, and only while it is still the last one.
-      const bulk = !history && outcome.changed.length > 1
+      if (history || outcome.changed.length <= 1 || narrow) return
       const lastStep = A.last(outcome.state.undo)
-      if (bulk && !narrow)
-        O.map(lastStep, (step) => {
-          const shown = toast(outcome.label, {
-            action: {
-              label: "Undo",
-              onClick: () => {
-                const undo = registry.get(region.input.decisions).undo
-                if (undo[undo.length - 1] === step) run(Action.cases.undo.make({}), O.none())
-              }
-            }
-          })
-          registry.update(region.toasts, (before) => [...before, shown])
-        })
+      if (O.isNone(recorded) ? O.isNone(lastStep) : O.isNone(actStep)) return
+      const shown = toast(outcome.label, {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            const isLast = O.isNone(recorded)
+              ? O.exists(A.last(registry.get(region.input.decisions).undo), (step) =>
+                  O.exists(lastStep, (last) => last === step)
+                )
+              : O.exists(A.head(registry.get(recorded.value.stacks).undo), (step) => O.contains(actStep, step.step))
+            if (isLast) run(Action.cases.undo.make({}), O.none())
+          }
+        }
+      })
+      registry.update(region.toasts, (before) => [...before, shown])
     }
 
     const step = (back: boolean) => {

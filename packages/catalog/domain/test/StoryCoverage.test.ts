@@ -61,7 +61,7 @@ const untold: {
 const stories = [reviewStories, groupStories, itemStories, expiryStories]
 
 describe("every command and every refusal has a story", () => {
-  it("the model's sixteen commands and all their rejections are in the story files", () => {
+  it("the model's eighteen commands and all their rejections are in the story files", () => {
     expect(untold([...Catalog.commands], stories)).toEqual({ commands: [], rejections: [] })
   })
 

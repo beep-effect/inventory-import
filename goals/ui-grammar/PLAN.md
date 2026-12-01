@@ -25,7 +25,7 @@ A step's own census corrects them.
 | 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | done [the pilot](history/2026-11-30-step-4-the-page-header-pilot.md) |
 | 5. Benjamin reads the pilot | The two pilot pull requests; the open rulings the pilot met | The grammar stands or is corrected. His | done [his answer](../../explorations/module-taxonomy/decisions/2026-11-30-the-ui-grammar-stands-as-the-pilot-shows-it.md) |
 | 6. The laws | One law a pull request, each with a ledger of today's failures: what a UI file holds, `internal/` holds `identity.ts`, a screen's one component and a component's names, where an atom is built and `Atom.family`, an atom's names, pattern keys, the module folders a package lists, the four conventions | Each law refuses a new failure in a test; each ledger's count is written here | todo |
-| 7. The shared browser package | `create-package` learns the foundation kind `browser`; the package is made; the DOM and storage helpers, the page runtime and `perKey` move in; the three `browser.ts` copies and the kit's `PageRuntime.ts` go | The app installs one page runtime. Seen on screen: the app loads, a table sorts, a theme change is kept after a reload | todo |
+| 7. The shared browser package | `create-package` learns the foundation kind `browser`; the package is made, `@beep/browser`; the DOM and storage helpers, the page runtime and `perKey` move in; the three `browser.ts` copies and the kit's `PageRuntime.ts` go | The app installs one page runtime. Seen on screen: the app loads, a table sorts, a theme change is kept after a reload | todo |
 | 8. The kit's house files, and the form package | 24 files: 7 move, 7 split, the endings of the batch; `Skeletons` splits, the review's and the upload's skeletons leave the kit; 4 hooks nothing calls are deleted; pattern keys | Seen on screen: the loading page of each screen, with the network held | todo |
 | 9. The client | 18 files, flat: 7 split, the factories to `.runtime.ts`, `SayError` in three files; about 152 import lines elsewhere change | The tests; seen on screen: a refused save says its words | todo |
 | 10. The review region | 45 files into seven module folders; the two re-export files become values and rules files; `parts.tsx` splits; `onState` and `onAct` renamed | The tests; seen on screen: the review at desk and phone width, a decision, undo | todo |
@@ -42,27 +42,27 @@ is the design's; a law's own first run corrects it here.
 
 | Pull request | What it holds | Ledger today | Waits for | Status |
 | --- | --- | --- | --- | --- |
-| `ui-groundwork` | No law: one list of which files are UI and which are vendored, one finder of a `.tsx` file's components, the law commands in name order | none | | doing |
-| `ledger-carry` | No law: a ledger line follows a split, held against the sum of its sources on `main`. Before step 8 | none | | doing |
-| `block-files-internal` | In a UI package `src/internal/` holds `identity.ts` only; block-files gets its first ledger | 82 files | `ui-groundwork` | todo |
-| `event-props` | A prop named `on<X>` is a function, never an atom | 2 places | `ui-groundwork` | todo |
-| `atom-names` | No `...Atom` suffix; a keyed atom ends `Of`, a scoped one `Scope` | 36 | `ui-groundwork` | todo |
-| `props-types` | An exported component takes `<Component>Props`, declared in its file | 58 in 35 files | `ui-groundwork` | todo |
-| `component-names` | A screen declares one component, named for its stem; a component file's exports start with its stem | 53 | `ui-groundwork`; his word on a lazy screen | todo |
-| `pattern-keys` | One pattern key for each kind a UI package opens; the key's maker gives `.tsx` for a screen and a component | 82 exact keys | `ui-groundwork` | todo |
-| `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts` | about 50 | `ui-groundwork` | todo |
-| `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` | about 70 files, 88 tests | `ui-groundwork` | todo |
-| `block-files-state` | A web `.state.ts` exports the five names and is read whole | 15 names, 75 picks | `block-files-internal`; his word on when | todo |
-| `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives | about 158 places in 35 files | `ui-groundwork` | todo |
-| `block-files-holds` | Each UI file's exports are what its kind's row says | not counted | `block-files-state`; his word on tagged errors and on cells that draw JSX | todo |
+| `ui-groundwork` | No law (#390): one list of which files are UI and which are vendored, one finder of a `.tsx` file's components, the law commands in name order | none | | done |
+| `ledger-carry` | No law (#395): a ledger line follows a split, held against the sum of its sources on `main`. Before step 8 | none | | done |
+| `block-files-internal` | In a UI package `src/internal/` holds `identity.ts` only; block-files gets its first ledger | 82 files | | doing |
+| `event-props` | A prop named `on<X>` is a function, never an atom | 2 places | | todo |
+| `atom-names` | No `...Atom` suffix; a keyed atom ends `Of`, a scoped one `Scope` | 36 | | doing |
+| `props-types` | An exported component takes `<Component>Props`, declared in its file | 58 in 35 files | | doing |
+| `component-names` | A screen declares one component, named for its stem, a lazy screen constant and a function drawn as JSX counted; a component file's exports start with its stem | 53, and 10 more by his rulings | `props-types`, which changes the finder | todo |
+| `pattern-keys` | One pattern key for each kind a UI package opens; the key's maker gives `.tsx` for a screen and a component | 82 exact keys | | doing |
+| `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts` | about 50 | | todo |
+| `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` | about 70 files, 88 tests | | todo |
+| `block-files-state` | A web `.state.ts` exports the five names and is read whole | 15 names, 75 picks | `block-files-internal` | todo |
+| `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives | about 158 places in 35 files | | todo |
+| `block-files-holds` | Each UI file's exports are what its kind's row says | not counted | `block-files-state` | todo |
 
 Three share `BlockFiles.check.ts` and one ledger a package, so they are built one after another. The rest are built
 side by side: each adds its script, its turbo task and its command where its name sorts.
 
 ## Current blocker
 
-None for ten of step 6's pull requests. Three wait for a ruling of Benjamin's, named in the table above
-and asked by dialog; each ruling under "Open, Benjamin's" in the SPEC is asked at the step that meets it.
+None. Every ruling step 6 and step 7 needed is answered (twenty by dialog on 2026-11-30, each a decision file the
+SPEC links). What `update` answers is asked at step 12.
 
 ## How the steps merge
 
@@ -121,3 +121,5 @@ him to read them (step 5). He read them the same day and said both merge.
 - Step 6 (2026-11-30): `<Component>Props` is owned by `props-types`, `test/<Module>/` and `values/` by
   `module-folders`, the web state names by `block-files-state`; no rule is read by two laws. The form package has no
   step of its own in the dry run; it goes with the kit in step 8.
+- Step 6: the commits a lane's agent writes carry the trailer of the model that wrote them (Opus 5.5); the
+  orchestrator's carry Fable 5.2.

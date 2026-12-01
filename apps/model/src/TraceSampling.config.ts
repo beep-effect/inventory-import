@@ -7,17 +7,36 @@
 import * as Config from "effect/Config"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 /** The fraction of new request traces a stage sends. */
 const TraceSamplingRate = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 })).annotate({
   description: "The fraction of new request traces selected for export, from zero to one."
 })
 
-/** One setting per stage. GitHub supplies an empty string for an unset variable. */
-export const traceSamplingRate = Config.schema(
-  S.Union([S.Literal(""), TraceSamplingRate]),
-  "TELEMETRY_TRACE_SAMPLING_RATE"
-).pipe(
-  Config.withDefault(""),
-  Config.map((rate) => (P.isNumber(rate) ? rate : 1))
+const defaultRate = 1
+
+/** A trace rate setting, including GitHub's empty string for an unset variable. */
+export const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).pipe(
+  S.decodeTo(
+    TraceSamplingRate,
+    SchemaTransformation.transform({
+      decode: (rate) => (P.isNumber(rate) ? rate : defaultRate),
+      encode: (rate) => rate
+    })
+  ),
+  S.annotate({ description: "The configured trace sampling rate, defaulted when empty" })
+)
+
+/** The configured fraction after applying the default. */
+export type TraceSamplingSetting = typeof TraceSamplingSetting.Type
+
+/** The configured fraction or the empty setting on the wire. */
+export declare namespace TraceSamplingSetting {
+  export type Encoded = "" | number
+}
+
+/** One setting per stage, defaulting to every trace. */
+export const traceSamplingRate = Config.schema(TraceSamplingSetting, "TELEMETRY_TRACE_SAMPLING_RATE").pipe(
+  Config.withDefault(defaultRate)
 )

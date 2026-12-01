@@ -16,6 +16,8 @@ import { expectTypeOf } from "vitest"
 
 import type { Line } from "../src/Report.schema.ts"
 import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import { AtomNamesFinding, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
+import { BlockFilesFinding, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
 import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import {
@@ -26,8 +28,10 @@ import {
   faultSentence,
   leftSentence
 } from "../src/commands/Laws/EffectImports.schema.ts"
+import { EventPropsFinding, eventPropsSentence } from "../src/commands/Laws/EventProps.check.ts"
 import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
+import { PatternKeysFinding, patternKeysSentence } from "../src/commands/Laws/PatternKeys.check.ts"
 import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
 import { PropsTypesFinding, propsTypesSentence } from "../src/commands/Laws/PropsTypes.check.ts"
 import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
@@ -79,6 +83,124 @@ const members: {
       }
     })
 )
+
+/** The atom-names law's words: every name of a misnamed export, the name to write, and what the law does not read. */
+const atomNamesRead =
+  "the exported names of every .atoms.ts file of the UI packages are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ledgers/atom-names.json are listed"
+
+members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, atomNamesSentence, {
+  Clean: [
+    AtomNamesFinding.cases.Clean.make({ listed: 7 }),
+    `out: atom-names:check OK  no new misnamed export in an atoms file: ledgers/atom-names.json still lists 7 files that hold one, each at its number (${atomNamesRead})`
+  ],
+  Refused: [
+    AtomNamesFinding.cases.Refused.make({ broken: true }),
+    `err: atom-names:check FAIL  an atoms file exports a misnamed atom. Name each as its line says (${atomNamesRead}):`
+  ],
+  Unlisted: [
+    AtomNamesFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    AtomNamesFinding.cases.Ledger.make({ said: "a.atoms.ts  is in ledgers/atom-names.json but not on main" }),
+    "err: a.atoms.ts  is in ledgers/atom-names.json but not on main"
+  ],
+  At: [
+    AtomNamesFinding.cases.At.make({
+      place: "packages/review/src/ReviewRegion.atoms.ts:637",
+      name: "regionAtom",
+      fault: "suffix",
+      instead: "region"
+    }),
+    'err: packages/review/src/ReviewRegion.atoms.ts:637  `regionAtom` ends in Atom, which the file\'s ending already says: name it `region`, a noun for what it reads or a verb for what it writes; see docs/ui.md, "State is atoms"'
+  ],
+  Standing: [
+    AtomNamesFinding.cases.Standing.make({ file: "a.atoms.ts", grew: false, words: "lower its number to 1" }),
+    "err: a.atoms.ts  lower its number to 1"
+  ],
+  Unread: [
+    AtomNamesFinding.cases.Unread.make({ place: "a.atoms.ts:1", why: "the file could not be parsed" }),
+    "err: a.atoms.ts:1  the file could not be parsed"
+  ]
+})
+
+describe("laws atom-names, each fault in words", () => {
+  it("says what is wrong with a keyed and a scoped name, and the name to write", () => {
+    const said = (at: { readonly fault: "keyed" | "scoped"; readonly name: string; readonly instead: string }) =>
+      atomNamesSentence(AtomNamesFinding.cases.At.make({ place: "a.atoms.ts:3", ...at })).text
+    expect(said({ fault: "keyed", name: "importView", instead: "importViewOf" })).toBe(
+      'a.atoms.ts:3  `importView` is a keyed atom (made by perKey or Atom.family) and does not end in Of: name it `importViewOf`, so a reader sees it takes a key; see docs/ui.md, "State is atoms"'
+    )
+    expect(said({ fault: "scoped", name: "Region", instead: "RegionScope" })).toBe(
+      'a.atoms.ts:3  `Region` is a scoped atom (made by ScopedAtom.make) and does not end in Scope: name it `RegionScope`; see docs/ui.md, "State is atoms"'
+    )
+  })
+})
+
+members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSentence, {
+  Held: [
+    BlockFilesFinding.cases.Held.make({ files: 1306, packages: 34, listed: 88 }),
+    "out: block-files:check OK  1306 files in 34 packages, each ending a kind its layer holds and each block in the file its ending names, but the 88 files ledgers/block-files.json lists, each at its number"
+  ],
+  Refused: [
+    BlockFilesFinding.cases.Refused.make({}),
+    "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a file of a UI package sits in internal/, a block of a model is not in the file its ending names, an ending is taken by something else, or the ledger does not hold. Write what each line says:"
+  ],
+  Misplaced: [
+    BlockFilesFinding.cases.Misplaced.make({
+      file: "packages/shop/domain/src/Shop.rules.ts",
+      line: 2,
+      name: "Shop",
+      block: "Domain.Aggregate",
+      write: "rename the file to Shop.aggregate.ts"
+    }),
+    "err:   packages/shop/domain/src/Shop.rules.ts:2 declares Shop with Domain.Aggregate: rename the file to Shop.aggregate.ts"
+  ],
+  Unfilled: [
+    BlockFilesFinding.cases.Unfilled.make({
+      file: "packages/shop/domain/src/Watch.policy.ts",
+      ending: ".policy.ts",
+      block: "Domain.Policy",
+      write: "declare its Domain.Policy here, or give the file the ending of what it holds"
+    }),
+    "err:   packages/shop/domain/src/Watch.policy.ts ends .policy.ts, which is kept for Domain.Policy, and declares none: declare its Domain.Policy here, or give the file the ending of what it holds"
+  ],
+  Unread: [
+    BlockFilesFinding.cases.Unread.make({ file: "packages/shop/domain/src/Odd.view.ts", why: "Unexpected token" }),
+    "err:   packages/shop/domain/src/Odd.view.ts could not be read, so its blocks were not checked: Unexpected token"
+  ],
+  Unshaped: [
+    BlockFilesFinding.cases.Unshaped.make({
+      file: "packages/shop/web/src/Items.rules.ts",
+      line: 1,
+      says: "imports Event by name from ./Opened.event.ts",
+      write: "import the file whole"
+    }),
+    "err:   packages/shop/web/src/Items.rules.ts:1 imports Event by name from ./Opened.event.ts: import the file whole"
+  ],
+  Unkind: [
+    BlockFilesFinding.cases.Unkind.make({
+      file: "packages/review/src/internal/parts.tsx",
+      says: "sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else",
+      write: "move it to the folder of its module and give it the ending of its kind"
+    }),
+    "err:   packages/review/src/internal/parts.tsx sits in an internal/ folder, and in a UI package internal/ holds identity.ts and nothing else: move it to the folder of its module and give it the ending of its kind"
+  ],
+  Standing: [
+    BlockFilesFinding.cases.Standing.make({
+      file: "packages/review/src/internal/parts.tsx",
+      grew: false,
+      words: "is listed in ledgers/block-files.json but breaks the rule no more: take its line off"
+    }),
+    "err:   packages/review/src/internal/parts.tsx  is listed in ledgers/block-files.json but breaks the rule no more: take its line off"
+  ],
+  Ledger: [
+    BlockFilesFinding.cases.Ledger.make({
+      said: "packages/review/src/internal/sizing.ts  is in packages/review/ledgers/block-files.json but not on main: a ledger only loses files. Fix the file instead"
+    }),
+    "err:   packages/review/src/internal/sizing.ts  is in packages/review/ledgers/block-files.json but not on main: a ledger only loses files. Fix the file instead"
+  ]
+})
 
 members<DeprecatedApisFinding>("laws deprecated-apis", DeprecatedApisFinding, deprecatedApisSentence, {
   Clean: [
@@ -167,6 +289,46 @@ members<StrictFinding>("quality strict", StrictFinding, strictSentence, {
   Below: [
     StrictFinding.cases.Below.make({ total: 22, ceilingFile: "strict-ceiling.json" }),
     'err: check:strict FAIL  the count fell to 22: set "ceiling" to 22 in strict-ceiling.json'
+  ]
+})
+
+/** The event-props law's words: what it reads, and what each refused prop is. */
+const eventPropsRead =
+  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
+
+members<EventPropsFinding>("laws event-props", EventPropsFinding, eventPropsSentence, {
+  Clean: [
+    EventPropsFinding.cases.Clean.make({ listed: 0 }),
+    `out: event-props:check OK  every prop named on<X> is a function (${eventPropsRead})`
+  ],
+  Refused: [
+    EventPropsFinding.cases.Refused.make({ broken: true }),
+    `err: event-props:check FAIL  a prop named on<X> is not a function. Write what each line says instead (${eventPropsRead}):`
+  ],
+  Unlisted: [
+    EventPropsFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  At: [
+    EventPropsFinding.cases.At.make({
+      place: "packages/review/src/internal/schema/props.ts:54",
+      prop: "onState",
+      kind: "atom",
+      written: "Atom.Writable<unknown, ReviewState>"
+    }),
+    "err: packages/review/src/internal/schema/props.ts:54  the prop onState takes an atom (Atom.Writable<unknown, ReviewState>), and a prop named on<X> is a function the component calls when something happens: name the prop for the atom it takes, or give it a function type; see docs/standards/building-screens.md"
+  ],
+  Standing: [
+    EventPropsFinding.cases.Standing.make({ file: "a.ts", grew: true, words: "breaks the rule in 3 places" }),
+    "err: a.ts  breaks the rule in 3 places"
+  ],
+  Ledger: [
+    EventPropsFinding.cases.Ledger.make({ said: "a ledger only loses files" }),
+    "err: a ledger only loses files"
+  ],
+  Unread: [
+    EventPropsFinding.cases.Unread.make({ place: "a.ts:2", why: "the file could not be parsed" }),
+    "err: a.ts:2  the file could not be parsed"
   ]
 })
 
@@ -275,6 +437,60 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
       layer: "domain"
     }),
     'err:   packages/catalog/domain/package.json exports ./*.decision: a domain\'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a domain (Kinds.schema.ts)'
+  ]
+})
+
+members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, patternKeysSentence, {
+  Clean: [
+    PatternKeysFinding.cases.Clean.make({ packages: 6, listed: 83 }),
+    "out: pattern-keys:check OK  every export key of the 6 UI packages is a pattern key of a kind its layer opens or a named exception, but the files the 83 lines of ledgers/pattern-keys.json list"
+  ],
+  Refused: [
+    PatternKeysFinding.cases.Refused.make({ broken: true }),
+    "err: pattern-keys:check FAIL  a UI package exports a key that is not the pattern key of a kind its layer opens. Write what each line says:"
+  ],
+  OneFileKey: [
+    PatternKeysFinding.cases.OneFileKey.make({
+      place: "packages/catalog/web/package.json:38",
+      key: "./UploadMachine",
+      target: "./src/Upload.state.ts",
+      advice: 'write the kind\'s one key, "./*.state": "./src/*.state.ts", and import the file by its path under src'
+    }),
+    'err: packages/catalog/web/package.json:38  "./UploadMachine": "./src/Upload.state.ts" names one file: a UI package exports one pattern key for each kind it opens. Instead, write the kind\'s one key, "./*.state": "./src/*.state.ts", and import the file by its path under src'
+  ],
+  WrongTarget: [
+    PatternKeysFinding.cases.WrongTarget.make({
+      place: "packages/catalog/web/package.json:40",
+      key: "./*.component",
+      target: "./src/*.component.ts",
+      wanted: "./src/*.component.tsx"
+    }),
+    'err: packages/catalog/web/package.json:40  "./*.component": "./src/*.component.ts" is not the target the registry writes for that kind: write "./*.component": "./src/*.component.tsx" (patternKey, Kinds.schema.ts)'
+  ],
+  NotOpened: [
+    PatternKeysFinding.cases.NotOpened.make({
+      place: "packages/catalog/web/package.json:41",
+      key: "./*.value",
+      layer: "web",
+      opened: ["screen", "component"]
+    }),
+    'err: packages/catalog/web/package.json:41  "./*.value" is not the pattern key of a kind a web package opens (screen, component; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out'
+  ],
+  NotAPath: [
+    PatternKeysFinding.cases.NotAPath.make({ place: "packages/client/package.json:12", key: "./*.atoms" }),
+    'err: packages/client/package.json:12  "./*.atoms" has a target that is not one path (a conditional export): a UI package\'s key names its kind\'s files, as "./*.component": "./src/*.component.tsx"'
+  ],
+  Standing: [
+    PatternKeysFinding.cases.Standing.make({
+      file: "packages/client/src/Api.atoms.ts",
+      grew: false,
+      words: "is listed in packages/client/ledgers/pattern-keys.json but breaks the rule no more: take its line off"
+    }),
+    "err: packages/client/src/Api.atoms.ts  is listed in packages/client/ledgers/pattern-keys.json but breaks the rule no more: take its line off"
+  ],
+  Ledger: [
+    PatternKeysFinding.cases.Ledger.make({ said: "packages/client/ledgers/pattern-keys.json is not a ledger" }),
+    "err: packages/client/ledgers/pattern-keys.json is not a ledger"
   ]
 })
 

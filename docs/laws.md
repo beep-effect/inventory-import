@@ -202,14 +202,86 @@ profile, its copied tests included, with no override.
 `deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
-**Where a file sits and how it is read**, two laws over the registry of kinds
+**How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
+places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is
+compared with the same ledger where the branch left main, or, in CI's run for a push, at the branch's last passing
+push (`LEDGER_BASE`). A file git sees renamed (`git mv`, both paths staged) is held at its old name's number, so its
+line moves to the new path in the same commit. A split, or a move git does not see, is carried by hand: each new
+file's line names the files on main its places came from, in the part of the package the new file is in,
+`"packages/x/src/Left.tsx": { "places": 5, "from": ["packages/x/src/Big.tsx"] }`. Benjamin allowed this for the
+ui-grammar goal only (2026-11-29: a moved or split file's entries follow it, and the count never grows; "any other goal
+still asks"): a lane of another goal asks him before writing a `from`, and the pull request's body lists each line
+carried. The law does not know which goal a branch serves, so that reach is held by review. Each path in `from` is one
+the base's ledger lists; the places of every line that names it, with what it still holds itself (at its path, or
+where git sees it moved), come to no more than the base held it at, and lines that name a source in common share one
+total. A file carried on main is a source like any other, so a file split again in the next change names the carried
+one. Once the change merges, `from` has done its work, judged against where the branch left main on a push too: it
+may be taken off, `bun run beep laws lower` takes it off, and it must be off in the change that next changes the
+line's number (the law then says to write the number alone). A line left as main has it keeps its `from` without a
+word, so no other change turns red for it. Only the ledgers that hold a number a file follow a split: the
+unsafe-asserts ledger (a count by reason) and `defaults-baseline.json` follow a rename git sees and nothing else, so a
+split of a file either lists is Benjamin's to settle.
+
+**How a UI file is written**, the laws of the UI grammar (goals/ui-grammar, step 6), in name order. Each asks
+`Laws/internal/uiPackages.ts` which files are UI and which are vendored:
+
+- **`laws atom-names`** (`atom-names:check`; docs/ui.md, "State is atoms") reads the exported names of every
+  `.atoms.ts` file of the UI packages, their tests and the kit's vendored folders left out, and refuses a name ending
+  in `Atom` (`regionAtom`: write `region`), an export made by `perKey(…)` or `Atom.family(…)` that does not end in `Of`
+  (`importView`: write `importViewOf`), and one made by `ScopedAtom.make(…)` that does not end in `Scope`; each line
+  names the file, the line and the name to write. It reads the syntax tree alone, opening no other file
+  (`Laws/internal/atomNamesCode.ts`): `perKey` is the local name its named import binds, whatever module it comes
+  from. It cannot read noun against verb, nor a name ending in `Of` or `Scope` that is made otherwise (`lockOf` is a
+  plain function and passes); a type, an ambient `export declare`, a name not exported, and every other kind of file
+  are not read. Its ledger
+  (`ledgers/atom-names.json`, in each package, a number a file) held 49 names in 8 files on 2026-11-30 and only falls.
+  Its tests are `packages/tooling/tool/cli/test/AtomNames.test.ts`.
+
+- **`laws event-props`** (`event-props:check`; `docs/standards/building-screens.md`, "Also") reads the source of every
+  UI package (a package's `src/`, an app's `src/web/`; tests and the kit's vendored folders left out) and refuses a
+  prop named `on` and a capital letter whose declared type is not a function: an atom (`Atom.Writable`, `Atom.Atom`,
+  `AtomRef.AtomRef`, `ScopedAtom` and the rest of the three atom modules), with words that say to name the prop for
+  the atom it takes, or any other type that is not one (`boolean`, a literal, an array, `ReadonlyArray<T>`, `Record`,
+  `Promise`, an object type). A prop is a member of a type or an interface named `...Props`, in a `.ts` file too, or of
+  a component's first parameter's type as the components' finder gives it (`Laws/internal/uiComponentsCode.ts`), read
+  inside `Readonly<…>`, `Partial<…>`, `Required<…>` and `PropsWithChildren<…>` too. It reads the syntax tree alone
+  (`Laws/internal/eventPropsCode.ts`): a function type, an optional one and a union with `undefined` pass, and so does
+  an alias or `Props["onSave"]` the file itself declares, followed up to 8 steps; a name it cannot follow (a type
+  imported from another file such as `React.MouseEventHandler`, a type parameter, `typeof x`) passes, which let
+  nothing through on 2026-11-30, when every one of the 32 such props was written in the file. A state's fields, an atom
+  family's input and an object literal are no props. Its ledger (`ledgers/event-props.json`, in each package, a number
+  a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls. Its tests
+  are `packages/tooling/tool/cli/test/EventProps.test.ts`.
+
+- **`laws props-types`** (`props-types:check`; `docs/standards/building-screens.md`) reads every `.tsx` of a UI
+  package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`), `internal/` included, tests and the kit's
+  vendored folders left out. It refuses an exported component whose first parameter's type is not a type named
+  `<Component>Props` declared in the same file (an alias or an interface, exported or not): an inline type, a type
+  written in place (`XProps & { … }`, a union), a type of another name (`GridProps`, `Omit<…>`,
+  `React.ComponentProps<"div">`) and a `<Component>Props` imported from another file, each with what to write. The
+  components are the one finder's (`internal/uiComponentsCode.ts`): every capitalised function at the top of the file
+  (Benjamin, 2026-11-30: `explorations/module-taxonomy/decisions/2026-11-30-every-capitalised-function-at-the-top-of-a-ui-tsx-is-a-component.md`), `memo` and `forwardRef`
+  (its second type argument), a value the file draws as JSX, which has no props, and a default export with no name,
+  which is asked for one when it takes props. A component with no parameter, one the file does not export and a
+  re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
+  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+
+**Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):
 
 - **`laws block-files`** reads every package's `src`, and a domain's `test`. It refuses a file whose ending names no
   kind, a kind its layer does not hold, or one another kind says (`.store.ts` is `.port.ts`), and a file with no
-  ending outside a library. A file under `internal/`, a library's file named for its module and one vendored from
-  beep-effect are not asked; the registry names no file by its path, so nothing else is let off. In a domain and a
+  ending outside a library. A library's file named for its module and one vendored from beep-effect are not asked. A
+  file under `internal/` is not asked outside a UI package; in a UI package (`internal/uiPackages.ts`: a slice's web
+  package, the client, the review kit, the kit, the form package and an app's `src/web/`) `internal/` is no exemption:
+  `src/internal/` holds `identity.ts` and nothing else, and every other file under an `internal/` folder there, a
+  nested `identity.ts` included, is refused and told to move to its module's folder, keeping its name where its
+  ending is a kind its layer holds and taking the ending of its kind where it is not (explorations/ideal-architecture,
+  decisions of 2026-11-29). The registry names no other file by its path, so nothing
+  else is let off. The files that break the law today are listed in `ledgers/block-files.json`, one part a package,
+  each with the number of the law's lines that name it, whatever rule said them; the number only falls, against the
+  files there are and against main. In a domain and a
   contract it holds each block of `@alchemy.run/domain` to the file its ending names: a command and an event each in
   a file of its own, never in an aggregate's or a decision's file, in the module's `commands/` and `events/` whatever
   their count; a value or an id in `values/`, the file exporting the name it is named for and an id's file one id. An
@@ -224,23 +296,20 @@ profile, its copied tests included, with no override.
   with the longest prefix, so `@inventory/catalog-domain/Review/commands/DecideRow.command` is a command's file, and a
   screen that loads a port, a handler or an in-memory twin through a pattern is refused as through a key of its own.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
-
-**The UI grammar's laws** ([goals/ui-grammar](../goals/ui-grammar/PLAN.md), step 6), over the `.tsx` files of the
-UI packages (`internal/uiPackages.ts`) and the components the one finder finds in them
-(`internal/uiComponentsCode.ts`):
-
-- **`laws props-types`** (`props-types:check`; `docs/standards/building-screens.md`) reads every `.tsx` of a UI
-  package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`), `internal/` included, tests and the kit's
-  vendored folders left out. It refuses an exported component whose first parameter's type is not a type named
-  `<Component>Props` declared in the same file (an alias or an interface, exported or not): an inline type, a type
-  written in place (`XProps & { … }`, a union), a type of another name (`GridProps`, `Omit<…>`,
-  `React.ComponentProps<"div">`) and a `<Component>Props` imported from another file, each with what to write. The
-  components are the one finder's: every capitalised function at the top of the file (wider than the words of the
-  ruling of 2026-11-30, an open question for Benjamin: `docs/standards/building-screens.md`), `memo` and `forwardRef`
-  (its second type argument), a value the file draws as JSX, which has no props, and a default export with no name,
-  which is asked for one when it takes props. A component with no parameter, one the file does not export and a
-  re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
-  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+- **`laws pattern-keys`** (`pattern-keys:check`) holds a UI package's `exports` the way `laws boundaries` holds a
+  domain's: every UI package (`internal/uiPackages.ts`: a slice's web package, the client, the review region, the kit
+  and the form package; not the app, which exports nothing) exports one pattern key for each kind its layer opens
+  (`exportedBy`), with the target the registry's maker writes, `.tsx` for a screen and a component
+  (`"./*.component": "./src/*.component.tsx"`). It refuses a key that names one file, a pattern of a kind the layer
+  does not open, an opened kind's key with another target and a target that is not one path, each at its line of
+  `package.json` with what to write instead. Kept by name: `./package.json`, the kit's two stylesheets and
+  `./StorageTwin`, catalog-web's `./CsvCorpus` and `./XlsxParityCases`, the client's `./TestWorld`, review's `./fixtures/*`
+  (`patternKeysExceptions`), and the kit's keys into its vendored folders, which `laws exports` holds exact. Today's
+  exact keys are each package's `ledgers/pattern-keys.json`, a line for each file a key names, which only goes. The
+  client, the review region, the kit and the form package open no kind until each one's step counts what other packages
+  read of it (goals/ui-grammar,
+  steps 8 to 10), so every one of their keys is a line. No source file is read. Its tests are
+  `packages/tooling/tool/cli/test/PatternKeys.test.ts`.
 
 **Not checked by the profile**, and still rules:
 

@@ -19,6 +19,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
+import type { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -62,13 +63,13 @@ export class HostedModels extends Context.Service<HostedModels, HostedModelsShap
  * read judged by `sessions`, the one session lookup: the usage model and the catalog's (host-14), the access model's
  * at move 6. The platform, the lookup and the stores are built once and each model is built over them, so they share
  * one platform and one workflow engine, and each keeps its own context. The catalog's projections and queries write
- * and read `catalogStores`: the two stores on D1 in the Worker (`catalogStoresOn`), on a test database or their twins
+ * and read `catalogStores`: the stores on D1 in the Worker (`catalogStoresOn`), on a test database or their twins
  * in a test. This is what the Worker exports apart from its platform, so a test builds it whole on the memory host.
  */
 export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-  readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore, E3, R3>
+  readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore | ConfirmPlanStore, E3, R3>
 }) =>
   Layer.effect(
     HostedModels,
@@ -105,7 +106,7 @@ export const modelsWorker = Effect.gen(function* () {
 export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-  readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore, E4, R4>
+  readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore | ConfirmPlanStore, E4, R4>
   readonly telemetry: Layer.Layer<never, E3, R3>
 }) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(

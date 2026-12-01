@@ -25,6 +25,7 @@ import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -94,6 +95,7 @@ const hosted = Effect.gen(function* () {
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provide(draftRowsMemory),
+      Layer.provide(ConfirmPlanStoreMemory),
       Layer.provide(itemRowsMemory)
     )
   )
@@ -315,6 +317,7 @@ describe("MySteps on the memory host", () => {
         )
         const reopened = yield* as(ana)
         expect(readyToRedo((yield* reopened.MySteps({ importId })).entries)).toEqual([])
+        yield* synced(commands.MarkItemsWritten({ importId, plan: "confirm-1", created: 0, updated: 0, skipped: [] }))
         yield* synced(reopened.ReopenImport({ importId, seen: 5 }))
         expect(readyToRedo((yield* reopened.MySteps({ importId })).entries)).toEqual([])
         yield* synced(reopened.DecideRow(row({ step: "C", opening: 1, sawUndone: 1 })))

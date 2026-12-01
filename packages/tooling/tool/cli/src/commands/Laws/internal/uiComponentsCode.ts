@@ -9,13 +9,11 @@
  * never exported. A function is a declaration, or a `const` bound to an arrow or a function expression, and its name
  * is capitalised:
  *
- * - a function at the top of the module, whatever its body draws (Benjamin, 2026-11-30: "a capitalised function drawn
- *   as JSX is a component, whether or not its own body draws JSX"). `ThemeProvider` returns its children and the
- *   screens' `EventDate`, `ConfirmedDate`, `DecisionDate`, `ActiveCell` and `LotTrackedCell` return text, and each is
- *   one. The ruling's words are "drawn as JSX in its file, or exported from a `.component.tsx`"; three of the six it
- *   names are neither (`ThemeProvider` is exported from `Theme.tsx` and drawn in the app, `ActiveCell` and
- *   `LotTrackedCell` are handed to a table as `cell`), so the finder reads the rule its six cases need: every
- *   capitalised function at the top of a `.tsx` file, which on 2026-11-30 is those six and nothing more;
+ * - a function at the top of the module, whatever its body draws (Benjamin, 2026-11-30: "every capitalised function
+ *   at the top of a UI .tsx is a component", explorations/module-taxonomy/decisions; a helper that is no component is
+ *   named in lower case). `ThemeProvider` returns its children and the screens' `EventDate`, `ConfirmedDate`,
+ *   `DecisionDate`, `ActiveCell` and `LotTrackedCell` return text, and each is one: on 2026-11-30 the rule added
+ *   those six and nothing more;
  * - a function inside another, with JSX in its body or drawn as JSX in the file (`<Inner />`);
  * - a `const` bound to `memo(…)` or `forwardRef(…)` (`React.memo`, `React.forwardRef` too) around a function;
  * - a `const` bound to any other value that the file draws as JSX: `const MatchStep = lazyScreen(…)` with
@@ -289,6 +287,8 @@ interface Declared {
   readonly declared: ComponentDeclared
   readonly start: number
   readonly props: PropsType
+  /** Its first parameter's type node, which `props` is written from: none when it has no type. */
+  readonly propsNode: O.Option<Node>
   /** How the declaration itself exports it: none when it is not an export. */
   readonly inline: ReadonlyArray<ComponentExport>
 }
@@ -342,21 +342,22 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
         : PropsType.cases.Other.make({ written })
   }
 
-  /** A function's first parameter's type, or, for `forwardRef<Ref, Props>`, its second type argument when it has none. */
-  const propsOf = ({ fn, call }: { readonly fn: Node; readonly call: O.Option<Node> }): PropsType => {
+  /** A function's first parameter's type node, or, for `forwardRef<Ref, Props>`, its second type argument when it has none. */
+  const propsNodeOf = ({ fn, call }: { readonly fn: Node; readonly call: O.Option<Node> }): O.Option<Node> => {
     const written = O.flatMap(A.head(nodes(fn["params"])), annotationOf)
     const fromRef = O.flatMap(
       O.filter(call, (made) => O.contains(wrapperOf(made), "forwardRef")),
       (made) => O.flatMap(child(made, "typeArguments"), (args) => A.get(nodes(args["params"]), 1))
     )
-    return O.match(
-      O.orElse(written, () => fromRef),
-      {
-        onNone: () => PropsType.cases.None.make({}),
-        onSome: propsOfType
-      }
-    )
+    return O.orElse(written, () => fromRef)
   }
+
+  /** A function's first parameter's type, as written (`propsNodeOf`). */
+  const propsOf = (input: { readonly fn: Node; readonly call: O.Option<Node> }): PropsType =>
+    O.match(propsNodeOf(input), {
+      onNone: () => PropsType.cases.None.make({}),
+      onSome: propsOfType
+    })
 
   /** The component a `const`'s declarator binds, if it binds one. */
   const fromDeclarator = ({
@@ -379,6 +380,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
             declared: "const",
             start: declarator.start,
             props: propsOf({ fn: value, call: O.none() }),
+            propsNode: propsNodeOf({ fn: value, call: O.none() }),
             inline
           })
         : O.none()
@@ -392,6 +394,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
                 declared: wrapper,
                 start: declarator.start,
                 props: propsOf({ fn, call: O.some(value) }),
+                propsNode: propsNodeOf({ fn, call: O.some(value) }),
                 inline
               })
             )
@@ -405,6 +408,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
             declared: "value",
             start: declarator.start,
             props: PropsType.cases.None.make({}),
+            propsNode: O.none(),
             inline
           })
         : O.none()
@@ -443,6 +447,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
             declared: "function",
             start: unnamed.start,
             props: propsOf({ fn: unnamed, call: O.none() }),
+            propsNode: propsNodeOf({ fn: unnamed, call: O.none() }),
             inline: [ComponentExport.cases.Default.make({})]
           }
         ]
@@ -455,6 +460,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
                 declared: "function",
                 start: declaration.start,
                 props: propsOf({ fn: declaration, call: O.none() }),
+                propsNode: propsNodeOf({ fn: declaration, call: O.none() }),
                 inline: inline(name)
               }
             ]
@@ -479,13 +485,19 @@ const heldBy = (statement: Node): O.Option<Node> =>
 /** Found components in the order they are declared. */
 const byStart: Order.Order<Declared> = Order.mapInput(Order.Number, (found: Declared) => found.start)
 
+/** A component, with its first parameter's type node from the tree it was read in: none when it has no type. */
+export interface UiComponentWithProps {
+  readonly component: UiComponent
+  readonly propsNode: O.Option<Node>
+}
+
 /**
- * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "top"`,
- * the default), or at any depth (`"any"`), a component declared inside a function then included, with no export.
+ * Every component a module's tree declares, as `uiComponentsOf` gives them, each with its first parameter's type node,
+ * for a law that reads the members of that type (event-props).
  *
- * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
+ * @example uiComponentsWithPropsOf({ program, source: "function Panel(props: { a: string }) { return <div /> }" }) // [{ component: Panel, propsNode: O.some(TSTypeLiteral) }]
  */
-export const uiComponentsOf = ({
+export const uiComponentsWithPropsOf = ({
   program,
   source,
   depth = "top"
@@ -493,7 +505,7 @@ export const uiComponentsOf = ({
   readonly program: Node
   readonly source: string
   readonly depth?: ComponentDepth
-}): ReadonlyArray<UiComponent> => {
+}): ReadonlyArray<UiComponentWithProps> => {
   const body = nodes(program["body"])
   const lineAt = linesOf(source)
   const exportsOf = exportsIn(body)
@@ -515,16 +527,29 @@ export const uiComponentsOf = ({
           declared(false)
         )
       : A.empty<Declared>()
-  return A.map(A.sort(A.appendAll(top, inner), byStart), (found) =>
-    UiComponent.make({
+  return A.map(A.sort(A.appendAll(top, inner), byStart), (found) => ({
+    component: UiComponent.make({
       name: found.name,
       declared: found.declared,
       exports: found.inline,
       line: lineAt(found.start),
       props: found.props
-    })
-  )
+    }),
+    propsNode: found.propsNode
+  }))
 }
+
+/**
+ * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "top"`,
+ * the default), or at any depth (`"any"`), a component declared inside a function then included, with no export.
+ *
+ * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
+ */
+export const uiComponentsOf = (input: {
+  readonly program: Node
+  readonly source: string
+  readonly depth?: ComponentDepth
+}): ReadonlyArray<UiComponent> => A.map(uiComponentsWithPropsOf(input), (found) => found.component)
 
 /**
  * Every component a `.tsx` file declares, or where and why it was not read: one the scan before parsing refuses or

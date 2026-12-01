@@ -393,7 +393,7 @@ export function Why(props: WhyProps) { return <b /> }
         )
         expect(raised.failed).toBe(true)
         expect(A.drop(printed(raised), 1)).toEqual([
-          `err: packages/stock/web/src/New.component.tsx  is in ${webLedger} but not on main: a ledger only loses files. Fix the file instead`,
+          `err: packages/stock/web/src/New.component.tsx  is in ${webLedger} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`,
           `err: packages/stock/web/src/Panel.component.tsx  is held at 3 in ${webLedger}, above the 2 main holds it to: a number only falls`
         ])
       })
