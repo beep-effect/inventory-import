@@ -106,7 +106,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | --- | --- | ---: | ---: | --- |
 | a | `@beep/csv`, `@beep/vocabulary`, `@beep/observability` | 20 | 0 | Done in branch `schema-unions/lane-a-foundation`: 12 moved, 8 kept |
 | b | `@beep/xlsx` | 40 | 0 | Order 2 above is its first commit. Done in branch `schema-unions/lane-b-xlsx`: 14 moved, 26 kept |
-| c | `@inventory/ui` house files, `@inventory/form` | 15 | 15 | ui-grammar steps 7 to 14 move these files |
+| c | `@inventory/ui` house files, `@inventory/form` | 15 | 0 | Done in branch `schema-unions/lane-c-ui-form`: 10 moved (line 8 by ui-grammar step 8) and 5 kept, three for ui-grammar steps 10 to 12 (`ListColumn`'s screens, the sticky table's review-region callers). The kit's `unions` ledger is empty |
 | d | better-auth, openrouter | 8 | 0 | Done in branch `schema-unions/lane-d-drivers`: 5 moved, 3 kept |
 | e | `@inventory/review` | 56 | 0 | Done: step 4 moved 48 and kept 8, and step 3's pull request read `WorkList.tsx`'s two `mode` compares through `ListMode` |
 | f | catalog-contract, client | 35 | 33 | ui-grammar's `@beep/browser` split |
