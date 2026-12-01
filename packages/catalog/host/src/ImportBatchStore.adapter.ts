@@ -16,6 +16,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -26,7 +27,6 @@ import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 
-import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -39,7 +39,7 @@ import {
   importedLine,
   takenBackLine
 } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
-import type { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
+import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
 import type { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
 import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
@@ -136,10 +136,7 @@ export declare namespace StoredOutcome {
 /** One changed value as a piece carries it to importChangeRow: who decided it, if anyone, as JSON's null. */
 class ChangeWire extends S.Opaque<ChangeWire, { readonly brand: unique symbol }>()(
   S.Struct({
-    rowNumber: S.Int,
-    part: S.Int,
-    sku: S.String,
-    change: Change,
+    ...Struct.pick(BatchChange.fields, ["rowNumber", "part", "sku", "change"]),
     decidedByName: S.OptionFromNullOr(S.String)
   }).annotate({ description: "One value a confirm wrote that differs from the file, on its way to importChangeRow" })
 ) {}
@@ -297,13 +294,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
       }): Effect.fn.Return<ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>>, S.SchemaError> {
         const { organizationId, importId, fresh } = input
         const wires = A.map(input.changes, (one) =>
-          ChangeWire.make({
-            rowNumber: one.rowNumber,
-            part: one.part,
-            sku: one.sku,
-            change: one.change,
-            decidedByName: one.decidedByName
-          })
+          ChangeWire.make(Struct.pick(one, ["rowNumber", "part", "sku", "change", "decidedByName"]))
         )
         const pieces = yield* jsonPieces(wires, { of: ChangeWire, most: mostInPiece })
         return A.map(pieces, (rows) =>

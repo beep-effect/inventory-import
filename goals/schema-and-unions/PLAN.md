@@ -23,7 +23,7 @@ branch from fresh `main` and its own pull request.
 | 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name came with step 3 | agent | done |
 | 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law. Branch `schema-unions/step-3-law`: 229 places in 88 files (see "What the law reads") | agent | done |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen. 48 lines moved, 8 kept with their reasons (see "Step 4: what the worked example found"); branch `schema-unions/step-4-review`, seen on screen | agent | done |
-| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3, 4, 5 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 6 waits for reference-grade step 6 PR 2 (#601) and lane j (#604) | agent | doing |
+| 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below. Orders 2, 3, 4, 5 and 7 landed; 1 waits for the move of `Wire.schema.ts`; 6 is moving in parts (see "Order 6 in parts") | agent | doing |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
 | 7 | The CLI's lane, last: its internal schemas first (C01 to C09), then its 430 places in parts | lanes | doing [history](history/2026-12-01-step-7-cli.md) |
 | 8 | Agents and hook: `backend.md`, `frontend.md` and `domain.md` name the rules. The edit hook names a new break | agent | done [history](history/2026-12-01-step-8.md) |
@@ -99,6 +99,24 @@ Order 7 landed in branch `schema-unions/step-5-http-status-kind`. Lane f had tol
 `other`) is now the `LiteralKit` in `SayError.schema.ts`. `httpStatusKind` reads a status into it once, and
 `statusMayPass` and the words of an answered request read it with `.match`. No sentence changed, and no other package
 tells an HTTP status apart today: catalog-web and the app read `statusMayPass` and `sayError` through the client.
+
+Order 6 in parts. It began once #601 and lane j (#604) were in, which left it about 68 census lines: 21 in
+catalog-host, 41 in catalog-domain and 6 in catalog-web.
+
+- **Part 6a** (branch `schema-unions/step-5-order-6-host`) moves four catalog-host lines (7, 21, 23 and 38):
+  - `StockingColumns` reads the two stocking columns as one `Stocking`.
+  - `StoredItemFromRow` reads an item row as the item it holds. The item store's three readers take it as their
+    result. Line 37 stays kept until the import's two readers in `importReads.ts` follow, after quality-shortlist
+    part 29 (#612) is in.
+  - `ActivityLine` writes an `Activity` as the activity table holds it, so `lineOf` is no longer called at the five
+    writers.
+  - The totals row decodes straight into the facets' summary.
+  - `ChangeWire` takes its fields from `BatchChange`.
+- **Part 6b** takes the import internals: confirm, rows, staged and take-back. It also takes the draft's JSON columns
+  (line 24, a change to catalog-domain's `Draft`) and the stores' remaining rows.
+- **Part 6c** takes the catalog-domain and catalog-web lines that wait on them.
+- **Part 29's files.** Line 36 (`importUploads.ts`), and everything in `importReads.ts` and `pieces.ts`, wait for
+  quality-shortlist part 29 (#612), which shares those files. Line 36 goes in the last part.
 
 C10, C15, C27 and C28 are not one schema. Each is the same idiom used on a union that exists: the lane of the
 package does it.
