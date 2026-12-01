@@ -9,7 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
-import { matchWords } from "../src/internal/leftOver.ts"
+import { matchWords } from "../../src/internal/leftOver.ts"
 
 describe("what a match did to a field", () => {
   it("names whoever matched, when the name was recorded", () => {
