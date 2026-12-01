@@ -10,8 +10,7 @@ from: goals/quality
 [SPEC](SPEC.md) holds the objective, acceptance and the decisions of 2026-11-29. Status is one of `todo`, `waiting`,
 `doing`, `done`.
 
-**Current blocker:** none. Pull requests 133 and 139 merged on 2026-11-29 (Benjamin asked for both, with this goal's
-packet, 145); the loop runs from `main` at 4e9f426d.
+**Current blocker:** none. Every package is through the loop (2026-12-01). What is left is his: the [shortlist](shortlist.md), 27 questions in 7 rounds over every held finding, the law candidates and the beep-effect list.
 
 ## Step 0: where `main` stands
 
@@ -96,6 +95,17 @@ Then the package closes: `bun run check`, the browser walk for a screen package,
 body that says what each round fixed, what was checked and what was not, then `gh pr merge <n> --merge --auto
 --match-head-commit <sha>` (answer 9). The row above gets its pull request and the round it stopped at.
 
+## The end: acceptance on `main`
+
+Checked on `main` at 16b14fe6 (2026-12-01), after the last package pull request (#469) and the take-back fix (#473).
+
+- **Every row `done`**, each with its pull request merged and the round it stopped at (the table above).
+- **`bun run check:full`** passes on `main` at 16b14fe6, run in the walk's worktree: 181 tasks, 132 of them from turbo's cache, 8 min 47 s.
+- **The walk**, on a fresh database (a new worktree, no `.alchemy` folder), `bun run dev` on ports 1340 and 1339 (1337 was another session's): "Use items_messy.csv" read "200 rows read · 20 values fixed for you", with Needs a decision 24, Cannot import 21, Ready 155. "Import 155, skip 45", then the dialog's "Import 155 items", then "Imported items_messy.csv" with Imported 155, Not imported 45, Already there 0, All 200. The Items page read "155 items". About two minutes after the confirm, "Take back this import" asked "Take back 155 items", and the result read "Took back items_messy.csv … removed 155 items", with the toast "Took back 155 items from items_messy.csv"; the Items page then read "0 items". The console held no error and no warning; the stack's log had no `DomainMoveFailed`. Not walked: the Match step's choices, a decision row by row, a second import of the same file.
+- **The ledgers** have moved since step 0 from `packages/tooling/tool/cli/ledgers/` into each package's `ledgers/`. Summed over every package, each one step 0 counted reads lower or is gone: assertions 204 to 193, fast-refresh 55 to 47, readonly 1142 to 1129, unsafe-asserts 5 to 4 (the sum of its file, which step 0 wrote as 0). dual-generators (131), empty-checks (6), fn-return (575), opaque-structs (151), promises (216), schema-types (306) and service-shape (120) have no ledger part left on `main`, as diagnostics, dual and module-headers (each 0) do not. The laws added since (atom-builds, block-files, words and the rest) started after step 0, so they have nothing to compare.
+- **The locks:** `git log 4e9f426d..main` on `Catalog.lock.json` and `Usage.lock.json` lists 15 commits, from the catalog's take-back and history work (catalog-13, -22, -23) and merges; none is this goal's.
+- **The lists:** the beep-effect list ([beep-effect.md](beep-effect.md)), the questions and lock-held findings ([held.md](held.md)) and the law candidates (below) are in this packet; each question is in the [shortlist](shortlist.md), marked his.
+
 ## His to decide
 
 Filled as the loop runs. Each holds the package, the file and line, the finding, and the change proposed.
@@ -175,7 +185,8 @@ The first two are one rule in two spellings and could be one law. The last one a
 - **catalog-web changed hands** (2026-11-30): session B ran its rounds 1 and 2 on Codex, then stalled. This session took the package over on Claude Opus 5.5, left B's branch (`5db6411b`) untouched, merged `main` into a branch of its own (11 conflicts, `main`'s structure kept), re-checked B's 92 fixes against the merged code (91 present; one, `effect-CW-EF-07`, never applied) and ran rounds 3 and 4. Its walk on a fresh database read 200 rows, 155 Ready, 24 Needs a decision, 21 Cannot import, then "Import 155 items", then Imported 155, and the Items page "155 items". The live reads' WebSocket fails under plain Vite since #429 made `bun run dev` start Alchemy's stack; that is expected there and is not catalog-web's. The walk did not reach the Match step's choices, a decision row by row, Take back, or a second import of the same file.
 - **The held findings are asked at the end** (Benjamin, 2026-11-30, by dialog: "Ranked shortlist at the end (Recommended)"): no held finding is asked while the waves run. At the final hand-back they go to him as a ranked shortlist, four questions a round, the recommendation first, with the law candidates. Anything live on a deployed stage, as `SIGN_UP` was, is said at once (it was asked and fixed in #437).
 - **#443 merged with a job red** (2026-11-30): catalog-web's pull request merged under `gh pr merge --auto` while its fold job, which no rule required, was red, and `main` went red on it. Session C's #451 fixed the fold (`GroupDecided.byName` included). Since #456 every merge goes through `bun run beep pr merge <n> --wait --head <sha>`, which refuses while any job of the pull request's run or `main`'s last run is red; a pull request that mends `main` says `Mends main: <job>` in its body. The loop's close step no longer merges; the owning session runs the gate.
-- **The app's walk stops at Take back** (wave H, #469): on a fresh database the walk read 200 rows, 155 Ready, then "Import 155 items" and Imported 155, as catalog-web's did. Take back answered 409, "still being written": locally, the model's `CreateItemsWorkflow` retries `DomainMoveFailed` (a Durable Object that would not seal within 20 s), so the import never reads as written. It is the same on `main` at e2f5ecc2, CI's tests of take-back pass, and the Alchemy domain uptake session owns it. The pull request lists it under "Not checked".
+- **The app's take-back, refused locally, then fixed** (wave H, #469): the app's walk on a fresh database read 200 rows, 155 Ready, then "Import 155 items" and Imported 155, as catalog-web's did, but Take back answered 409, "still being written": locally the model's `CreateItemsWorkflow` retried `DomainMoveFailed` (a Durable Object that would not seal within 20 s), so the import never read as written. It was the same on `main` at e2f5ecc2, and CI's tests of take-back passed. The Alchemy domain uptake session fixed the local Worker provider in #473 (16b14fe6). The final walk below saw it work on `main`.
+- **#469 merged with its run red** (2026-12-01, by Benjamin): the merge gate refused it, because "Slow tests and the data grid" was cancelled at its 15-minute limit and "Every part passed" failed with it. #472 raised the limit to 25 minutes, and `main` at afc6346f, with #469 in it, passed every job.
 - **Root's rounds reverted three fixes for scope** (wave I, #447, session C): the `PROPERTY_RUNS` type and its cache key reach catalog-domain's test support and `turbo.json`'s cache, outside the wave's files; they are in `held.md`.
 - **Screens outside a package's scope.** The ui walks noted things on catalog screens (the result names one "Not
   imported" part, not the five outcomes; "Clear the search" in the empty Items table drops focus). They are left for
