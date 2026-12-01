@@ -10,6 +10,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { StrictCeiling } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import type { StrictFinding } from "../src/commands/Quality/Strict.check.ts"
 import { Finding, groupFindings, strict, strictSentence, stripJsonc } from "../src/commands/Quality/Strict.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
@@ -126,6 +127,34 @@ describe("quality strict", () => {
       expect(printed(report)).toEqual([
         "err: check:strict FAIL  no @effect/language-service plugin in tsconfig.base.json"
       ])
+    })
+  )
+
+  it.effect.each([
+    { case: "itself", tree: { "packages/ui/tsconfig.base.json": json({ extends: "./tsconfig.base.json" }) } },
+    {
+      case: "another that extends it",
+      tree: {
+        "packages/ui/tsconfig.base.json": json({ extends: "./tsconfig.shared.json" }),
+        "packages/ui/tsconfig.shared.json": json({ extends: "./tsconfig.base.json" })
+      }
+    }
+  ])(
+    "refuses a tsconfig that extends $case, naming the config the chain came back to",
+    Effect.fnUntraced(function* ({ tree }): Effect.fn.Return<void, ReadonlyArray<StrictFinding> | RepoError> {
+      const refused = yield* inTree(
+        {
+          "tsconfig.base.json": json({ compilerOptions: {} }),
+          "packages/ui/package.json": json({ name: "@x/ui" }),
+          ...tree
+        },
+        Effect.flip(strict(O.some("strict-ceiling.json"), false)),
+        "packages/ui"
+      )
+      expect(refused.path).toMatch(/packages\/ui\/tsconfig\.base\.json$/)
+      expect(refused.message).toBe(
+        `${refused.path} extends itself, directly or through another tsconfig: break the cycle in its "extends"`
+      )
     })
   )
 })
