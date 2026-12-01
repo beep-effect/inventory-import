@@ -17,7 +17,9 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import type { SettingSource } from "./Stage.schema.ts"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { PlanSource, SettingSource } from "./Stage.schema.ts"
 import {
   AccessEmails,
   CollectorAddress,
@@ -30,6 +32,7 @@ import {
   TestPlan,
   VariableName,
   collectorEndpoints,
+  previewAccessSource,
   previewAccessVariable,
   signUpVariable
 } from "./Stage.schema.ts"
@@ -208,6 +211,31 @@ export const givenSignUpList = <List>(given: O.Option<List>): Result.Result<List
   Result.fromOption(given, () => MissingSignUpList.make({ variable: signUpVariable }))
 
 /**
+ * Why a preview has no list of who may open it: the variable is unset, or what it holds is no list of emails.
+ *
+ * @category schemas
+ */
+export const AccessRefusal = LiteralKit(["unset", "unreadable"]).pipe(
+  $I.annoteSchema("AccessRefusal", { description: "Why a preview has no readable list of who may open it" })
+)
+
+/**
+ * Runtime type of {@link AccessRefusal}.
+ *
+ * @category models
+ */
+export type AccessRefusal = typeof AccessRefusal.Type
+
+/**
+ * `AccessRefusal` on the wire.
+ *
+ * @category models
+ */
+export declare namespace AccessRefusal {
+  export type Encoded = "unset" | "unreadable"
+}
+
+/**
  * A preview deployed with no list of who may open it, or with one that is no list of emails. Stopped: a preview
  * without its gate would answer anyone with the shared test password.
  *
@@ -220,16 +248,19 @@ export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { 
   {
     stage: S.String.pipe(S.annotateKey({ description: "The stage being deployed" })),
     variable: VariableName.pipe(S.annotateKey({ description: "The variable that should hold the emails" })),
-    given: S.Boolean.pipe(S.annotateKey({ description: "Whether the variable held anything at all" }))
+    reason: AccessRefusal.pipe(
+      S.annotateKey({ description: "Whether the variable was unset, or held something that is no list of emails" })
+    )
   },
   $I.annoteError<MissingPreviewAccess>("MissingPreviewAccess", {
     description: "A preview deployed without a readable list of the emails that may open it"
   })
 ) {
   override get message(): string {
-    const what = this.given
-      ? `${this.variable} is not a list of emails separated by commas`
-      : `${this.variable} is not set`
+    const what = AccessRefusal.match(this.reason, {
+      unset: () => `${this.variable} is not set`,
+      unreadable: () => `${this.variable} is not a list of emails separated by commas`
+    })
     return (
       `Stage "${this.stage}" has no list of who may open it: ${what}, so the preview would answer anyone. Make a ` +
       `1Password item whose field holds the emails, separated by commas, write ` +
@@ -249,7 +280,7 @@ export declare namespace MissingPreviewAccess {
     readonly _tag: "MissingPreviewAccess"
     readonly stage: string
     readonly variable: VariableName.Encoded
-    readonly given: boolean
+    readonly reason: AccessRefusal.Encoded
   }
 }
 
@@ -270,15 +301,11 @@ export const accessEmailsFor = (input: {
 }): Result.Result<O.Option<AccessEmails>, MissingPreviewAccess> => {
   if (input.source.from === "nowhere") return Result.succeed(O.none())
   const { variable } = input.source
-  const stoppedError = (given: boolean) => MissingPreviewAccess.make({ stage: input.stage, variable, given })
-  return O.match(input.given, {
-    onNone: () => Result.fail(stoppedError(false)),
-    onSome: (text) =>
-      Result.map(
-        Result.fromOption(S.decodeOption(AccessEmails)(text), () => stoppedError(true)),
-        O.some
-      )
-  })
+  const stoppedError = (reason: AccessRefusal) => MissingPreviewAccess.make({ stage: input.stage, variable, reason })
+  return Result.fromOption(input.given, () => stoppedError("unset")).pipe(
+    Result.flatMap((text) => Result.fromOption(S.decodeOption(AccessEmails)(text), () => stoppedError("unreadable"))),
+    Result.map(O.some)
+  )
 }
 
 /**
@@ -295,12 +322,14 @@ export const givenPreviewAccess = (
 ): Result.Result<Redacted.Redacted<string>, MissingPreviewAccess> =>
   O.match(given, {
     onNone: () =>
-      Result.fail(MissingPreviewAccess.make({ stage: "pr-<number>", variable: previewAccessVariable, given: false })),
+      Result.fail(
+        MissingPreviewAccess.make({ stage: "pr-<number>", variable: previewAccessVariable, reason: "unset" })
+      ),
     onSome: (value) =>
       Result.map(
         accessEmailsFor({
           stage: "pr-<number>",
-          source: { from: "environment", variable: previewAccessVariable },
+          source: previewAccessSource,
           given: value.pipe(Redacted.value, O.some)
         }),
         () => value
@@ -525,7 +554,7 @@ export declare namespace MissingModelKey {
  */
 export const modelKeyFor = <Key>(input: {
   readonly stage: string
-  readonly source: SettingSource | StagePlan["modelKey"]
+  readonly source: SettingSource | PlanSource
   readonly key: O.Option<Key>
   readonly withoutOnPurpose: boolean
 }): Result.Result<O.Option<Key>, MissingModelKey> => {

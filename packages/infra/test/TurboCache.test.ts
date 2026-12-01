@@ -14,7 +14,23 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { CacheVariable, IncompleteCacheSettings, cacheSettingsOf } from "@beep/infra/TurboCache"
 
 const api = "https://cache.example"
-const partial = S.Literals(["001", "010", "011", "100", "101", "110"])
+const [apiVar, readVar, writeVar] = CacheVariable.literals
+
+/** Each way the three settings can be given in part, and the variables the stop then names. */
+const partial: ReadonlyArray<{
+  readonly name: string
+  readonly api: O.Option<string>
+  readonly read: O.Option<string>
+  readonly write: O.Option<string>
+  readonly missing: IncompleteCacheSettings.Encoded["missing"]
+}> = [
+  { name: "write only", api: O.none(), read: O.none(), write: O.some("write"), missing: [apiVar, readVar] },
+  { name: "read only", api: O.none(), read: O.some("read"), write: O.none(), missing: [apiVar, writeVar] },
+  { name: "read and write only", api: O.none(), read: O.some("read"), write: O.some("write"), missing: [apiVar] },
+  { name: "address only", api: O.some(api), read: O.none(), write: O.none(), missing: [readVar, writeVar] },
+  { name: "address and write only", api: O.some(api), read: O.none(), write: O.some("write"), missing: [readVar] },
+  { name: "address and read only", api: O.some(api), read: O.some("read"), write: O.none(), missing: [writeVar] }
+]
 
 describe("the shared cache's settings", () => {
   it("all three are written as given", () => {
@@ -28,27 +44,10 @@ describe("the shared cache's settings", () => {
     assertSuccess(cacheSettingsOf({ api: O.none(), read: O.none<string>(), write: O.none<string>() }), O.none())
   })
 
-  it.each(partial.literals)("names missing variables for settings mask %s", (mask) => {
-    const [apiVar, readVar, writeVar] = CacheVariable.literals
-    const [hasApi, hasRead, hasWrite] = mask
-    const stopped = cacheSettingsOf({
-      api: hasApi === "1" ? O.some(api) : O.none(),
-      read: hasRead === "1" ? O.some("read") : O.none(),
-      write: hasWrite === "1" ? O.some("write") : O.none()
-    })
-    const missing = {
-      "001": [apiVar, readVar],
-      "010": [apiVar, writeVar],
-      "011": [apiVar],
-      "100": [readVar, writeVar],
-      "101": [readVar],
-      "110": [writeVar]
-    } satisfies Record<(typeof partial.literals)[number], IncompleteCacheSettings.Encoded["missing"]>
-    const expected = missing[mask]
-    assertFailure(stopped, IncompleteCacheSettings.make({ missing: expected }))
-    expect(stopped.failure.message).toContain(
-      `${A.join(expected, ", ")} ${expected.length === 1 ? "is" : "are"} not set`
-    )
+  it.each(partial)("names the missing variables when given $name", ({ api, read, write, missing }) => {
+    const stopped = cacheSettingsOf({ api, read, write })
+    assertFailure(stopped, IncompleteCacheSettings.make({ missing }))
+    expect(stopped.failure.message).toContain(`${A.join(missing, ", ")} ${missing.length === 1 ? "is" : "are"} not set`)
     expect(stopped.failure.message).toContain("packages/infra/env/op.env.local")
   })
 

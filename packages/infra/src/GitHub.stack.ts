@@ -41,7 +41,6 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
@@ -74,8 +73,7 @@ import {
   cacheWriteEnvironment,
   cacheWriteTokenVariable
 } from "./TurboCache.rules.ts"
-import { exactTrueOf, refusedDies, secretOf } from "./internal/Deployment.config.ts"
-import { NonBlankSecret } from "./internal/Secret.ts"
+import { exactTrueOf, exactTrueText, nonBlankTextOf, refusedDies, secretOf } from "./internal/Deployment.config.ts"
 
 /** Production's plan: the stage whose model key and sign-up list this stack writes. */
 const prod = ProductionPlan.make({})
@@ -219,7 +217,7 @@ export const github = Effect.gen(function* () {
     ...repository,
     environment: production,
     name: withoutModelKeyFlag,
-    value: O.isNone(modelKey) ? "true" : "false"
+    value: yield* exactTrueText(O.isNone(modelKey))
   })
   if (O.isSome(modelKey)) {
     yield* GitHub.Secret("ProductionModelKey", {
@@ -277,10 +275,7 @@ export const github = Effect.gen(function* () {
 
   // The shared turbo cache (goals/ci-speed, step 9): all three settings or none. With none, the workflow finds no
   // address and runs with turbo's local cache only, as before; a part stops the stack and names what is missing.
-  const cacheApi = yield* Config.String(cacheApiVariable).pipe(
-    Config.option,
-    Config.map(O.filter((value) => S.is(NonBlankSecret)(value)))
-  )
+  const cacheApi = yield* nonBlankTextOf(cacheApiVariable)
   const cacheRead = yield* secretOf(cacheReadTokenVariable)
   const cacheWriteToken = yield* secretOf(cacheWriteTokenVariable)
   const cache = yield* refusedDies(cacheSettingsOf({ api: cacheApi, read: cacheRead, write: cacheWriteToken }))

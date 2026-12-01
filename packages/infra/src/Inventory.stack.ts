@@ -16,7 +16,6 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
@@ -27,6 +26,8 @@ import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
 import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import * as Secrets from "alchemy/Secrets"
+
+import * as O from "@beep/utils/Option"
 
 import ModelWorker, {
   Collector,
@@ -39,6 +40,7 @@ import ModelWorker, {
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
+import type { PlanSource } from "./Stage.schema.ts"
 import { TelemetrySource, TestPassword } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
@@ -62,7 +64,7 @@ const modelIds = { AI_MODEL: "anthropic/claude-haiku-5.5", AI_FALLBACK_MODELS: "
 /** A setting the plan names: nothing where its source is nowhere, else what its variable holds, read by `read`. */
 const settingFrom =
   <A>(read: (variable: string) => Config.Config<O.Option<A>>) =>
-  (source: { readonly from: "nowhere" } | { readonly from: "environment"; readonly variable: string }) =>
+  (source: PlanSource) =>
     source.from === "nowhere" ? Config.succeed(O.none<A>()) : read(source.variable)
 
 const textFrom = settingFrom(textOf)
@@ -120,7 +122,7 @@ export const inventory = Effect.gen(function* () {
   const declareDestinations = Effect.fnUntraced(function* (
     collector: O.Option.Value<typeof sendsTo>
   ): Effect.fn.Return<
-    O.Option<{ readonly traces: Output.Output<string, never>; readonly logs: Output.Output<string, never> }>,
+    { readonly traces: Output.Output<string, never>; readonly logs: Output.Output<string, never> },
     never,
     Cloudflare.Providers
   > {
@@ -135,9 +137,9 @@ export const inventory = Effect.gen(function* () {
       headers,
       logpushDataset: "opentelemetry-logs"
     })
-    return O.some({ traces: traces.name, logs: logs.name })
+    return { traces: traces.name, logs: logs.name }
   })
-  const destinations = O.isSome(sendsTo) ? yield* declareDestinations(sendsTo.value) : O.none()
+  const destinations = yield* Effect.transposeOption(O.map(sendsTo, declareDestinations))
   const headSamplingRate = yield* traceSamplingRate
 
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
@@ -234,16 +236,14 @@ export const inventory = Effect.gen(function* () {
         onNone: () => ({}),
         onSome: ({ collector, authorization }) => ({
           OTEL_EXPORTER_OTLP_ENDPOINT: collector,
-          ...R.getSomes({
+          ...O.getSomesStruct({
             OTEL_EXPORTER_OTLP_HEADERS: O.map(authorization, (header) =>
               header.pipe(Redacted.value, encodeURIComponent, (encoded) => Redacted.make(`authorization=${encoded}`))
             )
           })
         })
       }),
-      ...R.getSomes({ OPENROUTER_API_KEY: modelKey }),
-      ...R.getSomes({ TEST_ACCOUNT_PASSWORD: testPassword.secret }),
-      ...R.getSomes({ SIGN_UP: signUp })
+      ...O.getSomesStruct({ OPENROUTER_API_KEY: modelKey, TEST_ACCOUNT_PASSWORD: testPassword.secret, SIGN_UP: signUp })
     }
   })
 

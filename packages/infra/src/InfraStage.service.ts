@@ -16,6 +16,7 @@ import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
 
 import type { StagePlan } from "./Stage.schema.ts"
+import { PersonalStageName, StageName } from "./Stage.schema.ts"
 import { planFor } from "./StagePlan.rules.ts"
 import { refusedDies } from "./internal/Deployment.config.ts"
 import { $InfraId } from "./internal/identity.ts"
@@ -31,7 +32,7 @@ export class StageNotDeployed extends S.TaggedError<StageNotDeployed, { readonly
   $I`StageNotDeployed`
 )(
   "StageNotDeployed",
-  { stage: S.String.pipe(S.annotateKey({ description: "The name that was given" })) },
+  { stage: PersonalStageName.pipe(S.annotateKey({ description: "The name that was given" })) },
   $I.annoteError<StageNotDeployed>("StageNotDeployed", {
     description: "A personal stage, which runs on a person's own machine and is never deployed"
   })
@@ -64,7 +65,7 @@ export class NotOnThisMachine extends S.TaggedError<NotOnThisMachine, { readonly
   $I`NotOnThisMachine`
 )(
   "NotOnThisMachine",
-  { stage: S.String.pipe(S.annotateKey({ description: "The name that was given" })) },
+  { stage: StageName.pipe(S.annotateKey({ description: "The name that was given" })) },
   $I.annoteError<NotOnThisMachine>("NotOnThisMachine", {
     description: "The personal stage's stack, started by anything but `alchemy dev` for a dev_<user> stage"
   })
@@ -100,7 +101,7 @@ export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`Infr
   static readonly plan = Effect.gen(function* () {
     const stage = yield* Alchemy.Stage
     const plan = yield* refusedDies(planFor(stage))
-    if (!plan.deployed) return yield* Effect.die(StageNotDeployed.make({ stage }))
+    if (!plan.deployed) return yield* Effect.die(StageNotDeployed.make({ stage: plan.stage }))
     return plan
   }).pipe(Effect.withSpan("InfraStage.plan"))
 
@@ -112,7 +113,7 @@ export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`Infr
     const stage = yield* Alchemy.Stage
     const { dev } = yield* AlchemyContext
     const plan = yield* refusedDies(planFor(stage))
-    if (plan.deployed || !dev) return yield* Effect.die(NotOnThisMachine.make({ stage }))
+    if (plan.deployed || !dev) return yield* Effect.die(NotOnThisMachine.make({ stage: plan.stage }))
     return plan
   }).pipe(Effect.withSpan("InfraStage.personal"))
 

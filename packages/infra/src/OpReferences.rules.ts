@@ -43,22 +43,42 @@ const BareReference = S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+
   $I.annoteSchema("BareReference", { description: "op://vault/item/field, without spaces or quotes" })
 )
 
-/** A 1Password reference written in double quotes in an env file, so its names may hold spaces. */
+/**
+ * A 1Password reference written in double quotes in an env file, so its names may hold spaces: decoded without its
+ * quotes, and encoded with them again.
+ */
 const QuotedReference = S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/)).pipe(
+  S.decodeTo(
+    S.String.check(S.isPattern(/^op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+$/)),
+    SchemaTransformation.transform({ decode: Str.slice(1, -1), encode: (value: string) => `"${value}"` })
+  ),
   $I.annoteSchema("QuotedReference", { description: '"op://vault/item/field", in double quotes' })
 )
 
-/** An env-file reference, with only enclosing quotes removed. */
-const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
-  S.decodeTo(
-    S.String,
-    SchemaTransformation.transform({
-      decode: (value) => (Str.startsWith('"')(value) ? Str.slice(1, -1)(value) : value),
-      encode: (value) => (S.is(BareReference)(value) ? value : `"${value}"`)
-    })
-  ),
+/**
+ * An env-file reference, with only enclosing quotes removed; encoded bare where it can be, else in its quotes.
+ *
+ * @category schemas
+ */
+export const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
   $I.annoteSchema("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" })
 )
+
+/**
+ * The decoded value of `ReferenceValue`.
+ *
+ * @category models
+ */
+export type ReferenceValue = typeof ReferenceValue.Type
+
+/**
+ * `ReferenceValue` on the wire.
+ *
+ * @category models
+ */
+export declare namespace ReferenceValue {
+  export type Encoded = string
+}
 
 /**
  * The references `op.env` gives for the names asked for. A name with no line, a commented line, or a line that is

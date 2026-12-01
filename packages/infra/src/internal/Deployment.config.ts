@@ -23,6 +23,12 @@ const ExactTrue = S.String.pipe(
   $I.annoteSchema("ExactTrue", { description: "An opt-in setting enabled only by the exact string true" })
 )
 
+/**
+ * A deploy flag as its variable holds it: `true` exactly when it is on, as `exactTrueOf` reads it back. Encoding a
+ * boolean to its text cannot fail, so a failure would be a defect.
+ */
+export const exactTrueText = (on: boolean): Effect.Effect<string> => S.encodeEffect(ExactTrue)(on).pipe(Effect.orDie)
+
 /** Read a deploy flag that defaults to false when absent. */
 export const exactTrueOf = (variable: string): Config.Config<boolean> =>
   Config.schema(ExactTrue, variable).pipe(Config.withDefault(false))
@@ -37,6 +43,10 @@ export const secretOf = (variable: string): Config.Config<O.Option<Redacted.Reda
 /** Read text if the setting contains any bytes. */
 export const textOf = (variable: string): Config.Config<O.Option<string>> =>
   Config.String(variable).pipe(Config.option, Config.map(O.flatMap(S.decodeOption(S.NonEmptyString))))
+
+/** Read text if the setting contains a non-whitespace character, its bytes kept as given. */
+export const nonBlankTextOf = (variable: string): Config.Config<O.Option<string>> =>
+  Config.String(variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
 
 /**
  * A rule's refusal as a stack's defect: a stack has one failure a person fixes by a setting, and a refused plan is

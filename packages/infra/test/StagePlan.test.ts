@@ -17,6 +17,11 @@ import * as Str from "effect/String"
 
 import { AccessEmails, PreviewPlan, StageName, StagePlan } from "@beep/infra/Stage"
 import {
+  MissingModelKey,
+  MissingPreviewAccess,
+  MissingPreviewPassword,
+  MissingPreviewToken,
+  MissingSignUpList,
   UnknownStage,
   accessEmailsFor,
   givenPreviewAccess,
@@ -174,7 +179,9 @@ describe("the plan of a stage", () => {
         "http://otel.example.test",
         "https://otel.example.test/v1?key=abc",
         "otel.example.test",
-        "https://"
+        "https://",
+        "https://otel.example.test/otlp#frag",
+        `https://otel.example.test/${Str.repeat(2000)("a")}`
       ]) {
         const stopped = telemetryFor({ ...staging, address: O.some(address), authorization: O.none<string>() })
         assertTrue(Result.isFailure(stopped), `Expected "${address}" to be refused`)
@@ -207,7 +214,7 @@ describe("the plan of a stage", () => {
 
     it("stops with none, and says how to set it without repeating anything", () => {
       const stopped = accessEmailsFor({ ...preview, given: O.none() })
-      assertTrue(Result.isFailure(stopped), "Expected stopped to be a failure")
+      assertFailure(stopped, MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "unset" }))
       expect(stopped.failure.message).toBe(
         'Stage "pr-42" has no list of who may open it: PREVIEW_ACCESS is not set, so the preview would answer anyone. ' +
           "Make a 1Password item whose field holds the emails, separated by commas, write " +
@@ -224,7 +231,9 @@ describe("the plan of a stage", () => {
         "ben@example.test; qa@example.test",
         privateInvalidList,
         "everyone",
-        "@example.test"
+        "@example.test",
+        `${Str.repeat(250)("a")}@example.test`,
+        A.join(A.replicate("someone@example.test", 200), ",")
       ]) {
         const stopped = accessEmailsFor({ ...preview, given: O.some(given) })
         assertTrue(Result.isFailure(stopped), `Expected "${given}" to be refused`)
@@ -266,7 +275,7 @@ describe("the plan of a stage", () => {
     it("stops without production's sign-up list, so a run again never closes production", () => {
       expect(givenSignUpList(O.some("closed"))).toEqual(Result.succeed("closed"))
       const stopped = givenSignUpList(O.none())
-      assertTrue(Result.isFailure(stopped), "Expected a missing list to stop the stack")
+      assertFailure(stopped, MissingSignUpList.make({ variable: "SIGN_UP" }))
       expect(stopped.failure.message).toContain("SIGN_UP is not set")
       expect(stopped.failure.message).toContain("op.env.local")
     })
@@ -399,7 +408,10 @@ describe("the plan of a stage", () => {
 
     it("staging with none stops too, and says it is the staging environment", () => {
       const stopped = givenTestPassword({ stage: "staging", given: O.none<string>() })
-      assertTrue(Result.isFailure(stopped), "Expected stopped to be a failure")
+      assertFailure(
+        stopped,
+        MissingPreviewPassword.make({ stage: "staging", variable: "PREVIEW_TEST_ACCOUNT_PASSWORD" })
+      )
       expect(stopped.failure.message).toContain(
         "so nobody could sign in to this stage. Write the reference PREVIEW_TEST_ACCOUNT_PASSWORD="
       )
@@ -408,7 +420,7 @@ describe("the plan of a stage", () => {
 
     it("a preview with none stops, with a sentence naming the reference", () => {
       const stopped = givenTestPassword({ stage: "pr-42", given: O.none<string>() })
-      assertTrue(Result.isFailure(stopped), "Expected stopped to be a failure")
+      assertFailure(stopped, MissingPreviewPassword.make({ stage: "pr-42", variable: "PREVIEW_TEST_ACCOUNT_PASSWORD" }))
       expect(stopped.failure.message).toBe(
         'Stage "pr-42" has no password for its test accounts: PREVIEW_TEST_ACCOUNT_PASSWORD is not set, so nobody ' +
           "could sign in to this preview. Write the reference " +
@@ -422,7 +434,7 @@ describe("the plan of a stage", () => {
     it("is the one the owner gave; with none the repository's stack stops and says where the references go", () => {
       expect(givenPreviewToken(O.some("his own token"))).toEqual(Result.succeed("his own token"))
       const stopped = givenPreviewToken(O.none<string>())
-      assertTrue(Result.isFailure(stopped), "Expected stopped to be a failure")
+      assertFailure(stopped, MissingPreviewToken.make({ variable: "PREVIEW_CLOUDFLARE_API_TOKEN" }))
       expect(stopped.failure.message).toBe(
         "The repository's stack has no Cloudflare token for previews and staging: PREVIEW_CLOUDFLARE_API_TOKEN is " +
           "not set, so no pull request could get a preview and main could not reach staging. Write the references " +
@@ -442,7 +454,7 @@ describe("the plan of a stage", () => {
 
     it("stops a production deploy that has none, with a sentence naming the reference and the flag", () => {
       const stopped = keyFor("prod", O.none(), false)
-      assertTrue(Result.isFailure(stopped), "Expected stopped to be a failure")
+      assertFailure(stopped, MissingModelKey.make({ stage: "prod", variable: "OPENROUTER_API_KEY" }))
       expect(stopped.failure.message).toBe(
         'Stage "prod" has no model key: OPENROUTER_API_KEY is not set, so every model feature would be answered by ' +
           "rules. Write the reference OPENROUTER_API_KEY=op://<vault>/<item>/<field> in packages/infra/env/op.env " +

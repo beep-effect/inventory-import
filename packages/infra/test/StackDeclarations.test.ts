@@ -29,8 +29,11 @@ import type { State } from "alchemy/State"
 import { github } from "@beep/infra/GitHub"
 import { InfraStage } from "@beep/infra/InfraStage"
 import { inventory } from "@beep/infra/Inventory"
+import { MissingModelKey, MissingPreviewAccess, MissingSignUpList } from "@beep/infra/StagePlan"
+import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
+import { assertDiesWith } from "./assertDiesWith.ts"
 
 const collections = {
   kind: "ProviderCollection",
@@ -66,14 +69,18 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
 const githubForStage = github.pipe(InfraStage.provided)
 const declarations = githubForStage.pipe(Effect.andThen(Alchemy.Stack))
 
+const previewEmailList = "  Ben@Example.test, qa@example.test "
+const signUpList = "invite@example.test"
+const modelKeyValue = "synthetic-model-key"
+
 const repoSettings = {
   PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "production-account",
   PREVIEW_CLOUDFLARE_ACCOUNT_ID: "preview-account",
   PREVIEW_CLOUDFLARE_API_TOKEN: "synthetic-preview-token",
   PRODUCTION_APPROVER: "release-reviewer",
-  SIGN_UP: "invite@example.test",
+  SIGN_UP: signUpList,
   PREVIEW_TEST_ACCOUNT_PASSWORD: "synthetic-preview-password",
-  PREVIEW_ACCESS: "  Ben@Example.test, qa@example.test "
+  PREVIEW_ACCESS: previewEmailList
 }
 
 const cacheSettings = {
@@ -128,7 +135,7 @@ const adminBypass = [{ actorType: "RepositoryRole", actorId: 5, bypassMode: "alw
 layer(
   declarationLayer({
     stage: "prod",
-    env: { ...repoSettings, ...cacheSettings, OPENROUTER_API_KEY: "synthetic-model-key" }
+    env: { ...repoSettings, ...cacheSettings, OPENROUTER_API_KEY: modelKeyValue }
   }),
   {
     buildPerTest: true
@@ -163,7 +170,7 @@ layer(
         ["ProductionCloudflareToken", productionToken],
         ["PreviewCloudflareToken", repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN],
         ["StagingCloudflareToken", repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN],
-        ["ProductionModelKey", "synthetic-model-key"],
+        ["ProductionModelKey", modelKeyValue],
         ["ProductionSignUpList", repoSettings.SIGN_UP],
         ["PreviewAccess", repoSettings.PREVIEW_ACCESS],
         ["PreviewTestAccountPassword", repoSettings.PREVIEW_TEST_ACCOUNT_PASSWORD],
@@ -309,7 +316,7 @@ layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_M
 layer(
   declarationLayer({
     stage: "prod",
-    env: { ...repoSettings, OPENROUTER_API_KEY: "synthetic-model-key", DEPLOY_WITHOUT_MODEL_KEY: "true" }
+    env: { ...repoSettings, OPENROUTER_API_KEY: modelKeyValue, DEPLOY_WITHOUT_MODEL_KEY: "true" }
   })
 )("GitHub declarations with a model key and the flag", (it) => {
   it.effect(
@@ -321,19 +328,49 @@ layer(
       const key = stack.resources.ProductionModelKey
       assertDefined(key)
       const written = yield* readSecret(key.Props.value)
-      expect(written).toBe("synthetic-model-key")
+      expect(written).toBe(modelKeyValue)
       expect(resourceProps(stack, "ProductionWithoutModelKey")).toMatchObject({ value: "false" })
     })
   )
 })
 
-const previewEmailList = "  Ben@Example.test, qa@example.test "
+// A setting the repository's stack cannot do without stops it whole, before any of the repository's settings is written.
+const { SIGN_UP: _signUp, ...withoutSignUp } = repoSettings
+const { PREVIEW_ACCESS: _access, ...withoutAccess } = repoSettings
+for (const { name, env, defect } of [
+  {
+    name: "the cache's address alone",
+    env: { ...repoSettings, DEPLOY_WITHOUT_MODEL_KEY: "true", TURBO_CACHE_API: cacheSettings.TURBO_CACHE_API },
+    defect: IncompleteCacheSettings.make({ missing: ["TURBO_CACHE_READ_TOKEN", "TURBO_CACHE_WRITE_TOKEN"] })
+  },
+  {
+    name: "no sign-up list",
+    env: { ...withoutSignUp, DEPLOY_WITHOUT_MODEL_KEY: "true" },
+    defect: MissingSignUpList.make({ variable: "SIGN_UP" })
+  },
+  {
+    name: "no list of who may open a preview",
+    env: { ...withoutAccess, DEPLOY_WITHOUT_MODEL_KEY: "true" },
+    defect: MissingPreviewAccess.make({ stage: "pr-<number>", variable: "PREVIEW_ACCESS", reason: "unset" })
+  }
+]) {
+  layer(declarationLayer({ stage: "prod", env }))(`GitHub declarations with ${name}`, (it) => {
+    it.effect(
+      "stop, and write no cache setting",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof declarations>> {
+        const exit = yield* Effect.exit(githubForStage)
+        const stack = yield* Alchemy.Stack
+        assertDiesWith(exit, defect)
+        expect(A.filter(R.keys(stack.resources), Str.startsWith("TurboCache"))).toEqual([])
+      })
+    )
+  })
+}
+
 const sharedPassword = "synthetic-shared-password"
 const inventoryForStage = inventory.pipe(InfraStage.provided)
 
-const signUpList = "invite@example.test"
-
-layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: "synthetic-model-key", SIGN_UP: signUpList } }))(
+layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList } }))(
   "production inventory",
   (it) => {
     it.effect(
@@ -352,7 +389,7 @@ layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: "synthetic-mo
         })
         const env = websiteEnv(stack)
         const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
-        expect(modelKey).toBe("synthetic-model-key")
+        expect(modelKey).toBe(modelKeyValue)
         expect(env.SIGN_UP).toBe(signUpList)
         expect(env).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
         expect(result).toMatchObject({
@@ -391,7 +428,7 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
-      OPENROUTER_API_KEY: "synthetic-model-key",
+      OPENROUTER_API_KEY: modelKeyValue,
       SIGN_UP: signUpList
     }
   })
@@ -410,6 +447,8 @@ layer(
       expect(resourceProps(stack, "Database")).toMatchObject({
         importFiles: [path.join(seeds, "organizations.sql"), path.join(seeds, "accounts.sql")]
       })
+      expect(resourceProps(stack, "Website")).toMatchObject({ workersDev: true })
+      expect(resourceProps(stack, "Website")).not.toHaveProperty("domain")
       expect(resourceProps(stack, "Website")).toMatchObject({
         access: {
           policies: [
@@ -461,6 +500,23 @@ layer(
         url: "https://otel.example.test/otlp/v1/logs",
         logpushDataset: "opentelemetry-logs"
       })
+      yield* Effect.forEach(
+        ["TelemetryTraces", "TelemetryLogs"],
+        (id) => {
+          const destination = stack.resources[id]
+          assertDefined(destination)
+          return readSecret(destination.Props.headers.authorization).pipe(
+            Effect.map((authorization) => expect(authorization).toBe("Basic a b"))
+          )
+        },
+        { discard: true, concurrency: 1 }
+      )
+      const website = resourceProps(stack, "Website")
+      expect(website).toMatchObject({
+        observability: { traces: { enabled: true }, logs: { enabled: true, invocationLogs: true } }
+      })
+      expect(website).toHaveProperty("observability.traces.destinations", [expect.anything()])
+      expect(website).toHaveProperty("observability.logs.destinations", [expect.anything()])
       const env = websiteEnv(stack)
       expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBe("https://otel.example.test/otlp")
       const headers = yield* readSecret(env.OTEL_EXPORTER_OTLP_HEADERS)
@@ -486,11 +542,60 @@ layer(declarationLayer({ stage: "staging", env: { PREVIEW_TEST_ACCOUNT_PASSWORD:
         const stack = yield* Alchemy.Stack
         expect(A.filter(R.keys(stack.resources), Str.startsWith("Telemetry"))).toEqual([])
         expect(A.filter(R.keys(websiteEnv(stack)), Str.startsWith("OTEL_"))).toEqual([])
-        expect(result).toMatchObject({ telemetry: "kept in Cloudflare" })
+        expect(resourceProps(stack, "Website")).not.toHaveProperty("observability.traces")
+        expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
+        yield* expectWebsitePassword(sharedPassword)(stack)
+        const shown = yield* Output.evaluate(result.testAccountPassword, upstream)
+        expect(shown).toBe("the one every preview shares; never shown")
+        expect(result).toMatchObject({ telemetry: "kept in Cloudflare", signUp: "closed" })
       })
     )
   }
 )
+
+layer(
+  declarationLayer({ stage: "staging", env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword, SIGN_UP: signUpList } })
+)("staging inventory with a sign-up list", (it) => {
+  it.effect(
+    "hands the Worker the named emails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+    > {
+      const result = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(websiteEnv(stack).SIGN_UP).toBe(signUpList)
+      expect(result).toMatchObject({ signUp: "the named emails" })
+    })
+  )
+})
+
+// A stage whose plan names a setting it cannot deploy without stops before the site's Worker is declared.
+for (const { stage, env, defect } of [
+  {
+    stage: "pr-42",
+    env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword },
+    defect: MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "unset" })
+  },
+  { stage: "prod", env: {}, defect: MissingModelKey.make({ stage: "prod", variable: "OPENROUTER_API_KEY" }) }
+]) {
+  layer(declarationLayer({ stage, env }))(`${stage} inventory without what its plan names`, (it) => {
+    it.effect(
+      "stops, and declares no Website",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        never,
+        Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+      > {
+        const exit = yield* Effect.exit(inventoryForStage)
+        const stack = yield* Alchemy.Stack
+        assertDiesWith(exit, defect)
+        expect(stack.resources.Website).toBeUndefined()
+      })
+    )
+  })
+}
 
 type RenderError = Config.ConfigError | Output.InvalidReferenceError | Output.MissingSourceError
 

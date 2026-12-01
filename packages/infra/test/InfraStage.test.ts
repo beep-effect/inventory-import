@@ -4,23 +4,19 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it, layer } from "@effect/vitest"
-import { assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { describe, expect, layer } from "@effect/vitest"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
 
 import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
 
-import GitHubStack from "@beep/infra/GitHub"
 import { InfraStage, NotOnThisMachine, StageNotDeployed } from "@beep/infra/InfraStage"
-import InventoryStack from "@beep/infra/Inventory"
-import InventoryDevStack from "@beep/infra/InventoryDev"
 import { UnknownStage } from "@beep/infra/StagePlan"
+
+import { assertDiesWith } from "./assertDiesWith.ts"
 
 const stageLayer = ({ stage, dev }: { readonly stage: string; readonly dev: boolean }) =>
   Layer.mergeAll(
@@ -29,19 +25,6 @@ const stageLayer = ({ stage, dev }: { readonly stage: string; readonly dev: bool
   )
 
 const deployed = Layer.build(InfraStage.layer)
-
-/**
- * The exit stopped with this one defect. The plan's span annotates the defect with its trace, so the defect is read
- * and not the whole cause.
- */
-const assertDiesWith: {
-  (defect: unknown): (exit: Exit.Exit<unknown, unknown>) => void
-  (exit: Exit.Exit<unknown, unknown>, defect: unknown): void
-} = dual(2, (exit: Exit.Exit<unknown, unknown>, defect: unknown): void => {
-  assertTrue(Exit.isFailure(exit))
-  expect(exit.cause.reasons).toHaveLength(1)
-  assertSuccess(Exit.findDefect(exit), defect)
-})
 
 describe("InfraStage", () => {
   layer(stageLayer({ stage: "pr-42", dev: false }))((it) => {
@@ -120,10 +103,4 @@ describe("InfraStage", () => {
       )
     })
   }
-
-  it("the three stacks load from the repository alone", () => {
-    expect([Effect.isEffect(InventoryStack), Effect.isEffect(GitHubStack), Effect.isEffect(InventoryDevStack)]).toEqual(
-      [true, true, true]
-    )
-  })
 })

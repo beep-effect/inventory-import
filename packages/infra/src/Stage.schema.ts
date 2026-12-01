@@ -498,8 +498,10 @@ export const previewAccessVariable = "PREVIEW_ACCESS"
 
 /** What every stage but production is seeded with: the two test organizations, then the test accounts. */
 const rehearsalSeedTuple = S.Tuple([
-  S.Literal("organizations").pipe(S.annotateKey({ description: "The test organizations loaded first" })),
-  S.Literal("accounts").pipe(S.annotateKey({ description: "The test accounts loaded after their organizations" }))
+  S.Literal(Seed.Enum.organizations).pipe(S.annotateKey({ description: "The test organizations loaded first" })),
+  S.Literal(Seed.Enum.accounts).pipe(
+    S.annotateKey({ description: "The test accounts loaded after their organizations" })
+  )
 ])
 const rehearsalSeeds = rehearsalSeedTuple.pipe(
   S.withConstructorDefault(
@@ -806,6 +808,19 @@ export declare namespace StagingPlan {
   }
 }
 
+/** Who may open a preview: the emails its deploy reads from {@link previewAccessVariable}. */
+const previewAccess = fromVariable(
+  previewAccessVariable,
+  "The emails that may open the preview, behind Cloudflare Access, read from this variable at deploy; unset, the deploy stops"
+)
+
+/**
+ * The source a preview's Access list is read from, as the preview's plan holds it.
+ *
+ * @category constants
+ */
+export const previewAccessSource: PreviewPlan["access"] = previewAccess.make({})
+
 /**
  * A pull request's preview: a rehearsal, deployed.
  *
@@ -816,10 +831,7 @@ export class PreviewPlan extends S.Opaque<PreviewPlan, { readonly brand: unique 
     kind: S.tag("preview"),
     stage: PreviewStageName.pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
-    access: fromVariable(
-      previewAccessVariable,
-      "The emails that may open the preview, behind Cloudflare Access, read from this variable at deploy; unset, the deploy stops"
-    ),
+    access: previewAccess,
     deployed: S.tag(true)
   }).pipe($I.annoteSchema("PreviewPlan", { description: "What a preview gets" }))
 ) {}
@@ -939,6 +951,14 @@ export declare namespace StagePlan {
     | StagingPlan.Encoded
     | ProductionPlan.Encoded
 }
+
+/**
+ * A source a stage's plan reads a setting from: its model key, its sign-up list or its Access list. Each is nowhere,
+ * or the one variable the plan names.
+ *
+ * @category models
+ */
+export type PlanSource = StagePlan["modelKey"] | StagePlan["signUp"] | StagePlan["access"]
 
 /** Where the stage's test accounts get their password. A test deploy mints its own and rehearsals in CI share one. */
 export const testPasswordOf = (plan: StagePlan): TestPassword =>
