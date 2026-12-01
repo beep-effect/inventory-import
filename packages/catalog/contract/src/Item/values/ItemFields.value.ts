@@ -5,7 +5,11 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 
 import { nullAsNone } from "@inventory/kernel/Wire"
 
@@ -23,6 +27,50 @@ export const skuPattern = /^[A-Z]{3}-[0-9]{4}$/
 
 /** The longest name an item may have, after trimming. */
 export const maxNameLength = 120
+
+/**
+ * One tag as an item keeps it: lower case (unchanged by `toLowerCase`, so `café` and `m8` are tags), never empty. Drawn
+ * values are plain lower-case words, since a drawn capital outside A to Z would only be thrown away.
+ */
+const Tag = S.String.check(
+  S.isMinLength(1),
+  S.isLowercased({
+    identifier: "LowerCaseTag",
+    expected: "a tag in lower case",
+    arbitraryConstraint: { patterns: [{ source: "^[a-z0-9]+(?:[ -][a-z0-9]+)*$", flags: "" }] }
+  })
+)
+
+// One tag as it is stored or sent: read trimmed and in lower case; written as it is.
+const TagAsStored = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.trim()),
+  S.decodeTo(S.String, SchemaTransformation.toLowerCase())
+)
+
+/**
+ * Tags as an item reads them: trimmed, lower case, each once, the empty ones dropped, the way the import writes them
+ * (`canonicalTags`). An item stored before tags were checked reads so, and nothing stored is rewritten (Benjamin,
+ * 2026-12-01: "Items already stored keep reading as they are, with tags normalised on read").
+ */
+const eachTagOnce = SchemaTransformation.transform({
+  decode: (tags: ReadonlyArray<string>): ReadonlyArray<string> => A.dedupe(A.filter(tags, Str.isNonEmpty)),
+  encode: identity
+})
+
+/**
+ * At most one vendor of an item is preferred. Checked where an item is written (`toWrite`), not where one is read: an
+ * item stored before the check that names two still opens (Benjamin, 2026-12-01: "Enforce on writes").
+ */
+export const onePreferredAtMost = S.makeFilter(
+  (item: { readonly vendors: ReadonlyArray<Vendor> }) =>
+    A.length(A.filter(item.vendors, (vendor) => vendor.isPreferred)) <= 1,
+  {
+    identifier: "OnePreferredAtMost",
+    title: "One preferred vendor at most",
+    description: "No more than one of an item's vendors is preferred.",
+    expected: "at most one preferred vendor"
+  }
+)
 
 /**
  * What one item needs before it can be stored. A row of the file becomes this only when every value was read without
@@ -75,8 +123,16 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
     lotTracked: S.Boolean.annotateKey({
       description: "Whether stock is tracked by lot; false when the file does not say"
     }),
-    tags: S.Array(S.String)
-      .annotate({ description: "Lower-case tags, each once", examples: [["fragile"]] })
+    // Checked on what code holds, so a write of other tags is refused; read through `eachTagOnce`.
+    tags: S.Array(TagAsStored)
+      .pipe(
+        S.decodeTo(
+          S.Array(Tag)
+            .check(S.isUnique())
+            .annotate({ description: "Lower-case tags, each once", examples: [["fragile"]] }),
+          eachTagOnce
+        )
+      )
       .annotateKey({ description: "Words the item is filed under; the file writes them in one cell with | between" }),
     firstReceivedOn: IsoDate.annotate({
       description: "ISO date first received; null for none",
@@ -91,7 +147,10 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
       description: "Who the item can be bought from: up to three, at most one of them preferred; empty for none"
     })
   }).annotate({ identifier: "ItemFields", description: "What one item needs before it can be stored" })
-) {}
+) {
+  /** An item as it is written: its fields, with at most one preferred vendor. Encoding refuses any other. */
+  static readonly toWrite = ItemFields.check(onePreferredAtMost)
+}
 /** `ItemFields` on the wire. */
 export declare namespace ItemFields {
   export interface Encoded {
