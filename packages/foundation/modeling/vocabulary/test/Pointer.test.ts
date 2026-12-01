@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { expectTypeOf } from "vitest"
 
@@ -23,10 +24,13 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import {
   BookkeepingNoTermRead,
   DeferredNoTermRead,
+  Direction,
   ErrorNoTermRead,
   FieldMark,
   FixedConceptRead,
   LiftPathRead,
+  LiftRoute,
+  LiftRouteFromPath,
   MalformedMark,
   MarkKey,
   MarkReading,
@@ -192,15 +196,17 @@ describe("reading a struct", () => {
     assertSome(
       R.get(fields, "status"),
       PathReading.make({
-        path: [
-          NodeStepRead.make({
-            property: "lib:loanOf",
-            reverse: O.some(true),
-            node: "lib:Loan",
-            fixed: [FixedConceptRead.make({ property: "lib:loanScope", concept: "lib:LoanScopeScheme-branch" })]
-          }),
-          ValueStepRead.make({ property: "lib:loanStatus" })
-        ]
+        path: LiftRoute.make({
+          nodes: [
+            NodeStepRead.make({
+              property: "lib:loanOf",
+              direction: "reverse",
+              node: "lib:Loan",
+              fixed: [FixedConceptRead.make({ property: "lib:loanScope", concept: "lib:LoanScopeScheme-branch" })]
+            })
+          ],
+          value: ValueStepRead.make({ property: "lib:loanStatus" })
+        })
       })
     )
   })
@@ -209,9 +215,9 @@ describe("reading a struct", () => {
     const forward = aboutPath([{ property: "lib:loanOf", node: "lib:Loan" }, { property: "lib:loanStatus" }])
     const reading = readKeyMark(S.String.annotateKey(forward).ast)
     assertTrue(MarkReading.guards.path(reading))
-    const [step] = reading.path
+    const [step] = reading.path.nodes
     assertTrue(S.is(NodeStepRead)(step))
-    assertNone(step.reverse)
+    expect(step.direction).toBe("forward")
     expect(step.fixed).toEqual([])
   })
 
@@ -475,7 +481,9 @@ describe("reading marks that are not well formed", () => {
     expect(readSchemaMark(S.String.annotate(empty).ast)).toEqual(missing)
 
     const valueOnly = { path: [{ property: "lib:loanStatus" }] }
-    const expected = PathReading.make({ path: [ValueStepRead.make({ property: "lib:loanStatus" })] })
+    const expected = PathReading.make({
+      path: LiftRoute.make({ nodes: [], value: ValueStepRead.make({ property: "lib:loanStatus" }) })
+    })
     expect(readKeyMark(S.String.annotateKey(valueOnly).ast)).toEqual(expected)
     expect(readSchemaMark(S.String.annotate(valueOnly).ast)).toEqual(expected)
   })
@@ -487,11 +495,13 @@ describe("reading marks that are not well formed", () => {
       { property: "lib:loanStatus" }
     ]
     const expected = PathReading.make({
-      path: [
-        NodeStepRead.make({ property: "lib:loanOf", node: "lib:Book" }),
-        NodeStepRead.make({ property: "lib:loanScope", node: "lib:Loan", reverse: O.some(true) }),
-        ValueStepRead.make({ property: "lib:loanStatus" })
-      ]
+      path: LiftRoute.make({
+        nodes: [
+          NodeStepRead.make({ property: "lib:loanOf", node: "lib:Book" }),
+          NodeStepRead.make({ property: "lib:loanScope", node: "lib:Loan", direction: "reverse" })
+        ],
+        value: ValueStepRead.make({ property: "lib:loanStatus" })
+      })
     })
     expect(readKeyMark(S.String.annotateKey({ path }).ast)).toEqual(expected)
   })
@@ -525,6 +535,46 @@ describe("the no-term reasons, read", () => {
   })
 })
 
+describe("a lift path is read as its node steps and its value step", () => {
+  const reverseStep = { property: "lib:loanOf", node: "lib:Loan", reverse: true as const }
+  const forwardStep = { property: "lib:loanScope", node: "lib:Book" }
+  const valueStep = { property: "lib:loanStatus" }
+  const route = LiftRoute.make({
+    nodes: [
+      NodeStepRead.make({ property: "lib:loanOf", node: "lib:Loan", direction: "reverse" }),
+      NodeStepRead.make({ property: "lib:loanScope", node: "lib:Book" })
+    ],
+    value: ValueStepRead.make(valueStep)
+  })
+
+  const reversed = NodeStepRead.make({ property: "lib:loanOf", node: "lib:Loan", direction: "reverse" })
+  const forward = NodeStepRead.make(forwardStep)
+
+  it.effect(
+    "reads `reverse: true` as reverse and a missing key as forward, and writes them back as authored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(NodeStepRead)
+      yield* asserts.decoding().succeedEffect(reverseStep, reversed)
+      yield* asserts.decoding().succeedEffect(forwardStep, forward)
+      yield* asserts.encoding().succeedEffect(reversed, { ...reverseStep, fixed: [] })
+      yield* asserts.encoding().succeedEffect(forward, { ...forwardStep, fixed: [] })
+    })
+  )
+
+  it.effect(
+    "splits the path and joins it again to the same steps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(LiftRouteFromPath)
+      yield* asserts.decoding().succeedEffect([reverseStep, forwardStep, valueStep], route)
+      yield* asserts
+        .encoding()
+        .succeedEffect(route, [{ ...reverseStep, fixed: [] }, { ...forwardStep, fixed: [] }, valueStep])
+      new TestSchema.Asserts(LiftRoute).arbitrary().verifyGeneration()
+      new TestSchema.Asserts(Direction).arbitrary().verifyGeneration()
+    })
+  )
+})
+
 describe("every reading schema generates only valid values", () => {
   const schemas = {
     NoTermReason,
@@ -534,6 +584,9 @@ describe("every reading schema generates only valid values", () => {
     NodeStepRead,
     ValueStepRead,
     LiftPathRead,
+    Direction,
+    LiftRoute,
+    LiftRouteFromPath,
     TransportNoTermRead,
     RequestNoTermRead,
     ScreenNoTermRead,

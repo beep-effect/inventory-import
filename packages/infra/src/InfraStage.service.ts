@@ -15,8 +15,7 @@ import * as S from "effect/Schema"
 import * as Alchemy from "alchemy"
 import { AlchemyContext } from "alchemy/AlchemyContext"
 
-import type { StagePlan } from "./Stage.schema.ts"
-import { PersonalStageName, StageName } from "./Stage.schema.ts"
+import { PersonalStageName, StageName, StagePlan } from "./Stage.schema.ts"
 import { planFor } from "./StagePlan.rules.ts"
 import { refusedDies } from "./internal/Deployment.config.ts"
 import { $InfraId } from "./internal/identity.ts"
@@ -101,7 +100,7 @@ export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`Infr
   static readonly plan = Effect.gen(function* () {
     const stage = yield* Alchemy.Stage
     const plan = yield* refusedDies(planFor(stage))
-    if (!plan.deployed) return yield* Effect.die(StageNotDeployed.make({ stage: plan.stage }))
+    if (StagePlan.guards.personal(plan)) return yield* Effect.die(StageNotDeployed.make({ stage: plan.stage }))
     return plan
   }).pipe(Effect.withSpan("InfraStage.plan"))
 
@@ -113,7 +112,7 @@ export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`Infr
     const stage = yield* Alchemy.Stage
     const { dev } = yield* AlchemyContext
     const plan = yield* refusedDies(planFor(stage))
-    if (plan.deployed || !dev) return yield* Effect.die(NotOnThisMachine.make({ stage: plan.stage }))
+    if (!StagePlan.guards.personal(plan) || !dev) return yield* Effect.die(NotOnThisMachine.make({ stage: plan.stage }))
     return plan
   }).pipe(Effect.withSpan("InfraStage.personal"))
 

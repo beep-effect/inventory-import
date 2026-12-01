@@ -25,7 +25,7 @@ import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/Peo
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { AccessMemoryRef, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef, MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
@@ -355,8 +355,7 @@ describe("people", () => {
           MemoryMembership.make({
             ...dana,
             member: Member.make({ ...dana.member, role: "editor" }),
-            removed: true,
-            userId: O.none()
+            link: MembershipLink.cases.removed.make({})
           })
         )
         const directory = yield* MemberDirectory
@@ -395,7 +394,7 @@ describe("people", () => {
         const state = yield* Ref.get(ref)
         assertSome(
           A.findFirst(state.memberships, (row) => row.member.id === marcus.member.id),
-          MemoryMembership.make({ ...marcus, removed: true, userId: O.none() })
+          MemoryMembership.make({ ...marcus, link: MembershipLink.cases.removed.make({}) })
         )
         const actor = yield* actorOf(O.some(signedIn({ ...marcusAccount, active: dana.member.organizationId })))
         expect(actor.id).toBe(added.memberId)

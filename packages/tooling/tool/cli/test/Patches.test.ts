@@ -550,6 +550,29 @@ describe("patches prove", () => {
     })
   )
 
+  it.effect(
+    "works in a folder of its own and removes only that, leaving another run's copies where they are",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const left = yield* inTree(
+        two(header("1.0.0", {}) + otherDiff("x", "y"), {
+          "node_modules/left/other.js": otherSays("y"),
+          "packages/patches/test/left/SaysB.test.ts": expects("b", {}),
+          // Another run of the proof, still going: its copy is in a folder of its own beside this run's.
+          ".scratch/patch-proof/run-other/left/01-says-b/kept.txt": "another run's copy"
+        }),
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const lines = yield* proved
+          const folder = repo.join(repo.root, ".scratch/patch-proof")
+          const entries = yield* repo.entries(folder)
+          return { lines, names: A.map(entries, (entry) => entry.name) }
+        })
+      )
+      expect(left.lines).toContain("err: patches:prove failed: 1 patch not shown to be needed")
+      expect(left.names).toEqual(["run-other"])
+    })
+  )
+
   const onTop = header("1.0.0", { fields: { Test: "test/left/second/SaysC.test.ts" } }) + diff("b", "c")
 
   it.effect(

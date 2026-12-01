@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -9,7 +10,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { RepoError } from "../src/Cli.errors.ts"
+import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
@@ -304,6 +305,61 @@ describe("deps update", () => {
       })
       // The root's install was made from the workspaces only.
       expect(result.lock).not.toContain("scratchpad")
+    })
+  )
+
+  it.effect.each([
+    {
+      case: "cannot start",
+      install: Effect.andThen(lockOf, RepoError.make({ path: "bun", message: "bun could not be started" })),
+      ended: Cause.hasFails
+    },
+    { case: "is interrupted", install: Effect.andThen(lockOf, Effect.interrupt), ended: Cause.hasInterruptsOnly }
+  ])(
+    "an install that $case after the files were written puts every file back, the lockfile too",
+    Effect.fnUntraced(function* ({ install, ended }): Effect.fn.Return<void, ReadonlyArray<DepsFinding> | RepoError> {
+      const packages: PackageManager = {
+        newest: registry(newest, {}).newest,
+        install: Effect.as(install, { code: 0, output: "" })
+      }
+      const after = yield* inTree(
+        tree(),
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          // How the run ended: the install's own failure, or its interruption, never a success.
+          const cause = yield* depsUpdate("write", packages).pipe(Effect.sandbox, Effect.flip)
+          const read = (file: string) => repo.text(repo.join(repo.root, file))
+          const kernel = yield* read("packages/kernel/package.json")
+          const readme = yield* read("README.md")
+          const lock = yield* read("bun.lock")
+          return { cause, kernel, readme, lock }
+        })
+      )
+      assertTrue(ended(after.cause), "the run did not end as its install did")
+      expect(after.kernel).toBe(manifest("4.1.4", "^5.1.0", {}))
+      expect(after.readme).toBe("Effect 4.1.4\n")
+      expect(after.lock).toBe("the lockfile before\n")
+    })
+  )
+
+  it.effect(
+    "a lockfile there was none of before is removed when the install fails, not left half made",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const files = R.remove(tree(), "bun.lock")
+      const after = yield* inTree(
+        files,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const report = yield* Effect.map(
+            depsUpdate("write", registry(newest, { installCode: 1 })),
+            render(depsSentence)
+          )
+          const lock = yield* repo.exists(repo.join(repo.root, "bun.lock"))
+          return { report, lock }
+        })
+      )
+      expect(after.report.failed).toBe(true)
+      expect(after.lock).toBe(false)
     })
   )
 

@@ -6,7 +6,8 @@
 
 import * as S from "effect/Schema"
 
-import { ModelTrouble } from "./OpenRouter.schema.ts"
+import type { ModelTrouble } from "./OpenRouter.schema.ts"
+import { Trouble } from "./OpenRouter.schema.ts"
 import { $OpenrouterId } from "./internal/identity.ts"
 
 const $I = $OpenrouterId.create("OpenRouterError")
@@ -21,12 +22,7 @@ export class ModelUnavailable extends S.TaggedError<ModelUnavailable, { readonly
   $I`ModelUnavailable`
 )(
   "ModelUnavailable",
-  {
-    trouble: ModelTrouble.pipe(S.annotateKey({ description: "Which of the five troubles it is" })),
-    retryable: S.Boolean.pipe(
-      S.annotateKey({ description: "True when trying again later may work (busy, down, too slow)" })
-    )
-  },
+  Trouble.fields,
   $I.annoteError<ModelUnavailable>("ModelUnavailable", { description: "No model could answer" })
 ) {}
 

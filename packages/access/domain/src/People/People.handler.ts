@@ -21,7 +21,8 @@ import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
-import { Said } from "../internal/peopleAudit.ts"
+import type { Said } from "../internal/peopleAudit.ts"
+import { PeopleChange, saidOf } from "../internal/peopleAudit.ts"
 import { alreadyMember, noAccount } from "./AddPerson.rules.ts"
 import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
 import type { PeopleStoreShape } from "./PeopleStore.port.ts"
@@ -89,7 +90,7 @@ export const addPerson = Effect.fnUntraced(function* (
   const member = yield* random.uuidV4()
   const audit = yield* auditLine(
     actor,
-    Said.make({ action: "Added a person", detail: `${account.value.name} as ${command.role}` })
+    saidOf(PeopleChange.cases.added.make({ name: account.value.name, role: command.role }))
   )
   const write = yield* store.add(
     AddPersonWrite.make({ member: MemberId.make(member), account: account.value, role: command.role, audit })
@@ -148,7 +149,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   const before = yield* personNamed(store, { organization: actor.organizationId, member: change.member })
   const audit = yield* auditLine(
     actor,
-    Said.make({ action: "Changed a role", detail: `${before.name}: ${before.role} to ${change.command.role}` })
+    saidOf(PeopleChange.cases.roleChanged.make({ name: before.name, from: before.role, to: change.command.role }))
   )
   const write = yield* store.setRole(
     SetRoleWrite.make({
@@ -185,7 +186,7 @@ export const removePerson = Effect.fnUntraced(function* (
   const before = yield* personNamed(store, { organization: actor.organizationId, member })
   const audit = yield* auditLine(
     actor,
-    Said.make({ action: "Removed a person", detail: `${before.name} (${before.role})` })
+    saidOf(PeopleChange.cases.removed.make({ name: before.name, role: before.role }))
   )
   const write = yield* store.remove(RemovePersonWrite.make({ member, audit }))
   return yield* RemoveWrite.match(write, {

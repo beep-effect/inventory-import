@@ -255,6 +255,16 @@ export const stripJsonc = (text: string): string => {
   return Str.replace(/,(\s*[}\]])/g, "$1")(stripped)
 }
 
+/** At most this many characters of a tool's standard error go into a refusal. */
+const stderrShown = 500
+
+/** What a tool said on standard error, trimmed and cut short, as a clause: nothing when it said nothing. */
+const saidOnError = (stderr: string): string => {
+  const said = Str.trim(stderr)
+  if (Str.isEmpty(said)) return ""
+  return Str.length(said) > stderrShown ? `: ${Str.slice(0, stderrShown)(said)}...` : `: ${said}`
+}
+
 const byCountThenName = Order.combine(
   Order.mapInput(Order.flip(Order.Number), (entry: readonly [string, ReadonlyArray<Finding>]) => entry[1].length),
   Order.mapInput(Order.String, (entry: readonly [string, ReadonlyArray<Finding>]) => entry[0])
@@ -417,13 +427,18 @@ export const strict: {
       "--lspconfig",
       lspconfig
     ])
-    const report = Str.isEmpty(Str.trim(answer.stdout))
-      ? { diagnostics: A.empty<Finding>() }
-      : yield* S.decodeEffect(S.fromJsonString(Diagnostics))(answer.stdout).pipe(
-          Effect.mapError((cause) =>
-            RepoError.make({ path: tsgo, message: `the diagnostics report could not be read: ${cause.message}` })
-          )
-        )
+    // A clean project still prints a report with no diagnostics: no report at all means the tool could not check.
+    if (Str.isEmpty(Str.trim(answer.stdout))) {
+      return yield* RepoError.make({
+        path: tsgo,
+        message: `the diagnostics tool printed no report (exit ${answer.code})${saidOnError(answer.stderr)}, so the findings are not known: fix what it says and run it again`
+      })
+    }
+    const report = yield* S.decodeEffect(S.fromJsonString(Diagnostics))(answer.stdout).pipe(
+      Effect.mapError((cause) =>
+        RepoError.make({ path: tsgo, message: `the diagnostics report could not be read: ${cause.message}` })
+      )
+    )
     const inOwn = (finding: Finding): boolean => {
       const path = repo.relative(finding.file, repo.cwd)
       return (

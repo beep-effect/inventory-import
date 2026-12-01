@@ -29,6 +29,8 @@ import {
   OffReason,
   ReportedTokenCount,
   ReportedTokenTotals,
+  Trouble,
+  isFallbackOf,
   modelAccessOf,
   modelStatusOf
 } from "@beep/openrouter/OpenRouterModel"
@@ -61,6 +63,7 @@ describe("every schema generates only valid values", () => {
   generatesOnlyValid(ModelUnavailable, "ModelUnavailable")
   generatesOnlyValid(ModelStatus, "ModelStatus")
   generatesOnlyValid(ModelTrouble, "ModelTrouble")
+  generatesOnlyValid(Trouble, "Trouble")
   generatesOnlyValid(ModelPrompt, "ModelPrompt")
   generatesOnlyValid(providerCodecs.costUsd, "ProviderCostUsd")
   generatesOnlyValid(providerCodecs.errorBody, "ProviderErrorBody")
@@ -70,6 +73,26 @@ describe("every schema generates only valid values", () => {
   generatesOnlyValid(ModelAnswered, "ModelAnswered")
   generatesOnlyValid(ModelPolicy, "ModelPolicy")
   generatesOnlyValid(OpenRouterSettings, "OpenRouterSettings")
+})
+
+describe("a trouble", () => {
+  it.effect(
+    "is the kind and the retry that ModelUnavailable carries, on the same wire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const busy = Trouble.make({ trouble: "busy", retryable: true })
+      yield* new TestSchema.Asserts(Trouble).decoding().succeedEffect({ trouble: "busy", retryable: true }, busy)
+      const wire = yield* S.encodeEffect(ModelUnavailable)(ModelUnavailable.make(busy))
+      expect(wire).toMatchObject({ trouble: "busy", retryable: true })
+    })
+  )
+})
+
+describe("a fallback", () => {
+  it("is a model whose reported name starts with a fallback's id", () => {
+    const fallbacks = [ModelId.make("openai/gpt-4o-mini")]
+    expect(isFallbackOf(ModelName.make("openai/gpt-4o-mini-2024-07-18"), fallbacks)).toBe(true)
+    expect(isFallbackOf(ModelName.make("anthropic/claude"), fallbacks)).toBe(false)
+  })
 })
 
 describe("the provider's cost", () => {
