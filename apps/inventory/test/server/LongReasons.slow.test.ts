@@ -55,6 +55,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -188,7 +189,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   const member = yield* models.catalogMember
   const headers = { [actingAsHeader]: memberId }
   const history = yield* member.ImportStatus.list(uploaded.id, { headers }).pipe(Effect.orDie)
-  const written = A.findLast(history.entries, ({ event }) => event._tag === "ItemsWritten")
+  const written = A.findLast(history.entries, ({ event }) => S.is(ItemsWritten.Event)(event))
   assertTrue(O.isSome(written), "expected the model to record ItemsWritten")
   // The receipt names the import's own stream (`Import/<id>`), not the view's (`ImportStatus/<id>`, which the view's
   // envelope carries: given that, nothing is waited for). `ImportStatus` keeps every event of the import in order, so
