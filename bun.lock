@@ -26,6 +26,7 @@
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
         "@base-ui/react": "catalog:",
         "@beep/better-auth": "workspace:*",
+        "@beep/browser": "workspace:*",
         "@beep/csv": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/observability": "workspace:*",
@@ -196,6 +197,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/better-auth": "workspace:*",
+        "@beep/browser": "workspace:*",
         "@beep/identity": "workspace:*",
         "@effect/atom-react": "catalog:",
         "@inventory/access-contract": "workspace:*",
@@ -281,6 +283,7 @@
       "name": "@inventory/catalog-web",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/browser": "workspace:*",
         "@beep/csv": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/unsafe-assert": "workspace:*",
@@ -320,6 +323,7 @@
       "name": "@inventory/client",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/browser": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "effect": "catalog:",
         "sonner": "catalog:",
@@ -394,6 +398,20 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/browser/browser": {
+      "name": "@beep/browser",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -553,6 +571,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@base-ui/react": "catalog:",
+        "@beep/browser": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/unsafe-assert": "workspace:*",
         "@dnd-kit/core": "catalog:",
@@ -678,6 +697,7 @@
       "name": "@inventory/review",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/browser": "workspace:*",
         "@beep/csv": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
@@ -888,6 +908,8 @@
     "@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
     "@beep/better-auth": ["@beep/better-auth@workspace:packages/drivers/better-auth"],
+
+    "@beep/browser": ["@beep/browser@workspace:packages/foundation/browser/browser"],
 
     "@beep/csv": ["@beep/csv@workspace:packages/foundation/modeling/csv"],
 

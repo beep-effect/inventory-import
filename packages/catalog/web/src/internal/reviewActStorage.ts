@@ -10,8 +10,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { BrowserStorage } from "@beep/browser/Storage.browser"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { BrowserStorage } from "@inventory/client/Storage"
 import { RequestId } from "@inventory/kernel/Ids"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { progressKey } from "@inventory/review/SavedProgress"

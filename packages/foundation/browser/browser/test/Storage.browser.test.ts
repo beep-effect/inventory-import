@@ -10,9 +10,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import { browserStorage, sharedStorage, tabStorage } from "@beep/browser/Storage.browser"
 import { throwInTest } from "@beep/test-throw"
-
-import { browserStorage, sharedStorage, tabStorage } from "@inventory/client/Storage"
 
 /** A storage that keeps what it is given, and refuses whatever `refuse` names. */
 const storageThat = (refuse: { readonly reads?: boolean; readonly writes?: boolean }): Storage => {

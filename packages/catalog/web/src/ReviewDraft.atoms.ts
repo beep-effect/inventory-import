@@ -24,6 +24,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
+
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
@@ -43,7 +45,7 @@ import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { apiNow, nextMicrotask, onceEnded, perKey, registryOf } from "@inventory/client/Api"
+import { apiNow, nextMicrotask, onceEnded, registryOf } from "@inventory/client/Api"
 import { askWhoIsSignedIn, member, onceSignedInKnown } from "@inventory/client/MemberAtoms"
 import { failureOf, isTransient, sayError, toastError } from "@inventory/client/SayError"
 import { thisTab } from "@inventory/client/TabAtoms"

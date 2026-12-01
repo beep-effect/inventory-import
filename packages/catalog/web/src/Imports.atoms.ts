@@ -22,6 +22,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
+
 import type { ImportView, OpenImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
@@ -32,7 +34,7 @@ import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
-import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"
+import { apiRuntime, invalidate } from "@inventory/client/Api"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import type { Prediction } from "@inventory/client/Model"
 import { Commit } from "@inventory/client/Model"

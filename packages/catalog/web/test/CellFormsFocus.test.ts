@@ -5,7 +5,8 @@
  * `onDone`) and Save is pressed through the definition's `press` atom, as the popover's `useSave` presses it. Node has
  * no document, so where the popover is drawn is a stand-in: its first marked box is the first box in drawing order
  * that TanStack holds a problem for, and focusing it is written down. The Review step's waiting row is held here too:
- * it keeps focus when the confirm dialog closes (`restoreReviewFocus`), against a stand-in document.
+ * it keeps focus when the confirm dialog closes (`focusReturned`, given the Import button's mark and one second, as
+ * the step gives them), against a stand-in document.
  *
  * @packageDocumentation
  */
@@ -23,6 +24,8 @@ import * as TestClock from "effect/testing/TestClock"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
 
+import { focusReturned } from "@beep/browser/Focus.browser"
+
 import type { DimensionsDraft } from "@inventory/catalog-web/CellDrafts"
 import { VendorDraft } from "@inventory/catalog-web/CellDrafts"
 import { drawnIn } from "@inventory/form/FormHook"
@@ -30,7 +33,6 @@ import { drawnIn } from "@inventory/form/FormHook"
 import { dimensionsForm } from "../src/Dimensions.form.ts"
 import type { VendorsValues } from "../src/Vendors.form.ts"
 import { vendorsForm } from "../src/Vendors.form.ts"
-import { restoreReviewFocus } from "../src/internal/browser.ts"
 /** The boxes of the dimensions popover, as it draws them: Length, Width, Height, then Unit. */
 const dimensionsBoxes = ["length", "width", "height", "unit"] as const
 
@@ -204,7 +206,10 @@ describe("focus on the Review step when the confirm dialog closes", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const restore = yield* focusEvents()
       const row = vi.fn()
-      const handoff = yield* Effect.forkScoped(restoreReviewFocus(row), { startImmediately: true })
+      const handoff = yield* Effect.forkScoped(
+        focusReturned({ marked: "data-import-button", move: row, within: Duration.seconds(1) }),
+        { startImmediately: true }
+      )
       restore(true)
       const result = yield* Fiber.join(handoff)
       expect(result).toEqual(O.some(undefined))
@@ -218,7 +223,10 @@ describe("focus on the Review step when the confirm dialog closes", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const restore = yield* focusEvents()
       const row = vi.fn()
-      const handoff = yield* Effect.forkScoped(restoreReviewFocus(row), { startImmediately: true })
+      const handoff = yield* Effect.forkScoped(
+        focusReturned({ marked: "data-import-button", move: row, within: Duration.seconds(1) }),
+        { startImmediately: true }
+      )
       yield* TestClock.adjust(Duration.seconds(1))
       const result = yield* Fiber.join(handoff)
       expect(result).toEqual(O.none())
@@ -232,7 +240,10 @@ describe("focus on the Review step when the confirm dialog closes", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const restore = yield* focusEvents()
       const row = vi.fn()
-      const handoff = yield* Effect.forkScoped(restoreReviewFocus(row), { startImmediately: true })
+      const handoff = yield* Effect.forkScoped(
+        focusReturned({ marked: "data-import-button", move: row, within: Duration.seconds(1) }),
+        { startImmediately: true }
+      )
       yield* TestClock.adjust(Duration.millis(100))
       restore(false)
       restore(true)

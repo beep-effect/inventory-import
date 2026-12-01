@@ -11,11 +11,11 @@ import * as O from "effect/Option"
 import * as React from "react"
 import * as ReactDOMClient from "react-dom/client"
 
+import { installPageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import { modelSentences } from "@inventory/catalog-web/AnsweredByWords"
 import { prefetchChunk } from "@inventory/client/Chunk"
-import { installPageRuntime } from "@inventory/client/PageRuntime"
 import { installFailureReporting, installTroubleSentences } from "@inventory/client/SayError"
-import { installPageRuntime as installUiRuntime } from "@inventory/ui/PageRuntime"
 
 import { appRuntime } from "@/lib/Api.runtime"
 import { failureReporting } from "@/lib/Failures.browser"
@@ -35,9 +35,8 @@ if (import.meta.env.DEV) {
 installTroubleSentences(modelSentences)
 
 // Work that is not an atom's (a timer, a chunk fetched ahead, a file handed over) runs on the page's one runtime, in
-// the web packages and in the UI packages alike: each family reaches it through its own holder.
+// the web packages and in the UI packages alike: every package reaches it through @beep/browser's one holder.
 installPageRuntime(appRuntime)
-installUiRuntime(appRuntime)
 
 // A failure that is said is logged on the page's runtime, and a defect is reported under a trace of its own.
 installFailureReporting(failureReporting)

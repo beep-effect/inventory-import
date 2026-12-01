@@ -12,6 +12,8 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
+import { parameter } from "@beep/browser/Dom.browser"
+
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
@@ -22,7 +24,6 @@ import { createDataTableConfig } from "@inventory/ui/components/data-table/data-
 
 import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
-import { parameter } from "./internal/browser.ts"
 
 /**
  * What the Items table can be sorted and filtered by, and how its state reads in the address

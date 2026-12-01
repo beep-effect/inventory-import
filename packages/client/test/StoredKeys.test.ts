@@ -15,9 +15,10 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { afterEach, vi } from "vitest"
 
+import { browserStorage } from "@beep/browser/Storage.browser"
+
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
 import type { LockAsked } from "@inventory/client/Locks"
-import { browserStorage } from "@inventory/client/Storage"
 import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
 
 import { settle } from "./TestWorld.fixture"

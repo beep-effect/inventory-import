@@ -46,6 +46,7 @@ import { vi } from "vitest"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthRefused, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { SignInFeatures, SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
@@ -65,7 +66,6 @@ import {
   signInForm,
   signUpForm
 } from "@inventory/access-web/SignInForm"
-import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 import { Problems, noProblems, plainSentence, saidOfForm } from "@inventory/form/Form"
 import { drawnIn } from "@inventory/form/FormHook"
 import { Invariant } from "@inventory/kernel/Invariant"

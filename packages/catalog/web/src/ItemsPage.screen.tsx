@@ -21,6 +21,8 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { ArrowDownUp, ListFilter } from "lucide-react"
 import * as React from "react"
 
+import { perKey } from "@beep/browser/PerKey.runtime"
+
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
@@ -29,7 +31,7 @@ import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/valu
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
-import { answerOf, apiNow, perKey, registryOf } from "@inventory/client/Api"
+import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
 import { loadChunk } from "@inventory/client/Chunk"
 import { member } from "@inventory/client/MemberAtoms"
 import { sayError } from "@inventory/client/SayError"

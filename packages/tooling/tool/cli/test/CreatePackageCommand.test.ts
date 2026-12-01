@@ -52,7 +52,7 @@ layer(TestLayer)((it) => {
     ],
     [
       ["money", "--family", "foundation", "--kind", "bogus"],
-      'Invalid value for flag --kind: "bogus". Expected: "modeling" | "primitive" | "testing" | "typing"'
+      'Invalid value for flag --kind: "bogus". Expected: "browser" | "modeling" | "primitive" | "testing" | "typing"'
     ],
     [["pricing", "--family", "bogus"], 'Invalid value for flag --family: "bogus"'],
     [
