@@ -7,7 +7,6 @@
 
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -139,12 +138,28 @@ export const changeBasis = Change.changeBasis
 /** How sure a proposal's source was; none for a value the person typed. */
 export const changeConfidence = Change.changeConfidence
 
+/** The words `importChange.how` has always held, one for each way a change came to stand. */
+export const ChangeHowWords = LiteralKit([
+  "applied by a rule",
+  "accepted a proposal",
+  "typed or chose a value"
+]).annotate({
+  identifier: "ChangeHowWords",
+  description: "How a change came to stand, in the words the importChange table stores"
+})
+/** The decoded value of `ChangeHowWords`. */
+export type ChangeHowWords = typeof ChangeHowWords.Type
+/** The encoded value of `ChangeHowWords`, written out. */
+export declare namespace ChangeHowWords {
+  export type Encoded = "applied by a rule" | "accepted a proposal" | "typed or chose a value"
+}
+
 /** The words `importChange.how` has always held for each case, and the activity view shows where there is no basis. */
 export const changeHowWords = {
   appliedByRule: "applied by a rule",
   acceptedProposal: "accepted a proposal",
   typed: "typed or chose a value"
-} as const satisfies Record<ChangeHow, string>
+} as const satisfies Record<ChangeHow, ChangeHowWords>
 
 /** A change as the columns of `importChange` store it; `basis` and `confidence` are null for a typed value. */
 export type StoredChange = {
@@ -152,7 +167,7 @@ export type StoredChange = {
   readonly from: string
   readonly to: string
   readonly source: ChangeSource
-  readonly how: (typeof changeHowWords)[ChangeHow]
+  readonly how: ChangeHowWords
   readonly basis: O.Option<string>
   readonly confidence: O.Option<Confidence>
 }
@@ -163,8 +178,6 @@ export type StoredChange = {
  */
 const unrecordedBasis = ""
 
-const changeHowFromWords = R.mapEntries(changeHowWords, (words, how) => [words, how])
-
 /** The change the stored columns say. */
 export const changeFromStored = (stored: StoredChange): Change => {
   const core = { field: stored.field, from: stored.from, to: stored.to }
@@ -172,10 +185,10 @@ export const changeFromStored = (stored: StoredChange): Change => {
     basis: O.match(stored.basis, { onNone: () => unrecordedBasis, onSome: identity }),
     confidence: stored.confidence
   }
-  return ChangeHow.match(changeHowFromWords[stored.how], {
-    typed: () => TypedValue.make(core),
-    appliedByRule: () => AppliedByRule.make({ ...core, ...said }),
-    acceptedProposal: () =>
+  return ChangeHowWords.match(stored.how, {
+    "typed or chose a value": () => TypedValue.make(core),
+    "applied by a rule": () => AppliedByRule.make({ ...core, ...said }),
+    "accepted a proposal": () =>
       AcceptedProposal.make({ ...core, source: stored.source === "model" ? "model" : "rule", ...said })
   })
 }

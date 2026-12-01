@@ -20,6 +20,7 @@ import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { accessServices } from "@inventory/access-host/Host"
 import { Sessions } from "@inventory/access-host/SessionIdentity"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const app: {
   (
@@ -46,7 +47,7 @@ const answer = Effect.flatMap(Sessions, (sessions) => sessions.state(new Headers
 layer(app({ production: false }, {}))("a development build", (it) => {
   it.effect(
     "offers the test accounts the database holds (none here) and skips the breach check",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Sessions> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Sessions> {
       const state = yield* answer
       expect(state.status).toBe("signed-out")
       assertSome(
@@ -61,7 +62,7 @@ layer(app({ production: false }, {}))("a development build", (it) => {
 layer(app({ production: true }, {}))("a production build", (it) => {
   it.effect(
     "offers no test accounts and checks new passwords against known breaches",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Sessions> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Sessions> {
       const state = yield* answer
       assertNone(state.features.testAccounts)
       expect(state.features.pwnedPasswordCheck).toBe(true)
@@ -72,7 +73,7 @@ layer(app({ production: true }, {}))("a production build", (it) => {
 layer(app({ production: true }, { TEST_ACCOUNTS: "true", PWNED_PASSWORD_CHECK: "false" }))("the settings", (it) => {
   it.effect(
     "win over the build's defaults",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Sessions> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Sessions> {
       const state = yield* answer
       assertSome(
         O.map(state.features.testAccounts, (offer) => offer.accounts),

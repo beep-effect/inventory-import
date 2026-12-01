@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
@@ -18,8 +17,10 @@ import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailSto
 import { Activity } from "@inventory/kernel/Activity"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $AccessHostId } from "./internal/identity.ts"
+import { readRefused } from "./internal/storage.ts"
 
 const $I = $AccessHostId.create("AuditTrailStore")
 
@@ -54,19 +55,20 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
 
     const recent: AuditTrailStoreShape["recent"] = Effect.fn("Activities.recent")(function* (
       organization: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<Activity>, SqlError.SqlError | S.SchemaError> {
-      return yield* findRecent(organization)
-    }, Effect.orDie)
+    ): Effect.fn.Return<ReadonlyArray<Activity>, StorageUnavailable> {
+      return yield* findRecent(organization).pipe(readRefused("Activities.recent"))
+    })
     const count: AuditTrailStoreShape["count"] = Effect.fn("Activities.count")(function* (
       organization: OrganizationId
-    ): Effect.fn.Return<number, SqlError.SqlError | S.SchemaError> {
+    ): Effect.fn.Return<number, StorageUnavailable> {
       const row = yield* countOf(organization).pipe(
         Effect.catchTag("NoSuchElementError", () =>
           Effect.die(Invariant.make({ message: "COUNT(*) returned no activity count row" }))
-        )
+        ),
+        readRefused("Activities.count")
       )
       return row.n
-    }, Effect.orDie)
+    })
     return AuditTrailStore.of({ recent, count })
   })
 )

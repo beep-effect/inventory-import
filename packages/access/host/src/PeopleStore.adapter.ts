@@ -29,10 +29,12 @@ import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.
 import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
 import { auditLine } from "./internal/auditLine.ts"
 import { $AccessHostId } from "./internal/identity.ts"
+import { readRefused, writeRefused } from "./internal/storage.ts"
 
 const $I = $AccessHostId.create("PeopleStore")
 
@@ -164,24 +166,27 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
     const find: PeopleStoreShape["find"] = Effect.fn("People.one")(function* (scope: {
       readonly organization: OrganizationId
       readonly member: MemberId
-    }): Effect.fn.Return<O.Option<Person>> {
+    }): Effect.fn.Return<O.Option<Person>, StorageUnavailable> {
       // Checked when the query encodes it, as before.
       return yield* findOne(Scope.make({ org: scope.organization, id: scope.member }, { disableChecks: true })).pipe(
-        Effect.orDie
+        readRefused("People.one")
       )
     })
 
     const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
       organization: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<Person>> {
-      return yield* findAll(organization).pipe(Effect.orDie)
+    ): Effect.fn.Return<ReadonlyArray<Person>, StorageUnavailable> {
+      return yield* findAll(organization).pipe(readRefused("People.list"))
     })
     const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("People.accountByEmail")(function* (
       email: AccountEmail
-    ): Effect.fn.Return<O.Option<Account>> {
-      return yield* findUser(email).pipe(Effect.orDie)
+    ): Effect.fn.Return<O.Option<Account>, StorageUnavailable> {
+      return yield* findUser(email).pipe(readRefused("People.accountByEmail"))
     })
-    const add: PeopleStoreShape["add"] = Effect.fn("People.add")(function* (write): Effect.fn.Return<AddWrite> {
+    const add: PeopleStoreShape["add"] = Effect.fn("People.add")(function* (write): Effect.fn.Return<
+      AddWrite,
+      StorageUnavailable
+    > {
       const org = write.audit.organizationId
       const [inserted] = yield* batch([
         insertMember({
@@ -193,9 +198,11 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
           at: write.audit.createdAt
         }),
         addedLine({ line: write.audit, member: write.member })
-      ]).pipe(Effect.orDie)
+      ]).pipe(writeRefused("People.add"))
       if (A.isReadonlyArrayEmpty(inserted)) {
-        const existing = yield* findMembership({ org, userId: write.account.userId }).pipe(Effect.orDie)
+        const existing = yield* findMembership({ org, userId: write.account.userId }).pipe(
+          readRefused("People.membership")
+        )
         return AddWrite.cases.alreadyMember.make({ existing })
       }
       const person = yield* find({ organization: org, member: write.member })
@@ -205,35 +212,37 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         onSome: (added): AddWrite => AddWrite.cases.added.make({ person: added })
       })
     })
-    const setRole: PeopleStoreShape["setRole"] = Effect.fn("People.setRole")(
-      function* (write): Effect.fn.Return<RoleWrite> {
-        const org = write.audit.organizationId
-        const [updated] = yield* batch([
-          updateRole({ org, member: write.member, role: write.role }),
-          roleLine(write.role, write.before)({ line: write.audit, member: write.member })
-        ]).pipe(Effect.orDie)
-        const person = yield* find({ organization: org, member: write.member })
-        if (O.isNone(person)) return RoleWrite.cases.missing.make({})
-        return A.isReadonlyArrayEmpty(updated)
-          ? RoleWrite.cases.lastAdmin.make({})
-          : RoleWrite.cases.changed.make({ person: person.value })
-      }
-    )
-    const remove: PeopleStoreShape["remove"] = Effect.fn("People.remove")(
-      function* (write): Effect.fn.Return<RemoveWrite> {
-        const org = write.audit.organizationId
-        const [, unlinked] = yield* batch([
-          // The audit line first, under the same condition as the removal, so it is written only if the removal is.
-          removedLine({ line: write.audit, member: write.member }),
-          // The row stays: the audit trail and the imports this person made point at it. Unlinking the account
-          // ends their access at once; the stamp keeps them out of every list.
-          unlinkMember({ org, member: write.member, at: write.audit.createdAt })
-        ]).pipe(Effect.orDie)
-        if (A.isReadonlyArrayNonEmpty(unlinked)) return RemoveWrite.cases.removed.make({})
-        const still = yield* find({ organization: org, member: write.member })
-        return O.isSome(still) ? RemoveWrite.cases.lastAdmin.make({}) : RemoveWrite.cases.missing.make({})
-      }
-    )
+    const setRole: PeopleStoreShape["setRole"] = Effect.fn("People.setRole")(function* (write): Effect.fn.Return<
+      RoleWrite,
+      StorageUnavailable
+    > {
+      const org = write.audit.organizationId
+      const [updated] = yield* batch([
+        updateRole({ org, member: write.member, role: write.role }),
+        roleLine(write.role, write.before)({ line: write.audit, member: write.member })
+      ]).pipe(writeRefused("People.setRole"))
+      const person = yield* find({ organization: org, member: write.member })
+      if (O.isNone(person)) return RoleWrite.cases.missing.make({})
+      return A.isReadonlyArrayEmpty(updated)
+        ? RoleWrite.cases.lastAdmin.make({})
+        : RoleWrite.cases.changed.make({ person: person.value })
+    })
+    const remove: PeopleStoreShape["remove"] = Effect.fn("People.remove")(function* (write): Effect.fn.Return<
+      RemoveWrite,
+      StorageUnavailable
+    > {
+      const org = write.audit.organizationId
+      const [, unlinked] = yield* batch([
+        // The audit line first, under the same condition as the removal, so it is written only if the removal is.
+        removedLine({ line: write.audit, member: write.member }),
+        // The row stays: the audit trail and the imports this person made point at it. Unlinking the account
+        // ends their access at once; the stamp keeps them out of every list.
+        unlinkMember({ org, member: write.member, at: write.audit.createdAt })
+      ]).pipe(writeRefused("People.remove"))
+      if (A.isReadonlyArrayNonEmpty(unlinked)) return RemoveWrite.cases.removed.make({})
+      const still = yield* find({ organization: org, member: write.member })
+      return O.isSome(still) ? RemoveWrite.cases.lastAdmin.make({}) : RemoveWrite.cases.missing.make({})
+    })
     return PeopleStore.of({ find, list, accountByEmail, add, setRole, remove })
   })
 )

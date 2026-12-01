@@ -28,6 +28,7 @@ import type { ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assist
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelCallsUsedUp, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
@@ -57,7 +58,13 @@ layer(TestApp)("the table assistant with no AI key", (it) => {
     "the rules answer the plain cases, say that they did, and write nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      | S.SchemaError
+      | NotSignedIn
+      | StorageUnavailable
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
       TestApiNeeds<"activity" | "assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["assistant", "activity"])
@@ -126,7 +133,13 @@ layer(
     "the model's answer is checked, names the model and what it could not do, and is audited per organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      | S.SchemaError
+      | NotSignedIn
+      | StorageUnavailable
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
       TestApiNeeds<"activity" | "assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["assistant", "activity"])
@@ -165,7 +178,13 @@ layer(
     "the answer is refused whole, with a sentence and the model's name",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      | S.SchemaError
+      | NotSignedIn
+      | StorageUnavailable
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
       TestApiNeeds<"assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["assistant"])
@@ -193,7 +212,13 @@ layer(TestApp)("the table assistant filling a table's search box, with no AI key
     "the rules put the words after find into the search box, and only where there is one",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | NotSignedIn | BadRequestProblem | InternalServerErrorProblem | CrossSiteRequest | HttpClientError,
+      | S.SchemaError
+      | NotSignedIn
+      | StorageUnavailable
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
       TestApiNeeds<"assistant">
     > {
       const client = yield* HttpApiTest.groups(Api, ["assistant"])
@@ -218,6 +243,7 @@ layer(testAppWith(answering({ changes: [{ kind: "search", text: "  steel bracket
         void,
         | S.SchemaError
         | NotSignedIn
+        | StorageUnavailable
         | BadRequestProblem
         | InternalServerErrorProblem
         | CrossSiteRequest
@@ -259,6 +285,7 @@ layer(testAppWith(answering({ changes: [{ kind: "sort", column: "name", directio
         | S.SchemaError
         | AiCheck
         | NotSignedIn
+        | StorageUnavailable
         | BadRequestProblem
         | InternalServerErrorProblem
         | CrossSiteRequest
