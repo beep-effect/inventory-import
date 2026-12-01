@@ -22,10 +22,11 @@ import * as NetAddress from "effect/net/NetAddress"
 import type { Browser } from "playwright-core"
 import { chromium } from "playwright-core"
 
+import type { Running } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import type { CommandFailed, ToolUnstarted } from "../../Cli.errors.ts"
 import { BrowserMissing, ServerLate, ServerStopped, StepThrew } from "./Journey.errors.ts"
-import { browserPlaces, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
+import { browserPlaces, catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
 
 /** What the development server is started with: its port, and the variables it gets beside the process's own. */
 export interface ServerRun {
@@ -50,12 +51,52 @@ export interface JourneyShape {
   readonly served: (
     run: ServerRun
   ) => Effect.Effect<void, ServerStopped | ServerLate | CommandFailed | ToolUnstarted, Scope.Scope>
+  /** The website origin on a fresh local Alchemy stack, stopped when the scope closes. */
+  readonly servedCatalog: Effect.Effect<string, ServerStopped | ServerLate | ToolUnstarted, Scope.Scope>
   /** Chromium (or Chrome) at `executablePath`, headless and without its sandbox; closed when the scope closes. */
   readonly launched: (executablePath: string) => Effect.Effect<Browser, StepThrew, Scope.Scope>
 }
 
 /** What a step threw, kept whole for the journey to word. */
 const threw = (thrown: unknown) => StepThrew.make({ thrown })
+
+/** Wait for this process's ready message while continuing to drain its output for the whole scope. */
+const waitForServer = Effect.fn("Journey.waitForServer")(function* (input: {
+  readonly server: Running
+  readonly port: number
+  readonly originFrom: (said: string) => O.Option<string>
+}): Effect.fn.Return<string, ServerStopped | ServerLate, Scope.Scope> {
+  const said = yield* Ref.make("")
+  const ready = yield* Deferred.make<string>()
+  // Every piece is read, also after the server is ready: a pipe nobody reads fills, and the server stops.
+  yield* input.server.said.pipe(
+    Stream.runForEach((piece) =>
+      Ref.updateAndGet(said, (before) => `${before}${withoutColour(piece)}`).pipe(
+        Effect.flatMap((text) =>
+          O.match(input.originFrom(text), {
+            onNone: () => Effect.void,
+            onSome: (origin) => Deferred.succeed(ready, origin).pipe(Effect.asVoid)
+          })
+        )
+      )
+    ),
+    Effect.forkScoped
+  )
+  const trimmed = Ref.get(said).pipe(Effect.flatMap(S.decodeEffect(S.Trim)), Effect.orDie)
+  const stopped = Effect.gen(function* () {
+    const code = yield* input.server.exited
+    const text = yield* trimmed
+    return yield* ServerStopped.make({ code, said: text })
+  })
+  const late = Effect.gen(function* () {
+    const text = yield* trimmed
+    return yield* ServerLate.make({ port: input.port, said: text })
+  })
+  return yield* Deferred.await(ready).pipe(
+    Effect.raceFirst(stopped),
+    Effect.timeoutOrElse({ duration: serverLimit, orElse: () => late })
+  )
+})
 
 const make = Effect.gen(function* () {
   const app = yield* App
@@ -85,33 +126,20 @@ const make = Effect.gen(function* () {
       args: ["--port", `${run.port}`, "--strictPort"],
       env: { ...run.env, NO_COLOR: "1", FORCE_COLOR: "0" }
     })
-    const said = yield* Ref.make("")
-    const ready = yield* Deferred.make<void>()
-    // Every piece is read, also after the server is ready: a pipe nobody reads fills, and the server stops.
-    yield* server.said.pipe(
-      Stream.runForEach((piece) =>
-        Ref.updateAndGet(said, (before) => `${before}${withoutColour(piece)}`).pipe(
-          Effect.flatMap((text) =>
-            Effect.when(Deferred.succeed(ready, undefined), Effect.succeed(servesOn({ said: text, port: run.port })))
-          )
-        )
-      ),
-      Effect.forkScoped
-    )
-    const trimmed = Ref.get(said).pipe(Effect.flatMap(S.decodeEffect(S.Trim)), Effect.orDie)
-    const stopped = Effect.gen(function* () {
-      const code = yield* server.exited
-      const text = yield* trimmed
-      return yield* ServerStopped.make({ code, said: text })
+    yield* waitForServer({
+      server,
+      port: run.port,
+      originFrom: (said) => O.liftPredicate(`http://localhost:${run.port}`, () => servesOn({ said, port: run.port }))
     })
-    const late = Effect.gen(function* () {
-      const text = yield* trimmed
-      return yield* ServerLate.make({ port: run.port, said: text })
+  })
+
+  const servedCatalog: JourneyShape["servedCatalog"] = Effect.gen(function* () {
+    const server = yield* app.running({
+      command: "bun",
+      args: ["run", "--cwd", app.file("..", ".."), "dev:alchemy"],
+      env: { NO_COLOR: "1", FORCE_COLOR: "0" }
     })
-    yield* Deferred.await(ready).pipe(
-      Effect.raceFirst(stopped),
-      Effect.timeoutOrElse({ duration: serverLimit, orElse: () => late })
-    )
+    return yield* waitForServer({ server, port: 1337, originFrom: catalogOrigin })
   })
 
   const launched: JourneyShape["launched"] = (executablePath) =>
@@ -120,7 +148,7 @@ const make = Effect.gen(function* () {
       (opened) => Effect.promise(() => opened.close())
     )
 
-  return Journey.of({ browser, freePort, served, launched })
+  return Journey.of({ browser, freePort, served, servedCatalog, launched })
 })
 
 /**

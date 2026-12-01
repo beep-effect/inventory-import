@@ -394,7 +394,10 @@ layer(here)("on this repository", (it) => {
         "packages/catalog/host/src/ImportStore.adapter.ts",
         "apps/inventory/migrations/0001_init.sql",
         "packages/access/host/src/Auth.config.ts",
-        "packages/foundation/primitive/types/src/index.ts"
+        "packages/foundation/primitive/types/src/index.ts",
+        // `--expect chosen` plays it on the local two-Worker stack: the model's Worker and the stack it is started from.
+        "apps/model/src/Catalog.host.ts",
+        "packages/infra/src/InventoryDev.stack.ts"
       ]) {
         const answer = yield* decide("two-reviewers", [file])
         expect(answer.run, `${file}: ${answer.sentence}`).toBe(true)
