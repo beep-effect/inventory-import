@@ -9,6 +9,14 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ApiSegment } from "./internal/ApiSegment.schema.ts"
@@ -58,3 +66,62 @@ export const memberPathOf = (model: HostedModel): string => `/${model}/${ApiSegm
  * @category behaviour
  */
 export const serverPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.server}`
+
+/** The hosted model a path names, and which of its two Apis. */
+export class ModelAddressParts extends S.Opaque<ModelAddressParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    model: HostedModel.pipe(S.annotateKey({ description: "The model the path's first segment names" })),
+    api: ApiSegment.pipe(S.annotateKey({ description: "The Api the path's second segment names" }))
+  }).annotate({
+    identifier: "@inventory/model-app/HostedModel/ModelAddressParts",
+    description: "A hosted model and one of its Apis"
+  })
+) {}
+
+/** `ModelAddressParts` on the wire. */
+export declare namespace ModelAddressParts {
+  export interface Encoded {
+    readonly model: HostedModel.Encoded
+    readonly api: ApiSegment.Encoded
+  }
+}
+
+/**
+ * A request's path read as the model and Api it names: `/usage/member` and `/usage/member/m-1` are usage's member Api,
+ * `/usage/server` its server's. A path whose first segment is no hosted model, or whose second is neither Api, is
+ * refused. Encoding writes the Api's own path, without a member's id.
+ *
+ * @example S.decodeOption(ModelAddress)("/usage/member/m-1") // Some({ model: "usage", api: "member" })
+ */
+export const ModelAddress = S.String.pipe(
+  S.decodeTo(
+    ModelAddressParts,
+    SchemaTransformation.transformEffect({
+      decode: (path: string) => {
+        const segments = Str.split("/")(path)
+        return Effect.fromOption(
+          O.all({
+            model: O.flatMap(A.get(segments, 1), S.decodeUnknownOption(HostedModel)),
+            api: O.flatMap(A.get(segments, 2), S.decodeUnknownOption(ApiSegment))
+          })
+        ).pipe(
+          Effect.mapError(
+            () => new SchemaIssue.InvalidValue({ message: "a path that names no hosted model's Api" }, path)
+          )
+        )
+      },
+      encode: ({ model, api }: ModelAddressParts.Encoded) => Effect.succeed(`/${model}/${api}`)
+    })
+  )
+).annotate({
+  identifier: "@inventory/model-app/HostedModel/ModelAddress",
+  description: "A request path read as the hosted model and Api it names"
+})
+
+/** The decoded value of `ModelAddress`. */
+export type ModelAddress = typeof ModelAddress.Type
+
+/** `ModelAddress` on the wire. */
+export declare namespace ModelAddress {
+  export type Encoded = string
+}

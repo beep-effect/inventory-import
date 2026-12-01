@@ -11,12 +11,10 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import type * as HttpBody from "effect/http/HttpBody"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -24,7 +22,8 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { ApiServer } from "@alchemy.run/domain/Api"
 
-import { HostedModel } from "./HostedModel.schema.ts"
+import type { HostedModel } from "./HostedModel.schema.ts"
+import { ModelAddress } from "./HostedModel.schema.ts"
 import { ApiSegment } from "./internal/ApiSegment.schema.ts"
 
 /** The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends. */
@@ -32,18 +31,6 @@ export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
 
 /** Every model the Worker hosts, each with its two Apis: one entry for each name of `HostedModel`, no more. */
 export type HostedApis = { readonly [model in HostedModel]: ServedApis }
-
-/**
- * The model a path names and which of its Apis: `/usage/member` and `/usage/member/m-1` are usage's member Api,
- * `/usage/server` its server's; a path whose first segment is no hosted model, or whose second is neither, is none.
- */
-const servedBy = (path: string) => {
-  const segments = Str.split("/")(path)
-  return O.all({
-    model: A.get(segments, 1).pipe(O.flatMap(S.decodeUnknownOption(HostedModel))),
-    api: A.get(segments, 2).pipe(O.flatMap(S.decodeUnknownOption(ApiSegment)))
-  })
-}
 
 /**
  * The Worker's `fetch`: the Api of the hosted model its path names, and a 404 with no body for any other path, so
@@ -57,7 +44,7 @@ export const routeByModel = Effect.fnUntraced(function* (
   HttpServerRequest.HttpServerRequest | Scope.Scope
 > {
   const request = yield* HttpServerRequest.HttpServerRequest
-  const served = O.flatMap(HttpServerRequest.toURL(request), (url) => servedBy(url.pathname))
+  const served = O.flatMap(HttpServerRequest.toURL(request), (url) => S.decodeOption(ModelAddress)(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value
   return yield* hosted[model][api].fetch

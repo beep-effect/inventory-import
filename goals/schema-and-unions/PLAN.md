@@ -115,7 +115,7 @@ Bottom-up by tier. A lane clears its package's `unions` ledger, and its `disable
 | i | ontology | 18 | 0 | Done in branch `schema-unions/lane-i-ontology`: 12 moved, 6 kept. It adds `Direction`, `LiftRoute` and `LiftRouteFromPath` to `@beep/vocabulary`'s `Pointer.ts` (lane a did not touch that file) |
 | j | catalog-host | 38 | 38 | alchemy-domain-uptake's write side |
 | k | catalog-web | 124 | 105 | ui-grammar. alchemy-domain-uptake |
-| l | `apps/model`, infra | 15 | 15 | |
+| l | `apps/model`, infra | 15 | 0 | Done in branch `schema-unions/lane-l-model-infra`: 9 moved, 6 kept. infra's `unions` ledger line is off |
 | m | `apps/inventory` | 54 | 54 | package-quality-loop's H. ui-grammar's app web folder |
 | n | the CLI (step 7) | 430 | 430 | It holds the laws: it goes last, in parts of about 60 places |
 
