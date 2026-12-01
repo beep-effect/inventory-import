@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import { Csv } from "@beep/csv/Csv"
+import * as Csv from "@beep/csv/Csv"
 import { CsvReadOptions, delimiterName } from "@beep/csv/CsvOptions"
 import { CsvRead } from "@beep/csv/CsvRead"
 

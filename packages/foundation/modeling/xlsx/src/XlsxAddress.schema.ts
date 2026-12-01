@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -221,10 +222,10 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
   }
 
   /** Whether an address lies inside a range. */
-  static readonly contains = (
-    range: Pick<XlsxRange, "first" | "last">,
-    address: Pick<XlsxAddress, "column" | "row">
-  ): boolean => {
+  static readonly contains: {
+    (range: Pick<XlsxRange, "first" | "last">, address: Pick<XlsxAddress, "column" | "row">): boolean
+    (address: Pick<XlsxAddress, "column" | "row">): (range: Pick<XlsxRange, "first" | "last">) => boolean
+  } = dual(2, (range: Pick<XlsxRange, "first" | "last">, address: Pick<XlsxAddress, "column" | "row">): boolean => {
     const ordered = XlsxRange.ordered(range)
     return (
       address.column >= ordered.first.column &&
@@ -232,7 +233,7 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
       address.row >= ordered.first.row &&
       address.row <= ordered.last.row
     )
-  }
+  })
 }
 
 /** `XlsxRange` on the wire. */

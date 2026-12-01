@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -43,6 +44,13 @@ export const withoutColour = (text: string): string => Str.replace(colour, "")(t
  */
 export const servesOn = (input: { readonly said: string; readonly port: number }): boolean =>
   Str.includes(`localhost:${input.port}`)(input.said)
+
+/**
+ * The website's origin once Alchemy has started it. The Model Worker reports its own origin separately.
+ * @category rules
+ */
+export const catalogOrigin = (said: string): O.Option<string> =>
+  Str.match(/\[Website\] ready at (http:\/\/localhost:\d+)\r?\n/)(said).pipe(O.flatMap(A.get(1)))
 
 /**
  * How long the development server has to say it serves its port.

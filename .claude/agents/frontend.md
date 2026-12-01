@@ -106,7 +106,7 @@ may go without one, but a header it has is JSDoc, and its `"use client"` comes a
 ## Data
 
 Server data comes through the typed client as atoms (`docs/building.md`, "Adding a feature: follow the Items example",
-step 5). A read is an atom, made once at module level: `catalogApi.query((api) => api.group.endpoint(...), {
+step 5). A read is an atom, made once in the module's `.atoms.ts`: `catalogApi.query((api) => api.group.endpoint(...), {
 reactivityKeys })` (`packages/catalog/web/src/Catalog.runtime.ts`, from `makeApiAtoms` in `@inventory/client/Api`),
 read with `useAtomValue`; what a write changed is said with `invalidate(keys)`. A write of a value the person chose is
 optimistic through `optimisticWrite` (`@inventory/client/OptimisticAtoms`; copy `ItemEditor.screen.tsx`); a write

@@ -47,14 +47,14 @@ it merged; where a law is not built yet it is the design's.
 | `ui-groundwork` | No law (#390): one list of which files are UI and which are vendored, one finder of a `.tsx` file's components, the law commands in name order | none | | done |
 | `ledger-carry` | No law (#395): a ledger line follows a split, held against the sum of its sources on `main`. Before step 8 | none | | done |
 | `block-files-internal` | In a UI package `src/internal/` holds `identity.ts` only; block-files gets its first ledger (#404) | 96 files | | done |
-| `event-props` | A prop named `on<X>` is a function, never an atom (#409) | 2 places in 1 file | `atom-names` | doing |
-| `atom-names` | No `...Atom` suffix; a keyed atom ends `Of`, a scoped one `Scope` (#408) | 49 names in 8 files | | doing |
-| `props-types` | An exported component takes `<Component>Props`, declared in its file; every capitalised function at the top of a UI `.tsx` is a component (#412) | 59 in 36 files | `event-props` | doing |
-| `component-names` | A screen declares one component, named for its stem, a lazy screen constant and a capitalised function counted; a component file's exports start with its stem | 53, and 10 more by his rulings | `props-types`, which changes the finder | todo |
+| `event-props` | A prop named `on<X>` is a function, never an atom (#409) | 2 places in 1 file | `atom-names` | done |
+| `atom-names` | No `...Atom` suffix; a keyed atom ends `Of`, a scoped one `Scope` (#408) | 48 names in 8 files | | done |
+| `props-types` | An exported component takes `<Component>Props`, declared in its file; every capitalised function at the top of a UI `.tsx` is a component (#412) | 59 in 36 files | `event-props` | done |
+| `component-names` | A screen declares one component, named for its stem, a lazy screen constant and a capitalised function counted; a component file's exports start with its stem | 53, and 10 more by his rulings | `props-types`, which changes the finder | doing |
 | `pattern-keys` | One pattern key for each kind a UI package opens; the key's maker gives `.tsx` for a screen and a component (#406) | 82 exact keys | | done |
-| `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts`; the client holds no word tables (#414) | 48 places in 27 files | `props-types` | doing |
+| `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts`; the client holds no word tables (#414) | 48 places in 27 files | `props-types` | done |
 | `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` | about 70 files, 88 tests | | doing |
-| `block-files-state` | A web `.state.ts` exports the five names and is read whole; the ledger may rise once for a rule its law newly reads | 15 names, 75 picks | | todo |
+| `block-files-state` | A web `.state.ts` exports the five names and is read whole; the ledger may rise once for a rule its law newly reads | 15 names, 75 picks | | doing |
 | `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives | about 158 places in 35 files | | doing |
 | `block-files-holds` | Each UI file's exports are what its kind's row says | not counted | `block-files-state` | todo |
 
@@ -63,11 +63,14 @@ side by side: each adds its script, its turbo task and its command where its nam
 
 ## Current blocker
 
-`main` has been red since 2026-11-30 (pull request 407, not this goal's: a property test of the catalog's host, the
-model against the review region, and the two-reviewers journey), so the four open step-6 pull requests (408, 409,
-412, 414) wait in the queue behind it: 408 fails the jobs `main` fails and no other. Every ruling step 6 and step 7 needed is answered
-(twenty-three by dialog on 2026-11-30, each a decision file the SPEC links). What `update` answers is asked at step
-12.
+Six of step 6's laws are in `main` (pull requests 404, 406, 408, 409, 412 and 414). `main` itself is red on jobs
+that are not this goal's: the two-reviewers journey since pull request 403, and since 407 a property test of the
+catalog's host and the model against the review region. Pull requests are merged past them by hand, so a law can be
+merged past too: 411 was, past `atom-names:check` and `words:check`, and pull request 417 named its five keyed atoms
+and moved its one sentence into a rules file. After a merge of somebody else's, the laws are run on `main` again.
+
+Every ruling step 6 and step 7 needed is answered (by dialog on 2026-11-30, each a decision file the SPEC links).
+What `update` answers is asked at step 12.
 
 ## How the steps merge
 

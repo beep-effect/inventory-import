@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { MemberId, OrganizationId } from "./Ids.id.ts"
@@ -76,7 +77,10 @@ export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>(
   )
 ) {
   /** True when the member's role is at least `minimum` (`hasRole` on their role). */
-  static readonly allows = (member: Pick<Member, "role">, minimum: Role): boolean => hasRole(member.role, minimum)
+  static readonly allows: {
+    (member: Pick<Member, "role">, minimum: Role): boolean
+    (minimum: Role): (member: Pick<Member, "role">) => boolean
+  } = dual(2, (member: Pick<Member, "role">, minimum: Role): boolean => hasRole(member.role, minimum))
 
   /** The member's identity and role for request spans and logs. */
   static readonly annotations = (member: Member) => ({

@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { Role, hasRole } from "./Role.schema.ts"
@@ -45,7 +46,10 @@ export class AgentRun extends S.Opaque<AgentRun, { readonly brand: unique symbol
   )
 ) {
   /** True when the run's `maxRole` reaches `minimum`; the person's own role is checked separately. */
-  static readonly allows = (run: Pick<AgentRun, "maxRole">, minimum: Role): boolean => hasRole(run.maxRole, minimum)
+  static readonly allows: {
+    (run: Pick<AgentRun, "maxRole">, minimum: Role): boolean
+    (minimum: Role): (run: Pick<AgentRun, "maxRole">) => boolean
+  } = dual(2, (run: Pick<AgentRun, "maxRole">, minimum: Role): boolean => hasRole(run.maxRole, minimum))
 
   /** The agent's name and role cap carried by both spans and logs. */
   static readonly annotations = (run: AgentRun) => ({
