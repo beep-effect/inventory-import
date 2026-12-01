@@ -137,6 +137,9 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
         decision: RowDecision
       })
     ).annotateKey({ description: "Each row's own decision before any group is laid over it, by row id" }),
+    namesByChange: S.Record(S.String, S.String).annotateKey({
+      description: "Display names recorded with review acts and column matches, by change"
+    }),
     undone: S.Record(S.String, Change).annotateKey({
       description: "The change most recently undone on each row, even when it now holds no decision"
     }),
@@ -200,6 +203,7 @@ export declare namespace ImportReviewRead {
         }
       >
     >
+    readonly namesByChange: Readonly<Record<string, string>>
     readonly undone: Readonly<Record<string, Change.Encoded>>
     readonly lastGroup: Change.Encoded
     readonly opening: number

@@ -36,7 +36,8 @@ layer(NodeServices.layer)("Undoing", (it) => {
       expect(standingOf(report.schema), said).toBe("proved")
       expect(report.accepted, said).toBe(true)
       // Past 4,096 paths the prover proves nothing: a rule or a check that adds paths shows here first.
-      expect(report.paths, said).toBe(342)
+      // Events allow a recorded display name to be present or absent.
+      expect(report.paths, said).toBe(390)
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.
       expect(report.unread).toEqual([])
       expect(report.unkept).toEqual([])

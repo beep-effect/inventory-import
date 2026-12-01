@@ -37,23 +37,25 @@ A step's own census corrects them.
 ## Step 6, the laws in order
 
 The design of 2026-11-30 read the code and took a census for each law (four readers and a critic, nothing built).
-Each rule has one owner, each law its own check file and ledger, and each pull request is cut from `main`. A count
-is the design's; a law's own first run corrects it here.
+Each rule has one owner and each law its own check file and ledger. The laws meet in a handful of shared files
+(`docs/laws.md`, `docs/commands.md`, CI's ledger step, the commands' list), so the pull requests are stacked, each
+built on the one before and saying so in its body. A count is the law's own first run, with what `main` added before
+it merged; where a law is not built yet it is the design's.
 
 | Pull request | What it holds | Ledger today | Waits for | Status |
 | --- | --- | --- | --- | --- |
 | `ui-groundwork` | No law (#390): one list of which files are UI and which are vendored, one finder of a `.tsx` file's components, the law commands in name order | none | | done |
 | `ledger-carry` | No law (#395): a ledger line follows a split, held against the sum of its sources on `main`. Before step 8 | none | | done |
-| `block-files-internal` | In a UI package `src/internal/` holds `identity.ts` only; block-files gets its first ledger | 82 files | | doing |
-| `event-props` | A prop named `on<X>` is a function, never an atom | 2 places | | todo |
-| `atom-names` | No `...Atom` suffix; a keyed atom ends `Of`, a scoped one `Scope` | 36 | | doing |
-| `props-types` | An exported component takes `<Component>Props`, declared in its file | 58 in 35 files | | doing |
-| `component-names` | A screen declares one component, named for its stem, a lazy screen constant and a function drawn as JSX counted; a component file's exports start with its stem | 53, and 10 more by his rulings | `props-types`, which changes the finder | todo |
-| `pattern-keys` | One pattern key for each kind a UI package opens; the key's maker gives `.tsx` for a screen and a component | 82 exact keys | | doing |
-| `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts` | about 50 | | todo |
-| `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` | about 70 files, 88 tests | | todo |
-| `block-files-state` | A web `.state.ts` exports the five names and is read whole | 15 names, 75 picks | `block-files-internal` | todo |
-| `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives | about 158 places in 35 files | | todo |
+| `block-files-internal` | In a UI package `src/internal/` holds `identity.ts` only; block-files gets its first ledger (#404) | 96 files | | done |
+| `event-props` | A prop named `on<X>` is a function, never an atom (#409) | 2 places in 1 file | `atom-names` | doing |
+| `atom-names` | No `...Atom` suffix; a keyed atom ends `Of`, a scoped one `Scope` (#408) | 49 names in 8 files | | doing |
+| `props-types` | An exported component takes `<Component>Props`, declared in its file; every capitalised function at the top of a UI `.tsx` is a component (#412) | 59 in 36 files | `event-props` | doing |
+| `component-names` | A screen declares one component, named for its stem, a lazy screen constant and a capitalised function counted; a component file's exports start with its stem | 53, and 10 more by his rulings | `props-types`, which changes the finder | todo |
+| `pattern-keys` | One pattern key for each kind a UI package opens; the key's maker gives `.tsx` for a screen and a component (#406) | 82 exact keys | | done |
+| `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts`; the client holds no word tables (#414) | 48 places in 27 files | `props-types` | doing |
+| `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` | about 70 files, 88 tests | | doing |
+| `block-files-state` | A web `.state.ts` exports the five names and is read whole; the ledger may rise once for a rule its law newly reads | 15 names, 75 picks | | todo |
+| `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives | about 158 places in 35 files | | doing |
 | `block-files-holds` | Each UI file's exports are what its kind's row says | not counted | `block-files-state` | todo |
 
 Three share `BlockFiles.check.ts` and one ledger a package, so they are built one after another. The rest are built
@@ -61,8 +63,11 @@ side by side: each adds its script, its turbo task and its command where its nam
 
 ## Current blocker
 
-None. Every ruling step 6 and step 7 needed is answered (twenty by dialog on 2026-11-30, each a decision file the
-SPEC links). What `update` answers is asked at step 12.
+`main` has been red since 2026-11-30 (pull request 407, not this goal's: a property test of the catalog's host, the
+model against the review region, and the two-reviewers journey), so the four open step-6 pull requests (408, 409,
+412, 414) wait in the queue behind it: 408 fails the jobs `main` fails and no other. Every ruling step 6 and step 7 needed is answered
+(twenty-three by dialog on 2026-11-30, each a decision file the SPEC links). What `update` answers is asked at step
+12.
 
 ## How the steps merge
 
