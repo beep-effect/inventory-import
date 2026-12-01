@@ -222,6 +222,23 @@ word, so no other change turns red for it. Only the ledgers that hold a number a
 unsafe-asserts ledger (a count by reason) and `defaults-baseline.json` follow a rename git sees and nothing else, so a
 split of a file either lists is Benjamin's to settle.
 
+**How a ledger rises once for a new rule** (`Laws/internal/ledger.ts`, `readsAgainst`; its tests are
+`packages/tooling/tool/cli/test/LedgerReads.test.ts`). A law of several rules counts every one in the same number a
+file (Benjamin, 2026-11-30: explorations/ideal-architecture, "a ledger may rise once"), so a rule added later finds
+places main's ledger does not hold. The law names its rules in its own code, in the order they joined it
+(`blockFilesRules` in `BlockFiles.check.ts`), and its ledger says which it was written for in one file at the root,
+`ledgers/<law>.reads.json`, `{ "reads": ["internal", "state"] }`, as `defaults-baseline.json` says in `reads`. With
+no such file it reads as written for the first rule alone, so a ledger from before its law's second rule needs none. The file must say the
+law's list exactly, in its order, or the ledger is refused with what to write: a rise always comes with a change to
+the law's code, seen in review. While the base the ledger is compared with, or where the branch left main, was written
+for fewer rules, the ledger may rise: a file main does not list may be added, a number may go up, a carried line may
+hold more than its sources did. That holds for every push of the pull request and for the push that merges it into
+main, and for no change after it, once main holds the file. A line for a file that is not there, a `from` naming a
+file main does not list, a spent `from`, and a file breaking the rule in more places than its number are refused while
+it rises too. One file a law, not a line in each package's part: the rules are the law's, so a package whose first
+line comes with the rule needs no marker of its own, and the parts keep their form. `bun run beep laws lower` never
+reads or writes it, and a law that hands no rules is compared as before.
+
 **How a UI file is written**, the laws of the UI grammar (goals/ui-grammar, step 6), in name order. Each asks
 `Laws/internal/uiPackages.ts` which files are UI and which are vendored:
 

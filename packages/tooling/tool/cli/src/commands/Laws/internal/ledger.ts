@@ -44,6 +44,25 @@
  * it turns nothing red. Only the ledgers of a number a file follow a split: the unsafe-asserts ledger (by reason) and
  * the defaults baseline follow a rename git sees, and nothing else.
  *
+ * A ledger may rise once, in the change that adds a rule to its law (explorations/ideal-architecture, decision of
+ * 2026-11-30, "a ledger may rise once"; the mechanism of `defaults-baseline.json`'s `reads`). A law of several rules
+ * names them in its own code, in order (`laws block-files`: `internal`, then `state`), and hands them to
+ * `ledgerAgainst`; the ledger says which rules it was written for in one file of the law's, at the root beside the
+ * root's part, `ledgers/<law>.reads.json`, `{ "reads": ["internal", "state"] }` (`LedgerReads`). One place, not a line in
+ * every part: the rules are the law's, not a package's, so a package that gains its first line on the branch needs no
+ * marker of its own, and the parts keep their form byte for byte, which `writeLedger`, `laws lower` (it lowers the
+ * swept ledgers through `writeLedger`, and never reads or writes this file) and every reader of a part never notice.
+ * No file reads as the law's first rule alone, so a ledger written before its law had a second rule needs no change.
+ * The file must say exactly the rules the law hands, in their order, or the ledger is refused with what to write: so a
+ * rise always comes with a change to the law's own code, which review sees. The ledger may rise (a file the base does
+ * not list may be added, a number may go up, and a carried line may hold more than its sources did) while the base it
+ * is compared with, or the commit where the branch left main (`linesOnMain`'s), says fewer rules than the law reads:
+ * the second keeps every push of a pull request rising after its first push passed, and the first lets the push that
+ * merges it into main rise against main's `before`. Once main holds the file, neither does, and the ledger only falls
+ * again. While it rises, the rest still holds: a line for a file that is not there, a carried line whose `from` names a
+ * file the base does not list, a spent `from`, and, in the law, a file that breaks the rule in more places than its
+ * number. A law that hands no rules is compared as before, whatever file is there.
+ *
  * @packageDocumentation
  */
 
@@ -190,13 +209,173 @@ type LedgerLines = Readonly<Record<string, LedgerLine>>
 const placesOf = (line: LedgerLine): number => line.places
 
 /**
+ * Which rules of its law a ledger was written for, as `ledgers/<law>.reads.json` holds it: each rule by the name the
+ * law's code gives it, in the law's order, one at least.
+ *
+ * @category schemas
+ */
+export class LedgerReads extends S.Opaque<LedgerReads, { readonly brand: unique symbol }>()(
+  S.Struct({
+    reads: S.NonEmptyArray(
+      S.NonEmptyString.pipe(S.annotateKey({ description: "One rule of the law, by the name its code gives it" }))
+    ).pipe(S.annotateKey({ description: "The rules the ledger counts, in the law's order" }))
+  }).pipe($I.annoteSchema("LedgerReads", { description: "Which rules of its law a ledger was written for" }))
+) {}
+export declare namespace LedgerReads {
+  export interface Encoded {
+    readonly reads: A.NonEmptyReadonlyArray<string>
+  }
+}
+
+/** The marker as its file holds it: JSON, with no key but `reads`. */
+const LedgerReadsJson = S.fromJsonString(LedgerReads)
+
+/**
+ * The file that says which rules the ledger `shard` (`ledgerShard`) was written for: one a law, at the root beside the
+ * root's part.
+ *
+ * @example ledgerReadsFile("ledgers/block-files.json") // "ledgers/block-files.reads.json"
+ * @category rules
+ */
+export const ledgerReadsFile = (shard: string): string =>
+  `${Str.slice(0, shard.length - ".json".length)(shard)}.reads.json`
+
+/**
+ * How a ledger stands against the rules its law reads: written for them, rising once because a base was written for
+ * fewer, or refused, each refusal one sentence.
+ *
+ * @category schemas
+ */
+export const ReadsStanding = S.TaggedUnion({
+  Holds: {},
+  Rises: {
+    rules: S.NonEmptyArray(S.String).pipe(
+      S.annotateKey({ description: "The rules the law reads that a base's ledger was not written for" })
+    )
+  },
+  Refused: {
+    said: S.NonEmptyArray(S.String).pipe(S.annotateKey({ description: "What the marker says against the law" }))
+  }
+}).pipe(
+  $I.annoteSchema("ReadsStanding", {
+    description: "Whether a ledger was written for the rules its law reads, may rise for a new one, or is refused"
+  })
+)
+
+/**
+ * The decoded value of `ReadsStanding`.
+ *
+ * @category models
+ */
+export type ReadsStanding = typeof ReadsStanding.Type
+
+/** The encoded value of `ReadsStanding`, written out, and each of its cases. */
+export declare namespace ReadsStanding {
+  export type Holds = Extract<ReadsStanding, { readonly _tag: "Holds" }>
+  export namespace Holds {
+    export interface Encoded {
+      readonly _tag: "Holds"
+    }
+  }
+  export type Rises = Extract<ReadsStanding, { readonly _tag: "Rises" }>
+  export namespace Rises {
+    export interface Encoded {
+      readonly _tag: "Rises"
+      readonly rules: A.NonEmptyReadonlyArray<string>
+    }
+  }
+  export type Refused = Extract<ReadsStanding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly said: A.NonEmptyReadonlyArray<string>
+    }
+  }
+  export type Encoded = Holds.Encoded | Rises.Encoded | Refused.Encoded
+}
+
+/** Names as a sentence lists them: "internal", "internal and state", "a, b and c". */
+const listed = (names: ReadonlyArray<string>): string =>
+  A.matchRight(names, {
+    onEmpty: () => "",
+    onNonEmpty: (init, last) => (A.isReadonlyArrayEmpty(init) ? last : `${A.join(init, ", ")} and ${last}`)
+  })
+
+/** The law a ledger is kept for, by its shard's name: `block-files` of `ledgers/block-files.json`. */
+const lawOf = (shard: string): string =>
+  O.getOrElse(
+    O.flatMap(Str.match(/^ledgers\/(.+)\.json$/)(shard), (found) => A.get(found, 1)),
+    () => shard
+  )
+
+/**
+ * What the marker of the ledger `path` says against the rules its law hands (`rules`, in the law's order): `now` is
+ * the marker's text in the tree, and `bases` its text at each commit the ledger is compared with (none where it was
+ * not there). No marker reads as the law's first rule alone. A marker that is not the law's list exactly is refused,
+ * with the file to write; otherwise the ledger rises when a base was written for fewer rules, and holds when none was.
+ * A base whose marker is no list of rules lets nothing rise.
+ *
+ * @example readsAgainst({ path: "ledgers/block-files.json", rules: ["internal", "state"], now: O.some('{ "reads": ["internal", "state"] }'), bases: [O.none()] }) // Rises: state
+ * @category rules
+ */
+export const readsAgainst = (input: {
+  readonly path: string
+  readonly rules: A.NonEmptyReadonlyArray<string>
+  readonly now: O.Option<string>
+  readonly bases: ReadonlyArray<O.Option<string>>
+}): ReadsStanding => {
+  const file = ledgerReadsFile(input.path)
+  const law = lawOf(input.path)
+  const first = A.of(A.headNonEmpty(input.rules))
+  const readOf = (text: O.Option<string>): O.Option<ReadonlyArray<string>> =>
+    O.match(text, {
+      onNone: () => O.some(first),
+      onSome: (written) =>
+        O.map(S.decodeOption(LedgerReadsJson, { onExcessProperty: "error" })(written), (marker) => marker.reads)
+    })
+  const wanted = `{ "reads": [${A.join(
+    A.map(input.rules, (rule) => `"${rule}"`),
+    ", "
+  )}] }`
+  const refused = (said: string): ReadsStanding => ReadsStanding.cases.Refused.make({ said: [said] })
+  const now = readOf(input.now)
+  if (O.isNone(now)) {
+    return refused(
+      `${file}  is not a list of the rules ${law} reads: write it as ${wanted}, the rules the law's code hands its ledger, in their order`
+    )
+  }
+  const same =
+    A.length(now.value) === A.length(input.rules) &&
+    A.every(input.rules, (rule, at) => O.contains(A.get(now.value, at), rule))
+  if (!same) {
+    return refused(
+      O.isNone(input.now)
+        ? `${file}  is not there, so ${input.path} reads as written for ${listed(first)} alone, but ${law} reads ${listed(input.rules)}: write ${file} as ${wanted}, the rules the law's code hands its ledger`
+        : `${file}  says ${input.path} was written for ${listed(now.value)}, but ${law} reads ${listed(input.rules)}: write it as ${wanted}. The rules are named in the law's own code, so a ledger rises only with a change to its law`
+    )
+  }
+  const lacking = A.dedupe(
+    A.flatMap(input.bases, (base) =>
+      O.match(readOf(base), {
+        onNone: () => A.empty<string>(),
+        onSome: (was) => A.filter(input.rules, (rule) => !A.contains(was, rule))
+      })
+    )
+  )
+  return A.isReadonlyArrayNonEmpty(lacking)
+    ? ReadsStanding.cases.Rises.make({ rules: lacking })
+    : ReadsStanding.cases.Holds.make({})
+}
+
+/**
  * What the carried lines of a ledger say against the ledger at the base (`before`, by path there), each as one
  * sentence: a path in `from` the base does not list, and sources whose places come to more than the base held them
  * at. `carried` is each line the base does not list, with its `from`; `now` is every line's number, so what a source
  * still holds itself (by its path, or by the path git moved it to: `renamed`, new name to old) is counted too. Lines
- * that name a source in common share one total.
+ * that name a source in common share one total, unless `capped` is false: while the ledger rises for a rule its law
+ * newly reads (`readsAgainst`), a split file may hold more than its sources did, and only its `from` is asked.
  *
- * @example carriedAgainst({ path: "ledgers/waits.json", now: { "b.ts": 2, "c.ts": 2 }, carried: { "b.ts": ["a.ts"], "c.ts": ["a.ts"] }, before: { "a.ts": 3 }, renamed: {}, partOf: () => "ledgers/waits.json" }) // one sentence: 4 above 3
+ * @example carriedAgainst({ path: "ledgers/waits.json", now: { "b.ts": 2, "c.ts": 2 }, carried: { "b.ts": ["a.ts"], "c.ts": ["a.ts"] }, before: { "a.ts": 3 }, renamed: {}, partOf: () => "ledgers/waits.json", capped: true }) // one sentence: 4 above 3
  * @category rules
  */
 const carriedAgainst = (input: {
@@ -206,6 +385,7 @@ const carriedAgainst = (input: {
   readonly before: Ledger
   readonly renamed: Readonly<Record<string, string>>
   readonly partOf: (file: string) => string
+  readonly capped: boolean
 }): ReadonlyArray<string> => {
   const onMain = (source: string): boolean => R.has(input.before, source)
   const lines = A.sort(R.keys(input.carried), Order.String)
@@ -242,7 +422,7 @@ const carriedAgainst = (input: {
     )
   }
   const count = (file: string): number => O.getOrElse(R.get(input.now, file), () => 0)
-  const over = A.flatMap(groups, (group) => {
+  const over = A.flatMap(input.capped ? groups : [], (group) => {
     const held = A.reduce(group.sources, 0, (sum, source) => sum + O.getOrElse(R.get(input.before, source), () => 0))
     // What each source still holds itself: the line at its path, or at the path git moved it to.
     const own = A.filter(
@@ -838,13 +1018,47 @@ export const joinedAt = <V>(decode: (text: string) => O.Option<Readonly<Record<s
 const linesOnMain = Effect.fn("ledger.linesOnMain")(function* (
   shard: string
 ): Effect.fn.Return<O.Option<LedgerLines>, RepoError, Repo> {
+  const left = yield* leftMain()
+  if (O.isNone(left)) return O.none<LedgerLines>()
+  const joined = yield* joinedAt(decodeLines)({ commit: left.value, shard })
+  return Result.getOrElse(joined, () => O.none<LedgerLines>())
+})
+
+/** Where HEAD left main: their merge base, HEAD itself on main once it is there; none when main is not here. */
+const leftMain = Effect.fn("ledger.leftMain")(function* (): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const main = yield* mainCommit()
-  if (O.isNone(main)) return O.none<LedgerLines>()
+  if (O.isNone(main)) return O.none<string>()
   const merged = yield* repo.run("git", ["merge-base", "HEAD", main.value])
-  if (merged.code !== 0) return O.none<LedgerLines>()
-  const joined = yield* joinedAt(decodeLines)({ commit: Str.trim(merged.stdout), shard })
-  return Result.getOrElse(joined, () => O.none<LedgerLines>())
+  return merged.code === 0 ? O.some(Str.trim(merged.stdout)) : O.none<string>()
+})
+
+/**
+ * How the ledger `path` stands against the rules its law hands (`readsAgainst`): its marker in the tree, against the
+ * marker at the commit it is compared with and where HEAD left main, so every push of the change that adds a rule may
+ * rise, and so may the push that merges it into main. A base that could not be read has nothing to rise against.
+ */
+const readsStandingOf = Effect.fn("ledger.readsStandingOf")(function* (at: {
+  readonly path: string
+  readonly rules: A.NonEmptyReadonlyArray<string>
+  readonly base: AtBase
+}): Effect.fn.Return<ReadsStanding, RepoError, Repo> {
+  const repo = yield* Repo
+  const file = ledgerReadsFile(at.path)
+  const full = repo.join(repo.root, file)
+  const there = yield* repo.exists(full)
+  const now = there ? yield* Effect.asSome(repo.text(full)) : O.none<string>()
+  const left = yield* leftMain()
+  const commits = atBaseIs.Found(at.base) ? left.pipe(O.toArray, A.prepend(at.base.commit), A.dedupe) : []
+  const bases = yield* Effect.forEach(
+    commits,
+    Effect.fnUntraced(function* (commit: string): Effect.fn.Return<O.Option<string>, RepoError> {
+      const shown = yield* repo.run("git", ["show", `${commit}:${file}`])
+      return shown.code === 0 ? O.some(shown.stdout) : O.none<string>()
+    }),
+    { concurrency: 1 }
+  )
+  return readsAgainst({ path: at.path, rules: at.rules, now, bases })
 })
 
 /**
@@ -852,7 +1066,9 @@ const linesOnMain = Effect.fn("ledger.linesOnMain")(function* (
  * same ledger at the branch's base, each as one sentence naming the part a file is listed in: an entry for a file
  * that is not there, a file the base does not list, a number above the base's, a carried line whose sources the base
  * does not list or that holds more than they held there (`carriedAgainst`), a `from` kept on a line main lists that
- * this change has changed, and why the base could not be read.
+ * this change has changed, and why the base could not be read. A law of several rules hands them as `rules`, and its
+ * marker is held to them (`readsAgainst`): while it rises, a file the base does not list, a number above the base's
+ * and a carried line above its sources pass.
  *
  * @category rules
  */
@@ -860,6 +1076,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   readonly path: string
   readonly now: Ledger
   readonly files: ReadonlyArray<string>
+  readonly rules?: A.NonEmptyReadonlyArray<string>
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const here = yield* ledgerPartsIn({ root: repo.root, shard: input.path })
@@ -878,6 +1095,13 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     (_, file: string) => R.has(input.now, file)
   )
   const base = yield* atBase(input.path, input.files)
+  // A law that hands its rules is held to its marker, and may rise once for a rule a base was not written for.
+  const reads = yield* O.match(O.fromUndefinedOr(input.rules), {
+    onNone: () => Effect.succeed<ReadsStanding>(ReadsStanding.cases.Holds.make({})),
+    onSome: (rules) => readsStandingOf({ path: input.path, rules, base })
+  })
+  const readsSaid: ReadonlyArray<string> = ReadsStanding.guards.Refused(reads) ? reads.said : []
+  const rises = ReadsStanding.guards.Rises(reads)
   // A line whose file git sees moved to one the law reads goes with it: the moved file is held to it by its old name.
   const movedTo = R.fromEntries(
     A.filterMap(atBaseIs.Found(base) ? R.toEntries(base.renamed) : [], ([to, from]) =>
@@ -897,15 +1121,16 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
             : `${file}  is in ${partOf(file)} but was moved to ${to}: move its line to ${to}, or take it off if ${to} breaks the rule no more`
       })
   )
-  if (atBaseIs.Refused(base)) return A.append(missing, base.problem)
+  if (atBaseIs.Refused(base)) return A.flatten([missing, [base.problem], readsSaid])
   // A base with no such ledger yet: the first one comes in whole, and nothing is compared.
-  if (atBaseIs.NoBase(base)) return missing
+  if (atBaseIs.NoBase(base)) return A.appendAll(missing, readsSaid)
   const joined = yield* joinedAt(decodeLedger)({ commit: base.commit, shard: input.path })
-  if (Result.isFailure(joined)) return A.append(missing, joined.failure)
-  if (O.isNone(joined.success)) return missing
+  if (Result.isFailure(joined)) return A.flatten([missing, [joined.failure], readsSaid])
+  if (O.isNone(joined.success)) return A.appendAll(missing, readsSaid)
   const before = joined.success.value
   const wasOf = (file: string): string => O.getOrElse(R.get(base.renamed, file), () => file)
-  const moved = A.flatMap(ledgerFiles(input.now), (file) => {
+  // While the ledger rises for a rule its law newly reads, a file main does not list and a number above main's pass.
+  const moved = A.flatMap(rises ? [] : ledgerFiles(input.now), (file) => {
     const now = O.getOrElse(R.get(input.now, file), () => 0)
     // A file renamed since then is held at what main held it under its old name.
     const was = wasOf(file)
@@ -938,7 +1163,8 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     carried: carriedHere,
     before,
     renamed: base.renamed,
-    partOf
+    partOf,
+    capped: !rises
   })
   // A from main holds already is spent: it stays while its line is as main has it, and goes when the line changes.
   const carriedFiles = A.sort(R.keys(carried), Order.String)
@@ -965,5 +1191,5 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
       }
     )
   )
-  return A.flatten([missing, moved, sources, spent])
+  return A.flatten([missing, moved, sources, spent, readsSaid])
 })

@@ -122,6 +122,16 @@ const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
 export const blockFilesLedger = ledgerShard("block-files")
 
 /**
+ * The rules of the law that its ledger counts, in the order they joined it, handed to the ledger so it says which it
+ * was written for (`internal/ledger.ts`, `readsAgainst`): `internal`, a UI package's `internal/` (pull request 404, the
+ * ledger's first rule). A rule that adds lines to the ledger is added here, so the ledger's one rise is seen in this
+ * file's diff.
+ *
+ * @category constants
+ */
+export const blockFilesRules: A.NonEmptyReadonlyArray<string> = ["internal"]
+
+/**
  * What `laws block-files` finds: every block in the file its ending names, or a refusal and each file to change.
  *
  * @category schemas
@@ -1163,7 +1173,12 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
     A.prepend<BlockFilesFinding, BlockFilesFinding>(problems, BlockFilesFinding.cases.Refused.make({}))
   const ledger = yield* readLedger(blockFilesLedger)
   if (Result.isFailure(ledger)) return refused([BlockFilesFinding.cases.Ledger.make({ said: ledger.failure })])
-  const against = yield* ledgerAgainst({ path: blockFilesLedger, now: ledger.success, files: read })
+  const against = yield* ledgerAgainst({
+    path: blockFilesLedger,
+    now: ledger.success,
+    files: read,
+    rules: blockFilesRules
+  })
   const problems = A.appendAll(
     heldToLedger(
       A.flatMap(perPackage, (one) => one.findings),
