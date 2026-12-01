@@ -148,89 +148,100 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with
    * `BetterAuthConfigError`; in development a random one is made and a warning logged.
    */
-  static readonly layer = (
-    settings: BetterAuthSettings,
-    options: (resolved: ResolvedAuth) => BetterAuthOptions
-  ): Layer.Layer<BetterAuth, BetterAuthConfigError> =>
-    Layer.effect(
-      BetterAuth,
-      Effect.gen(function* () {
-        const choice = yield* Effect.fromResult(resolveAuthSecret(settings))
-        const secret = yield* AuthSecret.match(choice, {
-          configured: ({ secret }) => Effect.sync(() => Redacted.value(secret)),
-          ephemeral: ephemeralSecret
-        })
-        const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
-        const auth = betterAuth(
-          options({
-            secret,
-            baseURL: publicOrigin,
-            secureCookies: O.match(settings.publicUrl, {
-              onNone: () => settings.production,
-              onSome: (url) => url.protocol === "https:"
+  static readonly layer: {
+    (
+      settings: BetterAuthSettings,
+      options: (resolved: ResolvedAuth) => BetterAuthOptions
+    ): Layer.Layer<BetterAuth, BetterAuthConfigError>
+    (
+      options: (resolved: ResolvedAuth) => BetterAuthOptions
+    ): (settings: BetterAuthSettings) => Layer.Layer<BetterAuth, BetterAuthConfigError>
+  } = dual(
+    2,
+    (
+      settings: BetterAuthSettings,
+      options: (resolved: ResolvedAuth) => BetterAuthOptions
+    ): Layer.Layer<BetterAuth, BetterAuthConfigError> =>
+      Layer.effect(
+        BetterAuth,
+        Effect.gen(function* () {
+          const choice = yield* Effect.fromResult(resolveAuthSecret(settings))
+          const secret = yield* AuthSecret.match(choice, {
+            configured: ({ secret }) => Effect.sync(() => Redacted.value(secret)),
+            ephemeral: ephemeralSecret
+          })
+          const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
+          const auth = betterAuth(
+            options({
+              secret,
+              baseURL: publicOrigin,
+              secureCookies: O.match(settings.publicUrl, {
+                onNone: () => settings.production,
+                onSome: (url) => url.protocol === "https:"
+              })
             })
-          })
-        )
-        const { basePath, skipTrailingSlashes } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(
-          Effect.orDie
-        )
-        const tracePrefix = parseUrl(auth.options.baseURL).pipe(
-          O.map(({ pathname }) => Str.replace(/\/+$/, "")(pathname)),
-          O.filter(Str.isNonEmpty),
-          O.match({ onNone: () => basePath, onSome: identity })
-        )
-        const routes = A.flatMap(R.values(auth.api), (endpoint): ReadonlyArray<TraceRoute> => {
-          if (!P.hasProperty(endpoint, "path") || !S.is(AuthEndpoint)(endpoint.path)) return []
-          const { options: routing } = endpoint
-          if (
-            P.hasProperty(routing, "metadata") &&
-            P.hasProperty(routing.metadata, "SERVER_ONLY") &&
-            routing.metadata.SERVER_ONLY === true
           )
-            return []
-          const { method } = routing
-          const path = Str.replace(/\/+$/, "")(endpoint.path)
-          return [
-            {
-              template: endpoint.path,
-              methods: A.isArray(method) ? method : [method],
-              trailingSlash: Str.endsWith("/")(endpoint.path),
-              path,
-              segments: Str.split("/")(path)
-            }
-          ]
-        })
-
-        const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
-          request: Request
-        ): Effect.fn.Return<Response, BetterAuthError> {
-          const asked = {
-            "auth.endpoint": endpointTemplate(request, routes, tracePrefix, skipTrailingSlashes),
-            "http.request.method": request.method
-          } as const
-          yield* Span.note(asked)
-          const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })
-          const answered = { "http.response.status_code": response.status } as const
-          yield* Span.note(answered)
-          // A sign-in, a sign-up or a sign-out is said once, by the endpoint's template and the status: never an
-          // email. A read (the session a page asks for) writes no line.
-          if (request.method !== "GET") yield* Span.line("Auth request answered", { ...asked, ...answered })
-          return response
-        }, Span.outcome())
-        const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
-          headers: Headers
-        ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
-          const answer = yield* Effect.tryPromise({
-            try: () => auth.api.getSession({ headers }),
-            catch: failedAt("session")
+          const { basePath, skipTrailingSlashes } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(
+            Effect.orDie
+          )
+          const tracePrefix = parseUrl(auth.options.baseURL).pipe(
+            O.map(({ pathname }) => Str.replace(/\/+$/, "")(pathname)),
+            O.filter(Str.isNonEmpty),
+            O.match({ onNone: () => basePath, onSome: identity })
+          )
+          const routes = A.flatMap(R.values(auth.api), (endpoint): ReadonlyArray<TraceRoute> => {
+            if (!P.hasProperty(endpoint, "path") || !S.is(AuthEndpoint)(endpoint.path)) return []
+            const { options: routing } = endpoint
+            if (
+              P.hasProperty(routing, "metadata") &&
+              P.hasProperty(routing.metadata, "SERVER_ONLY") &&
+              routing.metadata.SERVER_ONLY === true
+            )
+              return []
+            const { method } = routing
+            const path = Str.replace(/\/+$/, "")(endpoint.path)
+            return [
+              {
+                template: endpoint.path,
+                methods: A.isArray(method) ? method : [method],
+                trailingSlash: Str.endsWith("/")(endpoint.path),
+                path,
+                segments: Str.split("/")(path)
+              }
+            ]
           })
-          const found = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
-          yield* Span.note({ "auth.signed_in": O.isSome(found) })
-          return found
-        }, Span.outcome())
-        return BetterAuth.of({ publicOrigin, handle, session })
-      }).pipe(Effect.withSpan("BetterAuth.layer"))
-    ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+
+          const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
+            request: Request
+          ): Effect.fn.Return<Response, BetterAuthError> {
+            const asked = {
+              "auth.endpoint": endpointTemplate(request, routes, tracePrefix, skipTrailingSlashes),
+              "http.request.method": request.method
+            } as const
+            yield* Span.note(asked)
+            const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })
+            const answered = { "http.response.status_code": response.status } as const
+            yield* Span.note(answered)
+            // A sign-in, a sign-up or a sign-out is said once, by the endpoint's template and the status: never an
+            // email. A read (the session a page asks for) writes no line.
+            if (request.method !== "GET") yield* Span.line("Auth request answered", { ...asked, ...answered })
+            return response
+          }, Span.outcome())
+          const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
+            headers: Headers
+          ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
+            const answer = yield* Effect.tryPromise({
+              try: () => auth.api.getSession({ headers }),
+              catch: failedAt("session")
+            })
+            const found = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
+            yield* Span.note({ "auth.signed_in": O.isSome(found) })
+            return found
+          }, Span.outcome())
+          return BetterAuth.of({ publicOrigin, handle, session })
+        }).pipe(Effect.withSpan("BetterAuth.layer"))
+      ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+  )
 
   /**
    * Mounts Better Auth's handler for every method under `basePath` on the router. `guard` runs first and may answer

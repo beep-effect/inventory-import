@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -60,10 +61,15 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
   $I.annoteError<D1Error>("D1Error", { description: "One D1 statement could not be encoded, run or decoded" })
 ) {
   /** Builds a cause mapper for a known stage and statement index. */
-  static readonly during =
+  static readonly during: {
+    (stage: D1Stage, statement: number): (cause: unknown) => D1Error
+    (statement: number): (stage: D1Stage) => (cause: unknown) => D1Error
+  } = dual(
+    2,
     (stage: D1Stage, statement: number) =>
-    (cause: unknown): D1Error =>
-      D1Error.make({ stage, statement, cause })
+      (cause: unknown): D1Error =>
+        D1Error.make({ stage, statement, cause })
+  )
 
   /** Maps an SQL execution failure for which the adapter reports no statement index. */
   static readonly atExecution = D1Error.during(D1Stage.Enum.execute, 0)
