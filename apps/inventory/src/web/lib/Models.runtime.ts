@@ -6,7 +6,7 @@
  *
  * The one thing not to break: what a page sends is its own member's (web-03). Every call names the member the page is
  * for in the page's member header, as `ofThisPage` names every HTTP request, and a call refused `NotSignedIn` does what
- * a 401 does there (the kit's model atoms, `@inventory/client/Model`): who is signed in is asked once, the same member
+ * a 401 does there (the kit's model atoms, `@inventory/client/Model.runtime`): who is signed in is asked once, the same member
  * sends it once more, a read for the organization the person left waits until they are back, and a command is said
  * as not sent. A live read carries no header: its
  * address names the member instead (`makeModelAtoms`'s `liveClient`), and the site's Worker checks that.
@@ -30,7 +30,7 @@ import { Session as CatalogSession } from "@inventory/catalog-domain/Actor/Sessi
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { modelHttpClient } from "@inventory/client/Http.browser"
-import { makeModelAtoms } from "@inventory/client/Model"
+import { makeModelAtoms } from "@inventory/client/Model.runtime"
 import type { Member } from "@inventory/kernel/Member"
 import { memberPathOf } from "@inventory/model-app/HostedModel"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -111,7 +111,7 @@ const liveAddressOn =
     )
 
 /**
- * The usage model's atoms (`@inventory/client/Model`), for a screen of the usage model: its commands and its
+ * The usage model's atoms (`@inventory/client/Model.runtime`), for a screen of the usage model: its commands and its
  * watched views, each live read on a client of its member's own.
  */
 export const usageAtoms = makeModelAtoms(UsageMemberApi.Client, {

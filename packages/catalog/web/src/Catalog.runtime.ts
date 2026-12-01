@@ -22,8 +22,8 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { makeApiAtoms } from "@inventory/client/Api.runtime"
 import type { Api, Call, Fork } from "@inventory/client/ApiRuntime"
 import { makeApi } from "@inventory/client/ApiRuntime"
-import type { LiveReads } from "@inventory/client/Model"
-import { makeModelAtoms } from "@inventory/client/Model"
+import type { LiveReads } from "@inventory/client/Model.runtime"
+import { makeModelAtoms } from "@inventory/client/Model.runtime"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 
 /**

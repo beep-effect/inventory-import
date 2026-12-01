@@ -37,10 +37,11 @@ import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/Mat
 import type * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import { apiRuntime, invalidate } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
-import type { PredictAt, Prediction } from "@inventory/client/Model"
-import { Commit } from "@inventory/client/Model"
+import type { Prediction } from "@inventory/client/Model.runtime"
+import type { PredictAt } from "@inventory/client/Model.schema"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
+import { Commit } from "@inventory/client/Receipt.schema"
 import { navigate } from "@inventory/ui/Route.browser"
 
 import { catalogKeys } from "./Catalog.data.ts"

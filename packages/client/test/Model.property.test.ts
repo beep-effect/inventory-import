@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { PredictAt, Sent } from "@inventory/client/Model"
+import { PredictAt, Sent } from "@inventory/client/Model.schema"
 import { ReadFrame } from "@inventory/client/ReadFrame.schema"
 
 it("generates valid press and prediction metadata", () => {
@@ -35,4 +35,9 @@ it("describes what the entry identifies and when its event is covered", () => {
   expect(S.resolveAnnotationsKey(ReadFrame.cases.Entry.fields.seq)?.description).toBe(
     "The event position the watched snapshot cursor must reach"
   )
+})
+
+it("keeps the names its schemas had before they left Model.atoms.ts", () => {
+  expect(S.resolveAnnotations(Sent)?.identifier).toBe("@inventory/client/Model/Sent")
+  expect(S.resolveAnnotations(PredictAt)?.identifier).toBe("@inventory/client/Model/PredictAt")
 })

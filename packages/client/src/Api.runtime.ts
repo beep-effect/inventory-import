@@ -290,7 +290,7 @@ export interface Holds {
 }
 
 /**
- * The holds of a live read made outside `makeApiAtoms` (`watched`, `@inventory/client/Model`). Unlike a query's, a
+ * The holds of a live read made outside `makeApiAtoms` (`watched`, `@inventory/client/Model.runtime`). Unlike a query's, a
  * member's read nobody looks at is kept for `keepUnwatched` only while that member is the page's: the moment the
  * page's member changes (another member, another organization, signed out) its hold ends and `leave` is called for
  * it, so no socket stays open for an account the page left (Benjamin, 2026-11-26: "Member id in the socket's

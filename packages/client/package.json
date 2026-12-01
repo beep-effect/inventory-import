@@ -15,7 +15,6 @@
     "./*.schema": "./src/*.schema.ts",
     "./ApiRuntime": "./src/ApiRuntime.runtime.ts",
     "./SayError": "./src/SayError.rules.ts",
-    "./Model": "./src/Model.atoms.ts",
     "./TestWorld": "./test/TestWorld.fixture.ts"
   },
   "scripts": {
