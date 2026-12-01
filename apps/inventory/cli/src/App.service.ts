@@ -18,6 +18,8 @@ import * as Stream from "effect/Stream"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import { CommandFailed, ToolUnstarted } from "./Cli.errors.ts"
 
 /** A tool to run: the program, its arguments, and the variables it gets beside the process's own. */
@@ -73,14 +75,21 @@ export interface AppShape {
   readonly running: (tool: ToolRun) => Effect.Effect<Running, ToolUnstarted, Scope.Scope>
   /** Whether a file or folder is there; one that cannot be read counts as not there. */
   readonly exists: (path: string) => Effect.Effect<boolean>
-  /** Writes text to standard error as it is, with no line break added. */
-  readonly writeErr: (text: string) => Effect.Effect<void>
+  /** Writes text to standard error as it is, with no line break added; a write the platform refuses fails the command. */
+  readonly writeErr: (text: string) => Effect.Effect<void, CommandFailed>
 }
 
 /** The app's folder, from this file's address: two folders up from `cli/src`. */
 const here = Effect.gen(function* () {
   const path = yield* Path.Path
-  const dir = yield* path.fromFileUrl(new URL("../../", import.meta.url)).pipe(Effect.orDie)
+  // This module's own address is a file's: it cannot fail.
+  const dir = yield* path
+    .fromFileUrl(new URL("../../", import.meta.url))
+    .pipe(
+      Effect.catchTag("BadArgument", () =>
+        Effect.die(Invariant.make({ message: "The CLI's own module address is not a file's" }))
+      )
+    )
   return path.resolve(dir)
 })
 
@@ -187,7 +196,13 @@ const make = Effect.fnUntraced(function* (
 
   const exists: AppShape["exists"] = (path) => fs.exists(path).pipe(Effect.orElseSucceed(() => false))
 
-  const writeErr: AppShape["writeErr"] = (text) => Stream.make(text).pipe(Stream.run(stdio.stderr()), Effect.orDie)
+  const writeErr: AppShape["writeErr"] = (text) =>
+    Stream.make(text).pipe(
+      Stream.run(stdio.stderr()),
+      Effect.mapError((cause) =>
+        CommandFailed.make({ message: `Standard error could not be written: ${cause.message}` })
+      )
+    )
 
   return App.of({ dir, file, installed, capture, attach, started, running, exists, writeErr })
 })

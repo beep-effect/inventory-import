@@ -59,6 +59,7 @@ import { logSettings, loggers } from "@beep/observability/Logging"
 import * as Meter from "@beep/observability/Meter"
 
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { OtlpSignal, OtlpStatus, otlpPrefix, otlpSignalPath, otlpStatusPath } from "../api/Otlp.contract.ts"
@@ -151,7 +152,7 @@ export const collector = (build: { readonly production: boolean }) =>
           if (now - collectorMissedAt <= Duration.toMillis(missBackOff)) {
             return { tracer: Tracer.nativeTracer, context: Context.empty() }
           }
-          const context = yield* Layer.buildWithScope(exporters, scope).pipe(Effect.orDie)
+          const context = yield* Layer.buildWithScope(exporters, scope)
           const tracer = Context.get(context, Tracer.Tracer)
           // Decide once per request. An unselected request still has trace ids, logs and metrics.
           const selected = settings.traceSamplingRate === 1 || (yield* Random.next) < settings.traceSamplingRate
@@ -347,7 +348,11 @@ export const OtlpProxyRoute = withRouter(
     yield* router.add(
       "GET",
       otlpStatusPath,
-      HttpServerResponse.schemaJson(OtlpStatus)(OtlpStatus.make({ on: O.isSome(settings.endpoint) })).pipe(Effect.orDie)
+      HttpServerResponse.schemaJson(OtlpStatus)(OtlpStatus.make({ on: O.isSome(settings.endpoint) })).pipe(
+        Effect.catchTag("HttpBodyError", () =>
+          Effect.die(Invariant.make({ message: "Whether the browser's telemetry is on did not encode" }))
+        )
+      )
     )
     if (O.isNone(settings.endpoint)) return
     // The settings and the app's HTTP client the routes were built with: a request's own context carries neither, and
