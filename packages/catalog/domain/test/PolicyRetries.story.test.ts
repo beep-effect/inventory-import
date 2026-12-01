@@ -51,7 +51,7 @@ class PolicyRetries extends Domain.Model("PolicyRetries", {
 }) {}
 
 const organizationId = "org_prairie"
-const ana = Actor.make({ organizationId, memberId: "ana", role: "editor", agent: O.none() })
+const ana = Actor.make({ organizationId, memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
 const importId = ImportId.make("00000000-0000-4000-8000-000000000031")
 const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000032")
 const staged = ImportStaged.Event.make({
