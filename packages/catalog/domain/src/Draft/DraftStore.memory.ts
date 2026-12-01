@@ -39,6 +39,7 @@ import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import { latestChange } from "./values/DecisionStep.value.ts"
 import { DraftActivity } from "./values/DraftActivity.value.ts"
 import { DraftFact } from "./values/DraftFact.value.ts"
+import { DraftMatchActivity } from "./values/DraftMatchActivity.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import { DraftRead } from "./values/DraftRead.value.ts"
 import { DraftStart } from "./values/DraftStart.value.ts"
@@ -58,7 +59,7 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
 export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: unique symbol }>()(
   S.Struct({
     starts: S.HashMap(S.String, DraftStart).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
-    activity: S.HashMap(S.String, S.Array(S.Union([DraftUploadActivity, DraftActivity]))).pipe(
+    activity: S.HashMap(S.String, S.Array(S.Union([DraftUploadActivity, DraftActivity, DraftMatchActivity]))).pipe(
       S.withConstructorDefault(Effect.sync(HashMap.empty))
     ),
     decisionHistory: S.HashMap(S.String, S.Array(DecisionHistory)).pipe(
@@ -90,7 +91,10 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
 export declare namespace DraftRowsState {
   export interface Encoded {
     readonly starts: HashMap.HashMap<string, DraftStart.Encoded>
-    readonly activity: HashMap.HashMap<string, ReadonlyArray<DraftUploadActivity.Encoded | DraftActivity.Encoded>>
+    readonly activity: HashMap.HashMap<
+      string,
+      ReadonlyArray<DraftUploadActivity.Encoded | DraftActivity.Encoded | DraftMatchActivity.Encoded>
+    >
     readonly decisionHistory: HashMap.HashMap<string, ReadonlyArray<DecisionHistory.Encoded>>
     readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact.Encoded>>
     readonly decisions: HashMap.HashMap<string, HashMap.HashMap<RowKey.Encoded, DecisionRow.Encoded>>
@@ -227,6 +231,24 @@ const applied: {
 })
 
 /**
+ * The "Matched a column" lines a write names, each kept once by its own key, as D1's `ON CONFLICT DO NOTHING` keeps
+ * them: not by the write's mark, so the key alone is what stops a second line.
+ */
+const matchedLines: {
+  (write: DraftWrite): (state: DraftRowsState) => DraftRowsState
+  (state: DraftRowsState, write: DraftWrite): DraftRowsState
+} = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
+  const held = O.match(HashMap.get(state.activity, write.importId), { onNone: A.empty, onSome: identity })
+  const fresh = A.reduce(write.matched, A.empty<DraftMatchActivity>(), (kept, line) =>
+    A.some(held, (one) => S.is(DraftMatchActivity)(one) && one.id === line.id) ||
+    A.some(kept, (one) => one.id === line.id)
+      ? kept
+      : A.append(kept, line)
+  )
+  return A.isReadonlyArrayEmpty(fresh) ? state : { ...state, activity: appended(state.activity, write.importId, fresh) }
+})
+
+/**
  * One write, made once: a write whose place is marked leaves the state as it is, and any other is made and marked.
  *
  * @category behavior
@@ -237,7 +259,8 @@ export const writeOnce: {
   (state: DraftRowsState, write: DraftWrite): DraftRowsState
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   const mark = markOf(write.place)
-  return HashSet.has(state.marks, mark) ? state : { ...applied(state, write), marks: HashSet.add(state.marks, mark) }
+  const lined = matchedLines(state, write)
+  return HashSet.has(lined.marks, mark) ? lined : { ...applied(lined, write), marks: HashSet.add(lined.marks, mark) }
 })
 
 /**

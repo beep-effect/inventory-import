@@ -45,6 +45,10 @@ export const DraftFact = S.TaggedUnion({
       S.annotateKey({ description: "The import's matching: 0 as staged, one more at each match" })
     ),
     change: Change.pipe(S.annotateKey({ description: "The change that recorded the match; 0 for the staging" })),
+    by: S.String.pipe(
+      absentAsNone({ description: "The member who matched; none for the staging" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     byName: S.String.pipe(
       absentAsNone({ description: "The matcher’s display name at the press" }),
       S.withConstructorDefault(Effect.succeedNone)
@@ -119,6 +123,7 @@ export declare namespace DraftFact {
       readonly matching: number
       readonly change: number
       readonly columns: string
+      readonly by?: string
       readonly byName?: string
     }
   }
