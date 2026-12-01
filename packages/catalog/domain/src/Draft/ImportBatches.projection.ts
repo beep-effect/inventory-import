@@ -164,7 +164,7 @@ export const ImportBatchesLive = ImportBatches.toLayer(
             BatchWritten.make({
               place,
               importId,
-              plan: written.plan,
+              plan: BatchWritten.planOf(written.plan),
               at,
               done: ItemWriteTotals.make({
                 created: written.created,
