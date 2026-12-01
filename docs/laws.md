@@ -182,6 +182,16 @@ copied tests included, with no override.
   a comment or a string is no place; the kit's hashed files and every test are left out. What it does not see is in
   the header of `Laws/internal/uncheckedCode.ts`. Its ledger (`ledgers/unchecked.json`, in each package) held 214
   places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
+- **A union is told apart by its own match** (Benjamin, 2026-11-30, "unions:check holds SF-6 and the census closes
+  the rest"; `docs/standards/schema-first.md`, SF-6; goals/schema-and-unions, step 3): in any code file under `apps/`
+  and `packages/` that is not a test, no `switch` (one on a `_tag` is `tags:check`'s), no discriminator (`kind`,
+  `type`, `status`, `state`, `mode`, `variant`, `step`, `outcome`) compared by hand with a word some schema declares
+  (`LiteralKit`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag), and no `S.Union` with a struct or class
+  member that no `S.toTaggedUnion` closes (`unions:check`, `bun run beep laws unions`). The law reads the syntax tree;
+  tests, the vendored ui components and hooks and the kit's hashed files are left out. What it does not see is in the
+  header of `Laws/internal/unionsCode.ts`. Its ledger (`ledgers/unions.json`, in each package) held 229 places in 88
+  files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls: each package's lane takes its
+  lines off. A hidden sum and a sentinel are no parser's: the census of goals/schema-and-unions holds them.
 - **The package quality loop's four laws** (Benjamin, 2026-12-01; explorations/ideal-architecture, "four law
   candidates start as laws"; `Laws/LoopLaws.check.ts`). The loop saw each pattern in three packages or more. A test
   narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected

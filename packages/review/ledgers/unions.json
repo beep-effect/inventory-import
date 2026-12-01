@@ -1,0 +1,16 @@
+{
+  "packages/review/src/ReviewDecision.schema.ts": 2,
+  "packages/review/src/ReviewDraft.rules.ts": 18,
+  "packages/review/src/ReviewRegion.component.tsx": 2,
+  "packages/review/src/internal/GridBands.tsx": 1,
+  "packages/review/src/internal/GridRow.tsx": 7,
+  "packages/review/src/internal/GridWidths.rules.ts": 8,
+  "packages/review/src/internal/ReviewGrid.atoms.ts": 4,
+  "packages/review/src/internal/ReviewGrid.tsx": 1,
+  "packages/review/src/internal/ReviewQueue.tsx": 9,
+  "packages/review/src/internal/atoms/regionTable.ts": 3,
+  "packages/review/src/internal/draft/groups.ts": 2,
+  "packages/review/src/internal/draft/lines.ts": 3,
+  "packages/review/src/internal/draft/words.ts": 4,
+  "packages/review/src/internal/parts.tsx": 2
+}

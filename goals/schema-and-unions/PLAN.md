@@ -20,8 +20,8 @@ branch from fresh `main` and its own pull request.
 | --- | --- | --- | --- |
 | 0 | This packet: the census, the idiom sheet, the lane brief | agent | done |
 | 1 | Eight questions answered and written in the decision log (2026-11-30) | Benjamin | done |
-| 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name waits for step 3 | agent | doing |
-| 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law | agent | todo |
+| 2 | Standards: SF-6 gains the split of decision 2 and names its law. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and `docs/commands.md` name `unions:check`. The split and the `LiteralKit` sentence landed alone (see "Step 2 in two parts"); the law's name came with step 3 | agent | done |
+| 3 | The law `unions:check` with today's ledger and its test. It waits for reference-grade's step 5 (decision 7). Same pull request as the half of step 2 that names the law. Branch `schema-unions/step-3-law`: 229 places in 88 files (see "What the law reads") | agent | done |
 | 4 | Worked example by hand: `packages/review` (56 places, clusters C13 and its share of C12), then seen on screen | agent | todo |
 | 5 | Shared schemas, each in its owner package with its tests, in the order of "Shared schemas first" below | agent | todo |
 | 6 | Lanes, one package each, in the order of "Lanes" below | lanes | todo |
@@ -51,9 +51,20 @@ other laws do. It reads the CLI itself.
 
 `tags:check` already refuses a `_tag` told by hand, with no ledger. `unions:check` does not read `_tag` again.
 
-Open in step 3, for whoever builds it: how the law knows a compared literal belongs to a union. The first form to
-try reads the property names above against any string literal. If that refuses too much plain code, the law reads
-only names that a schema in the same package declares. The choice and its count go in this plan.
+How the law knows a compared word belongs to a union, decided in step 3 by the counts on `main` at `e11164a9`
+(2026-12-01):
+
+| Form | Places | Why |
+| --- | ---: | --- |
+| Any word | 1,089 | 891 in the CLI: oxc's `node.type === "Identifier"`, a node typed as a record of unknowns, not a union |
+| A word a schema of the same package declares | 179 | Misses a web package's words declared in its contract (`patch.kind === "edit"` in catalog-web) |
+| A word a schema of any file the law reads declares | 229 | Built. The sample's one wrong place was the DOM's `document.fonts.status` |
+
+The declared words are each string of `LiteralKit([...])` and `S.Literals([...])`, and the string of `S.Literal`,
+`S.tag` and `S.TaggedStruct`'s tag. The law also leaves out the vendored ui components and hooks (`uiPackages.ts`),
+as this plan says. The 229 places by form: 202 compares, 17 `switch` statements, 10 unions left open. By package:
+review 66, the CLI 67, catalog-web 41, xlsx 19, catalog-domain 18, catalog-contract 8, ui 4, catalog-host 3, and one
+each in csv, observability and infra.
 
 A hidden sum (U2) and a sentinel (U7) cannot be read by a parser. The census holds them.
 
@@ -125,13 +136,13 @@ Step 2 was written on 2026-12-01, before step 3 could start. Its two halves diff
 - SF-6's split (decision 2) and the `LiteralKit` sentence of `docs/building.md` (decision 8) are true of the code
   today and name no command. They landed on their own, in branch `schema-unions/step-2-standards`.
 - SF-6's check line, `docs/laws.md` and `docs/commands.md` name `unions:check` and `bun run beep laws unions`. Neither
-  exists until step 3, and a document that names a command nobody can run says what was not checked. They go in step
-  3's pull request, as the order above says.
+  exists until step 3, and a document that names a command nobody can run says what was not checked. They went in
+  step 3's pull request, as the order above says.
 
 ## Current blocker
 
-Step 3 waits for reference-grade's step 5 to land its `disableChecks` law (decision 7). Steps 2 and 4 do not wait:
-step 2 can be written, and step 4 needs no law to start.
+None for step 3 since 2026-12-01: reference-grade's `disableChecks` law (decision 7) is on `main` (#489), and step 3
+landed `unions:check` with its ledger. A lane takes its package's lines off that ledger.
 
 Order 1 of the shared schemas waits for the move of `Wire.schema.ts` into `@beep/schema`. That move has decisions
 and no goal yet.
