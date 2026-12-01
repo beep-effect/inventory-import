@@ -221,6 +221,15 @@ const placesIn = (input: {
       )
   })
 
+/** Whether the law reads a file, named from the root: under `apps/` or `packages/`, and no test, vendored ui or kit's hashed file. */
+const readByLaw =
+  (hashed: ReadonlyArray<string>) =>
+  (file: string): boolean =>
+    A.some(unionsRead, (folder) => Str.startsWith(folder)(file)) &&
+    !A.contains(hashed, file) &&
+    !isTest(file) &&
+    !isVendoredUi(file)
+
 /**
  * Reads every code file git would commit under `apps/` and `packages/` that is not a test, from the repository's root,
  * but the kit's hashed files.
@@ -240,13 +249,7 @@ export const unions = Effect.fn("Unions.unions")(function* (): Effect.fn.Return<
     )
   }
   const hashed = yield* hashedKitFiles()
-  const listed = yield* codeFiles(
-    (file) =>
-      A.some(unionsRead, (folder) => Str.startsWith(folder)(file)) &&
-      !A.contains(hashed, file) &&
-      !isTest(file) &&
-      !isVendoredUi(file)
-  )
+  const listed = yield* codeFiles(readByLaw(hashed))
   if (Result.isFailure(listed)) {
     return A.make(
       UnionsFinding.cases.Refused.make({ broken: false }),
@@ -274,4 +277,52 @@ export const unions = Effect.fn("Unions.unions")(function* (): Effect.fn.Return<
     ),
     listed: A.length(ledgerFiles(ledger.success))
   })
+})
+
+/**
+ * The words the schemas of every file the law reads declare; none when git does not list the files, so a word
+ * compared by hand is then let through rather than refused on a guess.
+ */
+const declaredWords = Effect.fn("Unions.declaredWords")(function* (
+  hashed: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const listed = yield* codeFiles(readByLaw(hashed))
+  if (Result.isFailure(listed)) return A.empty<string>()
+  const files = yield* Effect.forEach(listed.success, readIn, { concurrency: 16 })
+  return A.dedupe(A.flatMap(files, ({ read }) => read.declared))
+})
+
+/** Whether a finding is a new break: a place in a file the ledger does not list, a listed file that grew, or a file not read. */
+const isNewBreak = (finding: UnionsFinding): boolean =>
+  UnionsFinding.guards.At(finding) ||
+  UnionsFinding.guards.Unread(finding) ||
+  (UnionsFinding.guards.Standing(finding) && finding.grew)
+
+/**
+ * The law on the files named, as the edit hook asks it of the one file an edit wrote (`hook shapes`): only a new break
+ * of each file, never a listed file that fell, which its commit takes off the ledger, and nothing when the ledger does
+ * not hold, which `laws unions` says. The words every schema declares are read only when a named file compares a word
+ * by hand, so an edit that compares none reads one file.
+ *
+ * @category rules
+ */
+export const unionsFiles = Effect.fn("Unions.files")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<UnionsFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const ledger = yield* readLedger(unionsLedger)
+  if (Result.isFailure(ledger)) return A.empty<UnionsFinding>()
+  const hashed = yield* hashedKitFiles()
+  const asked = A.filter(
+    A.map(files, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root)),
+    readByLaw(hashed)
+  )
+  const read = yield* Effect.forEach(asked, readIn, { concurrency: 1 })
+  const comparesAWord = A.some(read, ({ read: one }) => A.some(one.found, ({ word }) => O.isSome(word)))
+  const declared = comparesAWord ? yield* declaredWords(hashed) : A.empty<string>()
+  const held = A.flatMap(read, ({ file, read: one }) => {
+    const places = placesIn({ file, read: one, declared })
+    return A.some(places, UnionsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
+  })
+  return answered({ problems: A.filter(held, isNewBreak), listed: A.length(ledgerFiles(ledger.success)) })
 })

@@ -49,7 +49,10 @@ export interface BetterAuthClient {
   readonly signOut: Effect.Effect<void, BetterAuthRefused>
   /** Makes an organization the signed-in person is the admin of. */
   readonly createOrganization: (organization: NewOrganization) => Effect.Effect<void, BetterAuthRefused>
-  /** Moves the session to another organization the person belongs to; the server checks the membership. */
+  /**
+   * Moves the session to another organization the person belongs to; the server checks the membership. Interrupted, its
+   * request is aborted, so an abandoned switch does not complete.
+   */
   readonly setActiveOrganization: (organizationId: string) => Effect.Effect<void, BetterAuthRefused>
 }
 
@@ -92,7 +95,10 @@ export const makeBetterAuthClient = (load: Effect.Effect<BrowserClient>): Better
   setActiveOrganization: Effect.fn("BetterAuthClient.setActiveOrganization")(
     function* (organizationId): Effect.fn.Return<void, BetterAuthRefused> {
       const client = yield* load
-      return yield* asked(() => client.organization.setActive({ organizationId }))
+      // Interrupted, the request is aborted: a switch the person abandoned (signed out, or left while it was under
+      // way) must not land after them and move the session (decisions/2026-12-01-switching-organization-locks-until-
+      // the-session-answers.md).
+      return yield* asked((signal) => client.organization.setActive({ organizationId, fetchOptions: { signal } }))
     }
   )
 })
