@@ -174,7 +174,7 @@ holds several records, is [patterns](patterns.md) section 16):
   one function gives every count on the page and what its button imports: the region counts rows, and an order is
   ready only when every one of its lines is.
 - **The filter words follow the task's own names.** Where the task calls the waiting ones "Waiting on you", pass
-  `words={Atom.make({ needs: "Waiting on you" })}` (made once, at module level) and give the parent table's tabs the same words, so the page and the
+  `words={words}`, an atom made once in the page's `.atoms.ts` (`Atom.make({ needs: "Waiting on you" })`), and give the parent table's tabs the same words, so the page and the
   region say one thing.
 - **A line's own answers, and its parent's.** `rowAction` adds the parent's answer to every line that needs the
   person ("Leave job J-2044 out"), beside "Leave row 8 out"; the page leaves the parent out and drops its lines from
@@ -265,7 +265,7 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
 
 - **Nothing changes until the person accepts** (`ruleFixes`, default `"propose"`): the rules' lossless fixes
   (`row.applied`) wait as proposals under Needs you, with "Accept 17 safe fixes" on their kind's heading and one
-  heading per spelling. `ruleFixes={Atom.make("apply")}` puts them in force on arrival with a tick, "17 auto-fixed" and Undo.
+  heading per spelling. `ruleFixes={fixes}`, an atom of `"apply"` made in the page's `.atoms.ts`, puts them in force on arrival with a tick, "17 auto-fixed" and Undo.
 - **Who decided each thing** is in `onImport`'s result, ready for an Activity row per change:
   `result.ready[i].changes` is `{ column, from, to, source: "rule" | "model" | "person", decidedBy: "person" | "rule",
   how, basis?, confidence }` (`basis` and `confidence` are the fix's `why.basis` and `confidence`, the latter an `Option`), `kept` marks a row

@@ -55,6 +55,24 @@
       ],
       "outputs": []
     },
+    // No atom is built outside a `.atoms.ts` or a `.runtime.ts` in a UI package's source, and `Atom.family` is called only in
+    // the package whose source exports perKey, but in the files its ledger names (`beep laws atom-builds`). That package
+    // is found by git among every code file, and which packages are UI is read from their package.json.
+    "//#atom-builds:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "**/package.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "**/ledgers/atom-builds.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // No exported name of a UI package's `.atoms.ts` ends in Atom, a keyed atom's ends in Of and a scoped one's in Scope
     // (`beep laws atom-names`). Which packages are UI is read from their package.json, so those are inputs too.
     "//#atom-names:check": {
