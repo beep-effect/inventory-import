@@ -27,8 +27,9 @@ import type { Table } from "@tanstack/react-table"
 import { createColumnHelper } from "@tanstack/react-table"
 import { toast } from "sonner"
 
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import { contentWidth } from "@inventory/ui/ContentWidth"
-import { pageRuntime } from "@inventory/ui/PageRuntime"
 import { saveCsv } from "@inventory/ui/SaveFile"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 

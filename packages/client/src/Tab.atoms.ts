@@ -16,9 +16,10 @@ import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import type { LockRefused } from "./Locks.browser.ts"
 import { holdLock, waitForLock } from "./Locks.browser.ts"
-import { pageRuntime } from "./PageRuntime.browser.ts"
 import { browserLocks, tabStorage } from "./Storage.browser.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */

@@ -20,7 +20,6 @@
     "./TabAtoms": "./src/Tab.atoms.ts",
     "./Storage": "./src/Storage.browser.ts",
     "./Chunk": "./src/Chunk.browser.ts",
-    "./PageRuntime": "./src/PageRuntime.browser.ts",
     "./File": "./src/File.browser.ts",
     "./Locks": "./src/Locks.browser.ts",
     "./TestWorld": "./test/TestWorld.fixture.ts"
@@ -31,6 +30,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/browser": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "effect": "catalog:",
     "sonner": "catalog:"

@@ -253,16 +253,16 @@ Never on Effect's default runtime (`bun run runs:check`): a global `Effect.runFo
 reporter and no tracer, so a failure inside it is written nowhere we read.
 
 ```ts
-import { pageRuntime } from "@inventory/client/PageRuntime" // "@inventory/ui/PageRuntime" in ui and review
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime" // the one holder, for every package
 
 pageRuntime().runFork(effect) // an event handler, a callback from the browser
 catalogRuntime().runFork(effect) // where the context has its own runtime
 ```
 
 - In an atom, use the atom's runtime (`runtime.fn`, `runtime.atom`); in the app, `appRuntime`.
-- `pageRuntime()` is `appRuntime` once `web.main.tsx` has installed it (`installPageRuntime`, `installUiRuntime`),
-  and an empty `ManagedRuntime` before that and in a test. There are two holders because the UI packages may not
-  import `@inventory/client`.
+- `pageRuntime()` is `appRuntime` once `web.main.tsx` has installed it (`installPageRuntime`, once), and an empty
+  `ManagedRuntime` before that and in a test. There is one holder, in `@beep/browser`, a foundation package every
+  family may import (goals/ui-grammar, step 7).
 - `Effect.runSyncWith(context)`, `runForkWith` and the other `*With` forms name their context and pass: a logger or
   a reporter is handed the fiber, and runs on `fiber.context`.
 - The reader worker is the law's one exception: it has no page, and posts its failures to the page that owns it.

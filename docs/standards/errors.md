@@ -70,8 +70,8 @@ can do about it.
   defect's span go to `/api/otlp`. Check: `apps/inventory/test/web/failures.test.ts`.
 - **Browser code runs on the page's runtime** (Benjamin, 2026-11-29): never `Effect.runFork`, `runPromise`,
   `runSync` or their kin on Effect's default runtime, where a log line meets no logger of ours and a defect no
-  reporter. An atom's runtime, `appRuntime`, or `pageRuntime()` (`@inventory/client/PageRuntime`, and
-  `@inventory/ui/PageRuntime` for the UI packages, both installed by `web.main.tsx`). The one exception is the reader
+  reporter. An atom's runtime, `appRuntime`, or `pageRuntime()` (`@beep/browser/PageRuntime.runtime`, the one holder
+  every package reads, installed once by `web.main.tsx`). The one exception is the reader
   worker, which has no page. Check: `bun run runs:check`.
 - **A cause is made text by `Formatter.format`** (`effect/Formatter`), never `String(cause)` or `${cause}`: an object
   would read "[object Object]" and a nested cause would be lost. For an Effect `Cause`, `Cause.pretty(cause)`, or pass

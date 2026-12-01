@@ -28,11 +28,12 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
+import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { NotSentElsewhere } from "./Member.atoms.ts"
 import { asPressed, memberKey } from "./Member.atoms.ts"
-import { pageRuntime } from "./PageRuntime.browser.ts"
 import { isTransient } from "./SayError.rules.ts"
 import { Out } from "./internal/out.schema.ts"
 import { writeRetry } from "./internal/writeRetry.ts"
