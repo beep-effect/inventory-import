@@ -40,11 +40,12 @@ const line =
 const worksLine = line(dana.member)
 const works = A.map(A.range(1, 501), worksLine)
 const supply = line(elena.member)(502)
-const lines = [...A.take(works, 250), supply, ...A.drop(works, 250)]
+// Appended out of time order, as overlapping requests can: the newer half first.
+const lines = [...A.drop(works, 250), supply, ...A.take(works, 250)]
 
 layer(accessMemory({ ...seed, lines }))("the audit trail", (it) => {
   it.effect(
-    "counts all tenant lines and returns exactly the newest 500 for that tenant",
+    "counts all tenant lines and returns exactly the newest 500 for that tenant, by time whatever the append order",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Cause.NoSuchElementError | StorageUnavailable,
