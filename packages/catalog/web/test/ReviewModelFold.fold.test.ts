@@ -89,10 +89,19 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { DecisionFlags } from "@inventory/review/ReviewDecision"
 import { ReviewDecision, isLeftOut, toFlags } from "@inventory/review/ReviewDecision"
 import { fixableBy } from "@inventory/review/ReviewDraft"
-import { Action, act, appliedGroups, columnFor, saved, viewRows, waitingGroups } from "@inventory/review/ReviewDraft"
+import {
+  Action,
+  act,
+  appliedGroups,
+  changedOf,
+  columnFor,
+  saved,
+  viewRows,
+  waitingGroups
+} from "@inventory/review/ReviewDraft"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import type { ReviewState, RowView, UndoStep } from "@inventory/review/ReviewTypes"
-import { Fix, Problem, ReviewRow, Why } from "@inventory/review/ReviewTypes"
+import { Fix, Problem, ReviewRow, Why, isTypedMark, openProblem } from "@inventory/review/ReviewTypes"
 
 import { sample, stage } from "./support/files.ts"
 import { modelWorld } from "./support/modelWorld.ts"
@@ -229,7 +238,7 @@ const patchesFor = (input: {
     O.map(
       O.flatMap(
         O.liftPredicate(view, (view) => view.status === "needs"),
-        (view) => O.flatMap(view.problem, (problem) => problem.fix)
+        (view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
       ),
       (fix) =>
         Patch.cases.accept.make({
@@ -270,7 +279,7 @@ const patchesFor = (input: {
           onNone: A.empty,
           onSome: (group) =>
             each(groupRows({ rowIds: group.rowIds, except }), (view) => {
-              const fix = O.flatMap(view.problem, (problem) => problem.fix)
+              const fix = O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
               if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
               const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
               return O.some(typedIn(column, value))
@@ -281,7 +290,7 @@ const patchesFor = (input: {
       each([rowId], (view) =>
         view.status === "needs"
           ? O.map(
-              O.flatMap(view.problem, (problem) => problem.rivals),
+              O.flatMap(openProblem(view), (problem) => problem.rivals),
               () => Patch.cases.keep.make({ kind: "keep" })
             )
           : O.none()
@@ -307,7 +316,7 @@ const patchesFor = (input: {
     revert: ({ rowId, column }) =>
       each([rowId], (view) =>
         O.map(
-          O.filter(R.get(view.marks, column), (mark) => mark.by !== "you" && view.status !== "stored"),
+          O.filter(R.get(view.marks, column), (mark) => !isTypedMark(mark) && view.status !== "stored"),
           () => Patch.cases.revert.make({ kind: "revert", column })
         )
       ),
@@ -1618,7 +1627,7 @@ const liveReview = (input: {
       } else {
         const unit = patchesFor({ views: shown.views, decisions, action })
         const out = actOn(nobody.steps, action)
-        agrees(step, unit, out.changed, out.state)
+        agrees(step, unit, changedOf(out), out.state)
         const sent = yield* send(unit, { actor, step, action, how })
         pressed = { kind: "new", sent, answer: true, undid: "taken", rows: A.map(unit, (w) => w.row) }
         const before = decisions
@@ -1893,12 +1902,13 @@ const groupedRow: {
     id,
     line,
     cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
-    problem: O.some(
-      Problem.make({
-        kind: "unit",
-        column: O.some(fieldProposed),
-        fix: O.some(unitFix(fieldProposed, to, { group: "g" }))
-      })
+    standing: ReviewRow.standingOf(
+      O.some(
+        Problem.make({
+          kind: "unit",
+          answer: { kind: "fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, to, { group: "g" }) }
+        })
+      )
     )
   })
 )
@@ -1949,7 +1959,7 @@ const messy = (table: StagedTable) => {
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "keep" || asked.cells[storedChoice] === "replace"
-    if (O.exists(problem, (open) => open.kind === "changed") && answered) return asked.row.problem
+    if (O.exists(problem, (open) => open.kind === "changed") && answered) return ReviewRow.problemOf(asked.row)
     return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false }))
   }
   const rows = (decisions: Readonly<Record<string, ReviewDecision>>) => {
@@ -1973,19 +1983,19 @@ const BUSY_ROWS = 12
 const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
   A.flatMap(A.take(views, BUSY_ROWS), (view): ReadonlyArray<Action> => {
     const id = view.row.id
-    const column = O.flatMap(view.problem, (problem) => problem.column)
+    const column = O.flatMap(openProblem(view), (problem) => Problem.columnOf(problem))
     return [
       ...(view.status === "needs" || view.status === "ready" ? [{ type: "leaveOut" as const, rowIds: [id] }] : []),
       ...(view.status === "out" ? [{ type: "putBack" as const, rowId: id }] : []),
       ...O.match(
-        O.flatMap(view.problem, (problem) => problem.fix),
+        O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)),
         {
           onNone: A.empty,
           onSome: () => (view.status === "needs" ? [{ type: "accept" as const, rowIds: [id] }] : [])
         }
       ),
       ...O.match(
-        O.flatMap(view.problem, (problem) => problem.rivals),
+        O.flatMap(openProblem(view), (problem) => problem.rivals),
         { onNone: A.empty, onSome: () => [{ type: "keep" as const, rowId: id }] }
       ),
       ...O.match(column, {
@@ -1995,8 +2005,8 @@ const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
             ? A.map(
                 A.append(
                   A.map(
-                    view.problem.pipe(
-                      O.flatMap((problem) => problem.choices),
+                    openProblem(view).pipe(
+                      O.flatMap((problem) => Problem.choicesOf(problem)),
                       O.toArray,
                       A.flatten
                     ),
@@ -2026,7 +2036,7 @@ const groupPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> => {
   const open = A.filter(busy, (view) => view.status === "needs" || view.status === "ready")
   const fixable = A.filter(
     busy,
-    (view) => view.status === "needs" && O.isSome(O.flatMap(view.problem, (problem) => problem.fix))
+    (view) => view.status === "needs" && O.isSome(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
   )
   return [
     ...(open.length > 1 ? [{ type: "leaveOut" as const, rowIds: A.map(A.take(open, 3), (view) => view.row.id) }] : []),
@@ -2647,12 +2657,13 @@ it.effect(
         id: "row-14",
         line: 14,
         cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
-        problem: O.some(
-          Problem.make({
-            kind: "unit",
-            column: O.some(fieldProposed),
-            fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
-          })
+        standing: ReviewRow.standingOf(
+          O.some(
+            Problem.make({
+              kind: "unit",
+              answer: { kind: "fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, "X", { group: "g" }) }
+            })
+          )
         )
       })
     ]
@@ -2758,12 +2769,13 @@ it.effect(
         line: 1,
         cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
         applied: [unitFix(fieldApplied, "X", {})],
-        problem: O.some(
-          Problem.make({
-            kind: "unit",
-            column: O.some(fieldProposed),
-            fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
-          })
+        standing: ReviewRow.standingOf(
+          O.some(
+            Problem.make({
+              kind: "unit",
+              answer: { kind: "fix", column: O.some(fieldProposed), fix: unitFix(fieldProposed, "X", { group: "g" }) }
+            })
+          )
         )
       })
     ]

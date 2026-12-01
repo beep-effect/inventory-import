@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -364,7 +364,22 @@ it.effect(
     assertTrue(!askedForOptions, "A short production secret must stop startup before the host options callback")
     assertTrue(Result.isFailure(built), "The layer must refuse a short production secret")
     expect(built.failure).toBeInstanceOf(BetterAuthConfigError)
-    expect(built.failure.problem).toBe("shortSecret")
+    expect(built.failure).toMatchObject({ problem: "shortSecret" })
+  })
+)
+
+it.effect(
+  "refuses to start when Better Auth cannot start its database adapter",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const brokenAdapter = new Error("synthetic-adapter-failure")
+    const broken = BetterAuth.layer(settings, ({ secret }) => ({
+      ...authServerOptions(),
+      secret,
+      database: () => throwInTest(brokenAdapter)
+    }))
+    // A setup Better Auth cannot start stops the layer: it is not reported built.
+    const built = yield* Layer.build(broken).pipe(Effect.scoped, Effect.result)
+    assertFailure(built, BetterAuthError.make({ operation: "start", cause: brokenAdapter }))
   })
 )
 

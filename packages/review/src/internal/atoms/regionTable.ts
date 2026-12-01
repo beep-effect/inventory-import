@@ -24,13 +24,24 @@ import { closest, data, query } from "@beep/browser/Dom.browser"
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-import { Action, act, actsOf, entries as entriesOf, nextKind, sections as sectionsOf } from "../../ReviewDraft.rules.ts"
+import {
+  Action,
+  Outcome,
+  act,
+  actsOf,
+  entries as entriesOf,
+  focusOf,
+  nextKind,
+  sections as sectionsOf,
+  writtenOf
+} from "../../ReviewDraft.rules.ts"
 import type { GroupActions, Region, RegionTable, RowActions } from "../../ReviewRegion.atoms.ts"
-import type { ProblemKind, RowView } from "../../ReviewRegion.schema.ts"
-import { Entry, Step } from "../../ReviewRegion.schema.ts"
+import type { ProblemKind } from "../../ReviewRegion.schema.ts"
+import { Entry, FilterId, RowView, Step } from "../../ReviewRegion.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import { AtomContext } from "../atomContext.adapter.ts"
 import { regionLayout } from "../parts.tsx"
+import { Layout } from "../schema/vocabulary.ts"
 import { TanStackTable } from "../tanstackTable.adapter.ts"
 import { Stop, Wanted, isStopRow } from "./moves.ts"
 
@@ -120,7 +131,7 @@ export const makeRegionTable: {
       const filter = get(region.filter)
       const active = get(region.activeKind)
       const closed = get(folded)
-      return filter === "needs"
+      return FilterId.is.needs(filter)
         ? sectionsOf({
             list: get(ordered),
             groups: get(region.groups),
@@ -130,13 +141,13 @@ export const makeRegionTable: {
             ),
             collapsed: dual(2, (entry: ProblemKind, _hasGroups: boolean): boolean => HashSet.has(closed, entry.id))
           })
-        : entriesOf({ list: get(ordered), groups: get(region.groups), applied: filter === "auto" })
+        : entriesOf({ list: get(ordered), groups: get(region.groups), applied: FilterId.is.auto(filter) })
     })
     const stops = Atom.map(lines, (now): ReadonlyArray<Stop> =>
       A.getSomes(
         A.map(now, (entry): O.Option<Stop> =>
           Entry.match(entry, {
-            row: ({ view }) => (view.status === "needs" ? O.some(Stop.Row({ rowId: view.row.id })) : O.none()),
+            row: ({ view }) => (RowView.guards.needs(view) ? O.some(Stop.Row({ rowId: view.row.id })) : O.none()),
             kind: ({ collapsed, kind, rowIds }) =>
               collapsed
                 ? O.map(A.head(rowIds), (rowId) => Stop.Folded({ rowId, kindId: kind.id, among: rowIds }))
@@ -149,7 +160,7 @@ export const makeRegionTable: {
     )
     const flagged = Atom.map(ordered, (rows) =>
       A.map(
-        A.filter(rows, (view) => view.status === "needs" || view.status === "cannot"),
+        A.filter(rows, (view) => RowView.guards.needs(view) || RowView.guards.cannot(view)),
         (view) => view.row
       )
     )
@@ -237,13 +248,13 @@ export const makeRegionTable: {
         fixable: registry.get(region.fixable),
         rejects: registry.get(region.rejects)
       })
-      if (Str.isEmpty(outcome.label)) return
-      const narrow = registry.get(regionLayout) === "narrow"
+      if (Outcome.$is("Unchanged")(outcome) || Str.isEmpty(outcome.label)) return
+      const narrow = Layout.is.narrow(registry.get(regionLayout))
       let unfold: O.Option<string> = O.none()
       // On a phone the queue moves focus to the card that takes the decided one's place.
       let move: O.Option<Wanted> = O.none()
       if (narrow) move = O.none()
-      else if (history) move = O.some(Wanted.Row({ rowId: outcome.focus, toGroup: false, waited: 0 }))
+      else if (history) move = O.some(Wanted.Row({ rowId: focusOf(outcome), toGroup: false, waited: 0 }))
       else {
         // The next place on screen that still needs a decision after this one, in the order the table shows them
         // (a folded kind is opened to reach its rows); failing that, the row itself when it still needs one.
@@ -283,7 +294,7 @@ export const makeRegionTable: {
           })
         )
       }
-      const actStep = A.isReadonlyArrayNonEmpty(outcome.written)
+      const actStep = A.isReadonlyArrayNonEmpty(writtenOf(outcome))
         ? O.some(Step.make(SecureRandom.uuidV4Unsafe()))
         : O.none()
       Atom.batch(() => {
@@ -471,7 +482,7 @@ export const makeRegionTable: {
             run(Action.cases.redo.make({}), O.none())
             return
           }
-          if (event.ctrlKey || event.metaKey || event.altKey || registry.get(regionLayout) === "narrow") return
+          if (event.ctrlKey || event.metaKey || event.altKey || Layout.is.narrow(registry.get(regionLayout))) return
           if (event.key === "j" || event.key === "J") step(false)
           else if (event.key === "k" || event.key === "K") step(true)
         }

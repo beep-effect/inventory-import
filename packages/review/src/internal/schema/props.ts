@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Data from "effect/Data"
 import type * as O from "effect/Option"
 import type * as Atom from "effect/reactivity/Atom"
 
@@ -27,6 +28,69 @@ import type { ReviewWords } from "./words.ts"
 
 /** A sum the caller worked out, with its unit or currency in the value ("Purchase", "$12,480.20"). */
 export type Total = { readonly label: string; readonly value: string }
+
+/**
+ * Where the caller's rows stand. `Ready`: the rows are here. `Loading`: they are on their way. `Failed`: they could not
+ * be prepared, with one sentence that says so and what to try, and the press that tries again when there is one.
+ * Holds a function, so a `Data.TaggedEnum` (SF-6); branch with `LoadState.$match`.
+ */
+export type LoadState = Data.TaggedEnum<{
+  readonly Ready: {}
+  readonly Loading: {}
+  readonly Failed: { readonly error: string; readonly onRetry: O.Option<() => void> }
+}>
+/** Builds and tells apart where the caller's rows stand. */
+export const LoadState = Data.taggedEnum<LoadState>()
+
+/**
+ * How the region stands on its page. `Standalone`: it has its own heading, counts and import button, and hands the
+ * result to `onImport`. `Embedded`: inside a page that has its own heading, counts and import button (records with a
+ * parent: the page's table of orders, the region for the questions on their lines); the title is an `h2`, and the
+ * footer keeps Undo but shows neither the region's tally nor an import button: the page's counts decide.
+ * Holds functions, so a `Data.TaggedEnum` (SF-6); branch with `RegionMode.$match`.
+ */
+export type RegionMode = Data.TaggedEnum<{
+  readonly Standalone: {
+    readonly onImport: (result: ImportResult) => void
+    /** One sentence for the confirm step: what the import does to what is already there ("Each row becomes a new item."). */
+    readonly importNote?: string
+    /**
+     * The button's words when no row is ready and none needs a decision, for a caller that can confirm with nothing
+     * to add (an import reopened after it created its items). Without it the button says nothing is ready.
+     */
+    readonly closingLabel?: string
+    /**
+     * The sums that matter, worked out by the caller from the rows it will import, each with its unit or currency
+     * ("Purchase $12,480.20"). Shown in the table's footer beside the counts. Never add different units in one.
+     */
+    readonly totals?: ReadonlyArray<Total>
+    /** True while the caller is writing the import. */
+    readonly importing?: boolean
+  }
+  readonly Embedded: {}
+}>
+/** Builds and tells apart how the region stands on its page. */
+export const RegionMode = Data.taggedEnum<RegionMode>()
+
+/**
+ * What the "Why?" of a fix offers. `Applied`: the fix is in force, and this takes it out again (one undo step).
+ * `Proposed`: the fix waits, and is taken on this row, on all the rows that wait on it, or by picking one of its
+ * values; `onReject` turns it down, when the caller allows that. Holds functions, so a `Data.TaggedEnum` (SF-6);
+ * branch with `WhyActions.$match`.
+ */
+export type WhyActions = Data.TaggedEnum<{
+  readonly Applied: { readonly onUndo: () => void }
+  readonly Proposed: {
+    readonly onAccept: () => void
+    /** Present when other rows wait on the same fix. */
+    readonly all: O.Option<{ readonly count: number; readonly onAccept: () => void }>
+    readonly onPick: (value: string) => void
+    /** The proposal is turned down: the file's value stands and the row waits for the person. One undo step. */
+    readonly onReject: O.Option<() => void>
+  }
+}>
+/** Builds and tells apart what the "Why?" of a fix offers. */
+export const WhyActions = Data.taggedEnum<WhyActions>()
 
 export type ReviewRegionProps = {
   /** The page's `h1`: the job and the file ("Review items.csv"). */
@@ -76,7 +140,8 @@ export type ReviewRegionProps = {
       (input: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => O.Option<Problem>
     >
   >
-  readonly onImport: (result: ImportResult) => void
+  /** How the region stands on its page: on its own, with its import button, or inside a page that has one. */
+  readonly mode: RegionMode
   /** The person picked a file column for a field. Re-run the review and pass new `columns` and `rows`. */
   readonly onMatchColumn?: {
     (source: string): (columnId: string) => void
@@ -87,10 +152,8 @@ export type ReviewRegionProps = {
    * toolbar has a button there, amber while a field has no column.
    */
   readonly onShowMatching?: () => void
-  readonly state?: "ready" | "loading" | "error"
-  /** One sentence for the error state, and what to try. */
-  readonly error?: string
-  readonly onRetry?: () => void
+  /** Where the caller's rows stand: here (the default), on their way, or failed with a sentence and a retry. */
+  readonly load?: LoadState
   /**
    * True while the person may look but not decide, as an atom: the region's widths, its keys and its buttons follow
    * it. `readOnlyNote` says who can decide, in the caller's words.
@@ -114,32 +177,12 @@ export type ReviewRegionProps = {
    * arrival, shown with a tick and an Undo per group. An atom, as everything the region works from is.
    */
   readonly ruleFixes?: Atom.Atom<RuleFixMode>
-  /** One sentence for the confirm step: what the import does to what is already there ("Each row becomes a new item."). */
-  readonly importNote?: string
-  /**
-   * The button's words when no row is ready and none needs a decision, for a caller that can confirm with nothing
-   * to add (an import reopened after it created its items). Without it the button says nothing is ready.
-   */
-  readonly closingLabel?: string
-  /** True while the caller is writing the import. */
-  readonly importing?: boolean
-  /**
-   * Inside a page that has its own heading, counts and import button (records with a parent: the page's table of
-   * orders, the region for the questions on their lines). The title is an `h2`, and the footer keeps Undo but shows
-   * neither the region's own tally nor its import button, so `onImport` is never called: the page's counts decide.
-   */
-  readonly embedded?: boolean
   /**
    * The caller's words for the tabs and the statuses, when the task has its own ("Waiting on you" for Needs you,
    * "Will be created" for Ready). Each word is set once here and used on every tab, tag, count and file that says it;
    * what is not given keeps its default (`defaultReviewWords`). An atom the region follows.
    */
   readonly words?: Atom.Atom<Partial<ReviewWords.Encoded>>
-  /**
-   * The sums that matter, worked out by the caller from the rows it will import, each with its unit or currency
-   * ("Purchase $12,480.20"). Shown in the table's footer beside the counts. Never add different units in one.
-   */
-  readonly totals?: ReadonlyArray<Total>
   /**
    * One more answer on a row that needs the person, for rows that belong to a parent record ("Leave job J-2044
    * out"). With it each such row keeps its own answers, under a group heading too: its fix or its choices, then
