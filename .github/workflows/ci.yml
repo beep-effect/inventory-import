@@ -262,7 +262,9 @@ jobs:
   slow:
     name: Slow tests and the data grid
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The app's slow tests alone took 14 min 47 s on 2026-12-01, so 15 cancelled the job after they passed and before
+    # the data grid ran (Benjamin chose 25).
+    timeout-minutes: 25
     # A push to main writes the shared cache, through the environment that alone holds the write token and that only
     # main may use; every other run only reads it. Named only once the repository's stack wrote the cache's settings,
     # so no run makes the environment before the stack does (packages/infra/src/TurboCache.rules.ts).
