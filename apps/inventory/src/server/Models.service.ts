@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -30,8 +31,8 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
-import * as Domain from "@alchemy.run/domain"
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
+import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import type * as Query from "@alchemy.run/domain/Query"
 
 import * as Span from "@beep/observability/Span"
@@ -182,7 +183,7 @@ export interface ModelsShape {
 /**
  * The app's models as the site's Worker reaches them: the server Api's client, built for one call (in a Worker, a
  * client's connection may not outlive the request it was made in), and a member's request handed to the member Api,
- * the only one a page reaches. The two places they run are its two Layers: `overBinding` and `inMemory`.
+ * the only one a page reaches. The two places they run are its two Layers: `overBinding` and `inMemoryHost`'s.
  */
 export class Models extends Context.Service<Models, ModelsShape>()("@inventory/app/server/Models.service/Models") {
   /**
@@ -306,13 +307,34 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
         return Models.of({ usageServer, catalogServer, catalogMember, member })
       })
     ).pipe(Layer.provide(SessionSaidPerCall))
+}
 
-  /**
-   * In this Worker's memory on `Domain.InMemory`, which stamps commands with the wall clock: `bun run dev`. The
-   * catalog's projections and queries write and read its two stores on this Worker's own D1 database, the one the
-   * model's Worker is bound to when it runs.
-   */
-  static readonly inMemory = Models.inMemoryOn({ platform: Domain.InMemory, catalogStores: CatalogStoresD1 })
+/** How long a request is kept for the background work it started: the platform's own limit after an answer. */
+const settleLimit = Duration.seconds(30)
+
+/** How often the platform is asked whether its background work is done. */
+const settleTick = Duration.millis(5)
+
+/**
+ * The app's models in this Worker's memory on `Domain.InMemory`'s platform, which stamps commands with the wall clock
+ * (`bun run dev`), and `settled`: done once the platform has no delivery queued or running, or after `settleLimit`.
+ * The catalog's projections and queries write and read its two stores on this Worker's own D1 database, the one the
+ * model's Worker is bound to when it runs.
+ *
+ * A commit forks the platform's deliveries from the request that made it (`enqueueWork` in
+ * `@alchemy.run/domain/src/InMemory.ts`), and workerd drops a request's timers once it has answered, so a fork not yet
+ * run never runs: the platform then holds itself busy for good (`draining`), every later read `atLeast` a commit
+ * times out, and a group's accept never settles. The entry hands `settled` to `waitUntil` after every answer, so the
+ * request that started a delivery lives until it is done.
+ */
+export const inMemoryHost = () => {
+  const made = InMemoryPlatform.make()
+  const settled: Effect.Effect<void> = Effect.suspend(function wait(): Effect.Effect<void> {
+    return Effect.flatMap(made.control.idle, (idle) =>
+      idle ? Effect.void : Effect.andThen(Effect.sleep(settleTick), wait)
+    )
+  }).pipe(Effect.timeoutOption(settleLimit), Effect.asVoid)
+  return { models: Models.inMemoryOn({ platform: made.layer, catalogStores: CatalogStoresD1 }), settled }
 }
 
 /**
