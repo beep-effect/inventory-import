@@ -26,7 +26,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
-import { Models } from "./Models.service.ts"
+import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { collector } from "./Telemetry.layer.ts"
 
@@ -35,15 +35,20 @@ const settings = ConfigProvider.layer(ConfigProvider.fromUnknown(env))
 // Where the app's models run (Models.ts): in the model's Worker over the service binding the stack declares, under
 // `bun run dev:alchemy` and deployed; in this Worker's memory under `bun run dev`, where Vite runs this Worker alone and
 // wrangler.jsonc declares no binding. A production build with no binding is a fault of the stack: nothing is served.
-const models = O.match(O.fromUndefinedOr(env.MODEL), {
-  onSome: (binding) => Models.overBinding(binding),
+// In memory, `settled` is the platform's background work a request started (`inMemoryHost`), handed to `waitUntil`
+// after each answer so the request lives until it is done; elsewhere it is done at once.
+const { models, settled } = O.match(O.fromUndefinedOr(env.MODEL), {
+  onSome: (binding) => ({ models: Models.overBinding(binding), settled: Effect.void }),
   onNone: () =>
     import.meta.env.DEV
-      ? Models.inMemory
-      : Layer.effect(
-          Models,
-          Effect.die(Invariant.make({ message: "The site's Worker has no binding to the model's Worker (MODEL)." }))
-        )
+      ? inMemoryHost()
+      : {
+          models: Layer.effect(
+            Models,
+            Effect.die(Invariant.make({ message: "The site's Worker has no binding to the model's Worker (MODEL)." }))
+          ),
+          settled: Effect.void
+        }
 })
 
 const app = makeApp({
@@ -82,7 +87,8 @@ const { serve } = toTracedServe({
     Layer.provide(FetchHttpClient.layer),
     Layer.provide(settings)
   ),
-  afterAnswer: (work) => Effect.sync(() => waitUntil(work.pipe(Effect.runPromise)))
+  afterAnswer: (work) =>
+    Effect.sync(() => waitUntil(Effect.all([work, settled], { concurrency: 2, discard: true }).pipe(Effect.runPromise)))
 })
 
 /** The Worker's request handler: every /api/* request, with the API's security headers on the way out. */
