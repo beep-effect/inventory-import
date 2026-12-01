@@ -61,8 +61,16 @@ export const dumpFolder = "inventory-dumps"
 /** How long the export may run before this command stops it: Cloudflare's own polling has no bound. */
 export const exportMinutes = 15
 
-/** D1 loads no statement longer than this back (its limit on one SQL statement), so a longer row is not restored. */
+/**
+ * D1 loads no statement longer than this many bytes back (its limit on one SQL statement), so a longer row is not
+ * restored. The bytes are UTF-8's: a row of accented or other non-ASCII text reaches the limit in fewer characters.
+ */
 export const longestStatement = 100_000
+
+const utf8 = new TextEncoder()
+
+/** A line's length as D1 counts it: its UTF-8 bytes, not its characters. */
+const bytesOf = (line: string): number => utf8.encode(line).length
 
 /** A stage's name, as the stack takes it. */
 const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/))
@@ -197,7 +205,7 @@ const insertInto = /^INSERT INTO "([^"]+)"/
 export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: string; readonly rows: number }> =>
   pipe(
     Str.split("\n")(dump),
-    A.filter((line) => Str.length(line) > longestStatement),
+    A.filter((line) => bytesOf(line) > longestStatement),
     A.map((line) =>
       pipe(
         Str.match(insertInto)(line),

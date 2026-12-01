@@ -29,10 +29,7 @@ type ClientCall = Parameters<typeof Effect.promise>[0]
 const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<void, BetterAuthRefused> {
   const answer = yield* Effect.tryPromise({ try: call, catch: unanswered })
   const { error } = yield* decodeAnswer(answer).pipe(Effect.mapError(unanswered))
-  if (O.isSome(error)) {
-    const { status, code, message } = error.value
-    return yield* BetterAuthRefused.make({ status: O.some(status), code, sentence: message })
-  }
+  if (O.isSome(error)) return yield* error.value
 })
 
 /**

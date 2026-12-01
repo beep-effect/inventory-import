@@ -37,7 +37,9 @@ import {
 const wranglerEnv = { CI: "true", WRANGLER_SEND_METRICS: "false" }
 
 /** Prints what wrangler said on standard error, both its streams, and ends with its exit code. */
-const refused = Effect.fnUntraced(function* (answer: ToolAnswer): Effect.fn.Return<never, ToolExited, App> {
+const refused = Effect.fnUntraced(function* (
+  answer: ToolAnswer
+): Effect.fn.Return<never, CommandFailed | ToolExited, App> {
   const app = yield* App
   yield* app.writeErr(answer.stdout)
   yield* app.writeErr(answer.stderr)
@@ -71,7 +73,7 @@ export const migrate = Effect.fn("db.migrate")(function* (): Effect.fn.Return<
   // safe to apply on every start.
   yield* Effect.forEach(
     seedFiles,
-    Effect.fnUntraced(function* (file): Effect.fn.Return<void, ToolExited | ToolUnstarted, App> {
+    Effect.fnUntraced(function* (file): Effect.fn.Return<void, CommandFailed | ToolExited | ToolUnstarted, App> {
       const seed = yield* wranglerRun(["execute", "--file", file])
       if (seed.code !== 0) {
         yield* app.writeErr(seed.stdout)

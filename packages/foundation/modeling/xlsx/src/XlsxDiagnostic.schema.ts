@@ -6,7 +6,6 @@
  */
 
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -528,12 +527,8 @@ export declare namespace XlsxWarningFinding {
     | DeclaredExtentWrong.Encoded
 }
 
-/**
- * What stops a read.
- *
- * @category schemas
- */
-export const XlsxFatalFinding = LiteralKit([
+/** The kinds of what stops a read: the tags of `XlsxFatalFinding`, and its guard against a warning's kind. */
+const XlsxFatalKind = LiteralKit([
   "NotAWorkbook",
   "MissingPart",
   "DuplicatePart",
@@ -544,20 +539,25 @@ export const XlsxFatalFinding = LiteralKit([
   "InvalidOptions",
   "NoSheets"
 ])
-  .mapMembers(() =>
-    Tuple.make(
-      NotAWorkbook,
-      MissingPart,
-      DuplicatePart,
-      DamagedArchive,
-      DamagedXml,
-      LimitExceeded,
-      MalformedPart,
-      InvalidOptions,
-      NoSheets
-    )
+
+/**
+ * What stops a read.
+ *
+ * @category schemas
+ */
+export const XlsxFatalFinding = XlsxFatalKind.mapMembers(() =>
+  Tuple.make(
+    NotAWorkbook,
+    MissingPart,
+    DuplicatePart,
+    DamagedArchive,
+    DamagedXml,
+    LimitExceeded,
+    MalformedPart,
+    InvalidOptions,
+    NoSheets
   )
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("XlsxFatalFinding", { description: "What stops a read" }))
+).pipe(S.toTaggedUnion("kind"), $I.annoteSchema("XlsxFatalFinding", { description: "What stops a read" }))
 
 /**
  * Runtime type of {@link XlsxFatalFinding}.
@@ -636,8 +636,9 @@ export declare namespace XlsxDiagnostic {
 const at = (finding: { readonly sheet: string; readonly address: Pick<XlsxAddress, "column" | "row"> }): string =>
   `${XlsxAddress.format(finding.address)} on "${finding.sheet}"`
 
+const isFatalKind = S.is(XlsxFatalKind)
 const isFatalFinding = (finding: XlsxWarningFinding | XlsxFatalFinding): finding is XlsxFatalFinding =>
-  R.has<string, S.Top>(XlsxFatalFinding.cases, finding.kind)
+  isFatalKind(finding.kind)
 
 /**
  * A finding in one sentence that names the part or the cell. For logs and tests: an app writes its own sentences for

@@ -9,7 +9,6 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
-import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -23,11 +22,7 @@ import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
 /** Runs turbo, retaining exactly its exit code even when the summary cannot be read. */
 export const checkRun = Effect.fn("Check.run")(function* (
   args: ReadonlyArray<string>
-): Effect.fn.Return<
-  void,
-  RepoError | CheckRunFailed | PlatformError.PlatformError,
-  Repo | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
-> {
+): Effect.fn.Return<void, RepoError | CheckRunFailed, Repo | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope> {
   const repo = yield* Repo
   const command = A.head(args)
   if (O.isNone(command))
@@ -76,7 +71,15 @@ export const checkRun = Effect.fn("Check.run")(function* (
         RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
       )
     )
-  const code = yield* handle.exitCode
+  // A child a signal stopped has no exit code: the platform fails, and the runner says so, naming the child.
+  const code = yield* handle.exitCode.pipe(
+    Effect.mapError((cause) =>
+      RepoError.make({
+        path: command.value,
+        message: `${command.value} ended without an exit code, stopped by a signal: ${cause.message}`
+      })
+    )
+  )
   const after = yield* checkRuns().pipe(
     Effect.catchTag("RepoError", (error) =>
       Console.error(`Check summary unavailable: ${error.message}`).pipe(Effect.as([]))
