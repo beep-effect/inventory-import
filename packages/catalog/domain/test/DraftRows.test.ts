@@ -604,7 +604,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
       )
       const line = (fields: Pick<DraftMatchActivity, "byName" | "detail">) =>
         DraftMatchActivity.make({
-          id: matchedLineId({ importId: id, matching: 1 }),
+          id: O.getOrThrow(matchedLineId({ importId: id, matching: 1 })),
           by: "ana",
           action: "Matched a column",
           ...fields
@@ -650,7 +650,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
               linesOf(twice),
               A.map((one) => one.id)
             )
-          ).toEqual(O.some([matchedLineId({ importId: id, matching: 1 })]))
+          ).toEqual(O.some([O.getOrThrow(matchedLineId({ importId: id, matching: 1 }))]))
           const inParts = yield* handedFile(before, [recorded], [group], [recorded], [group])
           expect(O.map(linesOf(inParts), (lines) => lines.length)).toEqual(O.some(1))
         })

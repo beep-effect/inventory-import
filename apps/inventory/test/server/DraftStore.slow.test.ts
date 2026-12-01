@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -18,6 +19,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -28,11 +31,13 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActivity.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import type { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
@@ -44,6 +49,7 @@ import { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.valu
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
+import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { TestDatabase } from "./support/app.ts"
 import { stage } from "./support/files.ts"
@@ -238,7 +244,10 @@ const snapshot = Effect.fn("DraftStoreTest.snapshot")(function* (input: {
   return { organization, facts, compared, read, steps, newestOnly, beforeUndo, colleagueSteps, undo, colleagueUndo }
 })
 
-const draftDatabase = DraftStoreD1.pipe(Layer.provide(SecureRandom.layerWebCrypto), Layer.provideMerge(TestDatabase))
+const draftDatabase = Layer.merge(DraftStoreD1, AuditTrailStoreD1).pipe(
+  Layer.provide(SecureRandom.layerWebCrypto),
+  Layer.provideMerge(TestDatabase)
+)
 
 layer(draftDatabase)("DraftStore on D1", (it) => {
   it.effect(
@@ -502,6 +511,60 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         { actorId: dana, actorName: "Dana Whitfield", action: upload.action, detail: upload.detail },
         { actorId: marcus, actorName: "Marcus Oyelaran", action: reopened.action, detail: reopened.detail },
         { actorId: dana, actorName: "Dana at removal", action: removed.action, detail: removed.detail }
+      ])
+    })
+  )
+  it.effect(
+    "writes a match's Matched a column line once, handed twice, and Activity reads it with the name the match recorded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError,
+      Layer.Success<typeof draftDatabase>
+    > {
+      const d1 = yield* DraftStore
+      const trail = yield* AuditTrailStore
+      const id = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
+      const { start, match, close } = scenario(id)
+      // Every line this test writes says its import, so a line of another test is never counted.
+      const detail = `Unit cost reads column E "Unit Cost" in ${id}.csv; took back 1 accepted proposal`
+      // The name at the press is not the member record's ("Dana Whitfield"): the line keeps the one recorded.
+      const recorded = DraftMatchActivity.make({
+        id: O.getOrThrow(matchedLineId({ importId: id, matching: 1 })),
+        by: dana,
+        byName: O.some("Dana at the press"),
+        action: "Matched a column",
+        detail
+      })
+      // A match recorded before names were: the member record names him when the line is written.
+      const nameless = DraftMatchActivity.make({
+        id: O.getOrThrow(matchedLineId({ importId: id, matching: 2 })),
+        by: marcus,
+        byName: O.none(),
+        action: "Matched a column",
+        detail: `Unit cost was matched again (${id})`
+      })
+      const withLine = DraftWrite.make({ ...match, matched: [recorded] })
+      yield* d1.write([start])
+      yield* d1.write([withLine, withLine])
+      // Handed again at another place, the line's own key still holds it to one.
+      yield* d1.write([DraftWrite.make({ ...withLine, place: InputPlace.make({ stream: `Import/${id}`, seq: 50 }) })])
+      yield* d1.write([DraftWrite.make({ ...close, matched: [nameless] })])
+      const recent = yield* trail.recent(OrganizationId.make(org))
+      const lines = A.filter(
+        recent,
+        (line) => line.action === "Matched a column" && A.contains([recorded.detail, nameless.detail], line.detail)
+      )
+      expect(
+        A.map(
+          A.sort(
+            lines,
+            Order.mapInput(Order.String, (line: { readonly actorId: string }) => line.actorId)
+          ),
+          ({ id, actorId, actorName, detail }) => ({ id, actorId, actorName, detail })
+        )
+      ).toEqual([
+        { id: recorded.id, actorId: dana, actorName: "Dana at the press", detail },
+        { id: nameless.id, actorId: marcus, actorName: "Marcus Oyelaran", detail: nameless.detail }
       ])
     })
   )

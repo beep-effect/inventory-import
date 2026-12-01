@@ -8,6 +8,8 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
 
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -53,17 +55,38 @@ export const removedLine = ({
   detail: `${fileName}: ${plural(rowCount, "row", "rows")}, ${imported ? "every item it created had been taken back" : "nothing had been imported"}`
 })
 
+/** The bytes of a text's MD5, when the installed Effect gives the digest at hand (it does: `Digest.md5`). */
+const md5Of = (text: string): O.Option<Uint8Array> =>
+  O.map(O.fromUndefinedOr(Digest.md5.implementation), (digest) => digest(new TextEncoder().encode(text)))
+
 /**
- * The key of a match's "Matched a column" line: the import and the match's matching, one line a match on every store,
- * however often its write is handed.
+ * The id of a match's "Matched a column" line: worked out from the import and the match's matching, so one match has one
+ * line on every store, however often its write is handed. Activity reads every line's id as a UUID, so the key is
+ * written as one: the MD5 of `DraftRows:Import/<import>:matching:<n>`, with the version and variant bits of a v4 (as a
+ * name-based UUID is made), never equal for two matches of any import.
  *
- * @example matchedLineId({ importId: "0190a5c2-...", matching: 2 }) // "DraftRows:Import/0190a5c2-...:matching:2"
+ * @example matchedLineId({ importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", matching: 2 }) // O.some("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx")
  *
  * @category behavior
  * @since 0.0.0
  */
-export const matchedLineId = ({ importId, matching }: { readonly importId: string; readonly matching: number }) =>
-  `DraftRows:Import/${importId}:matching:${matching}`
+export const matchedLineId = ({
+  importId,
+  matching
+}: {
+  readonly importId: string
+  readonly matching: number
+}): O.Option<string> =>
+  O.map(md5Of(`DraftRows:Import/${importId}:matching:${matching}`), (bytes) => {
+    const hex = A.join(
+      A.map(A.fromIterable(bytes), (byte, at) =>
+        Str.padStart(2, "0")((at === 6 ? (byte & 0x0f) | 0x40 : at === 8 ? (byte & 0x3f) | 0x80 : byte).toString(16))
+      ),
+      ""
+    )
+    const part = (from: number, to?: number) => Str.slice(from, to)(hex)
+    return `${part(0, 8)}-${part(8, 12)}-${part(12, 16)}-${part(16, 20)}-${part(20)}`
+  })
 
 /**
  * The words of a match's line when the match recorded no name, so no person can be said to have made it (Benjamin's

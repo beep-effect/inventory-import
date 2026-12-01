@@ -476,8 +476,13 @@ const matchedLineOf = (input: {
   )
   const before = O.flatMap(earlier, (fact) => readColumns(fact.columns))
   return O.flatMap(
-    O.all({ by: O.fromUndefinedOr(match.by), before, after: readColumns(match.columns) }),
-    ({ by, before, after }) => {
+    O.all({
+      id: matchedLineId({ importId: input.importId, matching: match.matching }),
+      by: O.fromUndefinedOr(match.by),
+      before,
+      after: readColumns(match.columns)
+    }),
+    ({ id, by, before, after }) => {
       const byName = O.fromUndefinedOr(match.byName)
       const line = matchedLine({
         fileName: input.compared.table.fileName,
@@ -489,7 +494,7 @@ const matchedLineOf = (input: {
       })
       return O.some(
         DraftMatchActivity.make({
-          id: matchedLineId({ importId: input.importId, matching: match.matching }),
+          id,
           by,
           byName,
           ...line
