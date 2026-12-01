@@ -21,7 +21,7 @@ import { toast } from "sonner"
 
 import { closest, data, query } from "@beep/browser/Dom.browser"
 
-import { stringify } from "@inventory/ui/Json"
+import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { Action, act, actsOf, entries as entriesOf, nextKind, sections as sectionsOf } from "../../ReviewDraft.rules.ts"

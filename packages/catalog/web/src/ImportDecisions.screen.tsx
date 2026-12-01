@@ -23,7 +23,7 @@ import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/Cha
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
 import { Code } from "@inventory/ui/Code.component"
-import { whenShort } from "@inventory/ui/Dates"
+import { whenShort } from "@inventory/ui/Dates.rules"
 import type { ListColumn } from "@inventory/ui/ListTable.component"
 import { ListTable } from "@inventory/ui/ListTable.component"
 import { ProposedValue } from "@inventory/ui/ProposedValue.component"

@@ -11,7 +11,7 @@ import { afterAll, expect, it, vi } from "vitest"
 
 vi.hoisted(() => vi.stubEnv("TZ", "America/Los_Angeles"))
 
-import { day, whenShort } from "@inventory/ui/Dates"
+import { day, whenShort } from "@inventory/ui/Dates.rules"
 
 afterAll(() => vi.unstubAllEnvs())
 

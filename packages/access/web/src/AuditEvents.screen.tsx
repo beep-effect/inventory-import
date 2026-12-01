@@ -16,7 +16,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
-import { when, whenShort } from "@inventory/ui/Dates"
+import { when, whenShort } from "@inventory/ui/Dates.rules"
 import type { ListColumn } from "@inventory/ui/ListTable.component"
 import { ListTable } from "@inventory/ui/ListTable.component"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"

@@ -16,14 +16,14 @@ import * as Str from "effect/String"
 
 import type { RowData, Row as TableRow } from "@tanstack/react-table"
 
-import type { DataTableFeatures } from "../components/data-table/data-table-features.ts"
+import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 
 const SearchKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
   description: "Case-insensitive list search comparison key."
 })
 const readSearchKey = S.decodeOption(SearchKey)
 
-const SearchWords = SearchKey.pipe(
+const SearchTokens = SearchKey.pipe(
   S.decodeTo(
     S.Array(S.NonEmptyString),
     SchemaTransformation.transform({
@@ -33,9 +33,9 @@ const SearchWords = SearchKey.pipe(
   ),
   S.catchDecoding(() => Effect.succeedSome(A.empty<string>()))
 ).annotate({ description: "Lowercase words from a held-list query, or no words for a non-string query." })
-const readSearchWords = S.decodeUnknownResult(SearchWords)
+const readSearchTokens = S.decodeUnknownResult(SearchTokens)
 
-const matchWords: {
+const matchTokens: {
   (
     _columnId: string,
     words: ReadonlyArray<string>
@@ -68,6 +68,6 @@ const matchWords: {
 )
 
 /** Matches each query word against the visible, searchable cells of a held list. */
-export const everyWord = Object.assign(matchWords, {
-  resolveFilterValue: (value: unknown) => Result.getOrThrowWith(readSearchWords(value), identity)
+export const everyWord = Object.assign(matchTokens, {
+  resolveFilterValue: (value: unknown) => Result.getOrThrowWith(readSearchTokens(value), identity)
 })

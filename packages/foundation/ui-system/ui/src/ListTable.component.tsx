@@ -24,6 +24,7 @@ import type * as React from "react"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { contentWidth, isNarrow } from "./ContentWidth.atoms.ts"
+import { everyWord } from "./ListSearch.rules.ts"
 import { TableSearch } from "./TableSearch.component.tsx"
 import { Button } from "./components/button.tsx"
 import { DataTableCards } from "./components/data-table/data-table-cards.tsx"
@@ -35,7 +36,6 @@ import { DataTableToolbar } from "./components/data-table/data-table-toolbar.tsx
 import type { ColumnSelectOption } from "./components/data-table/data-table-types.ts"
 import { DataTable } from "./components/data-table/data-table.tsx"
 import { useDataTable } from "./hooks/use-data-table.ts"
-import { everyWord } from "./internal/ListSearch.rules.ts"
 
 /** One column of a held list. The first column is the record's name: semibold, and the card's heading on a phone. */
 export type ListColumn<Row> = {

@@ -36,7 +36,8 @@ import * as React from "react"
 // Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
-import { stringify } from "@inventory/ui/Json"
+// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
+import { stringify } from "@inventory/ui/Json.rules"
 import { location } from "@inventory/ui/Route"
 import type { DataTableConfig, DataTableConfigInput } from "@inventory/ui/components/data-table/data-table-config"
 import {

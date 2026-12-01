@@ -218,7 +218,7 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
   pause on hover as well as on click, Enter and tap; it is a popover, so a screen reader meets it as a dialog.
 - Widths (`sizing.ts`, `planColumns`, tested): every `fit` column is as wide as its header and the widest value it
   shows in the rows in view, a proposed change included ("ea.", an arrow, the new value in a chip, its "Why?"),
-  measured on a canvas by `@inventory/ui/TextWidth`, never on an element; the `fill` columns share the rest. The Status
+  measured on a canvas by `@inventory/ui/TextWidth.browser`, never on an element; the `fill` columns share the rest. The Status
   column is as wide as its widest tag. Short of room the lowest-priority `fit` column moves into the row's detail,
   opened by a button before the row number (an `under` column moves under the name instead), before any value is cut.
   A column the person turned on in the Columns menu and the column the kind on screen is about never move: when they

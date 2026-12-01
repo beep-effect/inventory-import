@@ -12,7 +12,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { fontFamilyWithDefault } from "./internal/FontFamily.codec.ts"
+import { fontFamilyWithDefault } from "./FontFamily.rules.ts"
 
 class FontFamilies extends S.Opaque<FontFamilies, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -31,7 +31,7 @@ import { refCallback } from "@beep/browser/Dom.browser"
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { contentWidth } from "@inventory/ui/ContentWidth"
-import { saveCsv } from "@inventory/ui/SaveFile"
+import { saveCsv } from "@inventory/ui/SaveFile.browser"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { Density, density } from "./Density.atoms.ts"

@@ -25,7 +25,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 
-import { stringify } from "@inventory/ui/Json"
+// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
+import { stringify } from "@inventory/ui/Json.rules"
 import { location, navigate } from "@inventory/ui/Route"
 
 interface ParserBase<T> {

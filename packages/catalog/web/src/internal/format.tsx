@@ -115,7 +115,7 @@ export function OutcomePill(props: { readonly outcome: OutcomeKind }) {
 
 // The date helpers live in their own module so the upload screen can show a date without loading the table code
 // this file brings in.
-export { day, when } from "@inventory/ui/Dates"
+export { day, when } from "@inventory/ui/Dates.rules"
 
 /**
  * A column of the file no field of an item reads, said the same on every step: it is not imported, and how many rows
@@ -127,4 +127,4 @@ export const notImportedColumn = (column: { readonly label: string; readonly fil
   `“${column.label}” is not imported (${column.filled} ${column.filled === 1 ? "row has" : "rows have"} a value)`
 
 /** Saves text as a file from the browser. */
-export { saveCsv as download } from "@inventory/ui/SaveFile"
+export { saveCsv as download } from "@inventory/ui/SaveFile.browser"

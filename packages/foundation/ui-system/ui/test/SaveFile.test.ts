@@ -5,7 +5,7 @@ import * as S from "effect/Schema"
 
 import { afterEach, expect, vi } from "vitest"
 
-import { saveCsv } from "@inventory/ui/SaveFile"
+import { saveCsv } from "@inventory/ui/SaveFile.browser"
 
 afterEach(() => {
   vi.restoreAllMocks()
