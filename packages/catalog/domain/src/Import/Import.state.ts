@@ -318,9 +318,10 @@ export declare namespace Removed {
  * @category models
  * @since 0.0.0
  */
-export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed])
-  .annotate({ description: "Where one import is in its life, with its counts and the number of its last change" })
-  .pipe(S.toTaggedUnion("status"))
+export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pipe(
+  S.annotate({ description: "Where one import is in its life, with its counts and the number of its last change" }),
+  S.toTaggedUnion("status")
+)
 /**
  * One import's state as `State` decodes it: one of its five cases.
  *

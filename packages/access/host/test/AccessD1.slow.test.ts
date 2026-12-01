@@ -24,6 +24,7 @@ import {
   AddPersonWrite,
   PeopleStore,
   RemovePersonWrite,
+  RoleLine,
   SetRoleWrite
 } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
@@ -40,6 +41,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { Role } from "@inventory/kernel/Role"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Instant } from "@inventory/kernel/Text"
@@ -96,6 +98,27 @@ const audit = (id: ActivityId) =>
     agent: O.none(),
     createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
   })
+
+/** A role write with a line for each role the member may hold as it lands, each line its own id. */
+const everyLine = ({
+  member,
+  role,
+  ids
+}: {
+  readonly member: MemberId
+  readonly role: Role
+  readonly ids: { readonly [From in Role]: ActivityId }
+}) =>
+  SetRoleWrite.make({
+    member,
+    role,
+    lines: [
+      RoleLine.make({ from: "viewer", audit: audit(ids.viewer) }),
+      RoleLine.make({ from: "editor", audit: audit(ids.editor) }),
+      RoleLine.make({ from: "admin", audit: audit(ids.admin) })
+    ]
+  })
+const lineId = (n: number) => ActivityId.make(`00000000-0000-4000-8000-0000000001${n}0`)
 
 layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
   it.effect(
@@ -194,14 +217,30 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const promoted = yield* people.setRole(
-        SetRoleWrite.make({ member: marcus, before: "editor", role: "admin", audit: audit(firstId) })
+        SetRoleWrite.make({
+          member: marcus,
+          role: "admin",
+          lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
+        })
       )
       expect(RoleWrite.guards.changed(promoted)).toBe(true)
       const countBefore = yield* activity.count(prairie)
       const [danaResult, marcusResult] = yield* Effect.all(
         [
-          people.setRole(SetRoleWrite.make({ member: dana, before: "admin", role: "editor", audit: audit(secondId) })),
-          people.setRole(SetRoleWrite.make({ member: marcus, before: "admin", role: "editor", audit: audit(thirdId) }))
+          people.setRole(
+            SetRoleWrite.make({
+              member: dana,
+              role: "editor",
+              lines: [RoleLine.make({ from: "admin", audit: audit(secondId) })]
+            })
+          ),
+          people.setRole(
+            SetRoleWrite.make({
+              member: marcus,
+              role: "editor",
+              lines: [RoleLine.make({ from: "admin", audit: audit(thirdId) })]
+            })
+          )
         ],
         { concurrency: 2 }
       )
@@ -242,7 +281,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         assertSome(original, person)
         const countBefore = yield* activity.count(prairie)
         const answer = yield* people.setRole(
-          SetRoleWrite.make({ member: memberId, before: role, role, audit: audit(auditId) })
+          SetRoleWrite.make({ member: memberId, role, lines: [RoleLine.make({ from: role, audit: audit(auditId) })] })
         )
         expect(answer).toEqual(RoleWrite.cases.changed.make({ person }))
         const stored = yield* people.find(target)
@@ -260,7 +299,11 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const activity = yield* AuditTrailStore
       const marcusAdmin = Person.make({ ...seededMarcus, role: "admin" })
       const promoted = yield* people.setRole(
-        SetRoleWrite.make({ member: marcus, before: "editor", role: "admin", audit: audit(firstId) })
+        SetRoleWrite.make({
+          member: marcus,
+          role: "admin",
+          lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
+        })
       )
       expect(promoted).toEqual(RoleWrite.cases.changed.make({ person: marcusAdmin }))
       const countBefore = yield* activity.count(prairie)
@@ -300,7 +343,11 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       assertSome(original.value.email, danaEmail)
       const countBefore = yield* activity.count(prairie)
       const demoted = yield* people.setRole(
-        SetRoleWrite.make({ member: dana, before: "admin", role: "editor", audit: audit(firstId) })
+        SetRoleWrite.make({
+          member: dana,
+          role: "editor",
+          lines: [RoleLine.make({ from: "admin", audit: audit(firstId) })]
+        })
       )
       expect(demoted).toEqual(RoleWrite.cases.lastAdmin.make({}))
       const removed = yield* people.remove(RemovePersonWrite.make({ member: dana, audit: audit(secondId) }))
@@ -383,6 +430,63 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       expect(prairieCount).toBe(501)
       expect(northlineCount).toBe(1)
       expect(emptyCount).toBe(0)
+    })
+  )
+
+  it.effect(
+    "a role change that lands after the member's removal changes nothing and records nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      const removed = yield* people.remove(RemovePersonWrite.make({ member: marcus, audit: audit(firstId) }))
+      expect(removed).toEqual(RemoveWrite.cases.removed.make({}))
+      const countBefore = yield* activity.count(prairie)
+      const changed = yield* people.setRole(
+        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+      )
+      expect(changed).toEqual(RoleWrite.cases.missing.make({}))
+      const countAfter = yield* activity.count(prairie)
+      expect(countAfter).toBe(countBefore)
+    })
+  )
+
+  it.effect(
+    "two requests for the same change record it once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      const countBefore = yield* activity.count(prairie)
+      const first = yield* people.setRole(
+        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+      )
+      const second = yield* people.setRole(
+        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
+      )
+      const viewer = RoleWrite.cases.changed.make({ person: Person.make({ ...seededMarcus, role: "viewer" }) })
+      expect([first, second]).toEqual([viewer, viewer])
+      const countAfter = yield* activity.count(prairie)
+      expect(countAfter).toBe(countBefore + 1)
+      const recorded = yield* activity.recent(prairie)
+      expect(A.map(recorded, (line) => line.id)).toContain(lineId(2))
+    })
+  )
+
+  it.effect(
+    "a change made in between is named by the role it really replaced",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      // Marcus was read as an editor; another admin makes him an admin before this request to make him a viewer lands.
+      yield* people.setRole(
+        everyLine({ member: marcus, role: "admin", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+      )
+      yield* people.setRole(
+        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
+      )
+      const recent = yield* activity.recent(prairie)
+      const recorded = A.map(recent, (line) => line.id)
+      expect(recorded).toEqual(expect.arrayContaining([lineId(2), lineId(6)]))
+      expect(recorded).not.toContain(lineId(5))
     })
   )
 })

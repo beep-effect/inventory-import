@@ -14,6 +14,7 @@ import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHea
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { dana, tableOf } from "./support.ts"
 
@@ -24,7 +25,7 @@ const counts = { rowCount: rows.length, chunkCount: 1 }
 layer(catalogMemory)("abandoned uploads in memory", (it) => {
   it.effect(
     "keeps an unfinished upload at one hour and clears it on the next begin after that",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem, ImportStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | StorageUnavailable, ImportStore> {
       const store = yield* ImportStore
       const begin = (key: string) =>
         store.beginUpload(head, dana, UploadKey.make(key), counts).pipe(Effect.flatMap(Effect.fromResult))

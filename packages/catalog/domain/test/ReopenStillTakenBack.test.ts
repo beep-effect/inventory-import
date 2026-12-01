@@ -38,6 +38,7 @@ import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.p
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { as, confirmPress, fiveLines, marcus, stage, tableOf, takeBackPress } from "./support.ts"
 
@@ -67,7 +68,8 @@ describe("Reopen while the import is still being taken back", () => {
         | AcceptsTakenBack
         | DraftMoved
         | ImportView
-        | Cause.NoSuchElementError,
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
       > {
         const imports = yield* importsEndpoints

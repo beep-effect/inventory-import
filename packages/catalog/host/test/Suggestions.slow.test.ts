@@ -4,12 +4,9 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
-
-import { D1Error } from "@beep/d1/D1Error"
 
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
@@ -19,6 +16,7 @@ import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.p
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
 import { audit, confirm, startDraft } from "./support/imports.ts"
@@ -28,7 +26,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
     "returns only the new suggestion when another entry in the batch conflicts",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      never,
+      StorageUnavailable,
       ImportStore | SuggestionStore | SecureRandom.SecureRandom
     > {
       const store = yield* SuggestionStore
@@ -73,7 +71,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
     "rolls back the audit and earlier suggestion when a later suggestion fails",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError,
+      SqlError.SqlError | StorageUnavailable,
       ImportStore | SuggestionStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const store = yield* SuggestionStore
@@ -109,9 +107,10 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       const written = yield* Effect.exit(
         store.store(StoreSuggestions.make({ draft, suggestions: [first, collision], audit: line }))
       )
-      const defect = Exit.findDefect(written)
-      assertTrue(Result.isSuccess(defect), "the failed batch must die")
-      expect(S.is(D1Error)(defect.success)).toBe(true)
+      // The failed batch is the person's refusal, a write: nothing of it was saved.
+      const refused = Exit.findError(written)
+      assertTrue(Result.isSuccess(refused), "the failed batch must be refused")
+      expect(refused.success).toEqual(StorageUnavailable.make({ during: "write" }))
       const activities =
         yield* sql`SELECT id FROM activity WHERE organizationId = ${editor.organizationId} AND id = ${line.id}`
       expect(activities).toEqual([])
@@ -124,7 +123,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
     "does not store a fresh suggestion after its draft is confirmed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      never,
+      StorageUnavailable,
       ImportStore | SuggestionStore | SecureRandom.SecureRandom
     > {
       const store = yield* SuggestionStore

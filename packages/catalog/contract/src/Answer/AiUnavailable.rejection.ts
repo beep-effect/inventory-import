@@ -19,6 +19,7 @@ import { AiTrouble } from "./values/AiTrouble.value.ts"
  */
 export const modelSentences: Readonly<Record<ModelTrouble, string>> = {
   noKey: "No AI key is set up, so the model was not asked. Everything else works without it.",
+  off: "AI is turned off, so the model was not asked. Everything else works without it.",
   refused: "AI is not available on this copy of the app. Everything else works without it.",
   busy: "The model is busy right now. Try again in a minute.",
   badAnswer: "The model answered, but its answer could not be used. Nothing it said was kept; try again.",
@@ -36,7 +37,8 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
     reason: S.String.annotateKey({ description: "What happened, in words for the person. No provider text." }),
     kind: AiTrouble,
     retryable: S.Boolean.annotateKey({
-      description: "True when trying again later may work (busy, down). False for no key, a refused key, a bad answer."
+      description:
+        "True when trying again later may work (busy, down). False for no key, AI turned off, a refused key, a bad answer."
     })
   },
   { httpApiStatus: 503, description: "No model could answer. Features fall back to their non-AI path." }

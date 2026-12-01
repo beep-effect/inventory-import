@@ -26,6 +26,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { uploadPieceDuration } from "@inventory/catalog-host/UploadMetrics"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { databaseServices, editor } from "./support/database.ts"
 import { head } from "./support/imports.ts"
@@ -59,7 +60,7 @@ const fixture = ImportStoreD1.pipe(Layer.provideMerge(controlled), Layer.provide
 layer(fixture)("D1 upload duration", (it) => {
   it.effect(
     "uses monotonic milliseconds and records only successful writes",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore | WriteControl> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ImportStore | WriteControl> {
       const store = yield* ImportStore
       const { fail } = yield* WriteControl
       const key = UploadKey.make("10000000-0000-4000-8000-000000000007")
@@ -84,8 +85,11 @@ layer(fixture)("D1 upload duration", (it) => {
       assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
       MutableRef.set(fail, true)
       const failed = yield* store.putChunk(upload.value, editor, 1, [row]).pipe(Effect.exit)
-      assertTrue(Exit.isFailure(failed), "the injected driver failure must die")
-      assertExitFailure(failed, Cause.annotate(Cause.die(failure), Cause.annotations(failed.cause)))
+      assertTrue(Exit.isFailure(failed), "the injected driver failure must be refused")
+      assertExitFailure(
+        failed,
+        Cause.annotate(Cause.fail(StorageUnavailable.make({ during: "write" })), Cause.annotations(failed.cause))
+      )
       const final = yield* Meter.read(uploadPieceDuration, {})
       expect(final).toEqual(elapsed)
     })

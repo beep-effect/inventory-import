@@ -387,16 +387,45 @@ const monthOf = (word: string): number => {
 const fullYear = (text: string): number => (text.length === 2 ? 2000 + Number(text) : Number(text))
 
 /**
+ * The readings a date written another way than year-month-day may have: none, one (day first, or month first), or
+ * both. Made and read in memory only.
+ */
+export type DateReadings = Data.TaggedEnum<{
+  readonly none: {}
+  readonly dayFirst: { readonly date: string }
+  readonly monthFirst: { readonly date: string }
+  readonly both: { readonly dayFirst: string; readonly monthFirst: string }
+}>
+
+/** The constructors, guards and matcher of `DateReadings`. */
+export const DateReadings = Data.taggedEnum<DateReadings>()
+
+const readingsOf = (input: {
+  readonly dayFirst: O.Option<string>
+  readonly monthFirst: O.Option<string>
+}): DateReadings =>
+  O.match(input.dayFirst, {
+    onNone: () =>
+      O.match(input.monthFirst, {
+        onNone: () => DateReadings.none(),
+        onSome: (date) => DateReadings.monthFirst({ date })
+      }),
+    onSome: (dayFirst) =>
+      O.match(input.monthFirst, {
+        onNone: () => DateReadings.dayFirst({ date: dayFirst }),
+        onSome: (monthFirst) => DateReadings.both({ dayFirst, monthFirst })
+      })
+  })
+
+/**
  * The readings of a date written another way than year-month-day: one for "4 Mar 2026", "Jun 19, 2024" or
  * "13/04/2026", two for "03/04/2026" (day first, then month first), none for text that is not a date. A two-digit
  * year is read as 20xx.
  *
- * @example dateReadings("13/04/2026") // { dayFirst: Some("2026-04-13"), monthFirst: None }
- * @example dateReadings("03/04/2026") // { dayFirst: Some("2026-04-03"), monthFirst: Some("2026-03-04") }
+ * @example dateReadings("13/04/2026") // dayFirst({ date: "2026-04-13" })
+ * @example dateReadings("03/04/2026") // both({ dayFirst: "2026-04-03", monthFirst: "2026-03-04" })
  */
-export const dateReadings = (
-  text: string
-): { readonly dayFirst: O.Option<string>; readonly monthFirst: O.Option<string> } => {
+export const dateReadings = (text: string): DateReadings => {
   const trimmed = Str.trim(text)
   const numeric = O.flatMap(Str.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/)(trimmed), (parts) =>
     O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)])
@@ -406,26 +435,32 @@ export const dateReadings = (
     const a = Number(first)
     const b = Number(second)
     const year = fullYear(yearText)
-    return {
+    return readingsOf({
       dayFirst: isoDate({ year, month: b, day: a }),
       monthFirst: a === b ? O.none() : isoDate({ year, month: a, day: b })
-    }
+    })
   }
   const dayMonth = O.flatMap(Str.match(/^(\d{1,2})[\s-]+([a-z]+)\.?,?[\s-]+(\d{4})$/i)(trimmed), (parts) =>
     O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)])
   )
   if (O.isSome(dayMonth)) {
     const [day, month, year] = dayMonth.value
-    return { dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }), monthFirst: O.none() }
+    return readingsOf({
+      dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }),
+      monthFirst: O.none()
+    })
   }
   const monthDay = O.flatMap(Str.match(/^([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/i)(trimmed), (parts) =>
     O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)])
   )
   if (O.isSome(monthDay)) {
     const [month, day, year] = monthDay.value
-    return { dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }), monthFirst: O.none() }
+    return readingsOf({
+      dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }),
+      monthFirst: O.none()
+    })
   }
-  return { dayFirst: O.none(), monthFirst: O.none() }
+  return DateReadings.none()
 }
 
 /** True for a date in numbers whose year has two digits ("13/04/98"): which century it means is a guess. */

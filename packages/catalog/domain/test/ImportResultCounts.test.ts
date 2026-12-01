@@ -53,6 +53,7 @@ import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportBatchesInput } from "../src/Draft/ImportBatches.projection.ts"
 import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
@@ -141,7 +142,7 @@ type Hosted = {
 }
 
 /** The isolated model on a memory host whose deliveries wait for `drain`, with the plan staged. */
-const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, Scope.Scope> {
+const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, StorageUnavailable, Scope.Scope> {
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
@@ -308,7 +309,7 @@ describe("ImportResultCounts and ImportOutcomes, read after ImportBatches has ru
 describe("ImportResultCounts and ImportOutcomes, read by someone the import is not there for", () => {
   it.effect(
     "a member of the second organization, and anyone naming an import never staged, is answered ImportNotFound",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const host = yield* hosted()
       yield* host.record(stagedEvent, confirmedEvent)
       yield* host.drain
@@ -329,7 +330,7 @@ describe("ImportResultCounts and ImportOutcomes, read by someone the import is n
 describe("ImportResultCounts, when ImportBatches does not come", () => {
   it.effect(
     "a read past the limit fails ConsistencyTimeout, never a result of zeros",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
       const host = yield* hosted()
       const asAna = yield* host.clientAs(sessionAs(ana))
       yield* host.record(stagedEvent, confirmedEvent)

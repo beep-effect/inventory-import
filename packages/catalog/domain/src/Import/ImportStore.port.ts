@@ -31,6 +31,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { CompareAtMatch } from "./Rematch.rules.ts"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
@@ -90,18 +91,18 @@ export interface ImportStoreShape {
       actor: Member,
       key: UploadKey,
       counts: { readonly rowCount: number; readonly chunkCount: number }
-    ): (self: StagedHead) => Effect.Effect<Result.Result<ImportId, FileProblem>>
+    ): (self: StagedHead) => Effect.Effect<Result.Result<ImportId, FileProblem>, StorageUnavailable>
     (
       self: StagedHead,
       actor: Member,
       key: UploadKey,
       counts: { readonly rowCount: number; readonly chunkCount: number }
-    ): Effect.Effect<Result.Result<ImportId, FileProblem>>
+    ): Effect.Effect<Result.Result<ImportId, FileProblem>, StorageUnavailable>
   }
   /** The caller's own unfinished upload with this id. Another member's, or one that finished, is none. */
   readonly findUpload: {
-    (actor: Member): (self: string) => Effect.Effect<O.Option<Upload>>
-    (self: string, actor: Member): Effect.Effect<O.Option<Upload>>
+    (actor: Member): (self: string) => Effect.Effect<O.Option<Upload>, StorageUnavailable>
+    (self: string, actor: Member): Effect.Effect<O.Option<Upload>, StorageUnavailable>
   }
   /**
    * Stores one piece of an upload. Storing the same piece again stores nothing (the first stays), and a piece for
@@ -113,41 +114,49 @@ export interface ImportStoreShape {
       actor: Member,
       seq: number,
       rows: ReadonlyArray<StagedRow>
-    ): (self: Upload) => Effect.Effect<Result.Result<void, FileProblem>>
+    ): (self: Upload) => Effect.Effect<Result.Result<void, FileProblem>, StorageUnavailable>
     (
       self: Upload,
       actor: Member,
       seq: number,
       rows: ReadonlyArray<StagedRow>
-    ): Effect.Effect<Result.Result<void, FileProblem>>
+    ): Effect.Effect<Result.Result<void, FileProblem>, StorageUnavailable>
   }
   /** Every piece of an upload that has arrived, in order. */
   readonly uploadChunks: {
     (
       actor: Member
-    ): (self: Upload) => Effect.Effect<ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>>
+    ): (
+      self: Upload
+    ) => Effect.Effect<
+      ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>,
+      StorageUnavailable
+    >
     (
       self: Upload,
       actor: Member
-    ): Effect.Effect<ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>>
+    ): Effect.Effect<
+      ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>,
+      StorageUnavailable
+    >
   }
   /**
    * Turns an upload into an import with the same id, in one batch: the import, its chunks, the audit line, and the
    * upload deleted. Writes no item. Returns false when the upload was gone, in which case nothing was written.
    */
   readonly finishUpload: {
-    (actor: Member, needsAtStart: number): (self: Upload) => Effect.Effect<boolean>
-    (self: Upload, actor: Member, needsAtStart: number): Effect.Effect<boolean>
+    (actor: Member, needsAtStart: number): (self: Upload) => Effect.Effect<boolean, StorageUnavailable>
+    (self: Upload, actor: Member, needsAtStart: number): Effect.Effect<boolean, StorageUnavailable>
   }
   /** Deletes an unfinished upload and its pieces. Returns false when there was none (finished, or already gone). */
   readonly discardUpload: {
-    (actor: Member): (self: string) => Effect.Effect<boolean>
-    (self: string, actor: Member): Effect.Effect<boolean>
+    (actor: Member): (self: string) => Effect.Effect<boolean, StorageUnavailable>
+    (self: string, actor: Member): Effect.Effect<boolean, StorageUnavailable>
   }
   /** One import of the organization, without its rows. */
   readonly find: {
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<O.Option<Draft>>
-    (self: string, organizationId: OrganizationId): Effect.Effect<O.Option<Draft>>
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<O.Option<Draft>, StorageUnavailable>
+    (self: string, organizationId: OrganizationId): Effect.Effect<O.Option<Draft>, StorageUnavailable>
   }
   /**
    * The organization's open imports, newest first, at most `limit` of them, and how many are open in all, so the
@@ -155,27 +164,27 @@ export interface ImportStoreShape {
    */
   readonly listOpen: (
     query: ImportListQuery
-  ) => Effect.Effect<{ readonly drafts: ReadonlyArray<Draft>; readonly total: number }>
+  ) => Effect.Effect<{ readonly drafts: ReadonlyArray<Draft>; readonly total: number }, StorageUnavailable>
   /**
    * The organization's imports that were confirmed at least once, last confirmed first, at most `limit`, each
    * with how many items in the system came from it now, and how many such imports there are in all.
    */
   readonly listPast: (
     query: ImportListQuery
-  ) => Effect.Effect<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }>
+  ) => Effect.Effect<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }, StorageUnavailable>
   /**
    * Removes an import that has no item in force, with everything that hangs off it (its confirms and what they
    * noted, once every one was taken back), and records who removed it, in one atomic batch. Returns false, having
    * written nothing, when the import is gone, is not open, or still has items: those must stay.
    */
   readonly remove: {
-    (actor: Member): (self: Draft) => Effect.Effect<boolean>
-    (self: Draft, actor: Member): Effect.Effect<boolean>
+    (actor: Member): (self: Draft) => Effect.Effect<boolean, StorageUnavailable>
+    (self: Draft, actor: Member): Effect.Effect<boolean, StorageUnavailable>
   }
   /** The saved draft: each row's decision, who made it, and the revision it was saved at. */
   readonly decisions: {
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<StoredDecisions>
-    (self: string, organizationId: OrganizationId): Effect.Effect<StoredDecisions>
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<StoredDecisions, StorageUnavailable>
+    (self: string, organizationId: OrganizationId): Effect.Effect<StoredDecisions, StorageUnavailable>
   }
   /**
    * Saves what changed in the draft, row by row, under the member's name, and answers the draft's revision and
@@ -198,24 +207,24 @@ export interface ImportStoreShape {
       delta: DecisionDelta,
       read: ItemsAsRead,
       expected: O.Option<ComparedAt>
-    ): (self: Draft) => Effect.Effect<Decided>
+    ): (self: Draft) => Effect.Effect<Decided, StorageUnavailable>
     (
       self: Draft,
       actor: Member,
       delta: DecisionDelta,
       read: ItemsAsRead,
       expected: O.Option<ComparedAt>
-    ): Effect.Effect<Decided>
+    ): Effect.Effect<Decided, StorageUnavailable>
   }
   /** The columns people chose for fields, as stored with the draft. */
-  readonly choices: (draft: Draft) => Effect.Effect<ReadonlyArray<MappingChoice>>
+  readonly choices: (draft: Draft) => Effect.Effect<ReadonlyArray<MappingChoice>, StorageUnavailable>
   /** Every field that began to read another column at a match, oldest first, as stored with the draft. */
-  readonly moves: (draft: Draft) => Effect.Effect<ReadonlyArray<ColumnMove>>
+  readonly moves: (draft: Draft) => Effect.Effect<ReadonlyArray<ColumnMove>, StorageUnavailable>
   /**
    * What the matches of the open import took back from the stored decisions, oldest first, as stored with the draft:
    * empty once it is confirmed.
    */
-  readonly takenBack: (draft: Draft) => Effect.Effect<ReadonlyArray<MatchTakeBack>>
+  readonly takenBack: (draft: Draft) => Effect.Effect<ReadonlyArray<MatchTakeBack>, StorageUnavailable>
   /**
    * Points one field at a file column (or at none, `column` null), in one atomic write with five parts: the choice,
    * stamped with the revision this write moves the draft to when the field reads another column by it (a decision
@@ -239,14 +248,14 @@ export interface ImportStoreShape {
       choice: { readonly field: Field; readonly column: O.Option<number> },
       detail: string,
       compare: CompareAtMatch
-    ): (self: Draft) => Effect.Effect<ChoicesSaved>
+    ): (self: Draft) => Effect.Effect<ChoicesSaved, StorageUnavailable>
     (
       self: Draft,
       actor: Member,
       choice: { readonly field: Field; readonly column: O.Option<number> },
       detail: string,
       compare: CompareAtMatch
-    ): Effect.Effect<ChoicesSaved>
+    ): Effect.Effect<ChoicesSaved, StorageUnavailable>
   }
   /**
    * The items of the file an earlier confirm of this import created and still has, by row and part (0 when the
@@ -255,11 +264,13 @@ export interface ImportStoreShape {
   readonly createdRows: {
     (
       organizationId: OrganizationId
-    ): (self: string) => Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>>
+    ): (
+      self: string
+    ) => Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>, StorageUnavailable>
     (
       self: string,
       organizationId: OrganizationId
-    ): Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>>
+    ): Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>, StorageUnavailable>
   }
   /**
    * Opens a confirmed or taken-back import again for its rows to be decided. Items it created and still has are
@@ -268,28 +279,38 @@ export interface ImportStoreShape {
    * it here as well would say it twice.
    */
   readonly reopen: {
-    (actor: Member, options: { readonly audit: boolean }): (self: Draft) => Effect.Effect<void>
-    (self: Draft, actor: Member, options: { readonly audit: boolean }): Effect.Effect<void>
+    (actor: Member, options: { readonly audit: boolean }): (self: Draft) => Effect.Effect<void, StorageUnavailable>
+    (self: Draft, actor: Member, options: { readonly audit: boolean }): Effect.Effect<void, StorageUnavailable>
   }
   /** Every changed value the organization's imports wrote, newest import first. */
-  readonly changes: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<ChangeRecord>>
+  readonly changes: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<ChangeRecord>, StorageUnavailable>
   /** The staged file, rows included, exactly as it was sent. */
   readonly table: {
-    (organizationId: OrganizationId): (self: Draft) => Effect.Effect<StagedTable>
-    (self: Draft, organizationId: OrganizationId): Effect.Effect<StagedTable>
+    (organizationId: OrganizationId): (self: Draft) => Effect.Effect<StagedTable, StorageUnavailable>
+    (self: Draft, organizationId: OrganizationId): Effect.Effect<StagedTable, StorageUnavailable>
   }
   /** The organization's items under these SKU keys. Never another organization's items. */
   readonly storedAmong: {
-    (organizationId: OrganizationId): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<StoredItem>>
-    (self: ReadonlyArray<string>, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<StoredItem>>
+    (
+      organizationId: OrganizationId
+    ): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+    (
+      self: ReadonlyArray<string>,
+      organizationId: OrganizationId
+    ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
   }
   /**
    * What the form-only rules changed in the rows this import wrote, counted from the changed values its confirms
    * stored: how many rows, and how many values.
    */
   readonly fixed: {
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<{ readonly rows: number; readonly cells: number }>
-    (self: string, organizationId: OrganizationId): Effect.Effect<{ readonly rows: number; readonly cells: number }>
+    (
+      organizationId: OrganizationId
+    ): (self: string) => Effect.Effect<{ readonly rows: number; readonly cells: number }, StorageUnavailable>
+    (
+      self: string,
+      organizationId: OrganizationId
+    ): Effect.Effect<{ readonly rows: number; readonly cells: number }, StorageUnavailable>
   }
   /**
    * Writes a confirm: the confirming person's unsaved decisions, the close of the import (one revision on, with what
@@ -299,14 +320,14 @@ export interface ImportStoreShape {
    * draft is at another revision, `itemsChanged` when one of those items changed (the confirm is judged again): in
    * each nothing was written.
    */
-  readonly commit: (write: ConfirmWrite) => Effect.Effect<Confirmed>
+  readonly commit: (write: ConfirmWrite) => Effect.Effect<Confirmed, StorageUnavailable>
   /**
    * Takes back the confirms named that are still in force, in one atomic batch: removes their items nobody has
    * changed since, puts back the stored items they replaced that nobody has changed since, keeps the ones someone
    * changed, marks the rows of the removed and restored items, records who took them back with the counts, and
    * writes the audit line. `nothingInForce`, having written nothing, when none of them is in force any more.
    */
-  readonly takeBack: (write: TakeBackWrite) => Effect.Effect<TookBack>
+  readonly takeBack: (write: TakeBackWrite) => Effect.Effect<TookBack, StorageUnavailable>
   /**
    * Writes the audit line of a confirm or take-back that died on our side, on its own and after it, so the rollback
    * of the failed write cannot take the line along. One statement, written only while the import is the
@@ -314,7 +335,7 @@ export interface ImportStoreShape {
    * with the import's file name as its detail: so the line never says nothing was written of a write that landed.
    * Answers whether it wrote the line.
    */
-  readonly failed: (write: FailedWrite) => Effect.Effect<boolean>
+  readonly failed: (write: FailedWrite) => Effect.Effect<boolean, StorageUnavailable>
   /**
    * Whether the confirm `confirm` is known to have failed on our side: its "Import failed, nothing was written" line,
    * which carries the press's id as its own, is stored in the organization. A confirm still being written has none.
@@ -322,29 +343,29 @@ export interface ImportStoreShape {
   readonly confirmFailed: (input: {
     readonly confirm: string
     readonly organizationId: OrganizationId
-  }) => Effect.Effect<boolean>
+  }) => Effect.Effect<boolean, StorageUnavailable>
   /** Every confirm and take-back of the import, oldest first, with the numbers they stored. */
   readonly history: {
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<ImportEvent>>
-    (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<ImportEvent>>
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<ImportEvent>, StorageUnavailable>
+    (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<ImportEvent>, StorageUnavailable>
   }
   /** What taking the import back would do now, read from the items and confirms as stored. */
   readonly takeBackState: {
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackState>
-    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackState>
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackState, StorageUnavailable>
+    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackState, StorageUnavailable>
   }
   /** How many created and replaced items a take-back would keep because they changed since. */
   readonly takeBackCounts: {
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackCounts>
-    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackCounts>
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackCounts, StorageUnavailable>
+    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackCounts, StorageUnavailable>
   }
   /** What the confirms did with each row of the file, by row. */
   readonly outcomes: {
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<RowOutcome>>
-    (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<RowOutcome>>
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<RowOutcome>, StorageUnavailable>
+    (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<RowOutcome>, StorageUnavailable>
   }
   /** Every item of the organization, by SKU. */
-  readonly items: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<StoredItem>>
+  readonly items: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
 }
 
 /** Data access for imports and the items they create. */

@@ -41,6 +41,7 @@ import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/St
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { auditLine, lineOf } from "./internal/auditLine.ts"
+import { storageRefused } from "./internal/storage.ts"
 
 // A suggestion as its table's columns hold it; `suggestionFromStored` reads it and `suggestionToStored` writes it.
 const noRowId = "" as const
@@ -130,38 +131,42 @@ export const SuggestionStoreD1 = Layer.effect(
 
     const list: SuggestionStoreShape["list"] = dual(
       2,
-      Effect.fn("Suggestions.list")(function* (
-        self: ImportId,
-        organizationId: OrganizationId
-      ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError> {
-        const rows = yield* findAll({ org: organizationId, id: self })
-        return A.getSomes(A.map(rows, suggestionFromStored))
-      }, Effect.orDie)
+      Effect.fn("Suggestions.list")(
+        function* (
+          self: ImportId,
+          organizationId: OrganizationId
+        ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError> {
+          const rows = yield* findAll({ org: organizationId, id: self })
+          return A.getSomes(A.map(rows, suggestionFromStored))
+        },
+        storageRefused({ step: "Suggestions.list", during: "read" })
+      )
     )
 
-    const store: SuggestionStoreShape["store"] = Effect.fn("Suggestions.store")(function* (
-      write: StoreSuggestions
-    ): Effect.fn.Return<ReadonlyArray<Suggestion>, D1Error> {
-      const audit = lineOf(write.audit)
-      // One batch: the audit line and every suggestion land together or not at all.
-      const answers = yield* batch([
-        line(audit),
-        ...A.map(write.suggestions, (suggestion) =>
-          insert({
-            org: audit.org,
-            importId: write.draft,
-            actor: audit.actor,
-            at: audit.at,
-            row: Stored.make(suggestionToStored(suggestion), { disableChecks: true })
-          })
+    const store: SuggestionStoreShape["store"] = Effect.fn("Suggestions.store")(
+      function* (write: StoreSuggestions): Effect.fn.Return<ReadonlyArray<Suggestion>, D1Error> {
+        const audit = lineOf(write.audit)
+        // One batch: the audit line and every suggestion land together or not at all.
+        const answers = yield* batch([
+          line(audit),
+          ...A.map(write.suggestions, (suggestion) =>
+            insert({
+              org: audit.org,
+              importId: write.draft,
+              actor: audit.actor,
+              at: audit.at,
+              row: Stored.make(suggestionToStored(suggestion), { disableChecks: true })
+            })
+          )
+        ])
+        // Only the rows this batch wrote: one another request stored first is not counted as made here.
+        const written = HashSet.fromIterable(
+          A.flatMap(A.drop(answers, 1), (rowsBack) => A.map(rowsBack, (row) => row.id))
         )
-      ])
-      // Only the rows this batch wrote: one another request stored first is not counted as made here.
-      const written = HashSet.fromIterable(
-        A.flatMap(A.drop(answers, 1), (rowsBack) => A.map(rowsBack, (row) => row.id))
-      )
-      return A.filter(write.suggestions, (suggestion) => HashSet.has(written, suggestion.id))
-    }, Effect.orDie)
+        return A.filter(write.suggestions, (suggestion) => HashSet.has(written, suggestion.id))
+      },
+      storageRefused({ step: "Suggestions.store", during: "write" })
+    )
 
     return SuggestionStore.of({
       list,

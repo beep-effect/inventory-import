@@ -37,9 +37,10 @@ import {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -220,7 +221,7 @@ export const acceptsWords = (accepts: ReadonlyArray<StaleAccept>): string =>
 
 /** True when every decision taken back was an accept: said in the words an accept always had. */
 const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
-  A.every(accepts, (taken) => taken.kind === "accept")
+  A.every(accepts, (taken) => TakenBackKind.is.accept(taken.kind))
 
 /** The scope this browser keeps one import's review under, for the person signed in; none while nobody is. */
 const scopeFor: {
@@ -518,7 +519,7 @@ const arrivedFrom: {
     {
       revision: view.revision,
       decisions: view.decisions,
-      open: view.status === "open",
+      open: ImportStatus.is.open(view.status),
       // How many times it was confirmed: one more than the person's waiting rows knew means they outlived one.
       confirms: A.filter(view.history, ImportEvent.guards.Confirmed).length,
       waiting,

@@ -38,6 +38,7 @@ import {
 } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { as, dana, elena, marcus, stagedTableOf } from "./support.ts"
 
@@ -136,7 +137,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
     "refuses a complete sequence of pieces with fewer rows than declared",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | UploadNotFound,
+      FileProblem | Forbidden | UploadNotFound | StorageUnavailable,
       Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
@@ -168,7 +169,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
     "retries begin, piece and finish with one import and the first accepted piece",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | UploadNotFound | ImportNotFound,
+      FileProblem | Forbidden | UploadNotFound | ImportNotFound | StorageUnavailable,
       Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
@@ -208,7 +209,8 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
       | Forbidden
       | UploadNotFound
       | ImportNotFound
-      | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>,
+      | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>
+      | StorageUnavailable,
       Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
@@ -229,7 +231,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
           member: Member
         ): Effect.fn.Return<
           void,
-          Forbidden | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>
+          Forbidden | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem> | StorageUnavailable
         > {
           const refused = yield* imports.putChunk({ ...request, payload: originalPiece }).pipe(as(member), Effect.flip)
           expect(S.is(UploadNotFound)(refused)).toBe(true)
@@ -261,7 +263,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: t
     "refuses an undeclared piece and still finishes with the declared piece",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | UploadNotFound | ImportNotFound,
+      FileProblem | Forbidden | UploadNotFound | ImportNotFound | StorageUnavailable,
       Effect.Services<typeof importsEndpoints>
     > {
       const imports = yield* importsEndpoints
@@ -290,7 +292,8 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: t
       | FileProblem
       | Forbidden
       | UploadNotFound
-      | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>,
+      | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>
+      | StorageUnavailable,
       Effect.Services<typeof importsEndpoints>
     > {
       const imports = yield* importsEndpoints

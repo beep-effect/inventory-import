@@ -26,6 +26,7 @@ import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
@@ -35,7 +36,7 @@ layer(stores)("D1 take-back", (it) => {
     "keeps a reopened replacement-only import and restores both links without a false failure activity",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError,
+      SqlError.SqlError | StorageUnavailable,
       ImportStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const store = yield* ImportStore
@@ -171,7 +172,11 @@ layer(stores)("D1 take-back", (it) => {
   )
   it.effect(
     "counts all changed and kept items while showing only the latest twenty in SKU tie order",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore | ItemStore | SecureRandom.SecureRandom> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      ImportStore | ItemStore | SecureRandom.SecureRandom
+    > {
       const imports = yield* ImportStore
       const items = yield* ItemStore
       const draft = yield* startDraft
@@ -211,7 +216,7 @@ layer(stores)("D1 take-back", (it) => {
       const stored = yield* imports.items(organizationId)
       const early = DateTime.makeUnsafe("2026-11-30T12:00:00.000Z")
       const late = DateTime.makeUnsafe("2026-11-30T12:00:01.000Z")
-      const edit = Effect.fnUntraced(function* (n: number): Effect.fn.Return<void> {
+      const edit = Effect.fnUntraced(function* (n: number): Effect.fn.Return<void, StorageUnavailable> {
         const found = A.findFirst(stored, (item) => item.sku === skuOf(n))
         assertTrue(O.isSome(found), "the imported edit target must exist")
         const result = yield* items.edit(
@@ -255,7 +260,7 @@ layer(stores)("D1 take-back", (it) => {
     "keeps first-batch attribution and stable tie order for interleaved take-backs",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError,
+      SqlError.SqlError | StorageUnavailable,
       ImportStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const store = yield* ImportStore
