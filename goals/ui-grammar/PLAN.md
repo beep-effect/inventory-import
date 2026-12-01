@@ -24,7 +24,7 @@ A step's own census corrects them.
 | 3. Pilot: the notices | `packages/catalog/web/src/Notices/`: the values, the rules, the atoms, `KeptNotices.component.tsx`; the first pattern keys with a `.tsx` target, proven in the type-check, the Vite build and the tests | Seen on screen: a notice after another tab takes up rows, then dismissed. What the pattern key needed is written here | done [the pilot](history/2026-11-30-step-3-the-notices-pilot.md) |
 | 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | done [the pilot](history/2026-11-30-step-4-the-page-header-pilot.md) |
 | 5. Benjamin reads the pilot | The two pilot pull requests; the open rulings the pilot met | The grammar stands or is corrected. His | done [his answer](../../explorations/module-taxonomy/decisions/2026-11-30-the-ui-grammar-stands-as-the-pilot-shows-it.md) |
-| 6. The laws | One law a pull request, each with a ledger of today's failures: what a UI file holds, `internal/` holds `identity.ts`, a screen's one component and a component's names, where an atom is built and `Atom.family`, an atom's names, pattern keys, the module folders a package lists, the four conventions | Each law refuses a new failure in a test; each ledger's count is written here | todo |
+| 6. The laws | One law a pull request, each with a ledger of today's failures: what a UI file holds, `internal/` holds `identity.ts`, a screen's one component and a component's names, where an atom is built and `Atom.family`, an atom's names, pattern keys, the module folders a package lists, the four conventions | Each law refuses a new failure in a test; each ledger's count is written here | done |
 | 7. The shared browser package | `create-package` learns the foundation kind `browser`; the package is made, `@beep/browser`; the DOM and storage helpers, the page runtime and `perKey` move in; the three `browser.ts` copies and the kit's `PageRuntime.ts` go | The app installs one page runtime. Seen on screen: the app loads, a table sorts, a theme change is kept after a reload | todo |
 | 8. The kit's house files, and the form package | 24 files: 7 move, 7 split, the endings of the batch; `Skeletons` splits, the review's and the upload's skeletons leave the kit; 4 hooks nothing calls are deleted; pattern keys | Seen on screen: the loading page of each screen, with the network held | todo |
 | 9. The client | 18 files, flat: 7 split, the factories to `.runtime.ts`, `SayError` in three files; about 152 import lines elsewhere change | The tests; seen on screen: a refused save says its words | todo |
@@ -40,7 +40,7 @@ The design of 2026-11-30 read the code and took a census for each law (four read
 Each rule has one owner and each law its own check file and ledger. The laws meet in a handful of shared files
 (`docs/laws.md`, `docs/commands.md`, CI's ledger step, the commands' list), so the pull requests are stacked, each
 built on the one before and saying so in its body. A count is the law's own first run, with what `main` added before
-it merged; where a law is not built yet it is the design's.
+it merged.
 
 | Pull request | What it holds | Ledger today | Waits for | Status |
 | --- | --- | --- | --- | --- |
@@ -50,27 +50,31 @@ it merged; where a law is not built yet it is the design's.
 | `event-props` | A prop named `on<X>` is a function, never an atom (#409) | 2 places in 1 file | `atom-names` | done |
 | `atom-names` | No `...Atom` suffix; a keyed atom ends `Of`, a scoped one `Scope` (#408) | 48 names in 8 files | | done |
 | `props-types` | An exported component takes `<Component>Props`, declared in its file; every capitalised function at the top of a UI `.tsx` is a component (#412) | 59 in 36 files | `event-props` | done |
-| `component-names` | A screen declares one component, named for its stem, a lazy screen constant and a capitalised function counted; a component file's exports start with its stem | 53, and 10 more by his rulings | `props-types`, which changes the finder | doing |
+| `component-names` | A screen declares one component, named for its stem, a lazy screen constant and a capitalised function counted; a component file's exports start with its stem; a component declared inside a screen's component is a second one, and a screen's skeleton is a component file of its own (#430) | 64 places in 15 files | `props-types`, which changes the finder | done |
 | `pattern-keys` | One pattern key for each kind a UI package opens; the key's maker gives `.tsx` for a screen and a component (#406) | 82 exact keys | | done |
 | `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts`; the client holds no word tables (#414) | 48 places in 27 files | `props-types` | done |
-| `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` | about 70 files, 88 tests | | doing |
-| `block-files-state` | A web `.state.ts` exports the five names and is read whole; the ledger may rise once for a rule its law newly reads | 15 names, 75 picks | | doing |
-| `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives | about 158 places in 35 files | | doing |
-| `block-files-holds` | Each UI file's exports are what its kind's row says | not counted | `block-files-state` | todo |
+| `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` (#424) | 170 files | | done |
+| `block-files-state` | A web `.state.ts` exports the five names and is read whole; the ledger may rise once for a rule its law newly reads; a hand-on of a state file is a named pick (#431) | 132 files for `internal` and `state` | | done |
+| `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives; what syntax can tell (#425) | 145 places in 34 files | | done |
+| `create-package-module` | No law (#432): `create-package` names a new web or review package's first module with `--module`, and writes its `<Module>.data.ts` | none | `block-files-state` | done |
+| `block-files-holds` | Each UI file's exports are what its kind's row says, as far as syntax can tell; a runtime file refuses a literal constant and a schema, and an export its layer holds no kind for is refused (#444) | 77 places in 32 files at its first run; 161 files for the three rules after #443 | `block-files-state` | done |
 
 Three share `BlockFiles.check.ts` and one ledger a package, so they are built one after another. The rest are built
 side by side: each adds its script, its turbo task and its command where its name sorts.
 
 ## Current blocker
 
-Six of step 6's laws are in `main` (pull requests 404, 406, 408, 409, 412 and 414). `main` itself is red on jobs
-that are not this goal's: the two-reviewers journey since pull request 403, and since 407 a property test of the
-catalog's host and the model against the review region. Pull requests are merged past them by hand, so a law can be
-merged past too: 411 was, past `atom-names:check` and `words:check`, and pull request 417 named its five keyed atoms
-and moved its one sentence into a rules file. After a merge of somebody else's, the laws are run on `main` again.
+None. Step 6 is done: every law is in `main`, the last with pull request 444. Step 7 is next, and it needs a screen
+check, so it asks Benjamin for a dev server.
 
-Every ruling step 6 and step 7 needed is answered (by dialog on 2026-11-30, each a decision file the SPEC links).
-What `update` answers is asked at step 12.
+Left open by step 6, each said in its law's history: the type-checker half of `atom-builds` (about 17 builds through
+a house builder) and of `block-files`' rule `holds` (whether a function in an atoms file answers an atom, whether a
+runtime export works through the registry, whether a browser function returns an `Option` or an `Effect`). Neither
+blocks a later step. What `update` answers is asked at step 12.
+
+Other sessions merge into `main` while a law's pull request is open, sometimes past a failing check: pull request 417
+named five keyed atoms and moved one sentence that 411 merged past the laws, and 427 moved a test 422 added. After a
+merge of somebody else's, the laws are run on `main` again, and the code is fixed, since a ledger takes no new file.
 
 ## How the steps merge
 
