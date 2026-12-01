@@ -12,7 +12,7 @@ import * as Atom from "effect/reactivity/Atom"
 import { perKey } from "@beep/browser/PerKey.runtime"
 
 import { member } from "@inventory/client/MemberAtoms"
-import { thisTab } from "@inventory/client/TabAtoms"
+import { thisTab } from "@inventory/client/Tab.atoms"
 import { kept } from "@inventory/review/Kept"
 
 import * as DraftState from "../Draft.state.ts"

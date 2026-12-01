@@ -3,7 +3,5 @@
   "packages/client/src/ApiRuntime.runtime.ts": 1,
   "packages/client/src/Member.atoms.ts": 1,
   "packages/client/src/Model.atoms.ts": 1,
-  "packages/client/src/Optimistic.atoms.ts": 1,
-  "packages/client/src/SayError.rules.ts": 1,
-  "packages/client/src/Tab.atoms.ts": 1
+  "packages/client/src/SayError.rules.ts": 1
 }

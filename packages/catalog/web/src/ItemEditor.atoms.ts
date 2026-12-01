@@ -27,7 +27,8 @@ import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payloa
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { invalidate } from "@inventory/client/Api"
 import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
-import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
+import { optimisticWrite } from "@inventory/client/Optimistic.atoms"
+import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import { Problems, noProblems } from "@inventory/form/values/Problems.value"
 import { navigate } from "@inventory/ui/Route.browser"
 

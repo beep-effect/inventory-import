@@ -19,7 +19,8 @@ import { browserStorage } from "@beep/browser/Storage.browser"
 
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import type { LockAsked } from "@inventory/client/Locks.browser"
-import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
+import { thisTab } from "@inventory/client/Tab.atoms"
+import { lockOf, takingOf } from "@inventory/client/Tab.rules"
 
 import { settle } from "./TestWorld.fixture"
 

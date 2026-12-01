@@ -109,7 +109,7 @@ Server data comes through the typed client as atoms (`docs/building.md`, "Adding
 step 5). A read is an atom, made once in the module's `.atoms.ts`: `catalogApi.query((api) => api.group.endpoint(...), {
 reactivityKeys })` (`packages/catalog/web/src/Catalog.runtime.ts`, from `makeApiAtoms` in `@inventory/client/Api`),
 read with `useAtomValue`; what a write changed is said with `invalidate(keys)`. A write of a value the person chose is
-optimistic through `optimisticWrite` (`@inventory/client/OptimisticAtoms`; copy `ItemEditor.screen.tsx`); a write
+optimistic through `optimisticWrite` (`@inventory/client/Optimistic.atoms`; copy `ItemEditor.screen.tsx`); a write
 whose outcome only the server knows (a confirm, a take-back) is `catalogApi.ask` and shows its progress. A screen's
 own state is an atom too (`docs/ui.md`, "State is atoms"): no `useState`, `useMemo` or `useEffect`. Never `fetch` by
 hand. Show the typed error the endpoint returns, in words.

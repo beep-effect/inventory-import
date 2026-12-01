@@ -221,8 +221,8 @@ const tab: {
               catch: notLoaded("../src/Draft.state.ts")
             }),
             Effect.tryPromise({
-              try: () => import("@inventory/client/TabAtoms"),
-              catch: notLoaded("@inventory/client/TabAtoms")
+              try: () => import("@inventory/client/Tab.atoms"),
+              catch: notLoaded("@inventory/client/Tab.atoms")
             }),
             Effect.tryPromise({ try: () => import("./support/catalog.ts"), catch: notLoaded("./support/catalog.ts") }),
             Effect.tryPromise({

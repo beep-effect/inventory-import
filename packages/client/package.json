@@ -17,9 +17,7 @@
     "./SayError": "./src/SayError.rules.ts",
     "./Api": "./src/Api.atoms.ts",
     "./Model": "./src/Model.atoms.ts",
-    "./OptimisticAtoms": "./src/Optimistic.atoms.ts",
     "./MemberAtoms": "./src/Member.atoms.ts",
-    "./TabAtoms": "./src/Tab.atoms.ts",
     "./TestWorld": "./test/TestWorld.fixture.ts"
   },
   "scripts": {

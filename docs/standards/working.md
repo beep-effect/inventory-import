@@ -14,7 +14,7 @@ can follow.
   skeleton where a view is loading. Nothing waits behind a blank screen or a frozen page. Check: in the headless
   browser with the network throttled to Slow 4G, every press changes the screen within the same second.
 - **A write of a value the person chose is optimistic; a write whose outcome the server decides shows its progress.**
-  Optimistic, through `optimisticWrite` (an atom, from `@inventory/client/OptimisticAtoms`): the read on screen shows
+  Optimistic, through `optimisticWrite` (an atom, from `@inventory/client/Optimistic.atoms`): the read on screen shows
   the change at once (`changes`: each press's change is applied on top of the read's own value, and taken off alone, so
   a later write's stays), the request is retried only for a failure that may pass (`send`), a refusal takes the change
   back at once and says why in a toast (`failed`, then the reason), with the person's words offered again (`retry`:

@@ -19,7 +19,7 @@ import { actor, askedWhenChangedElsewhere, session, signedInAsked } from "@inven
 import { provideApi } from "@inventory/client/Api"
 import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/MemberAtoms"
-import { thisTab } from "@inventory/client/TabAtoms"
+import { thisTab } from "@inventory/client/Tab.atoms"
 
 /**
  * Who the atoms of every web package read the API for: the session's member. Asked again (`askWhoIsSignedIn`), it asks
