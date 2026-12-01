@@ -1,0 +1,9 @@
+{
+  "packages/foundation/ui-system/ui/src/AgentRun.component.tsx": 1,
+  "packages/foundation/ui-system/ui/src/Code.component.tsx": 1,
+  "packages/foundation/ui-system/ui/src/ProposedValue.component.tsx": 3,
+  "packages/foundation/ui-system/ui/src/ReferenceLine.component.tsx": 1,
+  "packages/foundation/ui-system/ui/src/Skeletons.component.tsx": 3,
+  "packages/foundation/ui-system/ui/src/StatusPill.component.tsx": 1,
+  "packages/foundation/ui-system/ui/src/Theme.tsx": 1
+}
