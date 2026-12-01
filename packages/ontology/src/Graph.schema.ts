@@ -50,7 +50,9 @@ export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }
     kind: S.tag("iri"),
     iri: Iri.pipe(S.annotateKey({ description: "The thing's IRI" }))
   }).pipe($I.annoteSchema("IriNode", { description: "An object that is a thing" }))
-) {}
+) {
+}
+
 /** `IriNode` on the wire. */
 export declare namespace IriNode {
   export interface Encoded {
@@ -66,7 +68,9 @@ export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique 
     value: S.String.check(S.isMaxLength(4000)).pipe(S.annotateKey({ description: "The value as written" })),
     datatype: Iri.pipe(S.annotateKey({ description: "The datatype's IRI" }))
   }).pipe($I.annoteSchema("LiteralNode", { description: "An object that is a value" }))
-) {}
+) {
+}
+
 /** `LiteralNode` on the wire. */
 export declare namespace LiteralNode {
   export interface Encoded {
@@ -86,7 +90,9 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
       S.decodeTo(S.String.check(S.isPattern(/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/)), SchemaTransformation.toLowerCase())
     )
   }).pipe($I.annoteSchema("TextNode", { description: "An object that is words in one language" }))
-) {}
+) {
+}
+
 /** `TextNode` on the wire. */
 export declare namespace TextNode {
   export interface Encoded {
@@ -105,7 +111,7 @@ export const quoted = (value: string): string =>
   pipe(
     value,
     Str.replaceAll("\\", "\\\\"),
-    Str.replaceAll('"', '\\"'),
+    Str.replaceAll("\"", "\\\""),
     Str.replaceAll("\n", "\\n"),
     Str.replaceAll("\r", "\\r"),
     Str.replaceAll("\t", "\\t")
@@ -122,12 +128,11 @@ export const ObjectNode = NodeKind.mapMembers(() =>
   S.toTaggedUnion("kind"),
   $I.annoteSchema("ObjectNode", { description: "The object of a triple" }),
   withStatics((schema) => ({
-    objectLine: (object: IriNode | LiteralNode | TextNode): string =>
-      schema.match(object, {
-        iri: (node) => `<${node.iri}>`,
-        literal: (node) => `"${quoted(node.value)}"^^<${node.datatype}>`,
-        text: (node) => `"${quoted(node.value)}"@${node.language}`
-      })
+    objectLine: schema.match({
+      iri: (node) => `<${node.iri}>`,
+      literal: (node) => `"${quoted(node.value)}"^^<${node.datatype}>`,
+      text: (node) => `"${quoted(node.value)}"@${node.language}`
+    })
   }))
 )
 /** Runtime type of {@link ObjectNode}. */
@@ -149,6 +154,7 @@ export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>(
   static readonly lineOf = (triple: Triple): string =>
     `<${triple.subject}> <${triple.predicate}> ${ObjectNode.objectLine(triple.object)}`
 }
+
 /** `Triple` on the wire. */
 export declare namespace Triple {
   export interface Encoded {
