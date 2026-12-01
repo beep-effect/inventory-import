@@ -38,6 +38,7 @@ import { Item } from "./Item.aggregate.ts"
 import { ItemRows } from "./ItemRows.projection.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
+import { CreateVersion } from "./values/CreateVersion.value.ts"
 
 // Written through `toWrite`: an item with two preferred vendors is refused here, though one stored so still reads.
 const itemText = S.fromJsonString(ItemFields.toWrite)
@@ -118,7 +119,12 @@ export const CreateItemsLive = CreateItems.toLayer(
           S.SchemaError | Effect.Error<ReturnType<typeof items.send<CreateItem.Command>>>,
           CurrentActor
         > {
-          const commandId = `${confirmId}/${row.rowNumber}/${row.part}`
+          // The version the create gives the item, and the command's id: the take-back names it to remove the item.
+          const commandId = yield* S.encodeUnknownEffect(CreateVersion)({
+            confirm: confirmId,
+            row: row.rowNumber,
+            part: row.part
+          })
           const key = rowId({ rowNumber: row.rowNumber, part: splitPartOf(row.part) })
           const fields = yield* S.encodeEffect(itemText)(row.item)
           const input = {
