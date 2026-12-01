@@ -6,10 +6,16 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
+  BlobLines,
+  CherryPickedFrom,
   CommitSubject,
   CommitSubjects,
   GrepHit,
@@ -18,8 +24,15 @@ import {
   MergeOfTwo,
   PullMerge,
   PullMerges,
+  RawChange,
+  RawChanges,
   RemoteRef,
   RemoteRefs,
+  Rename,
+  Renames,
+  StatusEntries,
+  StatusEntry,
+  StatusPaths,
   readGrepHits
 } from "../src/GitAnswer.schema.ts"
 
@@ -122,4 +135,88 @@ describe("git ls-remote", () => {
     new TestSchema.Asserts(CommitSubject).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RemoteRef).arbitrary().verifyGeneration()
   })
+})
+
+describe("git status --porcelain", () => {
+  it.effect(
+    "reads each entry's status and path under -z, a rename's first name never a path of its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(StatusEntries)
+      yield* asserts
+        .decoding()
+        .succeedEffect(" M a.ts\0R  new.ts\0old.ts\0?? c d.ts\0", [
+          StatusEntry.make({ status: " M", path: "a.ts" }),
+          StatusEntry.make({ status: "R ", path: "new.ts" }),
+          StatusEntry.make({ status: "??", path: "c d.ts" })
+        ])
+      yield* asserts.encoding().succeedEffect([StatusEntry.make({ status: " M", path: "a.ts" })], " M a.ts\0")
+    })
+  )
+
+  it.effect(
+    "reads each line's path with its status letters taken off",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(StatusPaths)
+      yield* asserts.decoding().succeedEffect(" M a.ts\n?? b/c.ts\nR  x -> y\n", ["a.ts", "b/c.ts", "x -> y"])
+      yield* asserts.encoding().succeedEffect(["a.ts"], "?? a.ts\n")
+    })
+  )
+})
+
+describe("git diff", () => {
+  it.effect(
+    "--name-status -M -z: reads each rename, walking over changes, removals and copies",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(Renames)
+      yield* asserts
+        .decoding()
+        .succeedEffect("M\0a.ts\0R087\0old.ts\0new.ts\0C100\0x.ts\0y.ts\0D\0gone.ts\0", [
+          Rename.make({ from: "old.ts", to: "new.ts" })
+        ])
+      yield* asserts.encoding().succeedEffect([Rename.make({ from: "a", to: "b" })], "R100\0a\0b\0")
+    })
+  )
+
+  it.effect(
+    "--raw -z: reads each change's mode, status and path, and refuses an answer with an entry that is no change",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sha = Str.repeat(40)("a")
+      const asserts = new TestSchema.Asserts(RawChanges)
+      yield* asserts
+        .decoding()
+        .succeedEffect(`:100644 100644 ${sha} ${sha} M\0version.ts\0`, [
+          RawChange.make({ mode: "100644", status: "M", path: "version.ts" })
+        ])
+      const refused = yield* S.decodeEffect(RawChanges)("no change\0a.ts\0").pipe(Effect.option)
+      assertNone(refused)
+    })
+  )
+})
+
+describe("a commit's message and git cat-file", () => {
+  it.effect(
+    "reads the commit a message's last cherry-pick line names, none without one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const one = Str.repeat(40)("1")
+      const two = Str.repeat(40)("2")
+      const asserts = new TestSchema.Asserts(CherryPickedFrom)
+      yield* asserts
+        .decoding()
+        .succeedEffect(
+          `fix: a\n\n(cherry picked from commit ${one})\n(cherry picked from commit ${two})\n`,
+          O.some(two)
+        )
+      yield* asserts.decoding().succeedEffect("fix: a\n", O.none())
+    })
+  )
+
+  it.effect(
+    "reads one blob a spec, in order, none where the file was not there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(BlobLines)
+      yield* asserts.decoding().succeedEffect("b1\nHEAD:a.ts missing\nb3\n", [O.some("b1"), O.none(), O.some("b3")])
+      yield* asserts.decoding().succeedEffect("", [])
+      yield* asserts.encoding().succeedEffect([O.some("b1"), O.none()], "b1\n- missing\n")
+    })
+  )
 })

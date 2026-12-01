@@ -26,6 +26,7 @@ import * as Str from "effect/String"
 import { $RepoCliId } from "@beep/identity/packages"
 
 import { Repo } from "../../Repo.service.ts"
+import { readLine } from "../../Text.schema.ts"
 import { SessionKey } from "./Provenance.schema.ts"
 import type { T3Thread } from "./Sources.schema.ts"
 import {
@@ -265,7 +266,7 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         const answer = yield* repo
           .run("git", ["config", "--get", "beep.provenance.titles"], { stdin: "" })
           .pipe(Effect.mapError(failed("git config beep.provenance.titles")))
-        if (answer.code === 0) return O.some(Str.trim(answer.stdout))
+        if (answer.code === 0) return yield* Effect.asSome(readLine(answer.stdout))
         if (answer.code === 1 && Str.isEmpty(Str.trim(answer.stderr))) return O.none()
         return yield* LookupFailed.make({
           lookup: "git config beep.provenance.titles",

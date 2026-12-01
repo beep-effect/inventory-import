@@ -28,6 +28,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -37,6 +38,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { readerOf } from "../../Text.schema.ts"
 import { silencedBy, silencings } from "./internal/directives.ts"
 import { committedFiles } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
@@ -90,6 +92,42 @@ const silences = silencedBy(/(?:^|\/)no-deprecated$/)
  *
  * @category schemas
  */
+
+// What `tsgolint` logs of the files it found no project for: the count its summary says, none with no summary, and
+// each file it names.
+class Unmatched extends S.Opaque<Unmatched, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: S.Option(S.Int).pipe(S.annotateKey({ description: "The count its summary says; none with no summary" })),
+    files: S.Array(S.String).pipe(S.annotateKey({ description: "Each file it names, as it names it" }))
+  }).annotate({ description: "The files tsgolint found no project for" })
+) {}
+/** `Unmatched` written out. */
+declare namespace Unmatched {
+  export interface Encoded {
+    readonly count: O.Option<number>
+    readonly files: ReadonlyArray<string>
+  }
+}
+const UnmatchedLog = S.String.pipe(
+  S.decodeTo(S.toType(Unmatched), {
+    decode: SchemaGetter.transform((log: string) =>
+      Unmatched.make({
+        count: O.map(
+          O.flatMap(
+            Str.match(/Done assigning files to programs\. Total programs: \d+\. Unmatched files: (\d+)/)(log),
+            (found) => A.get(found, 1)
+          ),
+          Number
+        ),
+        files: A.map(A.fromIterable(Str.matchAll(/Unmatched file: ([^\r\n]+)/g)(log)), (found) =>
+          Str.trim(`${found[1]}`)
+        )
+      })
+    ),
+    encode: SchemaGetter.forbidden(() => "tsgolint's log is only read")
+  })
+)
+const readUnmatched = readerOf({ codec: UnmatchedLog, name: "UnmatchedLog" })
 export const DeprecatedApisFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
@@ -285,13 +323,9 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
       )
     )
     const answer = yield* repo.run(owners, ["headless"], { stdin: request, env: { OXC_LOG: "debug" } })
-    const summary = Str.match(/Done assigning files to programs\. Total programs: \d+\. Unmatched files: (\d+)/)(
-      answer.stderr
-    )
-    const named = A.map(A.fromIterable(Str.matchAll(/Unmatched file: ([^\r\n]+)/g)(answer.stderr)), (found) =>
-      repo.relative(Str.trim(`${found[1]}`), repo.root)
-    )
-    if (O.isNone(summary) || summary.value[1] !== `${A.length(named)}`) {
+    const summary = yield* readUnmatched(answer.stderr)
+    const named = A.map(summary.files, (file) => repo.relative(file, repo.root))
+    if (!O.contains(summary.count, A.length(named))) {
       return yield* RepoError.make({
         path: owners,
         message: `${owners} did not say which project each file has, so no file is known to be read with its types: ${Str.takeLeft(400)(Str.trim(answer.stderr))}`

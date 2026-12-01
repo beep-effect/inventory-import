@@ -9,10 +9,9 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { readCommitSubjects } from "../../GitAnswer.schema.ts"
+import { readBlobLines, readCommitSubjects } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine, readLines } from "../../Text.schema.ts"
 import { revertedFiles } from "./Reverts.rules.ts"
@@ -55,19 +54,18 @@ const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
     args: ["cat-file", "--batch-check=%(objectname)"],
     stdin: `${A.join(specs, "\n")}\n`
   })
-  // One line a spec, in order: a blob, or "<spec> missing" where the file was not there.
-  const blobs = Str.split("\n")(batch)
-  const blob = (at: number): string => O.getOrElse(A.get(blobs, at), () => "")
+  // One line a spec, in order: a blob, or none where the file was not there.
+  const blobs = yield* readBlobLines(batch)
+  const blob = (at: number): O.Option<string> => O.flatten(A.get(blobs, at))
   return FileHistory.make({
     file: input.file,
     head: blob(0),
     base: blob(1),
-    earlier: A.flatMap(changes, (change, index) => {
-      const before = blob(index + 2)
-      return Str.endsWith(" missing")(before) || Str.isEmpty(before)
-        ? []
-        : [EarlierCopy.make({ commit: change.commit, subject: change.subject, before })]
-    })
+    earlier: A.flatMap(changes, (change, index) =>
+      O.toArray(
+        O.map(blob(index + 2), (before) => EarlierCopy.make({ commit: change.commit, subject: change.subject, before }))
+      )
+    )
   })
 })
 
