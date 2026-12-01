@@ -28,8 +28,9 @@ interface After {
 
 /**
  * One sentence for each row of the undone group whose own decision another person made after the group, in the file's
- * order: "Row 14 was changed by Dana Whitfield and stays", with the name recorded at that person's press. A row with no
- * recorded name gets no sentence: the words for it are Benjamin's to give.
+ * order: "Row 14 was changed by Dana Whitfield and stays", with the name recorded at that person's press. Where no name
+ * was recorded (a change saved before names were kept), only the name is dropped: "Row 14 was changed and stays"
+ * (Benjamin, 2026-11-30, as for the match notice).
  *
  * @example staysAfterUndo({ before, after, undone: 5, me: "member-ana" }) // ["Row 14 was changed by Dana Whitfield and stays"]
  */
@@ -45,12 +46,10 @@ export const staysAfterUndo = (input: {
     { onNone: () => [], onSome: (group) => A.flatMap(group.parts, (part) => part.rows) }
   )
   const changed = R.filter(after.own, (own, row) => A.contains(rows, row) && own.change > undone && own.by !== me)
-  return A.getSomes(
-    A.map(inFileOrder(changed), ([row, own]) =>
-      O.map(
-        R.get(after.namesByChange, String(own.change)),
-        (name) => `${rowLabel(row)} was changed by ${name} and stays`
-      )
-    )
+  return A.map(inFileOrder(changed), ([row, own]) =>
+    O.match(R.get(after.namesByChange, String(own.change)), {
+      onNone: () => `${rowLabel(row)} was changed and stays`,
+      onSome: (name) => `${rowLabel(row)} was changed by ${name} and stays`
+    })
   )
 }
