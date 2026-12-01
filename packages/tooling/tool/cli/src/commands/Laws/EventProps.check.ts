@@ -10,8 +10,8 @@
  *
  * `ledgers/event-props.json`, in each package: the files that held places on 2026-11-30, each with how many, which only
  * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
- * its first place. Step 10 of goals/ui-grammar renames the review region's `onState` and `onAct`, and takes its line
- * off. The law has no exception.
+ * its first place. Step 10 of goals/ui-grammar renamed the review region's `onState` and `onAct` to `keepState` and
+ * `keepAct` and took its line off: no package holds one now. The law has no exception.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
  *

@@ -269,7 +269,7 @@ export function JobsReview() {
               columns={lineColumnsAtom}
               rows={jobQuestionRows}
               decisions={jobState}
-              onState={jobState}
+              keepState={jobState}
               problemKinds={jobLineKinds}
               summary={[]}
               recheck={lineRecheck}

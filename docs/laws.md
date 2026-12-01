@@ -384,7 +384,8 @@ ledger part, so a base from before the marker is still a base.
   imported from another file such as `React.MouseEventHandler`, a type parameter, `typeof x`) passes, which let
   nothing through on 2026-11-30, when every one of the 32 such props was written in the file. A state's fields, an atom
   family's input and an object literal are no props. Its ledger (`ledgers/event-props.json`, in each package, a number
-  a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls. Its tests
+  a file) held 2 props in 1 file on 2026-11-30, the review region's `onState` and `onAct`, and only falls; step 10 of
+  goals/ui-grammar renamed them `keepState` and `keepAct` (2026-12-01), and no package holds one now. Its tests
   are `packages/tooling/tool/cli/test/EventProps.test.ts`.
 
 - **`laws module-folders`** (`module-folders:check`; docs/architecture.md, "Folders, and one to a file") reads the

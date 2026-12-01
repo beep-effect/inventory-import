@@ -267,7 +267,7 @@ const makeWorld = (given: {
   )
   // Every act the region hands on, in the order it hands them.
   const acts: Array<Act> = []
-  const onAct = Atom.writable(
+  const keepAct = Atom.writable(
     () => undefined,
     (_ctx, act: Act) => {
       acts.push(act)
@@ -281,9 +281,9 @@ const makeWorld = (given: {
       columns: Atom.make(columns),
       recheck: Atom.make(O.some(recheck)),
       decisions: held,
-      onState: decisions,
+      keepState: decisions,
       ...(P.isUndefined(given.unticked) ? {} : { unticked: given.unticked }),
-      onAct,
+      keepAct,
       history: O.fromUndefinedOr(given.history),
       problemKinds: Atom.make(given.kinds),
       ruleFixes: Atom.make<"propose" | "apply">("propose"),

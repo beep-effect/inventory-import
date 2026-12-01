@@ -375,10 +375,10 @@ export const makeRegionTable: {
           folded: O.match(unfold, { onNone: () => before.folded, onSome: (unfold) => flip(before.folded, unfold) })
         }))
         // The region writes no decisions: whoever keeps them (a server draft, the browser) is handed them here.
-        registry.set(region.input.onState, outcome.state)
+        registry.set(region.input.keepState, outcome.state)
         // The press itself, as one act under a step made once, here: an undo and a redo wrote nothing to hand on.
         if (O.isSome(actStep)) {
-          for (const one of actsOf({ action, outcome, step: actStep.value })) registry.set(region.input.onAct, one)
+          for (const one of actsOf({ action, outcome, step: actStep.value })) registry.set(region.input.keepAct, one)
         }
       })
       // A step that settled several rows at once can be taken back from where the eye is: a toast with Undo. It takes

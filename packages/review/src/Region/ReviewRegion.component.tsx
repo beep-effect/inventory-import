@@ -149,14 +149,14 @@ export type ReviewRegionProps = {
    * them itself (the browser, or a draft that saves what changed) writes them where `decisions` reads, and
    * `saved(state)` is the plain data to keep. A caller's own writable `decisions` atom serves as both.
    */
-  readonly onState: Atom.Writable<unknown, ReviewState>
+  readonly keepState: Atom.Writable<unknown, ReviewState>
   /** Where the caller keeps the rows unticked in each fix group. */
   readonly unticked?: Atom.Writable<UntickedRows>
   /**
    * Where the region hands each press that changed something as one act: its step, made once at the press, and its
    * rows (`Act`). Undo and redo hand on no act. Without it the acts go nowhere.
    */
-  readonly onAct?: Atom.Writable<unknown, Act>
+  readonly keepAct?: Atom.Writable<unknown, Act>
   /** The caller owns Undo and Redo when it supplies the recorded history. */
   readonly history?: HistoryBinding
   /** The kinds of problem the rows can have, in the order the work list shows them, as an atom the region follows. */
@@ -252,7 +252,7 @@ const heldFileName = "not-imported.csv"
  * shorter table on a tablet, one decision at a time on a phone. It decides nothing about the data: rows, columns,
  * problem words, proposals and the re-check all come from the caller, as atoms, and the decisions are the caller's
  * atom too: the region reads it and writes nothing there. Every press is handed on, as the decisions after it
- * (`onState`) and as one act with its step and its rows (`onAct`), and whoever keeps the decisions takes it from there.
+ * (`keepState`) and as one act with its step and its rows (`keepAct`), and whoever keeps the decisions takes it from there.
  */
 export function ReviewRegion(props: ReviewRegionProps) {
   const {
@@ -261,7 +261,7 @@ export function ReviewRegion(props: ReviewRegionProps) {
     words = noWordsGiven,
     rowAction = noRowAction,
     readOnly = deciding,
-    onAct = noActs
+    keepAct = noActs
   } = props
   const id = React.useId()
   return (
@@ -271,9 +271,9 @@ export function ReviewRegion(props: ReviewRegionProps) {
         columns: props.columns,
         recheck,
         decisions: props.decisions,
-        onState: props.onState,
+        keepState: props.keepState,
         ...(props.unticked === undefined ? {} : { unticked: props.unticked }),
-        onAct,
+        keepAct,
         history: O.fromUndefinedOr(props.history),
         problemKinds: props.problemKinds,
         ruleFixes,

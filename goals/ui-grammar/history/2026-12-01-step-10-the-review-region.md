@@ -347,3 +347,17 @@ One commit for each part, in the plan's order (plan step 1 was the two questions
     `deciding` made `true`, all 292 review tests and catalog-web's 608 passed, so a test of the eight defaults was added
     ("what a caller that says nothing is taken to say"), which then failed, and passes on the code as moved. Not caught
     by any test: the strip's scroll and wheel (`StripScope`), moved unchanged.
+
+12. **keepState and keepAct.** `ReviewRegion`'s props `onState` and `onAct`, and the two fields of `RegionInput`, are
+    `keepState` and `keepAct` (decision of 2026-12-01, by dialog, copied into `explorations/module-taxonomy/decisions/`
+    with this part). Changed with them: the region's runtime and the table's runtime (the two writes), the component's
+    default and its comment, the atoms test, the five caller lines (catalog-web's `ReviewStep.screen.tsx` 2, the app's
+    `ReviewGallery.screen.tsx` 2 and `gallery/JobsReview.screen.tsx` 1) and `docs/review-table.md`'s two rows. The
+    event-props test of the real file says it holds no atom named `on<X>` (it held two); `docs/laws.md`,
+    `docs/standards/building-screens.md` and `EventProps.check.ts` say no package holds a line of it now.
+
+    Lines fallen: event-props `Region/ReviewRegion.component.tsx` 2 (carried from `props.ts`); the ledger is empty and
+    removed, the last of the law's.
+
+    Proven by breaking once: one gallery line given `onState` again, the app's type-check failed; the table's runtime
+    no longer writing `keepState`, 16 review tests failed. Nothing stored or shown changes.

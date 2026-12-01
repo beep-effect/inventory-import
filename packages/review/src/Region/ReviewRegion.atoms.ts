@@ -39,7 +39,7 @@ export const noRowAction: RegionInput["rowAction"] = Atom.make(O.none())
 /** The person may decide. */
 export const deciding: RegionInput["readOnly"] = Atom.make(false)
 /** Nobody takes the acts: a caller that keeps the decisions itself needs only the state. */
-export const noActs: RegionInput["onAct"] = Atom.writable(
+export const noActs: RegionInput["keepAct"] = Atom.writable(
   () => undefined,
   () => undefined
 )

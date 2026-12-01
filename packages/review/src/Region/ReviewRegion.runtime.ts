@@ -91,11 +91,11 @@ export interface RegionInput {
   /** The person's decisions with their undo history, as the caller holds them: read here, never written. */
   readonly decisions: Atom.Atom<ReviewState>
   /** Where the decisions as they stand after every press go, an undo and a redo too: whoever keeps them writes them. */
-  readonly onState: Atom.Writable<unknown, ReviewState>
+  readonly keepState: Atom.Writable<unknown, ReviewState>
   /** Where the caller keeps unticked rows, when it saves the review. */
   readonly unticked?: Atom.Writable<UntickedRows>
   /** Where each press that changed something goes as one act, with its step and its rows. Undo and redo send none. */
-  readonly onAct: Atom.Writable<unknown, Act>
+  readonly keepAct: Atom.Writable<unknown, Act>
   /** The caller's recorded history and the presses it handles. */
   readonly history: O.Option<HistoryBinding>
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>

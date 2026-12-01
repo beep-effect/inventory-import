@@ -461,8 +461,8 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         // The decisions with their undo are this import's own atom: the region hands it the state after every press,
         // and the write saves them.
         decisions={modeled ? liveReviewState(view.id) : given.decisions}
-        onState={modeled ? liveReviewState(view.id) : given.decisions}
-        {...(modeled ? { onAct: liveReviewPress(view.id), history: liveReviewHistory(view.id) } : {})}
+        keepState={modeled ? liveReviewState(view.id) : given.decisions}
+        {...(modeled ? { keepAct: liveReviewPress(view.id), history: liveReviewHistory(view.id) } : {})}
         unticked={given.unticked}
         problemKinds={kindsAtom}
         words={wordsAtom}

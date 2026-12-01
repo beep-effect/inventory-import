@@ -501,10 +501,10 @@ layer(here)("the real files event-props is held to", (it) => {
   })
 
   it.effect(
-    "the review region's props hold the two atoms named on<X>, and nothing else",
+    "the review region's props hold no atom named on<X>: its two write atoms are keepState and keepAct",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const refusedThere = yield* read(reviewPropsSource)
-      expect(refusedThere).toEqual(["onState atom", "onAct atom"])
+      expect(refusedThere).toEqual([])
     })
   )
 

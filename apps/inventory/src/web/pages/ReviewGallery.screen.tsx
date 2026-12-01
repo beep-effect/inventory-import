@@ -361,7 +361,7 @@ export default function ReviewGallery() {
               columns={monthColumnsAtom}
               rows={monthRowsAtom}
               decisions={monthDecisions}
-              onState={monthDecisions}
+              keepState={monthDecisions}
               problemKinds={monthKinds}
               summary={[`${monthItems.length} rows in the file, ${monthRows.length} records`]}
               recheck={monthRecheck}
@@ -381,7 +381,7 @@ export default function ReviewGallery() {
             columns={galleryColumns}
             rows={galleryRows}
             decisions={galleryDecisions}
-            onState={galleryDecisions}
+            keepState={galleryDecisions}
             problemKinds={galleryKinds}
             summary={[]}
             activity={activity(rows.length)}
